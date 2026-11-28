@@ -32,7 +32,8 @@ func worldError(err error) (int, i18n.Msg) {
 		return http.StatusBadRequest, clashMsg(ce)
 	}
 	switch {
-	case errors.Is(err, fs.ErrNotExist), errors.Is(err, world.ErrNoSnapshot), errors.Is(err, world.ErrNotFolder):
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, world.ErrNoSnapshot), errors.Is(err, world.ErrNotFolder),
+		errors.Is(err, world.ErrNotDeleted):
 		return http.StatusNotFound, i18n.Msg{}
 	case errors.Is(err, world.ErrWorldChanged):
 		return http.StatusConflict, i18n.M("worlds.error.world_changed")

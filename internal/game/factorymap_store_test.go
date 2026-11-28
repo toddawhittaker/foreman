@@ -30,7 +30,7 @@ func TestFactoryMapDeleteDuringDraw(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-r.started
-	if err := r.worlds.Delete(context.Background(), id, "Gone", false, "alice"); err != nil {
+	if err := r.worlds.Delete(context.Background(), id, "Gone", "alice"); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.c.ForgetFactoryMap(id); err != nil {
@@ -170,7 +170,7 @@ func TestFactoryMapRealStore(t *testing.T) {
 		t.Errorf("view from the store %+v, want failed", v)
 	}
 
-	if err := r.worlds.Delete(context.Background(), id, "Real", false, "alice"); err != nil {
+	if err := r.worlds.Delete(context.Background(), id, "Real", "alice"); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.c.ForgetFactoryMap(id); err != nil {

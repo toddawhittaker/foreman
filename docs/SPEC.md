@@ -1231,9 +1231,50 @@ started until unarchived. Its files stay where they are. (P1)
   (21.4). `archive_world` and `unarchive_world` take `world_id` and are one
   call each (21.7).
 
-5.10. **Delete** a world. Delete always offers a final snapshot first,
-defaulting to yes, and asks the admin to type the world's name. The active
-world cannot be deleted. (P0)
+5.10. **Delete** a world. Delete asks the admin to type the world's name,
+and the active world cannot be deleted. A delete always takes one final
+snapshot, labelled "Before delete", and it is the only snapshot kept: the
+Delete page lists it as a step, not a choice. The steps run in this order,
+and a failure at any step stops there and leaves the rest as it is, listed:
+the final snapshot (if it fails, nothing else happens, 6.2); the world's
+folder goes; the delete time is recorded (if it cannot be, the delete has
+still worked: the other snapshots stay, and the sweep times the world as
+below); then every other snapshot of the world, automatic and manual, is
+deleted. The final snapshot is never lost. A successful restore (6.5)
+removes the world's delete time, so a live world never carries one.
+A deleted world is listed under Worlds, Deleted worlds, with the date its
+snapshots are removed for good, shown in the viewer's time zone (17.11),
+and Restore from its snapshot (6.5). (Todd's ruling, 2026-11-28.) (P0)
+
+- **Removed after 30 days.** 30 days after the delete, the hourly sweep
+  (12.9) deletes the world's remaining snapshots, recorded as
+  `world-purge`; the 30 days are fixed, with no setting. The delete time
+  is kept as `deleted.json` in `snapshots/<world-id>/`, beside the
+  snapshots it times. A deleted world without that file (deleted before
+  Foreman kept it, or whose delete could not write it) starts its 30 days
+  when the sweep first sees it, and the sweep writes the time down then,
+  so an upgrade never removes one early; its extra snapshots also stay
+  until the 30 days are up. The sweep runs once at start and then hourly;
+  until it has timed a world, the page says its date is set within the
+  hour, and only the sweep writes the file, under the world's lock. A
+  delete time that cannot be read, or that is older than the world's
+  newest snapshot (a stale record, or a host clock that was behind), never
+  purges: the sweep starts the 30 days again once the clock is past that
+  snapshot. A purge that fails after recording `world-purge` is retried
+  each hour and logged, not recorded again.
+- **Delete for good.** Each deleted world on that page has "Delete for
+  good". It opens a confirmation page, in the style of 17's confirmations,
+  that names the world, says how many snapshots go, their size, their
+  folder and what that frees, says it cannot be undone, and asks for the
+  world's name as Delete does. Confirming records
+  `world-delete-for-good` and then deletes every remaining snapshot. It is
+  refused while an operation holds the world. It takes two clicks and the
+  typed name from the Deleted worlds page.
+- **Nothing piles up.** Once a deleted world's last snapshot is gone,
+  through the 30 days, Delete for good or deleting snapshots by hand
+  (6.12), the world leaves the list and its `deleted.json` goes too. Only
+  the empty folder `snapshots/<world-id>` stays, so the id is never given
+  to another world (5.2).
 
 5.11. **Saves.** List a world's save files with timestamps and sizes;
 download any save; upload a save; choose which save loads (section 7.11).
@@ -1502,7 +1543,8 @@ never become active through a restore. (P0)
 6.6. **Retention** is an app setting, set on the General tab (13.1): keep
 the newest *n* automatic snapshots per world, from 1 to 100 (default 10).
 Manual snapshots and the final snapshot of a deleted world are never
-removed automatically. Saving a lower figure deletes nothing at once. Each
+removed by retention; a deleted world's snapshots go 30 days after its
+delete instead (5.10). Saving a lower figure deletes nothing at once. Each
 world drops its extra automatic snapshots at its own next automatic
 snapshot, as it always has. The General tab and the MCP preview (21.8) say
 how many automatic snapshots, across how many worlds, that will remove.
@@ -3155,9 +3197,13 @@ name. Read tools change nothing and are not recorded. The token's "last
 used" time covers them (12.10). Player actions, chat messages and the
 whitelist switch are recorded before they take effect and are refused if
 the record cannot be written. Deleting a world records `world-delete`
-with the world's name and whether a final snapshot was taken; it too is
-recorded before the delete, which is refused if the record cannot be
-written. (Todd's ruling, 2026-11-17.) Reading a copy of a save (8.16)
+with the world's name and "final snapshot: yes", since every delete takes
+one; it too is recorded before the delete, which is refused if the record
+cannot be written. (Todd's ruling, 2026-11-17.) Deleting a deleted world
+for good records `world-delete-for-good`, and the hourly sweep's removal
+30 days after a delete records `world-purge`, with the user "Foreman";
+each detail is `<name>: requested; snapshots: <n>`, recorded before the
+snapshots go, which do not go if the record cannot be written (5.10). Reading a copy of a save (8.16)
 and the factory map mode (5.16) are not recorded, since neither changes a
 file the game uses. Deleting a user records `user-delete`
 the same way (12.12). A schedule or webhook change is recorded
@@ -4487,7 +4533,7 @@ in these areas:
 
 - worlds: rename, archive and unarchive, generate (without the preview
   picture), the map settings of an Unfinished world (5.6), clone, delete,
-  favorites (5);
+  delete for good, favorites (5);
 - which save loads (7.11);
 - snapshots: restore and delete (6);
 - forced stop (7.7) and the game image download;
@@ -4512,7 +4558,7 @@ The tool names are fixed, one tool per action:
 
 - worlds, favorites and saves: `generate_world`, `get_new_map`, `set_new_map`,
   `clone_world`, `rename_world`, `archive_world`, `unarchive_world`, `delete_world`,
-  `list_deleted_worlds`, `list_favorites`,
+  `list_deleted_worlds`, `delete_world_for_good`, `list_favorites`,
   `make_favorite`, `rename_favorite`, `delete_favorite`, `list_saves`,
   `choose_save`;
 - snapshots and live operations: `restore_snapshot`, `delete_snapshots`,
@@ -4555,6 +4601,14 @@ and while the built-in planets stand in for the world's own (5.6). It
 carries the annotations of
 `generate_world` and the audit entry `new-map` (12.9).
 
+`delete_world` always takes the final snapshot (5.10). Its
+`final_snapshot` argument stays for older callers (23.7): left out or true
+it changes nothing, and false is refused. `list_deleted_worlds` gives each
+world's `purge_at`, when its snapshots are removed for good, left out when
+no delete time could be recorded. `delete_world_for_good` takes
+`world_id` and does what Delete for good does (5.10); the confirm code
+stands for the typed name. (Todd's ruling, 2026-11-28.)
+
 `add_webhook` and `change_webhook` take `url`, or for the Pushover preset
 `app_token` and `user_key` (8.11); an omitted key keeps its stored value on a
 change, and no answer returns an address or a key (14.8).
@@ -4584,7 +4638,7 @@ this section names it or the UI shows a confirm page for it; every other
 admin tool is one call. Game settings are changed through the settings
 form's fields only, not the raw editor. (Todd's rulings, 2026-11-17.)
 
-The two-step tools are `delete_world`, `delete_favorite`,
+The two-step tools are `delete_world`, `delete_world_for_good`, `delete_favorite`,
 `restore_snapshot`, `delete_snapshots`, `force_stop`, `kick_player`,
 `ban_player`, `run_console_command`, `change_mods`, `change_mod_settings`,
 `change_game_settings`, `update_game_version`, `rollback_game_version`,

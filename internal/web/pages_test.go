@@ -220,15 +220,15 @@ func TestImportFolderErrorMarksCheckboxes(t *testing.T) {
 }
 
 // SPEC 5.10: after a delete the world list says what happened and where
-// the snapshots went.
+// the final snapshot went.
 func TestWorldListAfterDelete(t *testing.T) {
 	hn := newHarness(t, nil)
 	c := hn.signIn()
 	_, id := hn.seedTwo()
-	rec := hn.post(deletePath(id), url.Values{"final_snapshot": {"on"}, "confirm_name": {"Second"}}, withCookie(c))
+	rec := hn.post(deletePath(id), url.Values{"confirm_name": {"Second"}}, withCookie(c))
 	hn.wantRedirect(rec, PathWorlds+"?deleted="+id)
 	body := hn.get(rec.Header().Get("Location"), withCookie(c)).Body.String()
-	wantToast(t, "world list", body, false, "Deleted Second. Its snapshots are under Deleted worlds.")
+	wantToast(t, "world list", body, false, "Deleted Second. Its final snapshot is under Deleted worlds for 30 days.")
 }
 
 // DESIGN 6: a breadcrumb is made of href and label pairs, so an odd count is

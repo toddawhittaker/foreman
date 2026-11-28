@@ -47,7 +47,11 @@ func (m *Manager) DeleteSnapshot(id, name string, before func(Snapshot) error) e
 	if err := before(Snapshot{Name: name, Manifest: man}); err != nil {
 		return err
 	}
-	return removeAside(snaps, name, PrefixDeleting+randomSuffix())
+	if err := removeAside(snaps, name, PrefixDeleting+randomSuffix()); err != nil {
+		return err
+	}
+	m.forgetDeleteTime(snaps, id)
+	return nil
 }
 
 // SnapshotUse is one snapshot with the world it belongs to and the bytes

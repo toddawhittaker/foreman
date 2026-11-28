@@ -16,7 +16,7 @@
   "general.snapshots.heading": "Instantanés",
   "general.snapshots.hint": "Une valeur plus basse ne supprime rien tout de suite. Chaque monde se débarrasse de ses instantanés automatiques en trop au prochain instantané automatique.",
   "general.snapshots.label": "Instantanés automatiques à conserver par monde",
-  "general.snapshots.text": "Foreman conserve les instantanés automatiques les plus récents de chaque monde. Les instantanés manuels et celui pris avant la suppression d’un monde ne sont jamais supprimés.",
+  "general.snapshots.text": "Foreman conserve les instantanés automatiques les plus récents de chaque monde. Les instantanés manuels ne sont jamais supprimés. Celui pris avant la suppression d’un monde est supprimé 30 jours après la suppression.",
   "general.source": "Défini ici. Aucune variable d’environnement ne le définit.",
   "general.stop.heading": "Arrêt du serveur",
   "general.stop.hint": "0 signifie aucun avertissement.",

@@ -16,7 +16,7 @@
   "general.snapshots.heading": "Snapshots",
   "general.snapshots.hint": "Lowering it deletes nothing now. Each world drops its extra automatic snapshots at its next automatic snapshot.",
   "general.snapshots.label": "Automatic snapshots to keep per world",
-  "general.snapshots.text": "Foreman keeps the newest automatic snapshots of each world. Manual snapshots and the snapshot taken before a world is deleted are never removed.",
+  "general.snapshots.text": "Foreman keeps the newest automatic snapshots of each world. Manual snapshots are never removed. The snapshot taken before a world is deleted is removed 30 days after the delete.",
   "general.source": "Set here. No environment variable sets it.",
   "general.stop.heading": "Stopping the server",
   "general.stop.hint": "0 means no warning.",

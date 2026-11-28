@@ -97,6 +97,9 @@ test("every confirmation page has one heading, no Back link and one main action"
     }),
   ).toEqual(["HEADER.pagehead", "DIV.pagehead__crumb", "H1.", "crumb"]);
   await checkPage(page);
+  await page.getByRole("link", { name: /^Delete for good/ }).first().click();
+  await expectPlainConfirmation(page, "delete for good");
+  await page.goto("/deleted");
   await page.getByRole("link", { name: /^Restore/ }).first().click();
   await expectPlainConfirmation(page, "restore deleted world");
 });

@@ -39,11 +39,15 @@ func TestDeleteWithFinalSnapshotThenRestore(t *testing.T) {
 	_, id := hn.seedTwo()
 
 	form := hn.get(deletePath(id), withCookie(c)).Body.String()
-	if !strings.Contains(form, `Delete the world &#34;Second&#34;?`) || !strings.Contains(form, `name="final_snapshot" checked`) {
+	if !strings.Contains(form, `Delete the world &#34;Second&#34;?`) || !strings.Contains(form, `Take a final snapshot, labeled`) {
 		t.Errorf("confirmation:\n%s", form)
 	}
+	// Every delete takes the final snapshot, so there is no choice to make.
+	if strings.Contains(form, `final_snapshot`) || strings.Contains(form, `type="checkbox"`) {
+		t.Errorf("the confirmation still offers the final snapshot as a choice:\n%s", form)
+	}
 
-	rec := hn.post(deletePath(id), url.Values{"final_snapshot": {"on"}, "confirm_name": {"Second"}}, withCookie(c))
+	rec := hn.post(deletePath(id), url.Values{"confirm_name": {"Second"}}, withCookie(c))
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != PathWorlds+"?deleted="+id {
 		t.Fatalf("delete: %d %q\n%s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
@@ -51,13 +55,15 @@ func TestDeleteWithFinalSnapshotThenRestore(t *testing.T) {
 		t.Errorf("world folder remains: %v", err)
 	}
 	body := hn.get(rec.Header().Get("Location"), withCookie(c)).Body.String()
-	for _, want := range []string{"Deleted Second. Its snapshots are under", `href="/deleted"`} {
+	for _, want := range []string{"Deleted Second. Its final snapshot is under", `href="/deleted"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("world list lacks %q:\n%s", want, body)
 		}
 	}
 	body = hn.get(PathDeleted, withCookie(c)).Body.String()
-	for _, want := range []string{"Before delete", "Restore"} {
+	purge := hn.clock.Now().Add(world.PurgeAfter).UTC()
+	for _, want := range []string{"Before delete", "Restore", "Delete for good",
+		`Removed for good on <time datetime="` + purge.Format(time.RFC3339) + `" data-day>` + purge.Format("2006-01-02") + `</time>.`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("deleted page lacks %q:\n%s", want, body)
 		}
@@ -89,20 +95,23 @@ func TestDeleteWithFinalSnapshotThenRestore(t *testing.T) {
 	}
 }
 
-func TestDeleteWithoutSnapshot(t *testing.T) {
+// SPEC 5.10: a delete always takes the final snapshot, even when an old
+// form asks it not to, and keeps no other snapshot.
+func TestDeleteAlwaysTakesFinalSnapshot(t *testing.T) {
 	hn := newHarness(t, nil)
 	c := hn.signIn()
 	_, id := hn.seedTwo()
-	rec := hn.post(deletePath(id), url.Values{"confirm_name": {"Second"}}, withCookie(c))
+	if _, err := hn.worlds.TakeSnapshot(id, "Earlier", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	hn.clock.Advance(time.Minute)
+	rec := hn.post(deletePath(id), url.Values{"confirm_name": {"Second"}, "final_snapshot": {"off"}}, withCookie(c))
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("delete: %d\n%s", rec.Code, rec.Body)
 	}
-	if list, _ := hn.worlds.Snapshots(id); len(list) != 0 {
-		t.Errorf("a snapshot was taken with the box unticked: %v", list)
-	}
-	body := hn.get(rec.Header().Get("Location"), withCookie(c)).Body.String()
-	if !strings.Contains(body, "It had no snapshots") {
-		t.Errorf("deleted page:\n%s", body)
+	list, _ := hn.worlds.Snapshots(id)
+	if len(list) != 1 || list[0].Reason != world.ReasonBeforeDelete {
+		t.Errorf("snapshots after delete = %+v, want only the final one", list)
 	}
 }
 
@@ -111,14 +120,14 @@ func TestDeleteRefusals(t *testing.T) {
 	c := hn.signIn()
 	activeID, id := hn.seedTwo()
 
-	rec := hn.post(deletePath(id), url.Values{"final_snapshot": {"on"}, "confirm_name": {"second"}}, withCookie(c))
+	rec := hn.post(deletePath(id), url.Values{"confirm_name": {"second"}}, withCookie(c))
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Type Second exactly, or cancel") {
 		t.Errorf("wrong name: %d\n%s", rec.Code, rec.Body)
 	}
 	if !strings.Contains(rec.Body.String(), `value="second"`) {
 		t.Errorf("the typed name was not kept")
 	}
-	rec = hn.post(deletePath(activeID), url.Values{"final_snapshot": {"on"}, "confirm_name": {"Base"}}, withCookie(c))
+	rec = hn.post(deletePath(activeID), url.Values{"confirm_name": {"Base"}}, withCookie(c))
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "active world cannot be deleted") {
 		t.Errorf("active: %d\n%s", rec.Code, rec.Body)
 	}
