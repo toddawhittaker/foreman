@@ -48,6 +48,13 @@ form.panel,
   gap: var(--space-4);
 }
 
+/* A form that is only a row of buttons keeps the row's own layout, so its
+   buttons size to their words like any other actions row (DESIGN 7.1). */
+.panel > form.actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
 /* A card's heading has one 16 px gap under it on every card, whatever the
    card's own gap between its parts. */
 .panel > h2,
