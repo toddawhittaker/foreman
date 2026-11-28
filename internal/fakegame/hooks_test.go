@@ -138,6 +138,37 @@ func TestTheFakeCountsDockerCalls(t *testing.T) {
 	}
 }
 
+func TestChatManyHook(t *testing.T) {
+	r := newRig(t, fakegame.Config{})
+	h := r.game.HookHandler()
+	id := r.start("foreman-w1", image21, "no")
+	if rec := hook(t, h, "POST", "/join", `{"name":"foreman-w1","player":"alice"}`); rec.Code != http.StatusNoContent {
+		t.Fatalf("join = %d", rec.Code)
+	}
+	if rec := hook(t, h, "POST", "/chat-many", `{"name":"foreman-w1","player":"alice","text":"m","count":50}`); rec.Code != http.StatusNoContent {
+		t.Fatalf("chat-many = %d %s", rec.Code, rec.Body)
+	}
+	log := r.log(id)
+	if n := strings.Count(log, " [CHAT] alice: m"); n != 50 {
+		t.Errorf("log holds %d chat lines, want 50", n)
+	}
+	for _, want := range []string{" [CHAT] alice: m0\n", " [CHAT] alice: m49\n"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("log lacks %q", want)
+		}
+	}
+	for _, body := range []string{
+		`{"name":"foreman-w1","player":"alice","text":"m","count":0}`,
+		`{"name":"foreman-w1","player":"alice","text":"m","count":5001}`,
+		`{"name":"foreman-w1","player":"bob","text":"m","count":2}`,
+		`{"name":"foreman-nope","player":"alice","text":"m","count":2}`,
+	} {
+		if rec := hook(t, h, "POST", "/chat-many", body); rec.Code != http.StatusBadRequest {
+			t.Errorf("chat-many %s = %d, want 400", body, rec.Code)
+		}
+	}
+}
+
 func TestChatOomAndPortInUseHooks(t *testing.T) {
 	r := newRig(t, fakegame.Config{})
 	h := r.game.HookHandler()
