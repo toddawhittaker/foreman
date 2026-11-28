@@ -538,7 +538,7 @@
   },
   "worlds.deleted.forgood.title": "Smazat {world} natrvalo",
   "worlds.deleted.forgood.undo": "Toto nelze vrátit zpět. Svět pak už nepůjde obnovit.",
-  "worlds.deleted.gone": "Svět {name} byl natrvalo smazán.",
+  "worlds.deleted.gone": "Svět byl natrvalo smazán.",
   "worlds.deleted.purge_at": "Natrvalo se odstraní {date}.",
-  "worlds.deleted.purge_unknown": "Foreman nedokázal zaznamenat, kdy byl tento svět smazán, takže zůstane, dokud nebude natrvalo smazán."
+  "worlds.deleted.purge_unknown": "Datum, kdy bude tento svět natrvalo smazán, se určí do hodiny."
 }

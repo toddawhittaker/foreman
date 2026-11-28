@@ -36,25 +36,84 @@ func (m *Manager) recordDeleted(snaps *os.Root, at time.Time) error {
 	return WriteFileAtomic(snaps, DeletedFile, append(b, '\n'))
 }
 
-// deletedAt reads when a deleted world was deleted. A world deleted before
-// Foreman kept this record, or whose record cannot be read, starts its
-// clock now, the first time it is seen, so it gets the full 30 days and is
-// never purged early (SPEC 6.6).
-func (m *Manager) deletedAt(snaps *os.Root) (time.Time, error) {
+// readDeleteTime reads when a deleted world was deleted. It writes
+// nothing, so read paths never race a delete for good. A record that is
+// missing or cannot be parsed gives zero: the world is not timed yet, and
+// the sweep times it (StampDeleteTimes).
+func readDeleteTime(snaps *os.Root) (time.Time, error) {
 	b, err := snaps.ReadFile(DeletedFile)
-	if err == nil {
-		var rec deletedRecord
-		if json.Unmarshal(b, &rec) == nil && !rec.DeletedAt.IsZero() {
-			return rec.DeletedAt, nil
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	var rec deletedRecord
+	if json.Unmarshal(b, &rec) != nil {
+		return time.Time{}, nil
+	}
+	return rec.DeletedAt, nil
+}
+
+// forgetDeleteRecord removes world id's delete time, as a restore does:
+// a live world must never carry one, or losing its folder later would
+// purge it at once.
+func (m *Manager) forgetDeleteRecord(id string) {
+	snaps, err := m.openSnapshots(id, false)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			m.log.Warn("could not open the snapshots to remove a delete time", "world", id, "error", err)
 		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return time.Time{}, err
+		return
 	}
-	now := m.now().UTC()
-	if err := m.recordDeleted(snaps, now); err != nil {
-		return time.Time{}, err
+	defer func() { _ = snaps.Close() }()
+	if err := snaps.Remove(DeletedFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		m.log.Warn("could not remove the delete time of a restored world", "world", id, "error", err)
 	}
-	return now, nil
+}
+
+// StampDeleteTimes starts the 30 days of each deleted world that is not
+// timed: deleted before Foreman kept the record, or whose record is
+// unreadable or older than its newest snapshot. The clock starts now, so
+// none is purged early (SPEC 6.6). Only the sweep calls it, and each world
+// is stamped under its lock; a busy world waits for the next sweep.
+func (m *Manager) StampDeleteTimes() error {
+	list, err := m.Deleted()
+	if err != nil {
+		return err
+	}
+	for _, d := range list {
+		if d.timed() {
+			continue
+		}
+		if err := m.stampDeleteTime(d.ID); err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrNotDeleted) {
+			m.log.Warn("could not record when a deleted world was deleted", "world", d.ID, "error", err)
+		}
+	}
+	return nil
+}
+
+func (m *Manager) stampDeleteTime(id string) error {
+	unlock, err := m.Lock(id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	d, err := m.deletedWorld(id)
+	if err != nil || d.timed() {
+		return err
+	}
+	now := m.now()
+	// A clock behind the newest snapshot is wrong; wait until it is right.
+	if now.Before(d.Snapshots[0].TakenAt) {
+		return nil
+	}
+	snaps, err := m.openSnapshots(id, false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = snaps.Close() }()
+	return m.recordDeleted(snaps, now)
 }
 
 // removeSnapshotsExcept removes every snapshot folder in snaps but keep,
@@ -165,9 +224,9 @@ func (m *Manager) readDeleted(worlds *os.Root, id string) (d DeletedWorld, ok bo
 		return DeletedWorld{}, false, err
 	}
 	d = DeletedWorld{ID: id, Name: m.snapshotWorldName(id, list[0]), Snapshots: list}
-	if d.DeletedAt, err = m.deletedAt(snaps); err != nil {
+	if d.DeletedAt, err = readDeleteTime(snaps); err != nil {
 		// Without a delete time it is never purged, which is the safe side.
-		m.log.Warn("could not record when a deleted world was deleted", "world", id, "error", err)
+		m.log.Warn("could not read when a deleted world was deleted", "world", id, "error", err)
 	}
 	return d, true, nil
 }
@@ -187,10 +246,20 @@ func (m *Manager) DuePurges(now time.Time) ([]DeletedWorld, error) {
 	return due, nil
 }
 
-// PurgeAt is when the world's snapshots are removed for good, or zero when
-// its delete time could not be recorded.
-func (d DeletedWorld) PurgeAt() time.Time {
+// timed reports whether the world has a delete time to count from. A time
+// older than the newest snapshot is stale or from a clock that was behind,
+// so it does not count: purging by it could remove a world early.
+func (d DeletedWorld) timed() bool {
 	if d.DeletedAt.IsZero() {
+		return false
+	}
+	return len(d.Snapshots) == 0 || !d.DeletedAt.Before(d.Snapshots[0].TakenAt)
+}
+
+// PurgeAt is when the world's snapshots are removed for good, or zero when
+// it is not timed yet.
+func (d DeletedWorld) PurgeAt() time.Time {
+	if !d.timed() {
 		return time.Time{}
 	}
 	return d.DeletedAt.Add(PurgeAfter)
@@ -200,4 +269,27 @@ func (d DeletedWorld) PurgeAt() time.Time {
 func (d DeletedWorld) PurgeDue(now time.Time) bool {
 	at := d.PurgeAt()
 	return !at.IsZero() && !now.Before(at)
+}
+
+// GoneForGood reports whether world id was deleted and has no snapshots
+// left: its folder is gone and only the empty snapshots/<id> remains.
+func (m *Manager) GoneForGood(id string) bool {
+	if !ValidID(id) {
+		return false
+	}
+	worlds, err := openFolder(m.dirs.Worlds)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = worlds.Close() }()
+	if _, err := worlds.Lstat(id); !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	snaps, err := m.openSnapshots(id, false)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = snaps.Close() }()
+	list, err := m.listSnapshots(snaps)
+	return err == nil && len(list) == 0
 }

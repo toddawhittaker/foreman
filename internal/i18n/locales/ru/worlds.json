@@ -538,7 +538,7 @@
   },
   "worlds.deleted.forgood.title": "Удалить {world} навсегда",
   "worlds.deleted.forgood.undo": "Отменить это нельзя. Мир больше не удастся восстановить.",
-  "worlds.deleted.gone": "Мир {name} удалён навсегда.",
+  "worlds.deleted.gone": "Мир удалён навсегда.",
   "worlds.deleted.purge_at": "Будет удалён навсегда {date}.",
-  "worlds.deleted.purge_unknown": "Foreman не смог записать, когда этот мир был удалён, поэтому он останется, пока вы не удалите его навсегда."
+  "worlds.deleted.purge_unknown": "Дата, когда этот мир будет удалён навсегда, будет назначена в течение часа."
 }

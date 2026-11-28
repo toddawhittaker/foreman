@@ -135,6 +135,10 @@ type server struct {
 	marks       *portalMarks
 	// oidcTransport is Deps.OIDCTransport.
 	oidcTransport http.RoundTripper
+	// purgeAudited holds the worlds whose purge recorded world-purge and
+	// then failed, so a retry is logged rather than audited again. Only
+	// the sweep uses it.
+	purgeAudited map[string]bool
 }
 
 // Handler is the HTTP handler for the whole app.

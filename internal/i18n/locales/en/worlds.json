@@ -517,7 +517,7 @@
   },
   "worlds.deleted.forgood.title": "Delete {world} for good",
   "worlds.deleted.forgood.undo": "You cannot undo this. The world can no longer be restored.",
-  "worlds.deleted.gone": "Deleted the world {name} for good.",
+  "worlds.deleted.gone": "Deleted the world for good.",
   "worlds.deleted.purge_at": "Removed for good on {date}.",
-  "worlds.deleted.purge_unknown": "Foreman could not record when this world was deleted, so it stays until you delete it for good."
+  "worlds.deleted.purge_unknown": "The date this world is removed for good is set within the hour."
 }

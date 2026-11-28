@@ -538,7 +538,7 @@
   },
   "worlds.deleted.forgood.title": "Usuwanie {world} na zawsze",
   "worlds.deleted.forgood.undo": "Tej operacji nie można cofnąć. Świata nie będzie można już przywrócić.",
-  "worlds.deleted.gone": "Usunięto świat {name} na zawsze.",
+  "worlds.deleted.gone": "Usunięto świat na zawsze.",
   "worlds.deleted.purge_at": "Zostanie usunięty na zawsze {date}.",
-  "worlds.deleted.purge_unknown": "Foreman nie mógł zapisać, kiedy usunięto ten świat, więc pozostanie, dopóki nie zostanie usunięty na zawsze."
+  "worlds.deleted.purge_unknown": "Data usunięcia tego świata na zawsze zostanie ustalona w ciągu godziny."
 }

@@ -47,7 +47,7 @@ func TestWorldsPagesSumUpInToasts(t *testing.T) {
 		text    string
 	}{
 		{"world list after a delete", WorldsPage{Deleted: "Second", DeletedKept: true}, false, "Deleted Second. Its final snapshot is under Deleted worlds for 30 days."},
-		{"deleted worlds after a delete for good", DeletedPage{Gone: "second"}, false, "Deleted the world second for good."},
+		{"deleted worlds after a delete for good", DeletedPage{Gone: true}, false, "Deleted the world for good."},
 		{"delete for good refusal", DeleteForGoodPage{World: world.DeletedWorld{ID: "base", Name: "Base"}, Error: busy}, true, "Another operation is running on this world. Wait for it to finish, then try again."},
 		{"favorites after a rename", FavoritesPage{Renamed: i18n.M("favorites.renamed", "name", "Club")}, false, "Renamed the favorite to &#34;Club&#34;."},
 		{"saves after an upload", SavesPage{WorldName: "Base", Uploaded: "a.zip"}, false, "Uploaded <code>a.zip</code>."},

@@ -1236,9 +1236,12 @@ and the active world cannot be deleted. A delete always takes one final
 snapshot, labelled "Before delete", and it is the only snapshot kept: the
 Delete page lists it as a step, not a choice. The steps run in this order,
 and a failure at any step stops there and leaves the rest as it is, listed:
-the final snapshot (if it fails, nothing else happens, 6.2); the delete
-time is recorded; the world's folder goes; then every other snapshot of the
-world, automatic and manual, is deleted. The final snapshot is never lost.
+the final snapshot (if it fails, nothing else happens, 6.2); the world's
+folder goes; the delete time is recorded (if it cannot be, the delete has
+still worked: the other snapshots stay, and the sweep times the world as
+below); then every other snapshot of the world, automatic and manual, is
+deleted. The final snapshot is never lost. A successful restore (6.5)
+removes the world's delete time, so a live world never carries one.
 A deleted world is listed under Worlds, Deleted worlds, with the date its
 snapshots are removed for good, shown in the viewer's time zone (17.11),
 and Restore from its snapshot (6.5). (Todd's ruling, 2026-11-28.) (P0)
@@ -1247,12 +1250,18 @@ and Restore from its snapshot (6.5). (Todd's ruling, 2026-11-28.) (P0)
   (12.9) deletes the world's remaining snapshots, recorded as
   `world-purge`; the 30 days are fixed, with no setting. The delete time
   is kept as `deleted.json` in `snapshots/<world-id>/`, beside the
-  snapshots it times. A world deleted before Foreman kept that file starts
-  its 30 days when Foreman first lists it, and that time is written down
-  then, so an upgrade never removes one early; its extra snapshots also
-  stay until the 30 days are up. A delete time that cannot be read starts
-  again the same way, and one that cannot be written leaves the world
-  listed, without a date, until it is deleted for good.
+  snapshots it times. A deleted world without that file (deleted before
+  Foreman kept it, or whose delete could not write it) starts its 30 days
+  when the sweep first sees it, and the sweep writes the time down then,
+  so an upgrade never removes one early; its extra snapshots also stay
+  until the 30 days are up. The sweep runs once at start and then hourly;
+  until it has timed a world, the page says its date is set within the
+  hour, and only the sweep writes the file, under the world's lock. A
+  delete time that cannot be read, or that is older than the world's
+  newest snapshot (a stale record, or a host clock that was behind), never
+  purges: the sweep starts the 30 days again once the clock is past that
+  snapshot. A purge that fails after recording `world-purge` is retried
+  each hour and logged, not recorded again.
 - **Delete for good.** Each deleted world on that page has "Delete for
   good". It opens a confirmation page, in the style of 17's confirmations,
   that names the world, says how many snapshots go, their size, their

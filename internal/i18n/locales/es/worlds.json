@@ -517,7 +517,7 @@
   },
   "worlds.deleted.forgood.title": "Borrar {world} para siempre",
   "worlds.deleted.forgood.undo": "No se puede deshacer. El mundo ya no se podrá restaurar.",
-  "worlds.deleted.gone": "Se borró el mundo {name} para siempre.",
+  "worlds.deleted.gone": "Se borró el mundo para siempre.",
   "worlds.deleted.purge_at": "Se borra para siempre el {date}.",
-  "worlds.deleted.purge_unknown": "Foreman no pudo registrar cuándo se borró este mundo, así que se queda hasta que lo borres para siempre."
+  "worlds.deleted.purge_unknown": "La fecha en que este mundo se borra para siempre se fija dentro de una hora."
 }

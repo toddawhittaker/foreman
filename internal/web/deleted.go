@@ -41,8 +41,9 @@ type DeletedPage struct {
 	Worlds []world.DeletedWorld
 	// More is true when rows past maxListRows are hidden for some world.
 	More bool
-	// Gone is the id of a world just deleted for good, for the message.
-	Gone string
+	// Gone is true when the world just deleted for good is really gone, for
+	// the message.
+	Gone bool
 }
 
 func (DeletedPage) templateName() string { return "deleted" }
@@ -61,10 +62,10 @@ func (DeletedPage) RestorePath(id, snap string) string { return restorePath(id, 
 func (DeletedPage) DeleteForGoodPath(id string) string { return deleteForGoodPath(id) }
 
 func (p DeletedPage) toasts() []Toast {
-	if p.Gone == "" {
+	if !p.Gone {
 		return nil
 	}
-	return []Toast{{Text: i18n.M("worlds.deleted.gone", "name", p.Gone), Drop: []string{"gone"}}}
+	return []Toast{{Text: i18n.M("worlds.deleted.gone"), Drop: []string{"gone"}}}
 }
 
 func (s *server) handleDeleted(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -81,14 +82,10 @@ func (s *server) handleDeleted(w http.ResponseWriter, r *http.Request, u store.U
 			}
 		}
 	}
-	// A crafted link cannot claim a world still listed is gone.
-	if id := r.URL.Query().Get("gone"); world.ValidID(id) {
-		p.Gone = id
-		for _, d := range list {
-			if d.ID == id {
-				p.Gone = ""
-			}
-		}
+	// A crafted link cannot claim a live or listed world is gone. The
+	// message does not name the world, so the link carries no text to show.
+	if id := r.URL.Query().Get("gone"); id != "" {
+		p.Gone = s.worlds.GoneForGood(id)
 	}
 	s.page(w, r, http.StatusOK, u.Username, p)
 }
@@ -205,11 +202,11 @@ func (s *server) handleDeleteForGood(w http.ResponseWriter, r *http.Request, u s
 // deleteForGood removes every snapshot of a deleted world whose name was
 // typed, recording world-delete-for-good first (SPEC 5.10, 12.9).
 func (s *server) deleteForGood(ctx context.Context, by game.Actor, id, typedName string) error {
-	return s.forgetWorld(ctx, by, id, AuditWorldDeleteForGood, func(d world.DeletedWorld) error {
+	return s.forgetWorld(id, func(d world.DeletedWorld) error {
 		if typedName != d.Name {
 			return world.ErrWrongName
 		}
-		return nil
+		return s.addAudit(ctx, by, AuditWorldDeleteForGood, id, forgetDetail(d))
 	})
 }
 
@@ -219,19 +216,15 @@ func forgetDetail(d world.DeletedWorld) string {
 	return fmt.Sprintf("%s: requested; snapshots: %d", d.Name, len(d.Snapshots))
 }
 
-// forgetWorld removes every snapshot of a deleted world. check runs once the
-// world is held; then action is recorded, and nothing is removed when either
-// fails (SPEC 12.9). It is refused while server control works on the world.
-func (s *server) forgetWorld(ctx context.Context, by game.Actor, id, action string, check func(world.DeletedWorld) error) error {
+// forgetWorld removes every snapshot of a deleted world. before runs once
+// the world is held: it checks the request and records it, and nothing is
+// removed when it fails (SPEC 12.9). It is refused while server control
+// works on the world.
+func (s *server) forgetWorld(id string, before func(world.DeletedWorld) error) error {
 	if s.operationRunning(id) {
 		return errOperationRunning
 	}
-	err := s.worlds.DeleteForGood(id, func(d world.DeletedWorld) error {
-		if err := check(d); err != nil {
-			return err
-		}
-		return s.addAudit(ctx, by, action, id, forgetDetail(d))
-	})
+	err := s.worlds.DeleteForGood(id, before)
 	if err == nil {
 		s.runs.snapshotsChanged()
 	}
@@ -242,10 +235,15 @@ func (s *server) forgetWorld(ctx context.Context, by game.Actor, id, action stri
 // when it was restored and deleted again meanwhile.
 var errNotDue = errors.New("not due")
 
-// sweepPurges removes the snapshots of each deleted world whose 30 days are
-// up, recording world-purge for each (SPEC 6.6). A world that cannot go now
-// is tried again at the next sweep.
+// sweepPurges times each deleted world that has no delete time yet, then
+// removes the snapshots of each whose 30 days are up, recording world-purge
+// for each (SPEC 6.6). A world that cannot go now is tried again at the
+// next sweep; a retry after world-purge was recorded is logged, not
+// recorded again.
 func (s *server) sweepPurges(ctx context.Context) {
+	if err := s.worlds.StampDeleteTimes(); err != nil && ctx.Err() == nil {
+		s.log.Error("time deleted worlds", "error", err)
+	}
 	now := s.now()
 	due, err := s.worlds.DuePurges(now)
 	if err != nil {
@@ -254,15 +252,32 @@ func (s *server) sweepPurges(ctx context.Context) {
 		}
 		return
 	}
+	audited := map[string]bool{}
 	for _, d := range due {
-		err := s.forgetWorld(ctx, foremanActor, d.ID, AuditWorldPurge, func(d world.DeletedWorld) error {
-			if !d.PurgeDue(now) {
+		recorded := false
+		err := s.forgetWorld(d.ID, func(held world.DeletedWorld) error {
+			if !held.PurgeDue(now) {
 				return errNotDue
 			}
+			if s.purgeAudited[held.ID] {
+				s.log.Warn("retrying the purge of a deleted world", "world", held.ID)
+				return nil
+			}
+			if err := s.addAudit(ctx, foremanActor, AuditWorldPurge, held.ID, forgetDetail(held)); err != nil {
+				return err
+			}
+			recorded = true
 			return nil
 		})
-		if err != nil && !errors.Is(err, errNotDue) && !errors.Is(err, world.ErrNotDeleted) && ctx.Err() == nil {
+		switch {
+		case err == nil, errors.Is(err, errNotDue), errors.Is(err, world.ErrNotDeleted):
+		case recorded || s.purgeAudited[d.ID]:
+			audited[d.ID] = true
+		}
+		if _, busy := busyReason(err); err != nil && !busy && !errors.Is(err, errNotDue) && !errors.Is(err, world.ErrNotDeleted) && ctx.Err() == nil {
 			s.log.Error("purge a deleted world", "world", d.ID, "error", err)
 		}
 	}
+	// A world no longer due, or purged, needs a fresh record next time.
+	s.purgeAudited = audited
 }

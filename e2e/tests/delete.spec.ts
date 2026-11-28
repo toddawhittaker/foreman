@@ -216,7 +216,7 @@ test("delete a deleted world for good", async ({ page, foreman }) => {
   await page.getByLabel("Type the world's name to confirm").fill("Family base");
   await page.getByRole("button", { name: "Delete for good" }).click();
   await expect(page).toHaveURL(/\/deleted(\?gone=family-base)?$/);
-  await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Deleted the world family-base for good.");
+  await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Deleted the world for good.");
   await expect(page.getByText(/No deleted worlds/)).toBeVisible();
   expect(readdirSync(join(foreman.dataDir, "snapshots", "family-base"))).toEqual([]);
   await checkPage(page);

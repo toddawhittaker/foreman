@@ -517,7 +517,7 @@
   },
   "worlds.deleted.forgood.title": "Supprimer définitivement {world}",
   "worlds.deleted.forgood.undo": "Cette action est irréversible. Le monde ne pourra plus être restauré.",
-  "worlds.deleted.gone": "Le monde {name} a été supprimé définitivement.",
+  "worlds.deleted.gone": "Le monde a été supprimé définitivement.",
   "worlds.deleted.purge_at": "Supprimé définitivement le {date}.",
-  "worlds.deleted.purge_unknown": "Foreman n’a pas pu enregistrer la date de suppression de ce monde : il reste donc jusqu’à ce que vous le supprimiez définitivement."
+  "worlds.deleted.purge_unknown": "La date de suppression définitive de ce monde sera fixée dans l’heure."
 }

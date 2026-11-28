@@ -77,7 +77,7 @@ func TestDeleteForGood(t *testing.T) {
 		t.Errorf("audit: %+v", got)
 	}
 	body := hn.get(rec.Header().Get("Location"), withCookie(c)).Body.String()
-	wantToast(t, "Deleted worlds", body, false, "Deleted the world "+id+" for good.")
+	wantToast(t, "Deleted worlds", body, false, "Deleted the world for good.")
 	if !strings.Contains(body, "No deleted worlds") {
 		t.Errorf("the world is still listed:\n%s", body)
 	}
@@ -170,5 +170,87 @@ func TestSweepGivesLegacyDeletedWorldsThirtyDays(t *testing.T) {
 	srv.sweepOnce(context.Background(), time.Hour)
 	if snaps, _ := hn.worlds.Snapshots(id); len(snaps) != 0 {
 		t.Errorf("not purged 30 days after first sight: %v", snaps)
+	}
+}
+
+// A crafted link cannot claim a world is gone for good: a live world, one
+// still listed and an id never used show no message.
+func TestDeletedGoneMessageOnlyForAWorldReallyGone(t *testing.T) {
+	hn, c, id := deletedSecond(t)
+	for _, other := range []string{"base", id, "never-made", "../x"} {
+		body := hn.get(PathDeleted+"?"+url.Values{"gone": {other}}.Encode(), withCookie(c)).Body.String()
+		if strings.Contains(body, "for good.") && strings.Contains(body, "toast--success") {
+			t.Errorf("gone=%s shows the message:\n%s", other, body)
+		}
+	}
+}
+
+// Fail safe: a purge that keeps failing after world-purge was recorded is
+// logged when it is retried, not recorded again each hour; the record is
+// still written before anything goes.
+func TestSweepRecordsAFailingPurgeOnce(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root removes any file")
+	}
+	hn, _, id := deletedSecond(t)
+	// Nothing in the world's snapshot folder can be renamed or removed.
+	stuck := filepath.Join(hn.worlds.Dirs().Snapshots, id)
+	if err := os.Chmod(stuck, 0o500); err != nil { //nolint:gosec // a test folder made read-only on purpose
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(stuck, 0o700) }) //nolint:gosec // a test folder, made removable again
+	srv := hn.h.(*Handler).srv
+	hn.clock.Advance(world.PurgeAfter)
+	for range 3 {
+		srv.sweepOnce(context.Background(), time.Hour)
+		hn.clock.Advance(time.Hour)
+	}
+	if got := auditsOf(t, hn, AuditWorldPurge); len(got) != 1 {
+		t.Errorf("world-purge recorded %d times, want once: %+v", len(got), got)
+	}
+	if !strings.Contains(hn.logs.String(), "retrying the purge of a deleted world") {
+		t.Errorf("the retry was not logged:\n%s", hn.logs)
+	}
+	if err := os.Chmod(stuck, 0o700); err != nil { //nolint:gosec // a test folder, made removable again
+		t.Fatal(err)
+	}
+	srv.sweepOnce(context.Background(), time.Hour)
+	if snaps, _ := hn.worlds.Snapshots(id); len(snaps) != 0 || len(auditsOf(t, hn, AuditWorldPurge)) != 1 {
+		t.Errorf("after the fault cleared: snapshots %v, audits %d", snaps, len(auditsOf(t, hn, AuditWorldPurge)))
+	}
+}
+
+// A purge refused because the world is busy is tried again next hour; it is
+// not an error in the log.
+func TestSweepDoesNotLogABusyPurgeAsAnError(t *testing.T) {
+	hn, _, id := deletedSecond(t)
+	unlock, err := hn.worlds.Lock(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	hn.clock.Advance(world.PurgeAfter)
+	hn.h.(*Handler).srv.sweepOnce(context.Background(), time.Hour)
+	if strings.Contains(hn.logs.String(), "purge a deleted world") {
+		t.Errorf("a busy purge was logged as an error:\n%s", hn.logs)
+	}
+	if snaps, _ := hn.worlds.Snapshots(id); len(snaps) != 1 || len(auditsOf(t, hn, AuditWorldPurge)) != 0 {
+		t.Errorf("a busy world was purged or recorded: %v", snaps)
+	}
+}
+
+// SPEC 6.6: the sweep runs once at start, so a deleted world not yet timed
+// gets its removal date within seconds, not within the hour.
+func TestSweepTimesDeletedWorldsAtStart(t *testing.T) {
+	hn, _, id := deletedSecond(t)
+	record := filepath.Join(hn.worlds.Dirs().Snapshots, id, world.DeletedFile)
+	if err := os.Remove(record); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	hn.h.(*Handler).Sweep(ctx, time.Hour)
+	if _, err := os.Stat(record); err != nil {
+		t.Errorf("not timed at start: %v", err)
 	}
 }

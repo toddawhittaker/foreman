@@ -24,10 +24,11 @@ var ErrWrongName = errors.New("the name typed does not match the world's name")
 
 // Delete removes a world's folder (SPEC 5.10). typedName must equal the
 // world's name exactly. The final snapshot comes first (SPEC 6.2): if it
-// fails the world is left untouched. Then the delete time is recorded, the
-// folder goes, and last every other snapshot of the world, so only the
+// fails the world is left untouched. Then the folder goes, the delete time
+// is recorded, and last every other snapshot of the world, so only the
 // final one stays, for 30 days (SPEC 6.6). Each step stops the rest when it
-// fails, so the final snapshot is never lost. The folder snapshots/<id>
+// fails, so the final snapshot is never lost. The record is written only
+// once the folder is gone, so a live world never has one. The folder snapshots/<id>
 // stays, so the id is never handed to another world (SPEC 5.2).
 func (m *Manager) Delete(ctx context.Context, id, typedName, by string) error {
 	unlock, err := m.Lock(id)
@@ -69,14 +70,17 @@ func (m *Manager) Delete(ctx context.Context, id, typedName, by string) error {
 		return err
 	}
 	defer func() { _ = snaps.Close() }()
-	if err := m.recordDeleted(snaps, m.now()); err != nil {
-		return fmt.Errorf("record when the world was deleted: %w", err)
-	}
 	if err := m.removeWorld(id); err != nil {
 		return err
 	}
-	// The world is gone already; a snapshot left behind here is still
-	// listed under Deleted worlds and goes with the rest at 30 days.
+	// The world is gone already. Without a delete time the sweep times it
+	// from when it first sees it, and the other snapshots stay until then.
+	if err := m.recordDeleted(snaps, m.now()); err != nil {
+		m.log.Warn("could not record when a world was deleted", "world", id, "error", err)
+		return nil
+	}
+	// A snapshot left behind here is still listed under Deleted worlds and
+	// goes with the rest at 30 days.
 	if err := removeSnapshotsExcept(snaps, final.Name); err != nil {
 		m.log.Warn("could not remove a deleted world's other snapshots", "world", id, "error", err)
 	}
@@ -101,8 +105,8 @@ type DeletedWorld struct {
 	// cannot be read.
 	Name      string
 	Snapshots []Snapshot
-	// DeletedAt is when it was deleted, or when Foreman first saw it
-	// deleted (SPEC 6.6); zero when that could not be recorded.
+	// DeletedAt is when it was deleted, or when the sweep first saw it
+	// deleted (SPEC 6.6); zero until then.
 	DeletedAt time.Time
 }
 

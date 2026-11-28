@@ -1470,6 +1470,9 @@ one says "Set here"; nothing in the environment sets or overrides them.
   world keeps only that one, and Foreman removes it 30 days after the
   delete. Until then it is under **Worlds**, **Deleted worlds**, where
   **Delete for good** removes it at once.
+  The 30 days are counted by the host's clock. If a world's recorded
+  delete time is older than its newest snapshot, Foreman refuses to purge
+  it and starts its 30 days again once the clock is past that snapshot.
 - **Default stop countdown.** The warning a stop or restart gives players
   when it is not given a countdown of its own. 0 means no warning. A
   scheduled restart keeps its own fixed 60-second countdown (section 14).

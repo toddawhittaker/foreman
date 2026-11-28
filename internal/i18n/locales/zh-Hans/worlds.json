@@ -496,7 +496,7 @@
   },
   "worlds.deleted.forgood.title": "永久删除 {world}",
   "worlds.deleted.forgood.undo": "此操作无法撤销。之后将无法再恢复该世界。",
-  "worlds.deleted.gone": "已永久删除世界 {name}。",
+  "worlds.deleted.gone": "已永久删除该世界。",
   "worlds.deleted.purge_at": "将于 {date} 永久删除。",
-  "worlds.deleted.purge_unknown": "Foreman 未能记录此世界的删除时间，因此它会一直保留，直到被手动永久删除。"
+  "worlds.deleted.purge_unknown": "此世界的永久删除日期将在一小时内确定。"
 }

@@ -517,7 +517,7 @@
   },
   "worlds.deleted.forgood.title": "{world} endgültig löschen",
   "worlds.deleted.forgood.undo": "Das lässt sich nicht rückgängig machen. Die Welt kann danach nicht mehr wiederhergestellt werden.",
-  "worlds.deleted.gone": "Die Welt {name} wurde endgültig gelöscht.",
+  "worlds.deleted.gone": "Die Welt wurde endgültig gelöscht.",
   "worlds.deleted.purge_at": "Wird am {date} endgültig entfernt.",
-  "worlds.deleted.purge_unknown": "Foreman konnte nicht festhalten, wann diese Welt gelöscht wurde. Sie bleibt daher, bis du sie endgültig löschst."
+  "worlds.deleted.purge_unknown": "Das Datum, an dem diese Welt endgültig gelöscht wird, wird innerhalb einer Stunde festgelegt."
 }
