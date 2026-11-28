@@ -274,7 +274,9 @@ func (s *server) importPageWith(w http.ResponseWriter, r *http.Request, u store.
 	upload.UploadLimit = zoneLimit(s.saveUploadLimit(r.Context()))
 	folder.CanDownload, upload.CanDownload = s.game != nil, s.game != nil
 	dir := s.worlds.Dirs().Imports
-	if s.hostData != "" {
+	if s.hostInbox != "" {
+		dir = s.hostInbox
+	} else if s.hostData != "" {
 		dir = datadir.Imports(s.hostData)
 	}
 	s.page(w, r, status, u.Username, ImportPage{

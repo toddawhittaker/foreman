@@ -59,6 +59,33 @@ func HostDir(ctx context.Context, dataDir, configured string, d Inspector, mount
 	return "", errHostDir(fmt.Sprintf("Foreman's container has no mount at %s", want))
 }
 
+// HostImports returns the import inbox's host path, for the Import page
+// (SPEC 3.5, 5.5): the source of a mount at dataDir/import when the
+// operator mounts a host folder there, otherwise hostDir's import folder.
+// It never fails: without an answer from Docker it falls back, and it is
+// empty when hostDir is too.
+func HostImports(ctx context.Context, dataDir, hostDir string, d Inspector, mountinfoPath, hostname string) string {
+	fallback := ""
+	if hostDir != "" {
+		fallback = Imports(hostDir)
+	}
+	id := docker.SelfID(mountinfoPath, hostname)
+	if id == "" {
+		return fallback
+	}
+	c, err := d.InspectContainer(ctx, id)
+	if err != nil {
+		return fallback
+	}
+	want := filepath.Clean(Imports(dataDir))
+	for _, m := range c.Mounts {
+		if filepath.Clean(m.Destination) == want && m.Source != "" {
+			return m.Source
+		}
+	}
+	return fallback
+}
+
 func errHostDir(why string) error {
 	return fmt.Errorf("%s, so it cannot find the host path of its data directory. Set FOREMAN_HOST_DATA_DIR to that host path", why)
 }

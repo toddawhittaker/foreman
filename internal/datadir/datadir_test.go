@@ -143,3 +143,29 @@ func TestProbeDirectoryProblems(t *testing.T) {
 		t.Errorf("read-only: the error does not carry its cause: %v", err)
 	}
 }
+
+// SPEC 3.5, 5.5: an operator may mount any host folder as the import inbox;
+// the Import page then names that folder, not the data folder's import/.
+func TestHostImports(t *testing.T) {
+	mi := writeMountinfo(t, "100 90 0:50 / / rw - overlay overlay rw\n")
+	inbox := docker.Container{Mounts: append(append([]docker.Mount{}, self.Mounts...),
+		docker.Mount{Source: "/srv/factorio-old", Destination: "/data/import"})}
+	for _, tc := range []struct {
+		name string
+		f    *fakeInspector
+		want string
+	}{
+		{"own mount at the inbox", &fakeInspector{containers: map[string]docker.Container{"abc123": inbox}}, "/srv/factorio-old"},
+		{"inbox inside the data mount", &fakeInspector{containers: map[string]docker.Container{"abc123": self}}, "/srv/foreman/import"},
+		{"container not found", &fakeInspector{}, "/srv/foreman/import"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := HostImports(context.Background(), "/data/", "/srv/foreman", tc.f, mi, "abc123"); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+	if got := HostImports(context.Background(), "/data", "", &fakeInspector{}, mi, "abc123"); got != "" {
+		t.Errorf("no host data dir and no mount: got %q, want empty", got)
+	}
+}

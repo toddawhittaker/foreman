@@ -66,6 +66,24 @@ func TestImportPageShowsTheHostPath(t *testing.T) {
 	g.wantMissing("import page", body, g.worlds.Dirs().Imports)
 }
 
+// SPEC 3.5, 5.5: an inbox the operator mounts apart from the data folder is
+// named by its own host path.
+func TestImportPageShowsAnInboxMountedApart(t *testing.T) {
+	fake := fakegame.New(t, fakegame.Config{Images: []string{image21}})
+	g := newGameRigOn(t, fake.Host(), fake)
+	h, err := NewHandler(Deps{Config: g.cfg, Store: g.store, Worlds: g.worlds, Game: g.ctrl, Log: g.slog, Now: g.clock.Now,
+		HostDataDir: "/srv/foreman", HostImportDir: "/srv/factorio-old"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.Close)
+	g.h = h
+	g.liveServer = newLiveServerFor(t, g.harness)
+	body := g.get(PathImport)
+	g.wantContains("import page", body, "<code>/srv/factorio-old</code>")
+	g.wantMissing("import page", body, "/srv/foreman/import")
+}
+
 // SPEC 5.5: several ticked folders each become a world named after
 // the folder, with the save's version and Space Age. An unreadable save is
 // skipped with its reason. One download runs per missing version.

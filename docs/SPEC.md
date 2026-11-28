@@ -483,7 +483,9 @@ hand-renamed `saves-2025` folder) as a new world, or upload a save zip and
 sync its mods from the portal (section 9.8). Import copies; it never moves
 or changes the source. Foreman reads a folder to import only from the inbox,
 `<data>/import/`, never from a path the admin types. The Import page names
-the inbox's path on the host (3.5) when Foreman knows it. It reads save zips
+the inbox's path on the host (3.5) when Foreman knows it: the source of a
+mount at `<data>/import/` when the operator mounts any host folder there as
+the inbox, otherwise the data folder's `import/`. It reads save zips
 from the folder's top level and from its `saves/` folder, so a Factorio
 server's own layout imports as it is. It copies `mods/` and the `config/`
 files that 5.1 lists, except `rconpw`: Foreman makes its own (4.5). Other
