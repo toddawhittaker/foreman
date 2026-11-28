@@ -153,6 +153,13 @@
 
   run(document);
   setInterval(refresh, 60000);
+  // On the swap, in the same task, so no frame shows a redraw's time in the
+  // server's shorter words: the local words would push the lines after it
+  // down a frame later (DESIGN 8.11, "nothing moves"). The settle catches
+  // anything a swap's settle step adds.
+  document.addEventListener("htmx:afterSwap", function () {
+    run(document);
+  });
   document.addEventListener("htmx:afterSettle", function () {
     run(document);
   });

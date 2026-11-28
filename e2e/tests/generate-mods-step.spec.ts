@@ -58,6 +58,43 @@ test("the Mods tab of an Unfinished world has the step bar and skips to step 3",
   await expect(page.locator("#generate-form")).toBeVisible({ timeout: 60_000 });
 });
 
+// DESIGN 8.11: before a search, with nothing in the plan, "Mods matching" and
+// "Plan" are a pair on a wide screen: one height, their blueprint drawings
+// level. A search's hits and then a pick move neither the plan's top nor its
+// drawing; the plan is its own height again once hits come.
+test("with the plan empty, step 2's Mods matching and Plan are one height with their drawings level", { tag: "@looks" }, async ({ page, foreman, fakeGame, fakePortal }) => {
+  test.skip(test.info().project.name.startsWith("phone"), "on a phone the plan follows the results");
+  await fakePortal!.add("fp-pair", "1.0.0", ["base >= 2.0"], "2.1");
+  await setUp(page, foreman, fakeGame!);
+  const id = await generate(page, "Pair world");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/worlds/${id}/mods`);
+  await expect(page.locator("#mods-view-find")).toBeChecked();
+  const where = () =>
+    page.evaluate(() => {
+      const box = (sel: string) => document.querySelector(sel)?.getBoundingClientRect();
+      return { results: box("#results")!, plan: box("#plan-panel")!, resultsArt: box("#results > .empty--art"), planArt: box("#plan-panel > .empty--art") };
+    });
+  const before = await where();
+  expect(Math.abs(before.results.top - before.plan.top)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(before.results.height - before.plan.height)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(before.resultsArt!.top - before.planArt!.top)).toBeLessThanOrEqual(0.5);
+  await page.screenshot({ path: `../screenshots/step2-empty-pair-${test.info().project.name}.png` });
+
+  await page.getByLabel("Mod name").fill("fp-pair");
+  await expect(page.locator("#results .hits")).toBeVisible();
+  const hits = await where();
+  expect(Math.abs(hits.plan.top - before.plan.top)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(hits.planArt!.top - before.planArt!.top)).toBeLessThanOrEqual(0.5);
+  // Its own height again, not the hits' column.
+  expect(hits.plan.height).toBeLessThan(hits.results.height);
+
+  await page.getByRole("button", { name: "Add fp-pair to the plan" }).click();
+  await expect(page.locator("#plan-panel")).not.toHaveClass(/plan-panel--empty/);
+  expect(Math.abs((await where()).plan.top - before.plan.top)).toBeLessThanOrEqual(0.5);
+  await checkPage(page);
+});
+
 // SPEC 5.6: with a plan, step 2's main button is "Next: Review N mods". The
 // review keeps step 2 current and ends with the step's footer; its Next
 // installs the plan with the same checks and snapshot as Install, shows the
