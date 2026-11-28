@@ -1490,6 +1490,15 @@ ol.plan-steps > li:not(:last-child)::after {
   margin: 0;
 }
 
+/* The search bar is the split's first row, over the main column only, so
+   the plan's top lines up with the first panel under the bar. The bar keeps
+   its 16 px to that panel at every width. */
+@media (min-width: 40rem) {
+  .split--mods > .mods-bar {
+    margin-block-end: calc(var(--space-4) - var(--space-5));
+  }
+}
+
 @container (min-width: 60rem) {
   .split.split--mods {
     grid-template-columns: minmax(0, 1fr) 24rem;
@@ -1499,6 +1508,15 @@ ol.plan-steps > li:not(:last-child)::after {
   .split--mods > .mod-side {
     grid-column: 2;
     grid-row: 1;
+  }
+
+  .split--mods > .mods-bar {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .split--mods:has(> .mods-bar) > :is(.mods-main, .mod-side) {
+    grid-row: 2;
   }
 
   .mods-bar {
