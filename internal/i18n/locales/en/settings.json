@@ -35,7 +35,6 @@
   "settings.auto_pause.label": "Pause when no one is online",
   "settings.gameplay": "Gameplay",
   "settings.network": "Network",
-  "settings.network.summary": "Upload limits",
   "settings.default.game": "Game default: {value}",
   "settings.default.number": "Game default: {value}. Clear the box to use it.",
   "settings.default.on": "Game default: on",

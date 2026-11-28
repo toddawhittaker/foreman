@@ -35,7 +35,6 @@
   "settings.auto_pause.label": "Mettre en pause quand personne n’est en ligne",
   "settings.gameplay": "Déroulement de la partie",
   "settings.network": "Réseau",
-  "settings.network.summary": "Limites d’envoi",
   "settings.default.game": "Valeur par défaut du jeu : {value}",
   "settings.default.number": "Valeur par défaut du jeu : {value}. Videz le champ pour l’utiliser.",
   "settings.default.on": "Valeur par défaut du jeu : activé",

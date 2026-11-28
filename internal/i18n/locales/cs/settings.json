@@ -35,7 +35,6 @@
   "settings.auto_pause.label": "Pozastavit hru, když nikdo není online",
   "settings.gameplay": "Hratelnost",
   "settings.network": "Síť",
-  "settings.network.summary": "Omezení odesílání",
   "settings.default.game": "Výchozí hodnota hry: {value}",
   "settings.default.number": "Výchozí hodnota hry: {value}. Po vymazání pole platí tato hodnota.",
   "settings.default.on": "Výchozí hodnota hry: zapnuto",

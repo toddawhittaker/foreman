@@ -2056,8 +2056,7 @@ it a card or a plate alike; the class is `card` or `panel`.
   (8.6), Generate's planet rows and raw settings, the resource amounts as
   text (8.8), "Mod tools" on the Mods tab below 64rem (8.11, keeping its
   settings icon), "Emergency actions" on the Server page (6), a snapshot
-  row's "Details" on a phone (8.3), "Upload limits" under Game settings'
-  Network, past console messages, the Worlds list's archived worlds (8.2),
+  row's "Details" on a phone (8.3), past console messages, the Worlds list's archived worlds (8.2),
   a favorite's Details (7.11) and "What saving does" (7.4). Not foldouts: a player's name in the players table (8.12,
   its chevron at the end), the row menus, the user menu and the mod search
   results' own Details toggle.
@@ -3621,21 +3620,34 @@ script each sub-page saves on its own.
 **The form** (`GET /worlds/{id}/settings`) is one `form.panel` of
 fieldsets, one per sub-page, each a setting row: its legend in a title
 column (240 px on a card at least 60rem wide) and its fields beside it.
-On a card at least 72rem wide a section's fields flow two to a row. The
-sections:
+On a card at least 72rem wide a section's fields flow two to a row.
+
+**Fields that share a row line up.** Two short figures (maximum players
+and the AFK kick; autosave interval and slots; upload limit and slots) are
+a `.field-pair`: stacked below a 46rem card, side by side from it, each
+field's label, hint, box and error taking one of four shared rows
+(`grid-template-rows: subgrid`), so their labels, hints and boxes start
+level however a label or hint wraps. From 72rem the pair takes the
+section's own two columns, so its second field starts where the second
+checkbox below it does. Every field keeps 8 px from its label row to its
+hint row and from its hint row to its box, and a group's legend keeps the
+same 8 px to its hint (the game password's state line). A checkbox and a
+box never share a row, since a checkbox's label sits in a 44 px row: the
+a field after a checkbox starts a new row.
+The sections:
 
 - "Listing": name, description (`textarea`, 3 rows), and visibility as
   two radios, "On the local network" and "Hidden".
-- "Players and access": game password (below), maximum players (numeric,
-  hint "0 means no limit"), returning players skip the cap, require user
-  verification, AFK kick.
+- "Players and access": game password (below) on a row of its own, then
+  maximum players (numeric, hint "0 means no limit") beside the AFK kick,
+  then returning players skip the cap and require user verification.
 - "Gameplay": pause when no one is online, pause while someone joins (2.0
   and later), only admins can pause, who may use console commands.
 - "Saving": autosave interval in minutes, autosave slots, and "Save
   without pausing" (fork saving), with its note about the experimental flag
   and memory (SPEC 11.1); disabled with its reason on a non-Linux host.
-- "Network": upload limit and upload slots, under an "Upload limits"
-  disclosure that starts open on this sub-page.
+- "Network": upload limit and upload slots, shown directly as a pair,
+  with no fold: the sub-page holds nothing else to fold them away from.
 
 Every unset field shows what applies (SPEC 17.16): a number box is empty
 with the game's default as its placeholder and in a hint ("Game default: 10.

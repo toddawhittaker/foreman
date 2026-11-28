@@ -556,6 +556,73 @@ main > h1 + p.hint {
   }
 }
 
+/* Two short figures, one stacked on the other on a narrow card. Beside each
+   other, each field's label, hint, box and error take one of four shared
+   rows, so the pair starts its labels, hints and boxes level however many
+   lines a hint wraps to (DESIGN 8.10). The rows keep no gap of their own:
+   the field's 8 px goes before each part instead, so an empty error row
+   adds no space. */
+.field-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+@container (min-width: 46rem) {
+  .field-pair {
+    grid-template-columns: repeat(2, minmax(0, 19rem));
+    grid-template-rows: repeat(4, auto);
+    gap: 0 var(--space-6);
+  }
+
+  .field-pair > .field {
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+
+  .field-pair > .field > * + * {
+    margin-block-start: var(--space-2);
+  }
+}
+
+/* A group's hint sits under its legend as a field's hint sits under its
+   label, and the field after the hint starts a field's gap below it. */
+.setting-row__body fieldset > legend + .hint {
+  margin-block-start: var(--space-2);
+}
+
+.setting-row__body fieldset > .hint + .field {
+  margin-block-start: var(--space-2);
+}
+
+/* Game settings on a wide card: a section's fields flow two to a row, so
+   the long form uses the width beside its titles instead of one narrow
+   column. A pair takes the section's own two columns; lists, notes and
+   anything else that is not a field run across both. A checkbox and a box
+   never share a row: their labels sit at different heights, so a field
+   after a checkbox starts a new row. */
+@container (min-width: 72rem) {
+  .settings > fieldset > .setting-row__body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+    align-items: start;
+  }
+
+  .settings > fieldset > .setting-row__body > :not(.field, .setting-check, fieldset) {
+    grid-column: 1 / -1;
+  }
+
+  .settings > fieldset > .setting-row__body > .field-pair {
+    grid-template-columns: subgrid;
+  }
+
+  .settings > fieldset > .setting-row__body > .setting-check + .field {
+    grid-column: 1;
+  }
+}
+
 /* Settings rows: a 240 px title column from a wide card, so the controls
    start sooner and the long forms use the width beside their titles. */
 @container (min-width: 60rem) {

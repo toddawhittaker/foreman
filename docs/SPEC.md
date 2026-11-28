@@ -2900,8 +2900,8 @@ raw JSON editor for everything else. (P0 form; P1 raw editor)
 - **The form changes only the keys it shows.** Every other key, and the
   file's layout and key order, are kept.
 - **Groups.** Listing (name, description, visibility), Players and access
-  (game password, max players, returning players skip the cap, user
-  verification, AFK kick), Gameplay (auto-pause, pause while someone joins,
+  (game password, max players, AFK kick, returning players skip the cap,
+  user verification), Gameplay (auto-pause, pause while someone joins,
   only admins can pause, who may use console commands), Saving (interval,
   slots, fork saving), Network (upload limit and slots), Admins, the ban
   list and the whitelist (8.3). `auto_pause_when_players_connect` is hidden
