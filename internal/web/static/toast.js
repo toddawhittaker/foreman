@@ -1,8 +1,9 @@
 // Toasts (DESIGN 6, "Toasts"): result messages over the page. A success is
 // read out through #announcer and closes itself after a while, waiting while
 // the pointer or focus is on it; an error is read out through #alerts and
-// stays until closed. No toast ever takes focus, though a link in its words
-// can be reached by keyboard and holds it open. When one closes, those under
+// stays until closed. A success whose words hold a link stays until closed
+// too, since a keyboard user reaches it only after the page's own controls.
+// No toast ever takes focus. When one closes, those under
 // it slide up into its place. A toast that comes after the
 // page is the "toast-oob" partial in an htmx answer, newest first in #toasts;
 // one in an error answer, which htmx does not swap, is taken from it here.
@@ -96,6 +97,7 @@
       return;
     }
     if (text) announce("announcer", text);
+    if (words && words.querySelector("a[href]")) return;
     let timer = 0;
     let hovered = false;
     let focused = false;
