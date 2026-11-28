@@ -165,13 +165,17 @@ test("toasts stack in one fixed place that stays put while the page scrolls", as
     const a = await toasts(page).first().evaluate((el) => el.getBoundingClientRect().toJSON());
     await ask(page, 200, toastOOB("error", "Second."));
     await expect(toasts(page)).toHaveCount(2);
-    // The toast already shown keeps its exact box; the newest goes on top.
+    // The toast already shown keeps its exact box; the newest goes under it.
     const [b, a2] = await toasts(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
     expect(a2, `${size.width}: the first toast moved`).toEqual(a);
-    expect(b.y + b.height).toBeLessThanOrEqual(a.y);
+    expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
+    // Just under the top bar, at the window's end side.
+    const bar = (await page.locator("body > header.site").boundingBox())!;
+    expect(Math.round(a.y - (bar.y + bar.height)), `${size.width}: 16 px under the top bar`).toBe(16);
+    expect(Math.round(size.width - (a.x + a.width)), `${size.width}: 16 px in from the side`).toBe(16);
     // Whole, inside the window.
-    expect(a.y + a.height).toBeLessThanOrEqual(size.height);
-    expect(b.y).toBeGreaterThanOrEqual(0);
+    expect(b.y + b.height).toBeLessThanOrEqual(size.height);
+    expect(a.y).toBeGreaterThanOrEqual(0);
     expect(a.x).toBeGreaterThanOrEqual(0);
     expect(a.x + a.width).toBeLessThanOrEqual(size.width);
     const at = await page.locator("#toasts").boundingBox();
@@ -246,15 +250,15 @@ test("Escape closes the newest toast, unless a menu or a text field has the key"
   await expect(toasts(page)).toContainText("Older.");
 });
 
-test("on a phone the toast sits above the foot bar and never covers the focused control", async ({ page, foreman }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("on a phone the toast stays clear of the foot bar and never covers the focused control", async ({ page, foreman }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
   await createAdmin(page);
   seedWorld(foreman);
   await page.goto("/worlds/base/settings?section=players");
   await show(page, "error", "The save failed because the server could not be reached. Try again in a moment.");
   const bar = page.locator(".form-foot");
   const stack = page.locator("#toasts");
-  // Over the bar, not on it.
+  // Nowhere near the bar.
   const [s, b] = [(await stack.boundingBox())!, (await bar.boundingBox())!];
   expect(s.y + s.height).toBeLessThanOrEqual(b.y);
   // A field drawn 4 px under the toast's top edge, reached by Tab.
@@ -263,8 +267,13 @@ test("on a phone the toast sits above the foot bar and never covers the focused 
       (el) => el.checkVisibility({ visibilityProperty: true }) && !el.closest(".form-foot, #toasts"),
     );
     const top = document.getElementById("toasts")!.getBoundingClientRect().top;
+    // The first field the page can scroll to there.
+    const room = document.documentElement.scrollHeight - innerHeight - scrollY;
     const fields = tabbable.filter((el) => el.matches("input, select, textarea") && el.getBoundingClientRect().height < 60);
-    const target = fields[fields.length - 1];
+    const target = fields.find((el) => {
+      const by = el.getBoundingClientRect().top - (top + 4);
+      return by > 0 && by <= room && tabbable.indexOf(el) > 0;
+    })!;
     window.scrollBy(0, target.getBoundingClientRect().top - (top + 4));
     const r = target.getBoundingClientRect();
     target.setAttribute("data-under-toast", "");
@@ -277,8 +286,19 @@ test("on a phone the toast sits above the foot bar and never covers the focused 
   await expect(target).toBeFocused();
   const t = (await target.boundingBox())!;
   const s2 = (await stack.boundingBox())!;
-  expect(t.y + t.height, "the focused field ends above the toast").toBeLessThanOrEqual(s2.y);
-  expect(t.y).toBeGreaterThanOrEqual(0);
+  expect(t.y, "the focused field starts below the toast").toBeGreaterThanOrEqual(s2.y + s2.height);
+  expect(t.y + t.height).toBeLessThanOrEqual(640);
+});
+
+test("a page that fits the window does not scroll while a toast shows", async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/settings/api-tokens");
+  const fit = await page.evaluate(() => document.documentElement.scrollHeight);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: fit + 20 });
+  await show(page, "success", "Turned REST API access on.");
+  await expect(toasts(page)).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
 });
 
 test("at 320 px a tall stack stays inside the window and scrolls", async ({ page }) => {

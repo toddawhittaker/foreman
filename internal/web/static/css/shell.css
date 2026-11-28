@@ -781,9 +781,9 @@ html:has(.form-foot, .select-bar) {
   --foot-bar-room: min(11rem, 50dvh);
 }
 
-/* Each page's own bar sets only its room, here and in its page file, so the
-   toasts lift above the same bar and the room adds up with theirs. A page
-   without one keeps the desk's small gap from 40rem (base.css). */
+/* Each page's own bar sets only its room, here and in its page file, and
+   this one rule turns it into the page's scroll padding. A page without one
+   keeps the desk's small gap from 40rem (base.css). */
 html {
   scroll-padding-block-end: var(--foot-bar-room, 0rem);
 }
@@ -1816,10 +1816,9 @@ main > .crumb {
 }
 
 /* ==== Toasts (DESIGN 6, "Toasts"): result messages over the page. With
-   script they float at the window's foot, above any bar stuck there, and take
-   no room; without it they stay first in the page and keep their room. */
-/* Newest first: a toast comes in on top of the stack, so the ones already
-   shown keep their place (the stack grows up from its foot). */
+   script they float at the window's top end corner, just under the top bar,
+   and take no room; without it they stay last in the page and keep their
+   room. */
 .toasts {
   display: grid;
   gap: var(--space-2);
@@ -1830,30 +1829,29 @@ main > .crumb {
 }
 
 @media (scripting: enabled) {
+  /* The region keeps newest first, for reading; it is drawn newest last,
+     so a new toast lands under the ones already shown and they keep their
+     exact place. toast.js measures the top bar into --site-room. */
   .toasts {
     position: fixed;
-    inset-block-end: calc(var(--space-4) + var(--foot-bar-room, 0rem));
+    inset-block-start: calc(var(--site-room, 3.5rem) + var(--space-4));
     inset-inline-end: var(--space-4);
     z-index: 20;
+    display: flex;
+    flex-direction: column-reverse;
     inline-size: min(28rem, calc(100% - 2 * var(--space-4)));
     /* A tall stack scrolls inside the window instead of running off it
        (WCAG 1.4.10). */
-    max-block-size: calc(100dvh - 2 * var(--space-4) - var(--foot-bar-room, 0rem));
+    max-block-size: calc(100dvh - var(--site-room, 3.5rem) - 2 * var(--space-4));
     overflow-y: auto;
     pointer-events: none;
   }
 
-  /* A control scrolled into view clears the stack too (WCAG 2.4.11), and
-     the page gets as much room at its end, so its last control can scroll
-     clear. toast.js measures the stack into --toast-room. */
+  /* A control scrolled into view clears the stack (WCAG 2.4.11). The page
+     gains no room, so a page that fits the window never scrolls for a
+     toast. toast.js measures the stack into --toast-room. */
   html:has(.toasts > .toast) {
-    --toast-clear: calc(var(--foot-bar-room, 0rem) + var(--toast-room, 0rem) + var(--space-4) + var(--space-2));
-    scroll-padding-block-end: var(--toast-clear);
-  }
-
-  html:has(.toasts > .toast) body::after {
-    content: "";
-    block-size: var(--toast-clear);
+    scroll-padding-block-start: calc(var(--site-room, 3.5rem) + var(--toast-room, 0rem) + var(--space-4) + var(--space-2));
   }
 
   .toast {
