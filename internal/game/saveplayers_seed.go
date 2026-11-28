@@ -188,7 +188,7 @@ func (c *Controller) readPlayersRecord(id string) (rec saveplayers.Record, ok, n
 func (c *Controller) savePlayersView(id string, rec saveplayers.Record) SavePlayersView {
 	v := SavePlayersView{
 		State: SavePlayersReady, Save: rec.Basis.Save, TrackedSince: rec.TrackedSince,
-		GameTime:      time.Duration(rec.GameSeconds()) * time.Second,
+		GameTime: time.Duration(rec.GameSeconds()) * time.Second,
 		// A good read of a save at tick 0 is a known zero (SPEC 8.15).
 		GameTimeKnown: rec.GameTicks > 0 || rec.Seeded(),
 		Inexact:       rec.Inexact,
