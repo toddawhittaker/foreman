@@ -5571,6 +5571,11 @@ fold head are in the epic pull request.
 - **The Server page buttons keep their place in English only.** Their row
   reserves 46rem, sized for the English labels at 1280 px; a longer
   language can still move them when the server's state changes (T5).
+- **A Mods, update or player-action result can still lose its toast**
+  if the action ends within milliseconds: those answers go to the Server
+  page without `?result=1`, so the old page's stream can show the toast
+  and mark it shown before the new page loads. Start, Stop, Restart and
+  Download no longer can (T6).
 - **A misfit's deeper dependencies** (past its own direct ones) are not
   checked until it is ticked (B).
 - **CSS:** 221 page restyles of shared components are allowlisted for
