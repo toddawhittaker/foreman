@@ -35,7 +35,6 @@
   "settings.auto_pause.label": "Ставить на паузу, когда никого нет в сети",
   "settings.gameplay": "Игровой процесс",
   "settings.network": "Сеть",
-  "settings.network.summary": "Ограничения скорости передачи",
   "settings.default.game": "По умолчанию в игре: {value}",
   "settings.default.number": "По умолчанию в игре: {value}. Очистите поле, чтобы использовать его.",
   "settings.default.on": "По умолчанию в игре: включено",

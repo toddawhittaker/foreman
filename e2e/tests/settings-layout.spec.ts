@@ -1,4 +1,4 @@
-import { test, expect, createAdmin, adminPassword, checkPage } from "./foreman.js";
+import { test, expect, createAdmin, adminPassword, checkPage, seedWorld } from "./foreman.js";
 import type { Page } from "@playwright/test";
 
 // The Settings area holds still (DESIGN 6, "The page header" and "Toasts";
@@ -190,5 +190,100 @@ test.describe("with a secret key", () => {
       expect(after[".setting-rows"].x, label).toBe(before[".setting-rows"].x);
       if (!phone) expect(after[".setting-rows"].y, label).toBe(before[".setting-rows"].y);
     });
+  });
+});
+
+// A world's Game settings (DESIGN 8.10): fields side by side start their
+// label, hint and box level, and every field keeps the same 8 px from its
+// label row to its hint row and from its hint row to its box. A row is as
+// tall as its tallest part, so a gap is measured from the row's lowest edge.
+test.describe("Game settings fields", () => {
+  test.use({ fakeGameOn: true });
+
+  type Part = { top: number; bottom: number };
+  type Field = { id: string; label: Part; hint: Part; box: Part };
+
+  // Each labelled field of the shown section: its label (or legend), its hint and its box.
+  async function fields(page: Page): Promise<Field[]> {
+    return page.evaluate(() => {
+      const part = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        return { top: r.top + scrollY, bottom: r.bottom + scrollY };
+      };
+      const body = document.querySelector("form.settings > fieldset:not([hidden]) > .setting-row__body")!;
+      return [...body.querySelectorAll(".field")].flatMap((f) => {
+        const label = f.querySelector(":scope > label");
+        const hint = f.querySelector(":scope > .hint");
+        const box = f.querySelector(":scope > :is(input, select, textarea)");
+        return label && hint && box ? [{ id: box.id, label: part(label), hint: part(hint), box: part(box) }] : [];
+      });
+    });
+  }
+
+  for (const width of [1280, 2000]) {
+    test(`at ${width} px fields in a row line up and keep one spacing`, async ({ page, foreman }) => {
+      await createAdmin(page);
+      seedWorld(foreman);
+      await page.setViewportSize({ width, height: 1000 });
+      for (const section of ["players", "saving", "network", "gameplay", "admins"]) {
+        await page.goto(`/worlds/base/settings?section=${section}`);
+        const all = await fields(page);
+        const rows = new Map<number, Field[]>();
+        for (const f of all) {
+          const key = [...rows.keys()].find((t) => Math.abs(t - f.label.top) <= 1) ?? f.label.top;
+          rows.set(key, [...(rows.get(key) ?? []), f]);
+        }
+        for (const row of rows.values()) {
+          const at = `${width} ${section} ${row.map((f) => f.id).join(" + ")}`;
+          const labelEnd = Math.max(...row.map((f) => f.label.bottom));
+          const hintEnd = Math.max(...row.map((f) => f.hint.bottom));
+          for (const f of row) {
+            expect(Math.abs(f.label.top - row[0].label.top), `${at}: label tops`).toBeLessThanOrEqual(1);
+            expect(Math.abs(f.hint.top - row[0].hint.top), `${at}: hint tops`).toBeLessThanOrEqual(1);
+            expect(Math.abs(f.box.top - row[0].box.top), `${at}: box tops`).toBeLessThanOrEqual(1);
+            expect(Math.abs(f.hint.top - labelEnd - 8), `${at}: ${f.id} label to hint`).toBeLessThanOrEqual(1);
+            expect(Math.abs(f.box.top - hintEnd - 8), `${at}: ${f.id} hint to box`).toBeLessThanOrEqual(1);
+          }
+        }
+        if (section === "players") {
+          // The two figures share a row; the password's legend keeps a label's gap to its hint.
+          const ids = [...rows.values()].map((r) => r.map((f) => f.id).sort().join(" "));
+          expect(ids, `${width} players rows`).toContain("afk-autokick max-players");
+          const legend = await page.locator("#settings-joining fieldset > legend").boundingBox();
+          const state = await page.locator("#pw-state").boundingBox();
+          expect(Math.abs(state!.y - (legend!.y + legend!.height) - 8), `${width} legend to hint`).toBeLessThanOrEqual(1);
+        }
+        if (section === "gameplay") {
+          // A checkbox and a box never share a row: their labels sit at different heights.
+          const select = await page.locator("#allow-commands").boundingBox();
+          const check = await page.locator("#only-admins-pause").boundingBox();
+          expect(select!.y, `${width} gameplay: the select starts a row of its own`).toBeGreaterThan(check!.y + check!.height);
+        }
+      }
+      await page.goto("/worlds/base/settings?section=players");
+      await checkPage(page);
+    });
+  }
+
+  test("Network shows its two fields with no fold, and no page scrolls sideways at 320 px", async ({ page, foreman }) => {
+    await createAdmin(page);
+    seedWorld(foreman);
+    await page.goto("/worlds/base/settings?section=network");
+    await expect(page.locator("#settings-network details")).toHaveCount(0);
+    await expect(page.getByLabel("Upload limit in KB per second")).toBeVisible();
+    await expect(page.getByLabel("Upload slots")).toBeVisible();
+    await checkPage(page);
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const section of ["players", "saving", "network"]) {
+        await page.goto(`/worlds/base/settings?section=${section}`);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${width} ${section} scrolls sideways`).toBe(true);
+        // One column: the pair's second field sits under the first.
+        const pair = page.locator("form.settings > fieldset:not([hidden]) .field-pair > .field");
+        const [a, b] = [await pair.nth(0).boundingBox(), await pair.nth(1).boundingBox()];
+        expect(b!.y, `${width} ${section} stacks its pair`).toBeGreaterThan(a!.y + a!.height);
+      }
+    }
+    await checkPage(page);
   });
 });

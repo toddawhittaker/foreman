@@ -35,7 +35,6 @@
   "settings.auto_pause.label": "无人在线时暂停",
   "settings.gameplay": "游戏玩法",
   "settings.network": "网络",
-  "settings.network.summary": "上传限制",
   "settings.default.game": "游戏默认值：{value}",
   "settings.default.number": "游戏默认值：{value}。清空输入框即可使用默认值。",
   "settings.default.on": "游戏默认值：开启",
