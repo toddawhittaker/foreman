@@ -258,3 +258,28 @@ test("on a wide screen the Plan card's top lines up with the first panel under t
     expect(Math.round(panel - bar), `${view}: 16 px under the bar`).toBe(16);
   }
 });
+
+// DESIGN 8.11: a finished world's Find a mod view draws the pair as step 2
+// does: before a search, with nothing in the plan, "Mods matching" and "Plan"
+// are one height and their blueprint drawings are level.
+test("with the plan empty, Find a mod's Mods matching and Plan are one height with their drawings level", { tag: "@looks" }, async ({ page, foreman }, info) => {
+  test.skip(info.project.name.startsWith("phone"), "on a phone the plan follows the results");
+  await createAdmin(page);
+  seedWorld(foreman, { mods: {} });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/worlds/base/mods");
+  await showModsView(page, "find");
+  const [results, plan, resultsArt, planArt] = await page.evaluate(() =>
+    ["#results", "#plan-panel", "#results > .empty--art", "#plan-panel > .empty--art"].map((sel) => {
+      const r = document.querySelector(sel)!.getBoundingClientRect();
+      return { top: r.top, height: r.height };
+    }),
+  );
+  expect(Math.abs(results.top - plan.top)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(results.height - plan.height)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(resultsArt.top - planArt.top)).toBeLessThanOrEqual(0.5);
+  // The Installed mods view is taller; the plan keeps its own height there.
+  await showModsView(page, "installed");
+  const [main, side] = await page.evaluate(() => [".mods-main", "#plan-panel"].map((sel) => document.querySelector(sel)!.getBoundingClientRect().height));
+  expect(side).toBeLessThan(main);
+});

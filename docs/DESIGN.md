@@ -3953,9 +3953,14 @@ bar keeps its frame while the other cards lie flat.
 
 - "Mods matching" is always there. Before a search it says "Type at
   least 2 characters of a mod's name in Find a mod. Matching mods show
-  here." and is drawn as one quiet line under Find a mod, not a plate: its
-  heading at `--text-sm` in `text-muted` and the sentence beside it, with
-  no face or edge, so the first results start right under the box. With script, typing replaces only this panel 300 ms after the
+  here." with the blueprint drawing (7.6), right under its title band, and
+  the notes on what the search looks in follow it. On a wide screen,
+  beside an empty plan, the two plates are a pair: one height, the row's,
+  and their drawings level, as each sits right under a title band of the
+  same height. Once hits come the plan is its own height again and sticks;
+  its top and its drawing stay where they were, so neither a search nor a
+  pick moves them. The finished world's Find a mod view and Generate's
+  step 2 draw the pair the same way. With script, typing replaces only this panel 300 ms after the
   last key (htmx); under 2 characters the server sends that sentence back
   and asks the portal nothing. A reply that no longer matches the box is
   dropped. The count, the empty sentence or the error is read out through
@@ -4125,7 +4130,9 @@ take on the page is told under the confirm button:
   buttons, then "Changes:" (every group, the "stay as they are" fold or
   "Nothing changes at this version", and the no-script Recalculate). A
   tick grows only the changes, which come after every control, so no box,
-  step or button moves. On a box at least 64rem wide the choices hold the
+  step or button moves, at any frame of the redraw: a time in a step ("Keep
+  the snapshot from …") is put in local words as the redraw is swapped in,
+  before the page is drawn, not once it settles. On a box at least 64rem wide the choices hold the
   first column (2fr) and the second (3fr), after a 1 px `line`, stacks the
   rest in the same order: "This will:", the countdown and the buttons, then
   the changes. A plan with nothing to choose keeps the changes in the first

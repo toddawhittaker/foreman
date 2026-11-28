@@ -1577,6 +1577,28 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
+/* Before any hit, "Mods matching" leads with its sentence and drawing and
+   its notes follow, so its drawing sits right under the title band, where
+   an empty plan draws its own: the two blueprint ghosts line up and keep
+   their place when hits come. The notes are hints on the box, so either
+   order reads (DESIGN 8.11). */
+#results:has(> .empty) > .mods-find__notes {
+  order: 1;
+}
+
+/* Side by side in the Find a mod view, an empty plan beside results with no
+   hits is a pair with them: one height, the row's. Once hits come the plan
+   is its own height again and sticks as before; its top and its drawing
+   stay where they were. Without script both views show, so there is no
+   pair. */
+@media (scripting: enabled) {
+  @container (min-width: 60rem) {
+    .split--mods:has(#mods-view-find:checked):not(:has(#results .hits)) > .mod-side:has(> .plan-panel--empty) {
+      align-content: stretch;
+    }
+  }
+}
+
 @media (max-width: 39.99rem) {
   .mods-bar .mods-view {
     display: flex;

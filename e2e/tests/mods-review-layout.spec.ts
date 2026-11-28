@@ -1,4 +1,4 @@
-import { test, expect, checkPage, setUpModsWorld, version20 } from "./foreman.js";
+import { test, expect, checkPage, setUpModsWorld, version20, doneBox, live } from "./foreman.js";
 import type { Page } from "@playwright/test";
 
 // DESIGN 8.11, SPEC 9.2: the mod plan review's layout. One column reads the
@@ -108,6 +108,71 @@ test("ticking and unticking an offer moves no tick box, step or button", { tag: 
     await noHorizontalScroll(page);
   }
   await checkPage(page);
+});
+
+// Decision 6 (fixes 21), DESIGN 8.11: nothing above the changes moves at any
+// frame of a tick's redraw, not only once it settles. A sampler in the page
+// reads the steps' and buttons' places every frame and after every change to
+// the page, while the redraw swaps the plan in. The world first gets a mod
+// change, so the next plan keeps that snapshot and its step names a time: a
+// time the page puts in local words, which are longer than the server's.
+test("a tick's redraw moves no step or button at any frame", { tag: "@looks" }, async ({ page, fakePortal }) => {
+  await fakePortal!.add("fp-first", "1.0.0", ["base >= 2.0"]);
+  await page.goto("/worlds/base/mods/plan?kind=install&name=fp-first");
+  await page.getByRole("button", { name: "Install 1 mod" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(doneBox(page)).toContainText("Installed fp-first in Base.", live);
+  // The page's clock stands still ten minutes on, so the time's age reads the
+  // same before and after the redraw.
+  await page.clock.setFixedTime(Date.now() + 10 * 60_000);
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(plan);
+    await expect(ticks(page)).toHaveCount(3);
+    await expect(steps(page).filter({ hasText: "Keep the snapshot from" })).toContainText("(10 minutes ago)");
+    await page.evaluate(() => {
+      const w = window as unknown as { samples: number[][]; stopSampling: () => void };
+      const read = () =>
+        [...document.querySelectorAll("#plan-steps, ol.plan-steps > li, .confirm__act a, .confirm__act button")].map(
+          (el) => el.getBoundingClientRect().top + scrollY,
+        );
+      w.samples = [read()];
+      let on = true;
+      const frame = () => {
+        if (!on) return;
+        w.samples.push(read());
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+      const watch = new MutationObserver(() => w.samples.push(read()));
+      watch.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+      w.stopSampling = () => {
+        on = false;
+        watch.disconnect();
+      };
+    });
+    const opt = page.getByRole("checkbox", { name: "fp-opt offered by fp-main" });
+    await opt.check();
+    await expect(page.locator("#mod-plan .plan-row", { hasText: "fp-opt" }).first()).toContainText("offered by fp-main");
+    await opt.uncheck();
+    await expect(page.locator("#mod-plan .plan-row", { hasText: "offered by fp-main" })).toHaveCount(0);
+    // Let the settle step and a few frames after it pass.
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+    const samples = await page.evaluate(() => {
+      const w = window as unknown as { samples: number[][]; stopSampling: () => void };
+      w.stopSampling();
+      return w.samples;
+    });
+    const first = samples[0];
+    expect(first.length).toBeGreaterThan(4);
+    expect(samples.length).toBeGreaterThan(10);
+    for (const [n, s] of samples.entries()) {
+      expect(s.length, `${width} px, sample ${n}`).toBe(first.length);
+      for (let i = 0; i < first.length; i++) {
+        expect(Math.abs(s[i] - first[i]), `${width} px, sample ${n} of ${samples.length}, element ${i}`).toBeLessThanOrEqual(0.5);
+      }
+    }
+  }
 });
 
 // DESIGN 7.1: a step's number lines up with its sentence's first line, however many lines the sentence takes.
