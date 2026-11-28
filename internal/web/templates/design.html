@@ -108,9 +108,18 @@
   <label class="check"><input type="radio" name="{{.Theme}}-theme"> {{t "common.theme.light"}}</label>
   <label class="check"><input type="radio" name="{{.Theme}}-theme"> {{t "common.theme.dark"}}</label>
 </fieldset>
-<div class="field field--short">
-  <label for="{{.Theme}}-max">{{t "settings.max_players.label"}}</label>
-  <input id="{{.Theme}}-max" type="text" inputmode="numeric" autocomplete="off" value="0">
+{{- /* Short figures go two to a row, as the game settings draw them (DESIGN 8.10). No page draws a lone short field. The second label is longer than the AFK kick's, so it wraps in this page's wider column as the AFK kick's wraps in the Players card at 1280 px, and the first label takes its two lines' height. */}}
+<div class="field-pair">
+  <div class="field field--short">
+    <label for="{{.Theme}}-max">{{t "settings.max_players.label"}}</label>
+    <p class="hint" id="{{.Theme}}-max-hint">{{t "settings.max_players.hint"}} {{t "settings.default.number" "value" 0}}</p>
+    <input id="{{.Theme}}-max" type="text" inputmode="numeric" autocomplete="off" value="0" aria-describedby="{{.Theme}}-max-hint">
+  </div>
+  <div class="field field--short">
+    <label for="{{.Theme}}-second">{{t "settings.ignore_limit.label"}}</label>
+    <p class="hint" id="{{.Theme}}-second-hint">{{t "settings.afk.hint"}} {{t "settings.default.number" "value" 0}}</p>
+    <input id="{{.Theme}}-second" type="text" inputmode="numeric" autocomplete="off" value="0" aria-describedby="{{.Theme}}-second-hint">
+  </div>
 </div>
 <div class="exchange">
   <div class="field">
