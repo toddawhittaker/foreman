@@ -171,6 +171,7 @@ func serve(cfg *config.Config) error {
 		return err
 	}
 	slog.Info("data directory", "container_path", cfg.DataDir, "host_path", hostDir)
+	hostImports := datadir.HostImports(ctx, cfg.DataDir, hostDir, dockerClient, datadir.MountinfoPath, hostname)
 	st, err := store.Open(ctx, datadir.Database(cfg.DataDir))
 	if err != nil {
 		return err
@@ -242,7 +243,7 @@ func serve(cfg *config.Config) error {
 	var updating sync.WaitGroup
 	updating.Go(func() { updates.Run(updateCtx) })
 	defer func() { stopUpdates(); updating.Wait() }()
-	handler, err := web.NewHandler(web.Deps{Updates: updates, Config: cfg, Store: st, Worlds: worlds, Favorites: favorites, Game: games, Releases: releases.New(), Previewer: games, Account: portalAccount, Portal: modportal.New(), Notifier: notifier, Scheduler: scheduler, HostDataDir: hostDir, Log: slog.Default()})
+	handler, err := web.NewHandler(web.Deps{Updates: updates, Config: cfg, Store: st, Worlds: worlds, Favorites: favorites, Game: games, Releases: releases.New(), Previewer: games, Account: portalAccount, Portal: modportal.New(), Notifier: notifier, Scheduler: scheduler, HostDataDir: hostDir, HostImportDir: hostImports, Log: slog.Default()})
 	if err != nil {
 		return err
 	}

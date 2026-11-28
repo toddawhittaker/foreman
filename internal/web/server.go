@@ -71,8 +71,11 @@ type Deps struct {
 	// HostDataDir is the data directory's path on the Docker host (SPEC
 	// 3.5), so a page can name a folder the admin reaches there.
 	HostDataDir string
-	Log         *slog.Logger
-	Now         func() time.Time // time.Now when nil
+	// HostImportDir is the import inbox's path on the host, which an
+	// operator may mount apart from the data directory (SPEC 3.5, 5.5).
+	HostImportDir string
+	Log           *slog.Logger
+	Now           func() time.Time // time.Now when nil
 	// OIDCTransport makes the calls to the identity provider; nil means the
 	// default. Tests give one that trusts their certificate.
 	OIDCTransport http.RoundTripper
@@ -100,6 +103,7 @@ type server struct {
 	portal    ModPortal
 	planner   *mods.Planner
 	hostData  string
+	hostInbox string
 	notifier  *notify.Notifier
 	scheduler *schedule.Scheduler
 	runs      *gameRuns
@@ -184,6 +188,7 @@ func NewHandler(d Deps) (*Handler, error) {
 		drafts:    newDraftStore(now),
 		account:   account,
 		hostData:  d.HostDataDir,
+		hostInbox: d.HostImportDir,
 		notifier:  d.Notifier,
 		scheduler: d.Scheduler,
 		runs:      newGameRuns(),

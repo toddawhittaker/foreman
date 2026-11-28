@@ -697,6 +697,21 @@ default it is refused while players are online.
    pick the folder, check the game version and Space Age setting, and
    choose **Import folder**. Import copies; the source is never changed.
 
+Foreman reads folders to import only from its inbox, never from a path you
+type, because it can see only what is mounted into its container. To import
+from a folder that lives elsewhere on the host, mount it as the inbox in
+your Compose file instead of copying it, read-only if you like:
+
+```yaml
+    volumes:
+      - ./data:/data
+      - /srv/factorio-old:/data/import:ro
+```
+
+Restart Foreman. Each folder inside `/srv/factorio-old` is then offered under
+**Import a folder**, and the Import page names `/srv/factorio-old` as the
+inbox.
+
 To switch, choose **Switch** next to another world on the Worlds page. The
 confirmation says which world stops. Both worlds get a "Before switch"
 snapshot, and the game starts again on the new world, with that world's
