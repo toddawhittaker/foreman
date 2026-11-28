@@ -35,8 +35,9 @@ func kinds(lines []string) []Kind {
 }
 
 func TestParseLineSigtermTranscripts(t *testing.T) {
-	// Start, /server-save, one autosave, then SIGTERM.
-	want := []Kind{KindLoadStarted, KindInGame, KindServerSaveStarted, KindSaveFinished, KindSaveStarted, KindSaveFinished}
+	// Start, /server-save, one autosave, then SIGTERM and the save as the
+	// game quits, which ends with "Goodbye".
+	want := []Kind{KindLoadStarted, KindInGame, KindServerSaveStarted, KindSaveFinished, KindSaveStarted, KindSaveFinished, KindGameExited}
 	for _, v := range versions {
 		t.Run(v, func(t *testing.T) {
 			got := kinds(transcript(t, v, "run-sigterm.log"))
@@ -118,6 +119,8 @@ func TestParseLineRealLines(t *testing.T) {
 		{"loading a mod", "   0.033 Loading mod base 2.1.24 (data.lua)", Event{}},
 		{"closing state", "  64.867 Info ServerMultiplayerManager.cpp:809: updateTick(3814) changing state from(Disconnected) to(Closed)", Event{}},
 		{"failed state", "   0.361 Info ServerMultiplayerManager.cpp:814: updateTick(4294967295) changing state from(CreatingGame) to(InitializationFailed)", Event{Kind: KindLoadFailed}},
+		{"quit", "2026-11-03T22:27:44.947400451Z   65.272 Goodbye", Event{Kind: KindGameExited, Time: time.Date(2026, 11, 3, 22, 27, 44, 947400451, time.UTC)}},
+		{"chat is not a quit", "2026-11-03 22:27:44 [CHAT] ann: Goodbye", Event{}},
 		{"empty", "", Event{}},
 		{"windows line ending", "   3.279 Info AppManagerStates.cpp:2131: Saving finished\r", Event{Kind: KindSaveFinished}},
 	}

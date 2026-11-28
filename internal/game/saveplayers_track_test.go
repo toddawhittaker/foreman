@@ -521,3 +521,38 @@ func countUpdates(ch <-chan Update, k UpdateKind) int {
 		}
 	}
 }
+
+// SPEC 8.14: the game writes its save again as it quits, and logs no
+// "Saving finished" for it, only "Goodbye" once the file is whole
+// (testdata/README.md, section 3). The record moves to that save, so after
+// a stop or a restart it still matches the save that loads and the page
+// still shows each player's play time; also when the monitor saw the stop
+// before the line was read.
+func TestTrackExitSaveRebases(t *testing.T) {
+	for _, endFirst := range []bool{false, true} {
+		name := "line first"
+		if endFirst {
+			name = "end first"
+		}
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t, rigOptions{noRun: true})
+			id := r.newWorld("Exit save")
+			r.putPlayersRecord(id, trackT0)
+			r.c.trackLine(id, Event{Kind: KindLoadStarted, Time: trackT0.Add(time.Second)}, "base.zip", true)
+			// The stop's /server-save, then the save as the game quits,
+			// which rewrites the same file.
+			r.putSave(id, "2.1.24-no-space-age.zip", "base.zip", time.Now().Add(-time.Minute))
+			r.c.trackLine(id, Event{Kind: KindSaveFinished, Time: trackT0.Add(5 * time.Minute)}, "", true)
+			r.putSave(id, "2.1.24-space-age.zip", "base.zip", time.Now())
+			if endFirst {
+				r.c.trackRunEnd(id, runEnd{at: trackT0.Add(6 * time.Minute), started: trackT0})
+			}
+			r.c.trackLine(id, ParseLine(trackT0.Add(5*time.Minute+time.Second).Format(time.RFC3339Nano)+"   65.272 Goodbye"), "", true)
+			rec := r.playersRecord(id)
+			want, _ := r.c.loadTarget(id)
+			if !rec.Basis.Same(want) {
+				t.Errorf("basis %+v, want the save that loads next %+v", rec.Basis, want)
+			}
+		})
+	}
+}
