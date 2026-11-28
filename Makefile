@@ -76,7 +76,7 @@ TEST_TIMEOUT ?= 30m
 
 # Local runs draw batches of tests from a queue (POOL_PKGS below) with this
 # many workers, each a process, at once. The default, auto, is one per CPU,
-# held down so the processes fit in the memory left (1.5 GiB each, the race
+# held down so the processes fit in the memory left (3 GiB each, the race
 # detector's cost); see RESOLVE_SHARDS below. A number sets the count
 # outright. Under CI the default is one process, the plain `go test ./...`
 # run; the CI workflow passes TEST_SHARDS=auto to use the pool.
@@ -151,7 +151,7 @@ auto) \
 		case "$$cur$$lim" in ''|*[!0-9]*) ;; *) pairs="$$pairs $$lim:$$cur";; esac; \
 		case "$$d" in /sys/fs/cgroup/*) d="$${d%/*}";; *) break;; esac; \
 	done; \
-	res=$$(awk -v cpus="$$cpus" -v ma="$$ma" -v pairs="$$pairs" 'BEGIN { have = 0; if (ma != "") { have = 1; m = ma + 0 }; k = split(pairs, p, " "); for (i = 1; i <= k; i++) { split(p[i], q, ":"); h = q[1] - q[2]; if (h < 0) h = 0; if (!have || h < m) m = h; have = 1 }; if (!have) { print cpus, "-"; exit }; c = int(m / 1610612736); if (c > cpus) c = cpus; if (c < 1) c = 1; printf "%d %.1f\n", c, m / 1073741824 }'); \
+	res=$$(awk -v cpus="$$cpus" -v ma="$$ma" -v pairs="$$pairs" 'BEGIN { have = 0; if (ma != "") { have = 1; m = ma + 0 }; k = split(pairs, p, " "); for (i = 1; i <= k; i++) { split(p[i], q, ":"); h = q[1] - q[2]; if (h < 0) h = 0; if (!have || h < m) m = h; have = 1 }; if (!have) { print cpus, "-"; exit }; c = int(m / 3221225472); if (c > cpus) c = cpus; if (c < 1) c = 1; printf "%d %.1f\n", c, m / 1073741824 }'); \
 	n=$${res%% *}; gib=$${res#* }; \
 	cpuword=CPUs; if [ "$$cpus" -eq 1 ]; then cpuword=CPU; fi; \
 	if [ "$$gib" = "-" ]; then why="$$cpus $$cpuword, memory headroom unknown"; else why="$$cpus $$cpuword, $$gib GiB memory headroom"; fi;; \
