@@ -28,7 +28,7 @@
       {{- end}}
     </tbody>
   </table>
-  <div class="actions"><a class="button" href="{{$.Page.DeleteForGoodPath .ID}}"><span aria-hidden="true">{{t "worlds.deleted.forgood.button"}}</span><span class="visually-hidden">{{t "worlds.deleted.forgood.named" "world" .Name}}</span></a></div>
+  <div class="actions"><a class="button" href="{{$.Page.DeleteForGoodPath .ID}}">{{t "worlds.deleted.forgood.button"}}<span class="visually-hidden" translate="no"> {{.Name}}</span></a></div>
 </section>
 {{- else}}
 <section class="panel">

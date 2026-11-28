@@ -490,7 +490,6 @@
   "worlds.deleted.forgood.button": "永久删除",
   "worlds.deleted.forgood.cancel": "取消，保留快照",
   "worlds.deleted.forgood.frees": "释放 {size} 磁盘空间。这些快照与其他世界共享的存档和模组文件会保留原处，因此不会释放空间。",
-  "worlds.deleted.forgood.named": "永久删除 {world}",
   "worlds.deleted.forgood.question": "要永久删除世界“{world}”吗？",
   "worlds.deleted.forgood.removes": {
     "other": "删除其 {count} 个快照（共 {size}），即文件夹 {folder}。"

@@ -510,7 +510,6 @@
   "worlds.deleted.forgood.button": "Delete for good",
   "worlds.deleted.forgood.cancel": "Cancel, keep the snapshots",
   "worlds.deleted.forgood.frees": "Free {size} of disk space. Save and mod files these snapshots share with other worlds stay where they are, so they free nothing.",
-  "worlds.deleted.forgood.named": "Delete {world} for good",
   "worlds.deleted.forgood.question": "Delete the world \"{world}\" for good?",
   "worlds.deleted.forgood.removes": {
     "one": "Delete its {count} snapshot ({size}), the folder {folder}.",

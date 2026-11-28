@@ -530,7 +530,6 @@
   "worlds.deleted.forgood.button": "Smazat natrvalo",
   "worlds.deleted.forgood.cancel": "Zrušit, snímky ponechat",
   "worlds.deleted.forgood.frees": "Uvolní se {size} místa na disku. Soubory uložených her a modů, které tyto snímky sdílí s jinými světy, zůstanou na místě, takže nic neuvolní.",
-  "worlds.deleted.forgood.named": "Smazat {world} natrvalo",
   "worlds.deleted.forgood.question": "Smazat svět „{world}“ natrvalo?",
   "worlds.deleted.forgood.removes": {
     "one": "Smaže se jeho {count} snímek ({size}), složka {folder}.",

@@ -196,8 +196,7 @@ test("delete a deleted world for good", async ({ page, foreman }) => {
 
   await page.goto("/deleted");
   // Grey: it only opens the confirmation (DESIGN 7.1).
-  const open = page.getByRole("link", { name: "Delete Family base for good" });
-  await expect(open).toHaveText("Delete for good");
+  const open = page.getByRole("link", { name: "Delete for good Family base" });
   await expect(open).not.toHaveClass(/button--danger/);
   await open.click();
   await expect(page).toHaveURL("/deleted/family-base/delete");

@@ -510,7 +510,6 @@
   "worlds.deleted.forgood.button": "Supprimer définitivement",
   "worlds.deleted.forgood.cancel": "Annuler, garder les instantanés",
   "worlds.deleted.forgood.frees": "Libérer {size} d’espace disque. Les fichiers de sauvegarde et de mods que ces instantanés partagent avec d’autres mondes restent en place et ne libèrent rien.",
-  "worlds.deleted.forgood.named": "Supprimer définitivement {world}",
   "worlds.deleted.forgood.question": "Supprimer définitivement le monde « {world} » ?",
   "worlds.deleted.forgood.removes": {
     "one": "Supprimer son {count} instantané ({size}), le dossier {folder}.",

@@ -77,12 +77,14 @@ func TestDeleteKeepsFinalSnapshotWhenAnOtherCannotGo(t *testing.T) {
 	// The oldest snapshot's config folder cannot be emptied, so removing
 	// it fails; the folders are removed oldest first.
 	stuck := filepath.Join(m.dirs.Snapshots, id, first.Name, "config")
-	if err := os.Chmod(stuck, 0o500); err != nil {
+	if err := os.Chmod(stuck, 0o500); err != nil { //nolint:gosec // a test folder made read-only on purpose
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_ = filepath.Walk(m.dirs.Snapshots, func(p string, _ os.FileInfo, _ error) error { return os.Chmod(p, 0o700) })
-	}) //nolint:gosec // a test folder
+		_ = filepath.Walk(m.dirs.Snapshots, func(p string, _ os.FileInfo, _ error) error {
+			return os.Chmod(p, 0o700) //nolint:gosec // a test folder, made removable again
+		})
+	})
 
 	now = now.Add(time.Minute)
 	if err := m.Delete(t.Context(), id, "Second", "a"); err != nil {

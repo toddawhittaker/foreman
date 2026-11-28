@@ -510,7 +510,6 @@
   "worlds.deleted.forgood.button": "Endgültig löschen",
   "worlds.deleted.forgood.cancel": "Abbrechen, Snapshots behalten",
   "worlds.deleted.forgood.frees": "{size} Speicherplatz freigeben. Speicherstand- und Mod-Dateien, die diese Snapshots mit anderen Welten teilen, bleiben bestehen und geben nichts frei.",
-  "worlds.deleted.forgood.named": "{world} endgültig löschen",
   "worlds.deleted.forgood.question": "Die Welt „{world}“ endgültig löschen?",
   "worlds.deleted.forgood.removes": {
     "one": "Ihren {count} Snapshot ({size}) löschen, den Ordner {folder}.",

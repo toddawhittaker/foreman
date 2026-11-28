@@ -530,7 +530,6 @@
   "worlds.deleted.forgood.button": "Удалить навсегда",
   "worlds.deleted.forgood.cancel": "Отмена, оставить снимки",
   "worlds.deleted.forgood.frees": "Освободит {size} на диске. Файлы сохранений и модов, общие у этих снимков с другими мирами, остаются на месте и места не освобождают.",
-  "worlds.deleted.forgood.named": "Удалить {world} навсегда",
   "worlds.deleted.forgood.question": "Удалить мир «{world}» навсегда?",
   "worlds.deleted.forgood.removes": {
     "one": "Удалит его {count} снимок ({size}) — папку {folder}.",

@@ -510,7 +510,6 @@
   "worlds.deleted.forgood.button": "Borrar para siempre",
   "worlds.deleted.forgood.cancel": "Cancelar, conservar las instantáneas",
   "worlds.deleted.forgood.frees": "Liberar {size} de espacio en disco. Los archivos de partidas guardadas y de mods que estas instantáneas comparten con otros mundos se quedan donde están, así que no liberan nada.",
-  "worlds.deleted.forgood.named": "Borrar {world} para siempre",
   "worlds.deleted.forgood.question": "¿Borrar el mundo «{world}» para siempre?",
   "worlds.deleted.forgood.removes": {
     "one": "Borrar su {count} instantánea ({size}), la carpeta {folder}.",
