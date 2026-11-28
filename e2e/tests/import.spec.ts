@@ -1,7 +1,7 @@
 import { test, expect, checkPage, createAdmin, type Foreman } from "./foreman.js";
 import { typedVersion } from "./typedversion.js";
 import type { Page } from "@playwright/test";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The import offers the game image download, which needs Docker; the fake
@@ -270,7 +270,7 @@ test("the ways in are named by their titles, there is no tab row, and a folder l
   await expect(page.getByRole("navigation", { name: "Worlds pages" })).toHaveCount(0);
   const ways = page.getByRole("group", { name: "How to import" });
   await expect(ways.getByRole("radio")).toHaveCount(3);
-  await expect(ways.getByRole("radio", { name: "Upload a save", exact: true })).toHaveAccessibleDescription("Make a new world from one save file. Its mods are not added.");
+  await expect(ways.getByRole("radio", { name: "Upload a save", exact: true })).toHaveAccessibleDescription("Make a new world from one save file. A save holds the names of its mods, not the mods, so the next page offers to download them from the mod portal.");
   const folder = ways.getByRole("radio", { name: "Import a folder", exact: true });
   await expect(folder).toBeVisible();
   await expect(folder).toHaveAccessibleDescription(/import/);
@@ -390,6 +390,29 @@ test("imports a world by uploading a save, and suggests its name", { tag: "@look
   await expect(page.locator("#error-summary")).toContainText("This file is not a zip file.");
   await checkPage(page);
   expect(readdirSync(join(foreman.dataDir, "worlds"))).toEqual(["uploaded"]);
+});
+
+// SPEC 5.5, 9.8: a save holds only the names of its mods, so uploading one
+// that used mods lands on the plan that matches them, with the import's Done
+// toast; one click there installs them. Nothing downloads before that click.
+test.describe("uploading a modded save", () => {
+  test.use({ fakePortalOn: true, portalAccountOn: true });
+
+  test("lands on the match of its mods", async ({ page, foreman }) => {
+    await createAdmin(page);
+    await page.goto("/import");
+    const form = page.locator("form", { has: page.getByRole("heading", { name: "Upload a save" }) });
+    await form.getByLabel("Save file").setInputFiles(join(fixtures, "2.1.24-space-age-testmod.zip"));
+    await form.getByLabel("World name").fill("Modded");
+    await form.getByRole("button", { name: "Upload and import" }).click();
+    await expect(page).toHaveURL("/worlds/modded/mods/plan?kind=sync");
+    await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Imported Modded.");
+    await expect(page.getByRole("heading", { level: 1, name: /^Match the mods of Modded to the save/ })).toBeVisible();
+    await expect(page.locator("#mod-plan")).toContainText("foreman-test");
+    const modsDir = join(foreman.dataDir, "worlds", "modded", "mods");
+    expect(existsSync(modsDir) ? readdirSync(modsDir).filter((n) => n.endsWith(".zip")) : []).toEqual([]);
+    await checkPage(page);
+  });
 });
 
 // SPEC 10.7: with no version list, a typed version still imports.

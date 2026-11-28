@@ -137,7 +137,7 @@
   "worlds.import.unimportable.heading": "Nie można zaimportować",
   "worlds.import.unimportable.no_save": "brak zapisu na najwyższym poziomie ani w folderze saves, więc nie można go zaimportować",
   "worlds.import.upload.button": "Prześlij i zaimportuj",
-  "worlds.import.upload.intro": "Nowy świat można utworzyć z jednego pliku zapisu. Jego modyfikacje nie są dodawane.",
+  "worlds.import.upload.intro": "Nowy świat można utworzyć z jednego pliku zapisu. Zapis zawiera tylko nazwy swoich modyfikacji, a nie same modyfikacje, więc na następnej stronie można je pobrać z portalu modyfikacji.",
   "worlds.import.version.ask": "Należy wpisać wersję, w której utworzono ten zapis.",
   "worlds.import.version.hint": "Trzy liczby, na przykład 2.0.72. Wpisana wersja jest używana zamiast wyboru powyżej.",
   "worlds.import.version.same": "Taka jak w zapisie",

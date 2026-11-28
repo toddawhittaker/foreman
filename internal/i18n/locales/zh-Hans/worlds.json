@@ -127,7 +127,7 @@
   "worlds.import.unimportable.heading": "无法导入",
   "worlds.import.unimportable.no_save": "顶层或 saves 文件夹中没有存档，因此无法导入",
   "worlds.import.upload.button": "上传并导入",
-  "worlds.import.upload.intro": "用一个存档文件创建新世界。不会添加其模组。",
+  "worlds.import.upload.intro": "用一个存档文件创建新世界。存档只记录其模组的名称，不包含模组本身，因此下一页会提供从模组门户下载它们。",
   "worlds.import.version.ask": "请输入创建此存档所用的版本。",
   "worlds.import.version.hint": "三组数字，例如 2.0.72。如果输入了版本号，将优先于上方的选择。",
   "worlds.import.version.same": "与存档相同",

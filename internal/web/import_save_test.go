@@ -140,3 +140,21 @@ func TestSkippedFolderLinksToImportingItAlone(t *testing.T) {
 		}
 	}
 }
+
+// SPEC 5.5, 9.8: an uploaded save that used mods lands on the plan that
+// matches the world's mods to it, with the import's Done toast, so one click
+// installs them. A save with only built-in mods, or whose mods cannot be
+// read, lands on the world's page as before.
+func TestImportUploadOpensTheMatchForAModdedSave(t *testing.T) {
+	g := newModsRig(t, true)
+	rec := g.postImportUpload(g.cookie, map[string]string{"name": "Modded"}, "a.zip", fixtureBytes(t, "2.1.24-space-age-testmod.zip"))
+	g.wantRedirect(rec, "/worlds/modded/mods/plan?kind=sync&imported=1")
+	body := g.get(rec.Header().Get("Location"))
+	wantIn(t, "match after upload", body, `data-drop="`+importedQuery+`"`, "Imported Modded.", "foreman-test")
+
+	g.wantRedirect(g.postImportUpload(g.cookie, map[string]string{"name": "Plain"}, "a.zip", fixtureBytes(t, "2.1.24-space-age.zip")), "/worlds/plain?imported=1")
+	g.wantRedirect(g.postImportUpload(g.cookie, map[string]string{"name": "Broken", "game_version": "2.1.24", "space_age": "1"}, "a.zip", saveZip(t)), "/worlds/broken?imported=1")
+	if body := g.get("/worlds/broken?imported=1"); !strings.Contains(body, "Imported Broken.") {
+		t.Error("the world page after an unreadable save has no Done message")
+	}
+}

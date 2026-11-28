@@ -2249,7 +2249,10 @@ folder, or an answer about them, choose the folder; a world file's problem
 chooses that one; otherwise the way last chosen in this tab (`import.js`),
 or uploading a save, the common way in. A link to a form's heading chooses
 that form. Three long forms in a row made the reader work out which one fits
-their file before starting. The world file's form is a heading, one
+their file before starting. "Upload a save" says that a save holds the names
+of its mods, not the mods, and that the next page offers to download them;
+a modded save's upload lands on the Match plan (SPEC 5.5, 9.8) with the
+Done toast, so the plan's apply button is the one click left. The world file's form is a heading, one
 sentence, one drop zone (7.10) for a `.zip` and an "Upload world file"
 button, which goes to the preview page. It is a plain upload form without
 script. No file chosen, or a file over the limit, shows on the field with

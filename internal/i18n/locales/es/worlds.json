@@ -132,7 +132,7 @@
   "worlds.import.unimportable.heading": "No se puede importar",
   "worlds.import.unimportable.no_save": "no hay ninguna partida guardada en el nivel superior ni en una carpeta saves, así que no se puede importar",
   "worlds.import.upload.button": "Subir e importar",
-  "worlds.import.upload.intro": "Crea un mundo nuevo a partir de un archivo de partida guardada. No se añaden sus mods.",
+  "worlds.import.upload.intro": "Crea un mundo nuevo a partir de un archivo de partida guardada. Una partida guardada contiene los nombres de sus mods, no los mods, así que la página siguiente ofrece descargarlos del portal de mods.",
   "worlds.import.version.ask": "Escribe la versión con la que se creó esta partida guardada.",
   "worlds.import.version.hint": "Tres números, como 2.0.72. Si escribes una, se usa en lugar de la opción de arriba.",
   "worlds.import.version.same": "Igual que la partida guardada",

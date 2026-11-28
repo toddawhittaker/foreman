@@ -132,7 +132,7 @@
   "worlds.import.unimportable.heading": "Kann nicht importiert werden",
   "worlds.import.unimportable.no_save": "kein Speicherstand auf der obersten Ebene oder in einem Ordner „saves“, daher kann er nicht importiert werden",
   "worlds.import.upload.button": "Hochladen und importieren",
-  "worlds.import.upload.intro": "Erstelle eine neue Welt aus einer Speicherstand-Datei. Ihre Mods werden nicht hinzugefügt.",
+  "worlds.import.upload.intro": "Erstelle eine neue Welt aus einer Speicherstand-Datei. Ein Speicherstand enthält nur die Namen seiner Mods, nicht die Mods selbst. Die nächste Seite bietet an, sie aus dem Mod-Portal herunterzuladen.",
   "worlds.import.version.ask": "Gib die Version ein, mit der dieser Speicherstand erstellt wurde.",
   "worlds.import.version.hint": "Drei Zahlen, zum Beispiel 2.0.72. Wenn du eine eingibst, wird sie anstelle der Auswahl oben verwendet.",
   "worlds.import.version.same": "Wie der Speicherstand",
