@@ -1122,11 +1122,16 @@ func (p ModsPage) toasts() []Toast {
 	return nil
 }
 
-// toasts: the review after Generate from a favorite says the world was made
-// (SPEC 5.12). A redraw keeps the toast already shown.
+// toasts: the review after Generate from a favorite, or after a save
+// upload, says the world was made (SPEC 5.12, 5.5). A redraw keeps the
+// toast already shown.
 func (p ModPlanPage) toasts() []Toast {
-	if p.Generated && !p.Redraw {
+	switch {
+	case p.Redraw:
+	case p.Generated:
 		return []Toast{{Text: i18n.M("favorites.review.generated", "name", p.World.Name), Drop: []string{generatedQuery}}}
+	case p.Imported:
+		return []Toast{{Text: i18n.M("worlds.world.imported", "name", p.World.Name), Drop: []string{importedQuery}}}
 	}
 	return nil
 }
@@ -1248,6 +1253,9 @@ type ModPlanPage struct {
 	// Generated says the world was just made from a favorite, whose mods
 	// this plan installs (SPEC 5.12).
 	Generated bool
+	// Imported says the world was just made from an uploaded save, whose
+	// mods this plan matches (SPEC 5.5, 9.8).
+	Imported bool
 	// Have are the world's mods now, for the conflicts' fixes.
 	Have []world.InstalledMod
 	// facts are the titles and offered mods' details, by mod name.
@@ -1773,6 +1781,7 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 	p := s.planPage(r.Context(), sum, f, s.carriedCountdown(r.Context(), q))
 	p.Draft, p.DraftLost = s.drafts.keep(token, u.ID, sum.ID, p.Form), lost
 	p.Generated = q.Get(generatedQuery) != ""
+	p.Imported = q.Get(importedQuery) != ""
 	// htmx swaps only a 2xx reply, so a redraw that finds a conflict or a
 	// portal failure still answers 200 for the page to show it.
 	if isHTMX(r) {

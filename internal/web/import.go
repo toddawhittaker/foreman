@@ -542,8 +542,9 @@ func (s *server) downloadFor(ctx context.Context, worlds map[string]string, by g
 }
 
 // handleImportUpload makes a new world from one uploaded save (SPEC 5.5).
-// A refused upload leaves no world. Syncing the save's mods from the
-// portal is a separate step (SPEC 9.8).
+// A refused upload leaves no world. A save holds only the names of its
+// mods, so one that used mods the world lacks opens the plan that matches
+// them, for review before anything downloads (SPEC 9.8).
 func (s *server) handleImportUpload(w http.ResponseWriter, r *http.Request, u store.User) {
 	id, f, unchecked, err := s.receiveImport(r)
 	switch {
@@ -560,8 +561,31 @@ func (s *server) handleImportUpload(w http.ResponseWriter, r *http.Request, u st
 		if f.Download {
 			s.downloadFor(r.Context(), map[string]string{f.GameVersion: id}, actor(u))
 		}
-		http.Redirect(w, r, importedPath(id, unchecked), http.StatusSeeOther)
+		to := importedPath(id, unchecked)
+		// The world page carries the unchecked version warning; the plan
+		// has no place for it.
+		if sync := s.importSync(id); sync != "" && !unchecked {
+			to = sync + "&" + importedQuery + "=1"
+		}
+		http.Redirect(w, r, to, http.StatusSeeOther) //nolint:gosec // id is a world id Foreman made, a local path segment
 	}
+}
+
+// importSync is the plan that matches a new world's mods to its save, when
+// the save needs mods the world lacks; "" when it needs none, its mods
+// cannot be read, or Foreman has no portal (SPEC 9.8, 17.9).
+func (s *server) importSync(id string) string {
+	if s.planner == nil || s.game == nil {
+		return ""
+	}
+	check, err := s.worlds.PreStartCheck(id)
+	if err != nil {
+		return ""
+	}
+	if o := syncOffer(check, id); o != nil {
+		return o.Path
+	}
+	return ""
 }
 
 // receiveImport receives the upload form into a temp file in the worlds
@@ -618,13 +642,7 @@ func (s *server) importFacts(p *WorldPage, r *http.Request) {
 	if q.Get(importedQuery) != "" {
 		p.Done = i18n.M("worlds.world.imported", "name", p.World.Name)
 		// The save may need mods the folder did not bring (SPEC 9.8, 17.9).
-		if s.planner != nil && s.game != nil {
-			if check, err := s.worlds.PreStartCheck(p.World.ID); err == nil {
-				if o := syncOffer(check, p.World.ID); o != nil {
-					p.ImportSync = o.Path
-				}
-			}
-		}
+		p.ImportSync = s.importSync(p.World.ID)
 		if q.Get(uncheckedQuery) != "" {
 			p.Warning = i18n.M("worlds.world.unchecked", "version", p.World.GameVersion)
 		}

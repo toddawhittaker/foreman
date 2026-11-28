@@ -137,7 +137,7 @@
   "worlds.import.unimportable.heading": "Nelze importovat",
   "worlds.import.unimportable.no_save": "žádná uložená hra na nejvyšší úrovni ani ve složce saves, proto ji nelze importovat",
   "worlds.import.upload.button": "Nahrát a importovat",
-  "worlds.import.upload.intro": "Z jednoho souboru uložené hry lze vytvořit nový svět. Jeho mody se nepřidávají.",
+  "worlds.import.upload.intro": "Z jednoho souboru uložené hry lze vytvořit nový svět. Uložená hra obsahuje jen názvy svých modů, ne mody samotné, takže další stránka nabídne jejich stažení z portálu modů.",
   "worlds.import.version.ask": "Je třeba zadat verzi, ve které byla tato uložená hra vytvořena.",
   "worlds.import.version.hint": "Tři čísla, například 2.0.72. Zadaná verze se použije místo volby výše.",
   "worlds.import.version.same": "Stejná jako v uložené hře",

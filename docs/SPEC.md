@@ -491,7 +491,14 @@ server's own layout imports as it is. It copies `mods/` and the `config/`
 files that 5.1 lists, except `rconpw`: Foreman makes its own (4.5). Other
 files are not copied. A save name found both at the top level and in
 `saves/` makes the folder not importable, and the message names the file.
-A save zip can also be uploaded to make a new world. A world file
+A save zip can also be uploaded to make a new world. A save holds only
+the names and versions of its mods, not the mods, so after an upload whose
+save uses mods the world lacks, Foreman opens the new world's plan that
+matches its mods to the save (9.8), with the import's Done message; one
+click there downloads and installs them, and nothing downloads before it.
+A save that uses only the game's own mods, or whose mod list cannot be
+read, or whose typed game version could not be checked, opens the world's
+page instead, as a folder import does. A world file
 exported by Foreman is imported on this page too (5.14). (P0)
 
 Import also does the following.
@@ -2611,7 +2618,8 @@ applies (as in 9.2). Mods the portal no longer has are listed by name as
 unresolved, and the admin decides. The Mods tab reads the save that loads
 (9.9, no portal) and says whether the world's mods already match it,
 counting what differs; it offers the match only when they differ or the
-save cannot be read. (P0)
+save cannot be read. A save upload on the Import page opens this plan
+by itself when the save needs mods (5.5). (P0)
 
 9.9. **The save reader.** Foreman reads a save's game version and mod
 list itself, from the header of `level.dat0` inside the save zip, without

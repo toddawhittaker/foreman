@@ -132,7 +132,7 @@
   "worlds.import.unimportable.heading": "Ne peut pas être importé",
   "worlds.import.unimportable.no_save": "aucune sauvegarde à la racine ni dans un dossier saves, donc il ne peut pas être importé",
   "worlds.import.upload.button": "Envoyer et importer",
-  "worlds.import.upload.intro": "Créez un nouveau monde à partir d’un fichier de sauvegarde. Ses mods ne sont pas ajoutés.",
+  "worlds.import.upload.intro": "Créez un nouveau monde à partir d’un fichier de sauvegarde. Une sauvegarde contient les noms de ses mods, pas les mods eux-mêmes : la page suivante propose de les télécharger depuis le portail de mods.",
   "worlds.import.version.ask": "Saisissez la version avec laquelle cette sauvegarde a été créée.",
   "worlds.import.version.hint": "Trois nombres, par exemple 2.0.72. Si vous en saisissez une, elle est utilisée à la place du choix ci-dessus.",
   "worlds.import.version.same": "Identique à la sauvegarde",
