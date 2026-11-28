@@ -688,7 +688,7 @@ func (c *Controller) follow(ctx context.Context, w *worldRun, cid string, since 
 func (c *Controller) handleLine(w *worldRun, cid, text string) {
 	ev, loaded, live := c.relayLine(w, cid, text)
 	switch ev.Kind {
-	case KindPlayerJoined, KindPlayerLeft, KindLoadStarted, KindSaveFinished:
+	case KindPlayerJoined, KindPlayerLeft, KindLoadStarted, KindSaveFinished, KindGameExited:
 		c.trackLine(w.id, ev, loaded, live)
 	}
 }
