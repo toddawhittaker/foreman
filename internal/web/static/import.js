@@ -60,6 +60,19 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Choosing a Space Age radio by its words focuses it, and the browser then
+  // scrolls it clear of the sticky foot bar's room, which moves the page when
+  // the group sits near the window's foot. A pointer press focuses the radio
+  // itself without scrolling, so the label's own focus has nothing to move.
+  // The keyboard is untouched.
+  document.querySelectorAll('.import-upload input[type="radio"][name="space_age"]').forEach((radio) => {
+    radio.closest("label")?.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      radio.focus({ preventScroll: true });
+    });
+  });
+
   const name = document.getElementById("folder-name");
   const select = document.getElementById("folder-version-select");
   const typed = document.getElementById("folder-version");
