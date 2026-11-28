@@ -139,7 +139,7 @@ func TestWorldsToastsNameTheParameterTheyCameFrom(t *testing.T) {
 		{"snapshots after a take", SnapshotsPage{WorldID: "base", WorldName: "Base", Done: i18n.M("worlds.snapshots.done.taken", "label", "x"), DoneParam: "taken"}, "taken"},
 		{"snapshots after a delete", SnapshotsPage{WorldID: "base", WorldName: "Base", Deleted: []time.Time{at}}, "deleted removed"},
 		{"all snapshots after a delete", AllSnapshotsPage{Removed: 3}, "deleted removed"},
-		{"world after a rename", WorldPage{World: sum, Done: i18n.M("worlds.world.renamed", "name", "Base")}, "renamed archived imported unchecked cloned"},
+		{"world after a rename", WorldPage{World: sum, Done: i18n.M("worlds.world.renamed", "name", "Base")}, "renamed archived imported unchecked spaceage cloned"},
 		{"world after an update", WorldPage{World: sum, UpdateDone: i18n.M("worlds.world.renamed", "name", "Base")}, "result"},
 		{"world after a favorite", WorldPage{World: sum, FavMade: &FavoriteMade{Name: "Club"}}, "favorite"},
 	} {

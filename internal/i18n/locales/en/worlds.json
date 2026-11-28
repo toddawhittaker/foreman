@@ -132,7 +132,7 @@
   "worlds.import.unimportable.heading": "Cannot be imported",
   "worlds.import.unimportable.no_save": "no save at its top level or in a saves folder, so it cannot be imported",
   "worlds.import.upload.button": "Upload and import",
-  "worlds.import.upload.intro": "Make a new world from one save file. A save holds the names of its mods, not the mods, so the next page offers to download them from the mod portal.",
+  "worlds.import.upload.intro": "Make a new world from one save file. If the save uses mods, the next page offers to download them from the mod portal, as a save holds only their names.",
   "worlds.import.version.ask": "Type the version this save was made with.",
   "worlds.import.version.hint": "Three numbers, such as 2.0.72. If you type one, it is used instead of the choice above.",
   "worlds.import.version.same": "Same as the save",
@@ -519,5 +519,13 @@
   "worlds.deleted.forgood.undo": "You cannot undo this. The world can no longer be restored.",
   "worlds.deleted.gone": "Deleted the world for good.",
   "worlds.deleted.purge_at": "Removed for good on {date}.",
-  "worlds.deleted.purge_unknown": "The date this world is removed for good is set within the hour."
+  "worlds.deleted.purge_unknown": "The date this world is removed for good is set within the hour.",
+  "worlds.import.space_age.as_made": "As the save was made",
+  "worlds.import.space_age.turn_on": "Turn Space Age on",
+  "worlds.import.space_age.turn_on_hint": "A save made without Space Age is converted to it when the world first starts, and that cannot be undone.",
+  "worlds.import.space_age.turn_off": "Turn Space Age off",
+  "worlds.import.space_age.turn_off_hint": "Factorio may not load a save made with Space Age without it, or may remove its Space Age content.",
+  "worlds.import.version.as_made": "As the save was made (read on upload)",
+  "worlds.import.upload.unreadable": "Foreman could not read the game version or Space Age from this save. Choose a game version and turn Space Age on or off, then upload the save again.",
+  "worlds.import.space_age_old_choice": "Space Age needs Factorio 2.0 or later. For a Factorio 1.1 world, choose “As the save was made” or “Turn Space Age off”."
 }

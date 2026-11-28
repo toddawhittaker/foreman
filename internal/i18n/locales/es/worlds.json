@@ -132,7 +132,7 @@
   "worlds.import.unimportable.heading": "No se puede importar",
   "worlds.import.unimportable.no_save": "no hay ninguna partida guardada en el nivel superior ni en una carpeta saves, así que no se puede importar",
   "worlds.import.upload.button": "Subir e importar",
-  "worlds.import.upload.intro": "Crea un mundo nuevo a partir de un archivo de partida guardada. Una partida guardada contiene los nombres de sus mods, no los mods, así que la página siguiente ofrece descargarlos del portal de mods.",
+  "worlds.import.upload.intro": "Crea un mundo nuevo a partir de un archivo de partida guardada. Si la partida usa mods, la página siguiente ofrece descargarlos del portal de mods, ya que una partida guardada solo contiene sus nombres.",
   "worlds.import.version.ask": "Escribe la versión con la que se creó esta partida guardada.",
   "worlds.import.version.hint": "Tres números, como 2.0.72. Si escribes una, se usa en lugar de la opción de arriba.",
   "worlds.import.version.same": "Igual que la partida guardada",
@@ -519,5 +519,13 @@
   "worlds.deleted.forgood.undo": "No se puede deshacer. El mundo ya no se podrá restaurar.",
   "worlds.deleted.gone": "Se borró el mundo para siempre.",
   "worlds.deleted.purge_at": "Se borra para siempre el {date}.",
-  "worlds.deleted.purge_unknown": "La fecha en que este mundo se borra para siempre se fija dentro de una hora."
+  "worlds.deleted.purge_unknown": "La fecha en que este mundo se borra para siempre se fija dentro de una hora.",
+  "worlds.import.space_age.as_made": "Como se creó la partida guardada",
+  "worlds.import.space_age.turn_on": "Activar Space Age",
+  "worlds.import.space_age.turn_on_hint": "Una partida guardada creada sin Space Age se convierte a Space Age la primera vez que se inicia el mundo, y no se puede deshacer.",
+  "worlds.import.space_age.turn_off": "Desactivar Space Age",
+  "worlds.import.space_age.turn_off_hint": "Sin Space Age, Factorio puede no cargar una partida guardada creada con él, o eliminar su contenido de Space Age.",
+  "worlds.import.version.as_made": "Como se creó la partida guardada (se lee al subirla)",
+  "worlds.import.upload.unreadable": "Foreman no pudo leer la versión del juego ni Space Age de esta partida guardada. Elige una versión del juego, activa o desactiva Space Age y vuelve a subir la partida guardada.",
+  "worlds.import.space_age_old_choice": "Space Age requiere Factorio 2.0 o posterior. Para un mundo de Factorio 1.1, elige «Como se creó la partida guardada» o «Desactivar Space Age»."
 }

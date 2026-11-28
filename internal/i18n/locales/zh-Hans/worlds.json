@@ -127,7 +127,7 @@
   "worlds.import.unimportable.heading": "无法导入",
   "worlds.import.unimportable.no_save": "顶层或 saves 文件夹中没有存档，因此无法导入",
   "worlds.import.upload.button": "上传并导入",
-  "worlds.import.upload.intro": "用一个存档文件创建新世界。存档只记录其模组的名称，不包含模组本身，因此下一页会提供从模组门户下载它们。",
+  "worlds.import.upload.intro": "用一个存档文件创建新世界。如果存档使用了模组，下一页会提供从模组门户下载它们，因为存档只记录模组的名称。",
   "worlds.import.version.ask": "请输入创建此存档所用的版本。",
   "worlds.import.version.hint": "三组数字，例如 2.0.72。如果输入了版本号，将优先于上方的选择。",
   "worlds.import.version.same": "与存档相同",
@@ -498,5 +498,13 @@
   "worlds.deleted.forgood.undo": "此操作无法撤销。之后将无法再恢复该世界。",
   "worlds.deleted.gone": "已永久删除该世界。",
   "worlds.deleted.purge_at": "将于 {date} 永久删除。",
-  "worlds.deleted.purge_unknown": "此世界的永久删除日期将在一小时内确定。"
+  "worlds.deleted.purge_unknown": "此世界的永久删除日期将在一小时内确定。",
+  "worlds.import.space_age.as_made": "与存档创建时相同",
+  "worlds.import.space_age.turn_on": "启用太空时代",
+  "worlds.import.space_age.turn_on_hint": "未使用太空时代创建的存档会在世界首次启动时转换为太空时代，且无法撤销。",
+  "worlds.import.space_age.turn_off": "禁用太空时代",
+  "worlds.import.space_age.turn_off_hint": "不启用太空时代时，Factorio 可能无法加载在太空时代下创建的存档，或会移除其中的太空时代内容。",
+  "worlds.import.version.as_made": "与存档创建时相同（上传时读取）",
+  "worlds.import.upload.unreadable": "Foreman 无法从此存档读取游戏版本和太空时代设置。请选择游戏版本，启用或禁用太空时代，然后重新上传存档。",
+  "worlds.import.space_age_old_choice": "太空时代需要 Factorio 2.0 或更高版本。对于 Factorio 1.1 的世界，请选择“与存档创建时相同”或“禁用太空时代”。"
 }

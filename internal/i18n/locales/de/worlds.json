@@ -132,7 +132,7 @@
   "worlds.import.unimportable.heading": "Kann nicht importiert werden",
   "worlds.import.unimportable.no_save": "kein Speicherstand auf der obersten Ebene oder in einem Ordner „saves“, daher kann er nicht importiert werden",
   "worlds.import.upload.button": "Hochladen und importieren",
-  "worlds.import.upload.intro": "Erstelle eine neue Welt aus einer Speicherstand-Datei. Ein Speicherstand enthält nur die Namen seiner Mods, nicht die Mods selbst. Die nächste Seite bietet an, sie aus dem Mod-Portal herunterzuladen.",
+  "worlds.import.upload.intro": "Erstelle eine neue Welt aus einer Speicherstand-Datei. Nutzt der Speicherstand Mods, bietet die nächste Seite an, sie aus dem Mod-Portal herunterzuladen, denn ein Speicherstand enthält nur ihre Namen.",
   "worlds.import.version.ask": "Gib die Version ein, mit der dieser Speicherstand erstellt wurde.",
   "worlds.import.version.hint": "Drei Zahlen, zum Beispiel 2.0.72. Wenn du eine eingibst, wird sie anstelle der Auswahl oben verwendet.",
   "worlds.import.version.same": "Wie der Speicherstand",
@@ -519,5 +519,13 @@
   "worlds.deleted.forgood.undo": "Das lässt sich nicht rückgängig machen. Die Welt kann danach nicht mehr wiederhergestellt werden.",
   "worlds.deleted.gone": "Die Welt wurde endgültig gelöscht.",
   "worlds.deleted.purge_at": "Wird am {date} endgültig entfernt.",
-  "worlds.deleted.purge_unknown": "Das Datum, an dem diese Welt endgültig gelöscht wird, wird innerhalb einer Stunde festgelegt."
+  "worlds.deleted.purge_unknown": "Das Datum, an dem diese Welt endgültig gelöscht wird, wird innerhalb einer Stunde festgelegt.",
+  "worlds.import.space_age.as_made": "Wie im Speicherstand",
+  "worlds.import.space_age.turn_on": "Space Age aktivieren",
+  "worlds.import.space_age.turn_on_hint": "Ein ohne Space Age erstellter Speicherstand wird beim ersten Start der Welt in Space Age umgewandelt, und das lässt sich nicht rückgängig machen.",
+  "worlds.import.space_age.turn_off": "Space Age deaktivieren",
+  "worlds.import.space_age.turn_off_hint": "Einen mit Space Age erstellten Speicherstand lädt Factorio ohne Space Age möglicherweise nicht, oder es entfernt dessen Space-Age-Inhalte.",
+  "worlds.import.version.as_made": "Wie im Speicherstand (beim Hochladen gelesen)",
+  "worlds.import.upload.unreadable": "Foreman konnte weder die Spielversion noch Space Age aus diesem Speicherstand lesen. Wähle eine Spielversion, aktiviere oder deaktiviere Space Age und lade den Speicherstand dann erneut hoch.",
+  "worlds.import.space_age_old_choice": "Space Age benötigt Factorio 2.0 oder neuer. Wähle für eine Factorio-1.1-Welt „Wie im Speicherstand“ oder „Space Age deaktivieren“."
 }

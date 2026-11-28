@@ -39,7 +39,9 @@ test("a dropped save fills the field, names the file, and imports", { tag: "@loo
   await expect(form.getByLabel("Save file")).toBeFocused();
   await checkPage(page);
 
+  // An empty zip is no save Foreman can read, so both are chosen (SPEC 5.5).
   await (await typedVersion(form)).fill("1.1.110");
+  await form.getByLabel("Turn Space Age off").check();
   await form.getByRole("button", { name: "Upload and import" }).click();
   await expect(page).toHaveURL(/\/worlds\/dropped(\?imported=1&unchecked=1)?$/);
   expect(readdirSync(join(foreman.dataDir, "worlds", "dropped", "saves"))).toEqual(["dropped.zip"]);
@@ -196,6 +198,7 @@ test.describe("without script", () => {
     await form.getByLabel("World name").fill("Plain");
     await form.getByText("Use a version not in the list").click();
     await form.getByLabel("Or type a version").fill("1.1.110");
+    await form.getByLabel("Turn Space Age off").check();
     await input.setInputFiles({ name: "plain.zip", mimeType: "application/zip", buffer: emptyZip });
     await form.getByRole("button", { name: "Upload and import" }).click();
     await expect(page).toHaveURL(/\/worlds\/plain(\?imported=1&unchecked=1)?$/);

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/toddawhittaker/foreman/internal/game"
+	"github.com/toddawhittaker/foreman/internal/i18n"
 )
 
 func fixtureBytes(t *testing.T, name string) []byte {
@@ -73,7 +74,7 @@ func TestImportUploadTakesTheVersionFromTheSave(t *testing.T) {
 	hn := newHarness(t, nil)
 	c := hn.signIn()
 	rec := hn.postImportUpload(c, map[string]string{"name": "Plain"}, "a.zip", saveZip(t))
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "three numbers") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "could not read the game version or Space Age") {
 		t.Errorf("unreadable save, empty version: %d", rec.Code)
 	}
 	hn.noStaging()
@@ -153,8 +154,101 @@ func TestImportUploadOpensTheMatchForAModdedSave(t *testing.T) {
 	wantIn(t, "match after upload", body, `data-drop="`+importedQuery+`"`, "Imported Modded.", "foreman-test")
 
 	g.wantRedirect(g.postImportUpload(g.cookie, map[string]string{"name": "Plain"}, "a.zip", fixtureBytes(t, "2.1.24-space-age.zip")), "/worlds/plain?imported=1")
-	g.wantRedirect(g.postImportUpload(g.cookie, map[string]string{"name": "Broken", "game_version": "2.1.24", "space_age": "1"}, "a.zip", saveZip(t)), "/worlds/broken?imported=1")
+	g.wantRedirect(g.postImportUpload(g.cookie, map[string]string{"name": "Broken", "game_version": "2.1.24", "space_age": "on"}, "a.zip", saveZip(t)), "/worlds/broken?imported=1")
 	if body := g.get("/worlds/broken?imported=1"); !strings.Contains(body, "Imported Broken.") {
 		t.Error("the world page after an unreadable save has no Done message")
+	}
+}
+
+// SPEC 5.5: the upload form leaves the version and Space Age as the save
+// was made, since it is read only on upload.
+func TestImportUploadFormDefaultsToTheSave(t *testing.T) {
+	hn := newHarness(t, nil)
+	body := hn.get(PathImport, withCookie(hn.signIn())).Body.String()
+	wantIn(t, "upload form", body, `id="upload-version-same">As the save was made (read on upload)</option>`,
+		`id="upload-space-age" name="space_age" value="save" checked>`, `name="space_age" value="on" aria-describedby="upload-space-age-on-hint">`,
+		`name="space_age" value="off" aria-describedby="upload-space-age-off-hint">`)
+}
+
+// SPEC 5.5: left as the save was made, an upload takes Space Age from the
+// save, with or without a version chosen.
+func TestImportUploadTakesSpaceAgeFromTheSave(t *testing.T) {
+	hn := newHarness(t, nil)
+	c := hn.signIn()
+	hn.wantRedirect(hn.postImportUpload(c, map[string]string{"name": "Plain", "space_age": "save"}, "a.zip", fixtureBytes(t, "2.1.24-no-space-age.zip")), "/worlds/plain?imported=1")
+	hn.wantRedirect(hn.postImportUpload(c, map[string]string{"name": "Space"}, "a.zip", fixtureBytes(t, "2.1.24-space-age.zip")), "/worlds/space?imported=1")
+	// No Docker Hub here, so the chosen version is unchecked.
+	hn.wantRedirect(hn.postImportUpload(c, map[string]string{"name": "Typed", "game_version": "2.1.24"}, "a.zip", fixtureBytes(t, "2.1.24-space-age.zip")), "/worlds/typed?imported=1&unchecked=1")
+	hn.wantRedirect(hn.postImportUpload(c, map[string]string{"name": "Old"}, "a.zip", fixtureBytes(t, "1.1.110-vanilla.zip")), "/worlds/old?imported=1")
+	want := map[string]bool{"Plain": false, "Space": true, "Typed": true, "Old": false}
+	list, _ := hn.worlds.List(context.Background())
+	for _, w := range list {
+		if sa, ok := want[w.Name]; !ok || w.SpaceAge != sa {
+			t.Errorf("%s: Space Age %v", w.Name, w.SpaceAge)
+		}
+	}
+	if len(list) != len(want) {
+		t.Errorf("list %+v", list)
+	}
+}
+
+// SPEC 5.5: a Space Age choice that differs from the save is kept, and the
+// new world's page warns what the first start does to the save before it
+// can be started. A choice that matches the save warns of nothing.
+func TestImportUploadWarnsWhenSpaceAgeDiffersFromTheSave(t *testing.T) {
+	hn := newHarness(t, nil)
+	c := hn.signIn()
+	hn.wantRedirect(hn.postImportUpload(c, map[string]string{"name": "On", "space_age": "on"}, "a.zip", fixtureBytes(t, "2.1.24-no-space-age.zip")), "/worlds/on?imported=1&spaceage=on")
+	wantIn(t, "world page", hn.get("/worlds/on?imported=1&spaceage=on", withCookie(c)).Body.String(),
+		`id="import-space-age-warning"`, i18n.English.T("worlds.import.space_age_on_warning"))
+	hn.wantRedirect(hn.postImportUpload(c, map[string]string{"name": "Off", "space_age": "off"}, "a.zip", fixtureBytes(t, "2.1.24-space-age.zip")), "/worlds/off?imported=1&spaceage=off")
+	wantIn(t, "world page", hn.get("/worlds/off?imported=1&spaceage=off", withCookie(c)).Body.String(), i18n.English.T("worlds.import.space_age_off_warning"))
+	hn.wantRedirect(hn.postImportUpload(c, map[string]string{"name": "Same", "space_age": "on"}, "a.zip", fixtureBytes(t, "2.1.24-space-age.zip")), "/worlds/same?imported=1")
+	for name, sa := range map[string]bool{"On": true, "Off": false, "Same": true} {
+		list, _ := hn.worlds.List(context.Background())
+		for _, w := range list {
+			if w.Name == name && w.SpaceAge != sa {
+				t.Errorf("%s: Space Age %v", name, w.SpaceAge)
+			}
+		}
+	}
+}
+
+// SPEC 5.5: a save that cannot be read is refused unless both the version
+// and Space Age were chosen, and the form says to upload it again.
+func TestImportUploadRefusesAnUnreadableSaveLeftAsMade(t *testing.T) {
+	hn := newHarness(t, nil)
+	c := hn.signIn()
+	for _, fields := range []map[string]string{{"name": "A"}, {"name": "B", "game_version": "2.1.24"}, {"name": "C", "space_age": "off"}} {
+		rec := hn.postImportUpload(c, fields, "a.zip", saveZip(t))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%v: status %d", fields, rec.Code)
+		}
+		wantIn(t, "refusal", rec.Body.String(), `href="#upload-source"`, "then upload the save again")
+	}
+	hn.noStaging()
+	hn.wantRedirect(hn.postImportUpload(c, map[string]string{"name": "D", "game_version": "2.1.24", "space_age": "off"}, "a.zip", saveZip(t)), "/worlds/d?imported=1&unchecked=1")
+}
+
+// SPEC 5.5: Space Age still cannot be turned on for a 1.1 save.
+func TestImportUploadRefusesSpaceAgeFor1_1(t *testing.T) {
+	hn := newHarness(t, nil)
+	rec := hn.postImportUpload(hn.signIn(), map[string]string{"name": "Old", "space_age": "on"}, "a.zip", fixtureBytes(t, "1.1.110-vanilla.zip"))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status %d", rec.Code)
+	}
+	wantIn(t, "refusal", rec.Body.String(), `href="#upload-space-age"`, "For a Factorio 1.1 world, choose", `value="on" aria-describedby="upload-space-age-on-hint" checked>`)
+}
+
+// SPEC 10.7, 5.5: a version chosen over the save's is still checked.
+func TestImportUploadChecksAChosenVersion(t *testing.T) {
+	g := newImportRig(t, &fakeReleases{versions: []string{"2.1.25"}})
+	rec := g.postImportUpload(g.cookie, map[string]string{"name": "A", "game_version": "2.0.99"}, "a.zip", fixtureBytes(t, "2.0.77-no-space-age.zip"))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Factorio 2.0.99 is not a downloaded game image") {
+		t.Errorf("status %d", rec.Code)
+	}
+	g.wantRedirect(g.postImportUpload(g.cookie, map[string]string{"name": "B", "game_version": "2.1.25"}, "a.zip", fixtureBytes(t, "2.0.77-no-space-age.zip")), "/worlds/b?imported=1")
+	if w := g.worldByName("B"); w.GameVersion != "2.1.25" || w.SpaceAge {
+		t.Errorf("world %+v", w)
 	}
 }

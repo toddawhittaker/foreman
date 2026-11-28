@@ -176,9 +176,11 @@ type WorldPage struct {
 	// show it (SPEC 7.9); it is zero when nothing does.
 	Busy i18n.Msg
 	// Done is the message after a rename or an import; Warning follows an
-	// import whose version could not be checked.
-	Done    i18n.Msg
-	Warning i18n.Msg
+	// import whose version could not be checked; SpaceAgeWarning follows an
+	// upload whose Space Age choice differs from the save's (SPEC 5.5).
+	Done            i18n.Msg
+	Warning         i18n.Msg
+	SpaceAgeWarning i18n.Msg
 	// ImportSync, after an import, offers to match the mods to the save.
 	ImportSync string
 	// Download is "running" or "failed" while the world's last game image
