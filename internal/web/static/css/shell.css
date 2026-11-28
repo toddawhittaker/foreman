@@ -1331,10 +1331,12 @@ main:has(> .gate) > .gate {
     flex: 1 1 auto;
   }
 
+  /* The row's ends match the phone rule's child path above, so they keep
+     the settings tabs' own padding rather than its narrower one. */
   .subnav--settings a,
   .subnav--settings a[aria-current],
-  .subnav--settings li:first-child a,
-  .subnav--settings li:last-child a {
+  .subnav--settings > ul > li:first-child > a,
+  .subnav--settings > ul > li:last-child > a {
     padding-inline: var(--space-3);
     white-space: normal;
   }
