@@ -72,6 +72,15 @@
   // came; when there was none, the stored value is empty and the next page
   // says the standard sentence in its own language.
   const movedKey = "foreman-moved";
+  // The load a page after a switch goes on from ("moved") counts once, on
+  // the server's answer, so it leaves the address at once.
+  {
+    const here = new URL(location.href);
+    if (here.searchParams.has("moved")) {
+      here.searchParams.delete("moved");
+      history.replaceState(history.state, "", here.pathname + here.search + here.hash);
+    }
+  }
   document.addEventListener("htmx:sseMessage", (e) => {
     if (e.target.getAttribute("sse-swap") !== "moved") return;
     try {
@@ -79,7 +88,16 @@
     } catch (_) {
       // Without storage the page still reloads, only silently.
     }
-    location.reload();
+    // The reload drops this page's toasts, and another open page, reloaded
+    // first, may have shown the switch's Done toast. The reload names this
+    // page's load, the stream's "toasted", so it shows the toasts this page
+    // had not, once; they then drop the parameter (DESIGN 6, "Toasts").
+    const next = new URL(location.href);
+    const stream = document.getElementById("main")?.getAttribute("sse-connect");
+    const seq = stream ? new URL(stream, location.href).searchParams.get("toasted") : null;
+    next.search = seq ? `?moved=${seq}` : "";
+    if (next.href === location.href) location.reload();
+    else location.replace(next.href);
   });
 
   // After a reload that followed a switch, focus goes to the page's heading,
@@ -106,6 +124,8 @@
   // new row with the same id, so an update to the list does not close the
   // row in the admin's hands. A player who left takes their row with them;
   // focus then goes to the players heading (DESIGN 8.12).
+  // The keys of the result toasts this page has shown, from its load on.
+  const shownToasts = new Set(Array.from(document.querySelectorAll("[data-toast-key]"), (t) => t.getAttribute("data-toast-key")));
   let held = null;
   let heldFocus = "";
   let openRows = [];
@@ -116,6 +136,23 @@
       e.preventDefault();
       const doc = new DOMParser().parseFromString(e.detail.data, "text/html");
       announce(doc.body.textContent.trim());
+      return;
+    }
+    // A result's toasts go first in #toasts, as htmx's out-of-band swap
+    // puts them, and toast.js reads each out (DESIGN 6, "Toasts"). A toast
+    // this page has shown, closed or not, never comes back.
+    if (e.target.getAttribute("sse-swap") === "toast") {
+      e.preventDefault();
+      const region = document.getElementById("toasts");
+      const answer = document.createElement("template");
+      answer.innerHTML = e.detail.data;
+      if (!region) return;
+      for (const t of answer.content.querySelectorAll("[hx-swap-oob] > [data-toast]")) {
+        const key = t.getAttribute("data-toast-key");
+        if (key && shownToasts.has(key)) continue;
+        if (key) shownToasts.add(key);
+        region.prepend(document.importNode(t, true));
+      }
       return;
     }
     // The strip's update swaps only out of band; nothing on the page moves.
@@ -139,30 +176,26 @@
     document.getElementById(heading)?.focus();
   });
 
-  // After the admin's own cancel stop or snapshot, the Done message takes
-  // focus once, as soon as it is there: at once when the page already shows
-  // it, or when a live update brings it. The server marks such a load with
-  // data-focus-result on the control region (SPEC 17.9).
-  function focusDone() {
-    const region = document.querySelector("[data-focus-result]");
-    const done = region?.querySelector("#done-message");
-    if (!done) return;
-    region.removeAttribute("data-focus-result");
-    // A screen reader reads the box once, on focus, so its times must already
-    // be local; time.js would only get to them after the swap settles.
-    window.foremanTimes?.run(done);
-    done.focus();
-  }
-  focusDone();
-  document.addEventListener("htmx:sseMessage", (e) => {
-    if (e.target.hasAttribute("data-focus-result")) focusDone();
+  // A live update can hide the control that has focus without replacing it:
+  // on Chat, the form goes while the game is not running. Focus then goes to
+  // the page's heading, which says the game stopped, not to the top of the
+  // page (DESIGN 5, 8.14).
+  let focusBefore = null;
+  document.addEventListener("htmx:sseBeforeMessage", () => {
+    focusBefore = document.activeElement;
+  });
+  document.addEventListener("htmx:sseMessage", () => {
+    const was = focusBefore;
+    focusBefore = null;
+    if (!was || was === document.body || !was.isConnected || was.checkVisibility()) return;
+    document.getElementById("control-heading")?.focus();
   });
 
-  // Closing the Done message posts without a reload (the form works without
-  // script). The server answers with no body, so the box is removed here, and
-  // focus goes to the first control of the panel, not to the top of the page
+  // Closing the Undo row posts without a reload (the form works without
+  // script). The server answers with no body, so the row is removed here, and
+  // focus goes to the first control of the plate, not to the top of the page
   // (DESIGN 7.3, SPEC 17.9). The next live update brings the page in line.
-  // That update can come first: it redraws the panel, the form that sent the
+  // That update can come first: it redraws the plate, the form that sent the
   // close is gone, and its answer never reaches this page. So the close is
   // remembered when it is sent, and whichever comes first, the answer or the
   // update, moves focus.
@@ -182,11 +215,12 @@
       closing = false;
       return;
     }
-    form.closest(".message")?.remove();
+    form.closest(".result-undo")?.remove();
+    document.getElementById("result-map-note")?.remove();
     if (closing) focusFirstControl();
   });
   document.addEventListener("htmx:sseMessage", (e) => {
-    if (closing && !document.getElementById("done-message") && e.target.querySelector(".server-actions")) focusFirstControl();
+    if (closing && !document.getElementById("result-undo") && e.target.querySelector(".server-actions")) focusFirstControl();
   });
 
   // The mods notice is a status region and loads again after each operation

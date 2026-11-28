@@ -298,6 +298,7 @@
   "mods.plan.why.only_needed_by": "solo lo necesitaba {mod}",
   "mods.recommended.legend": "Mods recomendados",
   "mods.recommended.hint": "Los mods recomendados ya están marcados. Desmarca uno para no añadirlo.",
+  "mods.optional.unavailable": "{mod}, ofrecido por {of}, se deja fuera: no tiene ninguna versión para este juego, o causaría un conflicto.",
   "mods.recommended.unavailable": "{mod}, recomendado por {of}, se deja fuera: el portal de mods no tiene ninguna versión que encaje.",
   "mods.unresolved.legend": "El portal de mods no tiene {mod} {version}",
   "mods.unresolved.hint": "La partida guardada se creó con esta versión. Elige qué hacer; el plan no se puede aplicar hasta que lo hagas.",
@@ -361,6 +362,10 @@
   "mods.plan.removed": {
     "one": "Se quitó {mod}. El plan tiene {count} mod.",
     "other": "Se quitó {mod}. El plan tiene {count} mods."
+  },
+  "mods.plan.added": {
+    "one": "Plan actualizado: se añade {mod}. Cambia {count} mod.",
+    "other": "Plan actualizado: se añade {mod}. Cambian {count} mods."
   },
   "mods.plan.redrawn_conflicts": {
     "one": "Plan actualizado: tiene un conflicto, así que no se puede aplicar.",
@@ -465,6 +470,18 @@
   "mods.flow.generated": "{name} está creado. Ahora elige sus mods o salta este paso.",
   "mods.flow.skip": "Saltar a los ajustes de los mods",
   "mods.flow.skip_map": "Saltar a los ajustes del mapa",
+  "mods.ready.changed": "Los mods cambiaron antes de crear el mapa.",
+  "mods.ready.changed.link": "Revisa los ajustes del mapa.",
   "mods.richtext.warning": "Advertencia",
-  "mods.richtext.info": "Nota"
+  "mods.richtext.info": "Nota",
+  "mods.builtin.base": "Mod base",
+  "mods.builtin.space_age": "Space Age",
+  "mods.builtin.quality": "Calidad",
+  "mods.builtin.elevated_rails": "Vías elevadas",
+  "mods.hit.clash.label": "Por qué {mod} puede no funcionar aquí",
+  "mods.hit.clash.dlc_on": "{mod} no puede funcionar junto con {dlc}. Desactiva Space Age en este mundo o elige otro mod.",
+  "mods.hit.clash.dlc_off": "{mod} necesita {dlc}, que viene con Space Age. Activa Space Age en este mundo o elige otro mod.",
+  "mods.hit.clash.installed": "{mod} no puede funcionar junto con {other}, que este mundo tiene. Quita {other} en la revisión o elige otro mod.",
+  "mods.hit.clash.planned": "{mod} no puede funcionar junto con {other}, que está en el plan. Saca uno de los dos del plan.",
+  "mods.hit.clash.space_age_off": "{mod} necesita Space Age. Activa Space Age en este mundo o elige otro mod."
 }

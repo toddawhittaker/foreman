@@ -17,6 +17,13 @@ func Moment(iso, text string) Fragment {
 	return Fragment{`<time datetime="` + esc(iso) + `">` + esc(text) + `</time>`, text}
 }
 
+// Day is Moment for a date alone, which the browser shows as a date in the
+// viewer's zone (SPEC 17.11).
+func Day(iso, text string) Fragment {
+	esc := template.HTMLEscapeString
+	return Fragment{`<time datetime="` + esc(iso) + `" data-day>` + esc(text) + `</time>`, text}
+}
+
 // NoWrap keeps text, such as a size, on one line.
 func NoWrap(text string) Fragment {
 	return Fragment{`<span class="nowrap">` + template.HTMLEscapeString(text) + `</span>`, text}

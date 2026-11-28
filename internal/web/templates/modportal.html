@@ -15,6 +15,13 @@
 <section class="panel mod-found" id="results" aria-labelledby="results-heading">
   {{- /* A page control without script reloads the page; focus goes to the results it asked for. */}}
   <h2 id="results-heading" tabindex="-1"{{if and .Paged (not .Problems)}} autofocus{{end}}>{{if .Searched}}{{t "mods.search.results_heading" "query" .Query}}{{else}}{{t "mods.search.results_heading_empty"}}{{end}}</h2>
+  {{- if .Tab}}
+  {{- /* On the tab the search box sits in the view switch's row, so what it looks in leads its results. */}}
+  <div class="mods-find__notes">
+    <p class="hint" id="mod-search-hint">{{t "mods.search.hint" "line" .Line}}</p>
+    {{template "portal-browse" .Line}}
+  </div>
+  {{- end}}
   {{- if not .QueryError.IsZero}}
   {{- /* Inside the panel so a typed search shows it too; modsearch.js ties it to the box after a swap. */}}
   <p class="error" id="mod-search-error"><strong>{{t "common.error.label"}}</strong> {{msg .QueryError}}</p>
@@ -23,7 +30,7 @@
     <p><strong>{{t "common.error.label"}}</strong> {{t "mods.search.unreachable"}}</p>
   </div>
   {{- else if not .Query}}
-  <p class="empty">{{t "mods.search.start"}}</p>
+  {{template "empty" (empty "mods" (t "mods.search.start"))}}
   {{- else if .Results.Rows}}
   {{- $p := .}}
   {{template "result-pager" (.Pager "top")}}
@@ -54,16 +61,23 @@
   {{- end}}
   {{template "result-pager" (.Pager "bottom")}}
   {{- else if not .LinkMiss.IsZero}}
-  <p class="empty">{{msg .LinkMiss}}</p>
+  {{template "empty" (empty "mods" (msg .LinkMiss))}}
   {{- else}}
-  <p class="empty">{{t "mods.search.none" "line" .Line}}</p>
+  {{template "empty" (empty "mods" (t "mods.search.none" "line" .Line))}}
   {{- end}}
 </section>
 {{- end}}
 
-{{/* What one result offers: a badge, "+", or "In plan" with "−"; a change to the plan swaps it in place (SPEC 9.1). Takes HitAct. */}}
+{{/* What one result offers: a badge, "+", or "In plan" with "−", after a caution when the mod may not run here; a change to the plan swaps it in place (SPEC 9.1). Takes HitAct. */}}
 {{define "hit-act" -}}
-<div class="hit__act" id="{{.ID}}"{{if .OOB}} hx-swap-oob="true"{{end}}>
+<div class="hit__act" id="{{.ID}}"{{if .OOB}} hx-swap-oob="true"{{end}}{{if .Clash}} data-tips{{end}}>
+  {{- with .Clash}}
+  {{- /* A toggletip (DESIGN 7.7) in the warning colour; without script the text shows under the controls. */}}
+  <button type="button" class="tip tip--warn" aria-expanded="false" aria-controls="{{$.ClashID}}" aria-describedby="{{$.ClashID}}"><svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="16" height="16"><path d="M8 1.75 14.75 14H1.25z"/><path d="M8 6.25v3.5"/><circle class="tip__dot" cx="8" cy="11.75" r="0.5"/></svg><span class="visually-hidden">{{msg .Label}}</span></button>
+  <div class="tip__text hit__clash-text" id="{{$.ClashID}}">
+    {{- range .Texts}}<p>{{msg .}}</p>{{end -}}
+  </div>
+  {{- end}}
   {{- if eq .State "installed"}}
   <span class="badge">{{t "mods.badge.installed"}}</span>
   {{- else if eq .State "needed"}}
@@ -135,7 +149,7 @@
   <p class="error" id="plan-error"><strong>{{t "common.error.label"}}</strong> {{msg .Error}}</p>
   {{- end}}
   {{- if not .Picks}}
-  <p class="empty">{{t "mods.plan_panel.empty"}}</p>
+  {{template "empty" (empty "mods" (t "mods.plan_panel.empty"))}}
   {{- else}}
   {{- /* Open beside the results on a wide screen; on a phone a one-line bar that opens to the list. */}}
   <details class="plan-panel__list" id="plan-list" data-open-wide="64rem">

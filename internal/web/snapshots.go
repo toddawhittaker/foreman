@@ -46,16 +46,22 @@ type SnapshotsPage struct {
 	FreeBytes uint64
 	// Ticked names the snapshots whose boxes start ticked.
 	Ticked map[string]bool
-	// TickNote says what a shortcut button ticked; zero when none was pressed.
+	// TickNote says what a shortcut button ticked; zero when none was pressed
+	// or it ticked nothing, which TickToasts say.
 	TickNote i18n.Msg
+	// TickToasts say a shortcut button found nothing to tick.
+	TickToasts []Toast
 
 	Label      string
 	LabelError i18n.Msg
 	// Error says why the last action failed, in plain words.
 	Error i18n.Msg
-	// Done says what the last action did; DoneSnap is the snapshot it names.
-	Done     i18n.Msg
-	DoneSnap string
+	// Done says what the last action did; DoneSnap is the snapshot it names,
+	// which the page links to, and DoneParam the address parameter that
+	// carried it, which the toast drops.
+	Done      i18n.Msg
+	DoneSnap  string
+	DoneParam string
 	// Deleted holds when each snapshot the last delete removed was taken.
 	Deleted []time.Time
 	// Removed is how many snapshots the last bulk delete removed.
@@ -82,6 +88,9 @@ type RestorePage struct {
 	// ModUndo says what restoring a "Before mod change" snapshot does to
 	// the world's mods; nil for any other restore (SPEC 9.4, 17.5).
 	ModUndo []i18n.Msg
+	// FromAll is true when the restore started on the Snapshots tab, which
+	// stays the highlighted area and where Cancel goes.
+	FromAll bool
 	CountdownForm
 }
 
@@ -92,7 +101,12 @@ func (SnapshotsPage) navItem() string      { return PathWorlds }
 func (p SnapshotsPage) Tabs() WorldTabs {
 	return WorldTabs{Path: worldPath(p.WorldID), Current: "snapshots", Settings: true}
 }
-func (RestorePage) navItem() string { return PathWorlds }
+func (p RestorePage) navItem() string {
+	if p.FromAll {
+		return PathSnapshots
+	}
+	return PathWorlds
+}
 
 // WorldPath links back to the world page.
 func (p RestorePage) WorldPath() string  { return worldPath(p.WorldID) }
@@ -127,13 +141,29 @@ func (p SnapshotsPage) BulkValue(snap string) string { return refValue(p.WorldID
 func (p SnapshotsPage) RestorePath(snap string) string { return restorePath(p.WorldID, snap) }
 
 // Path is where the confirmation posts.
-func (p RestorePage) Path() string { return restorePath(p.WorldID, p.Snapshot.Name) }
+func (p RestorePage) Path() string {
+	if p.FromAll {
+		return restorePath(p.WorldID, p.Snapshot.Name) + "?from=" + fromAll
+	}
+	return restorePath(p.WorldID, p.Snapshot.Name)
+}
 
-// UndoPath restores the "Before restore" snapshot a failed restore took.
-func (p RestorePage) UndoPath() string { return restorePath(p.WorldID, p.Undo) }
+// UndoPath restores the "Before restore" snapshot a failed restore took,
+// from the area the restore was opened from.
+func (p RestorePage) UndoPath() string {
+	if p.FromAll {
+		return restorePath(p.WorldID, p.Undo) + "?from=" + fromAll
+	}
+	return restorePath(p.WorldID, p.Undo)
+}
 
 // SnapshotsPath is where cancelling goes.
-func (p RestorePage) SnapshotsPath() string { return snapshotsPath(p.WorldID) }
+func (p RestorePage) SnapshotsPath() string {
+	if p.FromAll {
+		return PathSnapshots
+	}
+	return snapshotsPath(p.WorldID)
+}
 
 func (s *server) snapshotRoutes() {
 	s.mux.HandleFunc("GET "+PathWorldSnapshots, s.requireUser(s.handleSnapshots))
@@ -172,7 +202,7 @@ func (s *server) snapshotsPage(r *http.Request, sum world.Summary) (SnapshotsPag
 			automatic++
 		}
 	}
-	p.TickNote = sel.tickNote(automatic)
+	p.TickNote, p.TickToasts = sel.tickNote(automatic), sel.tickToast(automatic)
 	// A box ticked by the shortcut must be on screen to be reviewed.
 	if len(list) > maxListRows && r.URL.Query().Get("all") == "" && sel.automatic == "" {
 		list, p.More = list[:maxListRows], true
@@ -193,17 +223,17 @@ func (s *server) handleSnapshots(w http.ResponseWriter, r *http.Request, u store
 	}
 	q := r.URL.Query()
 	if sn, ok := findSnapshot(p.Snapshots, q.Get("taken")); ok {
-		p.Done, p.DoneSnap = i18n.M("worlds.snapshots.done.taken", "label", snapshotLabelArg(sn)), sn.Name
+		p.Done, p.DoneSnap, p.DoneParam = i18n.M("worlds.snapshots.done.taken", "label", snapshotLabelArg(sn)), sn.Name, "taken"
 	}
 	if sn, ok := findSnapshot(p.Snapshots, q.Get("restored")); ok {
-		p.Done, p.DoneSnap = i18n.M("worlds.snapshots.done.restored", "label", snapshotLabelArg(sn)), sn.Name
+		p.Done, p.DoneSnap, p.DoneParam = i18n.M("worlds.snapshots.done.restored", "label", snapshotLabelArg(sn)), sn.Name, "restored"
 	}
 	if sn, ok := findSnapshot(p.Snapshots, q.Get("undo")); ok {
-		p.Done, p.DoneSnap = i18n.M("worlds.snapshots.done.undo", "label", snapshotLabelArg(sn)), sn.Name
+		p.Done, p.DoneSnap, p.DoneParam = i18n.M("worlds.snapshots.done.undo", "label", snapshotLabelArg(sn)), sn.Name, "undo"
 	}
 	p.Deleted, p.Removed = deletedTimes(q["deleted"]), removedCount(r)
 	if len(p.Deleted) > 0 || p.Removed > 0 {
-		p.Done, p.DoneSnap = i18n.Msg{}, ""
+		p.Done, p.DoneSnap, p.DoneParam = i18n.Msg{}, "", ""
 	}
 	s.page(w, r, http.StatusOK, u.Username, p)
 }
@@ -303,6 +333,7 @@ func (s *server) restoreTarget(w http.ResponseWriter, r *http.Request, u store.U
 		s.notFoundOrFail(w, r, u, "read snapshot", err)
 		return RestorePage{}, false
 	}
+	p.FromAll = r.URL.Query().Get("from") == fromAll
 	return p, true
 }
 

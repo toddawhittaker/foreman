@@ -16,7 +16,7 @@
   "general.snapshots.heading": "Instantáneas",
   "general.snapshots.hint": "Un valor más bajo no borra nada ahora. Cada mundo descarta sus instantáneas automáticas sobrantes en su siguiente instantánea automática.",
   "general.snapshots.label": "Instantáneas automáticas que conservar por mundo",
-  "general.snapshots.text": "Foreman conserva las instantáneas automáticas más recientes de cada mundo. Las instantáneas manuales y la que se toma antes de borrar un mundo nunca se eliminan.",
+  "general.snapshots.text": "Foreman conserva las instantáneas automáticas más recientes de cada mundo. Las instantáneas manuales nunca se eliminan. La que se toma antes de borrar un mundo se elimina 30 días después del borrado.",
   "general.source": "Se define aquí. Ninguna variable de entorno lo define.",
   "general.stop.heading": "Detener el servidor",
   "general.stop.hint": "0 significa sin aviso.",

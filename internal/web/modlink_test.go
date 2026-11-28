@@ -10,6 +10,11 @@ import (
 // SPEC 9.1, 9.11: a pasted mod portal link finds exactly that mod, from the
 // name alone.
 func TestSearchPastedPortalLinkFindsThatMod(t *testing.T) {
+	// The rows' cautions read /full too (SPEC 9.1); with no time for them,
+	// any /full call left is the link's own lookup, which must read the list.
+	was := clashWait
+	clashWait = 0
+	t.Cleanup(func() { clashWait = was })
 	g := newModsRig(t, true)
 	id := g.world20("Base")
 	link := "www.mods.factorio.com/mod/Krastorio2/changelog?from=search"
@@ -23,8 +28,9 @@ func TestSearchPastedPortalLinkFindsThatMod(t *testing.T) {
 	if strings.Contains(main, "Krastorio2Assets") {
 		t.Errorf("the link listed more than the one mod:\n%s", main)
 	}
-	if g.portal.FullCalls("Krastorio2") != 0 {
-		t.Error("a mod in the list needed a /full call")
+	// The lookup reads the list, never the mod's /full reply.
+	if n := g.portal.FullCalls("Krastorio2"); n != 0 {
+		t.Errorf("%d /full calls, want 0", n)
 	}
 }
 

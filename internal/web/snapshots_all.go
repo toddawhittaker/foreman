@@ -24,7 +24,8 @@ const (
 // AuditSnapshotDelete is the audit action for a deleted snapshot (SPEC 6.12).
 const AuditSnapshotDelete = "snapshot-delete"
 
-// fromAll marks a delete started from the Snapshots tab, so it returns there.
+// fromAll marks a restore or delete started from the Snapshots tab, so it
+// keeps that area highlighted and returns there.
 const fromAll = "all"
 
 func snapshotDeletePath(id, snap string) string {
@@ -57,8 +58,11 @@ type AllSnapshotsPage struct {
 	// them would free.
 	AddBytes  uint64
 	FreeBytes uint64
-	// TickNote says what a shortcut button ticked; zero when none was pressed.
+	// TickNote says what a shortcut button ticked; zero when none was pressed
+	// or it ticked nothing, which TickToasts say.
 	TickNote i18n.Msg
+	// TickToasts say a shortcut button found nothing to tick.
+	TickToasts []Toast
 	// Deleted holds when each snapshot the last delete removed was taken.
 	Deleted []time.Time
 	// Removed is how many snapshots the last bulk delete removed.
@@ -74,7 +78,9 @@ func (AllSnapshotsPage) DeletePath(id, snap string) string {
 }
 
 // RestorePath is the confirmation page for restoring one snapshot.
-func (AllSnapshotsPage) RestorePath(id, snap string) string { return restorePath(id, snap) }
+func (AllSnapshotsPage) RestorePath(id, snap string) string {
+	return restorePath(id, snap) + "?from=" + fromAll
+}
 
 // WorldPath is the world's page.
 func (AllSnapshotsPage) WorldPath(id string) string { return worldPath(id) }
@@ -197,7 +203,7 @@ func (s *server) handleAllSnapshots(w http.ResponseWriter, r *http.Request, u st
 			automatic++
 		}
 	}
-	p.TickNote = sel.tickNote(automatic)
+	p.TickNote, p.TickToasts = sel.tickNote(automatic), sel.tickToast(automatic)
 	p.Deleted = deletedTimes(r.URL.Query()["deleted"])
 	p.Removed = removedCount(r)
 	s.page(w, r, http.StatusOK, u.Username, p)

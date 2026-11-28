@@ -89,7 +89,7 @@ test("25 results: a list a page at a time, with Previous, a page box and Next ab
   await checkPage(page);
 });
 
-// SPEC 9.1, 9.2 (rulings 2, 3, 6, 9): "+" says it is working, then the row
+// SPEC 9.1, 9.2: "+" says it is working, then the row
 // says "In plan" with "−" and the panel shows the pick with what it needs.
 test("+ adds a mod in place: Adding…, In plan with −, and the panel's tree", { tag: "@looks" }, async ({ page }) => {
   await page.goto("/worlds/base/mods");
@@ -177,7 +177,7 @@ test("two picks share a dependency: it shows once naming both, counted once, wit
   await expect(rails).toContainText("Will update to 1.1.0");
   await expect(rails.locator(".plan-tree__why").first()).toHaveText("Needed by fp-rails");
   // Each name links to its portal page in a new tab, apart from the cross; a
-  // mod the portal lacks is not linked (ruling on #623).
+  // mod the portal lacks is not linked (SPEC 9.15).
   const railsLink = rails.getByRole("link", { name: "fp-rails on the mod portal, opens in a new tab" });
   await expect(railsLink).toHaveAttribute("href", "https://mods.factorio.com/mod/fp-rails");
   await expect(railsLink).toHaveAttribute("target", "_blank");
@@ -282,6 +282,36 @@ test("keyboard focus is never hidden behind the plan's bar", { tag: "@looks" }, 
     checked++;
   }
   expect(checked).toBeGreaterThan(4);
+});
+
+// WCAG 2.4.11: Shift+Tab out of the phone bar's open list lands on a
+// control the bar does not cover (the list folds once focus leaves it).
+test("Shift+Tab out of the plan bar's open list lands on a control in view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/worlds/base/mods");
+  const box = page.getByLabel("Mod name");
+  await box.fill("fp-pg-00");
+  await hit(page, "fp-pg-00").getByRole("button", { name: "Add fp-pg-00 to the plan" }).click();
+  await expect(hit(page, "fp-pg-00")).toContainText("In plan");
+  await box.fill("fp-pg");
+  await expect(page.getByRole("list", { name: /Showing 1 to 10\./ })).toBeVisible();
+  const summary = page.locator("#plan-list > summary");
+  await summary.click();
+  await expect(page.locator("#plan-list")).toHaveJSProperty("open", true);
+  await expect(summary).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  const focused = page.locator(":focus");
+  expect(await focused.evaluate((el) => !el.closest("#plan-panel"))).toBe(true);
+  // No part of it is under the bar or anything else.
+  const covered = await focused.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const points = [[r.x + r.width / 2, r.y + 1], [r.x + r.width / 2, r.y + r.height / 2], [r.x + r.width / 2, r.bottom - 1]];
+    return points.filter(([x, y]) => {
+      const top = document.elementFromPoint(x, y);
+      return !top || !(el === top || el.contains(top));
+    }).length;
+  });
+  expect(covered, await focused.evaluate((el) => el.outerHTML.slice(0, 80))).toBe(0);
 });
 
 // SPEC 9.2: with the portal out of reach the panel still lists the picks by
@@ -496,6 +526,16 @@ test.describe("typing on the Mods tab", () => {
 
   test("Enter searches in place, and the page controls keep the tab's address", { tag: "@looks" }, async ({ page }) => {
     await page.goto("/worlds/base/mods");
+    // The typing's delayed search for the text Enter already searched would
+    // fire about 300 ms after the typing and, if sent, is held here so it
+    // lands after the next page: it must never bring page 1 back over it.
+    await page.route(
+      (u) => u.searchParams.get("q") === "fp-pg" && !u.searchParams.has("page"),
+      async (route) => {
+        if (route.request().headers()["hx-trigger"] === "mod-search") await new Promise((done) => setTimeout(done, 700));
+        await route.continue();
+      },
+    );
     const box = page.getByLabel("Mod name");
     await box.fill("fp-pg");
     await box.press("Enter");
@@ -503,8 +543,30 @@ test.describe("typing on the Mods tab", () => {
     await page.getByRole("navigation", { name: "Result pages, above the list" }).getByRole("link", { name: "Next page" }).click();
     await expect(page.getByRole("list", { name: /Showing 11 to 20\./ })).toBeVisible();
     await expect(page.locator("#results-heading")).toBeFocused();
+    // Past the time the held search would have landed, page 2 still shows.
+    await page.waitForTimeout(1200);
+    await expect(page.getByRole("list", { name: /Showing 11 to 20\./ })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe("/worlds/base/mods");
     expect(new URL(page.url()).search).toBe("");
+  });
+
+  // A search that never got an answer is sent again when the same text is
+  // typed again; only a search that was answered is not repeated.
+  test("a failed search is sent again when the same text is typed again", async ({ page }) => {
+    await page.goto("/worlds/base/mods");
+    let first = true;
+    await page.route("**/mods/search?**", (route) => {
+      if (!first) return route.continue();
+      first = false;
+      return route.abort();
+    });
+    const failed = page.waitForEvent("requestfailed", (r) => r.url().includes("q=fp-pg-01"));
+    const box = page.getByLabel("Mod name");
+    await box.fill("fp-pg-01");
+    await failed;
+    await box.press("Backspace");
+    await box.pressSequentially("1");
+    await expect(page.getByRole("list", { name: "1 mod for Factorio 2.0 matches." })).toBeVisible();
   });
 
   test("a refused search says why in place", { tag: "@looks" }, async ({ page }) => {
@@ -523,4 +585,39 @@ test.describe("typing on the Mods tab", () => {
     await page.getByLabel("Mod name").fill(link);
     await expect(page.getByRole("list", { name: "1 mod for Factorio 2.0 matches." }).getByRole("button", { name: "Add fp-pg-04 to the plan" })).toBeVisible();
   });
+});
+
+// Adding a result to the plan and taking it out again keeps the result's
+// title, facts and button where they were (DESIGN 8.11). Boxes are in page
+// terms: on a phone the plan's bar appears at the foot with the first pick,
+// and the browser scrolls the focused button clear of it (WCAG 2.4.11).
+test("adding and removing a result moves nothing in its row", async ({ page }) => {
+  const boxes = () =>
+    hit(page, "fp-pg-01").evaluate((row) => [
+      window.scrollY,
+      ...[row, ...row.querySelectorAll(".hit__title, .hit__facts, .plan-toggle")].map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.x, r.y + window.scrollY, r.width, r.height];
+      }),
+    ]);
+  for (const size of [{ width: 1920, height: 1080 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    for (const theme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.goto("/worlds/base/mods");
+      await page.getByLabel("Mod name").fill("fp-pg-01");
+      await expect(hit(page, "fp-pg-01")).toBeVisible();
+      const before = await boxes();
+      await hit(page, "fp-pg-01").getByRole("button", { name: "Add fp-pg-01 to the plan" }).click();
+      await expect(hit(page, "fp-pg-01")).toContainText("In plan");
+      const added = await boxes();
+      // The title keeps its box; the row's end changes from + to In plan with −.
+      expect(added[2], `${size.width} ${theme}: title after +`).toEqual(before[2]);
+      await hit(page, "fp-pg-01").getByRole("button", { name: "Remove fp-pg-01 from the plan" }).click();
+      await expect(hit(page, "fp-pg-01").getByRole("button", { name: "Add fp-pg-01 to the plan" })).toBeVisible();
+      const after = await boxes();
+      expect(after.slice(1), `${size.width} ${theme}: after −`).toEqual(before.slice(1));
+      if (size.width > 1024) expect(after[0], `${size.width} ${theme}: scrollY`).toBe(before[0]);
+    }
+  }
 });

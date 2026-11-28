@@ -137,7 +137,7 @@ func TestFailedModChangeOnTheServerPage(t *testing.T) {
 		}
 	}
 	// The failed step and its box come before the folded steps.
-	if i, j := strings.Index(html, "act-fix"), strings.Index(html, "<details"); i < 0 || j < i {
+	if i, j := strings.Index(html, "act-fix"), strings.Index(html, `<details class="disclosure">`); i < 0 || j < i {
 		t.Errorf("Try again at %d, folded steps at %d", i, j)
 	}
 	if strings.Count(html, "Skipped") != 4 || strings.Index(html, "Skipped") < strings.Index(html, "<details") {
@@ -181,7 +181,7 @@ func TestFailedInstallOffersTryAgain(t *testing.T) {
 	g.portal.SetMode(g.portal.AddZip("alpha", "1.0.0"), modportaltest.WrongSHA1)
 	id := g.world20("Base")
 	_, body := g.getStatus(kindPlanPath(id, mods.KindInstall, "alpha"))
-	g.wantRedirectHome(g.post(modsPath(id)+"/plan", planValues(t, body)))
+	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, body)))
 	if err := g.waitResult(id, game.AuditMods); !errors.Is(err, modportal.ErrChecksum) {
 		t.Fatalf("result %v, want a checksum failure", err)
 	}

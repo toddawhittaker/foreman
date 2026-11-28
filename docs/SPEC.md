@@ -232,6 +232,11 @@ world's game version (4.2). Its fixed parts are:
   per-world port is an additive `world.json` field for later (5.3).
 - **Logs and stop.** A rotating `json-file` log (10 MB, 3 files) and a stop
   timeout of 120 seconds.
+- **No image health check.** Newer `factoriotools/factorio` images check
+  their health over RCON every 30 seconds, and the game logs each new RCON
+  connection, which buries the lines that matter. Foreman turns the image's
+  check off (`Healthcheck` `NONE`): it watches the game itself (8.7) and
+  reads no Docker health status.
 - **One bind mount**: the world's directory at `/factorio` (4.6). The
   game's own write folder stays inside the container, so it is lost when the
   container is recreated.
@@ -483,13 +488,22 @@ hand-renamed `saves-2025` folder) as a new world, or upload a save zip and
 sync its mods from the portal (section 9.8). Import copies; it never moves
 or changes the source. Foreman reads a folder to import only from the inbox,
 `<data>/import/`, never from a path the admin types. The Import page names
-the inbox's path on the host (3.5) when Foreman knows it. It reads save zips
+the inbox's path on the host (3.5) when Foreman knows it: the source of a
+mount at `<data>/import/` when the operator mounts any host folder there as
+the inbox, otherwise the data folder's `import/`. It reads save zips
 from the folder's top level and from its `saves/` folder, so a Factorio
 server's own layout imports as it is. It copies `mods/` and the `config/`
 files that 5.1 lists, except `rconpw`: Foreman makes its own (4.5). Other
 files are not copied. A save name found both at the top level and in
 `saves/` makes the folder not importable, and the message names the file.
-A save zip can also be uploaded to make a new world. A world file
+A save zip can also be uploaded to make a new world. A save holds only
+the names and versions of its mods, not the mods, so after an upload whose
+save uses mods the world lacks, Foreman opens the new world's plan that
+matches its mods to the save (9.8), with the import's Done message; one
+click there downloads and installs them, and nothing downloads before it.
+A save that uses only the game's own mods, or whose mod list cannot be
+read, or whose typed game version could not be checked, opens the world's
+page instead, as a folder import does. A world file
 exported by Foreman is imported on this page too (5.14). (P0)
 
 Import also does the following.
@@ -515,13 +529,24 @@ Import also does the following.
   (3.7), started after the import, one per missing version. The
   folder list says which folders' images are not downloaded.
 - **Space Age** is refused for a game version before 2.0, in the form and
-  in the import itself. The form warns when the choice differs from what
-  the save says.
+  in the import itself. The folder form warns when the choice differs from
+  what the save says.
 - **The game version** defaults to the save's. A version the admin types or
   picks instead must be an image already downloaded or a version on
   Docker Hub's list (10.7). When Docker Hub cannot be reached and the image
   is not downloaded, the import goes ahead and the new world's page warns
   that the version could not be checked.
+- **An upload is as the save was made.** Foreman reads an uploaded save
+  only once it arrives, so the upload form cannot show what the save says.
+  Its game version list starts with "As the save was made (read on
+  upload)", and its Space Age is a choice of "As the save was made"
+  (the default), "Turn Space Age on" or "Turn Space Age off". What is left
+  as made is read from the save. When the chosen Space Age differs from
+  the save's, the world is made with the choice and its page warns, before
+  the first start, that the save will be converted to Space Age (which
+  cannot be undone) or may not load without it. A save whose version and
+  Space Age cannot be read is refused unless the admin chose both; the
+  file is not kept, so the refusal asks to choose them and upload it again.
 - **The suggested name** is the `name` in the folder's
   `config/server-settings.json` when readable, else the folder name. Nothing
   else is read from that file for this purpose.
@@ -619,9 +644,19 @@ not) or a map exchange string, with Space Age on or off. (P0)
   says the map is made the first time the world starts. Switch is then its
   primary action, as for any world, and a secondary "Change setup" link on
   its page opens step 4. Ready is derived, not stored, and a world with a
-  save is neither. It is a label only: everything 5.6 allows or refuses for
-  a world with `new_map` and no save still applies. The REST API, MCP and
-  webhooks do not report either state.
+  save is neither. Its Mods tab and the review of a mod change are the
+  world's own, as for a world with a save: the world's tabs, with no step
+  bar and no Skip, Next or step footer; only a world that is Unfinished and
+  not Ready is in the guided Generate (Todd's ruling, 2026-11-28). Because
+  step 4's planets and controls come from the mods, a mod change that ends
+  well on a Ready world adds to its Done box "Mods changed before the map
+  was made." and a link, "Check the map settings.", to step 4. When the
+  Ready world is the active one, the change's result is on the Server page,
+  and the same sentence and link sit above its Undo row there, closed with
+  it (Todd's ruling, 2026-11-28). Otherwise
+  everything 5.6 allows or refuses for a world with `new_map` and no save
+  still applies, the pre-start check's refusal of stale map settings (7.4)
+  among it. The REST API, MCP and webhooks do not report either state.
 - **Planets come from the world's mods** (#775). Step 4 offers the planets
   and autoplace controls that the world's own game image and mods define,
   read by the mod-settings run (9.6) with the world's own startup values (ADR 0034). That list replaces the embedded one,
@@ -1231,9 +1266,50 @@ started until unarchived. Its files stay where they are. (P1)
   (21.4). `archive_world` and `unarchive_world` take `world_id` and are one
   call each (21.7).
 
-5.10. **Delete** a world. Delete always offers a final snapshot first,
-defaulting to yes, and asks the admin to type the world's name. The active
-world cannot be deleted. (P0)
+5.10. **Delete** a world. Delete asks the admin to type the world's name,
+and the active world cannot be deleted. A delete always takes one final
+snapshot, labelled "Before delete", and it is the only snapshot kept: the
+Delete page lists it as a step, not a choice. The steps run in this order,
+and a failure at any step stops there and leaves the rest as it is, listed:
+the final snapshot (if it fails, nothing else happens, 6.2); the world's
+folder goes; the delete time is recorded (if it cannot be, the delete has
+still worked: the other snapshots stay, and the sweep times the world as
+below); then every other snapshot of the world, automatic and manual, is
+deleted. The final snapshot is never lost. A successful restore (6.5)
+removes the world's delete time, so a live world never carries one.
+A deleted world is listed under Worlds, Deleted worlds, with the date its
+snapshots are removed for good, shown in the viewer's time zone (17.11),
+and Restore from its snapshot (6.5). (Todd's ruling, 2026-11-28.) (P0)
+
+- **Removed after 30 days.** 30 days after the delete, the hourly sweep
+  (12.9) deletes the world's remaining snapshots, recorded as
+  `world-purge`; the 30 days are fixed, with no setting. The delete time
+  is kept as `deleted.json` in `snapshots/<world-id>/`, beside the
+  snapshots it times. A deleted world without that file (deleted before
+  Foreman kept it, or whose delete could not write it) starts its 30 days
+  when the sweep first sees it, and the sweep writes the time down then,
+  so an upgrade never removes one early; its extra snapshots also stay
+  until the 30 days are up. The sweep runs once at start and then hourly;
+  until it has timed a world, the page says its date is set within the
+  hour, and only the sweep writes the file, under the world's lock. A
+  delete time that cannot be read, or that is older than the world's
+  newest snapshot (a stale record, or a host clock that was behind), never
+  purges: the sweep starts the 30 days again once the clock is past that
+  snapshot. A purge that fails after recording `world-purge` is retried
+  each hour and logged, not recorded again.
+- **Delete for good.** Each deleted world on that page has "Delete for
+  good". It opens a confirmation page, in the style of 17's confirmations,
+  that names the world, says how many snapshots go, their size, their
+  folder and what that frees, says it cannot be undone, and asks for the
+  world's name as Delete does. Confirming records
+  `world-delete-for-good` and then deletes every remaining snapshot. It is
+  refused while an operation holds the world. It takes two clicks and the
+  typed name from the Deleted worlds page.
+- **Nothing piles up.** Once a deleted world's last snapshot is gone,
+  through the 30 days, Delete for good or deleting snapshots by hand
+  (6.12), the world leaves the list and its `deleted.json` goes too. Only
+  the empty folder `snapshots/<world-id>` stays, so the id is never given
+  to another world (5.2).
 
 5.11. **Saves.** List a world's save files with timestamps and sizes;
 download any save; upload a save; choose which save loads (section 7.11).
@@ -1502,7 +1578,8 @@ never become active through a restore. (P0)
 6.6. **Retention** is an app setting, set on the General tab (13.1): keep
 the newest *n* automatic snapshots per world, from 1 to 100 (default 10).
 Manual snapshots and the final snapshot of a deleted world are never
-removed automatically. Saving a lower figure deletes nothing at once. Each
+removed by retention; a deleted world's snapshots go 30 days after its
+delete instead (5.10). Saving a lower figure deletes nothing at once. Each
 world drops its extra automatic snapshots at its own next automatic
 snapshot, as it always has. The General tab and the MCP preview (21.8) say
 how many automatic snapshots, across how many worlds, that will remove.
@@ -2224,8 +2301,10 @@ as hours and minutes. It is `game.tick`, which the game's `/time` command
 reports. While the game runs it comes from plain `/time` over RCON, never
 from Lua, so achievements stay on; Foreman asks at most once a minute and
 at each finished save. `/time` reports hours, minutes and seconds, so the
-figure is true to the second; a reply in a form Foreman has not seen is
-refused, never guessed. Otherwise it comes from the record (8.14). (P1)
+figure is true to the second; a map at tick 0 answers with nothing, which
+is a play time of zero, and a good read of a save at tick 0 is zero too
+(Todd's ruling, 2026-11-28). Any other reply in a form Foreman has not seen
+is refused, never guessed. Otherwise it comes from the record (8.14). (P1)
 
 8.16. **Reading a copy of a save.** Foreman reads a save's players (8.14)
 and its factory map (5.16) by running the save in a one-off container
@@ -2300,7 +2379,17 @@ latest release date, and one control: "+", named "Add *mod* to the plan"
 the pick back out; or "Needed by *mod*", with no button, for a mod that is in
 the plan only as another pick's dependency. "+" takes a moment, since the
 plan needs the portal; the row shows "Adding…" until the plan is back.
-(P0)
+Before the control, a row whose mod may not run in this world has a
+caution, a warning toggletip that says why and how to fix it. It uses the
+plan's rules (9.2, 9.7) on the newest release for the world's game line: it
+declares a built-in Space Age mod incompatible while Space Age is on; it
+requires one while Space Age is off; or it and an enabled mod, or a mod in
+the plan, declare each other incompatible. Optional dependencies never
+clash. The cautions come with the rows, worked out within 2 seconds; a row
+the portal does not answer for in time has none, and the plan panel still
+warns once the mod is picked. "+" stays enabled, since the review page
+offers the fix. Built-in mods are named by the game's own name in the
+reader's language, never by the portal's title for them. (P0)
 
 9.2. **Install** with dependency resolution. Foreman reads required,
 optional and incompatible dependencies and version constraints, and
@@ -2315,8 +2404,9 @@ limit holds even while its mod is off, so turning it on in the same plan is
 held to it. A recommended dependency (the "+" prefix of Factorio 2.1) is
 an optional one that starts ticked. The review page lists recommended mods
 under their own "Recommended mods" heading, apart from "Optional mods", each
-with a tick box the admin may clear, and never in the list of mods to
-install. One the portal lacks or that would
+with a tick box the admin may clear. While ticked, a recommended mod is
+also listed under Install, marked "(recommended by *mod*)" as an optional
+one is; unticking it takes it out of the list. One the portal lacks or that would
 conflict is left out with a note and never blocks the plan. A sync adds
 none. Dependencies of installed mods are read from their own
 `info.json`, so turning mods off or on and removing them need no portal.
@@ -2550,7 +2640,8 @@ applies (as in 9.2). Mods the portal no longer has are listed by name as
 unresolved, and the admin decides. The Mods tab reads the save that loads
 (9.9, no portal) and says whether the world's mods already match it,
 counting what differs; it offers the match only when they differ or the
-save cannot be read. (P0)
+save cannot be read. A save upload on the Import page opens this plan
+by itself when the save needs mods (5.5). (P0)
 
 9.9. **The save reader.** Foreman reads a save's game version and mod
 list itself, from the header of `level.dat0` inside the save zip, without
@@ -2825,8 +2916,8 @@ raw JSON editor for everything else. (P0 form; P1 raw editor)
 - **The form changes only the keys it shows.** Every other key, and the
   file's layout and key order, are kept.
 - **Groups.** Listing (name, description, visibility), Players and access
-  (game password, max players, returning players skip the cap, user
-  verification, AFK kick), Gameplay (auto-pause, pause while someone joins,
+  (game password, max players, AFK kick, returning players skip the cap,
+  user verification), Gameplay (auto-pause, pause while someone joins,
   only admins can pause, who may use console commands), Saving (interval,
   slots, fork saving), Network (upload limit and slots), Admins, the ban
   list and the whitelist (8.3). `auto_pause_when_players_connect` is hidden
@@ -3145,9 +3236,13 @@ name. Read tools change nothing and are not recorded. The token's "last
 used" time covers them (12.10). Player actions, chat messages and the
 whitelist switch are recorded before they take effect and are refused if
 the record cannot be written. Deleting a world records `world-delete`
-with the world's name and whether a final snapshot was taken; it too is
-recorded before the delete, which is refused if the record cannot be
-written. (Todd's ruling, 2026-11-17.) Reading a copy of a save (8.16)
+with the world's name and "final snapshot: yes", since every delete takes
+one; it too is recorded before the delete, which is refused if the record
+cannot be written. (Todd's ruling, 2026-11-17.) Deleting a deleted world
+for good records `world-delete-for-good`, and the hourly sweep's removal
+30 days after a delete records `world-purge`, with the user "Foreman";
+each detail is `<name>: requested; snapshots: <n>`, recorded before the
+snapshots go, which do not go if the record cannot be written (5.10). Reading a copy of a save (8.16)
 and the factory map mode (5.16) are not recorded, since neither changes a
 file the game uses. Deleting a user records `user-delete`
 the same way (12.12). A schedule or webhook change is recorded
@@ -4015,11 +4110,14 @@ as a button or link on the same page. That includes undo after a change
 (VISION principle 1, "undone in one click"), the download after a missing
 image, and switch back or restore after a failed switch or a crash loop.
 Text that tells the admin to go somewhere else and do something, without
-a link that does it, does not meet this. The Server page's "Done" box,
-which reports a success or a cancelled stop, may be closed by the person
-(a close button that works without script); closing it also drops the
-undo or Switch back offer it carried, and forgets that result on the
-server. A failure's box has no close button. (P1)
+a link that does it, does not meet this. On the Server page a success
+or a cancelled stop is said by a toast (17.21), and its Undo or Switch
+back offer stays as a row under the controls. The person may close that
+row (a close button that works without script); closing it drops the
+offer and forgets that result on the server. A failure's box stays in
+the page and has no close button. A result that carries a button, such as
+Undo or Next, keeps it in the page, because a toast has no place for
+one. (P1)
 
 17.10. **Click budgets for common tasks.** Starting on the Server page,
 with the defaults accepted, these take at most:
@@ -4158,8 +4256,9 @@ test for it. Left as they are, one short value each: a note, a favorite's id,
 a player name, a game version, a search and its page, the versions filter. (P0)
 
 17.18. **One navigation pattern.** Every signed-in page shares one frame
-(DESIGN 6, "Shell"): a top bar at every width, then the page. The bar is
-dark in both themes. It holds the wordmark (the home link), the four areas
+(DESIGN 6, "Shell"): a top bar at every width, then the page. The bar
+follows the theme, as the account menu and the Console and Chat logs do.
+It holds the wordmark (the home link), the four areas
 (Server, Worlds, Snapshots, Settings) as tabs with the current one marked,
 the live world's name with the server's state in words, and the user menu.
 It scrolls with the page, and when large text leaves it too little room it
@@ -4173,10 +4272,12 @@ sideways. (P1)
   Game settings' own sub-pages (11.1) are a second row of segmented
   links under the world's tabs while one is open. The ids and addresses are
   the same at every width.
-- **Flows show a step bar instead.** Generate and its Mod settings and Map
-  settings steps (5.6) show the breadcrumb, the title and the step bar
-  (17.19) as their header, with no tab row, because none of the Worlds
-  tabs is the current page there.
+- **Flows show a step bar instead.** Generate's four steps (5.6), the
+  world's Mods tab included while it is step 2, show the breadcrumb, the
+  title and the step bar (17.19) as their header, with no tab row, because
+  none of the Worlds or world tabs is the current page there. The four
+  headers have the same boxes, so moving between steps moves nothing in
+  them.
 - **No in-page section lists.** A page never carries its own list of links
   to its sections. A page too long to read whole is split into sub-pages
   in that tab row instead, as Game settings is (11.1). The current page's
@@ -4217,6 +4318,38 @@ controls (5.6) can be reached; each is a focusable `role="button"` named
 by the planet. A picture on a
 location's circle is decoration: the location's title names it, and one
 that fails to load changes nothing the reader hears. (P1)
+
+17.21. **Results are toasts** (Todd's ruling, 2026-11-27, #985). The
+result of an action ("Done:" or "Error:") floats over the page as a toast
+and takes no room in it, so nothing on the page moves when one shows.
+Field errors stay at their field. (P1)
+
+- **Shown once.** A result shows once: live or on the next page load,
+  never again on a state change, a reconnect, a reload or Back. A toast
+  built from a parameter in the address, such as `?renamed=`, drops that
+  parameter from the address once it shows, keeping every other parameter
+  and the hash.
+- **Never takes focus.** A toast never moves focus, and never covers the
+  control that has it. A success is read out politely and stays at least
+  6 seconds, longer while the pointer or focus is on it. An error is read
+  out as an alert once and stays until closed. Each has a close button
+  reached by keyboard, and Escape closes the newest.
+- **Times are local.** A time in a toast is a `time` element, shown in the
+  viewer's zone (17.11).
+- **Without script** the toasts are the last thing in `main`, in the
+  page's flow, and keep their room.
+
+17.22. **A confirmation page asks one question.** Its one `h1`, in the page
+header (17.18), is a plain question that names the thing ("Delete the world
+'Family base 2025'?"). The box under it holds what will happen and the
+form; it carries no landmark name of its own, so a screen reader does not
+hear the question twice. (P1)
+
+17.23. **Where CSS goes.** A component's look is set once, in its shared
+part of the stylesheet, and a page part holds only what that page alone
+has. docs/WORKFLOW.md, "Where CSS goes", holds the rule, DESIGN 11 the
+file layout and ADR 0038 the reasons; a guard in `make verify` enforces
+it. (P1)
 
 ## 18. Epics, in order
 
@@ -4439,7 +4572,7 @@ in these areas:
 
 - worlds: rename, archive and unarchive, generate (without the preview
   picture), the map settings of an Unfinished world (5.6), clone, delete,
-  favorites (5);
+  delete for good, favorites (5);
 - which save loads (7.11);
 - snapshots: restore and delete (6);
 - forced stop (7.7) and the game image download;
@@ -4464,7 +4597,7 @@ The tool names are fixed, one tool per action:
 
 - worlds, favorites and saves: `generate_world`, `get_new_map`, `set_new_map`,
   `clone_world`, `rename_world`, `archive_world`, `unarchive_world`, `delete_world`,
-  `list_deleted_worlds`, `list_favorites`,
+  `list_deleted_worlds`, `delete_world_for_good`, `list_favorites`,
   `make_favorite`, `rename_favorite`, `delete_favorite`, `list_saves`,
   `choose_save`;
 - snapshots and live operations: `restore_snapshot`, `delete_snapshots`,
@@ -4507,6 +4640,14 @@ and while the built-in planets stand in for the world's own (5.6). It
 carries the annotations of
 `generate_world` and the audit entry `new-map` (12.9).
 
+`delete_world` always takes the final snapshot (5.10). Its
+`final_snapshot` argument stays for older callers (23.7): left out or true
+it changes nothing, and false is refused. `list_deleted_worlds` gives each
+world's `purge_at`, when its snapshots are removed for good, left out when
+no delete time could be recorded. `delete_world_for_good` takes
+`world_id` and does what Delete for good does (5.10); the confirm code
+stands for the typed name. (Todd's ruling, 2026-11-28.)
+
 `add_webhook` and `change_webhook` take `url`, or for the Pushover preset
 `app_token` and `user_key` (8.11); an omitted key keeps its stored value on a
 change, and no answer returns an address or a key (14.8).
@@ -4536,7 +4677,7 @@ this section names it or the UI shows a confirm page for it; every other
 admin tool is one call. Game settings are changed through the settings
 form's fields only, not the raw editor. (Todd's rulings, 2026-11-17.)
 
-The two-step tools are `delete_world`, `delete_favorite`,
+The two-step tools are `delete_world`, `delete_world_for_good`, `delete_favorite`,
 `restore_snapshot`, `delete_snapshots`, `force_stop`, `kick_player`,
 `ban_player`, `run_console_command`, `change_mods`, `change_mod_settings`,
 `change_game_settings`, `update_game_version`, `rollback_game_version`,

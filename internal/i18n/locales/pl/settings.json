@@ -35,7 +35,6 @@
   "settings.auto_pause.label": "Wstrzymuj grę, gdy nikogo nie ma online",
   "settings.gameplay": "Rozgrywka",
   "settings.network": "Sieć",
-  "settings.network.summary": "Limity wysyłania",
   "settings.default.game": "Domyślnie w grze: {value}",
   "settings.default.number": "Domyślnie w grze: {value}. Po wyczyszczeniu pola obowiązuje ta wartość.",
   "settings.default.on": "Domyślnie w grze: włączone",

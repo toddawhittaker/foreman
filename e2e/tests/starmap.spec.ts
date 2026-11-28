@@ -68,7 +68,9 @@ async function wikiOn(page: Page) {
   await page.goto("/settings/general");
   await page.getByLabel(wikiLabel).check();
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page).toHaveURL("/settings/general?done=saved");
+  // The toast came from the address, which drops its parameter (SPEC 17.21).
+  await expect(page.locator("#toasts .toast--success")).toBeVisible();
+  await expect(page).toHaveURL("/settings/general");
 }
 
 // The centre of the circle drawn for the location with this title.
@@ -467,8 +469,10 @@ test("a click on a planet's label on the large view's star map steps to that pla
   await expect(page.locator("#large-title")).toHaveText("Fulgora");
 });
 
-// DESIGN 8.8: Previous and Next sit in one place for every picture, with or without settings,
-// Vulcanus's box or the star map, so clicks in one spot keep stepping. fake-bare has no settings.
+// DESIGN 8.8, 8.23: Previous and Next sit in one place for every planet, with or without
+// settings or Vulcanus's box, so clicks in one spot keep stepping; fake-bare has no settings.
+// The star map has no settings column, so its frame is wider: Next keeps its place and Previous
+// its line, and where Previous sits there is generate-layout.spec.ts's test of Previous.
 test("the planet arrows stay in one place for every planet and the star map", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
   await modded({ page, foreman, fakeGame: fakeGame! }, { bare: true });
   await section(page).getByRole("link", { name: /Nauvis.*opens the large view/ }).click();
@@ -481,23 +485,30 @@ test("the planet arrows stay in one place for every planet and the star map", { 
   // Nauvis; the star map shows the arrows too, in the same places (SPEC 5.6: it is the first step).
   const at = (b: typeof first.next) => ({ x: b!.x + b!.width / 2, y: b!.y + b!.height / 2 });
   const round = [...names.slice(1), "Star map", names[0]];
+  const same = async (name: string) => {
+    const now = await boxes();
+    if (name !== "Star map") return expect(now, name).toEqual(first);
+    expect(now.next, name).toEqual(first.next);
+    expect(now.prev!.y, name).toBe(first.prev!.y);
+  };
   for (const name of round) {
     await page.mouse.click(at(first.next).x, at(first.next).y);
     await expect(page.locator("#large-title")).toHaveText(name);
     await expect(page.locator("#large-next")).toBeVisible();
-    expect(await boxes()).toEqual(first);
+    await same(name);
   }
-  // And back again with Previous, clicked in its one spot.
+  // And back again with Previous, clicked where it is.
   for (const name of ["Star map", ...[...names].reverse()]) {
-    await page.mouse.click(at(first.prev).x, at(first.prev).y);
+    const prev = (await boxes()).prev;
+    await page.mouse.click(at(prev).x, at(prev).y);
     await expect(page.locator("#large-title")).toHaveText(name);
-    expect(await boxes()).toEqual(first);
+    await same(name);
   }
-  // The header's Star map button reaches the same step, arrows unmoved.
+  // The header's Star map button reaches the same step, Next unmoved.
   await dialog(page).getByRole("button", { name: "Star map", exact: true }).click();
   await expect(dialog(page)).toHaveAttribute("data-starmap", "");
   await expect(page.locator("#large-prev")).toBeVisible();
-  expect(await boxes()).toEqual(first);
+  await same("Star map");
   await page.screenshot({ path: `../screenshots/starmap-large-${test.info().project.name}.png` });
 
   // A count's note or error lies over the picture's top, so the header keeps one line: the

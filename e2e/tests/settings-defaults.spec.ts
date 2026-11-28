@@ -67,7 +67,7 @@ test("a new world's form shows Foreman's 20 autosave slots", async ({ page, fore
   await expect(page.getByLabel("Autosave slots")).toHaveValue("20");
 });
 
-test("each new field writes its own key, and the Network group is open on its sub-page", async ({ page, foreman }) => {
+test("each new field writes its own key, and Network shows its fields with no fold", async ({ page, foreman }) => {
   await setUp(page, foreman);
   const save = async (section: string) => {
     await page.getByRole("button", { name: "Preview changes" }).click();
@@ -89,10 +89,9 @@ test("each new field writes its own key, and the Network group is open on its su
   await page.getByLabel("Save without pausing the game").check();
   await save("saving");
 
-  // The disclosure is open on its own sub-page, so no click is needed to reach the fields.
+  // The sub-page shows its fields directly, with no fold to open (DESIGN 8.10).
   await page.goto("/worlds/base/settings?section=network");
-  const network = page.locator("#settings-network details");
-  await expect(network).toHaveAttribute("open", "");
+  await expect(page.locator("#settings-network details")).toHaveCount(0);
   await page.getByLabel("Upload limit in KB per second").fill("512");
   await page.getByLabel("Upload slots").fill("3");
   await save("network");
@@ -107,7 +106,6 @@ test("each new field writes its own key, and the Network group is open on its su
     max_upload_in_kilobytes_per_second: 512,
     max_upload_slots: 3,
   });
-  await expect(network).toHaveAttribute("open", "");
   await expect(page.getByLabel("Upload slots")).toHaveValue("3");
   await checkPage(page);
 });

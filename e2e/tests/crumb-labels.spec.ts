@@ -62,3 +62,26 @@ test("a Settings page opens with its breadcrumb in place of the overline", async
   await expect(page.locator("main .eyebrow")).toHaveCount(0);
   await checkPage(page);
 });
+
+test("an area's own page names the area where its sub-pages' breadcrumb does", { tag: "@looks" }, async ({ page }) => {
+  await createAdmin(page);
+  const box = async (l: Locator) => {
+    const b = await l.evaluate((el) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      const t = r.getBoundingClientRect();
+      return { x: t.x, y: t.y, h: t.height, size: getComputedStyle(el).fontSize };
+    });
+    return b;
+  };
+
+  await page.goto("/worlds");
+  const plain = await box(page.locator("main .pagehead__crumb .eyebrow"));
+  await page.goto("/favorites");
+  const linked = await box(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Worlds" }));
+
+  expect(plain.size, "the same text size").toBe(linked.size);
+  expect(Math.abs(plain.x - linked.x), "the same left edge").toBeLessThan(0.5);
+  expect(Math.abs(plain.y - linked.y), "the same top").toBeLessThan(0.5);
+  expect(Math.abs(plain.h - linked.h), "the same line height").toBeLessThan(0.5);
+});

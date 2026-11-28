@@ -110,6 +110,14 @@ var gateCases = map[string]func(t *testing.T) gateCase{
 		_, id := r.seedTwo()
 		return gateCase{hn: r.harness, cs: r.cs, args: map[string]any{"world_id": id}, snapshot: world.LabelBeforeDelete}
 	},
+	"delete_world_for_good": func(t *testing.T) gateCase {
+		r := newWorldsRig(t)
+		_, id := r.seedTwo()
+		if err := r.worlds.Delete(context.Background(), id, "Second", "alice"); err != nil {
+			t.Fatal(err)
+		}
+		return gateCase{hn: r.harness, cs: r.cs, args: map[string]any{"world_id": id}}
+	},
 	"delete_favorite": func(t *testing.T) gateCase {
 		r := newWorldsRig(t)
 		res, made := call(t, r.cs, "make_favorite", map[string]any{"world_id": favSource(t, r.harness), "name": "Club"})
@@ -421,6 +429,10 @@ func TestMCPAdminGateNoSecretFromAnyTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	gone := g.world20("Gone")
+	if err := g.worlds.Delete(context.Background(), gone, "Gone", "alice"); err != nil {
+		t.Fatal(err)
+	}
 	var favID string
 	favorite := func() map[string]any { return map[string]any{"favorite_id": favID} }
 	worldCalls := []sweepCall{
@@ -455,6 +467,7 @@ func TestMCPAdminGateNoSecretFromAnyTool(t *testing.T) {
 		{"archive_world", arg(map[string]any{"world_id": stopped})},
 		{"unarchive_world", arg(map[string]any{"world_id": stopped})},
 		{"delete_world", arg(map[string]any{"world_id": stopped})},
+		{"delete_world_for_good", arg(map[string]any{"world_id": gone})},
 	}
 	// make_favorite's id is needed by the calls after it.
 	var texts []string

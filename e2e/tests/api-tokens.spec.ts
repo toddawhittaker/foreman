@@ -54,15 +54,15 @@ test("create a token, see the secret once, renew and revoke it", { tag: "@looks"
   sql(foreman, "UPDATE api_tokens SET period_start = ? WHERE id = ?", before - 10 * 86400, id);
   await page.reload();
   await page.locator("#my-tokens").getByRole("button", { name: "Renew Claude" }).click();
-  await expect(page.locator("#renewed-message")).toHaveText("Done: Renewed Claude. It works for another 30 days.");
-  await expect(page.locator("#renewed-message")).toBeFocused();
+  // The result is a toast, which takes no focus (DESIGN 6, "Toasts").
+  await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Renewed Claude. It works for another 30 days.");
   expect(Number(sql(foreman, "SELECT period_start FROM api_tokens WHERE id = ?", id)[0].period_start)).toBeGreaterThanOrEqual(before);
 
   await page.locator("#my-tokens").getByRole("link", { name: /^Revoke Claude/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Revoke Claude of admin?");
   await checkPage(page);
   await page.getByRole("button", { name: "Revoke token" }).click();
-  await expect(page.locator("#done-message")).toContainText("Revoked Claude.");
+  await expect(page.locator("#toasts .toast--success")).toContainText("Revoked Claude.");
   await expect(page.locator("#token-" + id)).toContainText("Revoked");
   await expect(page.locator("#token-" + id).getByRole("button")).toHaveCount(0);
   await checkPage(page);
@@ -82,8 +82,9 @@ test("the banner appears near expiry and Renew comes back to the same page", asy
   await expect(banner).toContainText("Your API token Claude expires at");
   await checkPage(page);
   await banner.getByRole("button", { name: "Renew Claude" }).click();
-  await expect(page).toHaveURL("/worlds?done=renewed&name=Claude");
-  await expect(page.locator("#renewed-message")).toHaveText("Done: Renewed Claude. It works for another 30 days.");
+  // Once its toast shows, the address drops the result (DESIGN 6, "Toasts").
+  await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Renewed Claude. It works for another 30 days.");
+  await expect(page).toHaveURL("/worlds");
   await expect(page.locator("#token-banner")).toHaveCount(0);
 
   sql(foreman, "UPDATE api_tokens SET period_start = ? WHERE name = 'Claude'", now - 40 * 86400);
@@ -100,7 +101,7 @@ test("the MCP switch turns access on and off", async ({ page, foreman }) => {
   await openTokens(page);
   await expect(page.locator("#mcp-state")).toContainText("MCP access is off.");
   await page.getByRole("button", { name: "Turn on MCP access" }).click();
-  await expect(page.locator("#done-message")).toHaveText("Done: Turned MCP access on.");
+  await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Turned MCP access on.");
   await expect(page.locator("#mcp-state")).toContainText("MCP access is on.");
   await checkPage(page);
   await page.getByRole("button", { name: "Turn off MCP access" }).click();
@@ -125,12 +126,12 @@ test("the REST API switch is its own control and turns access on and off", async
   await openTokens(page);
   await expect(page.locator("#api-state")).toContainText("REST API access is off.");
   await page.getByRole("button", { name: "Turn on REST API access" }).click();
-  await expect(page.locator("#done-message")).toHaveText("Done: Turned REST API access on.");
+  await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Turned REST API access on.");
   await expect(page.locator("#api-state")).toContainText("REST API access is on.");
   await expect(page.locator("#mcp-state")).toContainText("MCP access is off.");
   await checkPage(page);
   await page.getByRole("button", { name: "Turn off REST API access" }).click();
-  await expect(page.locator("#done-message")).toHaveText("Done: Turned REST API access off.");
+  await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Turned REST API access off.");
   await expect(page.locator("#api-state")).toContainText("REST API access is off.");
   const rows = sql(foreman, "SELECT detail FROM audit_log WHERE action = 'api-set' ORDER BY id");
   expect(rows.map((r) => r.detail)).toEqual(["on", "off"]);
@@ -138,7 +139,7 @@ test("the REST API switch is its own control and turns access on and off", async
 });
 
 test("the warning that a token will not work shows only while MCP and REST API access are both off", async ({ page }) => {
-  const words = "MCP and REST API access are both off, so this token will not work until an admin turns one on.";
+  const words = "Note: MCP and REST API access are both off, so this token will not work until an admin turns one on.";
   await createAdmin(page);
   await openTokens(page);
   await expect(page.locator("#token-access-off")).toHaveText(words);
@@ -218,4 +219,14 @@ test.describe("with FOREMAN_API=off", () => {
     await expect(page.getByRole("button", { name: "Turn on MCP access" })).toBeVisible();
     await checkPage(page);
   });
+});
+
+// A done=revoked link shows a toast only for a token that really is revoked,
+// so a crafted link cannot put its own words on the page.
+test("a crafted revoked link shows no made-up name", async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/settings/api-tokens?done=revoked&name=Your%20password%20was%20reset");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("API tokens");
+  await expect(page.locator("#toasts > [data-toast]")).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("Your password was reset");
 });

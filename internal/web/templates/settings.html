@@ -2,16 +2,14 @@
 
 {{define "scripts"}}<script src="{{static "settingsdraft.js"}}" defer></script>{{end}}
 
-{{define "rail"}}{{template "world-tabs" .Page.Tabs}}{{end}}
+{{define "head-crumb"}}{{with .Page}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .Tabs.Path .WorldName "" (t "worlds.world.settings"))}}{{end}}{{end}}
+{{define "head-title"}}{{.Page.WorldName}}{{if .Page.Active}} <span class="badge badge--active">{{t "worlds.badge.active"}}</span>{{end}}{{end}}
+{{define "head-nav"}}{{template "world-tabs" .Page.Tabs}}{{end}}
 
 {{define "content" -}}
+{{template "pagehead" $}}
 {{with .Page}}
 {{- $page := .}}
-{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .Tabs.Path .WorldName "" (t "worlds.world.settings"))}}
-<div class="title-row">
-<h1>{{.WorldName}}{{if .Active}} <span class="badge badge--active">{{t "worlds.badge.active"}}</span>{{end}}</h1>
-</div>
-{{template "rail" $}}
 {{- if not .Done.IsZero}}
 <div class="message message--success" id="done-message" tabindex="-1" autofocus>
   <p><strong>{{t "common.label.done"}}</strong> {{msg .Done}}</p>
@@ -145,15 +143,28 @@
       <label class="check"><input type="checkbox" name="game_password_remove"> {{t "settings.password.remove"}}</label>
       {{- end}}
     </fieldset>
-    <div class="field field--short">
-      <label for="max-players">{{t "settings.max_players.label"}}</label>
-      <p class="hint" id="max-players-hint">{{t "settings.max_players.hint"}} {{t "settings.default.number" "value" (.Default "max_players")}}</p>
-      <input id="max-players" name="max_players" type="text" inputmode="numeric" value="{{.MaxPlayers}}" placeholder="{{.Default "max_players"}}" autocomplete="off"
-        aria-describedby="max-players-hint{{if not .MaxPlayersError.IsZero}} max-players-error{{end}}"
-        {{- if not .MaxPlayersError.IsZero}} aria-invalid="true"{{end}}>
-      {{- if not .MaxPlayersError.IsZero}}
-      <p class="error" id="max-players-error"><strong>{{t "common.error.label"}}</strong> {{msg .MaxPlayersError}}</p>
-      {{- end}}
+    {{- /* Short figures go two to a row, their labels, hints and boxes level (DESIGN 8.10). */}}
+    <div class="field-pair">
+      <div class="field field--short">
+        <label for="max-players">{{t "settings.max_players.label"}}</label>
+        <p class="hint" id="max-players-hint">{{t "settings.max_players.hint"}} {{t "settings.default.number" "value" (.Default "max_players")}}</p>
+        <input id="max-players" name="max_players" type="text" inputmode="numeric" value="{{.MaxPlayers}}" placeholder="{{.Default "max_players"}}" autocomplete="off"
+          aria-describedby="max-players-hint{{if not .MaxPlayersError.IsZero}} max-players-error{{end}}"
+          {{- if not .MaxPlayersError.IsZero}} aria-invalid="true"{{end}}>
+        {{- if not .MaxPlayersError.IsZero}}
+        <p class="error" id="max-players-error"><strong>{{t "common.error.label"}}</strong> {{msg .MaxPlayersError}}</p>
+        {{- end}}
+      </div>
+      <div class="field field--short">
+        <label for="afk-autokick">{{t "settings.afk.label"}}</label>
+        <p class="hint" id="afk-autokick-hint">{{t "settings.afk.hint"}} {{t "settings.default.number" "value" (.Default "afk_autokick_interval")}}</p>
+        <input id="afk-autokick" name="afk_autokick_interval" type="text" inputmode="numeric" value="{{.AFK}}" placeholder="{{.Default "afk_autokick_interval"}}" autocomplete="off"
+          aria-describedby="afk-autokick-hint{{if not .AFKError.IsZero}} afk-autokick-error{{end}}"
+          {{- if not .AFKError.IsZero}} aria-invalid="true"{{end}}>
+        {{- if not .AFKError.IsZero}}
+        <p class="error" id="afk-autokick-error"><strong>{{t "common.error.label"}}</strong> {{msg .AFKError}}</p>
+        {{- end}}
+      </div>
     </div>
     <div class="setting-check">
       <label class="check"><input type="checkbox" id="ignore-limit" name="ignore_player_limit_for_returning_players"{{if .IgnoreLimit}} checked{{end}} aria-describedby="ignore-limit-hint"> {{t "settings.ignore_limit.label"}}</label>
@@ -162,16 +173,6 @@
     <div class="setting-check">
       <label class="check"><input type="checkbox" id="require-verification" name="require_user_verification"{{if .Verify}} checked{{end}} aria-describedby="require-verification-hint"> {{t "settings.verify.label"}}</label>
       <p class="hint" id="require-verification-hint">{{template "default-flag" (.DefaultOn "require_user_verification")}}</p>
-    </div>
-    <div class="field field--short">
-      <label for="afk-autokick">{{t "settings.afk.label"}}</label>
-      <p class="hint" id="afk-autokick-hint">{{t "settings.afk.hint"}} {{t "settings.default.number" "value" (.Default "afk_autokick_interval")}}</p>
-      <input id="afk-autokick" name="afk_autokick_interval" type="text" inputmode="numeric" value="{{.AFK}}" placeholder="{{.Default "afk_autokick_interval"}}" autocomplete="off"
-        aria-describedby="afk-autokick-hint{{if not .AFKError.IsZero}} afk-autokick-error{{end}}"
-        {{- if not .AFKError.IsZero}} aria-invalid="true"{{end}}>
-      {{- if not .AFKError.IsZero}}
-      <p class="error" id="afk-autokick-error"><strong>{{t "common.error.label"}}</strong> {{msg .AFKError}}</p>
-      {{- end}}
     </div>
     </div>
   </fieldset>
@@ -208,25 +209,27 @@
   <fieldset id="settings-saving" data-section="saving"{{if not ($page.Show "saving")}} hidden{{end}}{{if not .Editable}} disabled{{end}}>
     <legend>{{t "settings.saving"}}</legend>
     <div class="setting-row__body">
-    <div class="field field--short">
-      <label for="autosave-interval">{{t "settings.interval.label"}}</label>
-      <p class="hint" id="autosave-interval-hint">{{t "settings.default.number" "value" (.Default "autosave_interval")}}</p>
-      <input id="autosave-interval" name="autosave_interval" type="text" inputmode="numeric" value="{{.Interval}}" placeholder="{{.Default "autosave_interval"}}" autocomplete="off"
-        aria-describedby="autosave-interval-hint{{if not .IntervalError.IsZero}} autosave-interval-error{{end}}"
-        {{- if not .IntervalError.IsZero}} aria-invalid="true"{{end}}>
-      {{- if not .IntervalError.IsZero}}
-      <p class="error" id="autosave-interval-error"><strong>{{t "common.error.label"}}</strong> {{msg .IntervalError}}</p>
-      {{- end}}
-    </div>
-    <div class="field field--short">
-      <label for="autosave-slots">{{t "settings.slots.label"}}</label>
-      <p class="hint" id="autosave-slots-hint">{{t "settings.default.number" "value" (.Default "autosave_slots")}} {{t "settings.slots.hint" "foreman" .ForemanSlots}}</p>
-      <input id="autosave-slots" name="autosave_slots" type="text" inputmode="numeric" value="{{.Slots}}" placeholder="{{.Default "autosave_slots"}}" autocomplete="off"
-        aria-describedby="autosave-slots-hint{{if not .SlotsError.IsZero}} autosave-slots-error{{end}}"
-        {{- if not .SlotsError.IsZero}} aria-invalid="true"{{end}}>
-      {{- if not .SlotsError.IsZero}}
-      <p class="error" id="autosave-slots-error"><strong>{{t "common.error.label"}}</strong> {{msg .SlotsError}}</p>
-      {{- end}}
+    <div class="field-pair">
+      <div class="field field--short">
+        <label for="autosave-interval">{{t "settings.interval.label"}}</label>
+        <p class="hint" id="autosave-interval-hint">{{t "settings.default.number" "value" (.Default "autosave_interval")}}</p>
+        <input id="autosave-interval" name="autosave_interval" type="text" inputmode="numeric" value="{{.Interval}}" placeholder="{{.Default "autosave_interval"}}" autocomplete="off"
+          aria-describedby="autosave-interval-hint{{if not .IntervalError.IsZero}} autosave-interval-error{{end}}"
+          {{- if not .IntervalError.IsZero}} aria-invalid="true"{{end}}>
+        {{- if not .IntervalError.IsZero}}
+        <p class="error" id="autosave-interval-error"><strong>{{t "common.error.label"}}</strong> {{msg .IntervalError}}</p>
+        {{- end}}
+      </div>
+      <div class="field field--short">
+        <label for="autosave-slots">{{t "settings.slots.label"}}</label>
+        <p class="hint" id="autosave-slots-hint">{{t "settings.default.number" "value" (.Default "autosave_slots")}} {{t "settings.slots.hint" "foreman" .ForemanSlots}}</p>
+        <input id="autosave-slots" name="autosave_slots" type="text" inputmode="numeric" value="{{.Slots}}" placeholder="{{.Default "autosave_slots"}}" autocomplete="off"
+          aria-describedby="autosave-slots-hint{{if not .SlotsError.IsZero}} autosave-slots-error{{end}}"
+          {{- if not .SlotsError.IsZero}} aria-invalid="true"{{end}}>
+        {{- if not .SlotsError.IsZero}}
+        <p class="error" id="autosave-slots-error"><strong>{{t "common.error.label"}}</strong> {{msg .SlotsError}}</p>
+        {{- end}}
+      </div>
     </div>
     <div class="setting-check">
       <label class="check"><input type="checkbox" id="non-blocking-saving" name="non_blocking_saving"{{if .NonBlocking}} checked{{end}}{{if .ForkOff}} disabled{{end}}
@@ -243,8 +246,7 @@
   <fieldset id="settings-network" data-section="network"{{if not ($page.Show "network")}} hidden{{end}}{{if not .Editable}} disabled{{end}}>
     <legend>{{t "settings.network"}}</legend>
     <div class="setting-row__body">
-    <details class="disclosure"{{if or .NetworkOpen (eq .Section "network")}} open{{end}}>
-      <summary>{{t "settings.network.summary"}}</summary>
+    <div class="field-pair">
       <div class="field field--short">
         <label for="max-upload">{{t "settings.upload.label"}}</label>
         <p class="hint" id="max-upload-hint">{{t "settings.upload.hint"}} {{t "settings.default.number" "value" (.Default "max_upload_in_kilobytes_per_second")}}</p>
@@ -265,7 +267,7 @@
         <p class="error" id="max-upload-slots-error"><strong>{{t "common.error.label"}}</strong> {{msg .UploadSlotsError}}</p>
         {{- end}}
       </div>
-    </details>
+    </div>
     </div>
   </fieldset>
 

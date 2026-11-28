@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bufio"
 	"context"
 	"net/url"
 	"strings"
@@ -89,17 +90,83 @@ func TestSnapshotAfterCancelNeverShowsTheCancelledMessage(t *testing.T) {
 	}
 }
 
-// SPEC 17.9, DESIGN 5: the Done message takes focus when the page follows the
-// admin's own action, and only then.
-func TestDoneTakesFocusAfterTheAdminsOwnAction(t *testing.T) {
+// DESIGN 6, "Toasts": the Done message is a toast, which never takes focus,
+// and shows once: the loads after the one that showed it have none.
+func TestDoneIsAToastThatTakesNoFocus(t *testing.T) {
 	g := newGameRig(t, image21)
 	g.newWorld("Base", fixtureNoSA, false)
 	g.wantRedirectTo(PathServerResult, g.post(gamePath("base", "take-snapshot"), url.Values{}))
-	g.waitPage("Foreman took the snapshot")
-	g.wantContains("own result", g.get(PathServerResult), `id="done-message" tabindex="-1" autofocus>`, "data-focus-result")
-	plain := g.get(PathServer)
-	g.wantContains("plain load", plain, `id="done-message" tabindex="-1">`)
-	g.wantMissing("plain load", plain, "autofocus", "data-focus-result")
+	body := g.waitPage("Foreman took the snapshot")
+	g.wantContains("the first load", body, `<div class="toast toast--success" data-toast data-toast-key="done.`)
+	g.wantMissing("the first load", body, "autofocus", "data-focus-result", "done-message")
+	for _, path := range []string{PathServerResult, PathServer} {
+		g.wantMissing(path, g.get(path), "data-toast", "Foreman took the snapshot")
+	}
+}
+
+// DESIGN 6, "Toasts": Cancel stop answers once its action has ended, so the
+// page that asked often has the cancel's toast by its live stream just
+// before it follows the answer. The load after the admin's own action shows
+// that toast all the same, and the loads after it show none.
+func TestCancelToastShowsAfterItsOwnAction(t *testing.T) {
+	g := newGameRig(t, image21)
+	id := g.newWorld("Base", fixtureNoSA, false)
+	g.startGame(id)
+	if err := g.fake.Join(game.ContainerName(id), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	g.waitPage(`<tr role="row" id="pr-alice">`)
+	g.wantRedirectHome(g.post(gamePath(id, "stop"), url.Values{"countdown": {"120"}}))
+	g.waitPage("Cancel stop")
+
+	resp := g.openEvents(id, true)
+	defer func() { _ = resp.Body.Close() }()
+	events := bufio.NewReader(resp.Body)
+	g.wantRedirectTo(PathServerResult, g.post(gamePath(id, "cancel-stop"), url.Values{}))
+	for {
+		name, data, err := readEvent(t, events)
+		if err != nil {
+			t.Fatalf("the stream ended before the cancel's toast: %v", err)
+		}
+		if name == "toast" && strings.Contains(data, "The stop was canceled.") {
+			break
+		}
+	}
+
+	g.wantContains("the load after Cancel stop", g.get(PathServerResult), "data-toast-key=\"cancelled.", "The stop was canceled.")
+	for _, path := range []string{PathServerResult, PathServer} {
+		g.wantMissing(path, g.get(path), "data-toast", "The stop was canceled.")
+	}
+}
+
+// DESIGN 6, "Toasts"; SPEC 3.7: an action's form posts the whole page, whose
+// live stream stays open until the browser follows the answer. A download
+// that ends in that moment has its toast sent to the page being left. The
+// load the answer sends the admin to still shows it, once (#985).
+func TestDownloadToastShowsAfterItsOwnAction(t *testing.T) {
+	g := newGameRig(t)
+	id := g.newWorld("Base", fixtureNoSA, false)
+	g.waitPage("Download game image")
+
+	resp := g.openEvents(id, true)
+	defer func() { _ = resp.Body.Close() }()
+	events := bufio.NewReader(resp.Body)
+	rep := g.post(gamePath(id, "pull-image"), url.Values{})
+	g.wantRedirectTo(PathServerResult, rep)
+	for {
+		name, data, err := readEvent(t, events)
+		if err != nil {
+			t.Fatalf("the stream ended before the download's toast: %v", err)
+		}
+		if name == "toast" && strings.Contains(data, "Base is ready to start.") {
+			break
+		}
+	}
+
+	g.wantContains("the load after the download", g.get(rep.Header.Get("Location")), `data-toast-key="download.`, "Downloaded "+image21+"; Base is ready to start.")
+	for _, path := range []string{PathServerResult, PathServer} {
+		g.wantMissing(path, g.get(path), "data-toast", "Base is ready to start.")
+	}
 }
 
 // SPEC 17.9: a download Docker Hub has no image for links the page of the

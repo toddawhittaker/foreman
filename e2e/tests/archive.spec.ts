@@ -15,12 +15,15 @@ test("archive from the world page, find it in the foldout, then unarchive", { ta
   await expect(page.locator("#act-switch")).toBeVisible();
   await checkPage(page);
 
+  if ((page.viewportSize()?.width ?? 0) >= 640) {
+    const archive = page.getByRole("button", { name: "Archive world", exact: true });
+    expect(await archive.evaluate((b) => b.getBoundingClientRect().width < b.closest(".panel")!.getBoundingClientRect().width / 2), "Archive is as wide as its words").toBe(true);
+  }
   await page.getByRole("button", { name: "Archive world", exact: true }).click();
-  await expect(page).toHaveURL("/worlds/second?archived=on");
+  await expect(page).toHaveURL(/\/worlds\/second(\?archived=on)?$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Second");
   await expect(page.locator("h1 .badge")).toHaveText("Archived");
-  await expect(page.locator(".message--success")).toContainText("Second is archived.");
-  await expect(page.locator("#world-done")).toBeFocused();
+  await expect(page.locator("#toasts .toast--success")).toContainText("Second is archived.");
   await expect(page.locator("#act-switch")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Archive world", exact: true })).toHaveCount(0);
   await checkPage(page);
@@ -40,9 +43,15 @@ test("archive from the world page, find it in the foldout, then unarchive", { ta
   await foldout.getByRole("link", { name: "Second" }).click();
   await expect(page).toHaveURL("/worlds/second");
 
+  // A button in its own form sizes to its words, like Switch beside it does;
+  // only a narrow panel stacks buttons full width (DESIGN 7.1).
+  if ((page.viewportSize()?.width ?? 0) >= 640) {
+    const unarchive = page.getByRole("button", { name: "Unarchive world", exact: true });
+    expect(await unarchive.evaluate((b) => b.getBoundingClientRect().width < b.closest(".panel")!.getBoundingClientRect().width / 2), "Unarchive is as wide as its words").toBe(true);
+  }
   await page.getByRole("button", { name: "Unarchive world" }).click();
-  await expect(page).toHaveURL("/worlds/second?archived=off");
-  await expect(page.locator(".message--success")).toContainText("Second is unarchived.");
+  await expect(page).toHaveURL(/\/worlds\/second(\?archived=off)?$/);
+  await expect(page.locator("#toasts .toast--success")).toContainText("Second is unarchived.");
   await expect(page.locator("h1 .badge")).toHaveCount(0);
   await expect(page.locator("#act-switch")).toBeVisible();
 
@@ -75,7 +84,7 @@ test("a switch to an archived world is refused with its reason", async ({ page, 
 
   await page.goto("/worlds/second");
   await page.getByRole("button", { name: "Archive world", exact: true }).click();
-  await expect(page).toHaveURL("/worlds/second?archived=on");
+  await expect(page).toHaveURL(/\/worlds\/second(\?archived=on)?$/);
 
   await page.goto("/worlds/second/switch");
   await expect(page.locator(".message--error")).toContainText("This world is archived, so it cannot start. Unarchive it first.");

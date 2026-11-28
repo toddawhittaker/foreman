@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -70,8 +71,11 @@ type Deps struct {
 	// HostDataDir is the data directory's path on the Docker host (SPEC
 	// 3.5), so a page can name a folder the admin reaches there.
 	HostDataDir string
-	Log         *slog.Logger
-	Now         func() time.Time // time.Now when nil
+	// HostImportDir is the import inbox's path on the host, which an
+	// operator may mount apart from the data directory (SPEC 3.5, 5.5).
+	HostImportDir string
+	Log           *slog.Logger
+	Now           func() time.Time // time.Now when nil
 	// OIDCTransport makes the calls to the identity provider; nil means the
 	// default. Tests give one that trusts their certificate.
 	OIDCTransport http.RoundTripper
@@ -99,6 +103,7 @@ type server struct {
 	portal    ModPortal
 	planner   *mods.Planner
 	hostData  string
+	hostInbox string
 	notifier  *notify.Notifier
 	scheduler *schedule.Scheduler
 	runs      *gameRuns
@@ -134,6 +139,10 @@ type server struct {
 	marks       *portalMarks
 	// oidcTransport is Deps.OIDCTransport.
 	oidcTransport http.RoundTripper
+	// purgeAudited holds the worlds whose purge recorded world-purge and
+	// then failed, so a retry is logged rather than audited again. Only
+	// the sweep uses it.
+	purgeAudited map[string]bool
 }
 
 // Handler is the HTTP handler for the whole app.
@@ -179,6 +188,7 @@ func NewHandler(d Deps) (*Handler, error) {
 		drafts:    newDraftStore(now),
 		account:   account,
 		hostData:  d.HostDataDir,
+		hostInbox: d.HostImportDir,
 		notifier:  d.Notifier,
 		scheduler: d.Scheduler,
 		runs:      newGameRuns(),
@@ -311,14 +321,30 @@ func (s *server) handleUnknown(w http.ResponseWriter, r *http.Request) {
 			allowed = append(allowed, m)
 		}
 	}
+	status := http.StatusNotFound
 	if len(allowed) > 0 {
 		for _, m := range allowed {
 			w.Header().Add("Allow", m)
 		}
-		s.page(w, r, http.StatusMethodNotAllowed, "", ErrorPage{Status: http.StatusMethodNotAllowed})
-		return
+		status = http.StatusMethodNotAllowed
 	}
-	s.pageNotFound(w, r)
+	s.page(w, r, status, s.unknownPathUser(r), ErrorPage{Status: status})
+}
+
+// unknownPathUser is who is signed in, so a mistyped address keeps the shell
+// (DESIGN 6), else empty. Nothing under the public page reads a session
+// (SPEC 9.16), and a failed lookup shows the page signed out rather than fail.
+// A stray request, such as a guessed icon, is not the user at work, so it
+// leaves the session's idle time alone (SPEC 12.8).
+func (s *server) unknownPathUser(r *http.Request) string {
+	if strings.HasPrefix(r.URL.Path, PathPublic) {
+		return ""
+	}
+	u, state, _, err := s.whoIs(r, s.sessions.Check)
+	if err != nil || state != isSignedIn {
+		return ""
+	}
+	return u.Username
 }
 
 // NewHTTPServer returns an http.Server with the timeouts and size limits

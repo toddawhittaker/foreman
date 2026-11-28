@@ -12,15 +12,13 @@
 {{- end}}{{end}}
 
 
+{{define "head-crumb"}}{{with .Page}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .WorldPath .World.Name "" (t "newmap.title"))}}{{end}}{{end}}
+{{define "head-title"}}{{t "newmap.title"}}{{end}}
+{{define "head-nav"}}{{if .Page.Why.IsZero}}{{template "genflow-steps" .Page.Steps}}{{end}}{{end}}
+
 {{define "content" -}}
+{{template "pagehead" .}}
 {{with .Page}}
-{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .WorldPath .World.Name "" (t "newmap.title"))}}
-<div class="flow-head">
-<h1 id="newmap-heading" tabindex="-1">{{t "newmap.title"}}</h1>
-{{- if .Why.IsZero}}
-{{template "genflow-steps" .Steps}}
-{{- end}}
-</div>
 {{- if not .Why.IsZero}}
 <div class="message message--note" id="newmap-why">
   <p><strong>{{t "common.label.note"}}</strong> {{msg .Why}}</p>
@@ -33,18 +31,21 @@
 {{- end}}
 {{- if .Loading}}
 {{- /* The script writes the text into the live region once the page has loaded, so it is said once (SPEC 17.19). */}}
-<div id="newmap-load" class="wait" hx-get="{{.WaitPath}}" hx-trigger="load" hx-select="#newmap-body" hx-target="this" hx-swap="outerHTML">
-  <p role="status" id="newmap-load-status" data-text="{{t "newmap.loading"}}"></p>
-  <progress aria-label="{{t "newmap.loading_label"}}"></progress>
+<div id="newmap-load" hx-get="{{.WaitPath}}" hx-trigger="load" hx-select="#newmap-body" hx-target="this" hx-swap="outerHTML">
+  <p role="status" class="visually-hidden" id="newmap-load-status" data-text="{{t "newmap.loading"}}"></p>
+  {{- /* Seen, not read: the status line above says the sentence once. */}}
+  <div class="js-only" aria-hidden="true">{{template "working" (t "newmap.loading")}}</div>
   <p><a href="{{.WaitPath}}">{{t "newmap.loading_link"}}</a></p>
 </div>
 {{- else}}
 <div id="newmap-body" data-ready="{{t "newmap.ready"}}">
 {{- if not .Builtin.IsZero}}
 <div class="message message--warning" id="newmap-builtin">
-  <p><strong>{{t "common.label.warning"}}</strong> {{msg .Builtin}}</p>
+  <p><strong>{{t "common.label.warning"}}</strong> {{msgHTML .Builtin}}</p>
   {{- if .BuiltinFailed}}
-  <div class="actions"><a href="{{.ModsPath}}" id="newmap-builtin-mods">{{t "newmap.link.mods"}}</a></div>
+  <div class="actions">
+    {{- with .BuiltinFix}}<a href="{{.Path}}" id="newmap-builtin-remove">{{msgHTML .Label}}</a>{{end -}}
+    <a href="{{.ModsPath}}" id="newmap-builtin-mods">{{t "newmap.link.mods"}}</a></div>
   {{- end}}
 </div>
 {{- end}}
@@ -95,11 +96,6 @@
     <div class="gen-main" id="line-box">
       <div id="map-key-box">
         <input type="hidden" name="map_key" value="{{.MapKey}}">
-        {{- if .Reset}}
-        <div class="message message--note" id="map-reset" tabindex="-1">
-          <p><strong>{{t "common.label.note"}}</strong> {{t "worlds.generate.reset_note"}}</p>
-        </div>
-        {{- end}}
       </div>
       {{template "newmap-settings" .}}
     </div>
@@ -110,10 +106,6 @@
   </div>
   <div class="gen-preview">
     {{template "generate-preview" .}}
-    <div id="preview-wait" class="wait" role="status">
-      <p>{{t "worlds.generate.preview.wait"}}</p>
-      <progress aria-label="{{t "worlds.generate.preview.wait_label"}}"></progress>
-    </div>
     <template id="preview-failed">
       <section aria-labelledby="preview-failed-heading">
         <h2 id="preview-failed-heading">{{t "worlds.generate.preview.heading"}}</h2>
@@ -123,8 +115,9 @@
       </section>
     </template>
     {{- if .CanPreview}}
-    {{- /* While a redraw runs: its words and the counting's moving bar, on one held line (DESIGN 8.8). */}}
-    <p class="hint preview-status" id="preview-status" data-text="{{t "worlds.generate.preview.updating"}}"><span id="preview-status-text"></span><span class="wait" id="preview-status-wait"><progress aria-hidden="true"></progress></span></p>
+    {{- /* While a redraw runs, Preview map's too: the working bar and its words, in a spot held whether
+         or not it runs, so starting one moves nothing (DESIGN 8.8). data-wait is what Preview map says as it starts. */}}
+    <div class="work-slot preview-status" id="preview-status" data-idle data-text="{{t "worlds.generate.preview.updating"}}" data-wait="{{t "worlds.generate.preview.wait"}}">{{template "working" (t "worlds.generate.preview.updating")}}</div>
     {{- with .Form}}
     <div class="field step" id="preview-size-field">
       <label for="generate-preview-size" id="generate-preview-size-label">{{t "worlds.generate.preview.size_label"}}</label>
@@ -154,12 +147,13 @@
   </div>
   {{- end}}
   {{- end}}
-  {{- /* Each step's footer: Back first, the step's save last (SPEC 5.6). */}}
-  <div class="actions gen-actions">
+  {{- /* Each step's footer is the form's foot bar: Back first, the step's save last (SPEC 5.6, DESIGN 7.1).
+       The form-foot partial has no Back or second button, so the bar is written out as the partial draws it. */}}
+  <div class="actions form-foot">
     {{template "genflow-back" .Back}}
     {{- if .CanPreview}}
     <button type="submit" class="button" id="preview-button" formaction="{{.PreviewPath}}"
-      hx-post="{{.PreviewPath}}" hx-target="#preview" hx-select="#preview" hx-swap="outerHTML" hx-select-oob="#generate-seed,#filled-seed" hx-indicator="#preview-wait">{{t "worlds.generate.preview.button"}}</button>
+      hx-post="{{.PreviewPath}}" hx-target="#preview" hx-select="#preview" hx-swap="outerHTML" hx-select-oob="#generate-seed,#filled-seed" hx-indicator="#preview-status">{{t "worlds.generate.preview.button"}}</button>
     {{- end}}
     <button type="submit" class="button button--primary" id="newmap-save"{{if not .SaveError.IsZero}} aria-describedby="newmap-save-error"{{end}}>{{t "newmap.finish"}}</button>
   </div>
@@ -182,20 +176,17 @@
 {{define "newmap-settings" -}}
 <div class="mode-panel mode-panel--settings">
 <div id="preset-box" class="mode-panel">
-  {{- if .Refilled}}
-  <div class="message message--note" id="map-refilled" tabindex="-1" autofocus>
-    <p><strong>{{t "common.label.note"}}</strong> {{t "worlds.generate.refilled" "preset" (.PresetMsg .Preset)}}</p>
-  </div>
-  {{- end}}
   <div class="field">
     <label for="generate-preset">{{t "worlds.generate.preset.label"}}</label>
+    {{- /* The select fills its column like every field; "[modified]" and Reset or Undo take the line
+         under it, which keeps its height whether or not they show, so nothing below moves (DESIGN 6, 8.6). */}}
+    <select id="generate-preset" name="preset" hx-post="{{.RefreshPath}}" hx-trigger="change" hx-target="#map-settings" hx-select="#map-settings" hx-select-oob="#ach-summary,#need-summary" hx-swap="outerHTML" hx-sync="this:replace"
+      aria-describedby="preset-modified{{if not .PresetError.IsZero}} generate-preset-error{{end}}"{{if not .PresetError.IsZero}} aria-invalid="true"{{end}}>
+      {{- range .Presets}}
+      <option value="{{.}}"{{if eq . $.Preset}} selected{{end}}>{{msg ($.PresetMsg .)}}</option>
+      {{- end}}
+    </select>
     <div class="inline-row preset-row">
-      <select id="generate-preset" name="preset" hx-post="{{.RefreshPath}}" hx-trigger="change" hx-target="#map-settings" hx-select="#map-settings" hx-select-oob="#ach-summary,#need-summary" hx-swap="outerHTML" hx-sync="this:replace"
-        aria-describedby="preset-modified{{if not .PresetError.IsZero}} generate-preset-error{{end}}"{{if not .PresetError.IsZero}} aria-invalid="true"{{end}}>
-        {{- range .Presets}}
-        <option value="{{.}}"{{if eq . $.Preset}} selected{{end}}>{{msg ($.PresetMsg .)}}</option>
-        {{- end}}
-      </select>
       <span class="modified" id="preset-modified" data-word="{{t "mapgen.preset.modified"}}">{{if .Modified}}{{t "mapgen.preset.modified"}}{{end}}</span>
       <button type="submit" class="button button--quiet" id="preset-reset" name="reset" value="1" formaction="{{.RefreshPath}}"
         hx-post="{{.RefreshPath}}" hx-target="#map-settings" hx-select="#map-settings" hx-select-oob="#ach-summary,#need-summary,#generate-preset" hx-swap="outerHTML"{{if .AtDefaults}} hidden{{end}}>{{t "mapgen.preset.reset"}}</button>

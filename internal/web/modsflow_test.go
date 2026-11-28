@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -75,7 +76,7 @@ func TestReviewOfAnUnfinishedWorldInstallsAndGoesOn(t *testing.T) {
 	id := g.unfinished20("Fresh")
 	_, body := g.getStatus(kindPlanPath(id, "install", "alpha"))
 	wantIn(t, "review", body, `aria-label="Steps to make the world"`, `href="`+modsPath(id)+`" aria-current="step"`,
-		`<div class="actions flow-foot">`, `<a href="`+modsPath(id)+`" class="flow-back" id="flow-back">Back to the mods</a>`,
+		`<div class="actions form-foot">`, `<a href="`+modsPath(id)+`" class="flow-back" id="flow-back">Back to the mods</a>`,
 		`href="`+flowModSettingsPath(id)+`" id="plan-skip"`)
 	wantIn(t, "review text", plain(body), "Skip to mod settings", `id="act-apply">Next: Mod settings</button>`)
 	// The footer is the page's one set of actions: no Cancel, no Install.
@@ -115,10 +116,10 @@ func TestReviewOfAnotherKindInTheFlowKeepsItsActions(t *testing.T) {
 	id := g.unfinished20("Fresh")
 	g.writeMod(id, "alpha", "1.0.0")
 	_, body := g.getStatus(kindPlanPath(id, "update", ""))
-	if strings.Contains(body, "flow-foot") {
+	if strings.Contains(body, `id="flow-back"`) {
 		t.Error("an update's review has step 2's footer")
 	}
-	wantIn(t, "update", plain(body), ">Cancel, change nothing</a>", `id="act-apply">Update 1 mod`)
+	wantIn(t, "update", plain(body), ">Cancel, change nothing</a>", `id="act-apply"><span data-label>Update 1 mod`)
 	g.wantRedirectTo(modsPath(id)+ownResultQuery, g.post(modsPath(id)+"/plan", planValues(t, body)))
 }
 
@@ -132,6 +133,20 @@ func TestReviewWithNothingToChangeOffersNext(t *testing.T) {
 	_, body := g.getStatus(kindPlanPath(id, "update", ""))
 	wantIn(t, "review", body, `id="plan-next"`, `href="`+flowModSettingsPath(id)+`"`)
 	wantIn(t, "text", plain(body), "Next: Mod settings")
+}
+
+// SPEC 5.6, DESIGN 6: an unfinished world's review shows the step bar in
+// place of the world's tabs, as its Mods tab does, never both in one row.
+func TestReviewInTheFlowHasStepsNotTabs(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("alpha", "1.0.0")
+	g.world20("Active")
+	id := g.unfinished20("Fresh")
+	_, body := g.getStatus(kindPlanPath(id, "install", "alpha"))
+	wantIn(t, "review", body, `aria-label="Steps to make the world"`)
+	if strings.Contains(body, `<nav class="subnav"`) {
+		t.Error("an unfinished world's review has the world's tabs beside its step bar")
+	}
 }
 
 // SPEC 5.6: a world with a save has no step bar on its review.
@@ -312,4 +327,153 @@ func TestStepTwoFooterFollowsThePlan(t *testing.T) {
 	g.pick(id, "alpha")
 	_, search := g.getStatus(modsPath(id) + "/search?q=alpha")
 	wantIn(t, "search page", search, `id="act-review-plan"`)
+}
+
+// ready makes an Unfinished world Ready: its step 4 is saved (SPEC 5.6).
+func (g *modsRig) ready(id string) {
+	g.t.Helper()
+	g.h.(*Handler).srv.audit(context.Background(), game.Actor{Username: "admin"}, AuditNewMap, id, "")
+}
+
+// SPEC 5.6: a Ready world's set-up is done, so its Mods tab is the world's
+// own, as for a world with a save: its tabs, no step bar, no skip.
+func TestModsTabOfAReadyWorldHasTabsNotSteps(t *testing.T) {
+	g := newModsRig(t, true)
+	g.world20("Active")
+	id := g.unfinished20("Fresh")
+	g.ready(id)
+	body := g.get(modsPath(id))
+	wantIn(t, "mods tab", body, `<nav class="subnav"`)
+	for _, no := range []string{`aria-label="Steps to make the world"`, `id="mods-skip"`, `id="act-next-map"`, `id="flow-back"`} {
+		if strings.Contains(body, no) {
+			t.Errorf("a Ready world's Mods tab has %s", no)
+		}
+	}
+}
+
+// SPEC 5.6: a Ready world's review is the world's own too: its tabs, its
+// own actions, and an install that comes back to the Mods tab, not step 3.
+func TestReviewOfAReadyWorldHasTabsNotSteps(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("alpha", "1.0.0")
+	g.world20("Active")
+	id := g.unfinished20("Fresh")
+	g.ready(id)
+	_, body := g.getStatus(kindPlanPath(id, "install", "alpha"))
+	wantIn(t, "review", body, `<nav class="subnav"`)
+	for _, no := range []string{`aria-label="Steps to make the world"`, `id="plan-skip"`, `id="plan-next"`, `id="flow-back"`} {
+		if strings.Contains(body, no) {
+			t.Errorf("a Ready world's review has %s", no)
+		}
+	}
+	g.wantRedirectTo(modsPath(id)+ownResultQuery, g.post(modsPath(id)+"/plan", planValues(t, body)))
+}
+
+// SPEC 5.6: a mod change on a Ready world says the map settings may need a
+// look, with a link to step 4. An Unfinished world still in the flow, and a
+// world with a save, have no such note.
+func TestModChangeOnAReadyWorldPointsToTheMapSettings(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("alpha", "1.0.0")
+	g.world20("Active")
+	note := "Mods changed before the map was made."
+	install := func(id string) string {
+		t.Helper()
+		_, body := g.getStatus(kindPlanPath(id, "install", "alpha"))
+		g.post(modsPath(id)+"/plan", planValues(t, body))
+		if err := g.waitResult(id, game.AuditMods); err != nil {
+			t.Fatal(err)
+		}
+		return g.get(modsPath(id) + ownResultQuery)
+	}
+
+	ready := g.unfinished20("Ready")
+	g.ready(ready)
+	tab := install(ready)
+	wantIn(t, "ready result", tab, `id="world-result"`, `<a href="`+newMapPath(ready)+`" id="act-check-map">`)
+	wantIn(t, "ready text", plain(tab), note, "Check the map settings.")
+
+	fresh := g.unfinished20("Fresh")
+	if tab := install(fresh); !strings.Contains(tab, `id="world-result"`) || strings.Contains(plain(tab), note) {
+		t.Error("an Unfinished world in the flow has no result, or has the note")
+	}
+	made := g.world20("Made")
+	if tab := install(made); !strings.Contains(tab, `id="world-result"`) || strings.Contains(plain(tab), note) {
+		t.Error("a world with a save has no result, or has the note")
+	}
+}
+
+// SPEC 7.4: the pre-start refusal of stale map settings keys on Unfinished,
+// and a Ready world is still Unfinished, so the refusal still covers it.
+func TestAReadyWorldIsStillUnfinished(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.unfinished20("Fresh")
+	g.ready(id)
+	sum, err := g.worlds.Get(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sum.Unfinished || !setupReady(sum, true) {
+		t.Errorf("a Ready world reads as Unfinished %v", sum.Unfinished)
+	}
+}
+
+// SPEC 5.6: when the Ready world is the active one, a mod change's result
+// is on the Server page, and the note and its link are there too. An active
+// world with a save, and an Unfinished one not yet Ready, have no note.
+func TestModChangeOnTheActiveReadyWorldPointsToTheMapSettings(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("alpha", "1.0.0")
+	note := "Mods changed before the map was made."
+	install := func(id string) string {
+		t.Helper()
+		if err := g.store.SetActiveWorld(context.Background(), id, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		_, body := g.getStatus(kindPlanPath(id, "install", "alpha"))
+		g.post(modsPath(id)+"/plan", planValues(t, body))
+		if err := g.waitResult(id, game.AuditMods); err != nil {
+			t.Fatal(err)
+		}
+		return g.get(PathServer)
+	}
+
+	ready := g.unfinished20("Ready")
+	g.ready(ready)
+	page := install(ready)
+	wantIn(t, "ready result", page, `id="result-undo"`, `<a href="`+newMapPath(ready)+`" id="act-check-map">`)
+	wantIn(t, "ready text", plain(page), note, "Check the map settings.")
+
+	fresh := g.unfinished20("Fresh")
+	if page := install(fresh); !strings.Contains(page, `id="result-undo"`) || strings.Contains(plain(page), note) {
+		t.Error("an active Unfinished world in the flow has no result, or has the note")
+	}
+	made := g.world20("Made")
+	if page := install(made); !strings.Contains(page, `id="result-undo"`) || strings.Contains(plain(page), note) {
+		t.Error("an active world with a save has no result, or has the note")
+	}
+}
+
+// SPEC 5.6: the note is for a change that ended well; a failed one on a
+// Ready world has none.
+func TestServerPageMapNoteOnlyAfterAGoodModChange(t *testing.T) {
+	good := ServerPage{Ready: true, HaveResult: true, Result: actionResult{Action: game.AuditMods}}
+	if !good.MapNote() {
+		t.Error("a good mod change on a Ready world has no note")
+	}
+	failed := good
+	failed.Result.Err = errors.New("boom")
+	if failed.MapNote() {
+		t.Error("a failed mod change has the note")
+	}
+	other := good
+	other.Result.Action = game.ActionRestore
+	if other.MapNote() {
+		t.Error("a restore has the note")
+	}
+	notReady := good
+	notReady.Ready = false
+	if notReady.MapNote() {
+		t.Error("a world that is not Ready has the note")
+	}
 }

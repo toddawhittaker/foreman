@@ -1,12 +1,23 @@
+{{- /* The components on this page are the app's own. A shared component is the app's partial or class, never a copy. These are copies of markup that a page or the layout writes inline, since no partial of them exists yet; only the end-to-end pairs in e2e/tests/design.spec.ts guard them against drifting: the top bar and its open account menu (layout.html), the disk and play-time blocks, the players table and the snapshots card (server.html), the map settings' tab list, the working bar's idle state and the Server page's Undo row and Emergency actions. */ -}}
 {{define "title"}}{{t "common.design.title"}}{{end}}
 
-{{define "scripts"}}<script src="{{static "toggletip.js"}}" defer></script>{{end}}
+{{- /* The page header partial's slots, for the header specimens: they read Full from designHead. */}}
+{{define "head-crumb"}}{{if .Full}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") "" .Page.World)}}{{end}}{{end}}
+{{define "head-title"}}{{.Page.World}}{{end}}
+{{define "head-actions"}}{{if .Full}}<a href="{{worldsPath}}" class="button">{{t "worlds.world.rename.button"}}</a><a href="{{worldsPath}}" class="button button--primary">{{t "worlds.snapshots.take.button"}}</a>{{end}}{{end}}
+{{define "head-nav"}}{{if .Full}}{{template "world-tabs" .Page.WorldTabs}}{{end}}{{end}}
+
+{{define "scripts"}}<script src="{{static "toggletip.js"}}" defer></script><script src="{{static "design.js"}}" defer></script>{{end}}
 
 {{define "content" -}}
 {{with .Page}}
-{{template "crumb" (crumbs generalPath (t "common.nav.settings") "" (t "common.design.title"))}}
-<header class="page-head">
+{{- /* The page's own header has the shared page header's shape. It is
+     written out because this page defines the header's slots for its
+     specimens below. */}}
+<header class="pagehead">
+  <div class="pagehead__crumb">{{template "crumb" (crumbs generalPath (t "common.nav.settings") "" (t "common.design.title"))}}</div>
   <h1>{{t "common.design.title"}}</h1>
+  <div class="pagehead__actions"></div>
 </header>
 {{- range .Groups}}
 {{template "design-section" ($.Page.Section .)}}
@@ -60,11 +71,6 @@
   <li><button type="button" class="button button--primary" disabled aria-busy="true">{{t "server.state.starting"}}</button><code>aria-busy</code></li>
   <li><button type="button" class="button" disabled aria-busy="true">{{t "worlds.snapshots.take.button"}}</button><code>aria-busy</code></li>
 </ul>
-{{- /* The Server page's emergency stop, on its own row under the everyday controls. */}}
-<div class="danger-row">
-  <p class="hint">{{t "server.force.at_once"}}</p>
-  <a href="#design-buttons" class="button button--risky">{{t "server.action.force_stop"}}</a>
-</div>
 <p class="hint">{{t "common.design.hover"}}</p>
 {{- end}}
 
@@ -93,12 +99,37 @@
   <label class="check"><input type="checkbox" checked aria-describedby="{{.Theme}}-space-hint"> {{t "worlds.import.space_age.label"}}</label>
   <p class="hint" id="{{.Theme}}-space-hint">{{t "worlds.import.space_age.hint"}}</p>
 </div>
+<div class="field">
+  <label class="check"><input type="checkbox" data-indeterminate> {{t "server.console.filter_all"}}</label>
+</div>
 <fieldset>
   <legend>{{t "common.theme.label"}}</legend>
   <label class="check"><input type="radio" name="{{.Theme}}-theme" checked> {{t "common.theme.auto"}}</label>
   <label class="check"><input type="radio" name="{{.Theme}}-theme"> {{t "common.theme.light"}}</label>
   <label class="check"><input type="radio" name="{{.Theme}}-theme"> {{t "common.theme.dark"}}</label>
 </fieldset>
+{{- /* Short figures go two to a row, as the game settings draw them (DESIGN 8.10). No page draws a lone short field. The second label is longer than the AFK kick's, so it wraps in this page's wider column as the AFK kick's wraps in the Players card at 1280 px, and the first label takes its two lines' height. */}}
+<div class="field-pair">
+  <div class="field field--short">
+    <label for="{{.Theme}}-max">{{t "settings.max_players.label"}}</label>
+    <p class="hint" id="{{.Theme}}-max-hint">{{t "settings.max_players.hint"}} {{t "settings.default.number" "value" 0}}</p>
+    <input id="{{.Theme}}-max" type="text" inputmode="numeric" autocomplete="off" value="0" aria-describedby="{{.Theme}}-max-hint">
+  </div>
+  <div class="field field--short">
+    <label for="{{.Theme}}-second">{{t "settings.ignore_limit.label"}}</label>
+    <p class="hint" id="{{.Theme}}-second-hint">{{t "settings.afk.hint"}} {{t "settings.default.number" "value" 0}}</p>
+    <input id="{{.Theme}}-second" type="text" inputmode="numeric" autocomplete="off" value="0" aria-describedby="{{.Theme}}-second-hint">
+  </div>
+</div>
+<div class="exchange">
+  <div class="field">
+    <label for="{{.Theme}}-secret">{{t "apitokens.created.secret"}}</label>
+    <div class="copy-field">
+      <textarea id="{{.Theme}}-secret" class="exchange__value" readonly rows="1" spellcheck="false" autocomplete="off" translate="no">{{.Page.Secret}}</textarea>
+      <button type="button" class="button button--primary">{{t "apitokens.created.copy_secret"}}</button>
+    </div>
+  </div>
+</div>
 {{- with .Tip}}
 <div class="field">
   <div class="field__head">
@@ -109,14 +140,35 @@
   {{- template "tip-text" .}}
 </div>
 {{- end}}
+{{- /* A form's foot bar: what is pending leads, then Cancel and the primary action at the end. */}}
+<div class="panel card">
+  {{template "form-foot" (formFoot "note" (t "general.source") "submit" (t "general.save"))}}
+  {{template "form-foot" (formFoot "submit" (t "schedule.save") "cancel" "#design-fields" "cancelText" (t "worlds.cancel"))}}
+</div>
 {{- end}}
 
 {{/* DESIGN 7.3 and 7.4. */}}
 {{define "design-messages" -}}
-<div class="message message--note"><p><strong>{{t "common.label.note"}}</strong> {{t "worlds.generate.territories.hint"}}</p></div>
+<div class="message message--note"><p><strong>{{t "common.label.note"}}</strong> {{t "account.retype"}}</p></div>
 <div class="message message--success"><p><strong>{{t "common.label.done"}}</strong> {{t "server.done.snapshot_short"}}</p></div>
 <div class="message message--warning"><p><strong>{{t "common.label.warning"}}</strong> {{t "mapgen.achievement.warning"}}</p></div>
 <div class="message message--error"><p><strong>{{t "common.error.label"}}</strong> {{t "server.start.load_failed"}}</p></div>
+<div class="message message--warning">
+  <p><strong>{{t "common.label.warning"}}</strong> {{t "server.disk.low" "free" "2.1 GB" "reserve" "5 GB"}}</p>
+  <div class="actions"><a href="{{snapshotsTabPath}}" class="button">{{t "server.disk.snapshots"}}</a></div>
+</div>
+{{- /* The Server plate's Undo row, as the page draws it under its actions once a Done toast has an undo. Its ids are the page's, so it is written out here. */}}
+<div class="actions result-undo">
+  <a href="{{snapshotsTabPath}}" class="button">{{t "server.undo.restore"}}</a>
+  <form method="get" action="#design-messages">
+    <button type="submit" class="button button--icon message__close"><span class="visually-hidden">{{t "server.done.close"}}</span></button>
+  </form>
+</div>
+{{- /* The result messages that float over the page, here in their own place so they take room; a success and an error. */}}
+{{range .Toasts}}{{template "toast" .}}{{end}}
+{{- /* The working bar, then the same bar idle, which keeps its room and shows nothing. */}}
+{{template "working" (t "server.op.start")}}
+<span class="working working--idle"><span class="working__bar" aria-hidden="true"></span><span class="working__text">{{t "server.op.start"}}</span></span>
 <section class="confirm" aria-labelledby="{{.Theme}}-confirm">
   <p id="{{.Theme}}-confirm">{{t "common.confirm.will"}}</p>
   <ul>
@@ -142,31 +194,44 @@
   <li><span class="badge badge--active">{{t "worlds.badge.active"}}</span></li>
   <li>{{template "live-state" (index .Page.States 2)}}</li>
   <li><span class="badge">{{t "mods.state.off"}}</span></li>
+  <li><span class="badge">{{t "server.players.admin"}}</span></li>
+  <li><span class="badge badge--online">{{t "server.players.online"}}</span></li>
+  <li><span class="badge badge--chosen">{{t "mods.badge.in_plan"}}</span></li>
 </ul>
 {{- end}}
 
-{{/* DESIGN 7.8: a card, the status card in each state and a disclosure row. */}}
+{{/* DESIGN 7.8: the Server page's cards as it draws them: the plate in each state, the live world's shortcuts, the players and the newest snapshots, then a disclosure row and the settings layout. */}}
 {{define "design-cards" -}}
-<section class="panel card" aria-labelledby="{{.Theme}}-card">
-  <h4 id="{{.Theme}}-card">{{t "server.players.heading"}}</h4>
-  <p class="empty">{{t "server.online.nobody"}}</p>
-</section>
-{{- /* The Server plate in each state, as the Server page draws it: the band
-     with the state word and its rule, then the stat grid, CPU's meter at
-     rest, above 80% and above 95%. The running plate also shows the
-     controls, with Take snapshot as the one primary, and Force stop at the
-     foot under its Emergency actions disclosure (folded on a phone). */}}
+{{- /* The Server plate in each state, with the page's own structure: the band, the control region (the actions, the steps of an operation, the Emergency actions disclosure) and the facts block with its stat grid, CPU's meter at rest, above 80% and above 95%. */}}
 {{- range $i, $st := .Page.States}}
 <div class="card status-card plate status-card--{{.State}}">
   <div class="plate__band"><span class="plate__state plate__state--{{.State}}">{{msg .Word}}</span><span class="plate__fact"><span class="plate__label">{{t "server.facts.uptime"}}</span> {{duration 5400000000000}}</span></div>
-  {{- if eq (print .State) "running"}}
-  <div class="plate__controls">
+  {{- if eq (print .State) "starting"}}
+  <div sse-swap="control">
+    <h2 class="op-heading">{{t "server.op.start"}}</h2>
+    <ol class="steps" role="list">
+      <li><span class="step-state step-state--done">{{t "server.step.done"}}</span> <span class="step-name">{{t "server.step.check"}}</span></li>
+      <li><span class="step-state step-state--done">{{t "server.step.done"}}</span> <span class="step-name">{{t "server.step.image"}}</span></li>
+      <li aria-current="step"><span class="step-state step-state--progress">{{t "server.step.progress"}}</span> <span class="step-name">{{t "server.step.load"}}</span>
+        {{template "working" (t "server.op.other")}}</li>
+      <li><span class="step-state">{{t "server.step.waiting"}}</span> <span class="step-name">{{t "server.step.rcon"}}</span></li>
+    </ol>
+  </div>
+  {{- else if eq (print .State) "stopped"}}
+  <div sse-swap="control">
+    <div class="actions server-actions">
+      <form><button type="button" class="button button--primary" data-design-icon="start">{{t "server.action.start"}}</button></form>
+      <form><button type="button" class="button" data-design-icon="snapshot">{{t "worlds.snapshots.take.button"}}</button></form>
+    </div>
+  </div>
+  {{- else if eq (print .State) "running"}}
+  <div sse-swap="control">
     <div class="actions server-actions">
       <form><button type="button" class="button button--primary" data-design-icon="snapshot">{{t "worlds.snapshots.take.button"}}</button></form>
       <a href="{{serverPath}}" class="button" data-design-icon="restart">{{t "server.action.restart"}}</a>
       <a href="{{serverPath}}" class="button" data-design-icon="stop">{{t "server.action.stop"}}</a>
     </div>
-    <details class="disclosure emergency" data-open-wide>
+    <details class="disclosure emergency">
       <summary>{{t "server.force.group"}}</summary>
       <div class="danger-row">
         <a href="{{serverPath}}" class="design-force-stop">{{t "server.action.force_stop"}}</a>
@@ -175,16 +240,58 @@
     </details>
   </div>
   {{- end}}
-  <div class="facts-block"><div>
-    <dl class="facts stat-grid">
-      <div class="stat"><dt>{{t "server.facts.game_version"}}</dt><dd><code>2.1.24</code></dd></div>
-      <div class="stat"><dt>{{t "server.facts.save"}}</dt><dd><code>save.zip</code></dd></div>
-      <div class="stat gauge gauge--{{if eq $i 1}}warn{{else if eq $i 3}}danger{{else}}ok{{end}}"><dt>{{t "server.facts.cpu"}}</dt><dd>{{figure (t "server.facts.cpu_value" "percent" (decimal1 (index $.Page.Loads $i)))}}<span class="meter" aria-hidden="true"><span style="inline-size: {{index $.Page.Loads $i}}%"></span></span></dd></div>
-      <div class="stat gauge gauge--ok"><dt>{{t "server.facts.memory"}}</dt><dd>{{figure (bytes 1610612736)}}<span class="meter" aria-hidden="true"><span style="inline-size: 38%"></span></span></dd></div>
-    </dl>
-  </div></div>
+  <div class="facts-block">
+    <div sse-swap="facts">
+      <dl class="facts stat-grid">
+        <div class="stat"><dt>{{t "server.facts.game_version"}}</dt><dd><code>2.1.24</code></dd></div>
+        <div class="stat"><dt>{{t "server.facts.save"}}</dt><dd><code>save.zip</code></dd></div>
+        <div class="stat gauge gauge--{{if eq $i 1}}warn{{else if eq $i 3}}danger{{else}}ok{{end}}"><dt>{{t "server.facts.cpu"}}</dt><dd>{{figure (t "server.facts.cpu_value" "percent" (decimal1 (index $.Page.Loads $i)))}}<span class="meter" aria-hidden="true"><span style="inline-size: {{index $.Page.Loads $i}}%"></span></span></dd></div>
+        <div class="stat gauge gauge--ok"><dt>{{t "server.facts.memory"}}</dt><dd>{{figure (bytes 1610612736)}}<span class="gauge__share">{{t "server.facts.memory_share" "percent" 38}}</span><span class="meter" aria-hidden="true"><span style="inline-size: 38%"></span></span></dd></div>
+      </dl>
+    </div>
+    <div sse-swap="playtime"><div class="play-time"><dl class="facts facts--inline"><div><dt>{{t "server.playtime.label"}}</dt><dd>{{duration 5400000000000}}</dd></div></dl></div></div>
+    <div sse-swap="loads"><div class="loads-next"></div></div>
+    <div sse-swap="schedule"><div class="schedule-next"></div></div>
+    <div class="disk-notice" sse-swap="disk"><div></div></div>
+  </div>
 </div>
 {{- end}}
+{{- /* The live world's pages on one row, then the players, then the newest snapshots, as the Server page lays them out. */}}
+<div class="server-grid">
+<div class="links card shortcuts">
+  <a href="{{serverPath}}" data-design-icon="map">{{t "server.links.world"}}</a>
+  <a href="{{serverPath}}" data-design-icon="mods">{{t "mods.tab"}}</a>
+  <a href="{{serverPath}}" data-design-icon="settings">{{t "settings.link"}}</a>
+  <a href="{{worldsPath}}" data-design-icon="switch">{{t "server.links.switch"}}</a>
+</div>
+<section class="panel card" aria-labelledby="{{.Theme}}-card">
+  <div class="section-head">
+    <h2 id="{{.Theme}}-card">{{t "server.players.heading"}}</h2>
+    <div><div class="save-players-count"><a class="more-link" href="{{serverPath}}">{{t "server.players.all" "count" 12}}</a></div></div>
+  </div>
+  <div>
+    <table role="table" class="server-players">
+      <caption>{{t "server.players.heading"}}</caption>
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{t "server.players.player"}}</th><th scope="col" class="num" role="columnheader">{{t "server.players.time"}}</th></tr></thead>
+      <tbody role="rowgroup">
+        <tr role="row"><td role="cell"><details class="player-actions disclosure" name="{{.Theme}}-player-actions">
+          <summary><span class="player-actions__name" translate="no">{{(index .Page.Players 0).Name}}</span> <span class="badge">{{t "server.players.admin"}}</span> <span class="badge badge--online">{{t "server.players.online"}}</span></summary>
+          <div class="actions">
+            <a href="{{serverPath}}" class="button button--risky">{{t "server.players.kick"}}</a>
+            <a href="{{serverPath}}" class="button button--risky">{{t "server.players.ban"}}</a>
+          </div>
+        </details></td><td class="num" role="cell" data-label="{{t "server.players.online_for"}}">{{duration 7500000000000}}</td></tr>
+        <tr role="row"><td role="cell"><span translate="no">{{(index .Page.Players 1).Name}}</span><br><span class="hint">{{t "saveplayers.before_foreman"}}</span></td><td class="num" role="cell" data-label="{{t "server.playtime.label"}}">{{duration 2820000000000}}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="panel card recent-snaps" aria-labelledby="{{.Theme}}-recent-snaps">
+  <h2 id="{{.Theme}}-recent-snaps">{{t "common.nav.snapshots"}}</h2>
+  <div><p class="empty">{{t "worlds.snapshots.empty"}}</p></div>
+  <div class="actions"><a href="{{snapshotsTabPath}}">{{t "worlds.snapshots.list"}}</a></div>
+</section>
+</div>
 <details class="disclosure">
   <summary>{{t "account.form.replace"}}</summary>
   <p>{{t "account.remove.hint"}}</p>
@@ -193,7 +300,7 @@
 <div class="panel card setting-rows">
   <section class="setting-row" aria-labelledby="{{.Theme}}-row-rename">
     <div class="setting-row__head">
-      <h4 id="{{.Theme}}-row-rename">{{t "worlds.world.rename.heading"}}</h4>
+      <h2 id="{{.Theme}}-row-rename">{{t "worlds.world.rename.heading"}}</h2>
       <p class="hint" id="{{.Theme}}-row-name-hint">{{t "worlds.world.rename.text"}}</p>
     </div>
     <div class="setting-row__body">
@@ -208,7 +315,7 @@
   </section>
   <section class="setting-row disk-use" aria-labelledby="{{.Theme}}-row-disk">
     <div class="setting-row__head">
-      <h4 id="{{.Theme}}-row-disk">{{t "worlds.fact.disk_use"}}</h4>
+      <h2 id="{{.Theme}}-row-disk">{{t "worlds.fact.disk_use"}}</h2>
       <p class="hint">{{t "worlds.snapshots.adds_hint"}}</p>
     </div>
     <div class="setting-row__body">
@@ -222,18 +329,84 @@
 </div>
 {{- end}}
 
-{{/* DESIGN 6, "Sub-navigation": the main tabs, then the server's and a world's. */}}
+{{/* The top bar as the layout draws it, closed or with its account menu open. Takes designBar. */}}
+{{define "design-topbar" -}}
+{{- $lang := ""}}{{range languages}}{{if eq .Tag.String lang}}{{$lang = .Name}}{{end}}{{end}}
+<header class="site">
+  <a href="{{serverPath}}" class="product"><img src="{{static "icons/wordmark-296.webp"}}" alt="Foreman" width="148" height="46"></a>
+  <div class="site-strip"><span class="site-world" aria-hidden="true">{{.Page.World}}</span><span class="site-state" aria-hidden="true">{{template "nav-lamp" (index .Page.States 2)}}</span></div>
+  <nav aria-label="{{t "common.nav.label"}}">
+    <ul class="tabs" role="list">
+      <li><a href="{{serverPath}}" aria-current="page">{{t "common.nav.server"}}<span{{if not .Open}} id="{{.Theme}}-lamp"{{end}} class="nav-lamp">{{template "nav-lamp" (index .Page.States 2)}}</span></a></li>
+      <li><a href="{{worldsPath}}">{{t "common.nav.worlds"}}</a></li>
+      <li><a href="{{snapshotsTabPath}}">{{t "common.nav.snapshots"}}</a></li>
+      <li><a href="{{generalPath}}">{{t "common.nav.settings"}}</a></li>
+    </ul>
+  </nav>
+  <details class="menu"{{if .Open}} open{{end}}>
+    <summary aria-label="{{t "common.menu.account" "user" .Page.User "language" $lang}}"><span class="menu__user">{{.Page.User}}</span> <span class="menu__lang">{{$lang}}</span></summary>
+{{- if .Open}}
+    <div class="menu__panel">
+      <p class="hint">{{t "common.signedin" "user" .Page.User}}</p>
+      <details class="menu__langs">
+        <summary class="menu__item"><img src="{{flag lang}}" alt="" width="20" height="15"><span class="visually-hidden">{{t "common.language.label"}}</span> <span class="menu__name">{{$lang}}</span></summary>
+      </details>
+      <form method="post" action="{{themePath}}">
+        <fieldset class="menu__themes">
+          <legend>{{t "common.theme.label"}}</legend>
+          <ul role="list">
+            <li><button type="button" class="menu__icon" title="{{t "common.theme.auto"}}" aria-current="true"><span class="visually-hidden">{{t "common.theme.auto"}}</span></button></li>
+            <li><button type="button" class="menu__icon" title="{{t "common.theme.light"}}"><span class="visually-hidden">{{t "common.theme.light"}}</span></button></li>
+            <li><button type="button" class="menu__icon" title="{{t "common.theme.dark"}}"><span class="visually-hidden">{{t "common.theme.dark"}}</span></button></li>
+          </ul>
+        </fieldset>
+      </form>
+      <a href="{{aboutPath}}" class="menu__item">{{t "about.title"}}</a>
+      <form method="post" action="{{signOutPath}}">
+        <button type="button" class="menu__item">{{t "common.signout"}}</button>
+      </form>
+    </div>
+{{- end}}
+  </details>
+</header>
+{{- end}}
+
+{{/* DESIGN 6: the top bar as the layout draws it, the crumb, every row of sub-navigation, and the controls that choose a view (segmented, tab list, step bar, pager). */}}
 {{define "design-navigation" -}}
-<nav aria-label="{{t "common.nav.label"}}">
-  <ul class="tabs" role="list">
-    <li><a href="{{serverPath}}" aria-current="true">{{t "common.nav.server"}}<span id="{{.Theme}}-lamp" class="nav-lamp">{{template "nav-lamp" (index .Page.States 2)}}</span></a></li>
-    <li><a href="{{worldsPath}}">{{t "common.nav.worlds"}}</a></li>
-    <li><a href="{{snapshotsTabPath}}">{{t "common.nav.snapshots"}}</a></li>
-    <li><a href="{{schedulePath}}">{{t "common.nav.settings"}}</a></li>
-  </ul>
-</nav>
+{{- $lang := ""}}{{range languages}}{{if eq .Tag.String lang}}{{$lang = .Name}}{{end}}{{end}}
+{{- /* The page header partial: a page with only a title, then one with a crumb, buttons and tabs. */}}
+{{template "pagehead-h2" (.Head false)}}
+{{template "pagehead-h2" (.Head true)}}
+{{template "design-topbar" (.Bar false)}}
+{{- /* The account menu open, with room kept under the bar for the panel, which floats over the page. */}}
+<div class="design-menu-bar">{{template "design-topbar" (.Bar true)}}</div>
+{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .Page.WorldTabs.Path .Page.World "" (t "mods.tab"))}}
+{{template "worlds-area-tabs" "worlds"}}
 {{template "server-tabs" "overview"}}
 {{template "world-tabs" .Page.WorldTabs}}
+{{template "settings-tabs" "general"}}
+{{- /* The segmented control, as the Console's filter and the API tokens list draw it. */}}
+<fieldset class="segmented">
+  <legend class="visually-hidden">{{t "server.console.filter"}}</legend>
+  <label><input type="radio" name="{{.Theme}}-filter" value="" checked> {{t "server.console.filter_all"}}</label>
+  <label><input type="radio" name="{{.Theme}}-filter" value="warning"> {{t "server.console.filter_warnings"}}</label>
+  <label><input type="radio" name="{{.Theme}}-filter" value="error"> {{t "server.console.filter_errors"}}</label>
+  <label><input type="radio" name="{{.Theme}}-filter" value="chat"> {{t "common.nav.chat"}}</label>
+</fieldset>
+{{- /* The map settings' tab list. */}}
+<fieldset class="tabset">
+  <legend class="visually-hidden">{{t "mapgen.tab.legend"}}</legend>
+  <div class="tablist">
+    <label class="tab"><input type="radio" name="{{.Theme}}-tab" value="resources" checked>{{t "mapgen.tab.resources"}}</label>
+    <label class="tab"><input type="radio" name="{{.Theme}}-tab" value="terrain">{{t "mapgen.tab.terrain"}}</label>
+    <label class="tab"><input type="radio" name="{{.Theme}}-tab" value="enemy">{{t "mapgen.tab.enemy"}}</label>
+    <label class="tab"><input type="radio" name="{{.Theme}}-tab" value="advanced">{{t "mapgen.tab.advanced"}}</label>
+  </div>
+</fieldset>
+{{- /* The guided Generate's step bar, without the id that its page owns. */}}
+{{template "genflow-steps-plain" .Page.FlowSteps}}
+{{- /* The mod search's pager, as the result-pager partial draws it. */}}
+{{template "result-pager" .Pager}}
 {{- end}}
 
 {{/* DESIGN 8.3 and the empty states; the table keeps its roles as the Server page's does, because display changes on a phone drop them. */}}
@@ -252,11 +425,16 @@
   <span class="select-bar__count" aria-hidden="true">2</span>
   <button type="button" class="button button--risky">{{t "worlds.snapshots.delete_selected"}}</button>
 </div>
-{{- /* A list's heading with its count, and mod rows as the Mods page draws them: one visible action, then the More menu, closed and open. */}}
-<section class="panel card" aria-labelledby="{{.Theme}}-mods">
+{{- /* The installed mods as the Mods page draws them: the list's summary tags from the portal's answer, then rows with one visible action and the More menu, closed and open. */}}
+<section class="panel" aria-labelledby="{{.Theme}}-mods">
   <div class="group__head">
-    <h4 id="{{.Theme}}-mods">{{t "mods.installed.heading"}}</h4>
-    <span class="count" aria-hidden="true">1</span>
+    <h2 id="{{.Theme}}-mods" class="visually-hidden">{{t "mods.installed.heading"}}</h2>
+    <span class="group__action"></span>
+  </div>
+  <div class="mod-status" role="status">
+    <div class="mod-status__line">
+      <p><span class="mod-count mod-count--warning">{{t "mods.status.warnings" "count" 1}}</span> <span class="mod-count mod-count--note">{{t "mods.status.notes" "count" 1}}</span> <span class="mod-count mod-count--update">{{t "mods.status.updates" "count" 2}}</span> <span class="mod-count mod-count--ok">{{t "mods.status.current" "count" 3}}</span></p>
+    </div>
   </div>
   <table role="table" class="mod-list">
     <caption>{{t "mods.installed.caption" "world" "Nauvis Prime" "count" 1}}</caption>
@@ -265,7 +443,7 @@
     </thead>
     <tbody role="rowgroup">
       <tr role="row">
-        <td role="cell"><div class="mod-line"><span class="mod-name ident" translate="no">{{$.Page.Mod}}</span> <span class="mod-ver">3.2.2</span></div></td>
+        <td role="cell"><div class="mod-line"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.2</span></div></td>
         <td role="cell" data-label="{{t "mods.col.actions"}}">
           <div class="row-actions mod-actions">
             <span><a href="{{worldsPath}}" class="button">{{t "mods.row.update" "version" "3.2.3"}}</a></span>
@@ -282,7 +460,7 @@
       </tr>
       {{- /* A mod that is off: Enable is the row's one framed action. */}}
       <tr role="row">
-        <td role="cell"><div class="mod-line"><span class="mod-name ident" translate="no">{{$.Page.Mod}}</span> <span class="mod-ver">3.2.2</span><span class="badge">{{t "mods.state.off"}}</span></div></td>
+        <td role="cell"><div class="mod-line"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.2</span><span class="badge">{{t "mods.state.off"}}</span></div></td>
         <td role="cell" data-label="{{t "mods.col.actions"}}">
           <div class="row-actions mod-actions">
             <a href="{{worldsPath}}" class="button mod-toggle">{{t "mods.row.enable"}}</a>
@@ -297,7 +475,7 @@
       </tr>
       {{- /* The same row with its menu open, as it shows after a click. */}}
       <tr role="row" class="design-menu-open">
-        <td role="cell"><div class="mod-line"><span class="mod-name ident" translate="no">{{$.Page.Mod}}</span> <span class="mod-ver">3.2.3</span></div></td>
+        <td role="cell"><div class="mod-line"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.3</span></div></td>
         <td role="cell" data-label="{{t "mods.col.actions"}}">
           <div class="row-actions mod-actions">
             <details class="row-menu" open>
@@ -314,13 +492,13 @@
     </tbody>
   </table>
 </section>
-{{- /* A list's summary tags. */}}
-<div class="mod-status__line">
-  <p><span class="mod-count mod-count--warning">{{t "mods.status.warnings" "count" 1}}</span> <span class="mod-count mod-count--note">{{t "mods.status.notes" "count" 1}}</span> <span class="mod-count mod-count--update">{{t "mods.status.updates" "count" 2}}</span> <span class="mod-count mod-count--ok">{{t "mods.status.current" "count" 3}}</span></p>
+{{- /* Empty states, each in a plate: the missing thing drawn as a plan, over the sentence that names the next step. */}}
+<div class="panel card">
+  {{template "empty" (empty "players" (t "server.online.nobody"))}}
+  {{template "empty" (empty "snapshots" (t "worlds.snapshots.empty"))}}
+  {{template "empty" (empty "deleted" (t "worlds.deleted.empty"))}}
+  <p class="empty">{{t "server.players.cannot_see"}}</p>
 </div>
-<p class="empty empty--art empty--players">{{t "server.online.nobody"}}</p>
-<p class="empty empty--art empty--snapshots">{{t "worlds.snapshots.empty"}}</p>
-<p class="empty">{{t "server.players.cannot_see"}}</p>
 {{- end}}
 
 {{/* DESIGN 7.9: the whole set, named as in foreman.css. */}}

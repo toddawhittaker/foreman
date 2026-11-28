@@ -12,11 +12,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/game"
+	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/territory"
 )
 
@@ -86,7 +88,7 @@ func TestTerritoriesAnswerFromTheStore(t *testing.T) {
 	hn, prev, c := newTerritoryHarness(t)
 	hx := withHeader("HX-Request", "true")
 	pic := hn.postLong(PathGeneratePreview, vulcanusForm("auto", "1"), c, hx).Body.String()
-	if len(prev.runs) != 0 || !strings.Contains(pic, `id="preview-territories" name="territories" value="1" aria-describedby="preview-territories-hint" checked>`) {
+	if len(prev.runs) != 0 || !strings.Contains(pic, `id="preview-territories" name="territories" value="1" checked>`) {
 		t.Fatalf("the picture's reply ran territories (%d) or lacks the ticked box:\n%s", len(prev.runs), pic)
 	}
 	if strings.Contains(pic, `class="territories"`) {
@@ -185,10 +187,11 @@ func TestTerritoryBoxShowsOnlyForVulcanus(t *testing.T) {
 		t.Errorf("Nauvis shows the box, or loses the choice:\n%s", nauvis)
 	}
 	off := hn.postLong(PathGeneratePreview, vulcanusForm("auto", "1", "territories", ""), c, hx).Body.String()
-	if !strings.Contains(off, box) || strings.Contains(off, " checked> Show demolisher") || strings.Contains(off, `name="territories" value="1">`) {
+	if !strings.Contains(off, box) || strings.Contains(off, " checked> Show demolisher") || strings.Contains(off, `name="territories" value="1" checked>`) {
 		t.Errorf("Vulcanus lacks the box, or it is ticked when off:\n%s", off)
 	}
-	if !strings.Contains(off, "Show demolisher territories") || !strings.Contains(off, "Finding them takes a few seconds more.") {
+	// No hint under the box: its working bar's spot, held while idle, takes the place (DESIGN 7.6).
+	if !strings.Contains(off, "Show demolisher territories") || strings.Contains(off, "Finding them takes a few seconds more.") || !strings.Contains(off, `id="preview-territories-work" data-idle`) {
 		t.Errorf("the box's words are missing:\n%s", off)
 	}
 	// Every size offered can show them, the largest too (SPEC 5.6).
@@ -408,5 +411,17 @@ func TestTerritoryDownloadDrawsWithTheRequestContextAndRefusesWhenBusy(t *testin
 	}
 	if rec := hn.getLong(vulcanus+"/download?territories=1", c); rec.Code != http.StatusInternalServerError {
 		t.Errorf("another failure: %d", rec.Code)
+	}
+}
+
+// The territories hint is gone everywhere, /design and the catalogue too (DESIGN 8.8).
+func TestTerritoriesHintIsGone(t *testing.T) {
+	if slices.Contains(i18n.EnglishKeys(), "worlds.generate.territories.hint") {
+		t.Error("the catalogue still has worlds.generate.territories.hint")
+	}
+	hn := newHarness(t, nil)
+	c := hn.signIn()
+	if body := hn.get(PathDesign, withCookie(c)).Body.String(); strings.Contains(body, "Finding them takes a few seconds more.") {
+		t.Error("/design still shows the territories hint")
 	}
 }

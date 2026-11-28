@@ -57,11 +57,10 @@ func (p ModPlanPage) Groups() []PlanGroup {
 				}
 			}
 		}
+		// Every mod the plan changes is listed, a ticked recommended one
+		// too, marked by what recommends it (SPEC 9.2).
 		for _, c := range p.Plan.Changes {
-			// A recommended mod with a box shows only by its box (SPEC 9.2).
-			// One without a box, such as an installed one the plan upgrades,
-			// stays listed.
-			if c.Action == g.act && !p.hasRecommendedBox(c.Name) {
+			if c.Action == g.act {
 				items = append(items, p.item(c, vs))
 			}
 		}
@@ -294,9 +293,8 @@ func (p ModPlanPage) Mod(name string) ModName {
 // Title is name's title, or name when there is none.
 func (p ModPlanPage) Title(name string) string { return p.Mod(name).Title }
 
-// ident is name's title as a message argument: it is a mod's own words, so
-// a page translator leaves it be.
-func (p ModPlanPage) ident(name string) i18n.Fragment { return i18n.Ident(p.Title(name)) }
+// ident is name's title as a message argument (modArg).
+func (p ModPlanPage) ident(name string) any { return modArg(name, p.Title(name)) }
 
 // OfferRow is one offered mod's tick box, its title link and its details.
 // The box has two labels, a hidden one with the title and the visible words
@@ -321,12 +319,6 @@ func (o OfferRow) HasDetail() bool {
 	return o.Facts.Summary != "" || o.Facts.Version != "" || !o.Facts.Released.IsZero()
 }
 
-// hasRecommendedBox reports whether the mod has a box in the Recommended
-// mods section.
-func (p ModPlanPage) hasRecommendedBox(name string) bool {
-	return slices.ContainsFunc(p.Plan.Optional, func(o mods.Offer) bool { return o.Recommended && o.Name == name })
-}
-
 // OptionalRows are the optional mods' boxes.
 func (p ModPlanPage) OptionalRows() []OfferRow { return p.offerRows(false) }
 
@@ -349,6 +341,14 @@ func (p ModPlanPage) offerRows(recommended bool) []OfferRow {
 		}
 		out = append(out, r)
 	}
+	// The rows the page showed keep their order; new ones follow in plan order.
+	shown := func(r OfferRow) int {
+		if i := slices.Index(p.Form.Shown, r.Offer.Name); i >= 0 {
+			return i
+		}
+		return len(p.Form.Shown)
+	}
+	slices.SortStableFunc(out, func(a, b OfferRow) int { return shown(a) - shown(b) })
 	return out
 }
 

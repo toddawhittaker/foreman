@@ -8,6 +8,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/world"
 )
 
 // PathDesign is the component page: every component in every state, in
@@ -58,7 +59,7 @@ func (DesignPage) templateName() string { return "design" }
 
 // newDesignPage reads the tokens and icons from the shipped stylesheet.
 func newDesignPage() (DesignPage, error) {
-	css, err := staticFS.ReadFile("static/foreman.css")
+	css, err := stylesheet()
 	if err != nil {
 		return DesignPage{}, err
 	}
@@ -87,6 +88,26 @@ func (DesignPage) States() []LiveState {
 
 // Mod is a sample mod's name, for the mod row.
 func (DesignPage) Mod() string { return "flow-control" }
+
+// Secret is a sample API token, for the copy field.
+func (DesignPage) Secret() string { return "fm_0123456789abcdef" }
+
+// World is a sample world's name, for the headings and the top bar.
+func (DesignPage) World() string { return "Nauvis Prime" }
+
+// User is a sample signed-in name, for the top bar's account menu.
+func (DesignPage) User() string { return "admin" }
+
+// FlowSteps are the guided Generate's step bar part way through: one step
+// done, one current, one that cannot be opened yet and one skipped.
+func (DesignPage) FlowSteps() []FlowStep {
+	return []FlowStep{
+		{Number: 1, Path: PathWorlds + "/generate", Label: i18n.M("newmap.steps.world"), Done: true},
+		{Number: 2, Path: PathWorlds + "/example/mods", Label: i18n.M("newmap.steps.mods"), Current: true},
+		{Number: 3, Label: i18n.M("newmap.steps.mod_settings_none"), Skipped: true},
+		{Number: 4, Label: i18n.M("newmap.steps.map")},
+	}
+}
 
 // Loads are sample CPU figures, one per state, so the plates show the
 // meter at rest, above 80% and above 95%.
@@ -155,6 +176,42 @@ func (p designPane) Value(t designToken) string {
 		return t.Light
 	}
 	return t.Dark
+}
+
+// designHead is the page header specimen's view: its slots (head-title and
+// the others, defined by the component page) read Full to say whether the
+// crumb, the buttons and the tab row are filled.
+type designHead struct {
+	Full bool
+	Page DesignPage
+}
+
+// Head is the view for one page header specimen.
+func (p designPane) Head(full bool) designHead { return designHead{Full: full, Page: p.Page} }
+
+// designBar is the top bar specimen's view: a pane, and whether its account
+// menu is open.
+type designBar struct {
+	designPane
+	Open bool
+}
+
+// Bar is the view for one top bar specimen.
+func (p designPane) Bar(open bool) designBar { return designBar{designPane: p, Open: open} }
+
+// Toasts are a success and an error, as the toast partial draws them.
+func (designPane) Toasts() []Toast {
+	return []Toast{
+		{Text: i18n.M("server.done.snapshot_short")},
+		{Error: true, Text: i18n.M("server.start.load_failed")},
+	}
+}
+
+// Pager is the mod search's page controls on page 2 of 4, with both steps. Its
+// ids start with the theme, so the two panes never share one.
+func (p designPane) Pager() ResultPager {
+	search := ModSearchPage{World: world.Summary{ID: "example"}, Query: "belts", Results: ModHits{Total: 4 * hitsPerPage, Page: 2, Pages: 4}}
+	return ResultPager{Search: search, Where: p.Theme}
 }
 
 // Tip is the sample toggletip (DESIGN 7.7).

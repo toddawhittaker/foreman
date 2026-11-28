@@ -150,13 +150,15 @@ func TestMCPRestoreRunningWorld(t *testing.T) {
 func TestMCPRestoreDeletedWorld(t *testing.T) {
 	g, cs, _, _, _ := adminRig(t)
 	other := g.newWorld("Other", "2.1.24-no-space-age.zip", false)
-	snap, err := g.worlds.TakeSnapshot(other, "Old times", "alice")
-	if err != nil {
+	// A delete keeps only its final snapshot (SPEC 5.10).
+	if err := g.worlds.Delete(context.Background(), other, "Other", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.worlds.Delete(context.Background(), other, "Other", false, "alice"); err != nil {
-		t.Fatal(err)
+	snaps, err := g.worlds.Snapshots(other)
+	if err != nil || len(snaps) != 1 {
+		t.Fatalf("snapshots %v, %v", snaps, err)
 	}
+	snap := snaps[0]
 	args := map[string]any{"world_id": other, "snapshot": snap.Name}
 	preview, res, out := confirmCall(t, cs, "restore_snapshot", args)
 	if preview["snapshot"] != nil || preview["world_deleted"] != true || !strings.Contains(asJSON(preview["will"]), "recreate this world") {
@@ -352,13 +354,15 @@ func TestMCPDeleteSnapshotsOfADeletedWorld(t *testing.T) {
 	g, cs := mcpRig(t, auth.ScopeAdmin, image21)
 	g.newWorld("Base", "2.1.24-no-space-age.zip", false)
 	other := g.newWorld("Other", "2.1.24-no-space-age.zip", false)
-	snap, err := g.worlds.TakeSnapshot(other, "Old times", "alice")
-	if err != nil {
+	// A delete keeps only its final snapshot (SPEC 5.10).
+	if err := g.worlds.Delete(context.Background(), other, "Other", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.worlds.Delete(context.Background(), other, "Other", false, "alice"); err != nil {
-		t.Fatal(err)
+	snaps, err := g.worlds.Snapshots(other)
+	if err != nil || len(snaps) != 1 {
+		t.Fatalf("snapshots %v, %v", snaps, err)
 	}
+	snap := snaps[0]
 	_, res, out := confirmCall(t, cs, "delete_snapshots", map[string]any{"world_id": other, "snapshots": []string{"20200101T000000Z", snap.Name}})
 	if res.IsError || out["deleted"] != float64(1) {
 		t.Fatalf("confirm: %s %s", resultText(res), asJSON(out))

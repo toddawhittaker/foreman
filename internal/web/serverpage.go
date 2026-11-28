@@ -42,8 +42,19 @@ type ServerPage struct {
 	// Result is how the last action ended, when HaveResult.
 	Result     actionResult
 	HaveResult bool
+	// Ready says the world's map settings are saved and it has no save yet,
+	// so a mod change may leave them stale (SPEC 5.6).
+	Ready bool
 	// Others are the actions asked for while it ran, shown apart.
 	Others []actionResult
+	// Toasted marks the result toasts a page has shown, by key, which a page
+	// drawn later leaves out (DESIGN 6, "Toasts").
+	Toasted map[string]toastMark
+	// ToastSeq names this page load (gameRuns.pageToasts): a toast marked
+	// later by another page was not shown here, so this page's stream sends it.
+	ToastSeq uint64
+	// LiveToasts are the result toasts a live update brings, new to its page.
+	LiveToasts []Toast
 	// WorldNames holds the names of the worlds a switch, or the notice of
 	// an unfinished one, speaks of, by id.
 	WorldNames map[string]string
@@ -68,9 +79,6 @@ type ServerPage struct {
 	// Live is set for a live update, whose facts also carry the heading's
 	// state badge out of band (DESIGN 7.5).
 	Live bool
-	// FocusResult is true when this load follows the admin's own cancel stop
-	// or snapshot, so the Done message takes focus and is read out.
-	FocusResult bool
 	// ModsNotice says the page loads its line about mods players cannot get
 	// (SPEC 9.3), which needs the mod portal.
 	ModsNotice bool
@@ -107,11 +115,19 @@ func (p ServerPage) liveURL() string {
 		return ""
 	}
 	// The stream reloads the mods notice once an operation the page has not
-	// seen ends (SPEC 9.3).
+	// seen ends (SPEC 9.3), and sends the result toasts it has not shown
+	// (DESIGN 6).
+	q := url.Values{}
 	if o := p.Status.Operation; o != nil && o.Done {
-		return gamePath(p.World.ID, "events") + "?" + doneOpParam + "=" + strconv.FormatUint(o.ID, 10)
+		q.Set(doneOpParam, strconv.FormatUint(o.ID, 10))
 	}
-	return gamePath(p.World.ID, "events")
+	if p.ToastSeq > 0 {
+		q.Set(toastSeqParam, strconv.FormatUint(p.ToastSeq, 10))
+	}
+	if len(q) == 0 {
+		return gamePath(p.World.ID, "events")
+	}
+	return gamePath(p.World.ID, "events") + "?" + q.Encode()
 }
 
 // Paths the server page links and posts to.
@@ -291,7 +307,8 @@ func loadLevel(v float64) string {
 func (p ServerPage) Busy() bool { return p.Status.Operation != nil && !p.Status.Operation.Done }
 
 // The actions the page offers in the current state. An action that would
-// be refused is left out, and ActionsNote says why (DESIGN 7.1).
+// be refused is disabled while a transition holds its place, and is
+// otherwise left out; ActionsNote says why (DESIGN 7.1).
 func (p ServerPage) CanStart() bool {
 	s := p.Status.State
 	return !p.Busy() && (s == game.StateStopped || s == game.StateCrashLooping)
@@ -331,8 +348,14 @@ func (p ServerPage) OffersDownload() bool {
 // Downloaded confirms a download that worked, while the world waits to
 // start, or is zero.
 func (p ServerPage) Downloaded() i18n.Msg {
+	m, _ := p.downloaded()
+	return m
+}
+
+// downloaded is Downloaded and when that download ended.
+func (p ServerPage) downloaded() (i18n.Msg, time.Time) {
 	if !p.CanStart() || p.ImageMissing || p.Image == "" {
-		return i18n.Msg{}
+		return i18n.Msg{}, time.Time{}
 	}
 	results := p.Others
 	if p.HaveResult {
@@ -340,10 +363,10 @@ func (p ServerPage) Downloaded() i18n.Msg {
 	}
 	for _, res := range results {
 		if res.Action == game.AuditImageDownload && res.Err == nil {
-			return i18n.M("server.image.downloaded", "image", p.Image, "world", p.World.Name)
+			return i18n.M("server.image.downloaded", "image", p.Image, "world", p.World.Name), res.At
 		}
 	}
-	return i18n.Msg{}
+	return i18n.Msg{}, time.Time{}
 }
 
 // switchRefused reports whether the last result is a switch that ended
@@ -486,6 +509,67 @@ func (p ServerPage) CanStop() bool {
 
 func (p ServerPage) CanRestart() bool {
 	return !p.Busy() && p.Status.State == game.StateRunning
+}
+
+// The plate's buttons keep their place across states (DESIGN 6, "Controls
+// stay put"): Take snapshot leads in every state, then the state's own
+// buttons. While a start, stop or restart is under way the buttons of the
+// state it began in stay, disabled, so nothing moves until it settles.
+
+// transition reports whether the server is between states.
+func (p ServerPage) transition() bool {
+	s := p.Status.State
+	return p.Busy() || s == game.StateStarting || s == game.StateStopping
+}
+
+// runControls reports whether the state's own buttons are the running
+// game's, Restart and Stop, rather than Start.
+func (p ServerPage) runControls() bool {
+	if p.Busy() {
+		switch p.Status.Operation.Action {
+		case game.AuditRestart, game.AuditStop:
+			return true
+		case game.AuditStart:
+			return false
+		}
+	}
+	switch p.Status.State {
+	case game.StateRunning, game.StateStopping, game.StateCrashed:
+		return true
+	}
+	return false
+}
+
+// ShowStart, ShowRestart and ShowStop say whether each button is drawn; a
+// drawn button the state refuses is disabled.
+func (p ServerPage) ShowStart() bool {
+	if p.CanStart() {
+		return true
+	}
+	switch p.Status.State {
+	case game.StateStopped, game.StateCrashLooping, game.StateStarting:
+		return p.transition() && !p.runControls()
+	}
+	return false
+}
+
+func (p ServerPage) ShowRestart() bool {
+	return p.CanRestart() || (p.transition() && p.runControls() && p.Status.State != game.StateCrashed)
+}
+
+func (p ServerPage) ShowStop() bool {
+	return p.CanStop() || (p.transition() && p.runControls())
+}
+
+// ShowSnapshot says whether Take snapshot is drawn: in every state the
+// server can be seen in, disabled when refused. While Docker cannot be
+// asked the page shows nothing it cannot know (SPEC 7.1).
+func (p ServerPage) ShowSnapshot() bool { return p.Status.State != game.StateUnknown }
+
+// SnapshotLeads is true while the game runs, through a stop or restart:
+// Take snapshot is then the plate's primary (DESIGN 7.1).
+func (p ServerPage) SnapshotLeads() bool {
+	return p.runControls() && p.Status.State != game.StateCrashed
 }
 
 func (p ServerPage) CanForceStop() bool {
@@ -897,7 +981,7 @@ type PlayerLists struct {
 	Admins      map[string]bool
 	AdminsKnown bool
 	// WhitelistKept is true when the running game keeps the whitelist, so
-	// the rows offer its buttons (ruling 8, DESIGN 8.13). Whitelisted holds
+	// the rows offer its buttons (DESIGN 8.13). Whitelisted holds
 	// its names, lower-cased.
 	WhitelistKept bool
 	Whitelisted   map[string]bool
@@ -1006,7 +1090,7 @@ func (ServerPage) PlayerReturn() string { return PathServer }
 
 // readPlayerLists reads the lists the player rows need while the game runs
 // (DESIGN 8.12). Each is read from the world's own files, which the game
-// writes itself while it runs (ruling 9).
+// writes itself while it runs (SPEC 8.3).
 func (s *server) readPlayerLists(ctx context.Context, id string) PlayerLists {
 	var l PlayerLists
 	if names, ok := s.readNameList(id, world.ServerAdminListFile, gamesettings.ParseAdminList); ok {

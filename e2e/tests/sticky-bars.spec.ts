@@ -79,7 +79,7 @@ test("Generate's action bar never covers the focused control", { tag: "@looks" }
   seedWorld(foreman);
   await fakeGame!.call("/image", { ref: image21, on: true });
   await openNewMap(page);
-  await tabsClearOf(page, await markBar(page.locator(".generate > .gen-actions")));
+  await tabsClearOf(page, await markBar(page.locator(".generate > .form-foot")));
 });
 
 test("step 2's footer on the Mods tab never covers the focused control", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
@@ -91,7 +91,7 @@ test("step 2's footer on the Mods tab never covers the focused control", { tag: 
   await page.locator("#generate-button").click();
   await expect(page).toHaveURL(/\/worlds\/footer\/mods/);
   await page.setViewportSize({ width: 320, height: 480 });
-  await tabsClearOf(page, await markBar(page.locator(".flow-foot")));
+  await tabsClearOf(page, await markBar(page.locator(".form-foot:has(#flow-back)")));
 });
 
 test("a settings save bar never covers the focused control", { tag: "@looks" }, async ({ page, foreman }) => {
@@ -111,7 +111,7 @@ test("the Snapshots selection bar never covers the focused control", { tag: "@lo
   for (let i = 1; i <= 8; i++) {
     await page.getByLabel("Label (optional)").fill(`Snapshot ${i}`);
     await page.getByRole("button", { name: "Take snapshot" }).click();
-    await expect(page.getByText(`Done: Foreman took the snapshot "Snapshot ${i}".`)).toBeVisible();
+    await expect(page.locator("#toasts").getByText(`Done: Foreman took the snapshot "Snapshot ${i}".`)).toBeVisible();
   }
   await page.goto("/snapshots");
   await page.locator('input[name="snap"]').first().check();

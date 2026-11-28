@@ -298,6 +298,7 @@
   "mods.plan.why.only_needed_by": "only {mod} needed it",
   "mods.recommended.legend": "Recommended mods",
   "mods.recommended.hint": "Mods marked as recommended start ticked. Untick one to leave it out.",
+  "mods.optional.unavailable": "{mod}, offered by {of}, is left out: it has no version for this game, or it would conflict.",
   "mods.recommended.unavailable": "{mod}, recommended by {of}, is left out: the mod portal has no version that fits.",
   "mods.unresolved.legend": "The mod portal does not have {mod} {version}",
   "mods.unresolved.hint": "The save was made with this version. Choose what to do; the plan cannot be applied until you do.",
@@ -361,6 +362,10 @@
   "mods.plan.removed": {
     "one": "Removed {mod}. The plan has {count} mod.",
     "other": "Removed {mod}. The plan has {count} mods."
+  },
+  "mods.plan.added": {
+    "one": "Plan updated: adds {mod}. {count} mod changes.",
+    "other": "Plan updated: adds {mod}. {count} mods change."
   },
   "mods.plan.redrawn_conflicts": {
     "one": "Plan updated: it has a conflict, so it cannot be applied.",
@@ -465,6 +470,18 @@
   "mods.flow.generated": "{name} is made. Next, pick its mods or skip this step.",
   "mods.flow.skip": "Skip to mod settings",
   "mods.flow.skip_map": "Skip to map settings",
+  "mods.ready.changed": "Mods changed before the map was made.",
+  "mods.ready.changed.link": "Check the map settings.",
   "mods.richtext.warning": "Warning",
-  "mods.richtext.info": "Note"
+  "mods.richtext.info": "Note",
+  "mods.builtin.base": "Base mod",
+  "mods.builtin.space_age": "Space Age",
+  "mods.builtin.quality": "Quality",
+  "mods.builtin.elevated_rails": "Elevated Rails",
+  "mods.hit.clash.label": "Why {mod} may not run here",
+  "mods.hit.clash.dlc_on": "{mod} cannot run with {dlc}. Turn Space Age off for this world, or pick another mod.",
+  "mods.hit.clash.dlc_off": "{mod} needs {dlc}, which comes with Space Age. Turn Space Age on for this world, or pick another mod.",
+  "mods.hit.clash.installed": "{mod} cannot run together with {other}, which this world has. Remove {other} on the review page, or pick another mod.",
+  "mods.hit.clash.planned": "{mod} cannot run together with {other}, which is in the plan. Take one of them out of the plan.",
+  "mods.hit.clash.space_age_off": "{mod} needs Space Age. Turn Space Age on for this world, or pick another mod."
 }

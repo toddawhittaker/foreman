@@ -19,10 +19,14 @@ const remindEvery = 15 * time.Minute
 // emitter is the part of the notifier the reminders use.
 type emitter interface{ Emit(notify.Message) }
 
-// Sweep deletes sessions idle for longer than idle, and audit
-// entries older than the retention setting, once an hour until ctx ends.
+// Sweep deletes sessions idle for longer than idle, audit entries older
+// than the retention setting, and the snapshots of worlds deleted 30 days
+// ago, once at start and then once an hour until ctx ends.
 // Lookup already refuses expired sessions; this only keeps the tables small.
 func (h *Handler) Sweep(ctx context.Context, idle time.Duration) {
+	// The first sweep runs at start, so a deleted world not yet timed gets
+	// its removal date within seconds (SPEC 6.6).
+	h.srv.sweepOnce(ctx, idle)
 	t := time.NewTicker(sweepEvery)
 	defer t.Stop()
 	for {
@@ -46,6 +50,7 @@ func (s *server) sweepOnce(ctx context.Context, idle time.Duration) {
 		s.log.Debug("swept idle sessions", "count", n)
 	}
 	s.sweepAudit(ctx)
+	s.sweepPurges(ctx)
 }
 
 // sweepAudit deletes audit entries older than the retention setting. The

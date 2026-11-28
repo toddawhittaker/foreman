@@ -16,7 +16,7 @@
   "general.snapshots.heading": "快照",
   "general.snapshots.hint": "调低该数值不会立即删除任何内容。每个世界会在下一次自动快照时丢弃多余的自动快照。",
   "general.snapshots.label": "每个世界保留的自动快照数量",
-  "general.snapshots.text": "Foreman 保留每个世界最新的自动快照。手动快照和删除世界前创建的快照永远不会被删除。",
+  "general.snapshots.text": "Foreman 保留每个世界最新的自动快照。手动快照永远不会被删除。删除世界前创建的快照会在删除 30 天后被删除。",
   "general.source": "在此设置。没有环境变量可以设置它。",
   "general.stop.heading": "停止服务器",
   "general.stop.hint": "0 表示不发出警告。",

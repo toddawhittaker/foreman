@@ -481,12 +481,6 @@ func (SettingsPage) DefaultOn(key string) bool { return gamesettings.GameDefault
 // ForemanSlots is the autosave slots Foreman gives a world it creates.
 func (SettingsPage) ForemanSlots() int { return gamesettings.ForemanAutosaveSlots }
 
-// NetworkOpen is true when the collapsed Network group holds a setting the
-// file sets or an error, so nothing set is hidden.
-func (p SettingsPage) NetworkOpen() bool {
-	return p.Upload != "" || p.UploadSlots != "" || !p.UploadError.IsZero() || !p.UploadSlotsError.IsZero()
-}
-
 // setPosted shows the form as it was posted, for a refused form.
 func (p *SettingsPage) setPosted(in postedForm) {
 	p.Name, p.Description, p.MaxPlayers = in.Name, in.Description, in.MaxPlayers

@@ -107,15 +107,16 @@ test("a recommended dependency starts ticked, and one the portal lacks is left o
   await page.goto("/worlds/base/mods/plan?kind=install&name=fp-k2");
   const box = page.getByRole("checkbox", { name: "fp-lane recommended by fp-k2" });
   await expect(box).toBeChecked();
-  // Its own section, never a row of the install list, so the box is what the admin sees (issue 880).
+  // Its box sits in its own section (issue 880), and while ticked it is listed under Install too, marked (SPEC 9.2).
   await expect(page.getByRole("group", { name: "Recommended mods" })).toContainText("fp-lane");
-  await expect(page.locator(".plan-groups")).not.toContainText("fp-lane");
+  await expect(page.locator(".plan-groups .plan-row", { hasText: "fp-lane" })).toContainText("(recommended by fp-k2)");
   await expect(page.locator("#plan-unavailable")).toContainText("fp-gone, recommended by fp-k2, is left out");
   await expect(page.getByRole("button", { name: "Install 1 mod and 1 recommended" })).toBeVisible();
   await checkPage(page);
 
   await box.uncheck();
   await expect(page.getByRole("button", { name: "Install 1 mod", exact: true })).toBeVisible();
+  await expect(page.locator(".plan-groups")).not.toContainText("fp-lane");
   await expect(box).not.toBeChecked();
   await expect(box).toBeFocused();
   await checkPage(page);
@@ -135,8 +136,9 @@ test("a recommended dependency starts ticked, and one the portal lacks is left o
   expect(existsSync(join(foreman.dataDir, "worlds", "base", "mods", "fp-lane_1.3.1.zip"))).toBe(true);
 });
 
-// A long install on a stopped world shows Generate's moving bar beside the note, so it does not look stuck.
-test("a running install shows a moving bar, and none for reduced motion", { tag: "@looks" }, async ({ page, foreman, fakeGame, fakePortal }) => {
+// A long install on a stopped world shows the working bar with its words, so it
+// does not look stuck; under reduced motion the bar stays and stands still (DESIGN 7.6).
+test("a running install shows a moving bar, still for reduced motion", { tag: "@looks" }, async ({ page, foreman, fakeGame, fakePortal }) => {
   await fakePortal!.add("fp-big", "1.0.0", ["base >= 2.0"]);
   // The download hangs, which holds the install running while the page is looked at.
   await fakePortal!.setMode("fp-big", "1.0.0", "slow");
@@ -144,11 +146,15 @@ test("a running install shows a moving bar, and none for reduced motion", { tag:
   await page.goto("/worlds/base/mods/plan?kind=install&name=fp-big");
   await page.getByRole("button", { name: "Install 1 mod" }).click();
   await page.goto("/worlds/base/mods");
-  const bar = page.locator("#world-activity .message progress");
+  const bar = page.locator("#world-activity .message .working__bar");
   await expect(bar).toBeVisible(live);
   await expect(bar).toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator("#world-activity .working__text")).not.toBeEmpty();
+  const moving = () => bar.evaluate((el) => getComputedStyle(el, "::before").animationName !== "none" || getComputedStyle(el).animationName !== "none");
+  expect(await moving()).toBe(true);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(bar).toBeHidden();
+  await expect(bar).toBeVisible();
+  expect(await moving()).toBe(false);
 });
 
 test.describe("an optional dependency", () => {

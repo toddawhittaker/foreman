@@ -322,6 +322,7 @@
   "mods.plan.why.only_needed_by": "potřeboval ho jen {mod}",
   "mods.recommended.legend": "Doporučené mody",
   "mods.recommended.hint": "Doporučené mody jsou už zaškrtnuté. Zrušením zaškrtnutí se mod vynechá.",
+  "mods.optional.unavailable": "{mod}, který nabízí {of}, se vynechá: nemá verzi pro tuto hru, nebo by způsobil konflikt.",
   "mods.recommended.unavailable": "{mod}, který doporučuje {of}, se vynechá: portál modů nemá žádnou vhodnou verzi.",
   "mods.unresolved.legend": "Portál modů nemá {mod} {version}",
   "mods.unresolved.hint": "Uložená hra byla vytvořena s touto verzí. Je třeba zvolit, co dělat; dokud se tak nestane, plán nelze použít.",
@@ -389,6 +390,11 @@
     "one": "Odebrán {mod}. Plán má {count} mod.",
     "few": "Odebrán {mod}. Plán má {count} mody.",
     "other": "Odebrán {mod}. Plán má {count} modů."
+  },
+  "mods.plan.added": {
+    "one": "Plán aktualizován: přidán {mod}. Mění se {count} mod.",
+    "few": "Plán aktualizován: přidán {mod}. Mění se {count} mody.",
+    "other": "Plán aktualizován: přidán {mod}. Mění se {count} modů."
   },
   "mods.plan.redrawn_conflicts": {
     "one": "Plán aktualizován: má konflikt, a proto ho nelze použít.",
@@ -504,6 +510,18 @@
   "mods.flow.generated": "Svět {name} je vytvořen. Nyní lze vybrat jeho mody nebo tento krok přeskočit.",
   "mods.flow.skip": "Přeskočit na nastavení modů",
   "mods.flow.skip_map": "Přeskočit na nastavení mapy",
+  "mods.ready.changed": "Mody se změnily před vytvořením mapy.",
+  "mods.ready.changed.link": "Zkontrolovat nastavení mapy.",
   "mods.richtext.warning": "Upozornění",
-  "mods.richtext.info": "Poznámka"
+  "mods.richtext.info": "Poznámka",
+  "mods.builtin.base": "Základní verze",
+  "mods.builtin.space_age": "Space Age",
+  "mods.builtin.quality": "Kvalita",
+  "mods.builtin.elevated_rails": "Vyvýšená železnice",
+  "mods.hit.clash.label": "Proč {mod} tu nemusí běžet",
+  "mods.hit.clash.dlc_on": "{mod} nemůže běžet společně s {dlc}. Pro tento svět je třeba vypnout Space Age, nebo vybrat jiný mod.",
+  "mods.hit.clash.dlc_off": "{mod} vyžaduje {dlc}, který patří k Space Age. Pro tento svět je třeba zapnout Space Age, nebo vybrat jiný mod.",
+  "mods.hit.clash.installed": "{mod} nemůže běžet společně s {other}, který tento svět má. Při kontrole je třeba odebrat {other}, nebo vybrat jiný mod.",
+  "mods.hit.clash.planned": "{mod} nemůže běžet společně s {other}, který je v plánu. Jeden z nich je třeba z plánu vyjmout.",
+  "mods.hit.clash.space_age_off": "{mod} vyžaduje Space Age. Pro tento svět je třeba zapnout Space Age, nebo vybrat jiný mod."
 }

@@ -322,6 +322,7 @@
   "mods.plan.why.only_needed_by": "potrzebowała jej tylko {mod}",
   "mods.recommended.legend": "Polecane modyfikacje",
   "mods.recommended.hint": "Polecane modyfikacje są już zaznaczone. Odznaczenie modyfikacji spowoduje jej pominięcie.",
+  "mods.optional.unavailable": "{mod}, oferowana przez {of}, zostaje pominięta: nie ma wersji dla tej gry albo spowodowałaby konflikt.",
   "mods.recommended.unavailable": "{mod}, polecana przez {of}, zostaje pominięta: portal modyfikacji nie ma pasującej wersji.",
   "mods.unresolved.legend": "Portal modyfikacji nie ma {mod} {version}",
   "mods.unresolved.hint": "Zapis utworzono z tą wersją. Należy wybrać, co zrobić; do tego czasu planu nie można zastosować.",
@@ -389,6 +390,11 @@
     "one": "Usunięto {mod}. Plan obejmuje {count} modyfikację.",
     "few": "Usunięto {mod}. Plan obejmuje {count} modyfikacje.",
     "many": "Usunięto {mod}. Plan obejmuje {count} modyfikacji."
+  },
+  "mods.plan.added": {
+    "one": "Plan zaktualizowany: dodano {mod}. Zmienia się {count} modyfikacja.",
+    "few": "Plan zaktualizowany: dodano {mod}. Zmieniają się {count} modyfikacje.",
+    "many": "Plan zaktualizowany: dodano {mod}. Zmienia się {count} modyfikacji."
   },
   "mods.plan.redrawn_conflicts": {
     "one": "Plan zaktualizowany: ma konflikt, więc nie można go zastosować.",
@@ -504,6 +510,18 @@
   "mods.flow.generated": "Świat {name} został utworzony. Teraz można wybrać jego modyfikacje lub pominąć ten krok.",
   "mods.flow.skip": "Pomiń i przejdź do ustawień modyfikacji",
   "mods.flow.skip_map": "Pomiń i przejdź do ustawień mapy",
+  "mods.ready.changed": "Modyfikacje zmieniono przed utworzeniem mapy.",
+  "mods.ready.changed.link": "Sprawdź ustawienia mapy.",
   "mods.richtext.warning": "Ostrzeżenie",
-  "mods.richtext.info": "Uwaga"
+  "mods.richtext.info": "Uwaga",
+  "mods.builtin.base": "Moduł bazowy",
+  "mods.builtin.space_age": "Era Kosmosu",
+  "mods.builtin.quality": "Jakość",
+  "mods.builtin.elevated_rails": "Estakady kolejowe",
+  "mods.hit.clash.label": "Dlaczego {mod} może tu nie działać",
+  "mods.hit.clash.dlc_on": "{mod} nie może działać razem z modem {dlc}. Należy wyłączyć Erę Kosmosu w tym świecie lub wybrać inny mod.",
+  "mods.hit.clash.dlc_off": "{mod} wymaga modu {dlc}, który należy do Ery Kosmosu. Należy włączyć Erę Kosmosu w tym świecie lub wybrać inny mod.",
+  "mods.hit.clash.installed": "{mod} nie może działać razem z modem {other}, który jest w tym świecie. Należy usunąć {other} podczas przeglądu lub wybrać inny mod.",
+  "mods.hit.clash.planned": "{mod} nie może działać razem z modem {other}, który jest w planie. Należy usunąć jeden z nich z planu.",
+  "mods.hit.clash.space_age_off": "{mod} wymaga Ery Kosmosu. Należy włączyć Erę Kosmosu w tym świecie lub wybrać inny mod."
 }

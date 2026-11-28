@@ -522,7 +522,8 @@ export const version20 = image20.split(":")[1];
 // What the Server page and the click budgets read: the state badge, the "Done:" box, and the wait for a slow step.
 export const live = { timeout: 20_000 };
 export const stateBadge = (page: Page) => page.locator("main h1 .state");
-export const doneBox = (page: Page) => page.locator(".message--success").filter({ hasText: "Done:" });
+// A Done message: a toast where the page has moved onto them (DESIGN 6), else an in-page box.
+export const doneBox = (page: Page) => page.locator(".message--success, #toasts .toast--success").filter({ hasText: "Done:" });
 
 // How many game containers the fake has been asked to create, so a test sees a game start again.
 // One-off runs do not count: a view of a stopped world may start a read of its save's players
@@ -721,7 +722,7 @@ export async function expectFollowed(page: Page, sentence: string) {
 // small, the control's own box is at least 24 by 24 px, and it lies under one
 // of those bars while the bar is sticky. Every other finding still fails.
 // Todd approved this exception on 2026-11-13.
-const stickyBars = ".select-bar, .generate > .gen-actions, .form-foot, .flow-foot";
+const stickyBars = ".select-bar, .form-foot";
 type AxeCheck = { id: string; data?: unknown };
 type AxeNode = { target: unknown[]; any?: AxeCheck[]; all?: AxeCheck[]; none?: AxeCheck[] };
 type AxeViolation = { id: string; nodes: AxeNode[] };
@@ -912,6 +913,25 @@ export async function openModTools(page: Page) {
   if (await tools.evaluate((el) => (el as HTMLDetailsElement).open)) return;
   await page.locator("#mod-tools > summary").click();
   await expect(tools).toHaveJSProperty("open", true);
+}
+
+// Runs act and waits until htmx has swapped in and settled the element
+// with this id. Waiting for the reply or for text is not enough: the reply
+// can arrive before the swap, and the old page may already hold the text.
+export async function redrawn(page: Page, id: string, act: () => Promise<unknown>) {
+  await page.evaluate((id) => {
+    const w = window as unknown as { __redrawn?: Promise<void> };
+    w.__redrawn = new Promise<void>((done) => {
+      const on = (e: Event) => {
+        if ((e as CustomEvent).detail?.target?.id !== id) return;
+        document.removeEventListener("htmx:afterSettle", on);
+        done();
+      };
+      document.addEventListener("htmx:afterSettle", on);
+    });
+  }, id);
+  await act();
+  await page.evaluate(() => (window as unknown as { __redrawn?: Promise<void> }).__redrawn);
 }
 
 // A change's row on the review page, found by the name it starts with.

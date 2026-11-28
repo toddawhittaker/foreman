@@ -1,7 +1,7 @@
 import { test, expect, checkPage, createAdmin, type Foreman } from "./foreman.js";
 import { typedVersion } from "./typedversion.js";
 import type { Page } from "@playwright/test";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The import offers the game image download, which needs Docker; the fake
@@ -72,8 +72,8 @@ test("imports a folder from the inbox, leaves it unchanged, and says Done", { ta
   await (await typedVersion(form)).fill("2.0.72");
   await form.getByLabel("Download the game image", { exact: false }).uncheck();
   await form.getByRole("button", { name: "Import folder" }).click();
-  await expect(page).toHaveURL("/worlds/old-game?imported=1&unchecked=1");
-  await expect(page.locator(".message--success")).toHaveText("Done: Imported Old game.");
+  await expect(page).toHaveURL("/worlds/old-game");
+  await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Imported Old game.");
   await expect(page.locator(".message--warning:not(#export-warning)")).toContainText("could not reach Docker Hub to check that Factorio 2.0.72 exists");
   await expect(page.locator("dl.facts")).toContainText("Imported fromThe folder saves-2025, save base.zip");
   await expect(page.locator("dl.facts")).toContainText("2.0.72");
@@ -103,7 +103,7 @@ test("a single folder is chosen, named from its server settings, and uses the sa
   await expect(page.locator("body")).not.toContainText("hush");
   await checkPage(page);
   await form.getByRole("button", { name: "Import folder" }).click();
-  await expect(page).toHaveURL("/worlds/friday-factory?imported=1");
+  await expect(page).toHaveURL("/worlds/friday-factory");
   await expect(page.locator("dl.facts")).toContainText("2.1.24");
   expect(worldJSON(foreman, "friday-factory")).toMatchObject({ game_version: "2.1.24", space_age: true });
 });
@@ -222,12 +222,12 @@ test("several folders import at once, each reported", { tag: "@looks" }, async (
   await checkPage(page);
   await form.getByRole("button", { name: "Import folder" }).click();
 
-  const done = page.locator(".message--success");
-  await expect(done).toContainText("Done: Imported 2 folders.");
+  await expect(page.locator("#toasts .toast--success")).toContainText("Done: Imported 2 folders.");
+  // The way to each new world stays in the page (DESIGN 6, "Toasts").
+  const done = page.locator("#import-result");
   await expect(done.getByRole("link", { name: "Open sa" })).toHaveAttribute("href", "/worlds/sa");
   await expect(done).toContainText("Downloading the game image for Factorio 2.0.77, 2.1.24.");
   await expect(page.locator(".message--warning:not(#export-warning)")).toContainText("junk: Foreman could not read its save");
-  await expect(page.locator("#import-result")).toBeFocused();
   await checkPage(page);
 
   expect(worldJSON(foreman, "sa")).toMatchObject({ name: "sa", game_version: "2.1.24", space_age: true });
@@ -248,7 +248,7 @@ test("several folders import at once, each reported", { tag: "@looks" }, async (
   await checkPage(page);
   await (await typedVersion(alone)).fill("2.0.72");
   await alone.getByRole("button", { name: "Import folder" }).click();
-  await expect(page).toHaveURL("/worlds/junk?imported=1&unchecked=1");
+  await expect(page).toHaveURL("/worlds/junk");
 
   // A folder whose version is known gets no hint and no focus change.
   await page.goto("/import?folder=sa");
@@ -270,7 +270,7 @@ test("the ways in are named by their titles, there is no tab row, and a folder l
   await expect(page.getByRole("navigation", { name: "Worlds pages" })).toHaveCount(0);
   const ways = page.getByRole("group", { name: "How to import" });
   await expect(ways.getByRole("radio")).toHaveCount(3);
-  await expect(ways.getByRole("radio", { name: "Upload a save", exact: true })).toHaveAccessibleDescription("Make a new world from one save file. Its mods are not added.");
+  await expect(ways.getByRole("radio", { name: "Upload a save", exact: true })).toHaveAccessibleDescription("Make a new world from one save file. If the save uses mods, the next page offers to download them from the mod portal, as a save holds only their names.");
   const folder = ways.getByRole("radio", { name: "Import a folder", exact: true });
   await expect(folder).toBeVisible();
   await expect(folder).toHaveAccessibleDescription(/import/);
@@ -295,7 +295,7 @@ test("folders already imported are listed apart", async ({ page, foreman }) => {
   await form.getByLabel(/done: /).check();
   await form.getByLabel("World name").fill("First");
   await form.getByRole("button", { name: "Import folder" }).click();
-  await expect(page).toHaveURL("/worlds/first?imported=1");
+  await expect(page).toHaveURL("/worlds/first");
 
   await page.goto("/import");
   await expect(form.getByText("Already imported.")).toBeVisible();
@@ -374,11 +374,13 @@ test("imports a world by uploading a save, and suggests its name", { tag: "@look
   await expect(form.getByLabel("World name")).toHaveValue("my save");
   await expect(page.locator("#announcer")).toHaveText("World name suggested: my save.");
   await form.getByLabel("World name").fill("Uploaded");
+  // An empty zip is no save Foreman can read, so both are chosen (SPEC 5.5).
   await (await typedVersion(form)).fill("1.1.110");
+  await form.getByLabel("Turn Space Age off").check();
   await form.getByRole("button", { name: "Upload and import" }).click();
-  await expect(page).toHaveURL("/worlds/uploaded?imported=1&unchecked=1");
+  await expect(page).toHaveURL("/worlds/uploaded");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Uploaded Active");
-  await expect(page.locator(".message--success")).toHaveText("Done: Imported Uploaded.");
+  await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Imported Uploaded.");
   expect(readdirSync(join(foreman.dataDir, "worlds", "uploaded", "saves"))).toEqual(["my save.zip"]);
 
   // A file that is not a zip is refused and no world is made.
@@ -390,6 +392,80 @@ test("imports a world by uploading a save, and suggests its name", { tag: "@look
   await expect(page.locator("#error-summary")).toContainText("This file is not a zip file.");
   await checkPage(page);
   expect(readdirSync(join(foreman.dataDir, "worlds"))).toEqual(["uploaded"]);
+});
+
+// SPEC 5.5: the upload form cannot see the save before it is sent, so the
+// version and Space Age default to the save's own, read on upload. A choice
+// that converts the save is kept and warned of on the new world's page; a
+// save that cannot be read asks for both and a second upload.
+test("an upload is as the save was made unless chosen otherwise", { tag: "@looks" }, async ({ page, foreman }) => {
+  await createAdmin(page);
+  await page.goto("/import");
+  const form = page.locator("form", { has: page.getByRole("heading", { name: "Upload a save" }) });
+  await expect(form.locator("#upload-version-select option").first()).toHaveText("As the save was made (read on upload)");
+  const spaceAge = form.getByRole("group", { name: "Space Age" });
+  await expect(spaceAge.getByRole("radio", { name: "As the save was made" })).toBeChecked();
+  await expect(spaceAge.getByRole("radio", { name: "Turn Space Age on" })).toHaveAccessibleDescription(/converted to it when the world first starts/);
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await checkPage(page);
+  }
+
+  await form.getByLabel("Save file").setInputFiles(join(fixtures, "2.1.24-no-space-age.zip"));
+  await form.getByLabel("World name").fill("Plain");
+  await form.getByRole("button", { name: "Upload and import" }).click();
+  await expect(page).toHaveURL("/worlds/plain");
+  expect(worldJSON(foreman, "plain")).toMatchObject({ game_version: "2.1.24", space_age: false });
+
+  await page.goto("/import");
+  await form.getByLabel("Save file").setInputFiles(join(fixtures, "2.1.24-space-age.zip"));
+  await form.getByLabel("World name").fill("Space");
+  await form.getByRole("button", { name: "Upload and import" }).click();
+  await expect(page).toHaveURL("/worlds/space");
+  expect(worldJSON(foreman, "space")).toMatchObject({ game_version: "2.1.24", space_age: true });
+
+  await page.goto("/import");
+  await form.getByLabel("Save file").setInputFiles(join(fixtures, "2.1.24-no-space-age.zip"));
+  await form.getByLabel("World name").fill("Converted");
+  await form.getByLabel("Turn Space Age on").check();
+  await form.getByRole("button", { name: "Upload and import" }).click();
+  await expect(page).toHaveURL("/worlds/converted");
+  await expect(page.locator("#import-space-age-warning")).toHaveText(
+    "Warning: The save was made without Space Age. Factorio converts it to Space Age when it first starts, and that cannot be undone.");
+  expect(worldJSON(foreman, "converted")).toMatchObject({ space_age: true });
+  await checkPage(page);
+
+  await page.goto("/import");
+  await form.getByLabel("Save file").setInputFiles({ name: "empty.zip", mimeType: "application/zip", buffer: emptyZip });
+  await form.getByLabel("World name").fill("Unread");
+  await form.getByRole("button", { name: "Upload and import" }).click();
+  await expect(page.locator("#error-summary")).toContainText("could not read the game version or Space Age from this save");
+  await expect(form.getByLabel("Save file")).toHaveAttribute("aria-invalid", "true");
+  await checkPage(page);
+  expect(existsSync(join(foreman.dataDir, "worlds", "unread"))).toBe(false);
+});
+
+// SPEC 5.5, 9.8: a save holds only the names of its mods, so uploading one
+// that used mods lands on the plan that matches them, with the import's Done
+// toast; one click there installs them. Nothing downloads before that click.
+test.describe("uploading a modded save", () => {
+  test.use({ fakePortalOn: true, portalAccountOn: true });
+
+  test("lands on the match of its mods", async ({ page, foreman }) => {
+    await createAdmin(page);
+    await page.goto("/import");
+    const form = page.locator("form", { has: page.getByRole("heading", { name: "Upload a save" }) });
+    await form.getByLabel("Save file").setInputFiles(join(fixtures, "2.1.24-space-age-testmod.zip"));
+    await form.getByLabel("World name").fill("Modded");
+    await form.getByRole("button", { name: "Upload and import" }).click();
+    await expect(page).toHaveURL("/worlds/modded/mods/plan?kind=sync");
+    await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Imported Modded.");
+    await expect(page.getByRole("heading", { level: 1, name: /^Match the mods of Modded to the save/ })).toBeVisible();
+    await expect(page.locator("#mod-plan")).toContainText("foreman-test");
+    const modsDir = join(foreman.dataDir, "worlds", "modded", "mods");
+    expect(existsSync(modsDir) ? readdirSync(modsDir).filter((n) => n.endsWith(".zip")) : []).toEqual([]);
+    await checkPage(page);
+  });
 });
 
 // SPEC 10.7: with no version list, a typed version still imports.
@@ -406,7 +482,7 @@ test("accepts a typed game version while Docker Hub is unreachable", async ({ pa
   await (await typedVersion(form)).fill("2.0.78");
   await checkPage(page);
   await form.getByRole("button", { name: "Import folder" }).click();
-  await expect(page).toHaveURL("/worlds/typed?imported=1&unchecked=1");
+  await expect(page).toHaveURL("/worlds/typed");
   await expect(page.locator("dl.facts")).toContainText("2.0.78");
   expect(worldJSON(foreman, "typed").game_version).toBe("2.0.78");
 });

@@ -16,7 +16,7 @@
   "general.snapshots.heading": "Snapshots",
   "general.snapshots.hint": "Ein niedrigerer Wert löscht jetzt nichts. Jede Welt verwirft ihre überzähligen automatischen Snapshots beim nächsten automatischen Snapshot.",
   "general.snapshots.label": "Automatische Snapshots pro Welt behalten",
-  "general.snapshots.text": "Foreman behält die neuesten automatischen Snapshots jeder Welt. Manuelle Snapshots und der Snapshot vor dem Löschen einer Welt werden nie entfernt.",
+  "general.snapshots.text": "Foreman behält die neuesten automatischen Snapshots jeder Welt. Manuelle Snapshots werden nie entfernt. Der Snapshot vor dem Löschen einer Welt wird 30 Tage nach dem Löschen entfernt.",
   "general.source": "Hier festgelegt. Keine Umgebungsvariable legt dies fest.",
   "general.stop.heading": "Server stoppen",
   "general.stop.hint": "0 bedeutet keine Warnung.",

@@ -61,5 +61,4 @@ test("checkboxes and radios are tick-sized on every page that has one", { tag: "
   // The sub-page shows its own section only (DESIGN 8.10): the three pause checkboxes.
   await expectSmallControls(page, "/worlds/base/settings?section=gameplay", 3);
   await expectSmallControls(page, "/worlds/base/settings?section=saving", 1);
-  await expectSmallControls(page, "/worlds/second/delete", 1);
 });

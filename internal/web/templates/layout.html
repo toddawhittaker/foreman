@@ -17,6 +17,7 @@
 <script src="{{static "time.js"}}" defer></script>
 <script src="{{static "menu.js"}}" defer></script>
 <script src="{{static "subnav.js"}}" defer></script>
+<script src="{{static "toast.js"}}" defer></script>
 {{- if .User}}
 <script src="{{static "about.js"}}" defer></script>
 <script src="{{static "live.js"}}" defer></script>
@@ -108,14 +109,9 @@
 {{- with .StripURL}}
 <div hidden hx-ext="sse" sse-connect="{{.}}" sse-swap="strip" hx-swap="none"></div>
 {{- end}}
-{{- /* A form-only or short-list page sets its width to "measure", so its content keeps a working width on a wide screen while the tab row runs full width. */}}
-<main id="main" tabindex="-1" data-width="{{block "page-width" .}}{{"full"}}{{end}}"{{with .LiveURL}} hx-ext="sse" sse-connect="{{.}}"{{end}}>
-{{- /* API tokens near or past expiry, one line each, with a one-click Renew that comes back here (SPEC 12.10). */}}
-{{- with .Renewed}}
-<div class="message message--success" id="renewed-message" tabindex="-1" autofocus>
-  <p><strong>{{t "common.label.done"}}</strong> {{t "apitokens.done.renewed" "name" .}}</p>
-</div>
-{{- end}}
+{{- /* Every page is one width, its frame lined up with the top bar (DESIGN 6). */}}
+<main id="main" tabindex="-1"{{with .LiveURL}} hx-ext="sse" sse-connect="{{.}}"{{end}}>
+{{- /* API tokens near or past expiry, one line each, with a one-click Renew that comes back here and says so in a toast (SPEC 12.10, DESIGN 6 "Toasts"). */}}
 {{- with .Banner}}
 <section class="message message--warning token-banner" id="token-banner" aria-labelledby="token-banner-heading">
   <h2 id="token-banner-heading" class="visually-hidden">{{t "apitokens.banner.heading"}}</h2>
@@ -135,8 +131,11 @@
 </section>
 {{- end}}
 {{template "content" .}}
+{{- /* Last, so the page's h1 stays first; with script it floats (DESIGN 6, "Toasts"). */}}
+{{template "toasts" .}}
 </main>
 <div id="announcer" class="visually-hidden" aria-live="polite"></div>
+<div id="alerts" class="visually-hidden" role="alert"></div>
 <script type="application/json" id="i18n">{{jsStrings}}</script>
 </body>
 </html>
@@ -201,18 +200,35 @@
 <script src="{{static "nowarning.js"}}" defer></script>
 {{- end}}
 
-{{/* The error summary at the top of a form (DESIGN 7.2). Takes []Problem. */}}
+{{/* The error summary at the top of a form (DESIGN 7.2). Takes []Problem. Its heading is an h2; "summary-h3" is the same summary for a form inside a section that is already an h2. */}}
 {{define "summary" -}}
 {{with .}}
 <div class="message message--error" id="error-summary" tabindex="-1" autofocus>
-  <h2 id="error-summary-heading"><strong>{{t "common.error.label"}}</strong> {{t "common.summary.heading" "count" (len .)}}</h2>
-  <ul>
+  <h2 id="error-summary-heading">{{template "summary-title" .}}</h2>
+  {{template "summary-list" .}}
+</div>
+{{end}}
+{{- end}}
+
+{{define "summary-h3" -}}
+{{with .}}
+<div class="message message--error" id="error-summary" tabindex="-1" autofocus>
+  <h3 id="error-summary-heading">{{template "summary-title" .}}</h3>
+  {{template "summary-list" .}}
+</div>
+{{end}}
+{{- end}}
+
+{{define "summary-title" -}}
+<strong>{{t "common.error.label"}}</strong> {{t "common.summary.heading" "count" (len .)}}
+{{- end}}
+
+{{define "summary-list" -}}
+<ul>
     {{- range .}}
     <li><a href="#{{.FieldID}}">{{msgHTML .Message}}</a></li>
     {{- end}}
   </ul>
-</div>
-{{end}}
 {{- end}}
 
 {{/* The note that explains the asterisk on required fields (DESIGN 7.2). Screen

@@ -27,7 +27,8 @@ type WorldsPage struct {
 	// foot of the list (SPEC 5.9).
 	Archived []world.Summary
 	// Deleted names the world a delete just removed, for the message, and
-	// DeletedKept says whether its snapshots remain under Deleted worlds.
+	// DeletedKept says whether its final snapshot remains under Deleted
+	// worlds.
 	Deleted     string
 	DeletedKept bool
 	// Busy says what runs on a world, by world id, for the worlds a running
@@ -140,7 +141,7 @@ func (s *server) worldRoutes() {
 	s.mux.HandleFunc("POST "+PathWorlds+"/{id}/unarchive", s.requireUser(s.handleUnarchive))
 	s.mux.HandleFunc("GET "+PathWorldDelete, s.requireUser(s.handleDeleteForm))
 	s.mux.HandleFunc("POST "+PathWorldDelete, s.requireUser(s.handleDelete))
-	s.mux.HandleFunc("GET "+PathDeleted, s.requireUser(s.handleDeleted))
+	s.deletedRoutes()
 	s.mux.HandleFunc("GET "+PathImport, s.requireUser(s.handleImportForm))
 	s.handleLong("POST "+PathImportFolder, s.requireUser(s.handleImportFolder))
 	s.handleUpload("POST "+PathImportUpload, s.saveUploadLimit, s.requireUser(s.guardUpload(s.handleImportUpload)))
@@ -175,9 +176,11 @@ type WorldPage struct {
 	// show it (SPEC 7.9); it is zero when nothing does.
 	Busy i18n.Msg
 	// Done is the message after a rename or an import; Warning follows an
-	// import whose version could not be checked.
-	Done    i18n.Msg
-	Warning i18n.Msg
+	// import whose version could not be checked; SpaceAgeWarning follows an
+	// upload whose Space Age choice differs from the save's (SPEC 5.5).
+	Done            i18n.Msg
+	Warning         i18n.Msg
+	SpaceAgeWarning i18n.Msg
 	// ImportSync, after an import, offers to match the mods to the save.
 	ImportSync string
 	// Download is "running" or "failed" while the world's last game image
@@ -639,8 +642,6 @@ func (s *server) changeArchive(w http.ResponseWriter, r *http.Request, u store.U
 // DeletePage confirms deleting a world (SPEC 5.10, DESIGN 7.4).
 type DeletePage struct {
 	World world.Summary
-	// FinalSnapshot is whether the box is ticked; it starts ticked.
-	FinalSnapshot bool
 	// ConfirmName refills the typed name after a mistake.
 	ConfirmName string
 	NameError   i18n.Msg
@@ -650,18 +651,8 @@ type DeletePage struct {
 	Busy i18n.Msg
 }
 
-// DeletedPage lists deleted worlds, each with the snapshots that remain
-// (SPEC 6.6, DESIGN 8.3).
-type DeletedPage struct {
-	Worlds []world.DeletedWorld
-	// More is true when rows past maxListRows are hidden for some world.
-	More bool
-}
-
-func (DeletePage) templateName() string  { return "delete" }
-func (DeletedPage) templateName() string { return "deleted" }
-func (DeletePage) navItem() string       { return PathWorlds }
-func (DeletedPage) navItem() string      { return PathWorlds }
+func (DeletePage) templateName() string { return "delete" }
+func (DeletePage) navItem() string      { return PathWorlds }
 
 func (p DeletePage) hasErrors() bool { return !p.NameError.IsZero() || !p.Error.IsZero() }
 
@@ -686,21 +677,12 @@ func (p DeletePage) Tabs() WorldTabs {
 	return t
 }
 
-// WorldsPath links back to the world list.
-func (DeletedPage) WorldsPath() string { return PathWorlds }
-
-// AllPath shows every snapshot.
-func (DeletedPage) AllPath() string { return PathDeleted + "?all=1" }
-
-// RestorePath is the confirmation page for one snapshot.
-func (DeletedPage) RestorePath(id, snap string) string { return restorePath(id, snap) }
-
 func (s *server) handleDeleteForm(w http.ResponseWriter, r *http.Request, u store.User) {
 	sum, ok := s.findWorld(w, r, u)
 	if !ok {
 		return
 	}
-	s.page(w, r, http.StatusOK, u.Username, DeletePage{World: sum, FinalSnapshot: true, Busy: s.worldBusy(sum.ID)})
+	s.page(w, r, http.StatusOK, u.Username, DeletePage{World: sum, Busy: s.worldBusy(sum.ID)})
 }
 
 // handleDelete deletes a world after its final snapshot (SPEC 5.10). A
@@ -714,12 +696,11 @@ func (s *server) handleDelete(w http.ResponseWriter, r *http.Request, u store.Us
 		return
 	}
 	p := DeletePage{
-		World:         sum,
-		FinalSnapshot: r.PostFormValue("final_snapshot") == "on",
-		ConfirmName:   r.PostFormValue("confirm_name"),
-		Busy:          s.worldBusy(sum.ID),
+		World:       sum,
+		ConfirmName: r.PostFormValue("confirm_name"),
+		Busy:        s.worldBusy(sum.ID),
 	}
-	err := s.deleteWorld(r.Context(), actor(u), sum, p.ConfirmName, p.FinalSnapshot)
+	err := s.deleteWorld(r.Context(), actor(u), sum, p.ConfirmName)
 	if err == nil {
 		http.Redirect(w, r, PathWorlds+"?deleted="+sum.ID, http.StatusSeeOther)
 		return
@@ -738,13 +719,10 @@ func (s *server) handleDelete(w http.ResponseWriter, r *http.Request, u store.Us
 }
 
 // deleteDetail is world-delete's detail. The record is written before the
-// delete, which can still fail, so it says the delete was requested.
-func deleteDetail(name string, final bool) string {
-	snap := "no"
-	if final {
-		snap = "yes"
-	}
-	return fmt.Sprintf("%s: requested; final snapshot: %s", name, snap)
+// delete, which can still fail, so it says the delete was requested. Every
+// delete takes a final snapshot (SPEC 5.10).
+func deleteDetail(name string) string {
+	return fmt.Sprintf("%s: requested; final snapshot: yes", name)
 }
 
 // AuditWorldDelete is the audit action of a world's delete (SPEC 12.9).
@@ -754,7 +732,7 @@ const AuditWorldDelete = "world-delete"
 // refusals come first, so a refused delete leaves no record; then world-delete is recorded,
 // and the delete is refused when the record cannot be written (SPEC 12.9).
 // typedName is the name typed to confirm; MCP passes the world's own.
-func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summary, typedName string, final bool) error {
+func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summary, typedName string) error {
 	switch {
 	case sum.Newer:
 		return world.ErrNewerFormat
@@ -775,10 +753,10 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 		return err
 	}
 	unlock()
-	if err := s.addAudit(ctx, by, AuditWorldDelete, sum.ID, deleteDetail(sum.Name, final)); err != nil {
+	if err := s.addAudit(ctx, by, AuditWorldDelete, sum.ID, deleteDetail(sum.Name)); err != nil {
 		return fmt.Errorf("record the delete in the audit log: %w", err)
 	}
-	if err := s.worlds.Delete(ctx, sum.ID, typedName, final, by.Username); err != nil {
+	if err := s.worlds.Delete(ctx, sum.ID, typedName, by.Username); err != nil {
 		return err
 	}
 	// No factory map outlives its world (SPEC 5.16).
@@ -792,23 +770,6 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 		s.log.Warn("clear the mod plan of a deleted world", "world", sum.ID, "error", err)
 	}
 	return nil
-}
-
-func (s *server) handleDeleted(w http.ResponseWriter, r *http.Request, u store.User) {
-	list, err := s.worlds.Deleted()
-	if err != nil {
-		s.fail(w, r, "list deleted worlds", err)
-		return
-	}
-	p := DeletedPage{Worlds: list}
-	if r.URL.Query().Get("all") == "" {
-		for i := range p.Worlds {
-			if len(p.Worlds[i].Snapshots) > maxListRows {
-				p.Worlds[i].Snapshots, p.More = p.Worlds[i].Snapshots[:maxListRows], true
-			}
-		}
-	}
-	s.page(w, r, http.StatusOK, u.Username, p)
 }
 
 // rollbackOffer returns the rollback the world page offers, or nil when

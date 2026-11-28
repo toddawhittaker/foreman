@@ -110,14 +110,16 @@ startPreviewWithForm(() => {
     owed = "";
   }
 
+  // A working bar's spot under its box or on its held line: idle, it keeps its room unseen (DESIGN 8.8).
+  function working(id, on) {
+    const spot = document.getElementById(id);
+    if (spot) spot.toggleAttribute("data-idle", !on);
+  }
+
   function setStatus(on) {
-    const words = document.getElementById("preview-status-text");
-    if (status && words) words.textContent = on ? status.dataset.text : "";
-    // The counting's moving bar shows while any redraw runs, on the page and in the large view.
-    for (const id of ["preview-status-wait", "large-drawing-wait"]) {
-      const wait = document.getElementById(id);
-      if (wait) wait.classList.toggle("htmx-request", on);
-    }
+    // The working bar shows while any redraw runs, on the page and in the large view.
+    working("preview-status", on);
+    working("large-drawing-wait", on);
     // A redraw makes "Map preview ready." stale, so the large view's status line drops it, said or waiting.
     const ready = strings["js.generate.preview_ready"];
     const said = document.getElementById("large-status");
@@ -131,8 +133,6 @@ startPreviewWithForm(() => {
     // The large view fades its picture the same way while the next one is drawn.
     const big = document.getElementById("large-frame");
     if (big) big.setAttribute("aria-busy", on && dialog && dialog.open ? "true" : "false");
-    const note = document.getElementById("large-drawing");
-    if (note && !on) note.textContent = "";
   }
 
   function drop() {
@@ -182,6 +182,13 @@ startPreviewWithForm(() => {
     terrSent++;
     if (terrPending) terrPending.abort();
     terrPending = null;
+    terrWorking(false);
+  }
+
+  // The territories' working bar, under the box on the page and in the large view.
+  function terrWorking(on) {
+    working("preview-territories-work", on);
+    working("large-territories-work", on);
   }
 
   // While the box is ticked the downloads ask for the territories, held yet
@@ -208,7 +215,8 @@ startPreviewWithForm(() => {
     const terr = q.has("territories");
     const amt = q.has("amounts");
     const text = terr && amt ? a.dataset.both : terr ? a.dataset.territories : amt ? a.dataset.amounts : a.dataset.plain;
-    if (text) a.textContent = text;
+    // A link that holds its box for its longest words keeps them in their own span.
+    if (text) (a.querySelector("[data-label]") || a).textContent = text;
   }
   function askFor(href, name, on) {
     const url = new URL(href, location.href);
@@ -229,7 +237,7 @@ startPreviewWithForm(() => {
     });
     if (!zip) return;
     zip.setAttribute("href", askFor(zip.href, "amounts", on));
-    zip.textContent = on ? zip.dataset.amounts : zip.dataset.plain;
+    (zip.querySelector("[data-label]") || zip).textContent = on ? zip.dataset.amounts : zip.dataset.plain;
   }
 
   // What the server holds, as it marked it on the section and as counts made since add to it.
@@ -284,11 +292,12 @@ startPreviewWithForm(() => {
     const n = terrSent;
     const ctrl = new AbortController();
     terrPending = ctrl;
-    const note = document.createElement("p");
-    note.className = "hint";
-    note.textContent = slot.dataset.finding;
-    slot.replaceChildren(note);
+    // The working bar under the box says it is finding them; the slot under the picture waits empty.
+    slot.replaceChildren();
+    terrWorking(true);
     largeRetry();
+    // The bar is hidden from screen readers, so the start is said.
+    if (say) announce(slot.dataset.finding);
     const body = new URLSearchParams(new FormData(formEl()));
     let html;
     try {
@@ -296,6 +305,7 @@ startPreviewWithForm(() => {
     } catch {
       if (n !== terrSent || ctrl.signal.aborted) return;
       terrPending = null;
+      terrWorking(false);
       const failed = document.getElementById("territory-failed");
       if (failed) showTerritoryResult(slot, failed.content);
       largeRetry();
@@ -306,6 +316,7 @@ startPreviewWithForm(() => {
     }
     if (n !== terrSent) return;
     terrPending = null;
+    terrWorking(false);
     const reply = new DOMParser().parseFromString(html, "text/html").getElementById("territory-reply");
     const result = reply && reply.querySelector(".territory-result");
     if (!result) return;
@@ -416,8 +427,6 @@ startPreviewWithForm(() => {
     pendingInView = Boolean(dialog && dialog.open);
     drawing = showAll ? "*" : viewing || firstPlanet();
     setStatus(true);
-    const note = el("large-drawing");
-    if (change && pendingInView && status && note) note.textContent = status.dataset.text;
     let html;
     try {
       const res = await fetch(path, { method: "POST", body, signal: ctrl.signal, headers: { "HX-Request": "true" }, credentials: "same-origin" });
@@ -488,11 +497,7 @@ startPreviewWithForm(() => {
   let chartCtrl = null;
   function chartBusy(on) {
     const wait = el("preview-chart-wait");
-    if (wait) {
-      wait.hidden = !on;
-      // The wait line shows as htmx shows Preview map's own.
-      wait.classList.toggle("htmx-request", on);
-    }
+    if (wait) wait.hidden = !on;
     const slot = el("preview");
     if (slot) slot.setAttribute("aria-busy", on ? "true" : "false");
     document.querySelectorAll(chartActions).forEach((b) => {
@@ -627,54 +632,38 @@ startPreviewWithForm(() => {
     return node.matches("a.picture") ? "#preview " + planet : `#preview li:has(${planet}) a.download`;
   }
 
-  // Preview size sits above the picture when one is drawn, in the section's slot, and
-  // otherwise after the section, where the page puts it (DESIGN 8.6). It is one field
-  // moved, never redrawn, so a drag and its value survive each reply.
+  // Preview size and the redraw's line sit above the boxes and the picture when one is
+  // drawn, each in its slot in the section, and otherwise after the section, where the page
+  // puts them (DESIGN 8.6, 8.8). Each is one node moved, never redrawn, so a drag and its
+  // value survive each reply, and a redraw's line is where it was when the reply lands.
+  const inSlots = [["preview-size-field", "preview-size-slot"], ["preview-status", "preview-status-slot"]];
+  // Each goes in right after the section, so the last one placed comes first: the page's order, the line then the field.
   function placeSize(section) {
-    const field = document.getElementById("preview-size-field");
-    if (!field || !section) return;
-    const slot = section.querySelector("#preview-size-slot");
-    const parent = slot || section.parentNode;
-    const before = slot ? null : section.nextSibling;
-    if (field.parentNode === parent && (slot || field.previousSibling === section)) return;
-    const had = field.contains(document.activeElement) ? document.activeElement : null;
-    if (parent.moveBefore) parent.moveBefore(field, before);
-    else parent.insertBefore(field, before);
-    if (had && document.activeElement !== had) had.focus({ preventScroll: true });
-  }
-  placeSize(document.getElementById("preview"));
-  // Preview map's own htmx swap replaces the section whole, so the field steps out first and back after.
-  document.addEventListener("htmx:beforeSwap", (e) => {
-    const field = document.getElementById("preview-size-field");
-    const section = document.getElementById("preview");
-    if (field && section && e.detail.target === section && section.contains(field)) section.after(field);
-  });
-  document.addEventListener("htmx:afterSettle", () => placeSize(document.getElementById("preview")));
-
-  // The Download line grows past its link's row when it wraps, when the
-  // button's text wraps, and when a stopped download's message opens in it;
-  // CSS cannot measure that, so the picture is told how much more room the
-  // line takes (DESIGN 8.8). The line's content follows the pane's width and
-  // the script's own changes, so both are watched.
-  function reserveLine() {
-    for (const row of document.querySelectorAll(".gen-preview .picture-actions")) {
-      const boxes = [...row.children].map((c) => c.getBoundingClientRect()).filter((b) => b.width && b.height);
-      const list = row.closest(".pictures");
-      if (!boxes.length || !list) continue;
-      const extra = Math.max(...boxes.map((b) => b.bottom)) - boxes[0].bottom;
-      list.style.setProperty("--chart-row", `${Math.max(0, Math.ceil(extra))}px`);
+    if (!section) return;
+    for (const [id, slotId] of inSlots) {
+      const field = document.getElementById(id);
+      if (!field) continue;
+      const slot = section.querySelector("#" + slotId);
+      const parent = slot || section.parentNode;
+      const before = slot ? null : section.nextSibling;
+      if (field.parentNode === parent && (slot || field.previousSibling === section)) continue;
+      const had = field.contains(document.activeElement) ? document.activeElement : null;
+      if (parent.moveBefore) parent.moveBefore(field, before);
+      else parent.insertBefore(field, before);
+      if (had && document.activeElement !== had) had.focus({ preventScroll: true });
     }
   }
-  const pane = document.querySelector(".gen-preview");
-  if (pane) {
-    let marking = 0;
-    const mark = () => {
-      if (!marking) marking = requestAnimationFrame(() => { marking = 0; reserveLine(); });
-    };
-    new ResizeObserver(mark).observe(pane);
-    new MutationObserver(mark).observe(pane, { childList: true, characterData: true, subtree: true, attributeFilter: ["hidden", "class"] });
-    reserveLine();
-  }
+  placeSize(document.getElementById("preview"));
+  // Preview map's own htmx swap replaces the section whole, so they step out first and back after.
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    const section = document.getElementById("preview");
+    if (!section || e.detail.target !== section) return;
+    for (const [id] of inSlots) {
+      const field = document.getElementById(id);
+      if (field && section.contains(field)) section.after(field);
+    }
+  });
+  document.addEventListener("htmx:afterSettle", () => placeSize(document.getElementById("preview")));
 
   // Puts the new section in place; a control that had focus there keeps it.
   function swap(fresh) {
@@ -843,7 +832,7 @@ startPreviewWithForm(() => {
   const newCount = () => ({ sent: 0, pending: null, asked: "", labelled: null, sizes: new Map(), saying: 0, unsaid: false });
   const places = {
     large: {
-      box: "large-amounts", bar: "large-amounts-bar", counting: "large-counting", text: "large-counting-text",
+      box: "large-amounts", bar: "large-amounts-bar", counting: "large-amounts-work", text: "large-counting-text",
       slot: "large-amounts-result", news: "large-amounts-news", status: "large-status", overlays: "#large-view .resources",
       shown: viewOpen,
       // The star map has no planet to count.
@@ -852,7 +841,7 @@ startPreviewWithForm(() => {
       ...newCount(),
     },
     page: {
-      box: "preview-amounts", bar: "preview-amounts-bar", counting: "preview-counting", text: "preview-counting-text",
+      box: "preview-amounts", bar: "preview-amounts-bar", counting: "preview-amounts-work", text: "preview-counting-text",
       slot: "preview-amounts-result", news: "preview-amounts-news", status: "announcer", overlays: "#preview .resources",
       shown: () => !viewOpen(),
       // The box is there only while one planet is shown.
@@ -865,8 +854,7 @@ startPreviewWithForm(() => {
   const ticked = (at) => { const box = el(at.box); return Boolean(box && box.checked); };
 
   function counting(at, on) {
-    const line = el(at.counting);
-    if (line) line.hidden = !on;
+    working(at.counting, on);
   }
 
   // In the large view a count's note or error lies over the picture's top with a close button,
@@ -1029,7 +1017,7 @@ startPreviewWithForm(() => {
       e.preventDefault();
       // One download is prepared at a time; another link says so.
       // The same link says where its preparation is; another says one is on its way.
-      const news = a === prep.a ? words(prep.block.querySelector("[data-prep-failed]").hidden ? prep.block.querySelector("[data-prep-text]") : prep.block.querySelector("[data-prep-failed]")) : strings["js.preview.prepare_busy"];
+      const news = a === prep.a ? words(prep.block.querySelector("[data-prep-failed]").hidden ? prep.block.querySelector("[data-prep-wait] .working__text") : prep.block.querySelector("[data-prep-failed]")) : strings["js.preview.prepare_busy"];
       // Another link is offered the Cancel of the one on its way.
       if (a !== prep.a) prep.block.querySelector("[data-prep-cancel]").focus();
       owed = news;
@@ -1085,8 +1073,7 @@ startPreviewWithForm(() => {
   async function runPrep(p) {
     const block = p.block;
     const wait = block.querySelector("[data-prep-wait]");
-    const bar = block.querySelector("progress");
-    const text = block.querySelector("[data-prep-text]");
+    const text = block.querySelector("[data-prep-wait] .working__text");
     const failure = block.querySelector("[data-prep-failed]");
     const retry = block.querySelector("[data-prep-retry]");
     const without = block.querySelector("[data-prep-without]");
@@ -1100,11 +1087,7 @@ startPreviewWithForm(() => {
     while (p.at < p.steps.length) {
       const step = p.steps[p.at];
       const vars = { planet: nameOf(step.planet), n: (p.at + 1).toLocaleString(lang), total: p.steps.length.toLocaleString(lang) };
-      // The planet counted now is half done, so the bar never sits empty; one planet only shows it works.
-      if (p.steps.length > 1) {
-        bar.max = p.steps.length;
-        bar.value = p.at + 0.5;
-      } else bar.removeAttribute("value");
+      // The words say which planet of how many; the working bar beside them only shows it works.
       // Said once as each run starts; the bar is only seen.
       const tell = (key) => {
         text.textContent = say(key, vars);

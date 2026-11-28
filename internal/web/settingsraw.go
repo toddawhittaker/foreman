@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -35,7 +36,18 @@ type SettingsRawPage struct {
 }
 
 func (SettingsRawPage) templateName() string { return "settingsraw" }
-func (SettingsRawPage) navItem() string      { return PathWorlds }
+
+// toasts: a save the world no longer takes is summed up over the editor,
+// which keeps its text (DESIGN 6, "Toasts"); the errors in the text stay at
+// the field. A read-only refusal is already told by the page's read-only
+// note, so it makes no toast.
+func (p SettingsRawPage) toasts() []Toast {
+	if reflect.DeepEqual(p.Error, p.ReadOnly) {
+		return nil
+	}
+	return errorToast(p.Error)
+}
+func (SettingsRawPage) navItem() string { return PathWorlds }
 
 // Tabs are the world's pages, with Settings current (DESIGN 6).
 func (p SettingsRawPage) Tabs() WorldTabs {

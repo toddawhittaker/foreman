@@ -240,7 +240,8 @@ test.describe("plural forms", () => {
       };
       for (let i = 0; i < 5; i++) await attempt(`wrong password ${i}`);
       await attempt(adminPassword);
-      const shown = await page.locator("#error-summary").innerText();
+      // The refusal is summed up in a toast over the form (DESIGN 6, "Toasts").
+      const shown = (await page.locator("#toasts .toast__text").innerText()).replace(/\s+/g, " ").trim();
       const count = Number(/\d+/.exec(shown)?.[0]);
       expect(count).toBeGreaterThan(0);
       expect(count).toBeLessThanOrEqual(15);
@@ -439,7 +440,7 @@ async function setUpMatrix(page: Page, foreman: Foreman, fakeGame: FakeGame): Pr
   await page.goto("/worlds/third/delete");
   await page.getByLabel("Type the world's name to confirm").fill("Third world with a rather long name for a table caption");
   await page.getByRole("button", { name: "Delete world" }).click();
-  await expect(page).toHaveURL("/worlds?deleted=third");
+  await expect(page).toHaveURL(/\/worlds(\?deleted=third)?$/);
 
   await page.goto("/");
   await page.getByRole("button", { name: "Start server" }).click();
@@ -449,7 +450,7 @@ async function setUpMatrix(page: Page, foreman: Foreman, fakeGame: FakeGame): Pr
   await page.goto("/worlds/base/snapshots");
   await page.getByLabel("Label (optional)").fill("Before the big rocket launch rebuild");
   await page.getByRole("button", { name: "Take snapshot" }).click();
-  await expect(page.getByText(/^Done: Foreman took the snapshot/)).toBeVisible();
+  await expect(page.locator("#toasts").getByText(/^Done: Foreman took the snapshot/)).toBeVisible();
 
   // The confirmation pages for one snapshot, and for ticking several, by their
   // links, read here in English while the controls have English names.
@@ -684,7 +685,7 @@ const matrixParts: MatrixPart[] = [
         await page.locator("#password").fill(i < 5 ? `wrong password ${i}` : adminPassword);
         await page.locator("form.panel button[type=submit]").click();
       }
-      await expect(page.locator("#error-summary")).toContainText(t("common.error.label", {}, lang));
+      await expect(page.locator("#toasts .toast")).toContainText(t("common.error.label", {}, lang));
       for (const size of textSizes) {
         await setTextSize(page, size);
         await checkCase(page, `${lang} /signin rate-limited at ${size}%`, failures);
@@ -724,7 +725,7 @@ test.describe("a wide time zone at 320 px and 200% text", () => {
       seedWorld(foreman);
       await page.goto("/worlds/base/snapshots");
       await page.getByRole("button", { name: "Take snapshot" }).click();
-      await expect(page.getByText(/^Done: Foreman took the snapshot/)).toBeVisible();
+      await expect(page.locator("#toasts").getByText(/^Done: Foreman took the snapshot/)).toBeVisible();
       await chooseLanguage(page.context(), lang, foreman.url);
       await sweep(page, lang, ["/worlds/base/saves", "/worlds/base/snapshots", "/snapshots"], failures);
       await page.goto("/worlds/base/saves");

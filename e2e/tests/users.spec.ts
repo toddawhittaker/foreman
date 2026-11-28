@@ -61,8 +61,10 @@ test("the tab lists users and deletes another one, signing them out", { tag: "@l
   await expect(page.locator("#user-delete-returns")).toHaveCount(0);
   await checkPage(page);
   await page.getByRole("button", { name: "Delete user" }).click();
-  await expect(page).toHaveURL(/\/settings\/users\?done=deleted/);
-  await expect(page.locator("#done-message")).toHaveText("Done: The user was deleted.");
+  // The toast came from the address, which drops its parameter (SPEC 17.21).
+  await expect(page.locator("#toasts .toast--success")).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/users$/);
+  await expect(page.locator("#toasts .toast--success")).toHaveText("Done: The user was deleted.");
   await expect(page.locator("#user-list")).not.toContainText("bob");
   expect(sql(foreman, "SELECT count(*) AS n FROM api_tokens")[0].n).toBe(0);
   expect(sql(foreman, "SELECT username, detail FROM audit_log WHERE action = 'user-delete'")).toEqual([{ username: "admin", detail: "bob: requested; API tokens: 1" }]);
@@ -108,7 +110,7 @@ test("change your own password: refusals, then success signs out other browsers"
   await page.getByLabel("New password", { exact: true }).fill(fresh);
   await page.getByLabel("New password again").fill(fresh);
   await page.getByRole("button", { name: "Change password" }).click();
-  await expect(page.locator("#done-message")).toContainText("Your password is changed.");
+  await expect(page.locator("#toasts .toast--success")).toContainText("Your password is changed.");
   await checkPage(page);
   expect(sql(foreman, "SELECT username, detail FROM audit_log WHERE action = 'password-change'")).toEqual([{ username: "admin", detail: "" }]);
 

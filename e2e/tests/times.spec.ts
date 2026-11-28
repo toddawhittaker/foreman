@@ -8,7 +8,7 @@ async function takeSnapshot(page: import("@playwright/test").Page, foreman: impo
   seedWorld(foreman);
   await page.goto("/worlds/base/snapshots");
   await page.getByRole("button", { name: "Take snapshot" }).click();
-  await expect(page.getByText(/Done: Foreman took the snapshot/)).toBeVisible();
+  await expect(page.locator("#toasts").getByText(/Done: Foreman took the snapshot/)).toBeVisible();
 }
 
 // DESIGN 9: times show in the browser's zone, with how long ago they were.
@@ -131,25 +131,12 @@ test("the crash-loop Restore offer names the local time", { tag: "@looks" }, asy
   await checkPage(page);
 });
 
-// SPEC 17.11: when a finished operation's Done box takes focus, its time is
-// already in the browser's zone; a screen reader reads the box once, on focus.
-test("the Done box shows local time at the moment it takes focus", { tag: "@looks" }, async ({ page, foreman }) => {
+// SPEC 17.11: the time in a deleted-snapshot toast shows in the browser's zone.
+test("a deleted snapshot's toast shows its time in the browser's zone", async ({ page }) => {
   await createAdmin(page);
-  seedWorld(foreman);
-  await page.goto("/?result=1");
-  await expect(stateBadge(page)).toHaveText("Stopped", live);
-  await expect(doneBox(page)).toHaveCount(0);
-  await page.evaluate(() => {
-    const w = window as unknown as { textAtFocus?: string };
-    document.addEventListener("focusin", (e) => {
-      const el = e.target as HTMLElement;
-      if (el.id === "done-message" && w.textAtFocus === undefined) w.textAtFocus = el.textContent ?? "";
-    });
-  });
-  await page.evaluate(() => fetch("/worlds/base/take-snapshot", { method: "POST", body: new URLSearchParams() }));
-  await expect(doneBox(page)).toContainText("Foreman took the snapshot", live);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { textAtFocus?: string }).textAtFocus)).toBeDefined();
-  const text = await page.evaluate(() => (window as unknown as { textAtFocus?: string }).textAtFocus!);
-  expect(text).toMatch(/\b(EST|EDT)\b/);
-  expect(text).not.toContain("UTC");
+  await page.goto("/snapshots?deleted=20261102T120000Z");
+  const time = page.locator("#toasts time");
+  await expect(time).toHaveAttribute("datetime", "2026-11-02T12:00:00Z");
+  await expect(time).toContainText(/\b(EST|EDT)\b/);
+  await expect(time).not.toContainText("UTC");
 });

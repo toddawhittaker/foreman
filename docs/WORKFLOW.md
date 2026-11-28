@@ -115,10 +115,13 @@ The targets (STACK.md, section 13):
 - `make test`: the unit tests and the coverage floor alone. Locally it
   runs the web, game and world packages' tests as small batches on
   `TEST_SHARDS` worker processes (default: one per CPU, limited by available
-  memory at 1.5 GiB each; `TEST_SHARDS=1` runs one process). `make
+  memory at 3 GiB each; `TEST_SHARDS=1` runs one process). `make
   test-shards` shows the count without testing.
   Under `CI` the default is one process, but the CI workflow passes
   `TEST_SHARDS=auto`, so CI uses the same pool.
+- `make test-pkgs PKGS="./internal/mods ./internal/web"`: the race-enabled
+  tests of the named packages only, without coverage or the floor. The
+  web, game and world packages among them use the same queue as `make test`.
 - `make lint` and `make fmt`: check or rewrite formatting, and lint.
 - `make build`: the static binary at `bin/foreman`.
 - `make run`: serve locally on port 8080, with data in `.dev-data/`. It
@@ -362,6 +365,28 @@ merges: the agent may be needed again for a CI fix.
   two places need the same code, move it into a shared module.
 - A value that must match in two files or processes is one exported
   constant, not two values and a comment.
+
+## Where CSS goes
+
+The stylesheet's parts sit under `internal/web/static/css/` (DESIGN 11).
+Tokens, base, buttons, tables, plates, forms, messages, controls and shell
+are shared parts: they say how a component looks everywhere. The files
+under `pages/` are page parts.
+
+- To change how a shared component looks, I edit its shared part. I don't
+  add a page rule that overrides it, even when only one page shows the
+  problem today.
+- A page rule is only for something only that page has. It carries a
+  one-line comment saying why the page needs it.
+- No page rule restyles a shared component: a rule in a page part whose
+  selector ends on a shared class and sets a property is a restyle.
+- This holds in a UI hill climb too. The climb may change what the spec
+  asks for, but not this structure, and its brief cites this section.
+
+`TestPagePartsDoNotRestyleSharedComponents` in
+`internal/web/stylesheet_test.go` enforces it. The restyles that predate the
+rule are listed there in `pageRestylesToFix`, owned by issue #1017; that
+list only shrinks.
 
 ## Pull requests
 

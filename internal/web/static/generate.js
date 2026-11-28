@@ -30,9 +30,12 @@ function startGenerateWithForm(start) {
       if (document.getElementById("newmap-load") || !document.getElementById("generate-form")) return;
       document.body.removeEventListener("htmx:afterSettle", loaded);
       start();
-      // Focus left inside the replaced box goes to the page's heading.
-      const heading = document.getElementById("newmap-heading");
-      if (focusWasIn && heading) heading.focus();
+      // Focus left inside the replaced box goes to the page's heading, which the header partial draws.
+      const heading = document.querySelector("main .pagehead > h1");
+      if (focusWasIn && heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
       const body = document.getElementById("newmap-body");
       const announcer = document.getElementById("announcer");
       if (body && announcer) announcer.textContent = body.dataset.ready;
@@ -716,12 +719,12 @@ startGenerateWithForm(() => {
     e.preventDefault();
   });
 
-  // The wait box appearing is not read out, so the start is said too.
+  // The working bar appearing is not read out, so the start is said too.
   document.body.addEventListener("htmx:beforeRequest", (e) => {
     if (!isPreview(e)) return;
     setBusy(true);
-    const wait = document.querySelector("#preview-wait p");
-    if (wait) announce(wait.textContent.trim());
+    const status = document.getElementById("preview-status");
+    if (status && status.dataset.wait) announce(status.dataset.wait);
   });
   document.body.addEventListener("htmx:afterRequest", (e) => { if (isPreview(e)) setBusy(false); });
 

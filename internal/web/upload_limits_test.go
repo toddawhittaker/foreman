@@ -33,6 +33,7 @@ func (sc *secCase) slowUpload(t *testing.T, path, filename string, content []byt
 	mw := multipart.NewWriter(&b)
 	_ = mw.WriteField("name", "Slow")
 	_ = mw.WriteField("game_version", "2.0.72")
+	_ = mw.WriteField("space_age", "off")
 	fw, _ := mw.CreateFormFile("save", filename)
 	_, _ = fw.Write(content)
 	_ = mw.Close()

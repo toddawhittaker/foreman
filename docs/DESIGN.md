@@ -221,15 +221,15 @@ dialog (black at 50%) and the shadows' own values (4).
 | `--color-bg` | `#0e0d0c` | `#e5dfd4` | The page |
 | `--color-surface` | `#1d1b18` | `#ffffff` | Plates and cards, the user menu panel, the confirmation box, dialogs |
 | `--color-raised` | `#2e2a25` | `#f1ebe1` | The secondary button's face, a plate's title band, the user menu's button, the Generate preview column and picture frames, the bar under a form, the "stopped" and "unknown" badges, a table row under the pointer |
-| `--color-deep` | `#0b0a09` | `#ffffff` | Form fields, the segmented control's track, the log and console (the log's well is dark in both themes) |
+| `--color-deep` | `#0b0a09` | `#ffffff` | Form fields, the segmented control's track, the log and console |
 | `--color-line` | `#4a443d` | `#c9bfad` | Dividers and plate edges: under the tabs' own rows, between rows; never the only edge of a control (about 1.8:1 on a plate) |
 | `--color-line-strong` | `#6a6258` | `#aa9f8a` | A plate's title-band rule, the rule under a page's tab row, a segmented control's edge, a note's leading edge, idle edges in the top bar |
 | `--color-text` | `#ece7df` | `#1c1915` | Body text, field text |
 | `--color-heading` | `#f8f5ef` | `#13110e` | Headings, secondary button text, area and page tabs when current or under the pointer, the figures in the status card; a touch stronger than `text` |
 | `--color-text-muted` | `#b9b0a3` | `#4a443b` | Labels, placeholders, table captions and headers, fact names, empty states, idle tabs, the icons before section headings, a segment at rest |
 | `--color-text-faint` | `#a0978b` | `#655d52` | Help and metadata: hints, the context row over a title, a row's second line, the log's times; the third ink, quieter than muted |
-| `--color-desk` | `#090807` | `#2a2622` | The top bar across the page; dark in both themes, and its contents use the dark theme's tokens |
-| `--color-desk-line` | `#2e2a25` | `#4a443c` | The top bar's bottom edge |
+| `--color-desk` | `#090807` | `#ffffff` | The top bar across the page; it follows the theme like everything else |
+| `--color-desk-line` | `#2e2a25` | `#c9bfad` | The top bar's bottom edge |
 | `--color-border` | `#857c70` | `#80766a` | Edge of fields, secondary buttons, the account menu's button and the menu, and the Emergency actions button |
 | `--color-link` | `#ffb357` | `#9a4800` | Links in running text (underlined), quiet buttons, the "Active" badge, a row title under the pointer, a changed map step's words |
 | `--color-selected` | `#f39a2a` | `#b05a00` | The current tab's underline, the current segment's foot, the plan's leading edge, the current item in the menu, the live world's edge, checked boxes, progress bars, the dot before a changed map setting |
@@ -319,9 +319,8 @@ changes: compute each colour's relative luminance L, then
 The lowest text ratio is 5.34:1 in dark (`on-danger` on `danger`) and
 4.80:1 in light (`link` on `bg`). The lowest edge or focus ratio is
 3.01:1 in dark (`border` on `secondary-hover`) and 3.36:1 in light
-(`border` on `bg`). The top bar's contents always use the dark theme's
-tokens, on `desk` (the table's "top bar" rows, where the Light column is the
-bar on the light page).
+(`border` on `bg`). The top bar's contents use the theme's own tokens, on
+`desk` (the table's "top bar" rows).
 
 **Text pairings (need 4.5:1)**
 
@@ -346,9 +345,9 @@ bar on the light page).
 | `text-faint` | `raised` | 4.95 | 5.46 |
 | `text-faint` | `deep` | 6.87 | 6.48 |
 | `text-faint` | `accent-bg` | 5.08 | 5.60 |
-| `heading` (top bar) | `desk` | 18.39 | 13.80 |
-| `text` (top bar) | `desk` | 16.26 | 12.20 |
-| `text-muted` (top bar tabs at rest) | `desk` | 9.34 | 7.01 |
+| `heading` (top bar) | `desk` | 18.39 | 18.85 |
+| `text` (top bar) | `desk` | 16.26 | 17.51 |
+| `text-muted` (top bar tabs at rest) | `desk` | 9.34 | 9.63 |
 | `link` | `bg` | 10.95 | 4.80 |
 | `link` | `surface` | 9.69 | 6.36 |
 | `link` | `raised` | 8.03 | 5.37 |
@@ -398,7 +397,7 @@ bar on the light page).
 | `selected` | `surface` | 7.75 | 4.87 |
 | `selected` | `raised` | 6.42 | 4.11 |
 | `selected` | `accent-bg` | 6.59 | 4.21 |
-| `selected` (current area's underline, top bar) | `desk` | 9.02 | 6.77 |
+| `selected` (current area's underline, top bar) | `desk` | 9.02 | 4.87 |
 | `link` ("Active" badge outline) | `accent-bg` | 8.24 | 5.49 |
 | `danger-text` (invalid field border) | `bg` | 9.29 | 5.46 |
 | `danger-text` | `deep` | 9.46 | 7.24 |
@@ -465,7 +464,7 @@ Other fixed values, also tokens:
 | `--target-min` | 2.75rem (44 px) | Minimum block size of buttons and fields |
 | `--target-inline` | 1.5rem (24 px) | Minimum block size of a link inside an error or an empty state's sentence (WCAG 2.5.8) |
 | `--measure` | 68ch | Maximum line length of prose |
-| `--page-max` | 114rem | Maximum width of `main`'s content, centred, with `--space-6` of padding each side from 64rem. A form-only or short-list page keeps its content to 80rem inside it (6, "Shell") |
+| `--page-max` | 114rem | Maximum width of `main`'s content, centred, with `--space-6` of padding each side from 64rem. Every page uses the whole of it (6, "Shell") |
 | `--card-pad` | `var(--space-4)`; `min(var(--space-4), 4vw)` below 48rem, `var(--space-5)` from 48rem, `0px` below 22.4rem | A plate's padding (7.8) |
 | `--dur-1` | 120ms | Hover and pressed fills easing in |
 | `--dur-2` | 200ms | A chevron turning, a meter moving |
@@ -559,6 +558,14 @@ frame (7.4).
 
 ## 6. Page layout
 
+### Controls stay put
+
+A control keeps its box when something else on the page appears, hides,
+changes length or redraws: a working bar, a note, a count, a toast or a
+picture. Content that grows does so below the control that caused it, in
+room the page already holds where it can. The same thing has one look and
+one place across its states and its sibling pages.
+
 ### Shell
 
 ```html
@@ -603,10 +610,14 @@ frame (7.4).
       </div>
     </details>
   </header>
-  <main id="main" tabindex="-1" data-width="full">
-    <nav class="crumb" aria-label="Breadcrumb"><ol role="list"><li><a href="/worlds">Worlds</a></li><li><span aria-current="page">Family base 2025</span></li></ol></nav>
-    <h1>…</h1>
-    <nav class="subnav" aria-label="World pages">…</nav>
+  <main id="main" tabindex="-1">
+    <div id="toasts" class="toasts"></div>
+    <header class="pagehead">
+      <div class="pagehead__crumb"><nav class="crumb" aria-label="Breadcrumb"><ol role="list"><li><a href="/worlds">Worlds</a></li><li><span aria-current="page">Family base 2025</span></li></ol></nav></div>
+      <h1>…</h1>
+      <div class="pagehead__actions">…</div>
+      <nav class="subnav" aria-label="World pages">…</nav>
+    </header>
     …
   </main>
   <div id="announcer" class="visually-hidden" aria-live="polite"></div>
@@ -618,8 +629,8 @@ frame (7.4).
   column of plates under it (SPEC 17.18).
 - **The top bar** (`header.site`) is the control desk. Its face is `desk`
   with a 1 px `desk-line` under it and a 2 px `primary` line across its top.
-  It is dark in both themes, because it is the machine and not the paper,
-  and its parts take the dark theme's tokens. It scrolls with the page at
+  It follows the theme like the rest of the page: white with a `line` rule
+  in the light theme, near black in the dark one. It scrolls with the page at
   every width: held at the top it lay over controls scrolled up under it
   and overflowed at 200% text (WCAG 1.4.10, 2.4.11), so it is not sticky.
   From 40rem it is at least 56 px tall. Its side padding follows `main`'s,
@@ -752,18 +763,41 @@ frame (7.4).
   wider than the window.
 - The skip link is the first focusable element. It is visually hidden
   until focused, then appears at the top-left of the bar.
-- **The page header** has one shape on every page, so the title sits at one
-  height: the context row or breadcrumb, 4 px over a 28 px title; under the
-  title the page's tab row, 16 px below it; and the first plate 16 px under
-  the tabs, so content starts about 190 px from the top of the window. A
-  page that has a parent (a world's page, a settings page, a favorite, the
-  Server view while a world is live) opens with the breadcrumb (8.1); a page
-  with none (All worlds, All snapshots, the Server page while no world
-  exists) opens with the context row, the area's name in the same quiet
-  type. A flow's pages (Generate and its Mod settings and Map settings
-  steps) show the breadcrumb, the title and the step bar instead of a tab
-  row (8.6): from a wide screen the title and the step bar share one row,
-  with the description one line under them.
+- **The page header** has one shape on every page, so each part sits at one
+  place: the breadcrumb (or the context row) 4 px over a 28 px title; the
+  page's own buttons at the end of the title's row; under the title the
+  page's tab row or a flow's step bar, 16 px below it; and the first part
+  drawn under the header 16 px under it, with or without a tab row (a
+  hidden live region or an empty activity block does not count), so content starts about 190 px from the top of the
+  window. A page that has a parent (a world's page, a settings page, a
+  favorite, the Server view while a world is live) opens with the
+  breadcrumb (8.1); a page with none (All worlds, All snapshots, the Server
+  page while no world exists) opens with the context row, the area's name in
+  the same quiet type. A flow's pages (Generate and its Mod settings and Map
+  settings steps) show the step bar in the tab row's place on every step.
+  - **One partial.** `templates/pagehead.html` draws it: `{{template
+    "pagehead" .}}` with the page's view. A page fills the slots it needs by
+    defining them; a slot it leaves alone stays empty:
+    - `head-crumb`: the breadcrumb (`{{template "crumb" (crumbs …)}}`) or a
+      `p.eyebrow` context row. Left empty, its row keeps its one line, so the
+      title sits where its siblings' titles sit.
+    - `head-title`: what goes inside the `h1`, the words and any badge.
+    - `head-actions`: the page's own buttons (`.button` links or forms).
+    - `head-nav`: the area's tab row (`server-tabs`, `settings-tabs`,
+      `worlds-area-tabs`, `world-tabs`) or a flow's step bar.
+  - **Fixed places.** The crumb's row is one line tall whether it is filled
+    or not. On a wide screen the title's row is one button tall
+    (`--target-min`) with buttons or without, so the tab row under it never
+    moves; the buttons end the row. Below 40rem the buttons go under the tab
+    row, each the column's width, so the tabs sit in one place on every page
+    of an area; an empty button slot takes no room there. The source order is
+    the wide screen's (crumb, title, buttons, tabs).
+  - The sign-in, set-up and signed-out pages put the wordmark
+    (`{{template "gate-logo"}}`) over the same header, with no crumb row and
+    the title centred.
+  - A signed-in visitor sees every page in the shell, a 404 for an unknown
+    address and an error page included; only a signed-out visitor sees the
+    sign-in pages' bar.
 - `main` holds one column: `max-inline-size: var(--page-max)`, centred,
   `padding: var(--space-5) var(--space-3) var(--space-6)` at phone width,
   `var(--space-5)` inline padding from 48rem and `var(--space-6)` from
@@ -773,18 +807,11 @@ frame (7.4).
   The page always keeps room for the scroll bar (`scrollbar-gutter:
   stable`), so the tabs do not shift sideways between a short page and a
   long one.
-- **Page width.** Wide data and tools keep the whole `--page-max` width:
-  the audit log, the Server page, the Mods tab, the factory map, the map
-  settings and Game settings. A form-only or short-list page keeps its
-  content to an 80rem working width, start-aligned under its title
-  (`main[data-width="measure"]`, set by the template's `page-width`):
-  General, Restart schedule, Notifications and its form, Users, API tokens
-  and Token created, the factorio.com account page, Worlds, Favorites,
-  Deleted worlds, Generate step 1, Import and a world's Saves. The area's
-  tab row and a flow's step bar keep to the same 80rem. Short
-  forms and a three-row table stretched across 1760 px with their fields
-  far apart, so the working width is the rule for any new page of that
-  kind. The world list's columns are sized to their values within it (8.2).
+- **Page width.** Every page is one width: its frame spans the whole
+  `--page-max` column, from under the wordmark to under the account menu,
+  so the title, the tab row, the plates and the top bar's ends line up on
+  every page. Inside it, fields fill their column; short fixed-format inputs
+  (a number, a time) are sized to their content.
 - **Sections are plates.** A `section` (class `panel`) is a heading and its
   content, with `gap: var(--space-3)` inside, drawn as a plate (7.8). A
   page's sections are the plates in `main`'s grid. Some pages set plates
@@ -811,8 +838,9 @@ frame (7.4).
   has a breadcrumb that leads back.
   - **The tab row** is a 44 px row of underline tabs: `text-muted`, weight
     500, `--space-4` of side padding (none before the first tab), the
-    current one `heading` at weight 600 with a 3 px `selected` underline
-    drawn as a border, so it survives forced colours. Under it a 1 px
+    current one `heading` with a 3 px `selected` underline drawn as a
+    border, so it survives forced colours. It is not bolder, so every tab
+    keeps its place and width on each of its sibling pages. Under it a 1 px
     `line-strong` rule runs the column's full width. A tab under the pointer
     takes `heading`.
   - **Below 40rem** the Server, Worlds and world rows are an even grid of
@@ -836,8 +864,84 @@ frame (7.4).
     `aria-current="page"`.
   - The current page's link has `aria-current="page"`.
 - The `#announcer` region is where htmx swaps short results ("Snapshot
-  taken", "Server started") so screen readers hear them. Errors are not
-  announced from here; see 7.3.
+  taken", "Server started") so screen readers hear them, and where a success
+  toast is read out. Errors are not announced from here; see 7.3.
+- **Toasts** are the result messages of an action: "Done:" for a success,
+  and "Error:" for a failure that sums up what went wrong. Field errors stay
+  at their field (7.2); a toast only sums up.
+  - **Where.** `templates/toast.html` draws `#toasts` last in `main`, so the page's
+    `h1` stays first; a
+    page lists its messages with a `toasts() []Toast` method on its view
+    model. A toast that comes after the page is the `toast-oob` partial in
+    an htmx answer: the toast inside `<div hx-swap-oob="afterbegin:#toasts">`.
+    htmx inserts that wrapper's children, so the whole toast lands; never put
+    `hx-swap-oob` on the toast itself, which would land only its insides.
+    htmx swaps nothing from a 4xx or 5xx answer, out of band included, and
+    its global `responseHandling` stays as it is; instead `static/toast.js`
+    takes each `toast-oob` toast out of an error answer htmx did not swap and
+    adds it to `#toasts`, leaving the rest of the answer unswapped. So an
+    error answer carries its message as a `toast-oob`. `toast.js` watches the
+    whole page for toasts that land in `#toasts`, so a swap that replaces the
+    region does not stop later ones; even so, nothing should replace it.
+  - **Place.** With script the region floats at the window's top end
+    corner, 16 px under the top bar's height and 16 px in from the side, so
+    it takes no room, nothing on the page moves, and it never meets a bar
+    stuck to the window's foot. It stays there while the page scrolls.
+    `toast.js` measures the top bar into `--site-room`. The region keeps
+    toasts newest first, for reading, and draws them newest last
+    (`column-reverse`), so a new toast lands under the ones already shown
+    and they keep their exact place. Closing one lets those below it move
+    up. A stack taller than the window scrolls inside itself (WCAG 1.4.10).
+    While a toast shows, `toast.js` measures the stack into `--toast-room`
+    and the page's top scroll padding grows by the bar and the stack, so a
+    control scrolled into view is never left under it (WCAG 2.4.11). The
+    page gains no room, so a page that fits the window never scrolls for a
+    toast. For its few seconds a toast may cover a page header's own
+    buttons when the page is at its top; Escape or its close button clears
+    it. Every bar stuck to the window's foot sets only `--foot-bar-room` on
+    `html` (in `shell.css` or its page file), never `scroll-padding` itself;
+    one rule turns the room into the page's `scroll-padding-block-end`.
+    Without script the region is the last thing in `main`, in the page's
+    flow, so it keeps its room.
+  - **Look.** A message's look (7.3): the kind's tint, a 4 px start edge and
+    the leading word in its tone, the words in `text`, a 1 px `line` edge,
+    `--shadow-pop` while it floats, at most 28rem wide. A 44 px icon-only
+    close button ("Close this message") sits at its end, shown only under
+    `(scripting: enabled)`, so a browser that cannot tell never shows a
+    button that does nothing.
+  - **Behaviour.** A success is read out through `#announcer`, stays at
+    least 6 s (8 s, counted again when the pointer or focus leaves it) and
+    waits while hovered or focused. An error is read out through `#alerts`,
+    the layout's one empty `role="alert"` region beside `#announcer`, and
+    stays until closed; the toast itself is not an alert, so it is read
+    once. A toast never takes focus; closing the one that holds focus
+    returns it to where it was before, else to `main`. Escape closes the
+    newest toast, unless focus is in a text field, a menu or a dialog, or a
+    menu or dialog is open.
+  - **Shown once.** A page that builds a toast from a result parameter in
+    the address, such as `?renamed=` after a redirect, names it, and the
+    toast drops it: the `Toast`'s `Drop` field lists the parameters,
+    `toast.html` writes them as `data-drop="renamed"`, and `toast.js` takes
+    them out of the address with `history.replaceState` once the toast is
+    armed, keeping every other parameter and the hash. A reload or Back then
+    shows no toast and announces nothing. What the result offers next in
+    the page, such as a link to the snapshot it named, goes with it, so a
+    reload after the drop loses that offer too. The Server page's results
+    come with no parameter: the server keeps a key for each result toast a
+    page has shown (`Toasted`), so a page drawn later, a live update or a
+    reconnect leaves it out, while its Undo row stays (SPEC 17.9). A toast from
+    a POST answer is not in the address and never comes back.
+  - **Errors stay.** An error toast has no timer: it stays until it is
+    closed, or until the page changes, so a failure is not missed.
+  - **Words.** The text is printed with `msgHTML`, which escapes the
+    sentence and every plain argument and adds only a fragment's own markup,
+    so a time in it is a `<time>` element the page shows in the browser's
+    local zone (SPEC 17.11), never UTC text.
+  - **No action slot.** A toast holds words and its close button only. A
+    result that offers a button (Undo, Next, Switch back) keeps that
+    button in the page, as the Server page's Undo row and the Mods tab's
+    Done box do (SPEC 17.9).
+
 - Viewport media queries are used for the shell (the bar's rows, the
   page's padding and width, plate padding, the tab icons) and where a
   page's whole layout changes with the window: the Server page (below),
@@ -895,7 +999,8 @@ These hold for every page (SPEC 17.2), checked in end-to-end tests at a
    same width as the links beside it.
 6. Tables follow 8.3. The log and console wrap their lines (8.5); they
    scroll vertically inside their own box, never horizontally.
-7. Nothing is fixed to the viewport, and the top bar scrolls with the
+7. Nothing is fixed to the viewport but the toasts, which overlay the page
+   and never cover a bar stuck to its foot, and the top bar scrolls with the
    page. A few one-row bars are sticky at the foot of their own plate or
    form, so an action stays in reach: the
    Console's command bar on a phone (8.5; the field is in the bar), the
@@ -1026,11 +1131,11 @@ order and the picture agree.
 ### Motion
 
 Only `opacity` and `transform` may animate, for at most 150 ms. Under
-`prefers-reduced-motion: reduce`, nothing animates, including the
-indeterminate progress bar, which is hidden in that mode (`.steps
-progress { display: none }`) because the browser animates it itself; the
-"In progress" word carries the meaning. Nothing on these screens needs motion to be
-understood.
+`prefers-reduced-motion: reduce`, nothing animates: the working bar
+(7.6) stands still and fills its track in a muted tone, and its words
+carry the meaning. A toast (6, "Toasts") appears and goes at once, with
+no slide or fade, at every setting. Nothing on these screens needs motion
+to be understood.
 
 ## 7. Components
 
@@ -1059,16 +1164,20 @@ tokens. Classes are short, flat and named for what the thing is (`button`,
 | Ghost | transparent | `heading` | transparent | face `secondary-hover` | The way out of a form or confirmation: Cancel in every foot bar and confirmation. A link drawn this way needs no class there. |
 | Danger (red) | `danger` | `on-danger` | 1px `danger` | face `danger-hover` | Only the final, confirming button of a destructive action (7.4). |
 | Risky (outlined red) | transparent | `danger-text` | 1px `currentColor` | face `danger-bg` | The button that opens a destructive step: "Delete world" on a world's page, "Delete selected" on the Snapshots pages. Force stop is a bordered link drawn the same way. |
-| Remove (red ghost) | transparent | `danger-text`, a trash icon (a cross for Revoke) before the word | transparent; `currentColor` under the pointer | face `danger-bg` | Every destructive action in a row: Delete on a snapshot, a favorite, a webhook or a user, and Revoke on a token. The word shows; the row's name is hidden text. |
+| Remove (red ghost) | transparent | `danger-text`, a trash icon before the word, Revoke too | transparent; `currentColor` under the pointer | face `danger-bg` | Every destructive action in a row: Delete on a snapshot, a favorite, a webhook or a user, and Revoke on a token. The word shows; the row's name is hidden text. |
 | Icon only | transparent | `danger-text` or `text`; a plan row's remove is a cross in `text-muted` | transparent | face `danger-bg` | Only where a word does not fit: a plan row's remove (a cross) and a message's close button. A 44 px target; its name is hidden text. A plan row's cross is drawn as a framed 28 px button (`surface` face, 1 px `line-strong`) inside that target, so it never weighs as much as Review. |
 
 All buttons: `min-block-size: var(--target-min)`, `min-inline-size:
 var(--target-min)`, `padding-inline: var(--space-4)` (`--space-2` for
 quiet, `--space-3` in a mod's row and for ghost and remove), `--text-md`,
-weight 600, `--radius`, `cursor: pointer`. Buttons in a row of a list or
-table are sized to their words; from 64rem they are 40 px tall, and with
-a fine pointer (`pointer: fine`) 36 px, while a touch screen keeps
-44 px. While
+weight 600, `--radius`, `cursor: pointer`. **There are two sizes.** A
+page button is 44 px tall. A button in a row of a list or table (a table
+cell, `.row-actions`, a world, favorite, token or webhook row) is the
+row size: sized to its words and, with a fine pointer (`pointer: fine`),
+36 px tall at any width, every kind alike, with `--space-1` block
+padding so its words fit; an icon-only button there is 36 px square. A
+touch screen keeps 44 px for both. Both are defined once, in
+`buttons.css`; a page never sets a button's height. While
 pressed (`:active`) a button moves down 1 px with `transform`; under
 `prefers-reduced-motion: reduce` nothing moves. A label wraps between
 words inside the button (it never runs past the edge) when large text or a
@@ -1137,8 +1246,18 @@ the block padding is `--space-2` so a two-line label is not cramped.
   `flex-wrap: wrap`. In an ordinary row the primary button comes first.
 - **One completion footer.** Every form foot bar and confirmation ends
   with its choices together at the end edge: Cancel, a ghost button, just
-  before the primary (or danger) action, as on the mod plan. The guided
-  Generate's footers lead with Back instead (8.6). A note about what is pending
+  before the primary (or danger) action, as on the mod plan. A plain link
+  there is drawn as the ghost button, so it needs no class. A form's foot
+  bar is the `form-foot` partial, `{{template "form-foot" (formFoot
+  "submit" (t "…") "cancel" .BackPath "cancelText" (t "worlds.cancel"))}}`,
+  with an optional `note`, `noteID` and `status` (a live note a script
+  fills, so `status` needs a `noteID`; the render fails without one). It is a `raised` bar with a 1 px `line` rule, the form's last
+  part on every page: as a plate's last part it runs to the plate's edges
+  and takes its bottom corners; on its own it is a framed bar with
+  `--radius-lg`, never wider than its column. The guided
+  Generate's footers lead with Back instead (8.6). The partial has no Back
+  slot, so steps 3 and 4 write the same `actions form-foot` bar out by
+  hand. A note about what is pending
   (unsaved changes, where a setting comes from) leads the bar at its start.
   A confirmation's row sits under a 1 px `line`. Cancel comes first in the
   markup too, so the screen order and the keyboard order agree.
@@ -1156,12 +1275,12 @@ the block padding is `--space-2` so a two-line label is not cramped.
 </div>
 ```
 
-- The `div.field` is a grid with `gap: var(--space-2)`. In the markup the
-  order is label, hint, field, error, so the hint stays the field's
-  description. For a plain field (a label, its help, one control and
-  perhaps its error) CSS draws the help under the control (`order`), so
-  the value sits next to its name and the help reads as a quiet note. A
-  field with more than one control keeps its help under the label.
+- The `div.field` is a grid with `gap: var(--space-2)`. The order is
+  label, hint, field, error, in the markup and on screen, in every state:
+  the hint sits under the label and over the control, before and after a
+  failed submit, so it never moves. Stacked fields have one gap between
+  them, `--space-4` (16 px), the gap of a form's own grid, in a plain form
+  and in a settings row's fields column alike.
 - The label is always visible, 14 px (0.875rem), weight 600, in the body
   ink (`text`). A placeholder is never the label. It may give an example of what to enter where one
   helps ("Family base"), in `text-muted`, which meets text contrast on
@@ -1172,19 +1291,23 @@ the block padding is `--space-2` so a two-line label is not cramped.
   asterisk out of the label's accessible name, so "required" is not said
   twice and the name is still the label's words. The asterisk is not colour
   alone: it is a shape. A required group puts the class on its `legend`. Each form with a required field shows the note
-  once, before its first field (`{{template "required-note"}}`): an
-  asterisk and the word "Required", translated. A field the server
+  once (`{{template "required-note"}}`): an asterisk and the word
+  "Required", translated, as one hint line at the start, right under the
+  form's intro and before its first field; never on a title row or in a
+  row of its own at the end edge. A field the server
   refuses when empty is marked; an end-to-end check fails when one is not.
   The one exception is the Console's command field (8.5): it is the only
   field of a form that exists only to send it, so it has no asterisk and
   no note, and keeps only the `required` attribute.
 - Text inputs, `select` and `textarea` are sunk wells: background `deep`,
   a faint inset shadow along the top, text `text`, 1px `border`, `--radius`, `min-block-size: var(--target-min)`,
-  `padding-inline: var(--space-3)`, `--text-md`, `inline-size: 100%` up to
-  a `max-inline-size` that suits the content: `40ch` for names and text.
-- **Number fields** (`inputmode="numeric"`, and `.field--short`) are 10
-  characters wide plus their padding, whatever the class: a countdown,
-  a port, an interval, a seed. The style sheet sets this from the
+  `padding-inline: var(--space-3)`, `--text-md`, and fill their column
+  (`inline-size: 100%`, no cap), so a form's fields share one width.
+- **Short fixed-format fields** are sized to their content: a number
+  (`inputmode="numeric"`, `type="number"`, and `.field--short`) is 10
+  characters wide plus its padding, whatever the class: a countdown,
+  a port, an interval, a seed; a time (`type="time"`) is the browser's
+  own width for hours and minutes. The style sheet sets this from the
   attribute, so a template needs no class.
 - A field and the one button that acts on it may share a row
   (`div.inline-row`): the countdown and "No warning", a snapshot label and
@@ -1192,7 +1315,9 @@ the block padding is `--space-2` so a two-line label is not cramped.
 - Fields that hold game text (a world id, a seed, a map exchange string, a
   console command) use `--font-mono`.
 - Hint: `--text-xs` (13 px) at a 1.5 line height, `text-faint`, held to
-  64ch (100ch in a wide column), so it reads as help and not as content.
+  64ch in every column, so it reads as help and not as content. The one
+  quiet-text style: a plate's description, the foot bar's note and the
+  Required note share it.
   Only present when it says something the label cannot. A hint that
   carries a consequence stays visible under its field. It is visually
   hidden and still linked in the Console's sticky command bar on a phone
@@ -1208,16 +1333,28 @@ the block padding is `--space-2` so a two-line label is not cramped.
   (`autocomplete="username"`, `"current-password"`, `"new-password"`;
   `inputmode="numeric"` for a port) so phones show the right keyboard
   and password managers work.
-- **Checkboxes and radios** are native, with `accent-color:
-  var(--color-selected)`, so a checked box is orange like any other
-  selected thing, and `inline-size` and `block-size` of 1.25rem. The
+- **Checkboxes and radios** are drawn, every one of them: a sunk 20 px
+  box (a circle for a radio) on `deep` with a 1 px `border`; chosen, the
+  `heading` colour fills it under a tick (a dot for a radio). A checkbox in
+  the mixed state (`indeterminate`) takes the same fill under a dash. Forced
+  colours gets the native control back, which draws the mixed state itself. A segment's or a tab's radio is
+  hidden by its own rule. The
   input sits inside its `label`, and the label is a flex row with
-  `min-block-size: var(--target-min)`, so the whole row is the target. The
+  `min-block-size: var(--target-min)`, so the whole row is the target.
+  The box sits on the words' first line, and that line sits where a
+  one-line label's does, so a label that wraps starts level with its
+  neighbours. The
   box styling above never applies to them, even inside a
   `div.field`: the `.field` rule excludes `[type="checkbox"]` and
   `[type="radio"]`, so the input stays 1.25rem square.
 - A group of radios or checkboxes is a `fieldset` with a `legend` styled
-  like a label. The save that loads next (SPEC 7.11) is chosen with a "Load next" button on each row of the saves table (DESIGN 8.3).
+  like a label.
+- **Radio cards.** A choice among a few named options, each with a line of
+  description (webhook Service, API token Scope), is a set of radio cards
+  (`.choice-card`): a hairline `line-strong` frame, 12 by 16 px padding,
+  the radio at the card's top start and its description indented past it.
+  The whole card picks it; chosen, the card takes the `accent-bg` face, the
+  `selected` border and a 2 px `selected` bottom edge. The save that loads next (SPEC 7.11) is chosen with a "Load next" button on each row of the saves table (DESIGN 8.3).
 - **File inputs** are native, inside the same 44 px box as other
   fields. `::file-selector-button` is styled as a secondary button (7.1):
   transparent face, text `text`, weight 600, `secondary-hover` on hover, `padding-inline: var(--space-4)`, a 1px `border` rule on its
@@ -1250,7 +1387,7 @@ bold word, so the kind never depends on colour.
 | Error | "Error:", a circled cross | `danger-text` | `danger-bg` | Something failed. Says what, and what to do next. |
 | Warning | "Warning:", a triangle | `warn` | `warn-bg` | Something will go wrong unless acted on ("Snapshots use 41 GB and the disk has 3 GB free"). |
 | Success | "Done:", a tick | `ok` | `ok-bg` | An action finished and the result is not otherwise visible. |
-| Note | "Note:", a circled "i" | `text-muted` icon, word in `heading`, a 3 px `line-strong` edge | `surface`, a neutral plate | Context that changes how a person reads the page ("Snapshots are using full copies, not hardlinks", SPEC 6.8). Amber and blue were spent on resting states, so a note is neutral and they keep their meaning. |
+| Note | "Note:", a circled "i" | `text-muted` icon, word in `heading`, a 4 px `line-strong` edge | `surface`, a neutral plate | Context that changes how a person reads the page ("Snapshots are using full copies, not hardlinks", SPEC 6.8). Amber and blue were spent on resting states, so a note is neutral and they keep their meaning. |
 
 - Body text inside a message is `text`, not the kind colour; only the
   leading word is coloured. Links inside are `link` and underlined.
@@ -1259,18 +1396,18 @@ bold word, so the kind never depends on colour.
   survives forced colours. A 20 px line icon in the tone sits at the start
   of the first line (repainted `CanvasText` in forced colours), and the
   text keeps clear of it. Padding `var(--space-3) var(--space-4)`,
-  `--radius`. A message as a direct child of `main` or of a plate fills the
+  `--radius`. Every message, of every kind and wherever it sits, fills the
   column it sits in, so its edges line up with the plate's other blocks;
-  its words keep their reading measure. A message has no
+  its words keep their reading measure. The edge is 4 px for every kind. A message has no
   shadow, so it never looks like a control. No close button: a message
-  stays until the page changes. The one
-  exception is the Server page's Done box after a success or a cancelled
-  stop (SPEC 17.9). It carries Undo or Switch back, which can stay on the
-  page for hours, so the person may close it once read. It has an icon-only
-  close button ("×", named "Close this message", a 44 px target) at the
-  box's top end corner, and the message's text keeps room for it (the button's width and a gap, on the end side), so no line runs under it. A failure's box never
-  has one: it stays until the next action, so a problem is not hidden by
-  accident.
+  stays until the page changes. A result's own words are a toast (6,
+  "Toasts"), which has its close button; a message in the page is for what
+  stays true, and for a result that carries a button (Undo, Next), which a
+  toast has no slot for. The Server page's Undo or Switch back after a
+  success or a cancelled stop is a row under its controls, not a message,
+  with an icon-only close button ("×", a 44 px target) that drops the offer
+  (SPEC 17.9). A failure's box has no close button: it stays until the next
+  action, so a problem is not hidden by accident.
 - `role="alert"` only on an error that appears after an action without a
   page load. A message that is part of a freshly loaded page has no role.
   Success messages from htmx go to `#announcer` instead (section 6), with
@@ -1289,12 +1426,17 @@ bold word, so the kind never depends on colour.
   chat (8.14), a bell for notifications (8.16). Never a picture:
   "No worlds yet. Import a folder of saves or upload a save file to make
   your first world." followed by the action buttons. The empty state always
-  names the next step. It is the `empty empty--art empty--<thing>` classes
-  on the paragraph.
+  names the next step. It is one component, the `empty` partial:
+  `{{template "empty" (empty "worlds" (t "…"))}}`, with an optional id
+  last; the thing is one of the drawings above. It renders
+  `p.empty.empty--art.empty--<thing>` with the sentence in
+  `span.empty__text`. It spans its plate and is centred across it,
+  whatever width rule a page sets for its fields; the sentence keeps the
+  reading measure under the drawing. A plate shows at most one empty
+  state.
 - **A state plate** says once whether a feature is on or off, with its
   one control at the end (`state-plate`; MCP access on the API tokens
-  page, 8.21; the public mods page's state sentence, 8.20, is drawn the
-  same way). It is a box on `surface` with a 1 px `line` hairline and a
+  page, 8.21). It is a box on `surface` with a 1 px `line` hairline and a
   4 px start edge: `ok` when on; when off, a neutral plate with a
   `line-strong` edge, because a feature that is off is a resting state and
   not a problem. The heading carries its On or Off badge, then the state
@@ -1344,23 +1486,31 @@ The page's one `h1` is the question, first in `main` (after the
 breadcrumb on the mod plan and a favorite's delete step, 8.1), with no
 "Back to" link above it and no second heading inside the box. The box
 holds only "This will:", the list and the form. The world tabs (6,
-"Sub-navigation") and Cancel are the ways out.
+"Sub-navigation") and Cancel are the ways out. The `h1` is the page
+header's (6, "Shell") and has no id: nothing names the box by
+it. The mod plan is the one exception: its question changes as the plan
+does, so the words sit in `<span id="confirm-heading">` inside the `h1`,
+which a redraw swaps out of band.
 
 ```html
-<h1 id="confirm-heading">Delete the world "Family base 2025"?</h1>
-<nav class="subnav" aria-label="World pages">…</nav>
+<header class="pagehead">
+  <div class="pagehead__crumb">…</div>
+  <h1>Delete the world "Family base 2025"?</h1>
+  <div class="pagehead__actions"></div>
+  <nav class="subnav" aria-label="World pages">…</nav>
+</header>
 <section class="confirm">
   <p>This will:</p>
   <ul>
-    <li>Delete the folder <code>worlds/family-base-2025</code>, with its 14 saves,
-        38 mods and settings (2.1 GB).</li>
-    <li>Keep its snapshots. They stay listed under Snapshots and can be restored.</li>
+    <li>Take a final snapshot, labeled "Before delete" (about 2.1 GB). If the
+        snapshot fails, nothing else happens.</li>
+    <li>Delete the folder <code>worlds/family-base-2025</code>, with its saves,
+        mods and settings (2.1 GB).</li>
+    <li>Delete the world's other snapshots. The final snapshot stays under
+        Deleted worlds for 30 days, so the world can be restored, and is then
+        removed for good.</li>
   </ul>
   <form method="post" action="/worlds/family-base-2025/delete">
-    <label class="check">
-      <input type="checkbox" name="final_snapshot" checked>
-      Take a final snapshot first (about 2.1 GB, kept until you delete it)
-    </label>
     <div class="field">
       <label for="confirm-name">Type the world's name to confirm</label>
       <input id="confirm-name" name="confirm_name" type="text" required autocomplete="off">
@@ -1395,16 +1545,16 @@ Rules:
 - **The snapshot line says which snapshot.** Where the snapshot is
   automatic (SPEC 6.2), it is a plain list item: "First, Foreman takes a
   snapshot of Family base 2025, labelled 'Before restore'. If the
-  snapshot fails, nothing else happens." Where the spec lets the admin
-  choose (the final snapshot on delete, SPEC 5.10), it is a checkbox,
-  checked by default. The exact label format belongs to Epic 2.
+  snapshot fails, nothing else happens." The final snapshot on delete is
+  such an item too, never a choice (SPEC 5.10).
 - **The confirming button repeats the verb** of the first button ("Delete
   world", "Restore snapshot", "Force stop"), styled danger. "Cancel" is a
   link back drawn as a ghost button (7.1), 44 px tall, set just before the
   confirming button at the end of the row, under a 1 px `line` (7.1, "One
   completion footer"). Its text says what cancelling keeps where that
   helps.
-- **Typed confirmation** is only for deleting a world (SPEC 5.10). The
+- **Typed confirmation** is only for deleting a world and for deleting a
+  deleted world for good (SPEC 5.10). The
   server compares the typed name and, if it differs, re-renders the page
   with a field error ("Type Family base 2025 exactly, or cancel"). Other
   confirmations are one click, so typing does not become a habit.
@@ -1656,8 +1806,7 @@ coloured `ok`, `warn`, `text-muted`, `danger-text` and `text-muted`. A step
 the pre-start check refused reads "Refused", coloured like its message:
 `warn` (`step-state--warning`) when the message offers going ahead anyway,
 `danger-text` otherwise. The
-in-progress step may carry a native `<progress>` with no value
-(indeterminate). A failed step is followed by an error message (7.3)
+in-progress step may carry the working bar (below). A failed step is followed by an error message (7.3)
 that says what to do next, as SPEC 7.9 requires for switching.
 
 Classes: `steps` (the `ol`; no numbers, one row per step), `step-state`
@@ -1693,6 +1842,37 @@ steps were not run." Opening it shows them as a second `ol.steps`, each
 buttons on a phone, instead of a screen of grey rows. While an operation
 runs nothing folds: the waiting steps are its progress. A refusal by the
 pre-start check already leaves out the steps that never ran.
+
+**The working bar** shows that slow work is under way wherever Foreman
+waits on it: the steps, the map preview, counting, loading mod settings,
+preparing a download. It is one partial, drawn in CSS, so it is the same
+in Chromium, Firefox and WebKit:
+
+```html
+{{template "working" (t "worlds.generate.preview.updating")}}
+<span class="working"><span class="working__bar" aria-hidden="true"></span><span class="working__text">Counting resources…</span></span>
+```
+
+- A track 20 rem wide (never wider than its column) and 8 px tall, on
+  `deep` with a 1 px `line-strong` edge and `--radius`, and an orange
+  (`selected`) segment 30% of the track that slides from end to end and
+  back, 1.2 s each way, eased. The words sit beside it in `text-muted`,
+  `--text-sm`, and wrap under it when the column is narrow. The words are
+  required: the render fails without them, because the bar alone says
+  nothing.
+- Its box is fixed: it takes the same room whether it shows or not.
+  `working--idle` hides it and keeps its room, so showing or hiding it
+  moves nothing.
+- Under `prefers-reduced-motion: reduce` the segment stands still and
+  fills the whole track in `text-faint`, because a still segment part way
+  along would read as a share done; the bar stays in view, and the words
+  say what is happening.
+- In forced colours the track is `Canvas` with a `CanvasText` edge and
+  the segment `Highlight` (`GrayText`, full width, under reduced motion).
+- The bar is `aria-hidden`; the words beside it, and `#announcer`, say
+  "working" and "done" once each. It has no `role="progressbar"`, since
+  there is no value to report. A busy button keeps its turning ring
+  (7.1); that is a separate rule for the button just pressed.
 
 When an operation changes the active world (a switch), the
 old world's open page reloads onto the Server page after the operation
@@ -1769,19 +1949,26 @@ it a card or a plate alike; the class is `card` or `panel`.
 </section>
 ```
 
-- **What is a card.** A `section.panel` that is a direct child of `main`
-  (or of a `.panels` wrapper, a column of a `.split`, or the mod settings
-  editor), a settings `form.panel`, and anything given the class `card`. A `.panel` anywhere
-  else is only a grid, with no frame.
+- **What is a card.** A `.panel` that is a direct child of `main` (or of
+  a `.panels` wrapper, a column of a `.split`, or a page's layout column:
+  the Mods tab's main column and side, the mod settings editor, the
+  settings and Generate start columns, a world's main column), and
+  anything given the class `card`. One selector list in `plates.css`
+  names them, and the frame, the radius, the title band and the flat
+  phone look all use it. A `.panel` anywhere else is only a grid, with no
+  frame.
 - **The look.** `surface` face, a 1 px `line` border, `--radius-lg`
   (4 px) and `padding: var(--card-pad)`. It has no shadow in dark and a
   1 px hairline of shadow under it in light (4, "Depth"). The padding is
   `min(1rem, 4vw)` below 48rem and 1.5rem from 48rem. It follows the
   window, not the text size, so at 200% text the content keeps its width
   (WCAG 1.4.4). Below 22.4rem (a 320 px phone) the frame and padding go: the
-  plate becomes a flat section under a 1 px `line` rule (4, "Depth").
-- **The title band.** The plate's title (its `h2`, or a section head that
-  holds the title and its actions) sits in a raised band: a `raised` face
+  plate becomes a flat section under a 1 px `line` rule (4, "Depth"). A
+  flat plate has no padding to pull a table into, so its table rows have
+  no side padding inside the highlight either (8.3); that is by design.
+- **The title band.** Every plate's title (its first shown part, after
+  any hidden inputs, when that is its `h2` or a section head that holds
+  the title and its actions) sits in a raised band: a `raised` face
   at least 3rem tall, running edge to edge of the plate across its padding,
   with a 1 px `line-strong` rule under it, the plate's corners at its top,
   and the title at `--text-xl`, weight 650. A section head with actions
@@ -1804,9 +1991,8 @@ it a card or a plate alike; the class is `card` or `panel`.
   Upload a save in the rail (8.3); the Users page puts the list beside
   Your password (8.15). Other two-column places: the world Overview (the save's players and
   managing rows beside a side column of sharing from 72rem, 8.2), the
-  factorio.com account page and Generate (8.6). The account page keeps the
-  80rem page width every form-only settings page has (6, "Shell"), so a
-  plate of short text no longer spans 1760 px with most of it empty.
+  factorio.com account page and Generate (8.6). The account page's two
+  columns share the one page width every page has (6, "Shell").
 - **The status card** is the Server page's `card status-card plate`, the
   Server plate. Its band states the server's state large, behind a 6 px
   rule in the state's colour (7.5); from 64rem the controls share that
@@ -1848,10 +2034,12 @@ it a card or a plate alike; the class is `card` or `panel`.
   it is told apart by more than colour. A segment with a count shows it
   inside. Focus draws the usual ring 1 px outside the segment.
 - **Foldouts** (`details.disclosure`). One style for every foldout; the
-  class stays `disclosure`. The summary is a `list-item` with the browser's own triangle (`::marker`) at
-  its start, coloured `text-muted` so orange stays for the primary action,
-  the current place and focus: it points ahead when closed and down when
-  open. The label is `heading` at weight 600, with no face, border or
+  class stays `disclosure`. The summary is the label followed by the
+  disclosure chevron, the one arrow every disclosure, menu and disclosure
+  button draws (`controls.css`, from `--i-chevron`, 16 px, in `text-muted`,
+  so orange stays for the primary action, the current place and focus):
+  it points down when closed and up when open. No disclosure
+  shows the browser's own triangle. The label is `heading` at weight 600, with no face, border or
   shadow at rest. Under a pointer that can hover (`@media (hover: hover)`) the row fills with
   `secondary-hover` at `--radius`; its side padding of `--space-1` and a matching negative
   margin keep the words still. Focus keeps the normal ring. With a fine
@@ -1861,15 +2049,14 @@ it a card or a plate alike; the class is `card` or `panel`.
   so stacked rows such as Generate's planets and the raw settings read as
   a list. "Emergency actions" is the exception: a small framed menu button
   whose opened area is red (section 6). The plan list's summary on the mod
-  portal keeps its 44 px bar and draws its own triangle, without the
+  portal keeps its 44 px bar and the same chevron, without the
   compact size or the hover fill. Used for "Or start anyway" (7.4), the steps that were not
   run (7.6), "N other mods stay as they are" and the upload and replace
   forms (8.11), "Replace the account" (8.11), the version not in the list
   (8.6), Generate's planet rows and raw settings, the resource amounts as
   text (8.8), "Mod tools" on the Mods tab below 64rem (8.11, keeping its
   settings icon), "Emergency actions" on the Server page (6), a snapshot
-  row's "Details" on a phone (8.3), "Upload limits" under Game settings'
-  Network, past console messages, the Worlds list's archived worlds (8.2),
+  row's "Details" on a phone (8.3), past console messages, the Worlds list's archived worlds (8.2),
   a favorite's Details (7.11) and "What saving does" (7.4). Not foldouts: a player's name in the players table (8.12,
   its chevron at the end), the row menus, the user menu and the mod search
   results' own Details toggle.
@@ -1886,7 +2073,7 @@ Words stay first (1).
   lists it with the fonts.
 - **How they are drawn.** Each icon is an SVG on a 24 by 24 grid, stroked
   1.75 with round caps and joins, held as a data URI in a custom property
-  at the top of `foreman.css` (`--i-server`, `--i-trash`, and so on). An
+  in `css/tokens.css` (`--i-server`, `--i-trash`, and so on). An
   element takes one by setting `--icon` and by being named in the rule that
   draws the icon on its `::before`: a `currentColor` background cut to the
   icon's shape with `mask`. So an icon takes its text's colour in both
@@ -2061,7 +2248,17 @@ folder, or an answer about them, choose the folder; a world file's problem
 chooses that one; otherwise the way last chosen in this tab (`import.js`),
 or uploading a save, the common way in. A link to a form's heading chooses
 that form. Three long forms in a row made the reader work out which one fits
-their file before starting. The world file's form is a heading, one
+their file before starting. "Upload a save" says that if the save uses mods the next page offers to
+download them, as a save holds only their names, which is true of a save
+without mods too. Its version list starts with "As the save was made (read
+on upload)", and its Space Age is a radio group (fieldset, legend "Space
+Age") whose first choice, "As the save was made", is the default; "Turn
+Space Age on" and "Turn Space Age off" each carry a hint saying what the
+first start does to a save made the other way. A box ticked before the save
+was read would have guessed, and converted a vanilla save without a word
+(SPEC 5.5);
+a modded save's upload lands on the Match plan (SPEC 5.5, 9.8) with the
+Done toast, so the plan's apply button is the one click left. The world file's form is a heading, one
 sentence, one drop zone (7.10) for a `.zip` and an "Upload world file"
 button, which goes to the preview page. It is a plain upload form without
 script. No file chosen, or a file over the limit, shows on the field with
@@ -2169,7 +2366,7 @@ Space Age, Last played, Disk use) in the column-name style (8.3), over a
 keeps its own fact names for screen readers, visually hidden there. Every
 row is at least 56 px tall, with its name, chip and values centred on the
 row, on columns shared by every row. The columns are sized to their
-values within the page's 80rem working width (6, "Shell"), so a short list
+values within the page's width (6, "Shell"), so a short list
 does not spread a few words across the page: from 90rem the name takes
 what is left (at least 19rem) and the facts sit in columns of 6, 5, 12 to
 15 and 8rem. Last played wraps between its date, clock and age when it
@@ -2248,7 +2445,13 @@ a version (`.ver`) and a file name are Plex Mono. A row's title (a save's
 name, a snapshot's label, a table's row header) is 16 px at weight 600 in
 `heading`. Every row has a bottom border of
 1px `line` (the last has none). No zebra stripes; a body row under the
-pointer is tinted with `raised`. If a table needs more than
+pointer is tinted with `raised`. Every cell, the first and last too, has
+the same side padding (`--cell-pad`: 12 px, 8 px in a container under
+24rem), so a highlighted row keeps its content clear of the highlight's
+edges, and the table is pulled out by that padding, so at rest its text
+lines up with the plate's title. Below 22.4rem plates lie flat (7.8) and
+`--cell-pad` is 0: a row's text then starts under the title, with no pad
+inside the highlight, by design. If a table needs more than
 four columns, it becomes a list with a `dl` per row (8.2) instead.
 A size cell (`class="num"`) never wraps, so "125" is not parted from
 "B". A timestamp must not split at its hyphens, but a whole `2026-11-03
@@ -2279,7 +2482,13 @@ Shift+Tab from the first box (two on the Snapshots tab, past the first
 world's name) instead of passing every row; `order: 1` draws it at the
 end of its form, where it sticks to the window's foot (6, rule 7), and
 "Show older" after the list keeps its place after the bar (`order: 2`). A list without row actions, such as the deleted
-worlds, keeps its columns. A snapshot table also stacks each cell (snapshot,
+worlds, keeps its columns. On Deleted worlds each world's panel says, under
+its name, the date its snapshots are removed for good, as a `time` element
+with `data-day` so it shows as a date in the viewer's zone (SPEC 17.11),
+and ends with one "Delete for good" button, with the world's name after it
+for a screen reader and grey, since it only opens the confirmation (7.1). It opens the typed-name confirmation (7.4), which lists how
+many snapshots go, their size and folder, what that frees, and that it
+cannot be undone: two clicks and the name from the Deleted worlds page. A snapshot table also stacks each cell (snapshot,
 then "Taken:", then "Size:") when its panel is narrower than 14rem, which is
 200% text on a 320 px phone. Changing `display` can drop table semantics in some browsers, so
 these tables carry explicit `table`, `rowgroup`, `row`, `columnheader` and
@@ -2387,9 +2596,9 @@ Classes and their contract:
   `pre` in the same `li`.
 - `button[hidden]` is hidden even though `.button` sets `display`.
 
-- **The log is a dark well in both themes**, as the top bar is dark in
-  both: the machine's output reads as machinery. Its face is `deep`, its
-  text `text`, both the dark theme's values, with a 1 px `line` rule at its
+- **The log follows the theme**, as the top bar does: a sunken well apart
+  from its plate, its lines in the mono face. Its face is `deep` (the
+  console's game log `raised` in the light theme), its text `text`, with a 1 px `line` rule at its
   foot, `--space-3` padding (24 px at the top) and `--font-mono` at 14 px on
   22 px lines. The log's top edge fades over 24 px, so a line scrolled half
   out of view reads as more above; the top padding is as tall as the fade,
@@ -2409,9 +2618,13 @@ Classes and their contract:
   follows new lines and sets it. Without script the bar is hidden and the
   whole log shows. On a phone the label and the field share one row, so the
   log starts on the first screen above the command bar, and the filter takes
-  the row under them. While a filter or words are set, a line under the bar
+  the row under them. While a filter or words are set, the count
   (`role="status"`, `text-faint`) says how many lines show ("12 of 1,000
-  lines shown"), once typing pauses; with none it takes no room. When none
+  lines shown"), once typing pauses. On a wide screen it is a line at the
+  bar's foot, end-aligned, kept one line tall while empty, so its words
+  come and go without moving the bar or the log. On a phone it sits at the
+  end of the Follow newest row and adds no row, so the log still starts
+  above the command bar. When none
   match it says "No lines match.", and so does a line over the log.
 - **Times in the game log.** `log.js` splits each line into its time (a
   date and a clock, or the game's elapsed seconds) and its words; the text
@@ -2493,9 +2706,12 @@ and the current step's name is written under them (`flow-steps__now`,
 hidden from screen readers, which read the marks' names). Each mark stays a
 44 px target. The bar is at most 40rem wide on a wide screen.
 
-**The flow's header.** Generate, its Mod settings step and its Map
-settings step show the breadcrumb, the title and the step bar as the
-header, with no Worlds tab row (6, "Sub-navigation"). From a wide screen
+**The flow's header.** Each of the four steps, the world's Mods tab
+included while it is step 2, shows the breadcrumb, the title and the step
+bar as the page header (6, "Shell"), with no Worlds or world tab row (6,
+"Sub-navigation"). On step 2 the title is the step's name, "Mods", and the
+world's name is in the breadcrumb. The four headers have identical crumb,
+title and step-bar boxes, so moving between steps moves none of them. From a wide screen
 the title and the step bar share one row, the bar at the end, and the
 page's one-line description sits under them.
 
@@ -2506,14 +2722,14 @@ settings", "Next: Map settings"), or "Finish" on step 4 (SPEC 5.6).
 Back is a quiet button (`flow-back`) to the nearest earlier step that is a
 link: step 2 goes "Back to the world", step 3 "Back to the mods", step 4
 "Back to mod settings", or "Back to the mods" when step 3 has nothing. Step
-1 has no Back, so its Cancel leads the bar. Steps 1 and 4 use Generate's
-bar (`gen-actions`), step 3 the mod settings form's foot bar (`form-foot`),
-and step 2's Mods tab a bar of the same look as its last block
-(`flow-foot`). On a
-phone Generate's bar stacks in source order. Skip links stay where they
+1 has no Back, so its Cancel leads the bar. Step 1 uses the `form-foot`
+partial (7.1). Steps 3 and 4 write the same `actions form-foot` bar out by
+hand, because the partial has no Back slot. Step 2's Mods tab ends with the
+same `actions form-foot` bar as its last block. Skip links stay where they
 were, as secondary actions. Step 2's review of the plan ends with the same
-`flow-foot` bar, across both of the review's columns and out to its box's
-edges.
+bar, across both of the review's columns and out to its box's edges. Step
+4's form is a plate, as step 1's is, so on every step Back and the primary
+action stand at the same x (7.1).
 
 **Step 1**, `GET /generate`: one `h1` with a one-line hint, then one form,
 in this order:
@@ -2531,12 +2747,14 @@ in this order:
 
 There is no map form, preview or leave dialog on this page. The world is
 made at once and the browser lands on step 2,
-`/worlds/{id}/mods?generated=1`, where a Done box takes focus: "{name} is
-made. Next, pick its mods or skip this step." A favorite with mods
+`/worlds/{id}/mods?generated=1`, where a Done toast (6, "Toasts") says
+"{name} is made. Next, pick its mods or skip this step." and focus stays
+on the page. A favorite with mods
 lands on the review instead (SPEC 5.12).
 
 **Step 2** is the world's Mods tab, or the review (8.11). For an Unfinished
-world each shows the step bar with "Mods" current. The Mods tab has a
+world that is not Ready each shows the step bar with "Mods" current; a
+Ready world's show the world's tabs, as for a world with a save (SPEC 5.6). The Mods tab has a
 "Skip to mod settings" link under the bar. After a mod change its Done box
 shows "Next: Mod settings", a plain button (SPEC 17.9), in place of Skip.
 The tab ends with the footer: "Back to the world" and "Next: Mod settings"
@@ -2603,8 +2821,9 @@ and 8.8. Its form id is still `generate-form`. In this order:
    game line is refused with a link to the world's page. On a wide form
    (a map section at least 62rem wide) it shares one row with the preset
    and the seed, and opens to a full row under them (item 4).
-4. The preset select with "[modified]" (the game's word) and a quiet
-   "Reset to defaults" button after it; the seed with a "Random seed"
+4. The preset select, filling its column like every field, with a line
+   under it for "[modified]" (the game's word) and a quiet "Reset to
+   defaults" button; the seed with a "Random seed"
    button; then the groups of 8.7.
 5. The preview slot (8.8), beside the settings on a wide screen (below).
 6. One achievements summary (below), then the footer: Back (to step 3,
@@ -2619,12 +2838,15 @@ a column of 20 to 26rem on the right that stays in view while the settings
 change. That column (`gen-preview`) is sticky at `--space-4` from the top,
 as tall as the window between its top and the action bar. Once a
 picture is drawn its order is: the heading and seed, the One planet and All
-planets tabs, Show resource amounts, Preview size, the picture, then the
-download links and the kept note as one tight group. Preview size is above
-the picture so it is always in reach without scrolling. One planet's picture
-is a square sized by the smaller of the column's width and the height left,
-never under 16rem so its amounts stay readable; where the window is tall
-enough the whole pane fits, and below that the pane scrolls on its own; it has a `raised` face, a 1 px `line` edge, `--radius-lg`
+planets tabs, the redraw line (`#preview-status`), Preview size, Show
+demolisher territories, Show resource amounts, the picture, then the
+download links and the kept note as one tight group. The script moves the
+redraw line and Preview size into slots right under the tabs, so they are
+always in reach without scrolling, and a redraw that drops a box or changes
+the picture's height never moves them. One planet's picture is a square as
+wide as the column. Ticking Show resource amounts or opening its text list
+adds content below the picture and never shrinks it; the pane scrolls on
+its own when it is taller than the window; it has a `raised` face, a 1 px `line` edge, `--radius-lg`
 and `--space-4` of padding, and sizes its own controls from its width, as
 the settings do from theirs (8.7). All planets shows its thumbnails three
 to a row, so they read clearly as small beside One planet's picture now that
@@ -2638,9 +2860,10 @@ and a control row, so the controls line up and a field without a hint
 leaves that row blank. Narrower than that it is one column in source order, and on a phone (30rem
 and narrower) the preview comes straight after the preset and seed, so it
 is on the first screens, and the planets' rows in the settings start
-closed. **The action bar** is one bar at the foot of the card, `raised`
-with a 1 px `line` rule above it, running to the card's edges. It ends
-with Back (a ghost button, at the start edge, 8.6), "Preview map" and
+closed. **The action bar** is the form's foot bar (7.1, "One completion
+footer"), written out by hand because the `form-foot` partial has no Back
+slot. Step 4's form is not a plate, so the bar is a framed bar of the
+form's width. It ends with Back (a ghost button, at the start edge, 8.6), "Preview map" and
 "Finish" (primary), the last two set together at the bar's end edge (7.1, "One completion
 footer"). The code has them in the same order, so the screen order, the
 keyboard order and the code order agree (WCAG 1.3.2, 2.4.3). On a phone
@@ -2657,9 +2880,9 @@ preset. "Reset to defaults" is the one reset for the whole world (SPEC
 default is chosen, and puts the default preset and its values back,
 keeping the seed. Their room is kept while they are not shown (the
 word and the button are there but invisible, and out of the
-accessibility tree), so the row wraps the same way either way, and
-nothing below it, such as the slider being dragged, moves when they come
-or go. On a phone they hold a line of their own under the select. Reset is a submit button to the refresh route, so
+accessibility tree), and their line under the select is one target tall
+whether or not they show, so nothing below it, such as the slider being
+dragged, moves when they come or go (DESIGN 6, "Controls stay put"). Reset is a submit button to the refresh route, so
 it also works without script; with htmx it redraws the tabs and the
 preset select in place. It asks nothing first, because nothing saved
 changes; instead "Undo reset" (quiet, script only) takes its place in
@@ -2912,8 +3135,8 @@ close the view, the tab, the setting, and the picture again).
   and is marked `translate="no"` for mod names.
 - **The real-game picture.** On a 2.1 world showing one planet, the
   Download line ends with the quiet button "Draw from a real game (about 15
-  to 40 seconds)" and a toggletip. Pressed, the section is `aria-busy`, a
-  wait line and a progress bar show, and Preview map, Finish
+  to 40 seconds)" and a toggletip. Pressed, the section is `aria-busy`, the
+  working bar (7.6) and its words show, and Preview map, Finish
   and the button itself are `aria-disabled` and blocked until the picture
   arrives, because the draw takes the one preview slot. The result is
   announced once, "Real-game picture ready.", and the focus moves to "Back
@@ -2927,11 +3150,18 @@ close the view, the tab, the setting, and the picture again).
 - **A picture's own actions share its Download line.** On a 2.1 world's
   one picture, "Draw from a real game" and its toggletip follow the
   Download link on the same line, so the pane gives no row of its own to
-  an action the person seldom takes. The line wraps when the pane is
-  narrow and when "Show resource amounts" makes the link longer; the
-  button and its toggletip wrap together, so the icon stays beside the
+  an action the person seldom takes. The link always takes the room of its
+  longest label (`data-room`, an unseen `::after` in the same grid cell),
+  so ticking "Show resource amounts" or the territories box, which makes
+  its words longer, moves neither the link nor the button. The line wraps
+  only when the pane is narrow; the button and its toggletip wrap together, so the icon stays beside the
   button, and the picture always leaves room for the second row. The
-  "Download all drawn planets (zip)" link has its own line below both.
+  "Download all drawn planets (zip)" link has its own line below both and
+  keeps its longer label's room the same way. Below the two columns, where
+  the preview stands above the settings, the territories' line under
+  their picture and the amounts' line at the preview's foot keep their
+  room from the start, ticked or not, so ticking either box moves nothing
+  below.
 - **Size.** A "Preview size" setting of steps (DESIGN 8.7: a slider on a
   wide panel, a select of 17 sizes elsewhere) above the section, outside
   the part a reply replaces: 1024 to 3072 tiles square in steps of 128,
@@ -2946,7 +3176,13 @@ close the view, the tab, the setting, and the picture again).
   once that redraw has landed). The name, the tabs and the download box
   do not count. The newest request wins: a change aborts the request on
   its way (the server stops its run) and a late reply is ignored. A
-  pressed "Preview map" is aborted by a later change too.
+  pressed "Preview map" is aborted by a later change too. While a redraw
+  or Preview map runs, the redraw line (`#preview-status`, the htmx
+  indicator) shows the working bar (7.6) with "Drawing the map preview for
+  the current settings…", or, as Preview map starts, "Making the map
+  preview. This takes a few seconds for each planet." The line's slot is
+  held whether or not it runs, so starting a draw moves nothing; at 320 px
+  its words wrap rather than cut.
 - **One planet or all.** On a world with several planets, a choice under
   the heading line, drawn as a segmented control (radios, as 8.7's groups, one tab stop;
   legend "Preview shows", for screen readers only): **One planet**
@@ -3112,6 +3348,8 @@ close the view, the tab, the setting, and the picture again).
     them back as it closes, however it closes, and before a version,
     Space Age, preset or reset redraw; a redraw already on its way when
     the view opens is let land first, so there is never a second copy.
+    Map type is chosen before the view opens, so the column leaves it
+    out; it is back in its row once the view closes.
     A tab that has no planet rows lends its fields only on a world of one
     planet. A planet with no resource or terrain controls (its mod places
     them from its map generator alone, as Igrys does) has a row in both
@@ -3141,7 +3379,7 @@ close the view, the tab, the setting, and the picture again).
 - **Demolisher territories** (Vulcanus, Space Age). A "Show demolisher
   territories" checkbox (7.2) under the One planet or All planets
   choice, shown only while Vulcanus's picture is shown, off by default,
-  with the hint "Finding them takes a few seconds more." Every preview
+  with no hint. Every preview
   size offered can show them, so it is never turned off. It is a named field,
   so "Preview map" without script reads the territories after the
   pictures, in the same request; a ticked choice is kept in a hidden field
@@ -3149,9 +3387,11 @@ close the view, the tab, the setting, and the picture again).
   for (`POST /generate/preview/territories`, the same form) only once the
   picture has arrived, so the picture never waits; the newest request
   wins, and a new draw, a change of settings or another planet viewed
-  drops the one on its way. Meanwhile a line under the picture says
-  "Finding the demolisher territories…"; that line's height is held while
-  the box is ticked. In the large view the box shares one line with "Show resource
+  drops the one on its way. Meanwhile the working bar under the box (a
+  `.work-slot`, `aria-hidden`) shows "Finding the demolisher territories…",
+  and the announcer says it once as they start. The slot keeps its room
+  while idle, as Show resource amounts' does, so ticking either box moves
+  nothing, in the pane or the large view. In the large view the box shares one line with "Show resource
   amounts" (amounts first) where the view is 48rem wide or more, so paging
   to another planet only empties the line's end; narrower, its row is held
   on every planet of a map with Vulcanus, so the controls never move. Every
@@ -3218,17 +3458,14 @@ close the view, the tab, the setting, and the picture again).
     draw, a change in the settings column, another planet, unticking or
     closing aborts the request and removes the labels at once; the
     server's stored counts make going back quick.
-  - **While counting.** A visible line, "Counting resources in the map…
-    This can take up to a minute.", and an indeterminate `progress` in the
-    `.wait` look (hidden under reduced motion). Unlike the drawing line, the
-    sentence is announced once by the status line when a count starts, also
-    after a redraw or a change of planet, so a person who cannot see the
-    bar still knows it can take a minute; the bar itself is not named
-    again. "Resource amounts ready." follows in the status line. At 320 px
-    the map shifts down while the line shows; that is accepted. On the One
-    planet picture a short "Counting…" shows beside the box while it
-    counts, seen and not said (`aria-hidden`), as the line below the
-    picture may be out of view at 320 px.
+  - **While counting.** The working bar (7.6) with a short "Counting…"
+    shows in the slot under the box, seen and not said (`aria-hidden`); the
+    slot keeps its room while idle, so nothing moves. The whole sentence,
+    "Counting resources in the map… This can take up to a minute.", is
+    announced once by the status line when a count starts, also after a
+    redraw or a change of planet, so a person who cannot see the bar still
+    knows it can take a minute. "Resource amounts ready." follows in the
+    status line.
   - **Labels.** One HTML label per patch placed by percent of the picture
     inside `.map`, beside the territory overlay and before the pin,
     `aria-hidden`, in the same face as the territory labels (white with a
@@ -3383,27 +3620,41 @@ made on one sub-page are kept in the tab's session storage and put back
 on the next, so one "Preview changes" covers every section. The foot
 bar's note counts them ("3 unsaved changes, kept while you move between
 sections.", with an orange dot), and the segmented control marks each
-sub-page that holds one with a dot. Saving or Cancel drops the draft. Without
+sub-page that holds one with a dot in its top end corner, inside the
+segment's padding, so the mark moves no segment. Saving or Cancel drops the draft. Without
 script each sub-page saves on its own.
 
 **The form** (`GET /worlds/{id}/settings`) is one `form.panel` of
 fieldsets, one per sub-page, each a setting row: its legend in a title
 column (240 px on a card at least 60rem wide) and its fields beside it.
-On a card at least 72rem wide a section's fields flow two to a row. The
-sections:
+On a card at least 72rem wide a section's fields flow two to a row.
+
+**Fields that share a row line up.** Two short figures (maximum players
+and the AFK kick; autosave interval and slots; upload limit and slots) are
+a `.field-pair`: stacked below a 46rem card, side by side from it, each
+field's label, hint, box and error taking one of four shared rows
+(`grid-template-rows: subgrid`), so their labels, hints and boxes start
+level however a label or hint wraps. From 72rem the pair takes the
+section's own two columns, so its second field starts where the second
+checkbox below it does. Every field keeps 8 px from its label row to its
+hint row and from its hint row to its box, and a group's legend keeps the
+same 8 px to its hint (the game password's state line). A checkbox and a
+box never share a row, since a checkbox's label sits in a 44 px row: the
+a field after a checkbox starts a new row.
+The sections:
 
 - "Listing": name, description (`textarea`, 3 rows), and visibility as
   two radios, "On the local network" and "Hidden".
-- "Players and access": game password (below), maximum players (numeric,
-  hint "0 means no limit"), returning players skip the cap, require user
-  verification, AFK kick.
+- "Players and access": game password (below) on a row of its own, then
+  maximum players (numeric, hint "0 means no limit") beside the AFK kick,
+  then returning players skip the cap and require user verification.
 - "Gameplay": pause when no one is online, pause while someone joins (2.0
   and later), only admins can pause, who may use console commands.
 - "Saving": autosave interval in minutes, autosave slots, and "Save
   without pausing" (fork saving), with its note about the experimental flag
   and memory (SPEC 11.1); disabled with its reason on a non-Linux host.
-- "Network": upload limit and upload slots, under an "Upload limits"
-  disclosure that starts open on this sub-page.
+- "Network": upload limit and upload slots, shown directly as a pair,
+  with no fold: the sub-page holds nothing else to fold them away from.
 
 Every unset field shows what applies (SPEC 17.16): a number box is empty
 with the game's default as its placeholder and in a hint ("Game default: 10.
@@ -3504,7 +3755,7 @@ A mod's own text keeps its rich-text emphasis (SPEC 14.6): bold stays
 `<strong>` (a heading font never changes the size), red is the danger text
 colour, orange and yellow the warning colour, green the success colour,
 blue, cyan, purple and pink the info colour, and gray the muted text colour
-(`.rt-*` in `foreman.css`). A key-binding action shows in a bordered
+(`.rt-*` in `css/pages/server.css`). A key-binding action shows in a bordered
 `span.rt-key`, and the game's warning sprite as the warning icon messages use.
 
 **Mod names** are wrapped in `span.ident` (`translate="no"`,
@@ -3718,6 +3969,16 @@ bar keeps its frame while the other cards lie flat.
   badge and no button. While the plan is worked out after "+" the row says
   "Adding…" beside the button. Changes to the plan go one at a time; a
   second click waits and is sent once the first answer is in.
+- The caution: a row whose mod may not run in this world (SPEC 9.1) has a
+  toggletip (7.7) before its badge or "+", its button a 16 px warning
+  triangle in `warn` named "Why *mod* may not run here", 44 px on touch.
+  It opens on hover, keyboard focus and a tap, and holds one paragraph per
+  clash, each with its fix ("Turn Space Age off for this world, or pick
+  another mod."). "+" stays enabled. The caution comes with the row and is
+  drawn again with it after each change to the plan, so nothing shifts
+  when it arrives. A row with one keeps its controls on its facts' line
+  while they fit, else on a line of their own at its end. Without script
+  the words show under the controls in `warn`.
 - Paging is the same bar above and below the list, in three columns:
   "Previous page", a page box ("Page [n] of N" and Go, a plain GET form),
   "Next page". With script only the results panel is replaced and focus
@@ -3768,7 +4029,8 @@ holds only its kind and one name. Without script the form posts to the
 redraw route and is redirected to `?draft=<token>`, so a reload keeps the
 answers. A lost draft is rebuilt from the saved picks and a Note says so.
 Every kind of change (install, update, enable, disable, remove,
-sync, upload) has the same shape, changes first. In order:
+sync, upload) has the same shape. Its parts are below; the order they
+take on the page is told under the confirm button:
 
 - At most one of these at the top, each taking focus on a full page load
   and not on a redraw: a Warning "The plan changed since you saw it ...",
@@ -3837,13 +4099,31 @@ sync, upload) has the same shape, changes first. In order:
   primary in a box that keeps the confirmation's frame with a 4 px `info`
   (blueprint blue) top edge in place of the hazard stripe
   (`confirm--plain`), on a running world too: the steps say the restart.
-  Cancel is a ghost button just before the confirm button (7.1). "This
+  Cancel is a ghost button just before the confirm button (7.1). While
+  the plan offers a mod to tick, the confirm button keeps the box of its
+  longest label (`data-room`: the label at a two-digit count, with the
+  recommended words when one is offered), so ticking never widens it and
+  Cancel stays put (DESIGN 6, "Controls stay put"). "This
   will:" is a station track: each step a numbered 28 px square plate
   (`raised`, 1 px `border`, the number in Plex Mono) joined to the next
-  by a 2 px `line` rail; it is still an ordered list. On a box at least
-  64rem wide the changes and choices lead in a main column, and "This
-  will:", the countdown and the buttons sit in a column beside them,
-  after a 1 px `line`.
+  by a 2 px `line` rail; it is still an ordered list. The text starts
+  half a plate less half a line down, so the plate's middle is the middle
+  of the step's first line, whether the sentence takes one line or wraps.
+  One column reads, in markup order: the choices (the required box for a
+  mod the save uses, Recommended, Optional, the mods no longer needed and
+  the unresolved mods), then "This will:", then the countdown and the
+  buttons, then "Changes:" (every group, the "stay as they are" fold or
+  "Nothing changes at this version", and the no-script Recalculate). A
+  tick grows only the changes, which come after every control, so no box,
+  step or button moves. On a box at least 64rem wide the choices hold the
+  first column (2fr) and the second (3fr), after a 1 px `line`, stacks the
+  rest in the same order: "This will:", the countdown and the buttons, then
+  the changes. A plan with nothing to choose keeps the changes in the first
+  column (3fr) with the steps and buttons beside them (2fr). In Generate's
+  step 2 the buttons are the step's sticky footer bar, at the form's end.
+  Every mod the plan installs is under Install: a ticked optional or
+  recommended one is marked "(offered by *mod*)" or "(recommended by
+  *mod*)", and leaves the list when unticked.
 - The review page has no search or "Add another mod". Adding happens only
   on the Mods tab (SPEC 9.2). Cancel and "Back to the mods" link to the Mods
   tab. Removing a mod on the review page redraws the plan in place with
@@ -3980,7 +4260,7 @@ and `…/ban?name=`, in `playeraction.html`. Like the stop form, the page has no
 tabs; its `h1` is the question and Cancel is the way out.
 
 ```html
-<h1 id="confirm-heading">Ban Alice from Family base 2025?</h1>
+<h1>Ban Alice from Family base 2025?</h1>
 <section class="confirm">
   <p>This will:</p>
   <ul>
@@ -4656,7 +4936,7 @@ its clicks.
 
 ### 8.19 New CSS for Epic 9
 
-The rules the Epic 9 pages add to `foreman.css`.
+The rules the Epic 9 pages add to the stylesheet.
 
 - `.player-actions`: the `details` in a player cell. Summary is a full-cell
   target (`--target-min`), with the disclosure chevron (7.8) but no
@@ -4705,22 +4985,20 @@ proxy rule for `/public/` is all it needs.
   mono code box, written as the mod settings note writes them (8.11). From
   64rem it is a 30rem card beside the running world's card, so players see
   the list and where the files go at once; narrower, it follows the list.
-  The page's frame is at most 80rem wide.
+  The page's frame is the one page width (6, "Shell").
 
 **The setting** (`GET /settings/public-mods`, `publicmodssettings.html`)
 is a fourth tab, "Public mods", in the Foreman settings sub-navigation
 (8.15), so from any page it is two clicks away and turning it on is three.
-The state sentence leads, drawn as a switch plate (7.3, "A state plate"):
-a box as wide as its sentence, up to 52rem, with a 4 px start edge, on
-`ok-bg` with an `ok` edge while on, on `surface` with a `border` edge
-while off. Then a `.setting-row` panel: what turning it on shares on the
+The state sentence leads as plain text (`p.page-intro`), not a plate, as
+on the other settings pages (8.15). Then a `.setting-row` panel: what turning it on shares on the
 left (half the card once the card is 60rem wide), the proxy rule with a
 link to the operator guide on the right, and one button that flips the setting ("Turn on the public mods
 page" or "Turn off the public mods page"). While on, "Open the public mods
-page" sits beside it. A Done message confirms each change.
+page" sits beside it. A Done toast confirms each change (6, "Toasts").
 
 New CSS: `.public-world`, `.public-mods` and its `__name`, `__version`
-and `__marks`, at the end of `foreman.css`.
+and `__marks`, in `css/pages/settings.css`.
 
 ### 8.21 API tokens (SPEC 12.10, 21.2, Epic 10a)
 
@@ -4794,10 +5072,13 @@ the "When to draw" panel (radios Automatic, Manual and Off with hints, the
   From 64rem the page is a map viewer: the map is as tall as the window
   leaves (the window less 19rem, between 22rem and 64rem) and exactly as
   wide as its picture, so it has no empty bands, and the controls stand in a
-  column beside it (22rem or wider, at most 40rem): the drawn line, "Draw
-  factory map" (the page's primary button), the surfaces as one segmented
-  control (7.8), the layers as a legend plate in two columns, and the
-  download and "When to draw" as a plate. The frame has the `deep` face and
+  column beside it (22rem or wider): the drawn line, the surfaces as one
+  segmented control (7.8), the layers as a legend plate in two columns,
+  and the download. "Draw factory map" (the page's primary button) keeps
+  the top row across both, where it stood before the first drawing. The
+  page is its tab row's width and has two plates: the drawing (Draw, the
+  state or empty sentence, the map and its controls) and, under it,
+  "When to draw". The frame has the `deep` face and
   focus. It is named by the surface heading and described by the key line
   "Keys: arrows pan, + − zoom, 0 fit. Drag to pan, tap to center." Zoom out,
   Fit and Zoom in are one joined cluster of icon buttons (one `raised` frame
@@ -4950,17 +5231,81 @@ only at desktop in the dark theme. On every screen the tests check:
 
 ## 11. CSS file layout
 
-One stylesheet, `internal/web/static/foreman.css`, in this order: tokens
-(both themes on `:root`, then the forced themes), a small reset, base elements
-(`body`, headings, links, `code`, `table`), the shell (the top bar), then one block per component in the order of section 7 and section 8.
-A component's narrow, wide-screen, forced-colours and reduced-motion rules sit
-with the component. A rule that restyles another is folded into that rule,
-never added as a later override, and nothing at the end of the file restyles
-what came before. The shared groups that remain on purpose (the reset and base
-type, the line icons, the single-column grids, and pairs of selectors that
-share a look) may list a member that also has a rule of its own, where
-splitting the group would copy its values or change which rule wins. No
-preprocessor, no `@import`.
+The stylesheet is one file per component or page area under
+`internal/web/static/css/`. At startup Foreman joins them, in the order
+`stylesheetParts` lists in `internal/web/stylesheet.go`, and serves the
+result as one `foreman.css` at the usual address; its cache-busting hash
+changes when any part does. There is no preprocessor, no `@import` and no
+build step. The component page and the design export read the same joined
+stylesheet.
+
+| File | Layer | Holds |
+| --- | --- | --- |
+| `tokens.css` | tokens | The layer order, the tokens on `:root` (both themes, then the forced themes) and the window-size token adjustments |
+| `base.css` | base | The fonts, the reset, rules for plain elements (any selector with no class, id or attribute), and small utilities such as `.visually-hidden`, `.js-only` and `.nowrap` |
+| `buttons.css` | components | Buttons and rows of buttons (`.actions`, `.row-actions`) |
+| `tables.css` | components | Tables and their stacked form on a narrow card |
+| `plates.css` | components | Panels, cards, plates and their title band, section heads, groups, facts, the Danger zone and the split layout |
+| `forms.css` | components | Fields, labels, hints, the required mark, setting rows, copy fields, confirmations and the form footer |
+| `messages.css` | components | Messages, notes, empty states, the working bar, toggletips, badges and the server-state badge |
+| `controls.css` | components | The segmented control, step bar, tabs, checkboxes and radios, disclosures, row menus, and the focus ring's gap |
+| `shell.css` | components | The top bar, account menu, page header, breadcrumb, sub-navigation, the page frame and the sign-in gate, and the link hover |
+| `pages/server.css` | pages | The Server page, Console and Chat |
+| `pages/settings.css` | pages | Foreman's own settings: general, users, API tokens, the audit log, notifications, public mods, the Factorio account and About |
+| `pages/worlds.css` | pages | Worlds, saves, snapshots, import, favorites and a world's own page |
+| `pages/generate.css` | pages | Generate, the map settings and preview, the large view, and a world's game settings and mod settings |
+| `pages/mods.css` | pages | Mods, the mod plan and the portal search |
+| `pages/design.css` | pages | The component page's own frame |
+
+Each file is one `@layer` block, and `tokens.css` opens with
+`@layer tokens, base, components, pages;`. A later layer wins over an
+earlier one whatever the selectors. That is not a licence for a page to
+restyle a component: a page part holds only what that page alone has, and a
+change to how a component looks goes in its shared part (docs/WORKFLOW.md,
+"Where CSS goes"; ADR 0038). Inside a layer the usual order holds: the heavier
+selector wins, then the later rule, so the order of the component files
+matters. The shell comes last among them; the focus ring's gap closes
+`controls.css` so it shows over a control's own shadow, and the link hover
+sits in `shell.css` rather than in base so it still wins over a component
+link's resting colour. The factory map page's own `factorymap.css`, linked
+only from that page, is unlayered, so its rules beat any layered rule
+whatever the selectors; a new rule that must beat one of its rules belongs
+in it.
+
+A rule sits in the file of what it styles. A rule that names a page's own
+class or id belongs to that page, with a one-line comment saying why the
+page needs it; a rule that lists containers from several pages belongs to
+the component it styles. No page rule ends its selector on a shared
+component's class and sets a property.
+
+Each component is defined once. A rule that restyles another is folded into
+that rule, never added as a later override; a component's narrow,
+wide-screen, forced-colours and reduced-motion rules sit with it. A group of
+selectors that share a look may list a member that also has a rule of its
+own, as long as the two set different properties.
+
+A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
+so:
+
+- Two rules for one selector, in the same `@media`, `@container` and
+  `@supports` context, must not give one property two values. Two values in
+  one rule (a fallback, such as `100vh` then `100dvh`) are allowed. A
+  shorthand counts as the longhands it sets (`padding` meets a later
+  `padding-inline`, `background` a later `background-color`), and spacing
+  in a selector or condition is ignored (`.a>.b` is `.a > .b`).
+- The layer order `tokens.css` opens with is the distinct layers of
+  `stylesheetParts`, in order, so a part in an undeclared layer fails.
+- A spacing (margin, padding, gap), font size or border radius must use the
+  token when a token names its length, in the same unit or as its pixel
+  equivalent. `rawValueExceptions` in the test names each deliberate
+  exception with its reason. Lengths no token names are not caught here.
+- Every file under `static/css/` is listed in `stylesheetParts`, and each is
+  one block in its layer.
+- No rule in a page part restyles a shared component: a selector that ends
+  on a class a shared part defines, and sets a property, fails
+  (`TestPagePartsDoNotRestyleSharedComponents`). The 236 restyles that
+  predate the rule are listed in `pageRestylesToFix` for #1017; a stale
+  entry fails, so the list only shrinks.
 
 ## 12. Deliberately deferred
 

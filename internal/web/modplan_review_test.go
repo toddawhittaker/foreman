@@ -28,7 +28,7 @@ func TestReviewOfTwoModsOneSnapshot(t *testing.T) {
 	}
 	wantIn(t, "plan of one", plain(one), "Install aai-industry in Base?", `<p class="plan-label" id="plan-changes" tabindex="-1">Changes:</p>`,
 		// A stopped world's install is the primary action (DESIGN 7.1).
-		`class="button button--primary" id="act-apply">Install 1 mod</button>`)
+		`class="button button--primary" id="act-apply"><span data-label>Install 1 mod</span></button>`)
 	wantIn(t, "plan of one rows", planRows(one), "aai-industry 1.0.0")
 	if strings.Contains(one, "from the plan</span>") {
 		t.Error("the only mod in a plan offers to take it out; Cancel does that")
@@ -41,7 +41,7 @@ func TestReviewOfTwoModsOneSnapshot(t *testing.T) {
 	// One confirm: both mods and the library, one snapshot.
 	_, both := g.getStatus(plan + "?kind=install&name=aai-industry&name=aai-containers")
 	wantIn(t, "plan of two", both, `hx-params="none"`, `id="mod-aai-industry-remove"`, `id="mod-aai-containers-remove"`, "Install 3 mods")
-	g.wantRedirectHome(g.post(plan, planValues(t, both)))
+	g.wantRedirectTo(PathServer, g.post(plan, planValues(t, both)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestAcceptedInstallClearsSavedPicks(t *testing.T) {
 		t.Errorf("a refused install left picks %v, want both kept", got)
 	}
 
-	g.wantRedirectHome(g.post(plan, v))
+	g.wantRedirectTo(PathServer, g.post(plan, v))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestAcceptedUpdateKeepsSavedPicks(t *testing.T) {
 	g.pick(id, "aai-industry")
 
 	_, body := g.getStatus(planPath(id, url.Values{"kind": {"update"}, "name": {"beta"}}))
-	g.wantRedirectHome(g.post(modsPath(id)+"/plan", planValues(t, body)))
+	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, body)))
 	if got := g.picks(id); len(got) != 1 {
 		t.Errorf("an accepted update left picks %v, want kept", got)
 	}
@@ -252,7 +252,7 @@ func TestAcceptedInstallKeepsOtherSavedPicks(t *testing.T) {
 
 	// Installing a mod that was never picked leaves both picks.
 	_, body := g.getStatus(planPath(id, url.Values{"kind": {"install"}, "name": {"mod-c"}}))
-	g.wantRedirectHome(g.post(plan, planValues(t, body)))
+	g.wantRedirectTo(PathServer, g.post(plan, planValues(t, body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestAcceptedInstallKeepsOtherSavedPicks(t *testing.T) {
 
 	// Installing one pick takes out that one only.
 	_, body = g.getStatus(planPath(id, url.Values{"kind": {"install"}, "name": {"mod-a"}}))
-	g.wantRedirectHome(g.post(plan, planValues(t, body)))
+	g.wantRedirectTo(PathServer, g.post(plan, planValues(t, body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +272,8 @@ func TestAcceptedInstallKeepsOtherSavedPicks(t *testing.T) {
 }
 
 // SPEC 5.12: the review page after Generate from a favorite says the world
-// was made and takes focus; an ordinary review page has no such note.
+// was made, in a toast that leaves focus alone; an ordinary review page has
+// no such note.
 func TestReviewAfterGenerateSaysTheWorldWasMade(t *testing.T) {
 	g := newModsRig(t, true)
 	g.portal.AddZip("aai-industry", "1.0.0")
@@ -280,14 +281,14 @@ func TestReviewAfterGenerateSaysTheWorldWasMade(t *testing.T) {
 
 	q := url.Values{"kind": {"install"}, "name": {"aai-industry"}}
 	_, plain0 := g.getStatus(planPath(id, q))
-	if strings.Contains(plain0, `id="plan-generated"`) {
+	if strings.Contains(plain0, `data-toast>`) {
 		t.Error("an ordinary review page has the generated note")
 	}
 	q.Set(generatedQuery, "1")
 	_, body := g.getStatus(planPath(id, q))
-	wantIn(t, "note", body, `id="plan-generated" tabindex="-1" autofocus`)
+	wantIn(t, "note", body, `<div class="toast toast--success" data-toast data-drop="`+generatedQuery+`">`)
 	wantIn(t, "note text", plain(body), "Generated Club world from the favorite.")
-	if strings.Index(body, `id="plan-generated"`) > strings.Index(body, `id="mod-plan"`) {
-		t.Error("the note is not above the plan")
+	if strings.Contains(body, " autofocus") {
+		t.Error("the toast takes focus")
 	}
 }

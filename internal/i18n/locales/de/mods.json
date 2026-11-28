@@ -298,6 +298,7 @@
   "mods.plan.why.only_needed_by": "nur {mod} brauchte sie",
   "mods.recommended.legend": "Empfohlene Mods",
   "mods.recommended.hint": "Als empfohlen markierte Mods sind schon angehakt. Entferne den Haken, um eine wegzulassen.",
+  "mods.optional.unavailable": "{mod}, von {of} angeboten, wird weggelassen: Es gibt keine Version für dieses Spiel, oder sie würde einen Konflikt verursachen.",
   "mods.recommended.unavailable": "{mod}, empfohlen von {of}, wird weggelassen: Das Mod-Portal hat keine passende Version.",
   "mods.unresolved.legend": "Das Mod-Portal hat {mod} {version} nicht",
   "mods.unresolved.hint": "Der Speicherstand wurde mit dieser Version erstellt. Wähle, was geschehen soll; der Plan kann erst angewendet werden, wenn du das getan hast.",
@@ -361,6 +362,10 @@
   "mods.plan.removed": {
     "one": "{mod} entfernt. Der Plan umfasst {count} Mod.",
     "other": "{mod} entfernt. Der Plan umfasst {count} Mods."
+  },
+  "mods.plan.added": {
+    "one": "Plan aktualisiert: {mod} hinzugefügt. {count} Mod wird geändert.",
+    "other": "Plan aktualisiert: {mod} hinzugefügt. {count} Mods werden geändert."
   },
   "mods.plan.redrawn_conflicts": {
     "one": "Plan aktualisiert: Er hat einen Konflikt und kann deshalb nicht angewendet werden.",
@@ -465,6 +470,18 @@
   "mods.flow.generated": "{name} ist erstellt. Wähle als Nächstes ihre Mods oder überspringe diesen Schritt.",
   "mods.flow.skip": "Zu den Mod-Einstellungen springen",
   "mods.flow.skip_map": "Zu den Karteneinstellungen springen",
+  "mods.ready.changed": "Die Mods wurden geändert, bevor die Karte erstellt wurde.",
+  "mods.ready.changed.link": "Prüfe die Karteneinstellungen.",
   "mods.richtext.warning": "Warnung",
-  "mods.richtext.info": "Hinweis"
+  "mods.richtext.info": "Hinweis",
+  "mods.builtin.base": "Basis-Mod",
+  "mods.builtin.space_age": "Space Age",
+  "mods.builtin.quality": "Qualität",
+  "mods.builtin.elevated_rails": "Hochbahnen",
+  "mods.hit.clash.label": "Warum {mod} hier vielleicht nicht läuft",
+  "mods.hit.clash.dlc_on": "{mod} läuft nicht zusammen mit {dlc}. Schalte Space Age für diese Welt aus oder wähle eine andere Mod.",
+  "mods.hit.clash.dlc_off": "{mod} braucht {dlc}, das zu Space Age gehört. Schalte Space Age für diese Welt ein oder wähle eine andere Mod.",
+  "mods.hit.clash.installed": "{mod} läuft nicht zusammen mit {other}, das diese Welt hat. Entferne {other} bei der Prüfung oder wähle eine andere Mod.",
+  "mods.hit.clash.planned": "{mod} läuft nicht zusammen mit {other}, das im Plan ist. Nimm eine der beiden aus dem Plan.",
+  "mods.hit.clash.space_age_off": "{mod} braucht Space Age. Schalte Space Age für diese Welt ein oder wähle eine andere Mod."
 }

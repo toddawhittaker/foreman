@@ -385,7 +385,7 @@ func TestInstallAppliesThePlanAndOffersUndo(t *testing.T) {
 	wantIn(t, "plan", plain(body), "Install alpha in Base?", "Install 2 mods", "Before mod change", "Download 2 mods")
 	wantIn(t, "plan rows", planRows(body), "beta 1.0.0 (alpha needs it)")
 	v := planValues(t, body)
-	g.wantRedirectHome(g.post(modsPath(id)+"/plan", v))
+	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", v))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +426,7 @@ func TestPlanChangedAppliesNothing(t *testing.T) {
 		t.Error("a changed plan was applied")
 	}
 	// The new plan can be confirmed.
-	g.wantRedirectHome(g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
+	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -503,7 +503,7 @@ func TestDroppingASaveModNeedsConfirmation(t *testing.T) {
 		t.Fatalf("unconfirmed drop: %d\n%s", rep.StatusCode, rep.body)
 	}
 	v.Set("confirm-drops", "1")
-	g.wantRedirectHome(g.post(modsPath(id)+"/plan", v))
+	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", v))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -564,7 +564,7 @@ func TestSyncUnresolvedChoices(t *testing.T) {
 	if rep.StatusCode != http.StatusOK || !strings.Contains(rep.body, `id="act-apply"`) || !strings.Contains(rep.body, "from the uploaded zip") {
 		t.Fatalf("upload answer: %d\n%s", rep.StatusCode, rep.body)
 	}
-	g.wantRedirectHome(g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
+	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -585,7 +585,7 @@ func TestModUpload(t *testing.T) {
 	if staged := planValues(t, rep.body).Get("staged"); !strings.HasPrefix(staged, world.PrefixModStaging) {
 		t.Errorf("the upload was staged as %q, want the prefix %q", staged, world.PrefixModStaging)
 	}
-	g.wantRedirectHome(g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
+	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -615,7 +615,7 @@ func TestModSettingsUploadAndDownload(t *testing.T) {
 	}
 	data := []byte("\x02\x00settings")
 	rep := g.postMultipart(modsPath(id)+"/mod-settings.dat", [][2]string{{"fingerprint", fp[1]}}, "settings", "mod-settings.dat", data)
-	g.wantRedirectHome(rep)
+	g.wantRedirectTo(PathServer, rep)
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -706,13 +706,13 @@ func modPageCases() []pageCase {
 	}
 	form := planForm{Kind: mods.KindSync, Save: "base.zip", Choices: map[string]mods.ChoiceKind{"old": mods.ChoiceWithout}, Confirmed: map[string]bool{}}
 	return []pageCase{
-		{"mods", "todd", 200, ModsPage{World: w, Mods: installed, NoAccount: true, LoadSave: "base.zip", HasSettings: true, Running: true,
+		{"mods", "todd", 200, ModsPage{World: w, Mods: installed, NoAccount: true, LoadSave: "base.zip", HasSettings: true, Running: true, Search: ModSearchPage{World: w, Tab: true},
 			CountdownForm: CountdownForm{Countdown: "60"},
 			Done:          i18n.M("mods.done", "world", w.Name, "label", "x"), Undo: &Offer{Path: "/x", Label: i18n.M("mods.undo")}}},
-		{"mods errors", "todd", 200, ModsPage{World: w, Mods: installed[:1], UploadError: i18n.M("mods.upload.not_mod"),
+		{"mods errors", "todd", 200, ModsPage{World: w, Mods: installed[:1], Search: ModSearchPage{World: w, Tab: true}, UploadError: i18n.M("mods.upload.not_mod"),
 			SettingsError: i18n.M("mods.settings.empty"), Failure: &Failure{Message: i18n.M("mods.error.changed")}}},
 		{"mods plan", "todd", 200, ModsPage{World: w, Mods: installed, Plan: samplePanel(w), Search: ModSearchPage{World: w, Tab: true}}},
-		{"mods plan down", "todd", 200, ModsPage{World: w, Plan: PlanPanel{World: w, Picks: []string{"alpha"},
+		{"mods plan down", "todd", 200, ModsPage{World: w, Search: ModSearchPage{World: w, Tab: true}, Plan: PlanPanel{World: w, Picks: []string{"alpha"},
 			Roots: []PlanNode{{Name: "alpha", Title: "alpha"}}, Unreachable: true, Error: planFull()}}},
 		{"mods unreadable", "todd", 200, ModsPage{World: world.Summary{ID: "x", Name: "X", Unreadable: true}}},
 		{"mod search", "todd", 200, ModSearchPage{World: w, Query: "alpha", NoAccount: true, Installed: map[string]bool{"alpha": true},
@@ -808,7 +808,8 @@ func TestPlanRedrawShowsAConflict(t *testing.T) {
 	id := g.world20("Base", "beta_1.0.0")
 	path := planPath(id, url.Values{"kind": {"install"}, "name": {"fp-main"}})
 	_, body := g.getStatus(path)
-	wantIn(t, "plan", body, `id="mod-fp-conf-optional"`, `hx-post="/worlds/`+id+`/mods/plan/redraw"`)
+	// Unticked, fp-conf would conflict, so it is left out with a note (SPEC 9.2).
+	wantIn(t, "plan", body, `id="plan-unavailable"`, `hx-post="/worlds/`+id+`/mods/plan/redraw"`)
 	if strings.Contains(body, `hx-swap-oob="innerHTML:#announcer"`) {
 		t.Error("a full page load announces a redraw")
 	}
@@ -822,7 +823,7 @@ func TestPlanRedrawShowsAConflict(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("redraw %d", rec.Code)
 	}
-	wantIn(t, "redraw", plain(body), "fp-conf cannot run together with beta", `id="plan-conflicts"`,
+	wantIn(t, "redraw", plain(body), "fp-conf cannot run together with beta", `id="plan-conflicts"`, `id="mod-fp-conf-optional"`,
 		`<div hx-swap-oob="innerHTML:#announcer">Plan updated: it has a conflict, so it cannot be applied.</div>`)
 	if strings.Contains(between(body, `id="mod-plan"`, `</main>`), "autofocus") {
 		t.Error("a redraw moves focus")

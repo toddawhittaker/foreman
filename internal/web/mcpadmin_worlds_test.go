@@ -73,10 +73,14 @@ func strs(v any) []string {
 
 // SPEC 5.10, 21.8, 12.9: delete_world's first call changes nothing and
 // shows the Delete page's sentences; the second deletes after the final
-// snapshot, audited as world-delete with the token's name before the delete.
+// snapshot, which is the only one kept, audited as world-delete with the
+// token's name before the delete. list_deleted_worlds gives its purge date.
 func TestMCPDeleteWorld(t *testing.T) {
 	r := newWorldsRig(t)
 	_, id := r.seedTwo()
+	if _, err := r.worlds.TakeSnapshot(id, "Earlier", "alice"); err != nil {
+		t.Fatal(err)
+	}
 	args := map[string]any{"world_id": id}
 
 	before, audits := dataDigest(r.t, r.worlds.Dirs()), len(r.audits())
@@ -91,7 +95,7 @@ func TestMCPDeleteWorld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantWill(t, strs(preview["will"]), pageText(t, DeletePage{World: sum, FinalSnapshot: true}))
+	wantWill(t, strs(preview["will"]), pageText(t, DeletePage{World: sum}))
 
 	res, out := call(t, r.cs, "delete_world", withCode(args, preview[confirmCodeKey].(string)))
 	if res.IsError || out["done"] != true || out["finished"] != true {
@@ -105,7 +109,7 @@ func TestMCPDeleteWorld(t *testing.T) {
 		t.Errorf("final snapshot: %+v", snaps)
 	}
 	if got := r.auditOf(AuditWorldDelete); len(got) != 1 || got[0].TokenName != "Claude" || got[0].Username != "alice" ||
-		got[0].Detail != deleteDetail("Second", true) || got[0].WorldID != id {
+		got[0].Detail != deleteDetail("Second") || got[0].WorldID != id {
 		t.Errorf("audit: %+v", got)
 	}
 
@@ -113,24 +117,77 @@ func TestMCPDeleteWorld(t *testing.T) {
 	if !strings.Contains(asJSON(del), `"id":"`+id+`"`) || !strings.Contains(asJSON(del), `"untrusted_label":"Before delete"`) {
 		t.Errorf("list_deleted_worlds: %s", asJSON(del))
 	}
+	gone, err := r.worlds.Deleted()
+	if err != nil || len(gone) != 1 {
+		t.Fatalf("deleted: %v %v", gone, err)
+	}
+	if want := `"purge_at":"` + mcpTime(gone[0].PurgeAt()) + `"`; !strings.Contains(asJSON(del), want) {
+		t.Errorf("list_deleted_worlds lacks %s: %s", want, asJSON(del))
+	}
 }
 
-// SPEC 5.10: without a final snapshot none is taken, and the preview says so.
-func TestMCPDeleteWorldNoFinalSnapshot(t *testing.T) {
+// SPEC 5.10, 23.7: a delete always takes its final snapshot. final_snapshot
+// stays for older callers: false is refused and changes nothing, true works.
+func TestMCPDeleteWorldAlwaysTakesFinalSnapshot(t *testing.T) {
 	r := newWorldsRig(t)
 	_, id := r.seedTwo()
-	preview, res, out := confirmCall(t, r.cs, "delete_world", map[string]any{"world_id": id, "final_snapshot": false})
-	if preview["snapshot"] != nil || !slices.Contains(strs(preview["will"]), "No final snapshot will be taken.") {
-		t.Errorf("preview: %s", asJSON(preview))
+	before := dataDigest(r.t, r.worlds.Dirs())
+	res, _ := call(t, r.cs, "delete_world", map[string]any{"world_id": id, "final_snapshot": false})
+	if !res.IsError || !strings.Contains(resultText(res), "always takes a final snapshot") {
+		t.Errorf("final_snapshot false: %s", resultText(res))
 	}
+	if dataDigest(r.t, r.worlds.Dirs()) != before || len(r.auditOf(AuditWorldDelete)) != 0 {
+		t.Error("a refused delete changed something")
+	}
+	preview, res, out := confirmCall(t, r.cs, "delete_world", map[string]any{"world_id": id, "final_snapshot": true})
+	if preview["snapshot"] != "Before delete" || res.IsError || out["done"] != true {
+		t.Fatalf("final_snapshot true: %s %s", asJSON(preview), resultText(res))
+	}
+	if snaps, _ := r.worlds.Snapshots(id); len(snaps) != 1 || snaps[0].Reason != world.ReasonBeforeDelete {
+		t.Errorf("snapshots: %+v", snaps)
+	}
+}
+
+// SPEC 5.10, 21.7, 21.8, 12.9: delete_world_for_good does what the Delete
+// for good page does: its first call changes nothing and says what the page
+// says; the second removes every snapshot, recorded with the token's name.
+func TestMCPDeleteWorldForGood(t *testing.T) {
+	r := newWorldsRig(t)
+	active, id := r.seedTwo()
+	if res, _ := call(t, r.cs, "delete_world_for_good", map[string]any{"world_id": active}); !res.IsError ||
+		!strings.Contains(resultText(res), "no deleted world") {
+		t.Errorf("live world: %s", resultText(res))
+	}
+	if err := r.worlds.Delete(context.Background(), id, "Second", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	args := map[string]any{"world_id": id}
+	before, audits := dataDigest(r.t, r.worlds.Dirs()), len(r.audits())
+	res, preview := call(t, r.cs, "delete_world_for_good", args)
+	if res.IsError || preview["done"] != false || preview[confirmCodeKey] == "" {
+		t.Fatalf("preview: %s %s", resultText(res), asJSON(preview))
+	}
+	if dataDigest(r.t, r.worlds.Dirs()) != before || len(r.audits()) != audits {
+		t.Fatal("the preview changed the data folder or the audit log")
+	}
+	p, err := r.generalServer().deleteForGoodFacts(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantWill(t, strs(preview["will"]), pageText(t, p))
+
+	res, out := call(t, r.cs, "delete_world_for_good", withCode(args, preview[confirmCodeKey].(string)))
 	if res.IsError || out["done"] != true {
-		t.Fatalf("confirm: %s", resultText(res))
+		t.Fatalf("confirm: %s %s", resultText(res), asJSON(out))
 	}
 	if snaps, _ := r.worlds.Snapshots(id); len(snaps) != 0 {
-		t.Errorf("a snapshot was taken: %+v", snaps)
+		t.Errorf("snapshots left: %v", snaps)
 	}
-	if got := r.auditOf(AuditWorldDelete); len(got) != 1 || got[0].Detail != deleteDetail("Second", false) {
+	if got := r.auditOf(AuditWorldDeleteForGood); len(got) != 1 || got[0].TokenName != "Claude" || got[0].WorldID != id {
 		t.Errorf("audit: %+v", got)
+	}
+	if _, del := call(t, r.cs, "list_deleted_worlds", nil); strings.Contains(asJSON(del), id) {
+		t.Errorf("still listed: %s", asJSON(del))
 	}
 }
 
@@ -191,7 +248,7 @@ func TestDeleteRefusedWithoutAuditRecord(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("UI delete: %d\n%s", rec.Code, rec.Body)
 	}
-	if got := r.auditOf(AuditWorldDelete); len(got) != 1 || got[0].TokenName != "" || got[0].Username != "alice" || got[0].Detail != deleteDetail("Second", false) {
+	if got := r.auditOf(AuditWorldDelete); len(got) != 1 || got[0].TokenName != "" || got[0].Username != "alice" || got[0].Detail != deleteDetail("Second") {
 		t.Errorf("UI audit: %+v", got)
 	}
 
@@ -202,7 +259,7 @@ func TestDeleteRefusedWithoutAuditRecord(t *testing.T) {
 	args := map[string]any{"world_id": other}
 	code := askCode(t, r.cs, "delete_world", args)
 	breakAuditLog(t)
-	rec = r.post(deletePath(other), url.Values{"confirm_name": {"Third"}, "final_snapshot": {"on"}}, withCookie(r.cookie))
+	rec = r.post(deletePath(other), url.Values{"confirm_name": {"Third"}}, withCookie(r.cookie))
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("UI delete without the audit log: %d", rec.Code)
 	}
@@ -414,14 +471,15 @@ func TestMCPFavorites(t *testing.T) {
 	}
 }
 
-// SPEC 21.8: exactly delete_world and delete_favorite are two-step here.
+// SPEC 21.8: exactly delete_world, delete_world_for_good and
+// delete_favorite are two-step here.
 func TestMCPWorldToolsHints(t *testing.T) {
 	r := newWorldsRig(t)
 	res, err := r.cs.ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mine := []string{"generate_world", "clone_world", "rename_world", "archive_world", "unarchive_world", "delete_world", "list_deleted_worlds", "list_favorites",
+	mine := []string{"generate_world", "clone_world", "rename_world", "archive_world", "unarchive_world", "delete_world", "list_deleted_worlds", "delete_world_for_good", "list_favorites",
 		"make_favorite", "rename_favorite", "delete_favorite", "list_saves", "choose_save"}
 	seen := 0
 	for _, tool := range res.Tools {
@@ -429,7 +487,7 @@ func TestMCPWorldToolsHints(t *testing.T) {
 			continue
 		}
 		seen++
-		two := tool.Name == "delete_world" || tool.Name == "delete_favorite"
+		two := tool.Name == "delete_world" || tool.Name == "delete_favorite" || tool.Name == "delete_world_for_good"
 		if strings.HasPrefix(tool.Name, "list_") {
 			if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
 				t.Errorf("%s is not read-only", tool.Name)

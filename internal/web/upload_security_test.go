@@ -310,7 +310,8 @@ func (sc *secCase) send(t *testing.T, path, ct string, body io.Reader, length in
 	return reply{StatusCode: resp.StatusCode, Header: resp.Header, body: string(got)}
 }
 
-var hostileImportFields = map[string]string{"name": "Imported", "game_version": "2.0.72"}
+// An empty zip is no save Foreman can read, so the version and Space Age are both chosen (SPEC 5.5).
+var hostileImportFields = map[string]string{"name": "Imported", "game_version": "2.0.72", "space_age": "off"}
 
 // SPEC 14.5, 14.6: a hostile or broken zip is refused, as a save upload and
 // as an import, and leaves no file and no world behind.

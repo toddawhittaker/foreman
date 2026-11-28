@@ -96,6 +96,11 @@ func TestContainerShape(t *testing.T) {
 	if !s.OpenStdin {
 		t.Error("stdin is not open (SPEC 4.3)")
 	}
+	// The image's own health check would open an RCON connection every
+	// 30 seconds, each logged by the game (SPEC 4.3).
+	if s.Healthcheck == nil || !slices.Equal(s.Healthcheck.Test, []string{"NONE"}) {
+		t.Errorf("health check %+v, want it turned off", s.Healthcheck)
+	}
 	h := s.HostConfig
 	if h.RestartPolicy.Name != "unless-stopped" {
 		t.Errorf("restart policy %q", h.RestartPolicy.Name)

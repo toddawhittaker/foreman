@@ -66,6 +66,24 @@ func TestImportPageShowsTheHostPath(t *testing.T) {
 	g.wantMissing("import page", body, g.worlds.Dirs().Imports)
 }
 
+// SPEC 3.5, 5.5: an inbox the operator mounts apart from the data folder is
+// named by its own host path.
+func TestImportPageShowsAnInboxMountedApart(t *testing.T) {
+	fake := fakegame.New(t, fakegame.Config{Images: []string{image21}})
+	g := newGameRigOn(t, fake.Host(), fake)
+	h, err := NewHandler(Deps{Config: g.cfg, Store: g.store, Worlds: g.worlds, Game: g.ctrl, Log: g.slog, Now: g.clock.Now,
+		HostDataDir: "/srv/foreman", HostImportDir: "/srv/factorio-old"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.Close)
+	g.h = h
+	g.liveServer = newLiveServerFor(t, g.harness)
+	body := g.get(PathImport)
+	g.wantContains("import page", body, "<code>/srv/factorio-old</code>")
+	g.wantMissing("import page", body, "/srv/foreman/import")
+}
+
 // SPEC 5.5: several ticked folders each become a world named after
 // the folder, with the save's version and Space Age. An unreadable save is
 // skipped with its reason. One download runs per missing version.
@@ -84,7 +102,8 @@ func TestBulkImport(t *testing.T) {
 	if rep.StatusCode != http.StatusOK {
 		t.Fatalf("status %d\n%s", rep.StatusCode, rep.body)
 	}
-	g.wantContains("result", rep.body, "<strong>Done:</strong> Imported 3 folders.",
+	wantToast(t, "result", rep.body, false, "Imported 3 folders.")
+	g.wantContains("result", rep.body,
 		"<code>broken</code>: Foreman could not read its save", "Downloading the game image for Factorio <code>2.0.77</code>.")
 	g.wantMissing("result", rep.body, "Ignored")
 	if w := g.worldByName("sa"); w.GameVersion != "2.1.24" || !w.SpaceAge {
@@ -128,7 +147,8 @@ func TestImportListsAlreadyImportedFolders(t *testing.T) {
 
 	body := g.get(PathImport)
 	g.wantContains("import page", body, "<strong>Already imported.</strong>", "Imported as First on", `<a href="/worlds/first">Open First</a>`)
-	g.wantContains("world page", g.get("/worlds/first?imported=1"), "<strong>Done:</strong> Imported First.",
+	wantToast(t, "world page", g.get("/worlds/first?imported=1"), false, "Imported First.")
+	g.wantContains("world page", g.get("/worlds/first?imported=1"),
 		"<dt>Imported from</dt><dd>The folder <code>done</code>, save <code>a.zip</code>")
 	g.wantRedirectTo("/worlds/second?imported=1", g.post(PathImportFolder, url.Values{"folder": {"done"}, "name": {"Second"}}))
 }

@@ -3,16 +3,19 @@
 {{define "scripts"}}<script src="{{static "dropzone.js"}}" defer></script>
 <script src="{{static "import.js"}}" defer></script>{{end}}
 
+{{define "head-crumb"}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") "" (t "worlds.import.title"))}}{{end}}
+{{define "head-title"}}{{t "worlds.import.title"}}{{end}}
+
 {{define "content" -}}
 {{with .Page}}
-{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") "" (t "worlds.import.title"))}}
-<h1>{{t "worlds.import.title"}}</h1>
+{{template "pagehead" $}}
 <p class="page-intro">{{t "worlds.import.intro"}}</p>
 {{- with .Result}}
+{{- /* The toast says how many were imported; the way to each new world stays here. */}}
 {{- if .Imported}}
-<div class="message message--success" id="import-result" tabindex="-1" autofocus>
-  <p><strong>{{t "common.label.done"}}</strong> {{t "worlds.import.result.imported" "count" (len .Imported)}}</p>
-  <ul>
+<div class="message message--note" id="import-result">
+  <p id="import-result-lead">{{t "worlds.import.result.imported" "count" (len .Imported)}}</p>
+  <ul aria-labelledby="import-result-lead">
     {{- range .Imported}}
     <li><code>{{.Folder}}</code>: <a href="{{$.Page.WorldPath .WorldID}}">{{t "worlds.import.result.open" "world" .WorldName}}</a></li>
     {{- end}}
@@ -23,7 +26,7 @@
 </div>
 {{- end}}
 {{- with .Skipped}}
-<div class="message message--warning"{{if not $.Page.Result.Imported}} id="import-result" tabindex="-1" autofocus{{end}}>
+<div class="message message--warning" id="import-skipped">
   <p><strong>{{t "common.label.warning"}}</strong> {{t "worlds.import.result.skipped" "count" (len .)}}</p>
   <ul>
     {{- range .}}
@@ -61,9 +64,8 @@
   {{/* The file comes last: the server reads the text fields before it. */}}
   {{template "dropzone" .SourceZone}}
   {{- end}}
-  <div class="actions form-foot">
-    <button type="submit" class="button{{if not .Importable}} button--primary{{end}}">{{t "worlds.import.upload.button"}}</button>
-  </div>
+  {{- /* Only the chosen way's form shows, so each foot's button is that view's one primary. */}}
+  {{template "form-foot" (formFoot "submit" (t "worlds.import.upload.button"))}}
 </form>
 
 <form method="post" action="{{.FolderPath}}" class="panel import-folder" novalidate aria-labelledby="folder-heading">
@@ -91,9 +93,9 @@
     {{- end}}
   </fieldset>
   {{- else if $.Page.Inbox}}
-  <p class="empty" id="folder-source-0" tabindex="-1">{{tHTML "worlds.import.folder.nothing" "zip" (code ".zip")}}</p>
+  {{template "empty" (empty "worlds" (tHTML "worlds.import.folder.nothing" "zip" (code ".zip")) "folder-source-0")}}
   {{- else}}
-  <p class="empty" id="folder-source-0" tabindex="-1">{{t "worlds.import.folder.empty"}}</p>
+  {{template "empty" (empty "worlds" (t "worlds.import.folder.empty") "folder-source-0")}}
   {{- end}}
   {{- with $.Page.Unimportable}}
   <h3>{{t "worlds.import.unimportable.heading"}}</h3>
@@ -109,9 +111,7 @@
   {{- end}}
   {{- end}}
   {{- if .Importable}}
-  <div class="actions form-foot">
-    <button type="submit" class="button button--primary">{{t "worlds.import.folder.button"}}</button>
-  </div>
+  {{template "form-foot" (formFoot "submit" (t "worlds.import.folder.button"))}}
   {{- end}}
 </form>
 
@@ -122,9 +122,7 @@
   <p>{{t "worldfile.import.intro"}}</p>
   {{template "required-note"}}
   {{template "dropzone" .WorldFileZone}}
-  <div class="actions form-foot">
-    <button type="submit" class="button" id="act-upload-world-file">{{t "worldfile.import.button"}}</button>
-  </div>
+  {{template "form-foot" (formFoot "submit" (t "worldfile.import.button") "submitID" "act-upload-world-file")}}
 </form>
 {{end}}
 {{- end}}
@@ -139,7 +137,7 @@
 {{- with .Imported}} <a href="{{$.WorldPath}}">{{t "worlds.import.result.open" "world" .WorldName}}</a>{{end}}
 {{- end}}
 
-{{/* Name, game version and Space Age, shared by both forms. Takes ImportForm. */}}
+{{/* Name, game version and Space Age, shared by both forms; the upload's Space Age is a choice, as the save is read only on upload. Takes ImportForm. */}}
 {{define "import-fields" -}}
 <div class="field">
   <label for="{{.IDPrefix}}-name" class="required">{{t "worlds.import.name.label"}}</label>
@@ -153,7 +151,7 @@
 <div class="field">
   <label for="{{.IDPrefix}}-version-select">{{t "worlds.fact.game_version"}}</label>
   <select id="{{.IDPrefix}}-version-select" name="game_version" hx-get="{{.VersionsPath}}" hx-trigger="load" hx-swap="beforeend">
-    <option value="" id="{{.IDPrefix}}-version-same">{{if .SaveRead}}{{t "worlds.import.version.same_with" "version" .SaveVersion}}{{else}}{{t "worlds.import.version.same"}}{{end}}</option>
+    <option value="" id="{{.IDPrefix}}-version-same">{{if eq .IDPrefix "upload"}}{{t "worlds.import.version.as_made"}}{{else if .SaveRead}}{{t "worlds.import.version.same_with" "version" .SaveVersion}}{{else}}{{t "worlds.import.version.same"}}{{end}}</option>
   </select>
 </div>
 {{- /* One version control: the list, and a version not in it behind a disclosure, as on Generate. */}}
@@ -173,6 +171,21 @@
     {{- end}}
   </div>
 </details>
+{{- if eq .IDPrefix "upload"}}
+{{- /* The save is read only on upload, so Space Age defaults to the save's own, as the version does (SPEC 5.5). */}}
+<fieldset class="field" aria-describedby="upload-space-age-hint{{if not .SpaceAgeError.IsZero}} upload-space-age-error{{end}}">
+  <legend>{{t "worlds.fact.space_age"}}</legend>
+  <p class="hint" id="upload-space-age-hint">{{t "worlds.import.space_age.hint"}}</p>
+  {{- if not .SpaceAgeError.IsZero}}
+  <p class="error" id="upload-space-age-error"><strong>{{t "common.error.label"}}</strong> {{msg .SpaceAgeError}}</p>
+  {{- end}}
+  <label class="check"><input type="radio" id="upload-space-age" name="space_age" value="save"{{if eq .SpaceAgeChoice "" "save"}} checked{{end}}> {{t "worlds.import.space_age.as_made"}}</label>
+  <label class="check"><input type="radio" id="upload-space-age-on" name="space_age" value="on" aria-describedby="upload-space-age-on-hint"{{if eq .SpaceAgeChoice "on"}} checked{{end}}> {{t "worlds.import.space_age.turn_on"}}</label>
+  <p class="hint" id="upload-space-age-on-hint">{{t "worlds.import.space_age.turn_on_hint"}}</p>
+  <label class="check"><input type="radio" id="upload-space-age-off" name="space_age" value="off" aria-describedby="upload-space-age-off-hint"{{if eq .SpaceAgeChoice "off"}} checked{{end}}> {{t "worlds.import.space_age.turn_off"}}</label>
+  <p class="hint" id="upload-space-age-off-hint">{{t "worlds.import.space_age.turn_off_hint"}}</p>
+</fieldset>
+{{- else}}
 <div class="field">
   <label class="check"><input type="checkbox" id="{{.IDPrefix}}-space-age" name="space_age"
     aria-describedby="{{.IDPrefix}}-space-age-hint {{.IDPrefix}}-space-age-warning{{if not .SpaceAgeError.IsZero}} {{.IDPrefix}}-space-age-error{{end}}"
@@ -183,6 +196,7 @@
   <p class="error" id="{{$.IDPrefix}}-space-age-error"><strong>{{t "common.error.label"}}</strong> {{msg .SpaceAgeError}}</p>
   {{- end}}
 </div>
+{{- end}}
 {{- if .CanDownload}}
 <div class="field">
   <label class="check"><input type="checkbox" id="{{.IDPrefix}}-download" name="download" aria-describedby="{{.IDPrefix}}-download-hint"{{if .Download}} checked{{end}}> {{t "worlds.import.download.label"}}</label>
@@ -191,4 +205,3 @@
 {{- end}}
 {{- end}}
 
-{{define "page-width"}}{{"measure"}}{{end}}

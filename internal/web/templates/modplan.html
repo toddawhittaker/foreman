@@ -1,27 +1,18 @@
 {{define "title"}}{{msg .Page.Heading}}{{end}}
 
-{{define "scripts"}}<script src="{{static "dropzone.js"}}" defer></script>{{end}}
+{{define "scripts"}}<script src="{{static "dropzone.js"}}" defer></script><script src="{{static "modsearch.js"}}" defer></script>{{end}}
 
-{{define "rail"}}{{template "world-tabs" .Page.Tabs}}{{end}}
+{{define "head-crumb"}}{{with .Page}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .Tabs.Path .World.Name (printf "%s/mods" .Tabs.Path) (t "mods.tab"))}}{{end}}{{end}}
+{{- /* A redraw swaps in the heading's words too, as adding or taking out a mod changes them. */}}
+{{define "head-title"}}{{with .Page}}<span id="confirm-heading"{{if .Redraw}} hx-swap-oob="true"{{end}}>{{msgHTML .Heading}}</span>{{end}}{{end}}
+{{define "head-nav"}}{{if .Page.InFlow}}{{template "genflow-steps" .Page.Steps}}{{else}}{{template "world-tabs" .Page.Tabs}}{{end}}{{end}}
 
 {{define "content" -}}
+{{template "pagehead" .}}
 {{with .Page}}
-{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .Tabs.Path .World.Name (printf "%s/mods" .Tabs.Path) (t "mods.tab"))}}
-{{- /* A redraw swaps in the heading too, as adding or taking out a mod changes it. */}}
-<h1 id="confirm-heading"{{if .Redraw}} hx-swap-oob="true"{{end}}>{{msgHTML .Heading}}</h1>
-{{template "rail" $}}
-{{- if .InFlow}}
-{{template "genflow-steps" .Steps}}
-{{- end}}
 {{- /* A redraw says the new plan through #announcer; focus stays where it was, except after a conflict fix, which moves it to the conflicts or changes and so gets a short sentence (WCAG 4.1.3). */}}
 {{- if .Redraw}}
 <div hx-swap-oob="innerHTML:#announcer">{{msg .Announce}}</div>
-{{- end}}
-{{- if .Generated}}
-{{- /* Outside #mod-plan so a redraw keeps it; first in the page, so it wins the autofocus below it (SPEC 5.12). */}}
-<div class="message message--success" id="plan-generated" tabindex="-1" autofocus>
-  <p><strong>{{t "common.label.done"}}</strong> {{t "favorites.review.generated" "name" .World.Name}}</p>
-</div>
 {{- end}}
 {{- /* Ticking an optional mod or choosing for an unresolved one redraws this block with the new plan (SPEC 9.14). */}}
 <div id="mod-plan" class="mod-plan">
@@ -80,7 +71,7 @@
 <p>{{t "mods.plan.nothing"}}</p>
 {{- if .StepFoot}}
 {{- /* Step 2's footer: nothing to install, so Next goes straight on (SPEC 5.6). */}}
-<div class="actions flow-foot">
+<div class="actions form-foot">
   {{template "genflow-back" .Back}}
   <a href="{{.NextPath}}" class="button button--primary" id="plan-next">{{msg .NextLabel}}</a>
 </div>
@@ -108,7 +99,8 @@
     {{- end}}
     <input type="hidden" name="hash" value="{{.Hash}}">
     <input type="hidden" name="fingerprint" value="{{.Fingerprint}}">
-    {{- /* On a wide screen the changes lead and what happens next sits beside them, with the button. */}}
+    {{- /* The choices, then the steps, the buttons and last the changes: the order a phone reads. A tick grows the changes, which sit below every control, so no box, step or button moves. On a wide screen the choices hold the first column and the rest stacks beside them in the same order (DESIGN 8.11). */}}
+    {{- if or .AsksRequired .Drops $.Page.RecommendedRows $.Page.OptionalRows .Plan.Orphans .Plan.Unavailable .Plan.Unresolved}}
     <div class="confirm__main">
     {{- if .AsksRequired}}
     {{template "required-note"}}
@@ -123,33 +115,6 @@
       {{- end}}
     </div>
     {{- end}}
-    {{- /* One shape for every kind: the changes, then the choices, then the steps (DESIGN 8.11). */}}
-    {{- $groups := .Groups}}
-    {{- $kept := .Kept}}
-    {{- if or $groups $kept}}
-    {{- /* A label, not a heading: the box holds no heading of its own (DESIGN 7.4). It takes focus after a removal or a fix redraws the plan. */}}
-    <p class="plan-label" id="plan-changes" tabindex="-1"{{if and .Redraw (or .Form.Removed (and .Form.Fixed (not .Plan.Conflicts)))}} autofocus{{end}}>{{t "mods.plan.changes"}}</p>
-    {{- /* Choosing a release in a row redraws the plan and its dependencies; the server checks it against the portal's list (SPEC 9.2, 9.3). Arrow keys on a closed list fire a change per press; the form replaces an older redraw with the newest, so the last choice wins. */}}
-    {{- if $versions}}
-    <p class="hint" id="plan-versions-hint">{{t "mods.version.hint" "line" .Line}}</p>
-    {{- end}}
-    {{- with $groups}}
-    <dl class="plan-groups">
-      {{- range .}}
-      <div><dt>{{msg .Title}}</dt><dd><ul class="plan-items" role="list">{{range .Items}}{{template "plan-item" ($.Page.Row .)}}{{end}}</ul></dd></div>
-      {{- end}}
-    </dl>
-    {{- end}}
-    {{- with $kept}}
-    <details class="disclosure">
-      <summary>{{t "mods.plan.kept" "count" (len .)}}</summary>
-      <ul class="plan-items" role="list">{{range .}}{{template "plan-item" ($.Page.Row .)}}{{end}}</ul>
-    </details>
-    {{- end}}
-    {{- end}}
-    {{- if .Nothing}}
-    <p id="plan-same">{{t "mods.version.same"}}</p>
-    {{- end}}
     {{- with $.Page.RecommendedRows}}
     {{- /* Each box also sends its name as offered, so an unticked one reads as declined (SPEC 9.2). */}}
     <fieldset id="plan-recommended">
@@ -157,15 +122,18 @@
       <p class="hint">{{t "mods.recommended.hint"}}</p>
       {{- range .}}
       <input type="hidden" name="offered" value="{{.Offer.Name}}">
+      <input type="hidden" name="shown" value="{{.Offer.Name}}">
       {{template "plan-offer" .}}
       {{- end}}
     </fieldset>
     {{- end}}
     {{- with $.Page.OptionalRows}}
+    {{- /* Each box also sends its name as shown, so a redraw keeps the rows in the order the page showed them and adds new offers at the end. */}}
     <fieldset>
       <legend>{{t "mods.optional.legend"}}</legend>
       <p class="hint">{{t "mods.optional.hint"}}</p>
       {{- range .}}
+      <input type="hidden" name="shown" value="{{.Offer.Name}}">
       {{template "plan-offer" .}}
       {{- end}}
     </fieldset>
@@ -184,7 +152,7 @@
     {{- with .Plan.Unavailable}}
     <ul class="hint" id="plan-unavailable">
       {{- range .}}
-      <li>{{tHTML "mods.recommended.unavailable" "mod" (ident .Name) "of" (ident .Of)}}</li>
+      <li>{{if .Recommended}}{{tHTML "mods.recommended.unavailable" "mod" (ident .Name) "of" (ident .Of)}}{{else}}{{tHTML "mods.optional.unavailable" "mod" (ident .Name) "of" (ident .Of)}}{{end}}</li>
       {{- end}}
     </ul>
     {{- end}}
@@ -213,14 +181,11 @@
       {{- end}}
     </fieldset>
     {{- end}}
-    {{- if or .Plan.Optional .Plan.Unresolved $versions}}
-    {{- /* With script, a change redraws the plan; without it, this button does. */}}
-    <noscript><div class="actions"><button type="submit" class="button" formaction="{{.RedrawPath}}" formnovalidate>{{t "mods.plan.recalculate"}}</button></div></noscript>
-    {{- end}}
     </div>
-    <div class="confirm__side">
+    {{- end}}
     {{- /* A plan with a conflict cannot be applied, so it does not say what applying does (SPEC 17.8). */}}
     {{- if not (or .Plan.Conflicts .Form.FavoriteVersion .Nothing)}}
+    <div class="confirm__side">
     <p id="plan-steps">{{t "common.confirm.will"}}</p>
     <ol class="plan-steps">
       {{- with .Downloads}}
@@ -238,7 +203,10 @@
     </ol>
     {{- /* In step 2 the install goes on to step 3, so no Undo is offered with a result. */}}
     <p>{{t "mods.plan.step.fails"}}{{if not .StepFoot}} {{t "mods.plan.undo"}}{{end}}</p>
+    </div>
     {{- end}}
+    {{- if or (and .Running .CanApply) (not .StepFoot)}}
+    <div class="confirm__act">
     {{- if and .Running .CanApply}}
     {{template "countdown" .CountdownForm}}
     {{- end}}
@@ -246,16 +214,53 @@
     <div class="actions">
       <a href="{{.ModsPath}}">{{t "mods.plan.cancel"}}</a>
       {{- if .CanApply}}
-      <button type="submit" class="button {{if .Danger}}button--danger{{else}}button--primary{{end}}" id="act-apply">{{msg .Button}}{{if not .ButtonRecommended.IsZero}} {{msg .ButtonRecommended}}{{end}}</button>
+      {{- /* data-room, the label's longest words while an offer may change it, holds the button's box, so Cancel before it never moves (DESIGN 6). */}}
+      <button type="submit" class="button {{if .Danger}}button--danger{{else}}button--primary{{end}}" id="act-apply"{{with .ButtonRoom}} data-room="{{range $i, $m := .}}{{if $i}} {{end}}{{msg $m}}{{end}}"{{end}}><span data-label>{{msg .Button}}{{if not .ButtonRecommended.IsZero}} {{msg .ButtonRecommended}}{{end}}</span></button>
       {{- end}}
       {{- /* The step's own action comes first; skipping it is the secondary way on (SPEC 5.6). */}}
       {{- if .InFlow}}<a href="{{.NextPath}}" id="plan-skip">{{t "mods.flow.skip"}}</a>{{end}}
     </div>
     {{- end}}
     </div>
+    {{- end}}
+    {{- $groups := .Groups}}
+    {{- $kept := .Kept}}
+    {{- $recalc := or .Plan.Optional .Plan.Unresolved $versions}}
+    {{- if or $groups $kept .Nothing $recalc}}
+    <div class="confirm__changes">
+    {{- if or $groups $kept}}
+    {{- /* A label, not a heading: the box holds no heading of its own (DESIGN 7.4). It takes focus after a removal or a fix redraws the plan. */}}
+    <p class="plan-label" id="plan-changes" tabindex="-1"{{if and .Redraw (or .Form.Removed (and .Form.Fixed (not .Plan.Conflicts)))}} autofocus{{end}}>{{t "mods.plan.changes"}}</p>
+    {{- /* Choosing a release in a row redraws the plan and its dependencies; the server checks it against the portal's list (SPEC 9.2, 9.3). Arrow keys on a closed list fire a change per press; the form replaces an older redraw with the newest, so the last choice wins. */}}
+    {{- if $versions}}
+    <p class="hint" id="plan-versions-hint">{{t "mods.version.hint" "line" .Line}}</p>
+    {{- end}}
+    {{- with $groups}}
+    <dl class="plan-groups">
+      {{- range .}}
+      <div><dt>{{msg .Title}}</dt><dd><ul class="plan-items" role="list">{{range .Items}}{{template "plan-item" ($.Page.Row .)}}{{end}}</ul></dd></div>
+      {{- end}}
+    </dl>
+    {{- end}}
+    {{- with $kept}}
+    <details class="disclosure">
+      <summary>{{t "mods.plan.kept" "count" (len .)}}</summary>
+      <ul class="plan-items" role="list">{{range .}}{{template "plan-item" ($.Page.Row .)}}{{end}}</ul>
+    </details>
+    {{- end}}
+    {{- end}}
+    {{- if .Nothing}}
+    <p id="plan-same">{{t "mods.version.same"}}</p>
+    {{- end}}
+    {{- if $recalc}}
+    {{- /* With script, a change redraws the plan; without it, this button does. */}}
+    <noscript><div class="actions"><button type="submit" class="button" formaction="{{.RedrawPath}}" formnovalidate>{{t "mods.plan.recalculate"}}</button></div></noscript>
+    {{- end}}
+    </div>
+    {{- end}}
     {{- if .StepFoot}}
     {{- /* Step 2's footer: Next installs the plan as Install would, with the same checks and snapshot, then goes on to step 3 (SPEC 5.6). While a conflict stands there is no Next. */}}
-    <div class="actions flow-foot">
+    <div class="actions form-foot">
       {{template "genflow-back" .Back}}
       <a href="{{.NextPath}}" id="plan-skip">{{t "mods.flow.skip"}}</a>
       {{- if .CanApply}}

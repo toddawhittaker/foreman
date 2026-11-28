@@ -322,6 +322,7 @@
   "mods.plan.why.only_needed_by": "был нужен только для {mod}",
   "mods.recommended.legend": "Рекомендуемые моды",
   "mods.recommended.hint": "Рекомендуемые моды уже отмечены. Снимите отметку, чтобы не добавлять мод.",
+  "mods.optional.unavailable": "{mod} (предлагается модом {of}) не будет добавлен: у него нет версии для этой игры или он вызовет конфликт.",
   "mods.recommended.unavailable": "{mod} (рекомендует {of}) не будет добавлен: на портале модов нет подходящей версии.",
   "mods.unresolved.legend": "На портале модов нет {mod} {version}",
   "mods.unresolved.hint": "Сохранение создано с этой версией. Выберите, что делать; пока вы не выберете, план нельзя применить.",
@@ -389,6 +390,11 @@
     "one": "Убран {mod}. В плане {count} мод.",
     "few": "Убран {mod}. В плане {count} мода.",
     "many": "Убран {mod}. В плане {count} модов."
+  },
+  "mods.plan.added": {
+    "one": "План обновлён: добавлен {mod}. Меняется {count} мод.",
+    "few": "План обновлён: добавлен {mod}. Меняются {count} мода.",
+    "many": "План обновлён: добавлен {mod}. Меняются {count} модов."
   },
   "mods.plan.redrawn_conflicts": {
     "one": "План обновлён: в нём {count} конфликт, поэтому его нельзя применить.",
@@ -504,6 +510,18 @@
   "mods.flow.generated": "Мир {name} создан. Теперь выберите его моды или пропустите этот шаг.",
   "mods.flow.skip": "Пропустить и перейти к настройкам модов",
   "mods.flow.skip_map": "Пропустить и перейти к настройкам карты",
+  "mods.ready.changed": "Моды изменены до создания карты.",
+  "mods.ready.changed.link": "Проверьте настройки карты.",
   "mods.richtext.warning": "Предупреждение",
-  "mods.richtext.info": "Примечание"
+  "mods.richtext.info": "Примечание",
+  "mods.builtin.base": "Базовый мод",
+  "mods.builtin.space_age": "Space Age",
+  "mods.builtin.quality": "Качество",
+  "mods.builtin.elevated_rails": "Надземные рельсы",
+  "mods.hit.clash.label": "Почему {mod} может здесь не работать",
+  "mods.hit.clash.dlc_on": "{mod} не может работать вместе с {dlc}. Выключите Space Age для этого мира или выберите другой мод.",
+  "mods.hit.clash.dlc_off": "Для {mod} нужен {dlc}, который входит в Space Age. Включите Space Age для этого мира или выберите другой мод.",
+  "mods.hit.clash.installed": "{mod} не может работать вместе с {other}, который есть в этом мире. Удалите {other} при проверке или выберите другой мод.",
+  "mods.hit.clash.planned": "{mod} не может работать вместе с {other}, который есть в плане. Уберите один из них из плана.",
+  "mods.hit.clash.space_age_off": "Для {mod} нужен Space Age. Включите Space Age для этого мира или выберите другой мод."
 }

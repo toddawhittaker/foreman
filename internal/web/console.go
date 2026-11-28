@@ -109,7 +109,12 @@ func newConsoleHistory() *consoleHistory {
 	return &consoleHistory{byWorld: map[string][]consoleEntry{}}
 }
 
+// A reply of only blank lines, such as the game's /time on a map that has
+// not yet run a second, is kept as no reply, so the page says so (SPEC 8.4).
 func (h *consoleHistory) add(id string, e consoleEntry) {
+	if strings.TrimSpace(e.Reply) == "" {
+		e.Reply = ""
+	}
 	e.Reply, e.Cut = cutUTF8(e.Reply, maxReplyBytes)
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -334,7 +339,7 @@ func (s *server) handleConsoleSend(w http.ResponseWriter, r *http.Request, u sto
 		return
 	}
 	if err != nil {
-		p.Announce = labelled(i18n.M("common.error.label"), p.Failure)
+		// The refusal is a toast, which reads itself out (DESIGN 6).
 		s.respond(w, r, http.StatusConflict, u.Username, p)
 		return
 	}
@@ -424,4 +429,14 @@ func (l *liveStream) lines(event string, lines []string) error {
 		return err
 	}
 	return l.rc.Flush()
+}
+
+// Toasts: a command the game did not take is summed up over the page, in
+// the page and in a script's answer, out of band; the field's own refusal
+// stays at the field (DESIGN 6, "Toasts").
+func (p ConsolePage) Toasts() []Toast {
+	if p.Failure.IsZero() {
+		return nil
+	}
+	return []Toast{{Error: true, Text: p.Failure}}
 }

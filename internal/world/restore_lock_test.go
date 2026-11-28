@@ -102,7 +102,7 @@ func TestRestoreDeletedRefusesANameTakenWhileItRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Delete(t.Context(), id, "Second", true, "a"); err != nil {
+	if err := m.Delete(t.Context(), id, "Second", "a"); err != nil {
 		t.Fatal(err)
 	}
 	list, err := m.Snapshots(id)

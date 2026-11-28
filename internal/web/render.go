@@ -144,6 +144,37 @@ type ErrorPage struct {
 	// the link home: the likely next step.
 	ActionLabel i18n.Msg
 	ActionPath  string
+	// Area is the top bar's link for the area the address falls under, and
+	// AreaTabs that area's tabs ("settings" or "worlds"), with SettingsTab
+	// the settings tab marked current. Render fills them from the address,
+	// so an error keeps its area (DESIGN 6, "Sub-navigation").
+	Area        string
+	AreaTabs    string
+	SettingsTab string
+}
+
+func (p ErrorPage) navItem() string { return p.Area }
+
+// errorArea is the area an address falls under, for its error page.
+func errorArea(path string, p ErrorPage) ErrorPage {
+	under := func(prefix string) bool { return path == prefix || strings.HasPrefix(path, prefix+"/") }
+	switch {
+	case strings.HasPrefix(path, "/settings/"):
+		p.Area, p.AreaTabs = generalPath(), "settings"
+		// The tabs that have a page under them mark it as current but not the page.
+		for prefix, tab := range map[string]string{generalPath(): "general-confirm", PathNotifications: "notification", usersPath(): "user", PathAPITokens: "api-token"} {
+			if under(prefix) {
+				p.SettingsTab = tab
+			}
+		}
+	case under("/worlds"), under(PathFavorites), under(PathDeleted), under(PathGenerate), under(PathImport):
+		p.Area, p.AreaTabs = PathWorlds, "worlds"
+	case under(PathSnapshots):
+		p.Area = PathSnapshots
+	case under(PathConsole), under(PathChat):
+		p.Area = PathServer
+	}
+	return p
 }
 
 // publicPage is a page anyone may see without signing in (SPEC 9.16). It is
@@ -463,22 +494,27 @@ func (r *Renderer) sharedFuncs() template.FuncMap {
 		"clock": func(t time.Time) string { return t.UTC().Format("15:04 UTC") },
 		// momentUTC and momentUTCSeconds are a <time> element for a sentence
 		// that holds a time, for tHTML.
-		"momentUTC": momentUTC,
-		"momentUTCSeconds": func(t time.Time) i18n.Fragment {
-			return i18n.Moment(t.UTC().Format(time.RFC3339), t.UTC().Format("2006-01-02 15:04:05 UTC"))
-		},
-		"deletedPath":   func() string { return PathDeleted },
-		"favoritesPath": func() string { return PathFavorites },
-		"signInPath":    func() string { return PathSignIn },
-		"setupPath":     func() string { return PathSetup },
-		"signOutPath":   func() string { return PathSignOut },
-		"signedOutPath": func() string { return PathSignedOut },
-		"languagePath":  func() string { return PathLanguage },
-		"themePath":     func() string { return PathTheme },
-		"languages":     func() []i18n.Language { return i18n.Languages },
+		"momentUTC":        momentUTC,
+		"momentUTCSeconds": momentUTCSeconds,
+		"momentDay":        momentDay,
+		"deletedPath":      func() string { return PathDeleted },
+		"favoritesPath":    func() string { return PathFavorites },
+		"signInPath":       func() string { return PathSignIn },
+		"setupPath":        func() string { return PathSetup },
+		"signOutPath":      func() string { return PathSignOut },
+		"signedOutPath":    func() string { return PathSignedOut },
+		"languagePath":     func() string { return PathLanguage },
+		"themePath":        func() string { return PathTheme },
+		"languages":        func() []i18n.Language { return i18n.Languages },
 		// english is a key's English, for a word shown in English beside
 		// the page's language, as the language menu's label is.
 		"english": func(key string) string { return i18n.English.T(key) },
+		// empty and formFoot make the input of the empty and form-foot
+		// partials, and workingWords checks the working partial's words
+		// (components.html).
+		"empty":        emptyState,
+		"formFoot":     formFoot,
+		"workingWords": workingWords,
 	}
 }
 
@@ -547,7 +583,7 @@ func localeFuncs(loc i18n.Locale) template.FuncMap {
 
 // partials are template files that no route renders on their own: every page
 // loads them, and each defines templates the pages include.
-var partials = []string{"mapgenform", "generatepreview", "failure", "modportal", "dropzone", "mapexchange", "saveplayers", "worldexportcard", "genflowsteps", "modsettingsform"}
+var partials = []string{"mapgenform", "generatepreview", "failure", "modportal", "dropzone", "mapexchange", "saveplayers", "worldexportcard", "genflowsteps", "modsettingsform", "components", "pagehead", "toast"}
 
 var partialFiles = func() []string {
 	out := make([]string, len(partials))
@@ -616,10 +652,22 @@ func (r *Renderer) template(loc i18n.Locale, p Page) (*template.Template, error)
 	return t, nil
 }
 
+// loadStatic reads every file under static. The stylesheet's parts under
+// static/css are served only joined, as foreman.css.
 func (r *Renderer) loadStatic() error {
-	return fs.WalkDir(staticFS, "static", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+	add := func(name string, body []byte, ct string) {
+		sum := sha256.Sum256(body)
+		r.static[name] = staticFile{body: body, contentType: ct, hash: hex.EncodeToString(sum[:])[:16]}
+	}
+	err := fs.WalkDir(staticFS, "static", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
 			return err
+		}
+		if d.IsDir() {
+			if p == "static/css" {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		ct, ok := staticTypes[path.Ext(p)]
 		if !ok {
@@ -629,14 +677,18 @@ func (r *Renderer) loadStatic() error {
 		if err != nil {
 			return err
 		}
-		sum := sha256.Sum256(body)
-		r.static[strings.TrimPrefix(p, "static/")] = staticFile{
-			body:        body,
-			contentType: ct,
-			hash:        hex.EncodeToString(sum[:])[:16],
-		}
+		add(strings.TrimPrefix(p, "static/"), body, ct)
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	css, err := stylesheet()
+	if err != nil {
+		return err
+	}
+	add(stylesheetName, css, staticTypes[".css"])
+	return nil
 }
 
 // staticURL adds the file's content hash, so a new binary with a changed
@@ -696,6 +748,9 @@ func menuReturn(req *http.Request) string {
 // before anything is written, so on error the response is untouched and the
 // caller can still send an ErrorPage.
 func (r *Renderer) Render(w http.ResponseWriter, req *http.Request, status int, user string, lamp LiveState, banner []TokenRow, newer string, p Page) error {
+	if e, ok := p.(ErrorPage); ok && e.Area == "" {
+		p = errorArea(req.URL.Path, e)
+	}
 	t, err := r.template(localeOf(req), p)
 	if err != nil {
 		return err
@@ -818,4 +873,15 @@ func (r *Renderer) serveStatic(w http.ResponseWriter, req *http.Request, name st
 // time (SPEC 17.11).
 func momentUTC(t time.Time) i18n.Fragment {
 	return i18n.Moment(t.UTC().Format(time.RFC3339), t.UTC().Format(notify.TimeLayout))
+}
+
+// momentDay is a <time> element for a sentence that holds a date alone.
+func momentDay(t time.Time) i18n.Fragment {
+	return i18n.Day(t.UTC().Format(time.RFC3339), t.UTC().Format("2006-01-02"))
+}
+
+// momentUTCSeconds is momentUTC to the second, for a time that tells one
+// snapshot from the next.
+func momentUTCSeconds(t time.Time) i18n.Fragment {
+	return i18n.Moment(t.UTC().Format(time.RFC3339), t.UTC().Format("2006-01-02 15:04:05 UTC"))
 }

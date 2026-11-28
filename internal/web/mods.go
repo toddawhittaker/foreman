@@ -229,11 +229,21 @@ type ModsPage struct {
 	NoModSettings bool
 	// Generated says step 1 has just made the world (SPEC 5.6, 17.9).
 	Generated bool
+	// Ready says the world's map settings are saved, so its set-up is done
+	// and the tab is the world's own (SPEC 5.6).
+	Ready bool
 }
 
 // InFlow says the tab is step 2 of the guided Generate: the world has
-// new_map and no save (SPEC 5.6).
-func (p ModsPage) InFlow() bool { return p.World.Unfinished }
+// new_map and no save, and is not yet Ready (SPEC 5.6).
+func (p ModsPage) InFlow() bool { return p.World.Unfinished && !p.Ready }
+
+// MapNote says a mod change on a Ready world ended well: step 4's controls
+// come from the mods, so its saved settings may need a look (SPEC 5.6).
+func (p ModsPage) MapNote() bool { return p.Ready && !p.Done.IsZero() }
+
+// MapSettingsPath is step 4 of Generate, the Ready world's Change setup.
+func (p ModsPage) MapSettingsPath() string { return newMapPath(p.World.ID) }
 
 // Steps is the step bar with step 2 current.
 func (p ModsPage) Steps() []FlowStep { return flowSteps(p.World.ID, flowStepMods, p.NoModSettings) }
@@ -426,6 +436,35 @@ func builtinName(name string) bool {
 	return false
 }
 
+// builtinTitle is a built-in mod's name in the reader's language, or zero
+// for any other mod. The portal titles them "[reserved]", so the game's own
+// names in each language stand in (SPEC 9.7, 22.3).
+func builtinTitle(name string) i18n.Msg {
+	switch name {
+	case world.ModBase:
+		return i18n.M("mods.builtin.base")
+	case "space-age":
+		return i18n.M("mods.builtin.space_age")
+	case "quality":
+		return i18n.M("mods.builtin.quality")
+	case "elevated-rails":
+		return i18n.M("mods.builtin.elevated_rails")
+	}
+	return i18n.Msg{}
+}
+
+// modArg is a mod as a message argument: a built-in mod by the game's name
+// for it, any other by title, a mod's own words a page translator leaves be.
+func modArg(name, title string) any {
+	if m := builtinTitle(name); !m.IsZero() {
+		return m
+	}
+	if strings.TrimSpace(title) == "" {
+		title = name
+	}
+	return i18n.Ident(title)
+}
+
 func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User) {
 	sum, ok := s.modsWorld(w, r, u)
 	if !ok {
@@ -479,7 +518,7 @@ func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User
 
 // modsPage reads the world's mods and what the tab offers.
 func (s *server) modsPage(ctx context.Context, sum world.Summary) (ModsPage, error) {
-	p := ModsPage{World: sum, CountdownForm: s.countdownForm(ctx), UploadLimit: zoneLimit(s.modUploadLimit(ctx))}
+	p := ModsPage{World: sum, CountdownForm: s.countdownForm(ctx), UploadLimit: zoneLimit(s.modUploadLimit(ctx)), Ready: s.ready(ctx, sum)}
 	if sum.Newer || sum.Unreadable {
 		return p, nil
 	}
@@ -819,6 +858,8 @@ type ModSearchPage struct {
 	// forms that change it without script.
 	Plan   PlanPanel
 	Return string
+	// clash is each row's caution, by mod name.
+	clash map[string]HitClash
 }
 
 func (ModSearchPage) templateName() string { return "modsearch" }
@@ -882,6 +923,10 @@ type HitAct struct {
 	Path, Return  string
 	// OOB marks a slot sent after a change, to swap in place.
 	OOB bool
+	// Clash says why the mod may not run here; "+" stays, since the
+	// review page offers the fix (SPEC 9.1, 9.2).
+	Clash   *HitClash
+	ClashID string
 }
 
 // Act is a result's state and control.
@@ -896,6 +941,9 @@ func (p ModSearchPage) Act(name string) HitAct {
 		a.State, a.NeededBy = "needed", p.Plan.NeededBy(name)
 	default:
 		a.State = "add"
+	}
+	if c, ok := p.clash[name]; ok && a.State != "installed" {
+		a.Clash, a.ClashID = &c, modID(name, "clash")
 	}
 	return a
 }
@@ -952,6 +1000,11 @@ func (s *server) handleModSearch(w http.ResponseWriter, r *http.Request, u store
 	}
 	p.LinkMiss = miss
 	p.Results = pageOfHits(hits, readPage(q.Get("page")))
+	names := make([]string, len(p.Results.Rows))
+	for i, h := range p.Results.Rows {
+		names[i] = h.Name
+	}
+	p.clash = s.rowClashes(r.Context(), sum, p.Plan, names)
 	s.page(w, r, http.StatusOK, u.Username, p)
 }
 
@@ -1006,6 +1059,9 @@ type planForm struct {
 	// Declined are recommended mods the admin unticked. A box cannot send
 	// "unticked", so each recommended box sends its name as "offered" too.
 	Declined []string
+	// Shown are the offers in the order the page showed them, so a redraw
+	// keeps that order and adds new offers at the end.
+	Shown []string
 	// Kept are offered orphans the admin unticked; each orphan box sends
 	// its name as "orphan-offered" too, for the same reason (SPEC 9.4).
 	Kept []string
@@ -1023,6 +1079,10 @@ type planForm struct {
 	// Removed names the mod a click just took out of the plan, for the
 	// sentence the redraw announces. The link carries it; the plan does not.
 	Removed string
+	// Added names the offer a tick just put in the plan, for the same
+	// sentence. It comes from the box htmx names as the trigger, never
+	// from the form.
+	Added string
 	// AlsoDisable and AlsoRemove are installed mods a conflict's fix turns
 	// off in the same plan; Fixed names the one a click just added, for
 	// the sentence the redraw announces (SPEC 9.2, 17.9).
@@ -1046,17 +1106,41 @@ const (
 	orphanField        = "orphan"
 	orphanOfferedField = "orphan-offered"
 	keptField          = "kept"
+	shownField         = "shown"
 	versionPrefix      = "version-"
 	draftField         = "draft"
 )
 
 var planKinds = []mods.Kind{mods.KindInstall, mods.KindUpdate, mods.KindSync, mods.KindEnable, mods.KindDisable, mods.KindRemove, mods.KindUpload}
 
+// toasts: in the guided Generate, the Mods step says the world was just made
+// (SPEC 5.6). It came from the address, so toast.js drops the parameter.
+func (p ModsPage) toasts() []Toast {
+	if p.InFlow() && p.Generated {
+		return []Toast{{Text: i18n.M("mods.flow.generated", "name", p.World.Name), Drop: []string{generatedQuery}}}
+	}
+	return nil
+}
+
+// toasts: the review after Generate from a favorite, or after a save
+// upload, says the world was made (SPEC 5.12, 5.5). A redraw keeps the
+// toast already shown.
+func (p ModPlanPage) toasts() []Toast {
+	switch {
+	case p.Redraw:
+	case p.Generated:
+		return []Toast{{Text: i18n.M("favorites.review.generated", "name", p.World.Name), Drop: []string{generatedQuery}}}
+	case p.Imported:
+		return []Toast{{Text: i18n.M("worlds.world.imported", "name", p.World.Name), Drop: []string{importedQuery}}}
+	}
+	return nil
+}
+
 // readPlanForm reads a request from a query or a posted form; ok is false
 // for one no page offers.
 func readPlanForm(v url.Values) (planForm, bool) {
 	f := planForm{
-		Kind: mods.Kind(v.Get("kind")), Names: v["name"], Optional: v["optional"],
+		Kind: mods.Kind(v.Get("kind")), Names: v["name"], Optional: v["optional"], Shown: v[shownField],
 		Save: v.Get("save"), Staged: v.Get("staged"), Hash: v.Get("hash"), Fingerprint: v.Get("fingerprint"),
 		DropsConfirmed: v.Get(dropsField) == "1",
 		Choices:        map[string]mods.ChoiceKind{}, Confirmed: map[string]bool{},
@@ -1081,7 +1165,7 @@ func readPlanForm(v url.Values) (planForm, bool) {
 		}
 	}
 	// Each name can cost a portal request, so a crafted list is bounded.
-	if !slices.Contains(planKinds, f.Kind) || len(f.Names) > store.MaxModPlanNames || len(f.Optional) > store.MaxModPlanNames || len(f.Declined) > store.MaxModPlanNames ||
+	if !slices.Contains(planKinds, f.Kind) || len(f.Names) > store.MaxModPlanNames || len(f.Optional) > store.MaxModPlanNames || len(f.Declined) > store.MaxModPlanNames || len(f.Shown) > store.MaxModPlanNames ||
 		len(f.AlsoDisable)+len(f.AlsoRemove) > store.MaxModPlanNames {
 		return planForm{}, false
 	}
@@ -1121,8 +1205,11 @@ type ModPlanPage struct {
 	// mod's drop zone shows.
 	UploadLimit uint64
 	World       world.Summary
-	Form        planForm
-	Plan        mods.Plan
+	// Ready says the world's set-up is done, so the review is the world's
+	// own (SPEC 5.6).
+	Ready bool
+	Form  planForm
+	Plan  mods.Plan
 	// Hash is the plan's digest the form posts back; Fingerprint the mods
 	// folder's.
 	Hash, Fingerprint string
@@ -1166,6 +1253,9 @@ type ModPlanPage struct {
 	// Generated says the world was just made from a favorite, whose mods
 	// this plan installs (SPEC 5.12).
 	Generated bool
+	// Imported says the world was just made from an uploaded save, whose
+	// mods this plan matches (SPEC 5.5, 9.8).
+	Imported bool
 	// Have are the world's mods now, for the conflicts' fixes.
 	Have []world.InstalledMod
 	// facts are the titles and offered mods' details, by mod name.
@@ -1326,6 +1416,8 @@ func (p ModPlanPage) Announce() i18n.Msg {
 		return i18n.M("mods.plan.fixed", "count", p.Count())
 	case p.Form.Removed != "":
 		return i18n.M("mods.plan.removed", "mod", p.Form.Removed, "count", p.Count())
+	case p.Form.Added != "":
+		return i18n.M("mods.plan.added", "mod", p.Form.Added, "count", p.Count())
 	}
 	return i18n.M("mods.plan.redrawn", "count", p.Count())
 }
@@ -1352,8 +1444,9 @@ func (p ModPlanPage) Tabs() WorldTabs {
 	return t
 }
 
-// InFlow says the review is step 2 of the guided Generate (SPEC 5.6).
-func (p ModPlanPage) InFlow() bool { return p.World.Unfinished }
+// InFlow says the review is step 2 of the guided Generate: the world is
+// Unfinished and not yet Ready (SPEC 5.6).
+func (p ModPlanPage) InFlow() bool { return p.World.Unfinished && !p.Ready }
 
 // Steps is the step bar with step 2 current. The plan is about to change
 // the mods, so step 3 stays a link, which passes on when it has nothing.
@@ -1470,6 +1563,33 @@ func (p ModPlanPage) ButtonRecommended() i18n.Msg {
 		return i18n.M("mods.plan.button.recommended", "count", n)
 	}
 	return i18n.Msg{}
+}
+
+// ButtonRoom is the confirming button's longest words while the plan
+// offers mods to tick: its label at a two-digit count, the plural form most
+// languages write longest, then the recommended words when an offer is
+// recommended. The button keeps that box, so ticking an offer never widens
+// it and moves Cancel beside it (DESIGN 6, "Controls stay put"). Empty when
+// nothing is offered, as then the label cannot change.
+func (p ModPlanPage) ButtonRoom() []i18n.Msg {
+	if len(p.Plan.Optional) == 0 {
+		return nil
+	}
+	const wide = 88
+	room := []i18n.Msg{roomCount(p.Button(), wide)}
+	if p.installLabel() && slices.ContainsFunc(p.Plan.Optional, func(o mods.Offer) bool { return o.Recommended }) {
+		room = append(room, i18n.M("mods.plan.button.recommended", "count", wide))
+	}
+	return room
+}
+
+// roomCount is m with its count set to n.
+func roomCount(m i18n.Msg, n int) i18n.Msg {
+	args := maps.Clone(m.Args)
+	if _, ok := args["count"]; ok {
+		args["count"] = n
+	}
+	return i18n.Msg{Key: m.Key, Args: args}
 }
 
 // installLabel says the button is the plain "Install" one.
@@ -1645,7 +1765,7 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 	// drafts, which would push out the admin's own. The admin's click on
 	// Try again is same-origin and opens the same short address.
 	if !fromThisSite(r) {
-		p := ModPlanPage{World: sum, Error: i18n.M("mods.error.cross_site"), Retry: true, RetryTo: modsPath(sum.ID)}
+		p := ModPlanPage{World: sum, Ready: s.ready(r.Context(), sum), Error: i18n.M("mods.error.cross_site"), Retry: true, RetryTo: modsPath(sum.ID)}
 		if to := r.URL.RequestURI(); len(to) <= maxAddress {
 			p.RetryTo = to
 		}
@@ -1661,6 +1781,7 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 	p := s.planPage(r.Context(), sum, f, s.carriedCountdown(r.Context(), q))
 	p.Draft, p.DraftLost = s.drafts.keep(token, u.ID, sum.ID, p.Form), lost
 	p.Generated = q.Get(generatedQuery) != ""
+	p.Imported = q.Get(importedQuery) != ""
 	// htmx swaps only a 2xx reply, so a redraw that finds a conflict or a
 	// portal failure still answers 200 for the page to show it.
 	if isHTMX(r) {
@@ -1750,6 +1871,12 @@ func (s *server) continuePath(ctx context.Context, sum world.Summary) string {
 // start makes the map. A world with a save is neither (SPEC 5.6).
 func setupReady(sum world.Summary, mapSaved bool) bool { return sum.Unfinished && mapSaved }
 
+// ready is setupReady for sum, reading the audit log only for an Unfinished
+// world.
+func (s *server) ready(ctx context.Context, sum world.Summary) bool {
+	return sum.Unfinished && setupReady(sum, s.mapSettingsSaved(ctx, sum.ID))
+}
+
 // mapSettingsSaved says step 4 has been saved for the world: its save is
 // in the audit log (SPEC 12.9). A log that cannot be read says no, so
 // Continue shows step 3, which can be skipped.
@@ -1818,6 +1945,7 @@ func (s *server) handlePlanRedraw(w http.ResponseWriter, r *http.Request, u stor
 		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
 		return
 	}
+	f.Added = tickedOffer(r.Header.Get("HX-Trigger"), f.Optional)
 	token := r.PostForm.Get(draftField)
 	if !isHTMX(r) {
 		token = s.drafts.keep(token, u.ID, sum.ID, f)
@@ -1831,6 +1959,17 @@ func (s *server) handlePlanRedraw(w http.ResponseWriter, r *http.Request, u stor
 	p := s.planPage(r.Context(), sum, f, s.carriedCountdown(r.Context(), r.PostForm))
 	p.Draft, p.Redraw = s.drafts.keep(token, u.ID, sum.ID, p.Form), true
 	s.page(w, r, http.StatusOK, u.Username, p)
+}
+
+// tickedOffer is the offer whose box, named by its id in trigger, is
+// ticked in optional; "" when the redraw came from anything else.
+func tickedOffer(trigger string, optional []string) string {
+	for _, n := range optional {
+		if trigger != "" && modID(n, "optional") == trigger {
+			return n
+		}
+	}
+	return ""
 }
 
 // carriedCountdown is the stop countdown a plan page shows: the one v
@@ -1883,7 +2022,7 @@ func planStatus(p ModPlanPage) int {
 
 // planPage works out the plan for f now. A failure to do so is in Error.
 func (s *server) planPage(ctx context.Context, sum world.Summary, f planForm, form CountdownForm) ModPlanPage {
-	p := ModPlanPage{World: sum, Form: f, CountdownForm: form, ConfirmErrors: map[string]i18n.Msg{}, UploadLimit: zoneLimit(s.modUploadLimit(ctx))}
+	p := ModPlanPage{World: sum, Ready: s.ready(ctx, sum), Form: f, CountdownForm: form, ConfirmErrors: map[string]i18n.Msg{}, UploadLimit: zoneLimit(s.modUploadLimit(ctx))}
 	st := s.game.Status(sum.ID)
 	p.Running = game.IsRunning(st.State)
 	if !p.Running {
@@ -1937,7 +2076,7 @@ func (s *server) planFacts(ctx context.Context, p ModPlanPage) map[string]ModFac
 	pick := func(limit int, names ...string) []string {
 		var got []string
 		for _, n := range names {
-			if n == "" || seen[n] || installed[n].BuiltIn || installed[n].Local {
+			if n == "" || seen[n] || builtinName(n) || installed[n].Local {
 				continue
 			}
 			if limit >= 0 && len(got) >= limit {

@@ -1,4 +1,4 @@
-import { test, expect, planRow, checkPage, setUpModsWorld, doneBox, live, version20 } from "./foreman.js";
+import { test, expect, planRow, checkPage, setUpModsWorld, doneBox, live, version20, redrawn } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -208,4 +208,52 @@ test("a row with every action fits at large text", { tag: "@looks" }, async ({ p
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await checkPage(page);
   await page.screenshot({ path: `../screenshots/mods-version-large-text-${test.info().project.name}.png`, fullPage: true });
+});
+
+// Choosing a release keeps the version list's box and its row's other parts
+// where they were, whatever the chosen option's length (DESIGN 7.8).
+test("choosing a release moves nothing in its row", async ({ page, foreman, fakeGame, fakePortal }) => {
+  await fakePortal!.add("fp-ver", "1.0.0");
+  await fakePortal!.add("fp-ver", "2.0.0");
+  await setUpModsWorld(page, foreman, fakeGame!, world);
+  const boxes = () =>
+    page.locator("#mod-plan .plan-row").first().evaluate((row) =>
+      [row, ...row.querySelectorAll("select, .plan-row__name")].map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height];
+      }),
+    );
+  for (const size of [{ width: 1920, height: 1080 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    for (const theme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.goto("/worlds/base/mods/plan?kind=install&name=fp-ver");
+      const before = await boxes();
+      const scrollY = await page.evaluate(() => window.scrollY);
+      // The boxes are read once the redraw is in, not while the old plan still shows.
+      await redrawn(page, "mod-plan", async () => {
+        const reply = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/mods/plan/redraw"));
+        await page.getByLabel("Version of fp-ver").selectOption("1.0.0");
+        await reply;
+      });
+      await expect(page.getByLabel("Version of fp-ver")).toHaveValue("1.0.0");
+      expect(await boxes(), `${size.width} ${theme}`).toEqual(before);
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+    }
+  }
+});
+
+// The review after Generate from a favorite says the world was made once:
+// the address drops the mark after the first draw, so a reload or Back
+// does not say it again (SPEC 5.12, 17.21).
+test("the world-made toast shows once, not again on reload", async ({ page, foreman, fakeGame, fakePortal }) => {
+  await fakePortal!.add("fp-ver", "1.0.0");
+  await setUpModsWorld(page, foreman, fakeGame!, world);
+  await page.goto("/worlds/base/mods/plan?kind=install&name=fp-ver&generated=1");
+  await expect(page.locator("#toasts [data-toast]")).toContainText("from the favorite.");
+  await expect.poll(() => new URL(page.url()).searchParams.has("generated")).toBe(false);
+  expect(new URL(page.url()).searchParams.get("name")).toBe("fp-ver");
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Install fp-ver in Base?" })).toBeVisible();
+  await expect(page.locator("#toasts [data-toast]")).toHaveCount(0);
 });

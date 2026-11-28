@@ -52,10 +52,18 @@ func TestParseTimeReplyTrimsWhitespace(t *testing.T) {
 // Any reply not in the game's form is refused: wrong order, repeated parts,
 // "and" in the wrong place, bad joiners, bad plurals, out-of-range values,
 // other units, other languages, and text that is not a /time reply.
+// SPEC 8.15: a map at tick 0 answers /time with nothing, which is a play
+// time of zero, not an unknown one.
+func TestParseTimeReplyReadsTheEmptyReplyAsZero(t *testing.T) {
+	for _, reply := range []string{"", "   ", "\n", " \t\r\n"} {
+		if got, err := ParseTimeReply(reply); err != nil || got != 0 {
+			t.Errorf("ParseTimeReply(%q) = %v, %v; want 0, nil", reply, got, err)
+		}
+	}
+}
+
 func TestParseTimeReplyRefusesAnythingElse(t *testing.T) {
 	for _, reply := range []string{
-		"",
-		"   ",
 		"garbage",
 		"276 hours and",
 		"276 hours and 40 minutes and 3 seconds", // "and" twice

@@ -110,7 +110,7 @@ func TestGeneralPageShowsSettings(t *testing.T) {
 	}
 }
 
-// SPEC 13.1, rulings 8 and 12: a save stores every changed value, audits
+// SPEC 13.1: a save stores every changed value, audits
 // each with its old and new value, leaves the unchanged ones alone, and
 // gives the new retention to the world manager.
 func TestGeneralSaveStoresAuditsAndApplies(t *testing.T) {
@@ -137,7 +137,7 @@ func TestGeneralSaveStoresAuditsAndApplies(t *testing.T) {
 			t.Errorf("%s audited without a change: %v", action, got)
 		}
 	}
-	if body := hn.get(generalPath()+"?done=saved", withCookie(c)).Body.String(); !strings.Contains(body, `id="done-message"`) || !strings.Contains(body, `value="3"`) {
+	if body := hn.get(generalPath()+"?done=saved", withCookie(c)).Body.String(); !strings.Contains(body, `class="toast toast--success" data-toast`) || !strings.Contains(body, `value="3"`) {
 		t.Error("the done page does not show the saved values")
 	}
 }
@@ -183,7 +183,7 @@ func TestGeneralNeedsSignIn(t *testing.T) {
 	}
 }
 
-// SPEC 6.6, ruling 8: lowering retention deletes nothing when saved; the
+// SPEC 6.6: lowering retention deletes nothing when saved; the
 // page says how many automatic snapshots across how many worlds will go.
 func TestGeneralLoweringRetentionDeletesNothingAndCounts(t *testing.T) {
 	hn := newHarness(t, nil)
@@ -201,8 +201,15 @@ func TestGeneralLoweringRetentionDeletesNothingAndCounts(t *testing.T) {
 		t.Fatalf("%d snapshots after saving, %v; want 4", len(list), err)
 	}
 	body := hn.get(generalPath()+"?done=saved", withCookie(c)).Body.String()
-	if !strings.Contains(body, `id="general-trim"`) || !strings.Contains(body, "3 automatic snapshots will be removed") || !strings.Contains(body, "Worlds affected: 1.") {
-		t.Errorf("the page does not count what will go:\n%s", between(body, `id="general-trim"`, "</div>"))
+	// The toast closes, so the count, the one record of what the save will
+	// remove, stays in the page as plain text (DESIGN 6, "Toasts").
+	toast := between(body, `<div id="toasts" class="toasts">`, "</div></div>")
+	if !strings.Contains(toast, "Saved. The new settings apply from now on.") || strings.Contains(toast, "snapshots will be removed") {
+		t.Errorf("the toast is not the short Saved:\n%s", toast)
+	}
+	note := between(body, `id="general-trim"`, "</div>")
+	if !strings.Contains(note, "3 automatic snapshots will be removed") || !strings.Contains(note, "Worlds affected: 1.") {
+		t.Errorf("the page does not count what will go:\n%s", note)
 	}
 	// The next automatic snapshot trims the world to the new figure.
 	hn.clock.Advance(time.Minute)
@@ -306,7 +313,7 @@ func (r *foremanRig) worldWithAutos(t *testing.T, n int) string {
 	return id
 }
 
-// SPEC 21.8, ruling 10: an argument left out keeps its value; one outside
+// SPEC 21.8: an argument left out keeps its value; one outside
 // its range is refused, and a refused call still spends its code.
 func TestMCPSetForemanSettingsRefusesBadValues(t *testing.T) {
 	r := newForemanRig(t, keyed)
@@ -328,7 +335,7 @@ func TestMCPSetForemanSettingsRefusesBadValues(t *testing.T) {
 	}
 }
 
-// SPEC 21.8, ruling 10: a setting that changed since the preview saves
+// SPEC 21.8: a setting that changed since the preview saves
 // nothing and returns a fresh preview and code.
 func TestMCPSetForemanSettingsMovedState(t *testing.T) {
 	r := newForemanRig(t, keyed)

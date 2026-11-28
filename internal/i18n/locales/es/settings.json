@@ -35,7 +35,6 @@
   "settings.auto_pause.label": "Pausar cuando no haya nadie en línea",
   "settings.gameplay": "Jugabilidad",
   "settings.network": "Red",
-  "settings.network.summary": "Límites de subida",
   "settings.default.game": "Valor predeterminado del juego: {value}",
   "settings.default.number": "Valor predeterminado del juego: {value}. Vacía el campo para usarlo.",
   "settings.default.on": "Valor predeterminado del juego: activado",

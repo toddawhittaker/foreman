@@ -100,16 +100,20 @@ func pageCases() []pageCase {
 		{"world rename error", "todd", 400, WorldPage{World: world.Summary{ID: "base", Name: "Base"}, Name: "Other",
 			NameError: i18n.M("worlds.error.name_taken")}},
 		{"world newer", "todd", 200, WorldPage{World: world.Summary{ID: "future", Name: "Future", Newer: true}}},
-		{"delete", "todd", 200, DeletePage{World: world.Summary{ID: "base", Name: longName, DiskBytes: 2_100_000_000}, FinalSnapshot: true}},
+		{"delete", "todd", 200, DeletePage{World: world.Summary{ID: "base", Name: longName, DiskBytes: 2_100_000_000}}},
 		{"delete name error", "todd", 400, DeletePage{World: world.Summary{ID: "base", Name: "Base"}, ConfirmName: "base",
 			NameError: i18n.M("worlds.delete.wrong_name", "name", "Base")}},
 		{"delete refused", "todd", 409, DeletePage{World: world.Summary{ID: "base", Name: "Base", Active: true},
 			Error: i18n.M("worlds.error.active")}},
 		{"deleted empty", "todd", 200, DeletedPage{}},
 		{"deleted listed", "todd", 200, DeletedPage{More: true, Worlds: []world.DeletedWorld{
-			{ID: "base", Name: longName, Snapshots: snapshotsCase().Snapshots},
+			{ID: "base", Name: longName, Snapshots: snapshotsCase().Snapshots, DeletedAt: time.Date(2026, 11, 3, 14, 25, 0, 0, time.UTC)},
 			{ID: "other", Name: "Other", Snapshots: snapshotsCase().Snapshots[1:]},
 		}}},
+		{"delete for good", "todd", 200, DeleteForGoodPage{World: world.DeletedWorld{ID: "base", Name: longName, Snapshots: snapshotsCase().Snapshots},
+			Bytes: 2_100_000_000, Frees: 1_900_000_000}},
+		{"delete for good name error", "todd", 400, DeleteForGoodPage{World: world.DeletedWorld{ID: "base", Name: "Base", Snapshots: snapshotsCase().Snapshots[:1]},
+			ConfirmName: "base", NameError: i18n.M("worlds.delete.wrong_name", "name", "Base")}},
 		{"restore deleted", "todd", 200, RestorePage{WorldID: "base", WorldName: longName, Snapshot: snapshotsCase().Snapshots[0], Deleted: true}},
 		{"import empty", "todd", 200, ImportPage{InboxDir: "/data/import", Folder: ImportForm{IDPrefix: "folder"}, Upload: ImportForm{IDPrefix: "upload"}}},
 		{"import errors", "todd", 400, ImportPage{InboxDir: "/data/import",
@@ -733,7 +737,7 @@ func TestSignInRateLimit(t *testing.T) {
 }
 
 // A busy server is a form-level message: no field is marked invalid, and
-// the message takes focus like the rate-limit one.
+// the message is a toast over the page, as the rate-limit one is.
 func TestSignInBusyIsFormLevel(t *testing.T) {
 	r := newTestRenderer(t)
 	_, body := render(t, r, pageCase{status: 503, page: SignInPage{Busy: true}})
@@ -743,8 +747,8 @@ func TestSignInBusyIsFormLevel(t *testing.T) {
 	if strings.Contains(body, "aria-invalid") {
 		t.Error("a busy page marks a field invalid")
 	}
-	if !strings.Contains(body, `id="error-summary" tabindex="-1" autofocus`) {
-		t.Error("busy message does not take focus")
+	if !strings.Contains(body, `<div class="toast toast--error" data-toast>`) {
+		t.Error("busy message is not a toast")
 	}
 }
 
@@ -946,8 +950,8 @@ func TestPageAssetsResolve(t *testing.T) {
 	_, body := render(t, r, pageCase{status: 200, page: WorldsPage{}, user: "todd"})
 	re := regexp.MustCompile(`(?:href|src|srcset)="(` + regexp.QuoteMeta(PathStatic) + `[^" ]+)`)
 	found := re.FindAllStringSubmatch(body, -1)
-	if len(found) != 22 {
-		t.Fatalf("want three icons, the stylesheet, htmx, its SSE extension, text.js, time.js, menu.js, subnav.js, about.js, live.js, the wordmark in the bar, the wordmark again in the About dialog and eight flags, found %v", found)
+	if len(found) != 23 {
+		t.Fatalf("want three icons, the stylesheet, htmx, its SSE extension, text.js, time.js, menu.js, subnav.js, toast.js, about.js, live.js, the wordmark in the bar, the wordmark again in the About dialog and eight flags, found %v", found)
 	}
 	for _, m := range found {
 		u := strings.ReplaceAll(m[1], "&amp;", "&")
@@ -961,7 +965,7 @@ func TestPageAssetsResolve(t *testing.T) {
 
 // The stylesheet uses colour only through tokens (DESIGN 3).
 func TestCSSHasNoRawColoursOutsideTokens(t *testing.T) {
-	css, err := staticFS.ReadFile("static/foreman.css")
+	css, err := stylesheet()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1051,21 +1055,23 @@ func TestPlayerRowsOfferTheirActions(t *testing.T) {
 	wantNone(t, "the stop's list", html, "<details", "act-kick")
 }
 
-// The result of a player action shows once in the players card, above the
-// table and outside its live region, with Undo posting the opposite change
-// back to the Server page (DESIGN 8.12).
+// The result of a player action shows once, as a toast, and its Undo sits
+// under the table, outside its live region, so no row moves; Undo posts the
+// opposite change back to the Server page (DESIGN 6, 8.12).
 func TestPlayerResultOnTheServerPage(t *testing.T) {
 	body := pageHTML(t, liveOpsCase(func(p *ServerPage) {
 		p.PlayerResult = &PlayerResult{WorldID: "base", WorldName: "Base", Action: game.PlayerPromote, Name: "alice", Return: PathServer}
 	}))
 	wantAll(t, "the Server page", body,
-		`<div class="message message--success" id="player-done" tabindex="-1" autofocus>`,
+		`<div class="toast toast--success" data-toast>`,
 		"alice is now an admin of Base.",
+		`<div class="actions result-undo" id="player-undo">`,
 		`<form method="post" action="/worlds/base/players/demote">`,
 		`Undo: remove alice as admin`)
-	done, region := strings.Index(body, `id="player-done"`), strings.Index(body, `sse-swap="players"`)
-	if done < 0 || region < 0 || done > region {
-		t.Errorf("the result must come before the players region: result at %d, region at %d", done, region)
+	wantNone(t, "the Server page", body, `id="player-done"`, "autofocus")
+	undoAt, region := strings.Index(body, `id="player-undo"`), strings.Index(body, `sse-swap="players"`)
+	if undoAt < 0 || region < 0 || undoAt < region {
+		t.Errorf("the Undo must come after the players region: Undo at %d, region at %d", undoAt, region)
 	}
 	undo := body[strings.Index(body, `action="/worlds/base/players/demote"`):]
 	wantAll(t, "the Undo form", undo[:strings.Index(undo, "</form>")], `<input type="hidden" name="return" value="/">`)
@@ -1074,8 +1080,8 @@ func TestPlayerResultOnTheServerPage(t *testing.T) {
 		p.PlayerResult = &PlayerResult{WorldID: "base", WorldName: "Base", Action: game.PlayerKick, Name: "alice",
 			Error: i18n.M("players.error.refused", "name", "alice", "world", "Base"), Reply: "Player not found."}
 	}))
-	wantAll(t, "a refused kick", body, `id="player-error"`, `<span lang="en">Player not found.</span>`)
-	wantNone(t, "a refused kick", body, `id="player-done"`)
+	wantAll(t, "a refused kick", body, `<div class="toast toast--error" data-toast>`, `Player not found.`)
+	wantNone(t, "a refused kick", body, `id="player-undo"`, `toast--success`)
 }
 
 // The crash notice names the catalogue's reason in plain words, and a
@@ -1246,7 +1252,7 @@ func TestPlayerIDsAreUniqueWhateverTheName(t *testing.T) {
 		}
 	}
 	// The fixed ids are the page's own, not a player's.
-	for _, id := range []string{"player-done", "ps-undo", "players-heading"} {
+	for _, id := range []string{"player-undo", "ps-undo", "players-heading"} {
 		if seen[id] != 1 {
 			t.Errorf("id %q appears %d times, want once", id, seen[id])
 		}

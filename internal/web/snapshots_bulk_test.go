@@ -129,7 +129,7 @@ func TestBulkDeleteConfirmationCountsTheSelectionTogether(t *testing.T) {
 		t.Fatalf("status %d", rec.Code)
 	}
 	for _, want := range []string{
-		`<h1 id="confirm-heading">Delete 2 snapshots?</h1>`, `Base: &#34;First&#34;, taken`, `Base: &#34;Second&#34;, taken`,
+		`<h1>Delete 2 snapshots?</h1>`, `Base: &#34;First&#34;, taken`, `Base: &#34;Second&#34;, taken`,
 		"Free " + world.FormatBytes(together) + " of disk space",
 		"Already deleted", "is deleted already",
 		`<input type="hidden" name="snap" value="` + ref(id, first.Name) + `">`,
@@ -257,7 +257,7 @@ func TestBulkDeleteReportsWhatStayed(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Foreman deleted the snapshot taken", "1 of 2 snapshots were not deleted.",
-		"The last try failed: Another operation is running on this world.", `<h1 id="confirm-heading">Delete 1 snapshot?</h1>`,
+		"The last try failed: Another operation is running on this world.", `<h1>Delete 1 snapshot?</h1>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q:\n%s", want, body)
@@ -454,6 +454,32 @@ func TestRemovedCountIgnoresJunk(t *testing.T) {
 	for _, v := range []string{"abc", "-3", "0", ""} {
 		if body := hn.get(PathSnapshots+"?removed="+v, withCookie(c)).Body.String(); strings.Contains(body, "Foreman deleted") {
 			t.Errorf("removed=%q shows a result", v)
+		}
+	}
+}
+
+// DESIGN 6, "Toasts": Select all automatic with no automatic snapshot says
+// so in a toast, which takes no room and no focus, so nothing on the page
+// moves; on both lists.
+func TestSelectAllAutomaticWithNoneSaysSoInAToast(t *testing.T) {
+	hn := newHarness(t, nil)
+	c := hn.signIn()
+	id, _ := hn.seedTwo()
+	if _, err := hn.worlds.TakeSnapshot(id, "Mine", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{PathSnapshots, snapshotsPath(id)} {
+		rec := hn.post(path+"/select", url.Values{"select": {"automatic"}}, withCookie(c))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("POST %s/select: %d", path, rec.Code)
+		}
+		body := rec.Body.String()
+		if strings.Contains(body, `id="tick-note"`) {
+			t.Errorf("%s: the note is drawn in the page", path)
+		}
+		region := body[strings.Index(body, `id="toasts"`):]
+		if !strings.Contains(region, "There are no automatic snapshots to tick.") {
+			t.Errorf("%s: no toast says there was nothing to tick", path)
 		}
 	}
 }

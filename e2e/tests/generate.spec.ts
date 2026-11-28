@@ -63,7 +63,7 @@ test("a world with the defaults takes three clicks from the Server page and land
   await page.getByLabel("World name").fill("Fresh start");
   await page.getByRole("button", { name: "Next: Mods" }).click();
 
-  await expect(page).toHaveURL("/worlds/fresh-start/mods?generated=1");
+  await expect(page).toHaveURL(/\/worlds\/fresh-start\/mods(\?generated=1)?$/);
   await expectWithin(clicks, 3, "generate a world with the defaults");
   await checkPage(page);
 
@@ -177,13 +177,15 @@ test("a long world name fits at any width", { tag: "@looks" }, async ({ page, fo
   const name = "A very long world name ".repeat(3).trim().slice(0, 60);
   await page.getByLabel("World name").fill(name);
   await page.getByRole("button", { name: "Next: Mods" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
+  // Step 2's title is the step's name, as on the other steps; the world's name is in the crumb (DESIGN 8.6).
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mods");
+  await expect(page.locator(".pagehead__crumb")).toContainText(name);
   await checkPage(page);
 });
 
 // DESIGN 8.6: on a desktop Preview size sits above the picture, in reach
-// without scrolling, and where the window is tall enough the whole pane fits
-// between the top strip and the action bar, the picture shrinking to the room left.
+// without scrolling; the picture takes the column's width and never shrinks
+// for what shows under it (DESIGN 8.8).
 for (const [width, height] of [[1920, 950], [1440, 780]] as const) {
   test(`the preview pane keeps Preview size in reach at ${width}x${height}`, { tag: "@looks" }, async ({ page, foreman, fakeGame }, info) => {
     test.skip(info.project.name.startsWith("phone"), "a desktop layout");
@@ -201,11 +203,15 @@ for (const [width, height] of [[1920, 950], [1440, 780]] as const) {
         scroll: pane.scrollHeight,
         client: pane.clientHeight,
         slider: document.querySelector(".gen-preview .field.step")!.getBoundingClientRect().bottom,
-        bar: document.querySelector(".gen-actions")!.getBoundingClientRect().top,
+        bar: document.querySelector(".generate > .form-foot")!.getBoundingClientRect().top,
+        picture: document.querySelector(".gen-preview .pictures img")!.getBoundingClientRect().width,
+        column: pane.clientWidth - parseFloat(getComputedStyle(pane).paddingLeft) - parseFloat(getComputedStyle(pane).paddingRight),
       };
     });
     expect(m.top).toBe(0);
-    if (height >= 950) expect(m.scroll).toBeLessThanOrEqual(m.client + 1);
+    // The picture is as wide as the pane's column, whatever the window's height (DESIGN 8.8): the
+    // pane scrolls under it rather than shrink it to the room left.
+    expect(m.picture).toBeGreaterThan(m.column * 0.9);
     expect(m.slider).toBeLessThanOrEqual(m.bar);
     await expect(page.locator(".gen-preview .field.step")).toBeInViewport({ ratio: 1 });
     // A card narrower than the column sits in its middle.
@@ -287,7 +293,7 @@ test("Space Age is refused for 1.1 on step 1, and the fixed form makes the world
   await expect(page.locator("#error-summary")).toContainText("Space Age needs Factorio 2.0 or later");
   await page.getByLabel("Space Age is on").uncheck();
   await page.getByRole("button", { name: "Next: Mods" }).click();
-  await expect(page).toHaveURL("/worlds/old-game/mods?generated=1");
+  await expect(page).toHaveURL(/\/worlds\/old-game\/mods(\?generated=1)?$/);
   expect(worldJSON(foreman.dataDir, "old-game")).toMatchObject({ game_version: "1.1.110", space_age: false });
 });
 
@@ -478,7 +484,7 @@ test.describe("the preview keeps focus and says what happened", () => {
     await expect(button).toHaveAttribute("aria-disabled", "true");
     await expect(button).not.toHaveAttribute("disabled", "");
     await expect(button).toBeFocused();
-    await expect(page.locator("#preview-wait")).toBeVisible();
+    await expect(page.locator("#preview-status .working")).toBeVisible();
 
     await expect(planetPictures(page)).toHaveCount(5);
     await expect(button).toBeFocused();
@@ -884,7 +890,7 @@ test.describe("without script", () => {
 
     await page.locator("#generate-preset").selectOption({ label: "Death world" });
     await page.getByRole("button", { name: "Finish" }).click();
-    await expect(page.locator("#map-refilled")).toContainText("The settings below were filled from the preset “Death world”.");
+    await expect(page.locator("#toasts .toast--error")).toContainText("The settings below were filled from the preset “Death world”.");
     await expect(page.locator("#mg-nauvis-enemy-base-size")).toHaveValue("200");
     await save(page);
     expect(worldJSON(foreman.dataDir, id).new_map.preset).toBe("death-world");
@@ -910,7 +916,7 @@ for (const [name, size, axis] of [
     await page.setViewportSize(size);
     await setUp(page, foreman, fakeGame!);
     await openNewMap(page);
-    const bar = page.locator(".generate > .gen-actions");
+    const bar = page.locator(".generate > .form-foot");
     await expect(page.locator("#preview-button")).toBeVisible();
     await bar.locator("#flow-back").focus();
     const seen: { id: string; pos: number }[] = [];

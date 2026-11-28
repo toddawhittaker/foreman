@@ -97,6 +97,7 @@ func (m *Manager) RestoreHeld(ctx context.Context, id, name, by string) (Snapsho
 	if err != nil {
 		return before, err
 	}
+	m.forgetDeleteRecord(id)
 	if err := syncDir(worlds, "."); err != nil {
 		m.log.Warn("restore: could not sync the worlds folder", "world", id, "error", err)
 	}
@@ -199,6 +200,7 @@ func (m *Manager) restoreDeleted(ctx context.Context, id string, snap Snapshot) 
 		_ = worlds.RemoveAll(staging)
 		return err
 	}
+	m.forgetDeleteRecord(id)
 	m.finishCommitted(ctx, worlds, id)
 	return nil
 }

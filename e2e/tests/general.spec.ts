@@ -55,9 +55,14 @@ test("a save stores every value and the page shows them again", async ({ page })
   await saveLimit(page).fill("2048");
   await modLimit(page).fill("300");
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page).toHaveURL("/settings/general?done=saved");
-  await expect(page.locator("#done-message")).toContainText("Saved. The new settings apply from now on.");
+  // The toast came from the address, which drops its parameter (SPEC 17.21).
+  await expect(page.locator("#toasts .toast--success")).toBeVisible();
+  await expect(page).toHaveURL("/settings/general");
+  await expect(page.locator("#toasts .toast--success")).toContainText("Saved. The new settings apply from now on.");
   await checkPage(page);
+  // Shown once: a reload says nothing (DESIGN 6, "Toasts").
+  await page.reload();
+  await expect(page.locator("#toasts [data-toast]")).toHaveCount(0);
   await page.goto("/settings/general");
   await expect(retention(page)).toHaveValue("5");
   await expect(countdown(page)).toHaveValue("0");
@@ -129,10 +134,15 @@ test("confirming saves every value and deletes nothing yet", { tag: "@looks" }, 
   await modLimit(page).fill("300");
   await page.getByRole("button", { name: "Save settings" }).click();
   await page.locator("section.confirm").getByRole("button", { name: "Save settings" }).click();
-  await expect(page).toHaveURL("/settings/general?done=saved");
-  // The count is in the Saved box, which takes focus after the save.
-  const trim = page.locator("#done-message #general-trim");
-  await expect(trim).toContainText("3 automatic snapshots will be removed");
+  // The toast came from the address, which drops its parameter (SPEC 17.21).
+  await expect(page.locator("#toasts .toast--success")).toBeVisible();
+  await expect(page).toHaveURL("/settings/general");
+  // The toast says only Saved, and closes; the count, the one record of what
+  // the save will remove, stays in the page as plain text.
+  await expect(page.locator("#toasts .toast--success")).toContainText("Saved. The new settings apply from now on.");
+  await expect(page.locator("#toasts .toast--success")).not.toContainText("snapshots will be removed");
+  await expect(page.locator("#general-trim")).toContainText("3 automatic snapshots will be removed");
+  await expect(page.locator("#general-trim")).toContainText("Worlds affected: 1.");
   await expect(retention(page)).toHaveValue("1");
   await expect(modLimit(page)).toHaveValue("300");
   await checkPage(page);
@@ -141,7 +151,7 @@ test("confirming saves every value and deletes nothing yet", { tag: "@looks" }, 
   // Raising it again leaves nothing to remove, and saves in one click.
   await retention(page).fill("10");
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.locator("#done-message")).toBeVisible();
+  await expect(page.locator("#toasts .toast--success")).toBeVisible();
   await expect(page.locator("#general-trim")).toHaveCount(0);
 });
 
@@ -152,7 +162,9 @@ test("lowering retention with nothing to remove saves at once", async ({ page, f
   await page.goto("/settings/general");
   await retention(page).fill("2");
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page).toHaveURL("/settings/general?done=saved");
+  // The toast came from the address, which drops its parameter (SPEC 17.21).
+  await expect(page.locator("#toasts .toast--success")).toBeVisible();
+  await expect(page).toHaveURL("/settings/general");
   await expect(page.locator("#general-trim")).toHaveCount(0);
   await expect(retention(page)).toHaveValue("2");
 });
@@ -169,4 +181,27 @@ test("the page is translated", async ({ page }) => {
 test("the page needs a signed-in user", async ({ page }) => {
   const res = await page.request.get("/settings/general", { maxRedirects: 0 });
   expect(res.status()).not.toBe(200);
+});
+
+// WCAG 2.4.11: at 400% zoom a 1280 x 1024 window is 320 x 256 CSS pixels. The
+// save bar wraps onto several lines there, and a field tabbed to above it
+// still scrolls fully clear of it.
+test("at 320 px and 400% zoom the last field above the save bar is fully visible when focused", { tag: "@looks" }, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await createAdmin(page);
+  await page.goto("/settings/general");
+  // Tab on from the field before it, with the page not yet at its end.
+  await page.locator("#general-update-check").focus();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  for (let i = 0; i < 4 && !(await page.locator("#general-wiki-icons").evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(page.locator("#general-wiki-icons")).toBeFocused();
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const field = document.getElementById("general-wiki-icons")!.getBoundingClientRect();
+        const bar = document.querySelector(".form-foot")!.getBoundingClientRect();
+        return { clear: field.bottom <= bar.top, inView: field.top >= 0 };
+      }),
+    )
+    .toMatchObject({ clear: true, inView: true });
 });

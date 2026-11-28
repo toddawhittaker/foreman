@@ -43,6 +43,31 @@
       review.removeAttribute("aria-describedby");
     }
   };
+  // Enter searches at once, but the typing's delayed search for the same text
+  // still fires after it; by then a page control may have asked for another
+  // page, which that late reply would replace with page 1. A search for the
+  // text already searched is dropped; one that got no answer does not
+  // count, so typing that text again sends it again.
+  let searched = null;
+  const isSearch = (elt) => {
+    const box = document.getElementById("mod-search");
+    return !!box && (elt === box || elt === box.form);
+  };
+  document.addEventListener("htmx:confirm", (e) => {
+    const elt = e.detail.elt;
+    if (!isSearch(elt)) return;
+    const box = document.getElementById("mod-search");
+    if (elt === box && box.value === searched) {
+      e.preventDefault();
+      return;
+    }
+    searched = box.value;
+  });
+  for (const ev of ["htmx:sendError", "htmx:responseError", "htmx:timeout"]) {
+    document.addEventListener(ev, (e) => {
+      if (isSearch(e.detail.elt)) searched = null;
+    });
+  }
   document.addEventListener("click", (e) => {
     if (e.target.closest?.('#act-review-plan[aria-disabled="true"], #flow-next[aria-disabled="true"]')) e.preventDefault();
   });

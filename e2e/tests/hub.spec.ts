@@ -112,7 +112,7 @@ test.describe("with the fake game", () => {
     await expect(field).toHaveValue("0");
     await expect(field).toBeFocused();
     await page.getByRole("button", { name: "Stop server" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL(/:\d+\/(\?result=1)?$/); // the toast drops ?result once shown
     await expect(page.locator("main .state").first()).toHaveText("Stopped", live);
   });
 

@@ -697,6 +697,21 @@ default it is refused while players are online.
    pick the folder, check the game version and Space Age setting, and
    choose **Import folder**. Import copies; the source is never changed.
 
+Foreman reads folders to import only from its inbox, never from a path you
+type, because it can see only what is mounted into its container. To import
+from a folder that lives elsewhere on the host, mount it as the inbox in
+your Compose file instead of copying it, read-only if you like:
+
+```yaml
+    volumes:
+      - ./data:/data
+      - /srv/factorio-old:/data/import:ro
+```
+
+Restart Foreman. Each folder inside `/srv/factorio-old` is then offered under
+**Import a folder**, and the Import page names `/srv/factorio-old` as the
+inbox.
+
 To switch, choose **Switch** next to another world on the Worlds page. The
 confirmation says which world stops. Both worlds get a "Before switch"
 snapshot, and the game starts again on the new world, with that world's
@@ -1466,6 +1481,13 @@ one says "Set here"; nothing in the environment sets or overrides them.
   any, Foreman first asks "Keep fewer automatic snapshots?" and says how
   many snapshots, in how many worlds, will go. Choose **Save settings** on
   that page to go ahead, or the link below it to keep the current settings.
+  This setting never removes a deleted world's final snapshot: deleting a
+  world keeps only that one, and Foreman removes it 30 days after the
+  delete. Until then it is under **Worlds**, **Deleted worlds**, where
+  **Delete for good** removes it at once.
+  The 30 days are counted by the host's clock. If a world's recorded
+  delete time is older than its newest snapshot, Foreman refuses to purge
+  it and starts its 30 days again once the clock is past that snapshot.
 - **Default stop countdown.** The warning a stop or restart gives players
   when it is not given a countdown of its own. 0 means no warning. A
   scheduled restart keeps its own fixed 60-second countdown (section 14).

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"slices"
 	"strings"
+	"time"
 )
 
 // ErrActive is returned when deleting the active world (SPEC 5.10).
@@ -22,11 +23,14 @@ var ErrUnreadable = errors.New("this world's world.json cannot be read, so Forem
 var ErrWrongName = errors.New("the name typed does not match the world's name")
 
 // Delete removes a world's folder (SPEC 5.10). typedName must equal the
-// world's name exactly. With finalSnapshot set, the snapshot comes first
-// (SPEC 6.2): if it fails the world is left untouched. The world's earlier
-// snapshots stay, and so does the folder snapshots/<id>, so the id is never
-// handed to another world (SPEC 5.2).
-func (m *Manager) Delete(ctx context.Context, id, typedName string, finalSnapshot bool, by string) error {
+// world's name exactly. The final snapshot comes first (SPEC 6.2): if it
+// fails the world is left untouched. Then the folder goes, the delete time
+// is recorded, and last every other snapshot of the world, so only the
+// final one stays, for 30 days (SPEC 6.6). Each step stops the rest when it
+// fails, so the final snapshot is never lost. The record is written only
+// once the folder is gone, so a live world never has one. The folder snapshots/<id>
+// stays, so the id is never handed to another world (SPEC 5.2).
+func (m *Manager) Delete(ctx context.Context, id, typedName, by string) error {
 	unlock, err := m.Lock(id)
 	if err != nil {
 		return err
@@ -57,23 +61,30 @@ func (m *Manager) Delete(ctx context.Context, id, typedName string, finalSnapsho
 		return ErrWrongName
 	}
 
-	if finalSnapshot {
-		if _, err := m.AutoSnapshot(id, ReasonBeforeDelete, LabelBeforeDelete, by); err != nil {
-			return fmt.Errorf("take the final snapshot: %w", err)
-		}
-	} else if err := m.keepID(id); err != nil {
-		return err
+	final, err := m.AutoSnapshot(id, ReasonBeforeDelete, LabelBeforeDelete, by)
+	if err != nil {
+		return fmt.Errorf("take the final snapshot: %w", err)
 	}
-	return m.removeWorld(id)
-}
-
-// keepID makes snapshots/<id> if it is missing, so the id stays taken.
-func (m *Manager) keepID(id string) error {
-	snaps, err := m.openSnapshots(id, true)
+	snaps, err := m.openSnapshots(id, false)
 	if err != nil {
 		return err
 	}
-	return snaps.Close()
+	defer func() { _ = snaps.Close() }()
+	if err := m.removeWorld(id); err != nil {
+		return err
+	}
+	// The world is gone already. Without a delete time the sweep times it
+	// from when it first sees it, and the other snapshots stay until then.
+	if err := m.recordDeleted(snaps, m.now()); err != nil {
+		m.log.Warn("could not record when a world was deleted", "world", id, "error", err)
+		return nil
+	}
+	// A snapshot left behind here is still listed under Deleted worlds and
+	// goes with the rest at 30 days.
+	if err := removeSnapshotsExcept(snaps, final.Name); err != nil {
+		m.log.Warn("could not remove a deleted world's other snapshots", "world", id, "error", err)
+	}
+	return nil
 }
 
 // removeWorld renames the folder out of sight and removes it. A crash
@@ -94,6 +105,9 @@ type DeletedWorld struct {
 	// cannot be read.
 	Name      string
 	Snapshots []Snapshot
+	// DeletedAt is when it was deleted, or when the sweep first saw it
+	// deleted (SPEC 6.6); zero until then.
+	DeletedAt time.Time
 }
 
 // Deleted lists the worlds that have snapshots but no folder, by name
@@ -118,20 +132,13 @@ func (m *Manager) Deleted() ([]DeletedWorld, error) {
 		if !e.IsDir() || !ValidID(e.Name()) {
 			continue
 		}
-		id := e.Name()
-		if _, err := worlds.Lstat(id); err == nil {
-			continue
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
-		}
-		list, err := m.Snapshots(id)
+		d, ok, err := m.readDeleted(worlds, e.Name())
 		if err != nil {
 			return nil, err
 		}
-		if len(list) == 0 {
-			continue
+		if ok {
+			out = append(out, d)
 		}
-		out = append(out, DeletedWorld{ID: id, Name: m.snapshotWorldName(id, list[0]), Snapshots: list})
 	}
 	slices.SortFunc(out, func(a, b DeletedWorld) int {
 		return cmp.Or(

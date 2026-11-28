@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -104,13 +105,15 @@ func (p ServerPage) cancelled() bool {
 
 // cancelledByOperation returns the result of a stop countdown's action from
 // the finished operation, for the moment after the cancel when the run has
-// ended in the controller but its result is not stored yet (SPEC 7.6).
+// ended in the controller but its result is not stored yet (SPEC 7.6). The
+// operation names it, so its toast keeps one key on every update and once the
+// result is stored; now only stands in for when it ended.
 func cancelledByOperation(st game.Status, now time.Time) (actionResult, bool) {
 	o := st.Operation
 	if o == nil || !o.Done || !strings.Contains(o.Error, game.ErrStopCancelled.Error()) {
 		return actionResult{}, false
 	}
-	res := actionResult{Action: o.Action, Err: game.ErrStopCancelled, At: now}
+	res := actionResult{Action: o.Action, Err: game.ErrStopCancelled, At: now, Op: o.ID}
 	if o.Switch != nil {
 		res.Target, res.From = o.Switch.To, o.Switch.From
 	}
@@ -430,6 +433,15 @@ func modsFailure(err error, res modResult, world string, state game.State, back 
 // DoneAt is when the action in the Done message ended.
 func (p ServerPage) DoneAt() time.Time { return p.Result.At }
 
+// MapNote says a mod change on a Ready world ended well: step 4's controls
+// come from the mods, so its saved settings may need a look (SPEC 5.6).
+func (p ServerPage) MapNote() bool {
+	return p.Ready && p.Result.Action == game.AuditMods && !p.Done().IsZero()
+}
+
+// MapSettingsPath is step 4 of Generate, the Ready world's Change setup.
+func (p ServerPage) MapSettingsPath() string { return newMapPath(p.World.ID) }
+
 // DismissPath is where the Done message's close button posts.
 func (p ServerPage) DismissPath() string { return gamePath(p.World.ID, "dismiss-result") }
 
@@ -483,17 +495,7 @@ func labelled(label, text i18n.Msg) i18n.Msg {
 // page shows: errors first, then a restore that finished (DESIGN 7.5). It
 // is zero when there is nothing to say.
 func resultAnnouncement(p ServerPage) i18n.Msg {
-	var said []i18n.Msg
-	if f := p.Failure(); f != nil {
-		msg := f.Message
-		if f.Next != nil {
-			msg = join(msg, f.Next.Label)
-		}
-		said = append(said, labelled(f.Word(), msg))
-		if f.Anyway != nil {
-			said = append(said, f.Anyway.Offer)
-		}
-	}
+	said := failureSaid(p)
 	for _, e := range p.OtherErrors() {
 		said = append(said, labelled(i18n.M("common.error.label"), e))
 	}
@@ -515,4 +517,120 @@ func resultAnnouncement(p ServerPage) i18n.Msg {
 		return i18n.Msg{}
 	}
 	return join(said[0], said[1:]...)
+}
+
+// failureSaid is what a live page reads out for a failed result, which stays
+// on the page rather than in a toast.
+func failureSaid(p ServerPage) []i18n.Msg {
+	f := p.Failure()
+	if f == nil {
+		return nil
+	}
+	msg := f.Message
+	if f.Next != nil {
+		msg = join(msg, f.Next.Label)
+	}
+	said := []i18n.Msg{labelled(f.Word(), msg)}
+	if f.Anyway != nil {
+		said = append(said, f.Anyway.Offer)
+	}
+	return said
+}
+
+// failureAnnouncement is failureSaid as one sentence, zero when nothing
+// failed. A live page reads it out when the result changes; the result's
+// other words are toasts, which read themselves out (DESIGN 6).
+func failureAnnouncement(p ServerPage) i18n.Msg {
+	said := failureSaid(p)
+	if len(said) == 0 {
+		return i18n.Msg{}
+	}
+	return join(said[0], said[1:]...)
+}
+
+// resultToasts are the results the plate sums up as toasts: the Done
+// message with the time it finished, the errors of actions asked for during another, and a download
+// that worked (DESIGN 6, "Toasts"). A failure stays in the plate, since it
+// carries its next steps. Each toast's key names its result, never the
+// page's state, so a live page sends it once however the state moves.
+func (p ServerPage) resultToasts() []Toast {
+	var out []Toast
+	if d := p.Done(); !d.IsZero() {
+		key := resultKey("done", p.Result.At)
+		if p.cancelled() {
+			key = "cancelled." + strconv.FormatUint(p.Result.Op, 10)
+		}
+		// The time is a <time> element, so time.js shows it in the
+		// browser's zone (SPEC 17.11).
+		out = append(out, Toast{Text: i18n.M("server.done.box", "message", d, "time", momentUTC(p.Result.At)), Key: key})
+	}
+	for _, res := range p.Others {
+		if res.Err != nil {
+			out = append(out, Toast{Error: true, Text: otherError(res.Action, failureText(res.Err)), Key: resultKey("other", res.At)})
+		}
+	}
+	if d, at := p.downloaded(); !d.IsZero() {
+		out = append(out, Toast{Text: d, Key: resultKey("download", at)})
+	}
+	// The load after the admin's own action came with ownResultQuery, and
+	// the reload after a switch with movedParam; once a toast shows, they
+	// leave the address, so a reload shows none.
+	for i := range out {
+		out[i].Drop = dropOwnResult
+	}
+	return out
+}
+
+// dropOwnResult is the parameters a result toast takes out of the address.
+var dropOwnResult = []string{"result", movedParam}
+
+func resultKey(kind string, at time.Time) string {
+	return kind + "." + strconv.FormatInt(at.UnixNano(), 10)
+}
+
+// ResultToasts are resultToasts less those a page has shown already, so a
+// load after the toast shows none; the result stays for its Undo row and
+// Switch back offer (DESIGN 6, "Toasts").
+func (p ServerPage) ResultToasts() []Toast {
+	var out []Toast
+	for _, t := range p.resultToasts() {
+		if _, shown := p.Toasted[t.Key]; !shown {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// toastKeys are the keys of ts.
+func toastKeys(ts []Toast) []string {
+	keys := make([]string, 0, len(ts))
+	for _, t := range ts {
+		keys = append(keys, t.Key)
+	}
+	return keys
+}
+
+// toasts: the plate's results, then the admin's last player action, whose
+// Undo stays under the players list (DESIGN 8.12).
+func (p ServerPage) toasts() []Toast {
+	if !p.HasWorld {
+		return nil
+	}
+	out := p.ResultToasts()
+	if r := p.PlayerDone(); r != nil {
+		out = append(out, Toast{Text: withReply(r.Done(), r.Reply)})
+	}
+	if r := p.PlayerFailed(); r != nil {
+		out = append(out, Toast{Error: true, Text: withReply(r.Error, r.Reply)})
+	}
+	return out
+}
+
+// withReply adds the game's own answer, in English, after a player action's
+// sentence.
+func withReply(m i18n.Msg, reply string) i18n.Msg {
+	if reply == "" {
+		return m
+	}
+	return join(m, i18n.M("server.problem.other", "text", reply))
 }
