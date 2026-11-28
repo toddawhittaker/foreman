@@ -215,7 +215,8 @@ func TestImportFolderRoute(t *testing.T) {
 func TestImportUploadRoute(t *testing.T) {
 	hn := newHarness(t, nil)
 	c := hn.signIn()
-	good := map[string]string{"name": "Uploaded", "game_version": "1.1.110"}
+	// An empty zip is no save Foreman can read, so both are chosen (SPEC 5.5).
+	good := map[string]string{"name": "Uploaded", "game_version": "1.1.110", "space_age": "off"}
 
 	for _, tc := range []struct {
 		fields   map[string]string
@@ -227,7 +228,7 @@ func TestImportUploadRoute(t *testing.T) {
 		{good, ".hidden.zip", saveZip(t), "does not start with a dot", http.StatusBadRequest},
 		{good, "save.txt", saveZip(t), "ends in .zip", http.StatusBadRequest},
 		{good, "save.zip", []byte("not a zip"), "not a zip file", http.StatusUnprocessableEntity},
-		{map[string]string{"name": " ", "game_version": "x"}, "save.zip", saveZip(t), "Fix 2 problems", http.StatusBadRequest},
+		{map[string]string{"name": " ", "game_version": "x", "space_age": "off"}, "save.zip", saveZip(t), "Fix 2 problems", http.StatusBadRequest},
 	} {
 		rec := hn.postImportUpload(c, tc.fields, tc.filename, tc.content)
 		if rec.Code != tc.status || !strings.Contains(rec.Body.String(), tc.want) {
@@ -243,7 +244,7 @@ func TestImportUploadRoute(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(hn.worlds.Dirs().Worlds, "uploaded", "saves", "my save.zip")); err != nil {
 		t.Error(err)
 	}
-	rec := hn.postImportUpload(c, map[string]string{"name": "UPLOADED", "game_version": "1.1.110"}, "b.zip", saveZip(t))
+	rec := hn.postImportUpload(c, map[string]string{"name": "UPLOADED", "game_version": "1.1.110", "space_age": "off"}, "b.zip", saveZip(t))
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Another world already has this name") {
 		t.Errorf("duplicate: %d", rec.Code)
 	}

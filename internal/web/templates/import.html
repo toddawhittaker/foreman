@@ -137,7 +137,7 @@
 {{- with .Imported}} <a href="{{$.WorldPath}}">{{t "worlds.import.result.open" "world" .WorldName}}</a>{{end}}
 {{- end}}
 
-{{/* Name, game version and Space Age, shared by both forms. Takes ImportForm. */}}
+{{/* Name, game version and Space Age, shared by both forms; the upload's Space Age is a choice, as the save is read only on upload. Takes ImportForm. */}}
 {{define "import-fields" -}}
 <div class="field">
   <label for="{{.IDPrefix}}-name" class="required">{{t "worlds.import.name.label"}}</label>
@@ -151,7 +151,7 @@
 <div class="field">
   <label for="{{.IDPrefix}}-version-select">{{t "worlds.fact.game_version"}}</label>
   <select id="{{.IDPrefix}}-version-select" name="game_version" hx-get="{{.VersionsPath}}" hx-trigger="load" hx-swap="beforeend">
-    <option value="" id="{{.IDPrefix}}-version-same">{{if .SaveRead}}{{t "worlds.import.version.same_with" "version" .SaveVersion}}{{else}}{{t "worlds.import.version.same"}}{{end}}</option>
+    <option value="" id="{{.IDPrefix}}-version-same">{{if eq .IDPrefix "upload"}}{{t "worlds.import.version.as_made"}}{{else if .SaveRead}}{{t "worlds.import.version.same_with" "version" .SaveVersion}}{{else}}{{t "worlds.import.version.same"}}{{end}}</option>
   </select>
 </div>
 {{- /* One version control: the list, and a version not in it behind a disclosure, as on Generate. */}}
@@ -171,6 +171,21 @@
     {{- end}}
   </div>
 </details>
+{{- if eq .IDPrefix "upload"}}
+{{- /* The save is read only on upload, so Space Age defaults to the save's own, as the version does (SPEC 5.5). */}}
+<fieldset class="field" aria-describedby="upload-space-age-hint{{if not .SpaceAgeError.IsZero}} upload-space-age-error{{end}}">
+  <legend>{{t "worlds.fact.space_age"}}</legend>
+  <p class="hint" id="upload-space-age-hint">{{t "worlds.import.space_age.hint"}}</p>
+  {{- if not .SpaceAgeError.IsZero}}
+  <p class="error" id="upload-space-age-error"><strong>{{t "common.error.label"}}</strong> {{msg .SpaceAgeError}}</p>
+  {{- end}}
+  <label class="check"><input type="radio" id="upload-space-age" name="space_age" value="save"{{if eq .SpaceAgeChoice "" "save"}} checked{{end}}> {{t "worlds.import.space_age.as_made"}}</label>
+  <label class="check"><input type="radio" id="upload-space-age-on" name="space_age" value="on" aria-describedby="upload-space-age-on-hint"{{if eq .SpaceAgeChoice "on"}} checked{{end}}> {{t "worlds.import.space_age.turn_on"}}</label>
+  <p class="hint" id="upload-space-age-on-hint">{{t "worlds.import.space_age.turn_on_hint"}}</p>
+  <label class="check"><input type="radio" id="upload-space-age-off" name="space_age" value="off" aria-describedby="upload-space-age-off-hint"{{if eq .SpaceAgeChoice "off"}} checked{{end}}> {{t "worlds.import.space_age.turn_off"}}</label>
+  <p class="hint" id="upload-space-age-off-hint">{{t "worlds.import.space_age.turn_off_hint"}}</p>
+</fieldset>
+{{- else}}
 <div class="field">
   <label class="check"><input type="checkbox" id="{{.IDPrefix}}-space-age" name="space_age"
     aria-describedby="{{.IDPrefix}}-space-age-hint {{.IDPrefix}}-space-age-warning{{if not .SpaceAgeError.IsZero}} {{.IDPrefix}}-space-age-error{{end}}"
@@ -181,6 +196,7 @@
   <p class="error" id="{{$.IDPrefix}}-space-age-error"><strong>{{t "common.error.label"}}</strong> {{msg .SpaceAgeError}}</p>
   {{- end}}
 </div>
+{{- end}}
 {{- if .CanDownload}}
 <div class="field">
   <label class="check"><input type="checkbox" id="{{.IDPrefix}}-download" name="download" aria-describedby="{{.IDPrefix}}-download-hint"{{if .Download}} checked{{end}}> {{t "worlds.import.download.label"}}</label>

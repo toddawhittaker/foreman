@@ -137,7 +137,7 @@
   "worlds.import.unimportable.heading": "Nie można zaimportować",
   "worlds.import.unimportable.no_save": "brak zapisu na najwyższym poziomie ani w folderze saves, więc nie można go zaimportować",
   "worlds.import.upload.button": "Prześlij i zaimportuj",
-  "worlds.import.upload.intro": "Nowy świat można utworzyć z jednego pliku zapisu. Zapis zawiera tylko nazwy swoich modyfikacji, a nie same modyfikacje, więc na następnej stronie można je pobrać z portalu modyfikacji.",
+  "worlds.import.upload.intro": "Nowy świat można utworzyć z jednego pliku zapisu. Jeśli zapis używa modyfikacji, na następnej stronie można je pobrać z portalu modyfikacji, bo zapis zawiera tylko ich nazwy.",
   "worlds.import.version.ask": "Należy wpisać wersję, w której utworzono ten zapis.",
   "worlds.import.version.hint": "Trzy liczby, na przykład 2.0.72. Wpisana wersja jest używana zamiast wyboru powyżej.",
   "worlds.import.version.same": "Taka jak w zapisie",
@@ -540,5 +540,13 @@
   "worlds.deleted.forgood.undo": "Tej operacji nie można cofnąć. Świata nie będzie można już przywrócić.",
   "worlds.deleted.gone": "Usunięto świat na zawsze.",
   "worlds.deleted.purge_at": "Zostanie usunięty na zawsze {date}.",
-  "worlds.deleted.purge_unknown": "Data usunięcia tego świata na zawsze zostanie ustalona w ciągu godziny."
+  "worlds.deleted.purge_unknown": "Data usunięcia tego świata na zawsze zostanie ustalona w ciągu godziny.",
+  "worlds.import.space_age.as_made": "Tak jak w zapisie",
+  "worlds.import.space_age.turn_on": "Włącz Erę Kosmosu",
+  "worlds.import.space_age.turn_on_hint": "Zapis utworzony bez Ery Kosmosu zostanie przekonwertowany przy pierwszym uruchomieniu świata i nie będzie można tego cofnąć.",
+  "worlds.import.space_age.turn_off": "Wyłącz Erę Kosmosu",
+  "worlds.import.space_age.turn_off_hint": "Bez Ery Kosmosu Factorio może nie wczytać zapisu utworzonego z nią albo usunąć jego zawartość z Ery Kosmosu.",
+  "worlds.import.version.as_made": "Tak jak w zapisie (odczytana po przesłaniu)",
+  "worlds.import.upload.unreadable": "Foreman nie mógł odczytać z tego zapisu wersji gry ani Ery Kosmosu. Należy wybrać wersję gry, włączyć lub wyłączyć Erę Kosmosu, a potem przesłać zapis ponownie.",
+  "worlds.import.space_age_old_choice": "Era Kosmosu wymaga Factorio 2.0 lub nowszego. W przypadku świata Factorio 1.1 należy wybrać „Tak jak w zapisie” lub „Wyłącz Erę Kosmosu”."
 }

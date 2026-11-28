@@ -15,7 +15,7 @@ import (
 // Parameters that carry a result to the page after a redirect.
 var (
 	dropDeleted     = []string{"deleted", "removed"}
-	dropWorldResult = []string{"renamed", "archived", importedQuery, uncheckedQuery, clonedQuery}
+	dropWorldResult = []string{"renamed", "archived", importedQuery, uncheckedQuery, spaceAgeQuery, clonedQuery}
 )
 
 func (p WorldsPage) toasts() []Toast {

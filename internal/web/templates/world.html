@@ -44,6 +44,11 @@
   <p><strong>{{t "common.label.warning"}}</strong> {{msg .Warning}}</p>
 </div>
 {{- end}}
+{{- if not .SpaceAgeWarning.IsZero}}
+<div class="message message--warning" id="import-space-age-warning">
+  <p><strong>{{t "common.label.warning"}}</strong> {{msg .SpaceAgeWarning}}</p>
+</div>
+{{- end}}
 {{- if eq .Download "running"}}
 <div class="message message--note" id="image-download">
   <p><strong>{{t "common.label.note"}}</strong> {{tHTML "worlds.world.download_running" "version" (code .World.GameVersion)}}</p>

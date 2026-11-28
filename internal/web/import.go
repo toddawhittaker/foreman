@@ -27,6 +27,9 @@ const (
 const (
 	importedQuery  = "imported"
 	uncheckedQuery = "unchecked"
+	// spaceAgeQuery is "on" or "off" after an upload whose Space Age choice
+	// differs from the save's.
+	spaceAgeQuery = "spaceage"
 )
 
 // folderQuery pre-ticks one inbox folder on the Import page.
@@ -94,15 +97,18 @@ func (b BulkSkipped) AlonePath() string {
 // Folders are the ticked inbox folders.
 type ImportForm struct {
 	// UploadLimit is the save upload limit in bytes, which the drop zone shows.
-	UploadLimit  uint64
-	Source       string
-	Folders      []string
-	Name         string
-	GameVersion  string
-	SpaceAge     bool
-	SourceError  i18n.Msg
-	NameError    i18n.Msg
-	VersionError i18n.Msg
+	UploadLimit uint64
+	Source      string
+	Folders     []string
+	Name        string
+	GameVersion string
+	SpaceAge    bool
+	// SpaceAgeChoice is the upload form's Space Age choice: spaceAgeAsMade,
+	// "on" or "off" (SPEC 5.5).
+	SpaceAgeChoice string
+	SourceError    i18n.Msg
+	NameError      i18n.Msg
+	VersionError   i18n.Msg
 	// SpaceAgeError says why Space Age cannot be on for this version.
 	SpaceAgeError i18n.Msg
 	// SaveRead, SaveVersion and SaveSpaceAge describe the one chosen
@@ -324,6 +330,38 @@ func onlyWaiting(inbox []world.InboxFolder) (world.InboxFolder, bool) {
 	return only, n == 1
 }
 
+// The upload form's Space Age choice when the admin leaves it: the save's own.
+const spaceAgeAsMade = "save"
+
+// uploadFields is importFields for the upload form, whose Space Age is a
+// choice, not a box: left as the save was made unless "on" or "off".
+func uploadFields(name, version, spaceAge, download string) ImportForm {
+	f := importFields(name, version, spaceAge, download)
+	f.SpaceAgeChoice = spaceAgeAsMade
+	if spaceAge == "on" || spaceAge == "off" {
+		f.SpaceAgeChoice = spaceAge
+	}
+	return f
+}
+
+// fillUpload takes what the admin left as the save was made from the save.
+// A save that cannot be read is refused unless both the version and Space
+// Age were chosen: the file is not kept, so it must be uploaded again.
+func (f *ImportForm) fillUpload(info world.SaveInfo, ok bool) {
+	if !ok {
+		if f.GameVersion == "" || f.SpaceAgeChoice == spaceAgeAsMade {
+			f.SourceError = i18n.M("worlds.import.upload.unreadable")
+		}
+		return
+	}
+	if f.GameVersion == "" {
+		f.GameVersion = info.GameVersion
+	}
+	if f.SpaceAgeChoice == spaceAgeAsMade {
+		f.SpaceAge = info.SpaceAge
+	}
+}
+
 // importFields reads and checks the fields both import forms share.
 func importFields(name, version, spaceAge, download string) ImportForm {
 	f := ImportForm{Name: name, GameVersion: strings.TrimSpace(version), SpaceAge: spaceAge == "on", Download: download == "on"}
@@ -356,6 +394,9 @@ func (f *ImportForm) fillFromSave(info world.SaveInfo, ok bool) {
 func (f *ImportForm) checkSpaceAge() {
 	if f.SpaceAge && f.VersionError.IsZero() && strings.HasPrefix(f.GameVersion, "1.") {
 		f.SpaceAgeError = msgSpaceAgeOld()
+		if f.SpaceAgeChoice != "" {
+			f.SpaceAgeError = i18n.M("worlds.import.space_age_old_choice")
+		}
 	}
 }
 
@@ -546,7 +587,7 @@ func (s *server) downloadFor(ctx context.Context, worlds map[string]string, by g
 // mods, so one that used mods the world lacks opens the plan that matches
 // them, for review before anything downloads (SPEC 9.8).
 func (s *server) handleImportUpload(w http.ResponseWriter, r *http.Request, u store.User) {
-	id, f, unchecked, err := s.receiveImport(r)
+	id, f, unchecked, changed, err := s.receiveImport(r)
 	switch {
 	case err != nil:
 		status, msg, ok := s.refusal(w, r, u, "import upload", err)
@@ -562,9 +603,12 @@ func (s *server) handleImportUpload(w http.ResponseWriter, r *http.Request, u st
 			s.downloadFor(r.Context(), map[string]string{f.GameVersion: id}, actor(u))
 		}
 		to := importedPath(id, unchecked)
-		// The world page carries the unchecked version warning; the plan
-		// has no place for it.
-		if sync := s.importSync(id); sync != "" && !unchecked {
+		if changed != "" {
+			to += "&" + spaceAgeQuery + "=" + changed
+		}
+		// The world page carries the unchecked version and Space Age
+		// warnings; the plan has no place for them.
+		if sync := s.importSync(id); sync != "" && !unchecked && changed == "" {
 			to = sync + "&" + importedQuery + "=1"
 		}
 		http.Redirect(w, r, to, http.StatusSeeOther) //nolint:gosec // id is a world id Foreman made, a local path segment
@@ -591,32 +635,37 @@ func (s *server) importSync(id string) string {
 // receiveImport receives the upload form into a temp file in the worlds
 // folder and makes the world. It returns the new world's id, or the form
 // with its field errors, or an error. unchecked is true when the typed
-// version could not be checked against Docker Hub.
-func (s *server) receiveImport(r *http.Request) (id string, f ImportForm, unchecked bool, err error) {
+// version could not be checked against Docker Hub. changed is "on" or
+// "off" when the chosen Space Age differs from the save's, so the world
+// page warns before the first start converts or drops it.
+func (s *server) receiveImport(r *http.Request) (id string, f ImportForm, unchecked bool, changed string, err error) {
 	worldsDir := s.worlds.Dirs().Worlds
 	root, err := s.worlds.OpenWorlds()
 	if err != nil {
-		return "", ImportForm{}, false, err
+		return "", ImportForm{}, false, "", err
 	}
 	defer func() { _ = root.Close() }()
 
 	values := map[string]string{"name": "", "game_version": "", "game_version_typed": "", "space_age": "", "download": ""}
 	up, err := receiveFileWithFields(r, root, ".", "save", worldsDir, s.saveUploadLimit(r.Context()), values)
 	typed := chosenVersion(values["game_version"], values["game_version_typed"])
-	f = importFields(values["name"], typed, values["space_age"], values["download"])
+	f = uploadFields(values["name"], typed, values["space_age"], values["download"])
 	if err != nil {
-		return "", f, false, err
+		return "", f, false, "", err
 	}
 	f.Source = up.FileName
 	if !world.ValidSaveName(up.FileName) {
 		f.SourceError = i18n.M("worlds.upload.bad_name")
 	} else if err := checkZip(root, up.Temp, maxZipRatio*uint64(up.Size)); err != nil { //nolint:gosec // a size is never negative
 		_ = root.Remove(up.Temp)
-		return "", f, false, err
+		return "", f, false, "", err
 	}
 	if f.SourceError.IsZero() {
 		info, ok := world.ReadSaveInfo(root, up.Temp)
-		f.fillFromSave(info, ok)
+		f.fillUpload(info, ok)
+		if ok && f.SpaceAge != info.SpaceAge {
+			changed = map[bool]string{true: "on", false: "off"}[f.SpaceAge]
+		}
 	}
 	f.checkSpaceAge()
 	if typed != "" && !f.failed() {
@@ -624,14 +673,14 @@ func (s *server) receiveImport(r *http.Request) (id string, f ImportForm, unchec
 	}
 	if f.failed() {
 		_ = root.Remove(up.Temp)
-		return "", f, false, nil
+		return "", f, false, "", nil
 	}
 	// ImportSave removes the temp file whatever happens.
 	id, err = s.worlds.ImportSave(r.Context(), f.Name, f.GameVersion, f.SpaceAge, up.FileName, up.Temp)
 	if err != nil {
-		return "", f, false, err
+		return "", f, false, "", err
 	}
-	return id, f, unchecked, nil
+	return id, f, unchecked, changed, nil
 }
 
 // importFacts adds to a world's page where it was imported from, the Done
@@ -645,6 +694,12 @@ func (s *server) importFacts(p *WorldPage, r *http.Request) {
 		p.ImportSync = s.importSync(p.World.ID)
 		if q.Get(uncheckedQuery) != "" {
 			p.Warning = i18n.M("worlds.world.unchecked", "version", p.World.GameVersion)
+		}
+		switch q.Get(spaceAgeQuery) {
+		case "on":
+			p.SpaceAgeWarning = i18n.M("worlds.import.space_age_on_warning")
+		case "off":
+			p.SpaceAgeWarning = i18n.M("worlds.import.space_age_off_warning")
 		}
 	}
 	if s.game == nil {

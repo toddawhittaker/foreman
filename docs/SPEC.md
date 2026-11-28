@@ -524,13 +524,24 @@ Import also does the following.
   (3.7), started after the import, one per missing version. The
   folder list says which folders' images are not downloaded.
 - **Space Age** is refused for a game version before 2.0, in the form and
-  in the import itself. The form warns when the choice differs from what
-  the save says.
+  in the import itself. The folder form warns when the choice differs from
+  what the save says.
 - **The game version** defaults to the save's. A version the admin types or
   picks instead must be an image already downloaded or a version on
   Docker Hub's list (10.7). When Docker Hub cannot be reached and the image
   is not downloaded, the import goes ahead and the new world's page warns
   that the version could not be checked.
+- **An upload is as the save was made.** Foreman reads an uploaded save
+  only once it arrives, so the upload form cannot show what the save says.
+  Its game version list starts with "As the save was made (read on
+  upload)", and its Space Age is a choice of "As the save was made"
+  (the default), "Turn Space Age on" or "Turn Space Age off". What is left
+  as made is read from the save. When the chosen Space Age differs from
+  the save's, the world is made with the choice and its page warns, before
+  the first start, that the save will be converted to Space Age (which
+  cannot be undone) or may not load without it. A save whose version and
+  Space Age cannot be read is refused unless the admin chose both; the
+  file is not kept, so the refusal asks to choose them and upload it again.
 - **The suggested name** is the `name` in the folder's
   `config/server-settings.json` when readable, else the folder name. Nothing
   else is read from that file for this purpose.

@@ -2249,8 +2249,15 @@ folder, or an answer about them, choose the folder; a world file's problem
 chooses that one; otherwise the way last chosen in this tab (`import.js`),
 or uploading a save, the common way in. A link to a form's heading chooses
 that form. Three long forms in a row made the reader work out which one fits
-their file before starting. "Upload a save" says that a save holds the names
-of its mods, not the mods, and that the next page offers to download them;
+their file before starting. "Upload a save" says that if the save uses mods the next page offers to
+download them, as a save holds only their names, which is true of a save
+without mods too. Its version list starts with "As the save was made (read
+on upload)", and its Space Age is a radio group (fieldset, legend "Space
+Age") whose first choice, "As the save was made", is the default; "Turn
+Space Age on" and "Turn Space Age off" each carry a hint saying what the
+first start does to a save made the other way. A box ticked before the save
+was read would have guessed, and converted a vanilla save without a word
+(SPEC 5.5);
 a modded save's upload lands on the Match plan (SPEC 5.5, 9.8) with the
 Done toast, so the plan's apply button is the one click left. The world file's form is a heading, one
 sentence, one drop zone (7.10) for a `.zip` and an "Upload world file"

@@ -270,7 +270,7 @@ test("the ways in are named by their titles, there is no tab row, and a folder l
   await expect(page.getByRole("navigation", { name: "Worlds pages" })).toHaveCount(0);
   const ways = page.getByRole("group", { name: "How to import" });
   await expect(ways.getByRole("radio")).toHaveCount(3);
-  await expect(ways.getByRole("radio", { name: "Upload a save", exact: true })).toHaveAccessibleDescription("Make a new world from one save file. A save holds the names of its mods, not the mods, so the next page offers to download them from the mod portal.");
+  await expect(ways.getByRole("radio", { name: "Upload a save", exact: true })).toHaveAccessibleDescription("Make a new world from one save file. If the save uses mods, the next page offers to download them from the mod portal, as a save holds only their names.");
   const folder = ways.getByRole("radio", { name: "Import a folder", exact: true });
   await expect(folder).toBeVisible();
   await expect(folder).toHaveAccessibleDescription(/import/);
@@ -374,7 +374,9 @@ test("imports a world by uploading a save, and suggests its name", { tag: "@look
   await expect(form.getByLabel("World name")).toHaveValue("my save");
   await expect(page.locator("#announcer")).toHaveText("World name suggested: my save.");
   await form.getByLabel("World name").fill("Uploaded");
+  // An empty zip is no save Foreman can read, so both are chosen (SPEC 5.5).
   await (await typedVersion(form)).fill("1.1.110");
+  await form.getByLabel("Turn Space Age off").check();
   await form.getByRole("button", { name: "Upload and import" }).click();
   await expect(page).toHaveURL("/worlds/uploaded");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Uploaded Active");
@@ -390,6 +392,57 @@ test("imports a world by uploading a save, and suggests its name", { tag: "@look
   await expect(page.locator("#error-summary")).toContainText("This file is not a zip file.");
   await checkPage(page);
   expect(readdirSync(join(foreman.dataDir, "worlds"))).toEqual(["uploaded"]);
+});
+
+// SPEC 5.5: the upload form cannot see the save before it is sent, so the
+// version and Space Age default to the save's own, read on upload. A choice
+// that converts the save is kept and warned of on the new world's page; a
+// save that cannot be read asks for both and a second upload.
+test("an upload is as the save was made unless chosen otherwise", { tag: "@looks" }, async ({ page, foreman }) => {
+  await createAdmin(page);
+  await page.goto("/import");
+  const form = page.locator("form", { has: page.getByRole("heading", { name: "Upload a save" }) });
+  await expect(form.locator("#upload-version-select option").first()).toHaveText("As the save was made (read on upload)");
+  const spaceAge = form.getByRole("group", { name: "Space Age" });
+  await expect(spaceAge.getByRole("radio", { name: "As the save was made" })).toBeChecked();
+  await expect(spaceAge.getByRole("radio", { name: "Turn Space Age on" })).toHaveAccessibleDescription(/converted to it when the world first starts/);
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await checkPage(page);
+  }
+
+  await form.getByLabel("Save file").setInputFiles(join(fixtures, "2.1.24-no-space-age.zip"));
+  await form.getByLabel("World name").fill("Plain");
+  await form.getByRole("button", { name: "Upload and import" }).click();
+  await expect(page).toHaveURL("/worlds/plain");
+  expect(worldJSON(foreman, "plain")).toMatchObject({ game_version: "2.1.24", space_age: false });
+
+  await page.goto("/import");
+  await form.getByLabel("Save file").setInputFiles(join(fixtures, "2.1.24-space-age.zip"));
+  await form.getByLabel("World name").fill("Space");
+  await form.getByRole("button", { name: "Upload and import" }).click();
+  await expect(page).toHaveURL("/worlds/space");
+  expect(worldJSON(foreman, "space")).toMatchObject({ game_version: "2.1.24", space_age: true });
+
+  await page.goto("/import");
+  await form.getByLabel("Save file").setInputFiles(join(fixtures, "2.1.24-no-space-age.zip"));
+  await form.getByLabel("World name").fill("Converted");
+  await form.getByLabel("Turn Space Age on").check();
+  await form.getByRole("button", { name: "Upload and import" }).click();
+  await expect(page).toHaveURL("/worlds/converted");
+  await expect(page.locator("#import-space-age-warning")).toHaveText(
+    "Warning: The save was made without Space Age. Factorio converts it to Space Age when it first starts, and that cannot be undone.");
+  expect(worldJSON(foreman, "converted")).toMatchObject({ space_age: true });
+  await checkPage(page);
+
+  await page.goto("/import");
+  await form.getByLabel("Save file").setInputFiles({ name: "empty.zip", mimeType: "application/zip", buffer: emptyZip });
+  await form.getByLabel("World name").fill("Unread");
+  await form.getByRole("button", { name: "Upload and import" }).click();
+  await expect(page.locator("#error-summary")).toContainText("could not read the game version or Space Age from this save");
+  await expect(form.getByLabel("Save file")).toHaveAttribute("aria-invalid", "true");
+  await checkPage(page);
+  expect(existsSync(join(foreman.dataDir, "worlds", "unread"))).toBe(false);
 });
 
 // SPEC 5.5, 9.8: a save holds only the names of its mods, so uploading one

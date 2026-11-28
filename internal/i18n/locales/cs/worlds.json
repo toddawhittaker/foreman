@@ -137,7 +137,7 @@
   "worlds.import.unimportable.heading": "Nelze importovat",
   "worlds.import.unimportable.no_save": "žádná uložená hra na nejvyšší úrovni ani ve složce saves, proto ji nelze importovat",
   "worlds.import.upload.button": "Nahrát a importovat",
-  "worlds.import.upload.intro": "Z jednoho souboru uložené hry lze vytvořit nový svět. Uložená hra obsahuje jen názvy svých modů, ne mody samotné, takže další stránka nabídne jejich stažení z portálu modů.",
+  "worlds.import.upload.intro": "Z jednoho souboru uložené hry lze vytvořit nový svět. Pokud uložená hra používá mody, další stránka nabídne jejich stažení z portálu modů, protože uložená hra obsahuje jen jejich názvy.",
   "worlds.import.version.ask": "Je třeba zadat verzi, ve které byla tato uložená hra vytvořena.",
   "worlds.import.version.hint": "Tři čísla, například 2.0.72. Zadaná verze se použije místo volby výše.",
   "worlds.import.version.same": "Stejná jako v uložené hře",
@@ -540,5 +540,13 @@
   "worlds.deleted.forgood.undo": "Toto nelze vrátit zpět. Svět pak už nepůjde obnovit.",
   "worlds.deleted.gone": "Svět byl natrvalo smazán.",
   "worlds.deleted.purge_at": "Natrvalo se odstraní {date}.",
-  "worlds.deleted.purge_unknown": "Datum, kdy bude tento svět natrvalo smazán, se určí do hodiny."
+  "worlds.deleted.purge_unknown": "Datum, kdy bude tento svět natrvalo smazán, se určí do hodiny.",
+  "worlds.import.space_age.as_made": "Jak byla uložená hra vytvořena",
+  "worlds.import.space_age.turn_on": "Zapnout Space Age",
+  "worlds.import.space_age.turn_on_hint": "Uložená hra vytvořená bez Space Age se při prvním spuštění světa převede na Space Age a to nelze vrátit zpět.",
+  "worlds.import.space_age.turn_off": "Vypnout Space Age",
+  "worlds.import.space_age.turn_off_hint": "Uloženou hru vytvořenou se Space Age nemusí Factorio bez něj načíst nebo z ní může odstranit obsah Space Age.",
+  "worlds.import.version.as_made": "Jak byla uložená hra vytvořena (zjistí se při nahrání)",
+  "worlds.import.upload.unreadable": "Foreman z této uložené hry nedokázal přečíst verzi hry ani Space Age. Je třeba zvolit verzi hry, zapnout nebo vypnout Space Age a pak uloženou hru nahrát znovu.",
+  "worlds.import.space_age_old_choice": "Space Age vyžaduje Factorio 2.0 nebo novější. U světa Factorio 1.1 je třeba zvolit „Jak byla uložená hra vytvořena“ nebo „Vypnout Space Age“."
 }
