@@ -37,7 +37,7 @@ func (p ServerPage) RecoverRestore() *Offer {
 	if !p.CrashLooping() || sn == nil {
 		return nil
 	}
-	return &Offer{Path: restorePath(p.World.ID, sn.Name), Label: i18n.M("server.recover.restore", "label", snapshotLabelArg(*sn), "time", momentUTC(sn.TakenAt)), At: sn.TakenAt}
+	return &Offer{Path: withReturn(restorePath(p.World.ID, sn.Name), PathServer), Label: i18n.M("server.recover.restore", "label", snapshotLabelArg(*sn), "time", momentUTC(sn.TakenAt)), At: sn.TakenAt}
 }
 
 // CrashMessage is the crash box's sentence (SPEC 8.7).
@@ -284,7 +284,8 @@ func (s *server) modUndoSnapshot(id string, err error, newest string, run world.
 
 // modsUndo offers the snapshot that undoes a mod change; after a run of
 // changes it names when the run began, since it undoes them all (SPEC 9.4).
-func modsUndo(id string, res actionResult) *Offer {
+// ret is the page that offers it, which the restore returns to.
+func modsUndo(id string, res actionResult, ret string) *Offer {
 	if res.Undo == "" {
 		return nil
 	}
@@ -292,7 +293,7 @@ func modsUndo(id string, res actionResult) *Offer {
 	if !res.Mods.Since.IsZero() {
 		label = i18n.M("server.undo.mods_since", "time", momentUTC(res.Mods.Since))
 	}
-	return &Offer{Path: restorePath(id, res.Undo), Label: label}
+	return &Offer{Path: withReturn(restorePath(id, res.Undo), ret), Label: label}
 }
 
 // modActs are the kinds of change a Done message names, in the order a
@@ -454,14 +455,14 @@ func (p ServerPage) Undo() *Offer {
 	switch p.Result.Action {
 	case game.ActionRestore:
 		if p.Result.Undo != "" {
-			return &Offer{Path: restorePath(p.World.ID, p.Result.Undo), Label: i18n.M("server.undo.restore")}
+			return &Offer{Path: withReturn(restorePath(p.World.ID, p.Result.Undo), PathServer), Label: i18n.M("server.undo.restore")}
 		}
 	case game.AuditRollback:
 		if p.Result.Undo != "" {
-			return &Offer{Path: restorePath(p.World.ID, p.Result.Undo), Label: i18n.M("server.undo.rollback")}
+			return &Offer{Path: withReturn(restorePath(p.World.ID, p.Result.Undo), PathServer), Label: i18n.M("server.undo.rollback")}
 		}
 	case game.AuditMods:
-		return modsUndo(p.World.ID, p.Result)
+		return modsUndo(p.World.ID, p.Result, PathServer)
 	case game.AuditUpdate:
 		if r := p.Rollback; r != nil {
 			return &Offer{Path: r.Path, Label: i18n.M("server.undo.update", "version", r.Version)}
@@ -623,7 +624,7 @@ func (p ServerPage) toasts() []Toast {
 	if r := p.PlayerFailed(); r != nil {
 		out = append(out, Toast{Error: true, Text: withReply(r.Error, r.Reply)})
 	}
-	return out
+	return append(out, p.Restored...)
 }
 
 // withReply adds the game's own answer, in English, after a player action's

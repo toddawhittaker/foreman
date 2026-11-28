@@ -192,6 +192,8 @@ func (s *server) loadingSave(id string) (string, error) {
 
 // ModsPage is a world's Mods tab (SPEC 9).
 type ModsPage struct {
+	// Restored says a restore begun here was done (restoredToast).
+	Restored []Toast
 	// UploadLimit is the mod upload limit in bytes, which the drop zone shows.
 	UploadLimit uint64
 	World       world.Summary
@@ -493,6 +495,7 @@ func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User
 	if ended {
 		s.modsOutcome(&p, res, isAdmin(u))
 	}
+	p.Restored = s.restoredToast(r)
 	// Step 2's install has ended well: the guided Generate goes on to step
 	// 3, which passes on to step 4 when it has nothing (SPEC 5.6).
 	if flowNext && ended && !p.Working && res.Action == game.AuditMods && res.Err == nil && p.InFlow() {
@@ -561,7 +564,7 @@ func (s *server) modsOutcome(p *ModsPage, res actionResult, admin bool) {
 	if p.World.Active || res.Action != game.AuditMods {
 		return
 	}
-	p.Undo = modsUndo(p.World.ID, res)
+	p.Undo = modsUndo(p.World.ID, res, modsPath(p.World.ID))
 	res.Mods.Titles = s.worlds.InstalledTitles(p.World.ID)
 	if res.Err == nil {
 		p.Done = modsDone(res.Mods, p.World.Name)
@@ -1119,7 +1122,7 @@ func (p ModsPage) toasts() []Toast {
 	if p.InFlow() && p.Generated {
 		return []Toast{{Text: i18n.M("mods.flow.generated", "name", p.World.Name), Drop: []string{generatedQuery}}}
 	}
-	return nil
+	return p.Restored
 }
 
 // toasts: the review after Generate from a favorite, or after a save

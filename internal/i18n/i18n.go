@@ -365,6 +365,8 @@ func (l Locale) arg(v any) string {
 		return l.Format(v)
 	case Fragment:
 		return v.text
+	case LinkMsg:
+		return l.Format(v.Text)
 	case string:
 		return v
 	case Size:
@@ -453,17 +455,26 @@ type Fragment struct{ html, text string }
 // Link is a link to href, which must be one of Foreman's own paths, whose
 // text is linkKey's translation. Any other href is refused: the text is
 // shown without a link, and under test it panics, so no page ships one.
-func (l Locale) Link(href, linkKey string) Fragment {
+func (l Locale) Link(href, linkKey string) Fragment { return l.link(href, l.T(linkKey)) }
+
+func (l Locale) link(href, text string) Fragment {
 	esc := template.HTMLEscapeString
-	text := l.T(linkKey)
 	if !ownPath(href) {
 		if testing.Testing() {
 			panic("i18n: Link to a path that is not Foreman's own: " + href)
 		}
-		slog.Error("i18n: link refused, not one of Foreman's own paths", "key", linkKey)
+		slog.Error("i18n: link refused, not one of Foreman's own paths")
 		return Fragment{esc(text), text}
 	}
 	return Fragment{`<a href="` + esc(href) + `">` + esc(text) + `</a>`, text}
+}
+
+// LinkMsg is a Link for a Msg made without a locale, such as a toast's,
+// whose text is the Msg Text: it becomes a link in the language the Msg is
+// shown in, with Link's check on Href.
+type LinkMsg struct {
+	Href string
+	Text Msg
 }
 
 // ownPath reports whether href is a path on this site: one slash, then
@@ -513,6 +524,8 @@ func (l Locale) FormatHTML(m Msg) template.HTML {
 		switch v := v.(type) {
 		case Fragment:
 			b.WriteString(v.html)
+		case LinkMsg:
+			b.WriteString(l.link(v.Href, l.Format(v.Text)).html)
 		case Msg:
 			b.WriteString(string(l.FormatHTML(v)))
 		default:

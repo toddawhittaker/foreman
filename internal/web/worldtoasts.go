@@ -19,6 +19,10 @@ var (
 )
 
 func (p WorldsPage) toasts() []Toast {
+	if w := p.Unarchived; w != nil {
+		open := i18n.LinkMsg{Href: worldPath(w.ID), Text: i18n.M("worlds.import.result.open", "world", w.Name)}
+		return []Toast{{Text: i18n.M("worlds.list.unarchived", "name", w.Name, "link", open), Drop: []string{unarchivedQuery}}}
+	}
 	switch {
 	case p.Deleted == "":
 		return nil
@@ -88,7 +92,7 @@ func (p SnapshotsPage) toasts() []Toast {
 }
 
 func (p AllSnapshotsPage) toasts() []Toast {
-	return append(p.TickToasts, deletedToast(p.Deleted, p.Removed)...)
+	return append(append(p.TickToasts, deletedToast(p.Deleted, p.Removed)...), p.Restored...)
 }
 
 func (p SnapshotBulkDeletePage) toasts() []Toast {
@@ -127,6 +131,7 @@ func (p WorldPage) toasts() []Toast {
 	if p.FavMade != nil {
 		ts = append(ts, Toast{Text: i18n.M("favorites.made", "name", p.FavMade.Name), Drop: []string{favoriteQuery}})
 	}
+	ts = append(ts, p.Restored...)
 	return append(ts, errorToast(p.ArchiveError)...)
 }
 
