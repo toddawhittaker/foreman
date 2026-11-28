@@ -196,10 +196,10 @@ func TestRestoreDeletedWorldComesBackUnarchived(t *testing.T) {
 		t.Fatal(err)
 	}
 	active.id = ""
-	if err := m.Delete(ctx, other, "Second", true, "a"); err != nil {
+	if err := m.Delete(ctx, other, "Second", "a"); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Delete(ctx, id, "Base", true, "a"); err != nil {
+	if err := m.Delete(ctx, id, "Base", "a"); err != nil {
 		t.Fatal(err)
 	}
 	list, _ := m.Snapshots(other)

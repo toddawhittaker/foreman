@@ -106,7 +106,7 @@ func TestRestoreDeletedSucceedsWhenActivationFailsAfterTheRename(t *testing.T) {
 			m, fake := newTestManager(t)
 			id := seedWorld(t, m)
 			fake.id = "" // no active world, so the deleted one can go and may be reactivated
-			if err := m.Delete(t.Context(), id, "Base", true, "a"); err != nil {
+			if err := m.Delete(t.Context(), id, "Base", "a"); err != nil {
 				t.Fatal(err)
 			}
 			list, _ := m.Snapshots(id)

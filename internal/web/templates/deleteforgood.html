@@ -1,0 +1,34 @@
+{{define "title"}}{{t "worlds.deleted.forgood.title" "world" .Page.World.Name}}{{end}}
+
+{{define "head-title"}}{{t "worlds.deleted.forgood.question" "world" .Page.World.Name}}{{end}}
+
+{{define "content" -}}
+{{with .Page}}
+{{template "pagehead" $}}
+{{template "summary" .Problems}}
+<section class="confirm">
+  <p>{{t "common.confirm.will"}}</p>
+  <ul>
+    <li>{{tHTML "worlds.deleted.forgood.removes" "count" .Count "folder" (code (printf "snapshots/%s" .World.ID)) "size" (bytes .Bytes)}}</li>
+    <li>{{t "worlds.deleted.forgood.frees" "size" (bytes .Frees)}}</li>
+    <li>{{t "worlds.deleted.forgood.undo"}}</li>
+  </ul>
+  <form method="post" action="{{.Path}}" novalidate>
+    {{template "required-note"}}
+    <div class="field">
+      <label for="confirm-name" class="required">{{t "worlds.delete.name_label"}}</label>
+      <p class="hint" id="confirm-name-hint">{{tHTML "worlds.delete.name_hint" "name" (strong .World.Name)}}</p>
+      <input id="confirm-name" name="confirm_name" type="text" value="{{.ConfirmName}}" autocomplete="off" required
+        {{- if not .NameError.IsZero}} aria-invalid="true" aria-describedby="confirm-name-hint confirm-name-error"{{else}} aria-describedby="confirm-name-hint"{{end}}>
+      {{- if not .NameError.IsZero}}
+      <p class="error" id="confirm-name-error"><strong>{{t "common.error.label"}}</strong> {{msg .NameError}}</p>
+      {{- end}}
+    </div>
+    <div class="actions">
+      <a href="{{.BackPath}}">{{t "worlds.deleted.forgood.cancel"}}</a>
+      <button type="submit" class="button button--danger">{{t "worlds.deleted.forgood.button"}}</button>
+    </div>
+  </form>
+</section>
+{{- end}}
+{{- end}}

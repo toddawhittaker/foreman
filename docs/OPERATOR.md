@@ -1466,6 +1466,10 @@ one says "Set here"; nothing in the environment sets or overrides them.
   any, Foreman first asks "Keep fewer automatic snapshots?" and says how
   many snapshots, in how many worlds, will go. Choose **Save settings** on
   that page to go ahead, or the link below it to keep the current settings.
+  This setting never removes a deleted world's final snapshot: deleting a
+  world keeps only that one, and Foreman removes it 30 days after the
+  delete. Until then it is under **Worlds**, **Deleted worlds**, where
+  **Delete for good** removes it at once.
 - **Default stop countdown.** The warning a stop or restart gives players
   when it is not given a countdown of its own. 0 means no warning. A
   scheduled restart keeps its own fixed 60-second countdown (section 14).

@@ -38,7 +38,7 @@ a wrong click is undone in one click, and a save is never lost.
 - **Import, clone and archive.** Import a world you already have from a
   folder or a save upload, clone a world to try something on a copy, and
   archive the worlds you no longer play. A deleted world can be restored
-  from the Deleted worlds page.
+  from the Deleted worlds page for 30 days.
 - **Move a world to another Foreman.** Export a world as one world file,
   with its saves, mods and settings, and import it on another Foreman.
   The game password, the RCON password and your factorio.com login stay

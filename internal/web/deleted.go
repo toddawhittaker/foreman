@@ -1,0 +1,268 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+
+	"github.com/toddawhittaker/foreman/internal/game"
+	"github.com/toddawhittaker/foreman/internal/i18n"
+	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/world"
+)
+
+// PathDeleteForGood confirms removing a deleted world's snapshots for good
+// (SPEC 5.10).
+const PathDeleteForGood = PathDeleted + "/{id}/delete"
+
+func deleteForGoodPath(id string) string { return PathDeleted + "/" + id + "/delete" }
+
+// The audit actions of removing a deleted world for good (SPEC 12.9): by an
+// admin, and by Foreman 30 days after the delete.
+const (
+	AuditWorldDeleteForGood = "world-delete-for-good"
+	AuditWorldPurge         = "world-purge"
+)
+
+// foremanActor is who Foreman's own sweeps are recorded as.
+var foremanActor = game.Actor{Username: "Foreman"}
+
+func (s *server) deletedRoutes() {
+	s.mux.HandleFunc("GET "+PathDeleted, s.requireUser(s.handleDeleted))
+	s.mux.HandleFunc("GET "+PathDeleteForGood, s.requireUser(s.handleDeleteForGoodForm))
+	s.mux.HandleFunc("POST "+PathDeleteForGood, s.requireUser(s.handleDeleteForGood))
+}
+
+// DeletedPage lists deleted worlds, each with the snapshots that remain and
+// when they go for good (SPEC 5.10, 6.6, DESIGN 8.3).
+type DeletedPage struct {
+	Worlds []world.DeletedWorld
+	// More is true when rows past maxListRows are hidden for some world.
+	More bool
+	// Gone is the id of a world just deleted for good, for the message.
+	Gone string
+}
+
+func (DeletedPage) templateName() string { return "deleted" }
+func (DeletedPage) navItem() string      { return PathWorlds }
+
+// WorldsPath links back to the world list.
+func (DeletedPage) WorldsPath() string { return PathWorlds }
+
+// AllPath shows every snapshot.
+func (DeletedPage) AllPath() string { return PathDeleted + "?all=1" }
+
+// RestorePath is the confirmation page for one snapshot.
+func (DeletedPage) RestorePath(id, snap string) string { return restorePath(id, snap) }
+
+// DeleteForGoodPath is the confirmation page for removing a world for good.
+func (DeletedPage) DeleteForGoodPath(id string) string { return deleteForGoodPath(id) }
+
+func (p DeletedPage) toasts() []Toast {
+	if p.Gone == "" {
+		return nil
+	}
+	return []Toast{{Text: i18n.M("worlds.deleted.gone", "name", p.Gone), Drop: []string{"gone"}}}
+}
+
+func (s *server) handleDeleted(w http.ResponseWriter, r *http.Request, u store.User) {
+	list, err := s.worlds.Deleted()
+	if err != nil {
+		s.fail(w, r, "list deleted worlds", err)
+		return
+	}
+	p := DeletedPage{Worlds: list}
+	if r.URL.Query().Get("all") == "" {
+		for i := range p.Worlds {
+			if len(p.Worlds[i].Snapshots) > maxListRows {
+				p.Worlds[i].Snapshots, p.More = p.Worlds[i].Snapshots[:maxListRows], true
+			}
+		}
+	}
+	// A crafted link cannot claim a world still listed is gone.
+	if id := r.URL.Query().Get("gone"); world.ValidID(id) {
+		p.Gone = id
+		for _, d := range list {
+			if d.ID == id {
+				p.Gone = ""
+			}
+		}
+	}
+	s.page(w, r, http.StatusOK, u.Username, p)
+}
+
+// DeleteForGoodPage confirms removing a deleted world's snapshots for good
+// (SPEC 5.10, DESIGN 7.4).
+type DeleteForGoodPage struct {
+	World world.DeletedWorld
+	// Bytes is the size of its snapshots; Frees is what removing them frees
+	// (SPEC 6.6).
+	Bytes, Frees uint64
+	// ConfirmName refills the typed name after a mistake.
+	ConfirmName string
+	NameError   i18n.Msg
+	// Error says why nothing was removed.
+	Error i18n.Msg
+}
+
+func (DeleteForGoodPage) templateName() string { return "deleteforgood" }
+func (DeleteForGoodPage) navItem() string      { return PathWorlds }
+
+func (p DeleteForGoodPage) toasts() []Toast { return errorToast(p.Error) }
+
+func (p DeleteForGoodPage) hasErrors() bool { return !p.NameError.IsZero() || !p.Error.IsZero() }
+
+// Problems lists the name field's error for the summary.
+func (p DeleteForGoodPage) Problems() []Problem {
+	return problems(Problem{"confirm-name", p.NameError})
+}
+
+// Path is where the confirmation posts.
+func (p DeleteForGoodPage) Path() string { return deleteForGoodPath(p.World.ID) }
+
+// BackPath is where cancelling goes.
+func (DeleteForGoodPage) BackPath() string { return PathDeleted }
+
+// Count is how many snapshots go.
+func (p DeleteForGoodPage) Count() int { return len(p.World.Snapshots) }
+
+// deleteForGoodPage reads the deleted world in the path, answering the
+// request itself with 404 when it is not one.
+func (s *server) deleteForGoodPage(w http.ResponseWriter, r *http.Request, u store.User) (DeleteForGoodPage, bool) {
+	p, err := s.deleteForGoodFacts(r.PathValue("id"))
+	if err != nil {
+		s.notFoundOrFail(w, r, u, "read deleted world", err)
+		return DeleteForGoodPage{}, false
+	}
+	return p, true
+}
+
+// deleteForGoodFacts is what the confirmation shows about a deleted world.
+func (s *server) deleteForGoodFacts(id string) (DeleteForGoodPage, error) {
+	if !world.ValidID(id) {
+		return DeleteForGoodPage{}, world.ErrNotDeleted
+	}
+	list, err := s.worlds.Deleted()
+	if err != nil {
+		return DeleteForGoodPage{}, err
+	}
+	for _, d := range list {
+		if d.ID != id {
+			continue
+		}
+		count, err := s.worlds.CountWorldSnapshots(id)
+		if err != nil {
+			return DeleteForGoodPage{}, err
+		}
+		p := DeleteForGoodPage{World: d, Frees: count.Total()}
+		for _, sn := range count.Snapshots() {
+			p.Bytes += sn.DiskSize()
+		}
+		return p, nil
+	}
+	return DeleteForGoodPage{}, world.ErrNotDeleted
+}
+
+func (s *server) handleDeleteForGoodForm(w http.ResponseWriter, r *http.Request, u store.User) {
+	p, ok := s.deleteForGoodPage(w, r, u)
+	if !ok {
+		return
+	}
+	s.page(w, r, http.StatusOK, u.Username, p)
+}
+
+// handleDeleteForGood removes a deleted world's snapshots once its name is
+// typed (SPEC 5.10). A refusal shows the confirmation again with the reason.
+func (s *server) handleDeleteForGood(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.readForm(w, r) {
+		return
+	}
+	p, ok := s.deleteForGoodPage(w, r, u)
+	if !ok {
+		return
+	}
+	p.ConfirmName = r.PostFormValue("confirm_name")
+	err := s.deleteForGood(r.Context(), actor(u), p.World.ID, p.ConfirmName)
+	if err == nil {
+		http.Redirect(w, r, PathDeleted+"?"+url.Values{"gone": {p.World.ID}}.Encode(), http.StatusSeeOther)
+		return
+	}
+	if errors.Is(err, world.ErrWrongName) {
+		p.NameError = i18n.M("worlds.delete.wrong_name", "name", p.World.Name)
+		s.page(w, r, http.StatusBadRequest, u.Username, p)
+		return
+	}
+	if reason, busy := busyReason(err); busy {
+		p.Error = reason
+		s.page(w, r, http.StatusConflict, u.Username, p)
+		return
+	}
+	s.notFoundOrFail(w, r, u, "delete a world for good", err)
+}
+
+// deleteForGood removes every snapshot of a deleted world whose name was
+// typed, recording world-delete-for-good first (SPEC 5.10, 12.9).
+func (s *server) deleteForGood(ctx context.Context, by game.Actor, id, typedName string) error {
+	return s.forgetWorld(ctx, by, id, AuditWorldDeleteForGood, func(d world.DeletedWorld) error {
+		if typedName != d.Name {
+			return world.ErrWrongName
+		}
+		return nil
+	})
+}
+
+// forgetDetail is the detail of world-delete-for-good and world-purge. The
+// record is written before the snapshots go, so it says they were requested.
+func forgetDetail(d world.DeletedWorld) string {
+	return fmt.Sprintf("%s: requested; snapshots: %d", d.Name, len(d.Snapshots))
+}
+
+// forgetWorld removes every snapshot of a deleted world. check runs once the
+// world is held; then action is recorded, and nothing is removed when either
+// fails (SPEC 12.9). It is refused while server control works on the world.
+func (s *server) forgetWorld(ctx context.Context, by game.Actor, id, action string, check func(world.DeletedWorld) error) error {
+	if s.operationRunning(id) {
+		return errOperationRunning
+	}
+	err := s.worlds.DeleteForGood(id, func(d world.DeletedWorld) error {
+		if err := check(d); err != nil {
+			return err
+		}
+		return s.addAudit(ctx, by, action, id, forgetDetail(d))
+	})
+	if err == nil {
+		s.runs.snapshotsChanged()
+	}
+	return err
+}
+
+// errNotDue stops a purge of a world whose 30 days are no longer up, as
+// when it was restored and deleted again meanwhile.
+var errNotDue = errors.New("not due")
+
+// sweepPurges removes the snapshots of each deleted world whose 30 days are
+// up, recording world-purge for each (SPEC 6.6). A world that cannot go now
+// is tried again at the next sweep.
+func (s *server) sweepPurges(ctx context.Context) {
+	now := s.now()
+	due, err := s.worlds.DuePurges(now)
+	if err != nil {
+		if ctx.Err() == nil {
+			s.log.Error("find deleted worlds to purge", "error", err)
+		}
+		return
+	}
+	for _, d := range due {
+		err := s.forgetWorld(ctx, foremanActor, d.ID, AuditWorldPurge, func(d world.DeletedWorld) error {
+			if !d.PurgeDue(now) {
+				return errNotDue
+			}
+			return nil
+		})
+		if err != nil && !errors.Is(err, errNotDue) && !errors.Is(err, world.ErrNotDeleted) && ctx.Err() == nil {
+			s.log.Error("purge a deleted world", "world", d.ID, "error", err)
+		}
+	}
+}

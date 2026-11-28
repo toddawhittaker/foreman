@@ -1495,15 +1495,15 @@ which a redraw swaps out of band.
 <section class="confirm">
   <p>This will:</p>
   <ul>
-    <li>Delete the folder <code>worlds/family-base-2025</code>, with its 14 saves,
-        38 mods and settings (2.1 GB).</li>
-    <li>Keep its snapshots. They stay listed under Snapshots and can be restored.</li>
+    <li>Take a final snapshot, labeled "Before delete" (about 2.1 GB). If the
+        snapshot fails, nothing else happens.</li>
+    <li>Delete the folder <code>worlds/family-base-2025</code>, with its saves,
+        mods and settings (2.1 GB).</li>
+    <li>Delete the world's other snapshots. The final snapshot stays under
+        Deleted worlds for 30 days, so the world can be restored, and is then
+        removed for good.</li>
   </ul>
   <form method="post" action="/worlds/family-base-2025/delete">
-    <label class="check">
-      <input type="checkbox" name="final_snapshot" checked>
-      Take a final snapshot first (about 2.1 GB, kept until you delete it)
-    </label>
     <div class="field">
       <label for="confirm-name">Type the world's name to confirm</label>
       <input id="confirm-name" name="confirm_name" type="text" required autocomplete="off">
@@ -1538,16 +1538,16 @@ Rules:
 - **The snapshot line says which snapshot.** Where the snapshot is
   automatic (SPEC 6.2), it is a plain list item: "First, Foreman takes a
   snapshot of Family base 2025, labelled 'Before restore'. If the
-  snapshot fails, nothing else happens." Where the spec lets the admin
-  choose (the final snapshot on delete, SPEC 5.10), it is a checkbox,
-  checked by default. The exact label format belongs to Epic 2.
+  snapshot fails, nothing else happens." The final snapshot on delete is
+  such an item too, never a choice (SPEC 5.10).
 - **The confirming button repeats the verb** of the first button ("Delete
   world", "Restore snapshot", "Force stop"), styled danger. "Cancel" is a
   link back drawn as a ghost button (7.1), 44 px tall, set just before the
   confirming button at the end of the row, under a 1 px `line` (7.1, "One
   completion footer"). Its text says what cancelling keeps where that
   helps.
-- **Typed confirmation** is only for deleting a world (SPEC 5.10). The
+- **Typed confirmation** is only for deleting a world and for deleting a
+  deleted world for good (SPEC 5.10). The
   server compares the typed name and, if it differs, re-renders the page
   with a field error ("Type Family base 2025 exactly, or cancel"). Other
   confirmations are one click, so typing does not become a habit.
@@ -2466,7 +2466,13 @@ Shift+Tab from the first box (two on the Snapshots tab, past the first
 world's name) instead of passing every row; `order: 1` draws it at the
 end of its form, where it sticks to the window's foot (6, rule 7), and
 "Show older" after the list keeps its place after the bar (`order: 2`). A list without row actions, such as the deleted
-worlds, keeps its columns. A snapshot table also stacks each cell (snapshot,
+worlds, keeps its columns. On Deleted worlds each world's panel says, under
+its name, the date its snapshots are removed for good, as a `time` element
+with `data-day` so it shows as a date in the viewer's zone (SPEC 17.11),
+and ends with one "Delete for good" button, named for the world to a screen
+reader and grey, since it only opens the confirmation (7.1). It opens the typed-name confirmation (7.4), which lists how
+many snapshots go, their size and folder, what that frees, and that it
+cannot be undone: two clicks and the name from the Deleted worlds page. A snapshot table also stacks each cell (snapshot,
 then "Taken:", then "Size:") when its panel is narrower than 14rem, which is
 200% text on a 320 px phone. Changing `display` can drop table semantics in some browsers, so
 these tables carry explicit `table`, `rowgroup`, `row`, `columnheader` and

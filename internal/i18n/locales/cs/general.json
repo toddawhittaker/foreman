@@ -16,7 +16,7 @@
   "general.snapshots.heading": "Snímky",
   "general.snapshots.hint": "Nižší hodnota teď nic nesmaže. Každý svět zahodí přebytečné automatické snímky při svém dalším automatickém snímku.",
   "general.snapshots.label": "Počet automatických snímků uchovávaných na svět",
-  "general.snapshots.text": "Foreman uchovává nejnovější automatické snímky každého světa. Ruční snímky a snímek pořízený před smazáním světa se nikdy neodstraňují.",
+  "general.snapshots.text": "Foreman uchovává nejnovější automatické snímky každého světa. Ruční snímky se nikdy neodstraňují. Snímek pořízený před smazáním světa se odstraní 30 dní po smazání.",
   "general.source": "Nastavuje se zde. Žádná proměnná prostředí to nenastavuje.",
   "general.stop.heading": "Zastavení serveru",
   "general.stop.hint": "0 znamená bez upozornění.",

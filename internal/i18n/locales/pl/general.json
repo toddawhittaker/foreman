@@ -16,7 +16,7 @@
   "general.snapshots.heading": "Migawki",
   "general.snapshots.hint": "Niższa wartość niczego teraz nie usuwa. Każdy świat usuwa nadmiarowe automatyczne migawki przy następnej automatycznej migawce.",
   "general.snapshots.label": "Liczba automatycznych migawek przechowywanych dla świata",
-  "general.snapshots.text": "Foreman przechowuje najnowsze automatyczne migawki każdego świata. Migawki ręczne i migawka wykonana przed usunięciem świata nigdy nie są usuwane.",
+  "general.snapshots.text": "Foreman przechowuje najnowsze automatyczne migawki każdego świata. Migawki ręczne nigdy nie są usuwane. Migawka wykonana przed usunięciem świata jest usuwana 30 dni po usunięciu.",
   "general.source": "Ustawiane tutaj. Żadna zmienna środowiskowa tego nie ustawia.",
   "general.stop.heading": "Zatrzymywanie serwera",
   "general.stop.hint": "0 oznacza brak ostrzeżenia.",

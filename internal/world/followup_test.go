@@ -132,17 +132,15 @@ func TestSpaceReserveCanBeChangedWhileInUse(t *testing.T) {
 }
 
 // SPEC 5.10, fail safe: a world whose world.json cannot be read is never
-// deleted, with or without a final snapshot, and nothing is written.
+// deleted, and nothing is written, not even the final snapshot.
 func TestDeleteRefusesAWorldWithUnreadableMeta(t *testing.T) {
-	for _, final := range []bool{true, false} {
-		m, _ := newTestManager(t)
-		seedWorld(t, m)
-		id := seedSecond(t, m)
-		rewriteMeta(t, filepath.Join(m.dirs.Worlds, id), "{not json")
-		before := diskTree(t, dataDir(m))
-		if err := m.Delete(t.Context(), id, id, final, "a"); !errors.Is(err, ErrUnreadable) {
-			t.Fatalf("final snapshot %v: got %v, want ErrUnreadable", final, err)
-		}
-		sameDisk(t, "data folder", diskTree(t, dataDir(m)), before)
+	m, _ := newTestManager(t)
+	seedWorld(t, m)
+	id := seedSecond(t, m)
+	rewriteMeta(t, filepath.Join(m.dirs.Worlds, id), "{not json")
+	before := diskTree(t, dataDir(m))
+	if err := m.Delete(t.Context(), id, id, "a"); !errors.Is(err, ErrUnreadable) {
+		t.Fatalf("got %v, want ErrUnreadable", err)
 	}
+	sameDisk(t, "data folder", diskTree(t, dataDir(m)), before)
 }

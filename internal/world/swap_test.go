@@ -43,7 +43,7 @@ func TestWorldsFolderSwappedForALinkAfterStartupIsRefused(t *testing.T) {
 		"OpenWorld":    func() error { _, err := m.OpenWorld(id); return err },
 		"Create":       func() error { _, err := m.Create(t.Context(), "New", "2.0.72", false); return err },
 		"Rename":       func() error { return m.Rename(t.Context(), id, "Renamed") },
-		"Delete":       func() error { return m.Delete(t.Context(), id, "Family base", false, "tester") },
+		"Delete":       func() error { return m.Delete(t.Context(), id, "Family base", "tester") },
 		"Restore":      func() error { _, err := m.Restore(t.Context(), id, snap.Name, "tester"); return err },
 		"ImportFolder": func() error { _, err := m.ImportFolder(t.Context(), "old", "Old", "2.0.72", false); return err },
 		"ImportSave": func() error {

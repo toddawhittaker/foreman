@@ -16,7 +16,7 @@ func TestRestoreDeletedWorldIsExact(t *testing.T) {
 	seedWorld(t, m)
 	id := seedSecond(t, m)
 	want := fileTree(t, filepath.Join(m.dirs.Worlds, id))
-	if err := m.Delete(t.Context(), id, "Second", true, "a"); err != nil {
+	if err := m.Delete(t.Context(), id, "Second", "a"); err != nil {
 		t.Fatal(err)
 	}
 	list, _ := m.Snapshots(id)
@@ -51,7 +51,7 @@ func TestRestoreDeletedWorldBecomesActiveWhenNoneIs(t *testing.T) {
 	m, active := newTestManager(t)
 	id := seedWorld(t, m)
 	active.id = ""
-	if err := m.Delete(t.Context(), id, "Base", true, "a"); err != nil {
+	if err := m.Delete(t.Context(), id, "Base", "a"); err != nil {
 		t.Fatal(err)
 	}
 	list, _ := m.Snapshots(id)
@@ -67,7 +67,7 @@ func TestRestoreDeletedWorldRefusals(t *testing.T) {
 	m, _ := newTestManager(t)
 	seedWorld(t, m)
 	id := seedSecond(t, m)
-	if err := m.Delete(t.Context(), id, "Second", true, "a"); err != nil {
+	if err := m.Delete(t.Context(), id, "Second", "a"); err != nil {
 		t.Fatal(err)
 	}
 	list, _ := m.Snapshots(id)
@@ -84,7 +84,7 @@ func TestRestoreDeletedWorldRefusals(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(m.dirs.Worlds, id)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a refused restore made the world: %v", err)
 	}
-	if err := m.Delete(t.Context(), other, "second", false, "a"); err != nil {
+	if err := m.Delete(t.Context(), other, "second", "a"); err != nil {
 		t.Fatal(err)
 	}
 

@@ -49,6 +49,13 @@ function seedPair(f: Foreman): string {
   return seedWorld(f, "family-base", "Family base");
 }
 
+// The snapshot folder an older snapshot leaves, for a delete to remove.
+function seedSnapshot(f: Foreman, id: string, name: string, label: string) {
+  const dir = join(f.dataDir, "snapshots", id, name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "snapshot.json"), JSON.stringify({ label, reason: "manual", taken_at: "2026-11-01T10:00:00Z", taken_by: "admin", files: [] }));
+}
+
 test("delete with a final snapshot, then restore the world", async ({ page, foreman }) => {
   await createAdmin(page);
   const dir = seedPair(foreman);
@@ -64,7 +71,10 @@ test("delete with a final snapshot, then restore the world", async ({ page, fore
   await expect(page.getByRole("link", { name: /^Back to/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText('Delete the world "Family base"?');
   await expect(page.getByRole("heading")).toHaveCount(1);
-  await expect(page.getByLabel(/Take a final snapshot first/)).toBeChecked();
+  // The final snapshot is a step of every delete, never a choice (SPEC 5.10).
+  await expect(page.locator(".confirm li").first()).toHaveText(/^Take a final snapshot, labeled "Before delete"/);
+  await expect(page.locator(".confirm")).toContainText("The final snapshot stays under Deleted worlds for 30 days");
+  await expect(page.locator(".confirm input[type=checkbox]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Delete world" })).toHaveClass(/button--danger/);
   await expect(page.getByRole("link", { name: "Cancel, keep the world" })).toHaveAttribute("href", "/worlds/family-base");
   await checkPage(page);
@@ -74,7 +84,7 @@ test("delete with a final snapshot, then restore the world", async ({ page, fore
 
   await expect(page).toHaveURL(/\/worlds(\?deleted=family-base)?$/);
   const done = page.locator("#toasts .toast--success");
-  await expect(done.locator("p")).toHaveText("Done: Deleted Family base. Its snapshots are under Deleted worlds.");
+  await expect(done.locator("p")).toHaveText("Done: Deleted Family base. Its final snapshot is under Deleted worlds for 30 days.");
   expect(existsSync(dir)).toBe(false);
   // The world list no longer shows it.
   await expect(page.getByRole("link", { name: "Family base" })).toHaveCount(0);
@@ -90,6 +100,12 @@ test("delete with a final snapshot, then restore the world", async ({ page, fore
   await expect(page.locator("thead th")).toHaveText(["Snapshot", "Taken", "Size"]);
   // The reason is not repeated above a label that says the same.
   await expect(rows.first().locator("td").first()).toHaveText(/^Before delete\s*Restore/);
+  // The world says when it goes for good: 30 days on, as a date (SPEC 5.10, 17.11).
+  const purge = page.locator("section.panel p", { hasText: "Removed for good on" }).locator("time[data-day]");
+  await expect(purge).toHaveText(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+  const at = Date.parse((await purge.getAttribute("datetime"))!);
+  expect(Math.abs(at - (Date.now() + 30 * 24 * 3600 * 1000))).toBeLessThan(10 * 60 * 1000);
+  await expect(page.getByText(/removed for good and leaves this list/)).toBeVisible();
   await checkPage(page);
 
   await page.getByRole("link", { name: /^Restore/ }).click();
@@ -150,18 +166,59 @@ test("a world that cannot be deleted says why instead of offering the button", {
   }
 });
 
-test("delete without a final snapshot keeps no snapshot", async ({ page, foreman }) => {
+// SPEC 5.10: the final snapshot is the only one a delete keeps.
+test("a delete keeps only the final snapshot", async ({ page, foreman }) => {
   await createAdmin(page);
-  const dir = seedPair(foreman);
-
+  seedPair(foreman);
+  seedSnapshot(foreman, "family-base", "20261101T100000Z", "Older one");
   await page.goto("/worlds/family-base/delete");
-  await page.getByLabel(/Take a final snapshot first/).uncheck();
   await page.getByLabel("Type the world's name to confirm").fill("Family base");
   await page.getByRole("button", { name: "Delete world" }).click();
-
   await expect(page).toHaveURL(/\/worlds(\?deleted=family-base)?$/);
-  await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Deleted family-base. It had no snapshots, so it cannot be restored.");
-  expect(existsSync(dir)).toBe(false);
+
+  const left = readdirSync(join(foreman.dataDir, "snapshots", "family-base")).filter((n) => /^\d{8}T\d{6}Z/.test(n));
+  expect(left).toHaveLength(1);
+  expect(JSON.parse(readFileSync(join(foreman.dataDir, "snapshots", "family-base", left[0], "snapshot.json"), "utf8")).reason).toBe("before-delete");
+  await page.goto("/deleted");
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByText("Older one")).toHaveCount(0);
+});
+
+// SPEC 5.10: Delete for good asks for the name, removes every snapshot, and
+// the world leaves the list with nothing about it left but its id's folder.
+test("delete a deleted world for good", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedPair(foreman);
+  await page.goto("/worlds/family-base/delete");
+  await page.getByLabel("Type the world's name to confirm").fill("Family base");
+  await page.getByRole("button", { name: "Delete world" }).click();
+  await expect(page).toHaveURL(/\/worlds(\?deleted=family-base)?$/);
+
+  await page.goto("/deleted");
+  // Grey: it only opens the confirmation (DESIGN 7.1).
+  const open = page.getByRole("link", { name: "Delete Family base for good" });
+  await expect(open).toHaveText("Delete for good");
+  await expect(open).not.toHaveClass(/button--danger/);
+  await open.click();
+  await expect(page).toHaveURL("/deleted/family-base/delete");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText('Delete the world "Family base" for good?');
+  const confirm = page.locator(".confirm");
+  await expect(confirm).toContainText("Delete its 1 snapshot (");
+  await expect(confirm).toContainText("snapshots/family-base");
+  await expect(confirm).toContainText("You cannot undo this.");
+  await expect(page.getByRole("link", { name: "Cancel, keep the snapshots" })).toHaveAttribute("href", "/deleted");
+  await checkPage(page);
+
+  await page.getByLabel("Type the world's name to confirm").fill("family base");
+  await page.getByRole("button", { name: "Delete for good" }).click();
+  await expect(page.locator("#confirm-name-error")).toHaveText("Error: Type Family base exactly, or cancel");
+  await checkPage(page);
+
+  await page.getByLabel("Type the world's name to confirm").fill("Family base");
+  await page.getByRole("button", { name: "Delete for good" }).click();
+  await expect(page).toHaveURL(/\/deleted(\?gone=family-base)?$/);
+  await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Deleted the world family-base for good.");
+  await expect(page.getByText(/No deleted worlds/)).toBeVisible();
   expect(readdirSync(join(foreman.dataDir, "snapshots", "family-base"))).toEqual([]);
   await checkPage(page);
 });
@@ -191,7 +248,7 @@ test("a delete request for the active world is refused and changes nothing", asy
   await createAdmin(page);
   seedPair(foreman);
 
-  const res = await page.request.post("/worlds/base/delete", { form: { confirm_name: "Base", final_snapshot: "on" } });
+  const res = await page.request.post("/worlds/base/delete", { form: { confirm_name: "Base" } });
   expect(res.status()).toBe(409);
   expect(await res.text()).toContain("the active world cannot be deleted");
   expect(existsSync(join(foreman.dataDir, "worlds", "base", "saves", "base.zip"))).toBe(true);

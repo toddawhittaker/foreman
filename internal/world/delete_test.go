@@ -24,9 +24,11 @@ func seedSecond(t *testing.T, m *Manager) string {
 	return id
 }
 
-// SPEC 5.10 and 6.6: delete with a final snapshot keeps it, through
-// retention, and the world's folder and files are gone.
-func TestDeleteTakesFinalSnapshotAndKeepsItThroughRetention(t *testing.T) {
+// SPEC 5.10 and 6.6: a delete takes the final snapshot, removes the folder
+// and then every other snapshot, manual ones included, so the final one is
+// the only one kept; retention never removes it, and it is timed for 30
+// days from the delete.
+func TestDeleteKeepsOnlyTheFinalSnapshot(t *testing.T) {
 	m, _ := newTestManager(t)
 	seedWorld(t, m)
 	id := seedSecond(t, m)
@@ -34,12 +36,15 @@ func TestDeleteTakesFinalSnapshotAndKeepsItThroughRetention(t *testing.T) {
 
 	now := t0
 	m.now = func() time.Time { now = now.Add(time.Minute); return now }
-	for range DefaultKeepAutomatic + 2 {
+	for range 3 {
 		if _, err := m.AutoSnapshot(id, ReasonBeforeRestore, LabelBeforeRestore, "a"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := m.Delete(t.Context(), id, "Second", true, "bob"); err != nil {
+	if _, err := m.TakeSnapshot(id, "keep me?", "a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Delete(t.Context(), id, "Second", "bob"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(filepath.Join(m.dirs.Worlds, id)); !errors.Is(err, os.ErrNotExist) {
@@ -49,25 +54,10 @@ func TestDeleteTakesFinalSnapshotAndKeepsItThroughRetention(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var final *Snapshot
-	automatic := 0
-	for i, s := range list {
-		if s.Reason == ReasonBeforeDelete {
-			final = &list[i]
-		}
-		if s.Automatic() {
-			automatic++
-		}
+	if len(list) != 1 || list[0].Reason != ReasonBeforeDelete || list[0].Label != LabelBeforeDelete || list[0].TakenBy != "bob" {
+		t.Fatalf("snapshots after delete = %+v, want only the final one", list)
 	}
-	if final == nil || final.Label != LabelBeforeDelete || final.TakenBy != "bob" {
-		t.Fatalf("no final snapshot in %+v", list)
-	}
-	if automatic != DefaultKeepAutomatic {
-		t.Errorf("%d automatic snapshots kept, want %d", automatic, DefaultKeepAutomatic)
-	}
-
-	// The final snapshot holds the whole world, and retention running
-	// again never removes it.
+	final := list[0]
 	got := map[string]time.Time{}
 	for _, f := range final.Files {
 		got[f.Path] = f.ModTime
@@ -83,14 +73,27 @@ func TestDeleteTakesFinalSnapshotAndKeepsItThroughRetention(t *testing.T) {
 	if _, err := m.Snapshot(id, final.Name); err != nil {
 		t.Errorf("final snapshot pruned: %v", err)
 	}
+	deleted, err := m.Deleted()
+	if err != nil || len(deleted) != 1 {
+		t.Fatalf("deleted = %v, %v", deleted, err)
+	}
+	if at := deleted[0].DeletedAt; at.Before(final.TakenAt) || at.After(now) {
+		t.Errorf("deleted at %v, want between %v and %v", at, final.TakenAt, now)
+	}
+	if got := deleted[0].PurgeAt(); !got.Equal(deleted[0].DeletedAt.Add(30 * 24 * time.Hour)) {
+		t.Errorf("purge at %v, want 30 days after %v", got, deleted[0].DeletedAt)
+	}
 }
 
-// Without the box ticked no snapshot is taken, but the id stays taken.
-func TestDeleteWithoutSnapshotKeepsTheIDTaken(t *testing.T) {
+// SPEC 5.2: a world deleted and then deleted for good keeps its id taken.
+func TestDeleteForGoodKeepsTheIDTaken(t *testing.T) {
 	m, _ := newTestManager(t)
 	seedWorld(t, m)
 	id := seedSecond(t, m)
-	if err := m.Delete(t.Context(), id, "Second", false, "bob"); err != nil {
+	if err := m.Delete(t.Context(), id, "Second", "bob"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.DeleteForGood(id, func(DeletedWorld) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if list, _ := m.Snapshots(id); len(list) != 0 {
@@ -102,7 +105,7 @@ func TestDeleteWithoutSnapshotKeepsTheIDTaken(t *testing.T) {
 	}
 	deleted, err := m.Deleted()
 	if err != nil || len(deleted) != 0 {
-		t.Errorf("deleted = %v, %v; a world with no snapshots has nothing to restore", deleted, err)
+		t.Errorf("deleted = %v, %v; a world deleted for good is no longer listed", deleted, err)
 	}
 }
 
@@ -112,20 +115,20 @@ func TestDeleteRefusals(t *testing.T) {
 	id := seedSecond(t, m)
 	ctx := t.Context()
 
-	if err := m.Delete(ctx, activeID, "Base", true, "a"); !errors.Is(err, ErrActive) {
+	if err := m.Delete(ctx, activeID, "Base", "a"); !errors.Is(err, ErrActive) {
 		t.Errorf("active: %v", err)
 	}
 	for _, typed := range []string{"second", "Second ", "", "other"} {
-		if err := m.Delete(ctx, id, typed, true, "a"); !errors.Is(err, ErrWrongName) {
+		if err := m.Delete(ctx, id, typed, "a"); !errors.Is(err, ErrWrongName) {
 			t.Errorf("typed %q: %v", typed, err)
 		}
 	}
 	unlock, _ := m.Lock(id)
-	if err := m.Delete(ctx, id, "Second", true, "a"); !errors.Is(err, ErrBusy) {
+	if err := m.Delete(ctx, id, "Second", "a"); !errors.Is(err, ErrBusy) {
 		t.Errorf("busy: %v", err)
 	}
 	unlock()
-	if err := m.Delete(ctx, "nope", "x", true, "a"); !errors.Is(err, os.ErrNotExist) {
+	if err := m.Delete(ctx, "nope", "x", "a"); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("missing: %v", err)
 	}
 
@@ -134,7 +137,7 @@ func TestDeleteRefusals(t *testing.T) {
 	if err := os.WriteFile(p, []byte(`{"format_version":99,"name":"Second"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Delete(ctx, id, "Second", true, "a"); !errors.Is(err, ErrNewerFormat) {
+	if err := m.Delete(ctx, id, "Second", "a"); !errors.Is(err, ErrNewerFormat) {
 		t.Errorf("newer: %v", err)
 	}
 
@@ -148,7 +151,7 @@ func TestDeleteRefusals(t *testing.T) {
 
 	// Once another world is active, the first is deletable.
 	active.id = id
-	if err := m.Delete(ctx, activeID, "Base", false, "a"); err != nil {
+	if err := m.Delete(ctx, activeID, "Base", "a"); err != nil {
 		t.Errorf("former active world: %v", err)
 	}
 }
@@ -167,7 +170,7 @@ func TestDeleteStopsWhenFinalSnapshotFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := m.Delete(t.Context(), id, "Second", true, "a"); err == nil {
+	if err := m.Delete(t.Context(), id, "Second", "a"); err == nil {
 		t.Fatal("delete went ahead although the snapshot failed")
 	}
 	for _, p := range []string{"saves/second.zip", MetaFile, "config/x.json"} {
@@ -177,6 +180,9 @@ func TestDeleteStopsWhenFinalSnapshotFails(t *testing.T) {
 	}
 	if list, _ := m.Snapshots(id); len(list) != 0 {
 		t.Errorf("snapshots %v", list)
+	}
+	if _, err := os.Lstat(filepath.Join(m.dirs.Snapshots, id, DeletedFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a failed delete recorded a delete time: %v", err)
 	}
 	entries, _ := os.ReadDir(m.dirs.Worlds)
 	for _, e := range entries {
@@ -217,7 +223,7 @@ func TestDeletedListsWorldsWithSnapshotsAndNoFolder(t *testing.T) {
 	if got, err := m.Deleted(); err != nil || len(got) != 0 {
 		t.Fatalf("before delete: %v, %v", got, err)
 	}
-	if err := m.Delete(t.Context(), id, "Second", true, "a"); err != nil {
+	if err := m.Delete(t.Context(), id, "Second", "a"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := m.Deleted()

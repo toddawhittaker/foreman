@@ -496,6 +496,7 @@ func (r *Renderer) sharedFuncs() template.FuncMap {
 		// that holds a time, for tHTML.
 		"momentUTC":        momentUTC,
 		"momentUTCSeconds": momentUTCSeconds,
+		"momentDay":        momentDay,
 		"deletedPath":      func() string { return PathDeleted },
 		"favoritesPath":    func() string { return PathFavorites },
 		"signInPath":       func() string { return PathSignIn },
@@ -872,6 +873,11 @@ func (r *Renderer) serveStatic(w http.ResponseWriter, req *http.Request, name st
 // time (SPEC 17.11).
 func momentUTC(t time.Time) i18n.Fragment {
 	return i18n.Moment(t.UTC().Format(time.RFC3339), t.UTC().Format(notify.TimeLayout))
+}
+
+// momentDay is a <time> element for a sentence that holds a date alone.
+func momentDay(t time.Time) i18n.Fragment {
+	return i18n.Day(t.UTC().Format(time.RFC3339), t.UTC().Format("2006-01-02"))
 }
 
 // momentUTCSeconds is momentUTC to the second, for a time that tells one

@@ -82,6 +82,8 @@ var auditActionWords = map[string]i18n.Msg{
 	AuditPublicModsSet:        i18n.M("audit.action.public-mods-set"),
 	AuditSnapshotDelete:       i18n.M("audit.action.snapshot-delete"),
 	AuditWorldDelete:          i18n.M("audit.action.world-delete"),
+	AuditWorldDeleteForGood:   i18n.M("audit.action.world-delete-for-good"),
+	AuditWorldPurge:           i18n.M("audit.action.world-purge"),
 	AuditWorldArchive:         i18n.M("audit.action.world-archive"),
 	AuditWorldUnarchive:       i18n.M("audit.action.world-unarchive"),
 	AuditUserCreate:           i18n.M("audit.action.user-create"),

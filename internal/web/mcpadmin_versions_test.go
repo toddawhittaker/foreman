@@ -184,7 +184,7 @@ func TestMCPUpdateStoppedIgnoresCountdown(t *testing.T) {
 // (SPEC 14.19: any use spends it, whatever else is refused).
 func wantCodeSpentAfterVanish(t *testing.T, g *gameRig, cs *mcp.ClientSession, tool, id, name string, args map[string]any, code string) {
 	t.Helper()
-	if err := g.worlds.Delete(context.Background(), id, name, false, "alice"); err != nil {
+	if err := g.worlds.Delete(context.Background(), id, name, "alice"); err != nil {
 		t.Fatal(err)
 	}
 	res, _ := call(t, cs, tool, withCode(args, code))
