@@ -42,6 +42,9 @@ type ServerPage struct {
 	// Result is how the last action ended, when HaveResult.
 	Result     actionResult
 	HaveResult bool
+	// Ready says the world's map settings are saved and it has no save yet,
+	// so a mod change may leave them stale (SPEC 5.6).
+	Ready bool
 	// Others are the actions asked for while it ran, shown apart.
 	Others []actionResult
 	// Toasted marks the result toasts a page has shown, by key, which a page

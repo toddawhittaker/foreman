@@ -433,6 +433,15 @@ func modsFailure(err error, res modResult, world string, state game.State, back 
 // DoneAt is when the action in the Done message ended.
 func (p ServerPage) DoneAt() time.Time { return p.Result.At }
 
+// MapNote says a mod change on a Ready world ended well: step 4's controls
+// come from the mods, so its saved settings may need a look (SPEC 5.6).
+func (p ServerPage) MapNote() bool {
+	return p.Ready && p.Result.Action == game.AuditMods && !p.Done().IsZero()
+}
+
+// MapSettingsPath is step 4 of Generate, the Ready world's Change setup.
+func (p ServerPage) MapSettingsPath() string { return newMapPath(p.World.ID) }
+
 // DismissPath is where the Done message's close button posts.
 func (p ServerPage) DismissPath() string { return gamePath(p.World.ID, "dismiss-result") }
 

@@ -216,6 +216,7 @@
       return;
     }
     form.closest(".result-undo")?.remove();
+    document.getElementById("result-map-note")?.remove();
     if (closing) focusFirstControl();
   });
   document.addEventListener("htmx:sseMessage", (e) => {

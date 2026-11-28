@@ -650,7 +650,10 @@ not) or a map exchange string, with Space Age on or off. (P0)
   not Ready is in the guided Generate (Todd's ruling, 2026-11-28). Because
   step 4's planets and controls come from the mods, a mod change that ends
   well on a Ready world adds to its Done box "Mods changed before the map
-  was made." and a link, "Check the map settings.", to step 4. Otherwise
+  was made." and a link, "Check the map settings.", to step 4. When the
+  Ready world is the active one, the change's result is on the Server page,
+  and the same sentence and link sit above its Undo row there, closed with
+  it (Todd's ruling, 2026-11-28). Otherwise
   everything 5.6 allows or refuses for a world with `new_map` and no save
   still applies, the pre-start check's refusal of stale map settings (7.4)
   among it. The REST API, MCP and webhooks do not report either state.
@@ -2298,8 +2301,10 @@ as hours and minutes. It is `game.tick`, which the game's `/time` command
 reports. While the game runs it comes from plain `/time` over RCON, never
 from Lua, so achievements stay on; Foreman asks at most once a minute and
 at each finished save. `/time` reports hours, minutes and seconds, so the
-figure is true to the second; a reply in a form Foreman has not seen is
-refused, never guessed. Otherwise it comes from the record (8.14). (P1)
+figure is true to the second; a map at tick 0 answers with nothing, which
+is a play time of zero, and a good read of a save at tick 0 is zero too
+(Todd's ruling, 2026-11-28). Any other reply in a form Foreman has not seen
+is refused, never guessed. Otherwise it comes from the record (8.14). (P1)
 
 8.16. **Reading a copy of a save.** Foreman reads a save's players (8.14)
 and its factory map (5.16) by running the save in a one-off container

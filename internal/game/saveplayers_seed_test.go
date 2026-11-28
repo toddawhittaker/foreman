@@ -613,3 +613,21 @@ func TestKeepLastSeen(t *testing.T) {
 		t.Errorf("éclair: %v, want none (only ASCII folds)", p.LastSeen)
 	}
 }
+
+// SPEC 8.15: a save read at tick 0, as a new world's is, has a play time of
+// zero, not an unknown one.
+func TestSavePlayersOfASaveAtTickZeroIsZero(t *testing.T) {
+	r := newSeedRig(t)
+	r.out = func(id string) (saveplayers.Basis, []byte, error) {
+		b, err := json.Marshal(map[string]any{
+			"format": 1, "game_version": "2.1.24", "tick": 0,
+			"active_mods": []map[string]string{{"name": saveplayersmod.ModName, "version": saveplayersmod.ModVersion}},
+			"players":     []map[string]any{},
+		})
+		return r.basis(id), b, err
+	}
+	v := r.view()
+	if v.State != SavePlayersReady || !v.GameTimeKnown || v.GameTime != 0 {
+		t.Fatalf("view %+v, want ready with a known zero", v)
+	}
+}

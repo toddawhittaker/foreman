@@ -448,6 +448,10 @@
 {{template "server-failure" $failure}}
 {{- end}}
 {{- /* The Done message's words are a toast; its undo stays here, under the actions, with the close that drops the offer and forgets the result. Script removes the row and focuses the first control; without it the form posts and the page reloads (VISION principle 1, SPEC 17.9). */}}
+{{- /* Step 4's controls come from the mods, so a change after it was saved may leave them stale (SPEC 5.6). The close drops it with the undo row. */}}
+{{- if .MapNote}}
+<p id="result-map-note">{{t "mods.ready.changed"}} <a href="{{.MapSettingsPath}}" id="act-check-map">{{t "mods.ready.changed.link"}}</a></p>
+{{- end}}
 {{- with .Undo}}
 <div class="actions result-undo" id="result-undo">
   <a href="{{.Path}}" class="button" id="act-undo">{{msgHTML .Label}}</a>
