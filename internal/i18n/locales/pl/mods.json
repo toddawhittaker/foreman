@@ -511,5 +511,15 @@
   "mods.flow.skip": "Pomiń i przejdź do ustawień modyfikacji",
   "mods.flow.skip_map": "Pomiń i przejdź do ustawień mapy",
   "mods.richtext.warning": "Ostrzeżenie",
-  "mods.richtext.info": "Uwaga"
+  "mods.richtext.info": "Uwaga",
+  "mods.builtin.base": "Moduł bazowy",
+  "mods.builtin.space_age": "Era Kosmosu",
+  "mods.builtin.quality": "Jakość",
+  "mods.builtin.elevated_rails": "Estakady kolejowe",
+  "mods.hit.clash.label": "Dlaczego {mod} może tu nie działać",
+  "mods.hit.clash.dlc_on": "{mod} nie może działać razem z modem {dlc}. Należy wyłączyć Erę Kosmosu w tym świecie lub wybrać inny mod.",
+  "mods.hit.clash.dlc_off": "{mod} wymaga modu {dlc}, który należy do Ery Kosmosu. Należy włączyć Erę Kosmosu w tym świecie lub wybrać inny mod.",
+  "mods.hit.clash.installed": "{mod} nie może działać razem z modem {other}, który jest w tym świecie. Należy usunąć {other} podczas przeglądu lub wybrać inny mod.",
+  "mods.hit.clash.planned": "{mod} nie może działać razem z modem {other}, który jest w planie. Należy usunąć jeden z nich z planu.",
+  "mods.hit.clash.space_age_off": "{mod} wymaga Ery Kosmosu. Należy włączyć Erę Kosmosu w tym świecie lub wybrać inny mod."
 }

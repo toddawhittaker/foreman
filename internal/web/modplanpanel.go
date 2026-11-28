@@ -60,6 +60,9 @@ type PlanPanel struct {
 	// neededBy maps a dependency in the tree to the title of the first mod
 	// it shows under.
 	neededBy map[string]string
+	// planned maps each mod the plan installs to its dependencies, for the
+	// search rows' cautions.
+	planned map[string][]string
 }
 
 // FlowNext is step 2's main button in its footer (SPEC 5.6). Review says it
@@ -161,6 +164,7 @@ func (s *server) planPanelTree(ctx context.Context, sum world.Summary, ret strin
 	newest := slices.Clone(p.Picks)
 	slices.Reverse(newest)
 	plan, _, err := s.planner.Plan(ctx, sum.ID, mods.Request{Kind: mods.KindInstall, Names: p.Picks})
+	p.planned = plannedDeps(p.Picks, plan)
 	if err != nil {
 		s.portalTrouble("work out the mod plan", sum.ID, err)
 		p.Unreachable = true
@@ -176,8 +180,12 @@ func (s *server) planPanelTree(ctx context.Context, sum world.Summary, ret strin
 }
 
 // portalTitle is the portal's title for a mod, or its name when the portal
-// has none.
+// has none. A built-in mod's portal title is a placeholder, so the portal is
+// not asked; modArg names it.
 func (s *server) portalTitle(ctx context.Context, name string) string {
+	if builtinName(name) {
+		return name
+	}
 	if m, err := s.portal.Mod(ctx, name); err == nil && m.Title != "" {
 		return m.Title
 	}
@@ -348,7 +356,7 @@ func (t *planTree) warnings(name string) []i18n.Msg {
 		key := string(c.Code) + "\x00" + c.Version
 		switch {
 		case c.Code == mods.ConflictIncompatible && c.Other == name:
-			m, key = i18n.M("mods.plan_panel.warn.incompatible", "mod", i18n.Ident(t.titleOf(c.Mod))), key+c.Mod
+			m, key = i18n.M("mods.plan_panel.warn.incompatible", "mod", modArg(c.Mod, t.titleOf(c.Mod))), key+c.Mod
 		case c.Mod != name:
 			continue
 		case c.Code == mods.ConflictNotOnPortal:
@@ -356,7 +364,7 @@ func (t *planTree) warnings(name string) []i18n.Msg {
 		case c.Code == mods.ConflictNoRelease:
 			m = i18n.M("mods.plan_panel.warn.no_release", "line", t.line)
 		case c.Code == mods.ConflictIncompatible:
-			m, key = i18n.M("mods.plan_panel.warn.incompatible", "mod", i18n.Ident(t.titleOf(c.Other))), key+c.Other
+			m, key = i18n.M("mods.plan_panel.warn.incompatible", "mod", modArg(c.Other, t.titleOf(c.Other))), key+c.Other
 		case c.Code == mods.ConflictVersion:
 			m = i18n.M("mods.plan_panel.warn.version", "version", c.Version)
 		case c.Code == mods.ConflictSpaceAgeOff:
@@ -507,6 +515,7 @@ func (s *server) planChanged(w http.ResponseWriter, r *http.Request, u store.Use
 			up.Rows = append(up.Rows, n)
 		}
 	}
+	up.Search.clash = s.rowClashes(r.Context(), sum, panel, up.Rows)
 	count := len(panel.Picks)
 	switch {
 	case c.full:

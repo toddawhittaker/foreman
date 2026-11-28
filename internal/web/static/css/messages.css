@@ -371,6 +371,13 @@
   color: var(--color-text);
 }
 
+/* A caution: the same tip, its button a triangle in the warning colour. */
+.js-on .tip--warn,
+.js-on .tip--warn:hover,
+.js-on .tip--warn[aria-expanded="true"] {
+  color: var(--color-warn);
+}
+
 .tip:focus-visible {
   outline: var(--focus-width) solid var(--color-focus);
   outline-offset: 0;

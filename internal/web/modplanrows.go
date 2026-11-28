@@ -294,9 +294,8 @@ func (p ModPlanPage) Mod(name string) ModName {
 // Title is name's title, or name when there is none.
 func (p ModPlanPage) Title(name string) string { return p.Mod(name).Title }
 
-// ident is name's title as a message argument: it is a mod's own words, so
-// a page translator leaves it be.
-func (p ModPlanPage) ident(name string) i18n.Fragment { return i18n.Ident(p.Title(name)) }
+// ident is name's title as a message argument (modArg).
+func (p ModPlanPage) ident(name string) any { return modArg(name, p.Title(name)) }
 
 // OfferRow is one offered mod's tick box, its title link and its details.
 // The box has two labels, a hidden one with the title and the visible words

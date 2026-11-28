@@ -511,5 +511,15 @@
   "mods.flow.skip": "Пропустить и перейти к настройкам модов",
   "mods.flow.skip_map": "Пропустить и перейти к настройкам карты",
   "mods.richtext.warning": "Предупреждение",
-  "mods.richtext.info": "Примечание"
+  "mods.richtext.info": "Примечание",
+  "mods.builtin.base": "Базовый мод",
+  "mods.builtin.space_age": "Space Age",
+  "mods.builtin.quality": "Качество",
+  "mods.builtin.elevated_rails": "Надземные рельсы",
+  "mods.hit.clash.label": "Почему {mod} может здесь не работать",
+  "mods.hit.clash.dlc_on": "{mod} не может работать вместе с {dlc}. Выключите Space Age для этого мира или выберите другой мод.",
+  "mods.hit.clash.dlc_off": "Для {mod} нужен {dlc}, который входит в Space Age. Включите Space Age для этого мира или выберите другой мод.",
+  "mods.hit.clash.installed": "{mod} не может работать вместе с {other}, который есть в этом мире. Удалите {other} при проверке или выберите другой мод.",
+  "mods.hit.clash.planned": "{mod} не может работать вместе с {other}, который есть в плане. Уберите один из них из плана.",
+  "mods.hit.clash.space_age_off": "Для {mod} нужен Space Age. Включите Space Age для этого мира или выберите другой мод."
 }
