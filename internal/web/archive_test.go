@@ -273,7 +273,7 @@ func TestArchivedRowOffersSavesAndUnarchive(t *testing.T) {
 	mainList, foldout, _ := strings.Cut(list, `id="archived-worlds"`)
 	for _, want := range []string{
 		`<a href="` + savesPath(id) + `" class="button" aria-describedby="world-` + id + `">Saves</a>`,
-		`<form method="post" action="` + unarchivePath(id) + `"><button type="submit" class="button" id="act-unarchive-` + id + `" aria-describedby="world-` + id + `">`,
+		`<form method="post" action="` + unarchivePath(id) + `?return=%2Fworlds"><button type="submit" class="button" id="act-unarchive-` + id + `" aria-describedby="world-` + id + `">`,
 	} {
 		if !strings.Contains(foldout, want) {
 			t.Errorf("archived row lacks %q:\n%s", want, foldout)
@@ -282,7 +282,17 @@ func TestArchivedRowOffersSavesAndUnarchive(t *testing.T) {
 	if strings.Contains(mainList, `id="act-unarchive-`) {
 		t.Error("the main list offers Unarchive")
 	}
-	if rec := r.post(unarchivePath(id), url.Values{}, withCookie(r.cookie)); rec.Code != http.StatusSeeOther || r.archived(id) {
-		t.Fatalf("unarchive from the row: %d, archived %v", rec.Code, r.archived(id))
+	// It comes back to the list, whose toast links to the world.
+	rec := r.post(withReturn(unarchivePath(id), PathWorlds), url.Values{}, withCookie(r.cookie))
+	if loc := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || r.archived(id) || loc != PathWorlds+"?unarchived="+id {
+		t.Fatalf("unarchive from the row: %d to %q, archived %v", rec.Code, loc, r.archived(id))
+	}
+	region := toastRegion(r.get(PathWorlds+"?unarchived="+id, withCookie(r.cookie)).Body.String())
+	wantIn(t, "worlds list", region, `is unarchived. <a href="`+worldPath(id)+`">Open `)
+	// A forged return lands on the world's page, as before.
+	r.post(worldPath(id)+"/archive", url.Values{}, withCookie(r.cookie))
+	rec = r.post(withReturn(unarchivePath(id), "//evil.example"), url.Values{}, withCookie(r.cookie))
+	if loc := rec.Header().Get("Location"); !strings.HasPrefix(loc, worldPath(id)+"?archived=") {
+		t.Errorf("forged return: to %q", loc)
 	}
 }

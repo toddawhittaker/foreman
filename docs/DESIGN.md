@@ -1492,6 +1492,19 @@ it. The mod plan is the one exception: its question changes as the plan
 does, so the words sit in `<span id="confirm-heading">` inside the `h1`,
 which a redraw swaps out of band.
 
+**Where it ends.** An action ends on the page it was begun on. When a
+restore or rollback confirmation is opened from a page other than the
+world's Snapshots page (the Mods tab's or the Server page's Undo, a
+world's Overview, the Snapshots tab), its link carries that page as
+`?return=`, which only one of Foreman's own paths passes (SPEC 14.17).
+Cancel goes back there, and an action that ends at once comes back there
+with a Done toast, such as 'Second is restored from the snapshot "Before
+mod change". Open its snapshots', whose link is the way on (SPEC 6.5,
+17.9). An action on the active world that runs in the background still
+shows its progress on the Server page (SPEC 17.7). The Worlds list's
+Unarchive needs no confirmation and follows the same rule: it stays on
+the list, and its toast links to the world.
+
 ```html
 <header class="pagehead">
   <div class="pagehead__crumb">…</div>
@@ -3917,7 +3930,8 @@ line is followed by a link that loads the page with the form already read.
 
 A change to a world that is not active reports on its own Mods tab: a
 steps list (7.6) while it runs, then a Done message with "Undo this mod
-change", which goes to the restore confirmation (7.4).
+change", which goes to the restore confirmation (7.4) and comes back to
+the Mods tab with a Done toast (7.4, "Where it ends").
 
 **Search and the plan panel** (SPEC 9.1, 9.2, 9.14). The Mods tab and the
 search page (`/worlds/{id}/mods/search?q=`, the same results without

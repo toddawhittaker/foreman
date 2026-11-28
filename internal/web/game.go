@@ -460,7 +460,7 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 	p.LoadsNext = s.loadsNext(sum.ID)
 	s.switchNames(&p)
 	if p.HaveResult && p.Result.Err == nil && p.Result.Action == game.AuditUpdate {
-		p.Rollback = s.rollbackOffer(sum.ID)
+		p.Rollback = s.rollbackOffer(sum.ID, PathServer)
 	}
 	if st.State == game.StateCrashLooping {
 		p.StartAnywaySnap = s.startAnywaySnapshot(sum.ID)
@@ -533,6 +533,7 @@ func (s *server) handleServer(w http.ResponseWriter, r *http.Request, u store.Us
 	p.Admin = isAdmin(u)
 	p.PlayerResult = s.playerResults.take(u.ID, sum.ID, PathServer)
 	p.RecentSnapshots, p.RecentFailed = s.recentSnapshots(sum.ID)
+	p.Restored = s.restoredToast(r)
 	// The load after the admin's own action shows its toasts even when the
 	// asking page's stream had them first: Cancel stop answers only once its
 	// action ends, while that page is on its way here (DESIGN 6, "Toasts").

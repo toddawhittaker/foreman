@@ -91,6 +91,9 @@ type RestorePage struct {
 	// FromAll is true when the restore started on the Snapshots tab, which
 	// stays the highlighted area and where Cancel goes.
 	FromAll bool
+	// Return is the page the restore was begun on, which a restore that
+	// ends at once and Cancel go back to; "" for the world's Snapshots page.
+	Return string
 	CountdownForm
 }
 
@@ -141,25 +144,26 @@ func (p SnapshotsPage) BulkValue(snap string) string { return refValue(p.WorldID
 func (p SnapshotsPage) RestorePath(snap string) string { return restorePath(p.WorldID, snap) }
 
 // Path is where the confirmation posts.
-func (p RestorePage) Path() string {
-	if p.FromAll {
-		return restorePath(p.WorldID, p.Snapshot.Name) + "?from=" + fromAll
-	}
-	return restorePath(p.WorldID, p.Snapshot.Name)
-}
+func (p RestorePage) Path() string { return p.restoreFrom(p.Snapshot.Name) }
 
 // UndoPath restores the "Before restore" snapshot a failed restore took,
-// from the area the restore was opened from.
-func (p RestorePage) UndoPath() string {
+// from the page the restore was opened from.
+func (p RestorePage) UndoPath() string { return p.restoreFrom(p.Undo) }
+
+func (p RestorePage) restoreFrom(snap string) string {
+	path := restorePath(p.WorldID, snap)
 	if p.FromAll {
-		return restorePath(p.WorldID, p.Undo) + "?from=" + fromAll
+		path += "?from=" + fromAll
 	}
-	return restorePath(p.WorldID, p.Undo)
+	return withReturn(path, p.Return)
 }
 
-// SnapshotsPath is where cancelling goes.
+// SnapshotsPath is where cancelling goes: the page the restore was begun on.
 func (p RestorePage) SnapshotsPath() string {
-	if p.FromAll {
+	switch {
+	case p.Return != "":
+		return p.Return
+	case p.FromAll:
 		return PathSnapshots
 	}
 	return snapshotsPath(p.WorldID)
@@ -334,6 +338,7 @@ func (s *server) restoreTarget(w http.ResponseWriter, r *http.Request, u store.U
 		return RestorePage{}, false
 	}
 	p.FromAll = r.URL.Query().Get("from") == fromAll
+	p.Return = returnOf(r)
 	return p, true
 }
 
@@ -442,9 +447,16 @@ func (s *server) handleRestore(w http.ResponseWriter, r *http.Request, u store.U
 		s.page(w, r, status, u.Username, p)
 		return
 	}
-	if p.Deleted {
-		http.Redirect(w, r, snapshotsPath(p.WorldID)+"?restored="+p.Snapshot.Name, http.StatusSeeOther)
-		return
+	ret := p.Return
+	if ret == "" && p.FromAll {
+		ret = PathSnapshots
 	}
-	http.Redirect(w, r, snapshotsPath(p.WorldID)+"?undo="+before.Name, http.StatusSeeOther)
+	switch {
+	case ret != "":
+		http.Redirect(w, r, restoredURL(ret, p.WorldID, p.Snapshot.Name, before.Name), http.StatusSeeOther)
+	case p.Deleted:
+		http.Redirect(w, r, snapshotsPath(p.WorldID)+"?restored="+p.Snapshot.Name, http.StatusSeeOther)
+	default:
+		http.Redirect(w, r, snapshotsPath(p.WorldID)+"?undo="+before.Name, http.StatusSeeOther)
+	}
 }

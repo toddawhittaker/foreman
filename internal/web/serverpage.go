@@ -22,6 +22,8 @@ import (
 // ServerPage is the server's status and controls for the active world
 // (SPEC 7.1, 7.2, 8.1, DESIGN 7.5, 7.6).
 type ServerPage struct {
+	// Restored says a restore begun here was done (restoredToast).
+	Restored []Toast
 	World    world.Summary
 	HasWorld bool
 	// Admin says the viewer may change Foreman's settings, so a failure can
@@ -837,7 +839,7 @@ func (p ServerPage) Failure() *Failure {
 	err := p.Result.Err
 	f := &Failure{Undo: p.Result.Undo}
 	if f.Undo != "" {
-		f.UndoPath = restorePath(p.World.ID, f.Undo)
+		f.UndoPath = withReturn(restorePath(p.World.ID, f.Undo), PathServer)
 	}
 	if p.Result.Action == game.AuditMods {
 		f.UndoLabel = i18n.M("worlds.snapshot.label.before_mods")

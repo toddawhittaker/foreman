@@ -53,7 +53,9 @@ type SnapshotGroup struct {
 // AllSnapshotsPage lists every world's snapshots and their disk use
 // (SPEC 6.12).
 type AllSnapshotsPage struct {
-	Groups []SnapshotGroup
+	// Restored says a restore begun here was done (restoredToast).
+	Restored []Toast
+	Groups   []SnapshotGroup
 	// AddBytes is the space all snapshots add: what deleting every one of
 	// them would free.
 	AddBytes  uint64
@@ -206,6 +208,7 @@ func (s *server) handleAllSnapshots(w http.ResponseWriter, r *http.Request, u st
 	p.TickNote, p.TickToasts = sel.tickNote(automatic), sel.tickToast(automatic)
 	p.Deleted = deletedTimes(r.URL.Query()["deleted"])
 	p.Removed = removedCount(r)
+	p.Restored = s.restoredToast(r)
 	s.page(w, r, http.StatusOK, u.Username, p)
 }
 

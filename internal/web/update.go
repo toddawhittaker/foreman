@@ -272,6 +272,7 @@ func (s *server) rollbackPageFor(w http.ResponseWriter, r *http.Request, u store
 		s.notFoundOrFail(w, r, u, "find the rollback snapshot", err)
 		return RollbackPage{}, false
 	}
+	p.Return = returnOf(r)
 	return p, true
 }
 
@@ -337,7 +338,11 @@ func (s *server) handleRollback(w http.ResponseWriter, r *http.Request, u store.
 	}
 	before, err := s.game.Rollback(r.Context(), id, by, game.StopOptions{Countdown: s.stopCountdown(r.Context())})
 	if err == nil {
-		http.Redirect(w, r, snapshotsPath(id)+"?undo="+before.Name, http.StatusSeeOther)
+		to := snapshotsPath(id) + "?undo=" + before.Name
+		if p.Return != "" {
+			to = restoredURL(p.Return, id, p.Snapshot.Name, before.Name)
+		}
+		http.Redirect(w, r, to, http.StatusSeeOther)
 		return
 	}
 	if before.Name == "" {
