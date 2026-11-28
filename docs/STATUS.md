@@ -5437,7 +5437,7 @@ setup, the fold, a race fix and the code leftovers, and #1028 to #1035 a re-swee
 - **Where CSS goes (#1017; Q, #1022).** WORKFLOW "Where CSS goes" says a
   component's look changes in its shared part only, and
   `TestPagePartsDoNotRestyleSharedComponents` stops new page restyles. The
-  236 that already exist are listed for #1017.
+  221 that still exist are listed for #1017.
 - **The shell (#979, #978, #963, #984; F1, #1004).** The top bar, the
   account menu and the Console and Chat logs follow the theme. Every page
   is one width, `--page-max`. One page-header partial (`pagehead.html`)
@@ -5568,9 +5568,12 @@ fold head are in the epic pull request.
 - **A Mods plan version change can still move the offers above it**
   (#1024). The phone plan bar scrolls focus clear on the first pick, and
   `.hit__busy` stays text.
+- **The Server page buttons keep their place in English only.** Their row
+  reserves 46rem, sized for the English labels at 1280 px; a longer
+  language can still move them when the server's state changes (T5).
 - **A misfit's deeper dependencies** (past its own direct ones) are not
   checked until it is ticked (B).
-- **CSS:** 236 page restyles of shared components are allowlisted for
+- **CSS:** 221 page restyles of shared components are allowlisted for
   #1017; 108 off-scale lengths no token names are not caught; dead shared
   rules remain (`.message--closable`, `.message__dismiss`, `.steps
   progress`, `.page-head--plate`); `/design` keeps the copies listed in
