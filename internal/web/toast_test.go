@@ -169,3 +169,22 @@ func TestToastOutOfBand(t *testing.T) {
 		t.Errorf("toast-oob lacks the toast's words or close button: %q", got)
 	}
 }
+
+// DESIGN 6, "Toasts": a toast may hold a link to one of Foreman's own pages in
+// its words, printed by msgHTML as a plain link the keyboard reaches; the
+// toast itself still takes no focus.
+func TestToastWordsMayHoldALink(t *testing.T) {
+	r := newTestRenderer(t)
+	var b bytes.Buffer
+	text := i18n.M("apitokens.done.renewed", "name", i18n.English.Link("/worlds", "common.nav.worlds"))
+	if err := r.pages[i18n.English]["error"].ExecuteTemplate(&b, "toast-oob", Toast{Text: text}); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	words := between(b.String(), "<span data-toast-text>", "</span>")
+	if !strings.Contains(words, `<a href="/worlds">Worlds</a>`) {
+		t.Errorf("toast words = %q, want the link", words)
+	}
+	if strings.Contains(b.String(), "tabindex") || strings.Contains(b.String(), "autofocus") {
+		t.Errorf("the toast takes focus: %q", b.String())
+	}
+}
