@@ -471,5 +471,15 @@
   "mods.flow.skip": "Passer aux paramètres des mods",
   "mods.flow.skip_map": "Passer aux paramètres de la carte",
   "mods.richtext.warning": "Avertissement",
-  "mods.richtext.info": "Remarque"
+  "mods.richtext.info": "Remarque",
+  "mods.builtin.base": "Jeu de base",
+  "mods.builtin.space_age": "l'Ère spatiale",
+  "mods.builtin.quality": "Qualité",
+  "mods.builtin.elevated_rails": "Rails surélevés",
+  "mods.hit.clash.label": "Pourquoi {mod} risque de ne pas fonctionner ici",
+  "mods.hit.clash.dlc_on": "{mod} ne peut pas fonctionner avec {dlc}. Désactivez l'Ère spatiale pour ce monde, ou choisissez un autre mod.",
+  "mods.hit.clash.dlc_off": "{mod} requiert {dlc}, fourni avec l'Ère spatiale. Activez l'Ère spatiale pour ce monde, ou choisissez un autre mod.",
+  "mods.hit.clash.installed": "{mod} ne peut pas fonctionner avec {other}, présent dans ce monde. Retirez {other} lors de la vérification, ou choisissez un autre mod.",
+  "mods.hit.clash.planned": "{mod} ne peut pas fonctionner avec {other}, qui est dans le plan. Retirez l'un des deux du plan.",
+  "mods.hit.clash.space_age_off": "{mod} requiert l'Ère spatiale. Activez l'Ère spatiale pour ce monde, ou choisissez un autre mod."
 }

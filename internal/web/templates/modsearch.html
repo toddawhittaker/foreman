@@ -1,6 +1,6 @@
 {{define "title"}}{{if .Page.Query}}{{t "mods.search.title" "query" .Page.Query "world" .Page.World.Name}}{{else}}{{t "mods.search.title_empty" "world" .Page.World.Name}}{{end}}{{end}}
 
-{{define "scripts"}}<script src="{{static "modsearch.js"}}" defer></script>{{end}}
+{{define "scripts"}}<script src="{{static "modsearch.js"}}" defer></script><script src="{{static "toggletip.js"}}" defer></script>{{end}}
 
 {{define "head-crumb"}}{{with .Page}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .Tabs.Path .World.Name "" (t "mods.tab"))}}{{end}}{{end}}
 {{define "head-title"}}{{with .Page}}{{.World.Name}}{{if .World.Active}} <span class="badge badge--active">{{t "worlds.badge.active"}}</span>{{end}}{{end}}{{end}}

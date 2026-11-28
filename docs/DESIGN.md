@@ -883,19 +883,26 @@ one place across its states and its sibling pages.
     error answer carries its message as a `toast-oob`. `toast.js` watches the
     whole page for toasts that land in `#toasts`, so a swap that replaces the
     region does not stop later ones; even so, nothing should replace it.
-  - **Place.** With script the region floats at the window's end corner,
-    16 px in from the foot, and lifts above a bar stuck to the window's foot,
-    so it takes no room and nothing on the page moves. Every such bar sets
-    only `--foot-bar-room` on `html` (in `shell.css` or its page file), never
-    `scroll-padding` itself; one rule turns the room into the page's
-    `scroll-padding-block-end`. Toasts stack newest on top: a new toast goes
-    first and the stack grows up from its foot, so the ones already shown
-    keep their exact place. Closing one lets those above it drop down. A
-    stack taller than the window scrolls inside itself (WCAG 1.4.10). While a
-    toast shows, `toast.js` measures the stack into `--toast-room`, and the
-    page's scroll padding and the room at its end grow by the stack, so a
-    focused control is never left under it (WCAG 2.4.11). Without script it
-    is the last thing in `main`, in the page's flow, so it keeps its room.
+  - **Place.** With script the region floats at the window's top end
+    corner, 16 px under the top bar's height and 16 px in from the side, so
+    it takes no room, nothing on the page moves, and it never meets a bar
+    stuck to the window's foot. It stays there while the page scrolls.
+    `toast.js` measures the top bar into `--site-room`. The region keeps
+    toasts newest first, for reading, and draws them newest last
+    (`column-reverse`), so a new toast lands under the ones already shown
+    and they keep their exact place. Closing one lets those below it move
+    up. A stack taller than the window scrolls inside itself (WCAG 1.4.10).
+    While a toast shows, `toast.js` measures the stack into `--toast-room`
+    and the page's top scroll padding grows by the bar and the stack, so a
+    control scrolled into view is never left under it (WCAG 2.4.11). The
+    page gains no room, so a page that fits the window never scrolls for a
+    toast. For its few seconds a toast may cover a page header's own
+    buttons when the page is at its top; Escape or its close button clears
+    it. Every bar stuck to the window's foot sets only `--foot-bar-room` on
+    `html` (in `shell.css` or its page file), never `scroll-padding` itself;
+    one rule turns the room into the page's `scroll-padding-block-end`.
+    Without script the region is the last thing in `main`, in the page's
+    flow, so it keeps its room.
   - **Look.** A message's look (7.3): the kind's tint, a 4 px start edge and
     the leading word in its tone, the words in `text`, a 1 px `line` edge,
     `--shadow-pop` while it floats, at most 28rem wide. A 44 px icon-only
@@ -3331,6 +3338,8 @@ close the view, the tab, the setting, and the picture again).
     them back as it closes, however it closes, and before a version,
     Space Age, preset or reset redraw; a redraw already on its way when
     the view opens is let land first, so there is never a second copy.
+    Map type is chosen before the view opens, so the column leaves it
+    out; it is back in its row once the view closes.
     A tab that has no planet rows lends its fields only on a world of one
     planet. A planet with no resource or terrain controls (its mod places
     them from its map generator alone, as Igrys does) has a row in both
@@ -3937,6 +3946,16 @@ bar keeps its frame while the other cards lie flat.
   badge and no button. While the plan is worked out after "+" the row says
   "Adding…" beside the button. Changes to the plan go one at a time; a
   second click waits and is sent once the first answer is in.
+- The caution: a row whose mod may not run in this world (SPEC 9.1) has a
+  toggletip (7.7) before its badge or "+", its button a 16 px warning
+  triangle in `warn` named "Why *mod* may not run here", 44 px on touch.
+  It opens on hover, keyboard focus and a tap, and holds one paragraph per
+  clash, each with its fix ("Turn Space Age off for this world, or pick
+  another mod."). "+" stays enabled. The caution comes with the row and is
+  drawn again with it after each change to the plan, so nothing shifts
+  when it arrives. A row with one keeps its controls on its facts' line
+  while they fit, else on a line of their own at its end. Without script
+  the words show under the controls in `warn`.
 - Paging is the same bar above and below the list, in three columns:
   "Previous page", a page box ("Page [n] of N" and Go, a plain GET form),
   "Next page". With script only the results panel is replaced and focus

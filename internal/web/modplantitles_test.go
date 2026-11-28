@@ -25,6 +25,11 @@ type countPortal struct {
 	slow bool
 	// summary, when set, is every mod's summary.
 	summary string
+	// titles, when set, overrides a mod's title, as the portal's
+	// "[reserved]" for a built-in mod.
+	titles map[string]string
+	// deps, when set, are a mod's dependencies on its 2.0 release.
+	deps map[string][]string
 }
 
 func (c *countPortal) Mod(ctx context.Context, name string) (modportal.Mod, error) {
@@ -39,8 +44,12 @@ func (c *countPortal) Mod(ctx context.Context, name string) (modportal.Mod, erro
 	if c.summary != "" {
 		sum = c.summary
 	}
-	return modportal.Mod{Name: name, Title: "Title of " + name, Summary: sum, Releases: []modportal.Release{
-		{Version: "1.0.0", FactorioVersion: "2.0", ReleasedAt: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)},
+	title := "Title of " + name
+	if v, ok := c.titles[name]; ok {
+		title = v
+	}
+	return modportal.Mod{Name: name, Title: title, Summary: sum, Releases: []modportal.Release{
+		{Version: "1.0.0", FactorioVersion: "2.0", ReleasedAt: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), Dependencies: c.deps[name]},
 		{Version: "1.5.0", FactorioVersion: "1.1"},
 	}}, nil
 }
@@ -210,6 +219,42 @@ func TestPlanPanelWarningsAndMessagesUseTitles(t *testing.T) {
 	}
 	if got := englishAll(tr.warnings("b")); !slices.Equal(got, []string{"Cannot run with Title of a"}) {
 		t.Errorf("b's warnings %v", got)
+	}
+}
+
+// The portal titles the built-in mods "[reserved]" (and "quality" in lower
+// case); the plan panel and the review page say the game's own name
+// instead, and never ask the portal for one (SPEC 9.7, 22.3).
+func TestBuiltinModsHaveTheGamesNames(t *testing.T) {
+	cp := &countPortal{asked: map[string]int{}, titles: map[string]string{
+		"space-age": "[reserved]", "elevated-rails": "[reserved]", "base": "[reserved]", "quality": "quality"}}
+	s := &server{portal: cp}
+	ctx := context.Background()
+	conflicts := []mods.Conflict{
+		{Code: mods.ConflictIncompatible, Mod: "se", Other: "space-age"},
+		{Code: mods.ConflictIncompatible, Mod: "se", Other: "quality"},
+		{Code: mods.ConflictSpaceAgeOff, Mod: "rails-mod", Other: "elevated-rails"},
+	}
+	tr := planTree{plan: mods.Plan{Conflicts: conflicts}, title: func(n string) string { return s.portalTitle(ctx, n) },
+		titles: map[string]string{}, changes: map[string]mods.Change{}}
+	if got := englishAll(tr.warnings("se")); !slices.Equal(got, []string{"Cannot run with Space Age", "Cannot run with Quality"}) {
+		t.Errorf("panel warnings %v", got)
+	}
+	p := ModPlanPage{World: world.Summary{ID: "w", Name: "W", GameVersion: "2.0.77"}, Form: planForm{Kind: mods.KindInstall, Names: []string{"se"}},
+		Plan: mods.Plan{Conflicts: conflicts}}
+	p.facts = s.planFacts(ctx, p)
+	var texts []string
+	for _, r := range p.Conflicts() {
+		texts = append(texts, english(r.Text))
+	}
+	all := strings.Join(texts, " | ")
+	if strings.Contains(all, "[reserved]") || !strings.Contains(all, "Space Age") || !strings.Contains(all, "Quality") || !strings.Contains(all, "Elevated Rails") {
+		t.Errorf("review conflicts %q", all)
+	}
+	for _, n := range []string{"space-age", "quality", "elevated-rails", "base"} {
+		if cp.asked[n] > 0 {
+			t.Errorf("asked the portal for built-in %s", n)
+		}
 	}
 }
 

@@ -2333,7 +2333,17 @@ latest release date, and one control: "+", named "Add *mod* to the plan"
 the pick back out; or "Needed by *mod*", with no button, for a mod that is in
 the plan only as another pick's dependency. "+" takes a moment, since the
 plan needs the portal; the row shows "Adding…" until the plan is back.
-(P0)
+Before the control, a row whose mod may not run in this world has a
+caution, a warning toggletip that says why and how to fix it. It uses the
+plan's rules (9.2, 9.7) on the newest release for the world's game line: it
+declares a built-in Space Age mod incompatible while Space Age is on; it
+requires one while Space Age is off; or it and an enabled mod, or a mod in
+the plan, declare each other incompatible. Optional dependencies never
+clash. The cautions come with the rows, worked out within 2 seconds; a row
+the portal does not answer for in time has none, and the plan panel still
+warns once the mod is picked. "+" stays enabled, since the review page
+offers the fix. Built-in mods are named by the game's own name in the
+reader's language, never by the portal's title for them. (P0)
 
 9.2. **Install** with dependency resolution. Foreman reads required,
 optional and incompatible dependencies and version constraints, and

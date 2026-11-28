@@ -431,5 +431,15 @@
   "mods.flow.skip": "跳到模组设置",
   "mods.flow.skip_map": "跳到地图设置",
   "mods.richtext.warning": "警告",
-  "mods.richtext.info": "注意"
+  "mods.richtext.info": "注意",
+  "mods.builtin.base": "官方基础包",
+  "mods.builtin.space_age": "太空时代",
+  "mods.builtin.quality": "品质等级",
+  "mods.builtin.elevated_rails": "高架铁路",
+  "mods.hit.clash.label": "为何 {mod} 可能无法在此运行",
+  "mods.hit.clash.dlc_on": "{mod} 无法与 {dlc} 一起运行。请为此世界关闭太空时代，或选择其他模组。",
+  "mods.hit.clash.dlc_off": "{mod} 需要 {dlc}，它随太空时代提供。请为此世界开启太空时代，或选择其他模组。",
+  "mods.hit.clash.installed": "{mod} 无法与此世界已有的 {other} 一起运行。请在审阅页面移除 {other}，或选择其他模组。",
+  "mods.hit.clash.planned": "{mod} 无法与计划中的 {other} 一起运行。请从计划中移出其中一个。",
+  "mods.hit.clash.space_age_off": "{mod} 需要太空时代。请为此世界开启太空时代，或选择其他模组。"
 }

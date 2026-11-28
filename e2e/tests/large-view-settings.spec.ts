@@ -55,6 +55,8 @@ test.describe("on a wide screen", () => {
     await expect(panel(page)).toBeVisible();
     await expect(panel(page).getByRole("heading", { level: 3, name: "Resources" })).toBeVisible();
     await expect(panel(page).getByRole("heading", { level: 3, name: "Terrain" })).toBeVisible();
+    // Map type is set before the view opens, so the view leaves it out.
+    await expect(page.getByLabel("Map type")).toBeHidden();
     // One copy: the field is in the view, inside the form, and no longer in its row.
     await expect(page.locator(`[id="${iron}"]`)).toHaveCount(1);
     expect(await page.locator(`#${iron}`).evaluate((s) => Boolean(s.closest("#generate-form #large-view")))).toBe(true);

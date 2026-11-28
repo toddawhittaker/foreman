@@ -235,3 +235,26 @@ test.describe("a long plan on a wide screen", () => {
     await shot(page, "mods-plan-short");
   });
 });
+
+test("on a wide screen the Plan card's top lines up with the first panel under the search bar", { tag: "@looks" }, async ({ page, foreman }, info) => {
+  test.skip(info.project.name.startsWith("phone"), "the plan is a bar at the foot on a phone");
+  await createAdmin(page);
+  seedWorld(foreman, { mods: { other: "2.1" } });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/worlds/base/mods");
+  const firstPanel = () =>
+    page.evaluate(() => {
+      const first = [...document.querySelectorAll<HTMLElement>(".mods-main > *")].find((el) => el.checkVisibility() && el.getBoundingClientRect().height > 0)!;
+      return [first.getBoundingClientRect().top, document.querySelector("#plan-panel")!.getBoundingClientRect().top, document.querySelector(".mods-bar")!.getBoundingClientRect().bottom];
+    });
+  for (const view of ["installed", "find"] as const) {
+    await showModsView(page, view);
+    if (view === "find") {
+      await page.getByLabel("Mod name").fill("other");
+      await expect(page.locator("#results")).toBeVisible();
+    }
+    const [panel, plan, bar] = await firstPanel();
+    expect(Math.abs(plan - panel), `${view}: the plan's top is the first panel's`).toBeLessThan(1);
+    expect(Math.round(panel - bar), `${view}: 16 px under the bar`).toBe(16);
+  }
+});

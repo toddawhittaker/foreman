@@ -511,5 +511,15 @@
   "mods.flow.skip": "Přeskočit na nastavení modů",
   "mods.flow.skip_map": "Přeskočit na nastavení mapy",
   "mods.richtext.warning": "Upozornění",
-  "mods.richtext.info": "Poznámka"
+  "mods.richtext.info": "Poznámka",
+  "mods.builtin.base": "Základní verze",
+  "mods.builtin.space_age": "Space Age",
+  "mods.builtin.quality": "Kvalita",
+  "mods.builtin.elevated_rails": "Vyvýšená železnice",
+  "mods.hit.clash.label": "Proč {mod} tu nemusí běžet",
+  "mods.hit.clash.dlc_on": "{mod} nemůže běžet společně s {dlc}. Pro tento svět je třeba vypnout Space Age, nebo vybrat jiný mod.",
+  "mods.hit.clash.dlc_off": "{mod} vyžaduje {dlc}, který patří k Space Age. Pro tento svět je třeba zapnout Space Age, nebo vybrat jiný mod.",
+  "mods.hit.clash.installed": "{mod} nemůže běžet společně s {other}, který tento svět má. Při kontrole je třeba odebrat {other}, nebo vybrat jiný mod.",
+  "mods.hit.clash.planned": "{mod} nemůže běžet společně s {other}, který je v plánu. Jeden z nich je třeba z plánu vyjmout.",
+  "mods.hit.clash.space_age_off": "{mod} vyžaduje Space Age. Pro tento svět je třeba zapnout Space Age, nebo vybrat jiný mod."
 }

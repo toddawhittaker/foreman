@@ -471,5 +471,15 @@
   "mods.flow.skip": "Zu den Mod-Einstellungen springen",
   "mods.flow.skip_map": "Zu den Karteneinstellungen springen",
   "mods.richtext.warning": "Warnung",
-  "mods.richtext.info": "Hinweis"
+  "mods.richtext.info": "Hinweis",
+  "mods.builtin.base": "Basis-Mod",
+  "mods.builtin.space_age": "Space Age",
+  "mods.builtin.quality": "Qualität",
+  "mods.builtin.elevated_rails": "Hochbahnen",
+  "mods.hit.clash.label": "Warum {mod} hier vielleicht nicht läuft",
+  "mods.hit.clash.dlc_on": "{mod} läuft nicht zusammen mit {dlc}. Schalte Space Age für diese Welt aus oder wähle eine andere Mod.",
+  "mods.hit.clash.dlc_off": "{mod} braucht {dlc}, das zu Space Age gehört. Schalte Space Age für diese Welt ein oder wähle eine andere Mod.",
+  "mods.hit.clash.installed": "{mod} läuft nicht zusammen mit {other}, das diese Welt hat. Entferne {other} bei der Prüfung oder wähle eine andere Mod.",
+  "mods.hit.clash.planned": "{mod} läuft nicht zusammen mit {other}, das im Plan ist. Nimm eine der beiden aus dem Plan.",
+  "mods.hit.clash.space_age_off": "{mod} braucht Space Age. Schalte Space Age für diese Welt ein oder wähle eine andere Mod."
 }

@@ -101,12 +101,19 @@
     run();
   }
 
-  // The stack's height, so a control scrolled into view clears it (WCAG
-  // 2.4.11). A swap may replace the region, so the newest one is measured.
+  // The stack's height and the top bar's, so the stack sits just under the
+  // bar and a control scrolled into view clears both (WCAG 2.4.11). A swap
+  // may replace the region, so the newest one is measured.
+  const root = document.documentElement.style;
   let measured = null;
-  const sizes = new ResizeObserver(([entry]) => {
-    document.documentElement.style.setProperty("--toast-room", `${Math.ceil(entry.borderBoxSize[0].blockSize)}px`);
+  const sizes = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      const name = entry.target.id === "toasts" ? "--toast-room" : "--site-room";
+      root.setProperty(name, `${Math.ceil(entry.borderBoxSize[0].blockSize)}px`);
+    }
   });
+  const bar = document.querySelector("body > header.site");
+  if (bar) sizes.observe(bar);
   function watch() {
     const region = document.getElementById("toasts");
     if (region === measured) return;
