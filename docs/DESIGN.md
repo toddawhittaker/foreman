@@ -890,8 +890,13 @@ one place across its states and its sibling pages.
     `toast.js` measures the top bar into `--site-room`. The region keeps
     toasts newest first, for reading, and draws them newest last
     (`column-reverse`), so a new toast lands under the ones already shown
-    and they keep their exact place. Closing one lets those below it move
-    up. A stack taller than the window scrolls inside itself (WCAG 1.4.10).
+    and they keep their exact place. When one closes (its timer, its close
+    button or Escape), those below it slide up into its place over 150 ms
+    rather than jump: `toast.js` measures each, removes the closed one and
+    eases each from where it showed to its new place with a `transform`
+    only, so several closing at once still end in place. Under
+    `prefers-reduced-motion: reduce` they move at once. A stack taller
+    than the window scrolls inside itself (WCAG 1.4.10).
     While a toast shows, `toast.js` measures the stack into `--toast-room`
     and the page's top scroll padding grows by the bar and the stack, so a
     control scrolled into view is never left under it (WCAG 2.4.11). The
@@ -909,12 +914,15 @@ one place across its states and its sibling pages.
     close button ("Close this message") sits at its end, shown only under
     `(scripting: enabled)`, so a browser that cannot tell never shows a
     button that does nothing.
-  - **Behaviour.** A success is read out through `#announcer`, stays at
-    least 6 s (8 s, counted again when the pointer or focus leaves it) and
-    waits while hovered or focused. An error is read out through `#alerts`,
-    the layout's one empty `role="alert"` region beside `#announcer`, and
-    stays until closed; the toast itself is not an alert, so it is read
-    once. A toast never takes focus; closing the one that holds focus
+  - **Behaviour.** A success is read out through `#announcer`, stays 15 s
+    (counted again when the pointer or focus leaves it) and waits while
+    hovered or focused. A success whose words hold a link stays until
+    closed, as an error does: the region comes after `main`, so a keyboard
+    user reaches the link only after the page's own controls, and a timer
+    would often close it first (WCAG 2.2.1).
+    An error is read out through `#alerts`, the layout's one empty
+    `role="alert"` region beside `#announcer`, and stays until closed; the
+    toast itself is not an alert, so it is read once. A toast never takes focus; closing the one that holds focus
     returns it to where it was before, else to `main`. Escape closes the
     newest toast, unless focus is in a text field, a menu or a dialog, or a
     menu or dialog is open.
@@ -936,11 +944,15 @@ one place across its states and its sibling pages.
   - **Words.** The text is printed with `msgHTML`, which escapes the
     sentence and every plain argument and adds only a fragment's own markup,
     so a time in it is a `<time>` element the page shows in the browser's
-    local zone (SPEC 17.11), never UTC text.
-  - **No action slot.** A toast holds words and its close button only. A
-    result that offers a button (Undo, Next, Switch back) keeps that
-    button in the page, as the Server page's Undo row and the Mods tab's
-    Done box do (SPEC 17.9).
+    local zone (SPEC 17.11), never UTC text. The words may hold a link to
+    one of Foreman's own pages, the way onward from the result ("Restored
+    Second. Open Second"), built with `Locale.Link`: a plain underlined
+    link in the text, reached by Tab before the close button, with the
+    usual focus ring; such a toast stays until closed (Behaviour).
+  - **No action slot.** A toast holds words, a link in those words, and
+    its close button only; never a button of its own. A result that offers
+    a button (Undo, Next, Switch back) keeps that button in the page, as
+    the Server page's Undo row and the Mods tab's Done box do (SPEC 17.9).
 
 - Viewport media queries are used for the shell (the bar's rows, the
   page's padding and width, plate padding, the tab icons) and where a
@@ -1134,8 +1146,11 @@ Only `opacity` and `transform` may animate, for at most 150 ms. Under
 `prefers-reduced-motion: reduce`, nothing animates: the working bar
 (7.6) stands still and fills its track in a muted tone, and its words
 carry the meaning. A toast (6, "Toasts") appears and goes at once, with
-no slide or fade, at every setting. Nothing on these screens needs motion
-to be understood.
+no slide or fade, at every setting; when one goes, the toasts below it
+slide up into its place, at once under reduced motion. On the mod plan
+review (8.11), a version's redraw eases what it moves (a `transform`
+slide, an entering part's fade, 150 ms), and lands at once under reduced
+motion. Nothing on these screens needs motion to be understood.
 
 ## 7. Components
 
@@ -3957,9 +3972,14 @@ bar keeps its frame while the other cards lie flat.
 
 - "Mods matching" is always there. Before a search it says "Type at
   least 2 characters of a mod's name in Find a mod. Matching mods show
-  here." and is drawn as one quiet line under Find a mod, not a plate: its
-  heading at `--text-sm` in `text-muted` and the sentence beside it, with
-  no face or edge, so the first results start right under the box. With script, typing replaces only this panel 300 ms after the
+  here." with the blueprint drawing (7.6), right under its title band, and
+  the notes on what the search looks in follow it. On a wide screen,
+  beside an empty plan, the two plates are a pair: one height, the row's,
+  and their drawings level, as each sits right under a title band of the
+  same height. Once hits come the plan is its own height again and sticks;
+  its top and its drawing stay where they were, so neither a search nor a
+  pick moves them. The finished world's Find a mod view and Generate's
+  step 2 draw the pair the same way. With script, typing replaces only this panel 300 ms after the
   last key (htmx); under 2 characters the server sends that sentence back
   and asks the portal nothing. A reply that no longer matches the box is
   dropped. The count, the empty sentence or the error is read out through
@@ -4129,7 +4149,9 @@ take on the page is told under the confirm button:
   buttons, then "Changes:" (every group, the "stay as they are" fold or
   "Nothing changes at this version", and the no-script Recalculate). A
   tick grows only the changes, which come after every control, so no box,
-  step or button moves. On a box at least 64rem wide the choices hold the
+  step or button moves, at any frame of the redraw: a time in a step ("Keep
+  the snapshot from …") is put in local words as the redraw is swapped in,
+  before the page is drawn, not once it settles. On a box at least 64rem wide the choices hold the
   first column (2fr) and the second (3fr), after a 1 px `line`, stacks the
   rest in the same order: "This will:", the countdown and the buttons, then
   the changes. A plan with nothing to choose keeps the changes in the first
@@ -4138,6 +4160,22 @@ take on the page is told under the confirm button:
   Every mod the plan installs is under Install: a ticked optional or
   recommended one is marked "(offered by *mod*)" or "(recommended by
   *mod*)", and leaves the list when unticked.
+  Choosing another release in a row's version list is the one change that
+  may move the parts above or beside it: the new release can bring a
+  dependency offer in or take one out (with its row under Install, the
+  steps, the button's words and, for the first or last offer, the choices
+  column). Decision (2026-11-28): the offers stay in their usual lists
+  with their usual ticks (a recommended one ticked), and the move is eased,
+  not held back. `planmotion.js` measures each part of the plan (an offer,
+  a row, a step, a button, a legend or hint, keyed by `data-flip`, its id
+  or its words), lets htmx swap the new plan in, and slides each from
+  where it showed to its new place over 150 ms with a `transform` only,
+  cancelling any slide still running so quick changes still end in place.
+  A new part fades and slides in from 8 px above; a part that is gone goes
+  at once and those after it slide into its place. The chosen list keeps
+  its place in the window (the page scrolls by what it moved, unless it is
+  at an end) and keeps focus. Under `prefers-reduced-motion: reduce` the
+  new plan lands at once. A tick never runs this: it moves nothing.
 - The review page has no search or "Add another mod". Adding happens only
   on the Mods tab (SPEC 9.2). Cancel and "Back to the mods" link to the Mods
   tab. Removing a mod on the review page redraws the plan in place with

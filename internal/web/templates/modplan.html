@@ -1,6 +1,6 @@
 {{define "title"}}{{msg .Page.Heading}}{{end}}
 
-{{define "scripts"}}<script src="{{static "dropzone.js"}}" defer></script><script src="{{static "modsearch.js"}}" defer></script>{{end}}
+{{define "scripts"}}<script src="{{static "dropzone.js"}}" defer></script><script src="{{static "modsearch.js"}}" defer></script><script src="{{static "planmotion.js"}}" defer></script>{{end}}
 
 {{define "head-crumb"}}{{with .Page}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .Tabs.Path .World.Name (printf "%s/mods" .Tabs.Path) (t "mods.tab"))}}{{end}}{{end}}
 {{- /* A redraw swaps in the heading's words too, as adding or taking out a mod changes them. */}}
@@ -99,7 +99,7 @@
     {{- end}}
     <input type="hidden" name="hash" value="{{.Hash}}">
     <input type="hidden" name="fingerprint" value="{{.Fingerprint}}">
-    {{- /* The choices, then the steps, the buttons and last the changes: the order a phone reads. A tick grows the changes, which sit below every control, so no box, step or button moves. On a wide screen the choices hold the first column and the rest stacks beside them in the same order (DESIGN 8.11). */}}
+    {{- /* The choices, then the steps, the buttons and last the changes: the order a phone reads. A version's redraw eases each part to its new place (data-flip keys it, planmotion.js). A tick grows the changes, which sit below every control, so no box, step or button moves. On a wide screen the choices hold the first column and the rest stacks beside them in the same order (DESIGN 8.11). */}}
     {{- if or .AsksRequired .Drops $.Page.RecommendedRows $.Page.OptionalRows .Plan.Orphans .Plan.Unavailable .Plan.Unresolved}}
     <div class="confirm__main">
     {{- if .AsksRequired}}
@@ -189,17 +189,17 @@
     <p id="plan-steps">{{t "common.confirm.will"}}</p>
     <ol class="plan-steps">
       {{- with .Downloads}}
-      <li>{{t "mods.plan.step.download" "count" .}}</li>
+      <li data-flip="step-download">{{t "mods.plan.step.download" "count" .}}</li>
       {{- end}}
       {{- if .Running}}
-      <li>{{t "mods.plan.step.stop" "world" .World.Name}}</li>
+      <li data-flip="step-stop">{{t "mods.plan.step.stop" "world" .World.Name}}</li>
       {{- end}}
       {{- if .RunSnapshot.IsZero}}
-      <li>{{t "mods.plan.step.snapshot" "label" (m "worlds.snapshot.label.before_mods")}}</li>
+      <li data-flip="step-snapshot">{{t "mods.plan.step.snapshot" "label" (m "worlds.snapshot.label.before_mods")}}</li>
       {{- else}}
-      <li>{{tHTML "mods.plan.step.snapshot_kept" "time" (momentUTC .RunSnapshot)}}</li>
+      <li data-flip="step-snapshot">{{tHTML "mods.plan.step.snapshot_kept" "time" (momentUTC .RunSnapshot)}}</li>
       {{- end}}
-      <li>{{if .Running}}{{t "mods.plan.step.change_start" "world" .World.Name}}{{else}}{{t "mods.plan.step.change_stopped" "world" .World.Name}}{{end}}</li>
+      <li data-flip="step-change">{{if .Running}}{{t "mods.plan.step.change_start" "world" .World.Name}}{{else}}{{t "mods.plan.step.change_stopped" "world" .World.Name}}{{end}}</li>
     </ol>
     {{- /* In step 2 the install goes on to step 3, so no Undo is offered with a result. */}}
     <p>{{t "mods.plan.step.fails"}}{{if not .StepFoot}} {{t "mods.plan.undo"}}{{end}}</p>
@@ -287,7 +287,7 @@
 {{/* One mod's line in the plan: its title, linked to the portal, the change, its version list and, for an install's asked mod with two or more, a way out of the plan (SPEC 9.2, 9.15). Takes a PlanRow. */}}
 {{define "plan-item" -}}
 {{- $p := .Page}}{{with .Item}}
-<li class="plan-row">
+<li class="plan-row" data-flip="row-{{.Name}}">
   <span class="plan-row__text"><span class="plan-row__name">{{template "mod-name" ($p.Mod .Name)}}</span>{{if not .Text.IsZero}} {{msgHTML .Text}}{{end}}</span>
   {{- with .Version}}
   {{- /* Labelled for a screen reader by the mod's title; the select sits in the row so a phone keeps it with its mod. */}}
@@ -311,7 +311,7 @@
 {{/* One offered mod: the tick box, named for a screen reader by the mod's title, then the title link and a details foldout beside it, outside the labels, so following the link or opening the foldout never ticks the box; the "offered by" words are a second label, so a click on them does (SPEC 9.2, 9.4). Takes an OfferRow. */}}
 {{define "plan-offer" -}}
 {{- $r := .}}
-<div class="plan-offer">
+<div class="plan-offer" data-flip="offer-{{$r.ID}}">
   <label class="check plan-offer__box" for="{{$r.ID}}"><input type="checkbox" name="{{$r.Field}}" value="{{$r.Offer.Name}}" id="{{$r.ID}}" hx-post="{{$r.Path}}"{{if $r.Offer.Chosen}} checked{{end}}{{if $r.HasDetail}} aria-describedby="{{$r.DetailID}}"{{end}}> <span class="visually-hidden" translate="no">{{$r.Name.Title}}</span></label>
   <div class="plan-offer__body">
     <p class="plan-offer__name">{{template "mod-name" $r.Name}} <label class="plan-offer__of" for="{{$r.ID}}">{{msgHTML $r.Of}}</label></p>

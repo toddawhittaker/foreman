@@ -1,23 +1,50 @@
 // Toasts (DESIGN 6, "Toasts"): result messages over the page. A success is
 // read out through #announcer and closes itself after a while, waiting while
 // the pointer or focus is on it; an error is read out through #alerts and
-// stays until closed. No toast ever takes focus. A toast that comes after the
+// stays until closed. A success whose words hold a link stays until closed
+// too, since a keyboard user reaches it only after the page's own controls.
+// No toast ever takes focus. When one closes, those under
+// it slide up into its place. A toast that comes after the
 // page is the "toast-oob" partial in an htmx answer, newest first in #toasts;
 // one in an error answer, which htmx does not swap, is taken from it here.
 (() => {
   "use strict";
   const inRegion = "#toasts > [data-toast]";
-  // At least 6 s, counted again each time the pointer or focus leaves it.
-  const successMs = 8000;
+  // 15 s, counted again each time the pointer or focus leaves it.
+  const successMs = 15000;
+  const slideMs = 150;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   // Where focus goes back to when the toast that held it closes.
   let lastOutside = null;
   document.addEventListener("focusin", (e) => {
     if (!e.target.closest("#toasts")) lastOutside = e.target;
   });
 
+  // The toasts under the one that closes slide up into its place rather than
+  // jump (FLIP): each is measured where it shows, the toast goes, and each
+  // starts from where it was and eases to its new place. A box taken while
+  // one is still sliding includes that slide, so several closing at once
+  // still move smoothly. Only transform moves; the page never does.
+  function slideUp(region, gone) {
+    if (!region || still.matches) {
+      gone();
+      return;
+    }
+    const others = Array.from(region.children);
+    const before = others.map((el) => el.getBoundingClientRect().top);
+    gone();
+    for (const el of others) for (const a of el.getAnimations()) a.cancel();
+    others.forEach((el, i) => {
+      if (!el.isConnected) return;
+      const dy = before[i] - el.getBoundingClientRect().top;
+      if (Math.abs(dy) < 0.5) return;
+      el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: slideMs, easing: "ease-out" });
+    });
+  }
+
   function close(toast) {
     const held = toast.contains(document.activeElement);
-    toast.remove();
+    slideUp(toast.parentElement, () => toast.remove());
     if (!held) return;
     const back = lastOutside && lastOutside.isConnected ? lastOutside : document.getElementById("main");
     if (back) back.focus();
@@ -70,6 +97,7 @@
       return;
     }
     if (text) announce("announcer", text);
+    if (words && words.querySelector("a[href]")) return;
     let timer = 0;
     let hovered = false;
     let focused = false;
