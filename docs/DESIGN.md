@@ -4083,10 +4083,20 @@ sync, upload) has the same shape, changes first. In order:
   Cancel stays put (DESIGN 6, "Controls stay put"). "This
   will:" is a station track: each step a numbered 28 px square plate
   (`raised`, 1 px `border`, the number in Plex Mono) joined to the next
-  by a 2 px `line` rail; it is still an ordered list. On a box at least
-  64rem wide the changes and choices lead in a main column, and "This
-  will:", the countdown and the buttons sit in a column beside them,
-  after a 1 px `line`.
+  by a 2 px `line` rail; it is still an ordered list. The text starts
+  half a plate less half a line down, so the plate's middle is the middle
+  of the step's first line, whether the sentence takes one line or wraps.
+  One column reads, in markup order: the choices (the required box for a
+  mod the save uses, Recommended, Optional, the mods no longer needed and
+  the unresolved mods), then "Changes:" (every group, the "stay as they
+  are" fold or "Nothing changes at this version", and the no-script
+  Recalculate), then "This will:", then the countdown and the buttons. A
+  tick adds rows under its box, so no box moves. On a box at least 64rem
+  wide the choices hold the first column (2fr) and the second (3fr), after
+  a 1 px `line`, stacks "This will:", then the changes, then the countdown
+  and the buttons; a tick grows the changes in their own column, so no
+  box and no step moves. A plan with nothing to choose keeps the changes
+  in the first column (3fr) with the steps and buttons beside them (2fr).
 - The review page has no search or "Add another mod". Adding happens only
   on the Mods tab (SPEC 9.2). Cancel and "Back to the mods" link to the Mods
   tab. Removing a mod on the review page redraws the plan in place with

@@ -99,7 +99,8 @@
     {{- end}}
     <input type="hidden" name="hash" value="{{.Hash}}">
     <input type="hidden" name="fingerprint" value="{{.Fingerprint}}">
-    {{- /* On a wide screen the choices and changes lead and what happens next sits beside them, with the button. */}}
+    {{- /* The choices, then the changes, then the steps and the button: the order a phone reads. On a wide screen the choices hold the first column and the rest sits beside them, the steps first, so a tick grows the changes in the other column and no box or step moves (DESIGN 8.11). */}}
+    {{- if or .AsksRequired .Drops $.Page.RecommendedRows $.Page.OptionalRows .Plan.Orphans .Plan.Unavailable .Plan.Unresolved}}
     <div class="confirm__main">
     {{- if .AsksRequired}}
     {{template "required-note"}}
@@ -180,9 +181,13 @@
       {{- end}}
     </fieldset>
     {{- end}}
-    {{- /* The choices, then the changes, then the steps: a tick adds its change rows below the box, so no box moves when the plan is redrawn. */}}
+    </div>
+    {{- end}}
     {{- $groups := .Groups}}
     {{- $kept := .Kept}}
+    {{- $recalc := or .Plan.Optional .Plan.Unresolved $versions}}
+    {{- if or $groups $kept .Nothing $recalc}}
+    <div class="confirm__changes">
     {{- if or $groups $kept}}
     {{- /* A label, not a heading: the box holds no heading of its own (DESIGN 7.4). It takes focus after a removal or a fix redraws the plan. */}}
     <p class="plan-label" id="plan-changes" tabindex="-1"{{if and .Redraw (or .Form.Removed (and .Form.Fixed (not .Plan.Conflicts)))}} autofocus{{end}}>{{t "mods.plan.changes"}}</p>
@@ -207,14 +212,15 @@
     {{- if .Nothing}}
     <p id="plan-same">{{t "mods.version.same"}}</p>
     {{- end}}
-    {{- if or .Plan.Optional .Plan.Unresolved $versions}}
+    {{- if $recalc}}
     {{- /* With script, a change redraws the plan; without it, this button does. */}}
     <noscript><div class="actions"><button type="submit" class="button" formaction="{{.RedrawPath}}" formnovalidate>{{t "mods.plan.recalculate"}}</button></div></noscript>
     {{- end}}
     </div>
-    <div class="confirm__side">
+    {{- end}}
     {{- /* A plan with a conflict cannot be applied, so it does not say what applying does (SPEC 17.8). */}}
     {{- if not (or .Plan.Conflicts .Form.FavoriteVersion .Nothing)}}
+    <div class="confirm__side">
     <p id="plan-steps">{{t "common.confirm.will"}}</p>
     <ol class="plan-steps">
       {{- with .Downloads}}
@@ -232,7 +238,10 @@
     </ol>
     {{- /* In step 2 the install goes on to step 3, so no Undo is offered with a result. */}}
     <p>{{t "mods.plan.step.fails"}}{{if not .StepFoot}} {{t "mods.plan.undo"}}{{end}}</p>
+    </div>
     {{- end}}
+    {{- if or (and .Running .CanApply) (not .StepFoot)}}
+    <div class="confirm__act">
     {{- if and .Running .CanApply}}
     {{template "countdown" .CountdownForm}}
     {{- end}}
@@ -248,6 +257,7 @@
     </div>
     {{- end}}
     </div>
+    {{- end}}
     {{- if .StepFoot}}
     {{- /* Step 2's footer: Next installs the plan as Install would, with the same checks and snapshot, then goes on to step 3 (SPEC 5.6). While a conflict stands there is no Next. */}}
     <div class="actions form-foot">
