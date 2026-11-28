@@ -426,6 +426,35 @@ func builtinName(name string) bool {
 	return false
 }
 
+// builtinTitle is a built-in mod's name in the reader's language, or zero
+// for any other mod. The portal titles them "[reserved]", so the game's own
+// names in each language stand in (SPEC 9.7, 22.3).
+func builtinTitle(name string) i18n.Msg {
+	switch name {
+	case world.ModBase:
+		return i18n.M("mods.builtin.base")
+	case "space-age":
+		return i18n.M("mods.builtin.space_age")
+	case "quality":
+		return i18n.M("mods.builtin.quality")
+	case "elevated-rails":
+		return i18n.M("mods.builtin.elevated_rails")
+	}
+	return i18n.Msg{}
+}
+
+// modArg is a mod as a message argument: a built-in mod by the game's name
+// for it, any other by title, a mod's own words a page translator leaves be.
+func modArg(name, title string) any {
+	if m := builtinTitle(name); !m.IsZero() {
+		return m
+	}
+	if strings.TrimSpace(title) == "" {
+		title = name
+	}
+	return i18n.Ident(title)
+}
+
 func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User) {
 	sum, ok := s.modsWorld(w, r, u)
 	if !ok {
@@ -819,6 +848,8 @@ type ModSearchPage struct {
 	// forms that change it without script.
 	Plan   PlanPanel
 	Return string
+	// clash is each row's caution, by mod name.
+	clash map[string]HitClash
 }
 
 func (ModSearchPage) templateName() string { return "modsearch" }
@@ -882,6 +913,10 @@ type HitAct struct {
 	Path, Return  string
 	// OOB marks a slot sent after a change, to swap in place.
 	OOB bool
+	// Clash says why the mod may not run here; "+" stays, since the
+	// review page offers the fix (SPEC 9.1, 9.2).
+	Clash   *HitClash
+	ClashID string
 }
 
 // Act is a result's state and control.
@@ -896,6 +931,9 @@ func (p ModSearchPage) Act(name string) HitAct {
 		a.State, a.NeededBy = "needed", p.Plan.NeededBy(name)
 	default:
 		a.State = "add"
+	}
+	if c, ok := p.clash[name]; ok && a.State != "installed" {
+		a.Clash, a.ClashID = &c, modID(name, "clash")
 	}
 	return a
 }
@@ -952,6 +990,11 @@ func (s *server) handleModSearch(w http.ResponseWriter, r *http.Request, u store
 	}
 	p.LinkMiss = miss
 	p.Results = pageOfHits(hits, readPage(q.Get("page")))
+	names := make([]string, len(p.Results.Rows))
+	for i, h := range p.Results.Rows {
+		names[i] = h.Name
+	}
+	p.clash = s.rowClashes(r.Context(), sum, p.Plan, names)
 	s.page(w, r, http.StatusOK, u.Username, p)
 }
 
@@ -2004,7 +2047,7 @@ func (s *server) planFacts(ctx context.Context, p ModPlanPage) map[string]ModFac
 	pick := func(limit int, names ...string) []string {
 		var got []string
 		for _, n := range names {
-			if n == "" || seen[n] || installed[n].BuiltIn || installed[n].Local {
+			if n == "" || seen[n] || builtinName(n) || installed[n].Local {
 				continue
 			}
 			if limit >= 0 && len(got) >= limit {

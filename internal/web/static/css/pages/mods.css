@@ -902,6 +902,47 @@ ol.plan-steps > li:not(:last-child)::after {
   white-space: nowrap;
 }
 
+/* A row's caution: a toggletip whose button is a warning triangle
+   (DESIGN 7.7, 8.11). The words say what is wrong, not the colour alone. */
+.hit__act {
+  position: relative;
+}
+
+/* The caution widens the controls, so on a narrow row they take a line of
+   their own at its end rather than push the facts off the screen. */
+.hit__line:has(.hit__clash-text) {
+  flex-wrap: wrap;
+}
+
+.hit__line:has(.hit__clash-text) > .hit__facts {
+  min-inline-size: min-content;
+}
+
+.hit__line:has(.hit__clash-text) > .hit__act {
+  margin-inline-start: auto;
+}
+
+.hit__clash-text p {
+  margin: 0;
+}
+
+.hit__clash-text p + p {
+  margin-block-start: var(--space-2);
+}
+
+/* Without script the words show under the row's controls. */
+.hit__act:not(.js-on):has(> .hit__clash-text) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-inline-size: 22rem;
+}
+
+.hit__act:not(.js-on) > .hit__clash-text {
+  flex-basis: 100%;
+  order: 1;
+  color: var(--color-warn);
+}
+
 .hit__act .badge--needed {
   max-inline-size: 12rem;
   white-space: normal;

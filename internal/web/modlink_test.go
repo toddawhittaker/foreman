@@ -23,8 +23,10 @@ func TestSearchPastedPortalLinkFindsThatMod(t *testing.T) {
 	if strings.Contains(main, "Krastorio2Assets") {
 		t.Errorf("the link listed more than the one mod:\n%s", main)
 	}
-	if g.portal.FullCalls("Krastorio2") != 0 {
-		t.Error("a mod in the list needed a /full call")
+	// The lookup reads the list; the one /full call is the row's caution,
+	// which needs the mod's dependencies (SPEC 9.1).
+	if n := g.portal.FullCalls("Krastorio2"); n != 1 {
+		t.Errorf("%d /full calls, want 1, for the row's caution", n)
 	}
 }
 

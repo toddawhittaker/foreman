@@ -8,7 +8,15 @@
 // Generate preview pane) cuts it off or grows a scroll bar (DESIGN 7.7).
 document.addEventListener("DOMContentLoaded", () => {
   // A part marked data-tips shows its tips as buttons once this script runs.
-  for (const part of document.querySelectorAll("[data-tips]")) part.classList.add("js-on");
+  const mark = (root) => {
+    if (root.matches("[data-tips]")) root.classList.add("js-on");
+    for (const part of root.querySelectorAll("[data-tips]")) part.classList.add("js-on");
+  };
+  mark(document.documentElement);
+  // A part htmx swaps in, such as a search row's caution, is marked too.
+  document.addEventListener("htmx:load", (e) => {
+    if (e.target instanceof Element) mark(e.target);
+  });
   const edge = 8; // px kept between a tip and the window's edge
   let open = null; // { button, text, pinned }
   let hoverTimer = 0;

@@ -3931,6 +3931,16 @@ bar keeps its frame while the other cards lie flat.
   badge and no button. While the plan is worked out after "+" the row says
   "Adding…" beside the button. Changes to the plan go one at a time; a
   second click waits and is sent once the first answer is in.
+- The caution: a row whose mod may not run in this world (SPEC 9.1) has a
+  toggletip (7.7) before its badge or "+", its button a 16 px warning
+  triangle in `warn` named "Why *mod* may not run here", 44 px on touch.
+  It opens on hover, keyboard focus and a tap, and holds one paragraph per
+  clash, each with its fix ("Turn Space Age off for this world, or pick
+  another mod."). "+" stays enabled. The caution comes with the row and is
+  drawn again with it after each change to the plan, so nothing shifts
+  when it arrives. A row with one keeps its controls on its facts' line
+  while they fit, else on a line of their own at its end. Without script
+  the words show under the controls in `warn`.
 - Paging is the same bar above and below the list, in three columns:
   "Previous page", a page box ("Page [n] of N" and Go, a plain GET form),
   "Next page". With script only the results panel is replaced and focus
