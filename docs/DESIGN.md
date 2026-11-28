@@ -3332,6 +3332,8 @@ close the view, the tab, the setting, and the picture again).
     them back as it closes, however it closes, and before a version,
     Space Age, preset or reset redraw; a redraw already on its way when
     the view opens is let land first, so there is never a second copy.
+    Map type is chosen before the view opens, so the column leaves it
+    out; it is back in its row once the view closes.
     A tab that has no planet rows lends its fields only on a world of one
     planet. A planet with no resource or terrain controls (its mod places
     them from its map generator alone, as Igrys does) has a row in both

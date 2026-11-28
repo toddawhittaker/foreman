@@ -2236,6 +2236,12 @@ html:has(.large-view[open]) > body {
   }
 }
 
+/* Map type is chosen before the large view opens; the view's Terrain
+   leaves it out, and it is back in its row when the view closes (DESIGN 8.8). */
+#large-settings #mg-map-type-group {
+  display: none;
+}
+
 /* The star map has no settings, so it takes the whole width and sits in
    the middle of the window rather than beside an empty column. */
 .large-view[data-starmap] #large-settings {
