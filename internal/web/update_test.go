@@ -234,7 +234,7 @@ func (g *gameRig) updateStopped(id, version string) {
 // the game to be running again.
 func (g *gameRig) updateRunning(id, version string) {
 	g.t.Helper()
-	g.wantRedirectHome(g.post(updateURL(id), url.Values{"game_version": {version}, "countdown": {"0"}}))
+	g.wantRedirectTo(PathServer, g.post(updateURL(id), url.Values{"game_version": {version}, "countdown": {"0"}}))
 	if err := g.waitResult(id, game.AuditUpdate); err != nil {
 		g.t.Fatal(err)
 	}
@@ -784,7 +784,7 @@ func TestUpdateRunningWorldRestarts(t *testing.T) {
 	}
 	g.waitPage(`<tr role="row" id="pr-bob">`)
 
-	g.wantRedirectHome(g.post(updateURL(id), url.Values{"game_version": {newVersion}, "countdown": {"1"}}))
+	g.wantRedirectTo(PathServer, g.post(updateURL(id), url.Values{"game_version": {newVersion}, "countdown": {"1"}}))
 	if err := g.waitResult(id, game.AuditUpdate); err != nil {
 		t.Fatal(err)
 	}
@@ -840,7 +840,7 @@ func TestUpdateAnyway(t *testing.T) {
 	g.addImage(newVersion)
 	save := g.readSave(id)
 
-	g.wantRedirectHome(g.post(updateURL(id), url.Values{"game_version": {newVersion}}))
+	g.wantRedirectTo(PathServer, g.post(updateURL(id), url.Values{"game_version": {newVersion}}))
 	body := g.waitPage("Update anyway")
 	g.wantContains("server page", body, `action="`+updateURL(id)+`"`, `name="anyway" value="1"`, `name="seen"`)
 	g.wantMissing("server page", body, "Fix the world first")
@@ -851,11 +851,11 @@ func TestUpdateAnyway(t *testing.T) {
 		t.Errorf("the box does not carry the version: %v", box)
 	}
 
-	g.wantRedirectHome(g.post(updateURL(id), withFields(box, "seen", "stale")))
+	g.wantRedirectTo(PathServer, g.post(updateURL(id), withFields(box, "seen", "stale")))
 	g.waitPage("changed since the page showed it")
 	g.wantUnchanged("a stale update anyway", id, oldVersion, save, 0)
 
-	g.wantRedirectHome(g.post(updateURL(id), box))
+	g.wantRedirectTo(PathServer, g.post(updateURL(id), box))
 	if err := g.waitResult(id, game.AuditUpdate); err != nil {
 		t.Fatal(err)
 	}
@@ -875,7 +875,7 @@ func TestUpdateAnywayNeedsAFingerprint(t *testing.T) {
 	g.addImage(newVersion)
 	save := g.readSave(id)
 
-	g.wantRedirectHome(g.post(updateURL(id), url.Values{"game_version": {newVersion}, "anyway": {"1"}}))
+	g.wantRedirectTo(PathServer, g.post(updateURL(id), url.Values{"game_version": {newVersion}, "anyway": {"1"}}))
 	g.waitPage("changed since the page showed it")
 	g.wantUnchanged("an update anyway with no fingerprint", id, oldVersion, save, 0)
 }

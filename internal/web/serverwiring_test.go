@@ -139,6 +139,36 @@ func TestCancelToastShowsAfterItsOwnAction(t *testing.T) {
 	}
 }
 
+// DESIGN 6, "Toasts"; SPEC 3.7: an action's form posts the whole page, whose
+// live stream stays open until the browser follows the answer. A download
+// that ends in that moment has its toast sent to the page being left. The
+// load the answer sends the admin to still shows it, once (#985).
+func TestDownloadToastShowsAfterItsOwnAction(t *testing.T) {
+	g := newGameRig(t)
+	id := g.newWorld("Base", fixtureNoSA, false)
+	g.waitPage("Download game image")
+
+	resp := g.openEvents(id, true)
+	defer func() { _ = resp.Body.Close() }()
+	events := bufio.NewReader(resp.Body)
+	rep := g.post(gamePath(id, "pull-image"), url.Values{})
+	g.wantRedirectTo(PathServerResult, rep)
+	for {
+		name, data, err := readEvent(t, events)
+		if err != nil {
+			t.Fatalf("the stream ended before the download's toast: %v", err)
+		}
+		if name == "toast" && strings.Contains(data, "Base is ready to start.") {
+			break
+		}
+	}
+
+	g.wantContains("the load after the download", g.get(rep.Header.Get("Location")), `data-toast-key="download.`, "Downloaded "+image21+"; Base is ready to start.")
+	for _, path := range []string{PathServerResult, PathServer} {
+		g.wantMissing(path, g.get(path), "data-toast", "Base is ready to start.")
+	}
+}
+
 // SPEC 17.9: a download Docker Hub has no image for links the page of the
 // world whose game version is wrong; for a switch that is the world switched
 // to. The raw text of the daemon stays off the page.

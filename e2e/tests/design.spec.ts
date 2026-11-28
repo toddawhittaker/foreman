@@ -252,30 +252,40 @@ async function takeSnapshot(page: Page) {
   await expect(toast).toHaveCount(0);
 }
 
+type SpecimenPage = [string, Pair[], ((p: Page) => Promise<void>)?];
+
+const specimenPages: SpecimenPage[] = [
+  ["/", server, takeSnapshot],
+  ["/worlds", worlds],
+  ["/worlds/base/settings?section=players", settings],
+  ["/settings/general", [...general, ...generalFoot]],
+  ["/settings/restart-schedule", scheduleFoot],
+  ["/worlds/base/mods", mods],
+  ["/generate", generate],
+  ["/worlds/second/delete", confirm],
+  ["/settings/api-tokens", tokens],
+  ["/deleted", deleted],
+  ["/no-such-page", pageHead],
+];
+
+// The Server page has the most pairs, about as many as all the other pages
+// together, so it is a test of its own: at 1280 px one test for every page
+// took over the time cap on CI. Between them the groups take every page.
+const specimenGroups: [string, SpecimenPage[]][] = [
+  ["the Server page", specimenPages.filter(([path]) => path === "/")],
+  ["the other pages", specimenPages.filter(([path]) => path !== "/")],
+];
+
 test.describe("specimens match the real components", () => {
   test.use({ fakeGameOn: true });
 
-  // One test per width, so each stays well under the time cap.
-  for (const width of shellWidths) test(`on the pages that draw them, in both themes, at ${width} px`, async ({ page, foreman, fakeGame }) => {
+  // One test per width and page group, so each stays well under the time cap.
+  for (const width of shellWidths) for (const [group, pages] of specimenGroups) test(`on ${group}, in both themes, at ${width} px`, async ({ page, foreman, fakeGame }) => {
     await setUpModsWorld(page, foreman, fakeGame!, { mods: { "flow-control": "2.1", other: { factorio: "2.1", enabled: false } }, start: true });
     // A world that is not active can be deleted, so its confirmation page is the component's.
     seedSecond(foreman);
     await expect(stateBadge(page)).toHaveText("Running", live);
-
-    const pages: [string, Pair[], ((p: Page) => Promise<void>)?][] = [
-      ["/", server, takeSnapshot],
-      ["/worlds", worlds],
-      ["/worlds/base/settings?section=players", settings],
-      ["/settings/general", [...general, ...generalFoot]],
-      ["/settings/restart-schedule", scheduleFoot],
-      ["/worlds/base/mods", mods],
-      ["/generate", generate],
-      ["/worlds/second/delete", confirm],
-      ["/settings/api-tokens", tokens],
-      ["/deleted", deleted],
-      ["/no-such-page", pageHead],
-    ];
-    const names = pages.flatMap(([, pairs]) => pairs.map((p) => p.name));
+    const names = specimenPages.flatMap(([, pairs]) => pairs.map((p) => p.name));
     expect(names.length, "each pair has its own name").toBe(new Set(names).size);
     await page.setViewportSize({ width, height: 900 });
     for (const theme of ["light", "dark"] as const) {

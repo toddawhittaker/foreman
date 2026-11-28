@@ -581,7 +581,11 @@ func (s *server) startable(w http.ResponseWriter, r *http.Request, u store.User)
 }
 
 // begin runs an action in the background and sends the admin to the
-// server page, which follows it live.
+// server page, which follows it live. That load is the admin's own
+// (ownResultQuery): the form posted the whole page, whose stream stays open
+// until the browser follows the answer, so an action that ends at once has
+// its toast sent to the page being left; the load shows it all the same
+// (DESIGN 6, "Toasts").
 func (s *server) begin(w http.ResponseWriter, r *http.Request, id string, holdsLock bool, do func(ctx context.Context) actionResult) {
 	s.beginOn(w, r, []string{id}, holdsLock, do)
 }
@@ -589,7 +593,7 @@ func (s *server) begin(w http.ResponseWriter, r *http.Request, id string, holdsL
 // beginOn is begin for an action on several worlds. It reports whether the
 // action started; if not, the page has been answered.
 func (s *server) beginOn(w http.ResponseWriter, r *http.Request, ids []string, holdsLock bool, do func(ctx context.Context) actionResult) bool {
-	return s.beginTo(w, r, PathServer, ids, holdsLock, do)
+	return s.beginTo(w, r, PathServerResult, ids, holdsLock, do)
 }
 
 // beginTo is beginOn sending the admin to the page at to.

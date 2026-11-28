@@ -67,7 +67,7 @@ test.describe("with the fake game", () => {
   test("a page loaded during Start keeps its Switch world link once the game runs, without a reload", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!, true);
     await page.getByRole("button", { name: "Start server" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL(/:\d+\/(\?result=1)?$/); // the toast drops ?result once shown
     await page.evaluate(() => {
       (window as unknown as { loadedOnce: boolean }).loadedOnce = true;
     });

@@ -385,7 +385,7 @@ func TestInstallAppliesThePlanAndOffersUndo(t *testing.T) {
 	wantIn(t, "plan", plain(body), "Install alpha in Base?", "Install 2 mods", "Before mod change", "Download 2 mods")
 	wantIn(t, "plan rows", planRows(body), "beta 1.0.0 (alpha needs it)")
 	v := planValues(t, body)
-	g.wantRedirectHome(g.post(modsPath(id)+"/plan", v))
+	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", v))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +426,7 @@ func TestPlanChangedAppliesNothing(t *testing.T) {
 		t.Error("a changed plan was applied")
 	}
 	// The new plan can be confirmed.
-	g.wantRedirectHome(g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
+	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -503,7 +503,7 @@ func TestDroppingASaveModNeedsConfirmation(t *testing.T) {
 		t.Fatalf("unconfirmed drop: %d\n%s", rep.StatusCode, rep.body)
 	}
 	v.Set("confirm-drops", "1")
-	g.wantRedirectHome(g.post(modsPath(id)+"/plan", v))
+	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", v))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -564,7 +564,7 @@ func TestSyncUnresolvedChoices(t *testing.T) {
 	if rep.StatusCode != http.StatusOK || !strings.Contains(rep.body, `id="act-apply"`) || !strings.Contains(rep.body, "from the uploaded zip") {
 		t.Fatalf("upload answer: %d\n%s", rep.StatusCode, rep.body)
 	}
-	g.wantRedirectHome(g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
+	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -585,7 +585,7 @@ func TestModUpload(t *testing.T) {
 	if staged := planValues(t, rep.body).Get("staged"); !strings.HasPrefix(staged, world.PrefixModStaging) {
 		t.Errorf("the upload was staged as %q, want the prefix %q", staged, world.PrefixModStaging)
 	}
-	g.wantRedirectHome(g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
+	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -615,7 +615,7 @@ func TestModSettingsUploadAndDownload(t *testing.T) {
 	}
 	data := []byte("\x02\x00settings")
 	rep := g.postMultipart(modsPath(id)+"/mod-settings.dat", [][2]string{{"fingerprint", fp[1]}}, "settings", "mod-settings.dat", data)
-	g.wantRedirectHome(rep)
+	g.wantRedirectTo(PathServer, rep)
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}

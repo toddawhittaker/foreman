@@ -140,13 +140,13 @@ func TestDismissOverHTTP(t *testing.T) {
 	}
 	path := gamePath(b, "dismiss-result")
 
-	g.wantRedirectHome(g.post(path, url.Values{"at": {"1"}}))
-	g.wantRedirectHome(g.post(path, url.Values{}))
-	g.wantRedirectHome(g.post(path, url.Values{"at": {"nope"}}))
+	g.wantRedirectTo(PathServer, g.post(path, url.Values{"at": {"1"}}))
+	g.wantRedirectTo(PathServer, g.post(path, url.Values{}))
+	g.wantRedirectTo(PathServer, g.post(path, url.Values{"at": {"nope"}}))
 	// The Done toast showed once; the Undo row stays until it is closed.
 	g.wantContains("after closes that did not match", g.get(PathServer), "Switch back to Alpha", `id="act-dismiss"`)
 
-	g.wantRedirectHome(g.post(path, url.Values{"at": {m[1]}}))
+	g.wantRedirectTo(PathServer, g.post(path, url.Values{"at": {m[1]}}))
 	g.wantMissing("after the close", g.get(PathServer), "The worlds are switched", "Switch back to Alpha", "act-dismiss")
 
 	// A script request gets no body and the same effect.

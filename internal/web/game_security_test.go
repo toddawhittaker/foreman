@@ -205,6 +205,13 @@ func serverActionRoutes(snap string) []actionRoute {
 	}
 }
 
+// toServer reports whether rep sends the admin to the Server page, as an
+// accepted action does.
+func toServer(rep reply) bool {
+	loc := rep.Header.Get("Location")
+	return loc == PathServer || loc == PathServerResult
+}
+
 // actionForm is a form every action route would accept from a signed-in
 // admin: no countdown, start anyway.
 var actionForm = url.Values{"countdown": {"0"}, "anyway": {"1"}, "label": {"x"}, "command": {"/server-save"}}
@@ -255,7 +262,7 @@ func TestServerActionsRefuseBadRequests(t *testing.T) {
 			form = actionForm
 		}
 
-		if rep := g.do(r.method, path, form, nil); rep.StatusCode != http.StatusSeeOther || rep.Header.Get("Location") == PathServer {
+		if rep := g.do(r.method, path, form, nil); rep.StatusCode != http.StatusSeeOther || toServer(rep) {
 			t.Errorf("signed out %s %s: %d to %q", r.method, path, rep.StatusCode, rep.Header.Get("Location"))
 		}
 
@@ -286,14 +293,14 @@ func TestServerActionsRefuseBadRequests(t *testing.T) {
 		for _, bad := range []string{"nope", "%2e%2e", "..%2f..%2fetc", "base%00", "BASE", "a%2fb"} {
 			p := r.path(bad)
 			rep := g.do(r.method, p, form, cookie)
-			if rep.StatusCode < 300 || rep.Header.Get("Location") == PathServer {
+			if rep.StatusCode < 300 || toServer(rep) {
 				t.Errorf("unknown world %s %s: %d to %q", r.method, p, rep.StatusCode, rep.Header.Get("Location"))
 			}
 		}
 	}
 	for _, bad := range []string{"nope", "..%2F..%2Fworlds", "%2e%2e"} {
 		rep := g.do(http.MethodPost, restorePath(id, bad), actionForm, cookie)
-		if rep.StatusCode < 300 || rep.Header.Get("Location") == PathServer {
+		if rep.StatusCode < 300 || toServer(rep) {
 			t.Errorf("unknown snapshot %q: %d", bad, rep.StatusCode)
 		}
 	}
