@@ -128,7 +128,7 @@ func TestPlanKeptModsFold(t *testing.T) {
 }
 
 var (
-	planRowRe    = regexp.MustCompile(`(?s)<li class="plan-row">(.*?)</li>`)
+	planRowRe    = regexp.MustCompile(`(?s)<li class="plan-row"[^>]*>(.*?)</li>`)
 	rowHiddenRe  = regexp.MustCompile(`<span class="visually-hidden">[^<]*</span>`)
 	rowVersionRe = regexp.MustCompile(`(?s)<span class="plan-row__version">.*?</select>\s*</span>`)
 	rowRemoveRe  = regexp.MustCompile(`(?s)<a [^>]*plan-panel__remove.*?</a>`)
