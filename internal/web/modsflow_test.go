@@ -134,6 +134,20 @@ func TestReviewWithNothingToChangeOffersNext(t *testing.T) {
 	wantIn(t, "text", plain(body), "Next: Mod settings")
 }
 
+// SPEC 5.6, DESIGN 6: an unfinished world's review shows the step bar in
+// place of the world's tabs, as its Mods tab does, never both in one row.
+func TestReviewInTheFlowHasStepsNotTabs(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("alpha", "1.0.0")
+	g.world20("Active")
+	id := g.unfinished20("Fresh")
+	_, body := g.getStatus(kindPlanPath(id, "install", "alpha"))
+	wantIn(t, "review", body, `aria-label="Steps to make the world"`)
+	if strings.Contains(body, `<nav class="subnav"`) {
+		t.Error("an unfinished world's review has the world's tabs beside its step bar")
+	}
+}
+
 // SPEC 5.6: a world with a save has no step bar on its review.
 func TestReviewOfAFinishedWorldHasNoStepBar(t *testing.T) {
 	g := newModsRig(t, true)
