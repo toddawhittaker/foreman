@@ -24,9 +24,13 @@ var timeUnits = []string{"hour", "minute", "second"}
 
 // ParseTimeReply reads the reply of the game's plain /time command, such as
 // "276 hours and 40 minutes", as a duration (SPEC 8.15). It refuses any form
-// it does not know rather than guess.
+// it does not know rather than guess. A map at tick 0 answers with nothing,
+// which is zero.
 func ParseTimeReply(reply string) (time.Duration, error) {
 	text := strings.TrimSpace(reply)
+	if text == "" {
+		return 0, nil
+	}
 	if strings.Count(text, " and ") > 1 {
 		return 0, ErrTimeReply
 	}

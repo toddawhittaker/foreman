@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -414,5 +415,65 @@ func TestAReadyWorldIsStillUnfinished(t *testing.T) {
 	}
 	if !sum.Unfinished || !setupReady(sum, true) {
 		t.Errorf("a Ready world reads as Unfinished %v", sum.Unfinished)
+	}
+}
+
+// SPEC 5.6: when the Ready world is the active one, a mod change's result
+// is on the Server page, and the note and its link are there too. An active
+// world with a save, and an Unfinished one not yet Ready, have no note.
+func TestModChangeOnTheActiveReadyWorldPointsToTheMapSettings(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("alpha", "1.0.0")
+	note := "Mods changed before the map was made."
+	install := func(id string) string {
+		t.Helper()
+		if err := g.store.SetActiveWorld(context.Background(), id, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		_, body := g.getStatus(kindPlanPath(id, "install", "alpha"))
+		g.post(modsPath(id)+"/plan", planValues(t, body))
+		if err := g.waitResult(id, game.AuditMods); err != nil {
+			t.Fatal(err)
+		}
+		return g.get(PathServer)
+	}
+
+	ready := g.unfinished20("Ready")
+	g.ready(ready)
+	page := install(ready)
+	wantIn(t, "ready result", page, `id="result-undo"`, `<a href="`+newMapPath(ready)+`" id="act-check-map">`)
+	wantIn(t, "ready text", plain(page), note, "Check the map settings.")
+
+	fresh := g.unfinished20("Fresh")
+	if page := install(fresh); !strings.Contains(page, `id="result-undo"`) || strings.Contains(plain(page), note) {
+		t.Error("an active Unfinished world in the flow has no result, or has the note")
+	}
+	made := g.world20("Made")
+	if page := install(made); !strings.Contains(page, `id="result-undo"`) || strings.Contains(plain(page), note) {
+		t.Error("an active world with a save has no result, or has the note")
+	}
+}
+
+// SPEC 5.6: the note is for a change that ended well; a failed one on a
+// Ready world has none.
+func TestServerPageMapNoteOnlyAfterAGoodModChange(t *testing.T) {
+	good := ServerPage{Ready: true, HaveResult: true, Result: actionResult{Action: game.AuditMods}}
+	if !good.MapNote() {
+		t.Error("a good mod change on a Ready world has no note")
+	}
+	failed := good
+	failed.Result.Err = errors.New("boom")
+	if failed.MapNote() {
+		t.Error("a failed mod change has the note")
+	}
+	other := good
+	other.Result.Action = game.ActionRestore
+	if other.MapNote() {
+		t.Error("a restore has the note")
+	}
+	notReady := good
+	notReady.Ready = false
+	if notReady.MapNote() {
+		t.Error("a world that is not Ready has the note")
 	}
 }

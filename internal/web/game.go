@@ -454,6 +454,7 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 	p.Toasted = s.runs.toastedKeys(sum.ID)
 	if p.HaveResult && p.Result.Action == game.AuditMods {
 		p.Result.Mods.Titles = s.worlds.InstalledTitles(sum.ID)
+		p.Ready = p.Result.Err == nil && s.ready(ctx, sum)
 	}
 	p.ModsNotice = s.planner != nil
 	p.LoadsNext = s.loadsNext(sum.ID)
