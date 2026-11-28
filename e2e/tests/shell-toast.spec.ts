@@ -204,7 +204,7 @@ test("a toast in an htmx answer lands whole and closes after its time", async ({
   await expect(toast).toHaveCount(0);
 });
 
-test("a link in a toast's words is reached by keyboard, shows its focus, and holds the toast open", async ({ page }) => {
+test("a success toast whose words hold a link stays until closed, and the link is reached by keyboard with its focus ring", async ({ page }) => {
   await page.clock.install();
   await createAdmin(page);
   await page.goto("/worlds");
@@ -219,20 +219,28 @@ test("a link in a toast's words is reached by keyboard, shows its focus, and hol
   await expect(field).toBeFocused();
   await page.clock.runFor(100);
   await expect(page.locator("#announcer")).toHaveText("Done: Restored Second. Open Second");
+  // Never touched, it still stays: a keyboard user reaches it only after the
+  // page's own controls (WCAG 2.2.1).
+  await page.clock.runFor(120_000);
+  await expect(toast).toBeVisible();
+  await expect(field).toBeFocused();
   // In the tab order, just before the close button, with the focus ring.
-  await toast.getByRole("button", { name: "Close this message" }).focus();
+  const close = toast.getByRole("button", { name: "Close this message" });
+  await close.focus();
   await page.keyboard.press("Shift+Tab");
   await expect(link).toBeFocused();
   const ring = await link.evaluate((el) => ({ style: getComputedStyle(el).outlineStyle, width: parseFloat(getComputedStyle(el).outlineWidth) }));
   expect(ring.style).not.toBe("none");
   expect(ring.width).toBeGreaterThan(0);
-  // Focused, it waits; let go, it counts its 15 s again.
-  await page.clock.runFor(60_000);
-  await expect(toast).toBeVisible();
+  // The link's contrast on the toast's tint, in both themes. axe needs the
+  // page's timers, so the clock runs again; a link toast has no timer.
+  await page.clock.resume();
+  await checkThemes(page);
+  // Let go, it still stays; its close button closes it.
   await field.focus();
-  await page.clock.runFor(14_900);
+  await page.clock.runFor(120_000);
   await expect(toast).toBeVisible();
-  await page.clock.runFor(200);
+  await close.click();
   await expect(toast).toHaveCount(0);
 });
 
@@ -268,9 +276,14 @@ test("when a toast closes, those under it slide up into its place, and at once w
     const [bottom, middle, top] = await tops();
     expect(top).toBeLessThan(middle);
     expect(middle).toBeLessThan(bottom);
-    await toasts(page).last().getByRole("button", { name: "Close this message" }).click();
+    // Closed and read in one step: a slide is over after 150 ms, and a
+    // finished animation leaves getAnimations().
+    const sliding = await page.evaluate(() => {
+      const region = document.getElementById("toasts")!;
+      region.querySelector<HTMLButtonElement>(".toast:last-child [data-toast-close]")!.click();
+      return [...region.children].map((el) => el.getAnimations().length);
+    });
     await expect(toasts(page)).toHaveCount(2);
-    const sliding = await toasts(page).evaluateAll((els) => els.map((el) => el.getAnimations().length));
     if (motion === "reduce") {
       expect(sliding, "no slide under reduced motion").toEqual([0, 0]);
       expect(await tops()).toEqual([middle, top]);

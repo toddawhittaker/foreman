@@ -915,8 +915,11 @@ one place across its states and its sibling pages.
     `(scripting: enabled)`, so a browser that cannot tell never shows a
     button that does nothing.
   - **Behaviour.** A success is read out through `#announcer`, stays 15 s
-    (counted again when the pointer or focus leaves it, so a keyboard user
-    who reaches a link in it keeps it) and waits while hovered or focused.
+    (counted again when the pointer or focus leaves it) and waits while
+    hovered or focused. A success whose words hold a link stays until
+    closed, as an error does: the region comes after `main`, so a keyboard
+    user reaches the link only after the page's own controls, and a timer
+    would often close it first (WCAG 2.2.1).
     An error is read out through `#alerts`, the layout's one empty
     `role="alert"` region beside `#announcer`, and stays until closed; the
     toast itself is not an alert, so it is read once. A toast never takes focus; closing the one that holds focus
@@ -945,7 +948,7 @@ one place across its states and its sibling pages.
     one of Foreman's own pages, the way onward from the result ("Restored
     Second. Open Second"), built with `Locale.Link`: a plain underlined
     link in the text, reached by Tab before the close button, with the
-    usual focus ring; focusing it holds the toast open.
+    usual focus ring; such a toast stays until closed (Behaviour).
   - **No action slot.** A toast holds words, a link in those words, and
     its close button only; never a button of its own. A result that offers
     a button (Undo, Next, Switch back) keeps that button in the page, as
