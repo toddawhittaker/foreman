@@ -38,6 +38,7 @@ func fullSpec() docker.ContainerSpec {
 		StopSignal:   "SIGTERM",
 		StopTimeout:  &grace,
 		ExposedPorts: map[string]struct{}{"34197/udp": {}},
+		Healthcheck:  docker.NoHealthcheck(),
 		HostConfig: docker.HostConfig{
 			Binds:         []string{"/srv/foreman/worlds/w1:/factorio"},
 			PortBindings:  map[string][]docker.PortBinding{"34197/udp": {{HostPort: "34197"}}},

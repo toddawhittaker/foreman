@@ -26,8 +26,17 @@ type ContainerSpec struct {
 	StopSignal   string              `json:"StopSignal,omitempty"`
 	StopTimeout  *int                `json:"StopTimeout,omitempty"` // seconds
 	ExposedPorts map[string]struct{} `json:"ExposedPorts,omitempty"`
+	Healthcheck  *Healthcheck        `json:"Healthcheck,omitempty"`
 	HostConfig   HostConfig          `json:"HostConfig"`
 }
+
+// Healthcheck replaces the image's own health check.
+type Healthcheck struct {
+	Test []string `json:"Test"`
+}
+
+// NoHealthcheck turns off a health check the image sets.
+func NoHealthcheck() *Healthcheck { return &Healthcheck{Test: []string{"NONE"}} }
 
 // HostConfig is the host-side half of a ContainerSpec.
 type HostConfig struct {
