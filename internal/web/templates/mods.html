@@ -37,6 +37,10 @@
 {{- if not .Done.IsZero}}
 <div class="message message--success" id="world-result" tabindex="-1"{{if not .Problems}} autofocus{{end}}>
   <p><strong>{{t "common.label.done"}}</strong> {{msg .Done}}</p>
+  {{- /* Step 4's controls come from the mods, so a change after it was saved may leave them stale (SPEC 5.6). */}}
+  {{- if .MapNote}}
+  <p>{{t "mods.ready.changed"}} <a href="{{.MapSettingsPath}}" id="act-check-map">{{t "mods.ready.changed.link"}}</a></p>
+  {{- end}}
   {{- if or .Undo .InFlow}}
   <div class="actions">
     {{- /* The footer's Next is the page's one primary action. */}}

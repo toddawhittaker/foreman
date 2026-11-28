@@ -510,6 +510,8 @@
   "mods.flow.generated": "Мир {name} создан. Теперь выберите его моды или пропустите этот шаг.",
   "mods.flow.skip": "Пропустить и перейти к настройкам модов",
   "mods.flow.skip_map": "Пропустить и перейти к настройкам карты",
+  "mods.ready.changed": "Моды изменены до создания карты.",
+  "mods.ready.changed.link": "Проверьте настройки карты.",
   "mods.richtext.warning": "Предупреждение",
   "mods.richtext.info": "Примечание",
   "mods.builtin.base": "Базовый мод",

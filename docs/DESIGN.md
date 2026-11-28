@@ -2744,7 +2744,8 @@ on the page. A favorite with mods
 lands on the review instead (SPEC 5.12).
 
 **Step 2** is the world's Mods tab, or the review (8.11). For an Unfinished
-world each shows the step bar with "Mods" current. The Mods tab has a
+world that is not Ready each shows the step bar with "Mods" current; a
+Ready world's show the world's tabs, as for a world with a save (SPEC 5.6). The Mods tab has a
 "Skip to mod settings" link under the bar. After a mod change its Done box
 shows "Next: Mod settings", a plain button (SPEC 17.9), in place of Skip.
 The tab ends with the footer: "Back to the world" and "Next: Mod settings"

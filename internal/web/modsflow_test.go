@@ -327,3 +327,92 @@ func TestStepTwoFooterFollowsThePlan(t *testing.T) {
 	_, search := g.getStatus(modsPath(id) + "/search?q=alpha")
 	wantIn(t, "search page", search, `id="act-review-plan"`)
 }
+
+// ready makes an Unfinished world Ready: its step 4 is saved (SPEC 5.6).
+func (g *modsRig) ready(id string) {
+	g.t.Helper()
+	g.h.(*Handler).srv.audit(context.Background(), game.Actor{Username: "admin"}, AuditNewMap, id, "")
+}
+
+// SPEC 5.6: a Ready world's set-up is done, so its Mods tab is the world's
+// own, as for a world with a save: its tabs, no step bar, no skip.
+func TestModsTabOfAReadyWorldHasTabsNotSteps(t *testing.T) {
+	g := newModsRig(t, true)
+	g.world20("Active")
+	id := g.unfinished20("Fresh")
+	g.ready(id)
+	body := g.get(modsPath(id))
+	wantIn(t, "mods tab", body, `<nav class="subnav"`)
+	for _, no := range []string{`aria-label="Steps to make the world"`, `id="mods-skip"`, `id="act-next-map"`, `id="flow-back"`} {
+		if strings.Contains(body, no) {
+			t.Errorf("a Ready world's Mods tab has %s", no)
+		}
+	}
+}
+
+// SPEC 5.6: a Ready world's review is the world's own too: its tabs, its
+// own actions, and an install that comes back to the Mods tab, not step 3.
+func TestReviewOfAReadyWorldHasTabsNotSteps(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("alpha", "1.0.0")
+	g.world20("Active")
+	id := g.unfinished20("Fresh")
+	g.ready(id)
+	_, body := g.getStatus(kindPlanPath(id, "install", "alpha"))
+	wantIn(t, "review", body, `<nav class="subnav"`)
+	for _, no := range []string{`aria-label="Steps to make the world"`, `id="plan-skip"`, `id="plan-next"`, `id="flow-back"`} {
+		if strings.Contains(body, no) {
+			t.Errorf("a Ready world's review has %s", no)
+		}
+	}
+	g.wantRedirectTo(modsPath(id)+ownResultQuery, g.post(modsPath(id)+"/plan", planValues(t, body)))
+}
+
+// SPEC 5.6: a mod change on a Ready world says the map settings may need a
+// look, with a link to step 4. An Unfinished world still in the flow, and a
+// world with a save, have no such note.
+func TestModChangeOnAReadyWorldPointsToTheMapSettings(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("alpha", "1.0.0")
+	g.world20("Active")
+	note := "Mods changed before the map was made."
+	install := func(id string) string {
+		t.Helper()
+		_, body := g.getStatus(kindPlanPath(id, "install", "alpha"))
+		g.post(modsPath(id)+"/plan", planValues(t, body))
+		if err := g.waitResult(id, game.AuditMods); err != nil {
+			t.Fatal(err)
+		}
+		return g.get(modsPath(id) + ownResultQuery)
+	}
+
+	ready := g.unfinished20("Ready")
+	g.ready(ready)
+	tab := install(ready)
+	wantIn(t, "ready result", tab, `id="world-result"`, `<a href="`+newMapPath(ready)+`" id="act-check-map">`)
+	wantIn(t, "ready text", plain(tab), note, "Check the map settings.")
+
+	fresh := g.unfinished20("Fresh")
+	if tab := install(fresh); !strings.Contains(tab, `id="world-result"`) || strings.Contains(plain(tab), note) {
+		t.Error("an Unfinished world in the flow has no result, or has the note")
+	}
+	made := g.world20("Made")
+	if tab := install(made); !strings.Contains(tab, `id="world-result"`) || strings.Contains(plain(tab), note) {
+		t.Error("a world with a save has no result, or has the note")
+	}
+}
+
+// SPEC 7.4: the pre-start refusal of stale map settings keys on Unfinished,
+// and a Ready world is still Unfinished, so the refusal still covers it.
+func TestAReadyWorldIsStillUnfinished(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.unfinished20("Fresh")
+	g.ready(id)
+	sum, err := g.worlds.Get(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sum.Unfinished || !setupReady(sum, true) {
+		t.Errorf("a Ready world reads as Unfinished %v", sum.Unfinished)
+	}
+}
