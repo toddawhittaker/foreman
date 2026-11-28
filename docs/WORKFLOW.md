@@ -115,7 +115,7 @@ The targets (STACK.md, section 13):
 - `make test`: the unit tests and the coverage floor alone. Locally it
   runs the web, game and world packages' tests as small batches on
   `TEST_SHARDS` worker processes (default: one per CPU, limited by available
-  memory at 1.5 GiB each; `TEST_SHARDS=1` runs one process). `make
+  memory at 3 GiB each; `TEST_SHARDS=1` runs one process). `make
   test-shards` shows the count without testing.
   Under `CI` the default is one process, but the CI workflow passes
   `TEST_SHARDS=auto`, so CI uses the same pool.
