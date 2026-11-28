@@ -169,8 +169,11 @@ const worlds: Pair[] = [
 ];
 
 const settings: Pair[] = [
-  { name: "short field input", real: ".field--short input", design: ".field--short input", box: "both" },
-  { name: "short field label", real: ".field--short label", design: ".field--short label", box: "height" },
+  // Short fields come only in pairs; the first one's label takes the height of
+  // its neighbour's when that one wraps (DESIGN 8.10).
+  { name: "short field input", real: ".field-pair .field--short input", design: ".field-pair .field--short input", box: "both" },
+  { name: "short field label", real: ".field-pair .field--short label", design: ".field-pair .field--short label", box: "height" },
+  { name: "short field pair", real: ".field-pair", design: ".field-pair", box: "height" },
 ];
 
 const general: Pair[] = [
