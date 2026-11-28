@@ -1147,8 +1147,10 @@ Only `opacity` and `transform` may animate, for at most 150 ms. Under
 (7.6) stands still and fills its track in a muted tone, and its words
 carry the meaning. A toast (6, "Toasts") appears and goes at once, with
 no slide or fade, at every setting; when one goes, the toasts below it
-slide up into its place, at once under reduced motion. Nothing on these
-screens needs motion to be understood.
+slide up into its place, at once under reduced motion. On the mod plan
+review (8.11), a version's redraw eases what it moves (a `transform`
+slide, an entering part's fade, 150 ms), and lands at once under reduced
+motion. Nothing on these screens needs motion to be understood.
 
 ## 7. Components
 
@@ -4144,6 +4146,22 @@ take on the page is told under the confirm button:
   Every mod the plan installs is under Install: a ticked optional or
   recommended one is marked "(offered by *mod*)" or "(recommended by
   *mod*)", and leaves the list when unticked.
+  Choosing another release in a row's version list is the one change that
+  may move the parts above or beside it: the new release can bring a
+  dependency offer in or take one out (with its row under Install, the
+  steps, the button's words and, for the first or last offer, the choices
+  column). Decision (2026-11-28): the offers stay in their usual lists
+  with their usual ticks (a recommended one ticked), and the move is eased,
+  not held back. `planmotion.js` measures each part of the plan (an offer,
+  a row, a step, a button, a legend or hint, keyed by `data-flip`, its id
+  or its words), lets htmx swap the new plan in, and slides each from
+  where it showed to its new place over 150 ms with a `transform` only,
+  cancelling any slide still running so quick changes still end in place.
+  A new part fades and slides in from 8 px above; a part that is gone goes
+  at once and those after it slide into its place. The chosen list keeps
+  its place in the window (the page scrolls by what it moved, unless it is
+  at an end) and keeps focus. Under `prefers-reduced-motion: reduce` the
+  new plan lands at once. A tick never runs this: it moves nothing.
 - The review page has no search or "Add another mod". Adding happens only
   on the Mods tab (SPEC 9.2). Cancel and "Back to the mods" link to the Mods
   tab. Removing a mod on the review page redraws the plan in place with
