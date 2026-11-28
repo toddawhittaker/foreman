@@ -85,7 +85,7 @@ test.describe("with the fake game", () => {
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await checkPage(page);
     await page.getByRole("button", { name: "Stop server" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/?result=1");
 
     const warn = page.locator(".steps li").filter({ hasText: "Warn players" });
     await expect(warn).toContainText(/Warn players: \d+ seconds left/, live);

@@ -80,7 +80,7 @@ func TestPlayerActionsSendAndConfirm(t *testing.T) {
 	if sent := g.playerCommands(id); len(sent) != 0 {
 		t.Fatalf("sent %q", sent)
 	}
-	g.wantRedirectHome(g.post(playerPath(id, "promote"), url.Values{"name": {"carol"}, "return": {"//evil.example"}}))
+	g.wantRedirectTo(PathServer, g.post(playerPath(id, "promote"), url.Values{"name": {"carol"}, "return": {"//evil.example"}}))
 	if sent := g.playerCommands(id); len(sent) != 1 || sent[0] != "/promote carol" || g.playerAudits() != 1 {
 		t.Errorf("sent %q, audited %d", sent, g.playerAudits())
 	}
@@ -118,7 +118,7 @@ func TestPlayerResultShowsOnlyOnItsPage(t *testing.T) {
 	g := newGameRig(t, image21)
 	id := g.startRunning()
 	set := settingsPath(id)
-	g.wantRedirectHome(g.post(playerPath(id, "promote"), url.Values{"name": {"carol"}}))
+	g.wantRedirectTo(PathServer, g.post(playerPath(id, "promote"), url.Values{"name": {"carol"}}))
 	if page := g.get(set); strings.Contains(page, "carol is now an admin") {
 		t.Error("a result meant for the Server page showed on the Settings tab")
 	}

@@ -89,7 +89,7 @@ test.describe("with the fake game", () => {
     await page.getByRole("link", { name: "Stop server" }).click();
     await page.getByLabel("Countdown in seconds").fill("60");
     await page.getByRole("button", { name: "Stop server" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/?result=1");
 
     const steps = page.locator(".steps > li");
     await expect(steps.filter({ hasText: "Warn players" })).toContainText(/seconds left/, live);

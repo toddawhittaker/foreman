@@ -20,7 +20,7 @@ async function setUp(page: Page, f: Foreman, g: FakeGame, opts: { image?: boolea
 
 async function start(page: Page) {
   await page.getByRole("button", { name: "Start server" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL(/:\d+\/(\?result=1)?$/); // the toast drops ?result once shown
   await expect(badge(page)).toHaveText("Running", live);
 }
 
@@ -79,7 +79,7 @@ test.describe("with the fake game", () => {
     await checkPage(page);
     await page.getByLabel("Countdown in seconds").fill("2");
     await page.getByRole("button", { name: "Stop server" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL(/:\d+\/(\?result=1)?$/); // the toast drops ?result once shown
     await expect(badge(page)).toHaveText("Stopped", live);
     const sent = await commands(fakeGame!);
     expect(sent).toContain("The server will save and stop in 2 seconds.");
@@ -126,7 +126,7 @@ test.describe("with the fake game", () => {
     await checkPage(page);
     await page.getByLabel("Countdown in seconds").fill("0");
     await page.getByRole("button", { name: "Restart server" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL(/:\d+\/(\?result=1)?$/); // the toast drops ?result once shown
     // A fresh container for every start, running again.
     await expect.poll(creates, live).toBe(before + 1);
     await expect(badge(page)).toHaveText("Running", live);
@@ -396,7 +396,7 @@ test.describe("with the fake game", () => {
     });
     await page.getByLabel("Countdown in seconds").fill("0");
     await page.getByRole("button", { name: "Restore snapshot" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL(/:\d+\/(\?result=1)?$/); // the toast drops ?result once shown
     await expect(page.locator("#toasts .toast--success")).toContainText("The world is restored", live);
     // The other page hears it from its toast (DESIGN 6).
     await expect.poll(() => watcher.evaluate(() => (window as unknown as { seen: string[] }).seen.some((s) => s.includes("The world is restored."))), live).toBe(true);

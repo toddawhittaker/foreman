@@ -133,7 +133,7 @@ func (g *gameRig) waitPage(texts ...string) string {
 
 func (g *gameRig) wantRedirectHome(rep reply) {
 	g.t.Helper()
-	g.wantRedirectTo(PathServer, rep)
+	g.wantRedirectTo(PathServerResult, rep)
 }
 
 func (g *gameRig) wantRedirectTo(path string, rep reply) {
