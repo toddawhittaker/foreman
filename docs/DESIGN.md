@@ -4007,7 +4007,8 @@ holds only its kind and one name. Without script the form posts to the
 redraw route and is redirected to `?draft=<token>`, so a reload keeps the
 answers. A lost draft is rebuilt from the saved picks and a Note says so.
 Every kind of change (install, update, enable, disable, remove,
-sync, upload) has the same shape, changes first. In order:
+sync, upload) has the same shape. Its parts are below; the order they
+take on the page is told under the confirm button:
 
 - At most one of these at the top, each taking focus on a full page load
   and not on a redraw: a Warning "The plan changed since you saw it ...",
@@ -4088,15 +4089,19 @@ sync, upload) has the same shape, changes first. In order:
   of the step's first line, whether the sentence takes one line or wraps.
   One column reads, in markup order: the choices (the required box for a
   mod the save uses, Recommended, Optional, the mods no longer needed and
-  the unresolved mods), then "Changes:" (every group, the "stay as they
-  are" fold or "Nothing changes at this version", and the no-script
-  Recalculate), then "This will:", then the countdown and the buttons. A
-  tick adds rows under its box, so no box moves. On a box at least 64rem
-  wide the choices hold the first column (2fr) and the second (3fr), after
-  a 1 px `line`, stacks "This will:", then the changes, then the countdown
-  and the buttons; a tick grows the changes in their own column, so no
-  box and no step moves. A plan with nothing to choose keeps the changes
-  in the first column (3fr) with the steps and buttons beside them (2fr).
+  the unresolved mods), then "This will:", then the countdown and the
+  buttons, then "Changes:" (every group, the "stay as they are" fold or
+  "Nothing changes at this version", and the no-script Recalculate). A
+  tick grows only the changes, which come after every control, so no box,
+  step or button moves. On a box at least 64rem wide the choices hold the
+  first column (2fr) and the second (3fr), after a 1 px `line`, stacks the
+  rest in the same order: "This will:", the countdown and the buttons, then
+  the changes. A plan with nothing to choose keeps the changes in the first
+  column (3fr) with the steps and buttons beside them (2fr). In Generate's
+  step 2 the buttons are the step's sticky footer bar, at the form's end.
+  Every mod the plan installs is under Install: a ticked optional or
+  recommended one is marked "(offered by *mod*)" or "(recommended by
+  *mod*)", and leaves the list when unticked.
 - The review page has no search or "Add another mod". Adding happens only
   on the Mods tab (SPEC 9.2). Cancel and "Back to the mods" link to the Mods
   tab. Removing a mod on the review page redraws the plan in place with

@@ -99,7 +99,7 @@
     {{- end}}
     <input type="hidden" name="hash" value="{{.Hash}}">
     <input type="hidden" name="fingerprint" value="{{.Fingerprint}}">
-    {{- /* The choices, then the changes, then the steps and the button: the order a phone reads. On a wide screen the choices hold the first column and the rest sits beside them, the steps first, so a tick grows the changes in the other column and no box or step moves (DESIGN 8.11). */}}
+    {{- /* The choices, then the steps, the buttons and last the changes: the order a phone reads. A tick grows the changes, which sit below every control, so no box, step or button moves. On a wide screen the choices hold the first column and the rest stacks beside them in the same order (DESIGN 8.11). */}}
     {{- if or .AsksRequired .Drops $.Page.RecommendedRows $.Page.OptionalRows .Plan.Orphans .Plan.Unavailable .Plan.Unresolved}}
     <div class="confirm__main">
     {{- if .AsksRequired}}
@@ -183,41 +183,6 @@
     {{- end}}
     </div>
     {{- end}}
-    {{- $groups := .Groups}}
-    {{- $kept := .Kept}}
-    {{- $recalc := or .Plan.Optional .Plan.Unresolved $versions}}
-    {{- if or $groups $kept .Nothing $recalc}}
-    <div class="confirm__changes">
-    {{- if or $groups $kept}}
-    {{- /* A label, not a heading: the box holds no heading of its own (DESIGN 7.4). It takes focus after a removal or a fix redraws the plan. */}}
-    <p class="plan-label" id="plan-changes" tabindex="-1"{{if and .Redraw (or .Form.Removed (and .Form.Fixed (not .Plan.Conflicts)))}} autofocus{{end}}>{{t "mods.plan.changes"}}</p>
-    {{- /* Choosing a release in a row redraws the plan and its dependencies; the server checks it against the portal's list (SPEC 9.2, 9.3). Arrow keys on a closed list fire a change per press; the form replaces an older redraw with the newest, so the last choice wins. */}}
-    {{- if $versions}}
-    <p class="hint" id="plan-versions-hint">{{t "mods.version.hint" "line" .Line}}</p>
-    {{- end}}
-    {{- with $groups}}
-    <dl class="plan-groups">
-      {{- range .}}
-      <div><dt>{{msg .Title}}</dt><dd><ul class="plan-items" role="list">{{range .Items}}{{template "plan-item" ($.Page.Row .)}}{{end}}</ul></dd></div>
-      {{- end}}
-    </dl>
-    {{- end}}
-    {{- with $kept}}
-    <details class="disclosure">
-      <summary>{{t "mods.plan.kept" "count" (len .)}}</summary>
-      <ul class="plan-items" role="list">{{range .}}{{template "plan-item" ($.Page.Row .)}}{{end}}</ul>
-    </details>
-    {{- end}}
-    {{- end}}
-    {{- if .Nothing}}
-    <p id="plan-same">{{t "mods.version.same"}}</p>
-    {{- end}}
-    {{- if $recalc}}
-    {{- /* With script, a change redraws the plan; without it, this button does. */}}
-    <noscript><div class="actions"><button type="submit" class="button" formaction="{{.RedrawPath}}" formnovalidate>{{t "mods.plan.recalculate"}}</button></div></noscript>
-    {{- end}}
-    </div>
-    {{- end}}
     {{- /* A plan with a conflict cannot be applied, so it does not say what applying does (SPEC 17.8). */}}
     {{- if not (or .Plan.Conflicts .Form.FavoriteVersion .Nothing)}}
     <div class="confirm__side">
@@ -255,6 +220,41 @@
       {{- /* The step's own action comes first; skipping it is the secondary way on (SPEC 5.6). */}}
       {{- if .InFlow}}<a href="{{.NextPath}}" id="plan-skip">{{t "mods.flow.skip"}}</a>{{end}}
     </div>
+    {{- end}}
+    </div>
+    {{- end}}
+    {{- $groups := .Groups}}
+    {{- $kept := .Kept}}
+    {{- $recalc := or .Plan.Optional .Plan.Unresolved $versions}}
+    {{- if or $groups $kept .Nothing $recalc}}
+    <div class="confirm__changes">
+    {{- if or $groups $kept}}
+    {{- /* A label, not a heading: the box holds no heading of its own (DESIGN 7.4). It takes focus after a removal or a fix redraws the plan. */}}
+    <p class="plan-label" id="plan-changes" tabindex="-1"{{if and .Redraw (or .Form.Removed (and .Form.Fixed (not .Plan.Conflicts)))}} autofocus{{end}}>{{t "mods.plan.changes"}}</p>
+    {{- /* Choosing a release in a row redraws the plan and its dependencies; the server checks it against the portal's list (SPEC 9.2, 9.3). Arrow keys on a closed list fire a change per press; the form replaces an older redraw with the newest, so the last choice wins. */}}
+    {{- if $versions}}
+    <p class="hint" id="plan-versions-hint">{{t "mods.version.hint" "line" .Line}}</p>
+    {{- end}}
+    {{- with $groups}}
+    <dl class="plan-groups">
+      {{- range .}}
+      <div><dt>{{msg .Title}}</dt><dd><ul class="plan-items" role="list">{{range .Items}}{{template "plan-item" ($.Page.Row .)}}{{end}}</ul></dd></div>
+      {{- end}}
+    </dl>
+    {{- end}}
+    {{- with $kept}}
+    <details class="disclosure">
+      <summary>{{t "mods.plan.kept" "count" (len .)}}</summary>
+      <ul class="plan-items" role="list">{{range .}}{{template "plan-item" ($.Page.Row .)}}{{end}}</ul>
+    </details>
+    {{- end}}
+    {{- end}}
+    {{- if .Nothing}}
+    <p id="plan-same">{{t "mods.version.same"}}</p>
+    {{- end}}
+    {{- if $recalc}}
+    {{- /* With script, a change redraws the plan; without it, this button does. */}}
+    <noscript><div class="actions"><button type="submit" class="button" formaction="{{.RedrawPath}}" formnovalidate>{{t "mods.plan.recalculate"}}</button></div></noscript>
     {{- end}}
     </div>
     {{- end}}

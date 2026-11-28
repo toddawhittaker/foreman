@@ -2376,8 +2376,9 @@ limit holds even while its mod is off, so turning it on in the same plan is
 held to it. A recommended dependency (the "+" prefix of Factorio 2.1) is
 an optional one that starts ticked. The review page lists recommended mods
 under their own "Recommended mods" heading, apart from "Optional mods", each
-with a tick box the admin may clear, and never in the list of mods to
-install. One the portal lacks or that would
+with a tick box the admin may clear. While ticked, a recommended mod is
+also listed under Install, marked "(recommended by *mod*)" as an optional
+one is; unticking it takes it out of the list. One the portal lacks or that would
 conflict is left out with a note and never blocks the plan. A sync adds
 none. Dependencies of installed mods are read from their own
 `info.json`, so turning mods off or on and removing them need no portal.
