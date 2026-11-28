@@ -149,8 +149,8 @@ func foldOpen(r *saveplayers.Record, open map[string]time.Time, at time.Time) {
 }
 
 // trackLine takes in a join, leave or load line of the world's log, a
-// finished save, or the game's quit (SPEC 8.14). live is false for a line replayed after a
-// re-attach. loaded is the save a load line names.
+// finished save, or the game's quit (SPEC 8.14). live is false for a line
+// replayed after a re-attach. loaded is the save a load line names.
 func (c *Controller) trackLine(id string, ev Event, loaded string, live bool) {
 	at := ev.Time
 	if at.IsZero() {
