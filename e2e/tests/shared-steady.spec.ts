@@ -200,3 +200,27 @@ test("a checkbox label that wraps starts its words where a one-line label does",
   expect(two.lines).toBeGreaterThan(1);
   expect({ box: two.box, words: two.words }).toEqual({ box: one.box, words: one.words });
 });
+
+// A checkbox chosen by its words near the window's foot, inside the room the
+// page's foot bar keeps clear for focus (shell.css), does not scroll the page
+// (labelfocus.js); the Import page's radios have their own test.
+test("choosing a checkbox by its words near the window's foot does not scroll the page", async ({ page, foreman, fakeGame }) => {
+  await setUp(page, foreman, fakeGame!);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto("/settings/general");
+  const box = page.locator("#general-update-check");
+  const label = page.locator("label.check:has(#general-update-check)");
+  const was = await box.isChecked();
+  await label.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    window.scrollTo(0, window.scrollY + r.top + r.height / 2 - (innerHeight - 100));
+  });
+  const y = await page.evaluate(() => window.scrollY);
+  expect(y, "the page scrolled to place the label").toBeGreaterThan(0);
+  const r = (await label.boundingBox())!;
+  // The label's words, not the box.
+  await page.mouse.click(r.x + r.width - 4, r.y + r.height / 2);
+  await expect(box).toBeChecked({ checked: !was });
+  await expect(box).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(y);
+});

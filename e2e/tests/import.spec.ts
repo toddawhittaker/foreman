@@ -308,7 +308,7 @@ test("folders already imported are listed apart", async ({ page, foreman }) => {
   const later = new Date(Date.now() + 60_000);
   copyFileSync(join(fixtures, "2.1.24-no-space-age.zip"), join(foreman.dataDir, "import", "done", "b.zip"));
   utimesSync(join(foreman.dataDir, "import", "done", "b.zip"), later, later);
-  await page.reload();
+  await page.goto("/import");
   await expect(form.getByText("Already imported.")).toHaveCount(0);
 });
 
@@ -324,7 +324,7 @@ test("folders that cannot be imported are listed apart", async ({ page, foreman 
   await checkPage(page);
 
   inboxFixture(foreman, "good", "2.1.24-space-age.zip");
-  await page.reload();
+  await page.goto("/import");
   await expect(form).not.toContainText("There is nothing to import");
   await expect(form.getByLabel(/good: 1 save/)).toBeChecked();
   await expect(form.getByLabel("World name")).toHaveValue("good");
@@ -485,4 +485,77 @@ test("accepts a typed game version while Docker Hub is unreachable", async ({ pa
   await expect(page).toHaveURL("/worlds/typed");
   await expect(page.locator("dl.facts")).toContainText("2.0.78");
   expect(worldJSON(foreman, "typed").game_version).toBe("2.0.78");
+});
+
+// Choosing a Space Age radio changes only the choice: the page does not
+// scroll and nothing on it moves. The group sits near the window's foot, in
+// the room the sticky foot bar keeps clear for focus (shell.css), where the
+// browser used to scroll the page to clear it when a click focused a radio.
+test("choosing a Space Age radio on the upload form does not scroll the page or move anything", async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/import");
+  const form = page.locator("form", { has: page.getByRole("heading", { name: "Upload a save" }) });
+  const group = form.getByRole("group", { name: "Space Age" });
+  const radios = ["As the save was made", "Turn Space Age on", "Turn Space Age off"].map((name) => group.getByRole("radio", { name }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // Everything on the page that has a box, to catch anything else moving.
+  const boxes = () => page.evaluate(() =>
+    [...document.querySelectorAll("main *")].filter((e) => e.getBoundingClientRect().height > 0)
+      .map((e) => { const r = e.getBoundingClientRect(); return [e.tagName + (e.id ? "#" + e.id : ""), r.x, r.y, r.width, r.height].join(" "); }));
+
+  // Scrolls the page so the radio's centre is `above` px above the window's foot.
+  const place = async (radio: (typeof radios)[number], above: number) => {
+    await radio.evaluate((el, above) => {
+      window.scrollTo(0, 0);
+      const r = el.getBoundingClientRect();
+      window.scrollTo(0, r.top + r.height / 2 - (innerHeight - above));
+    }, above);
+    const y = await page.evaluate(() => window.scrollY);
+    // There is page left to scroll to, so a jump to the bottom would show.
+    const room = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY);
+    expect(room, `page left below, scrollY ${y}, ${above} px above the foot`).toBeGreaterThan(40);
+    // The radio is in view and not under the foot bar, so the click is its own.
+    const box = (await radio.boundingBox())!;
+    expect(await radio.evaluate((el, [x, y]) => document.elementFromPoint(x, y) === el, [box.x + box.width / 2, box.y + box.height / 2])).toBe(true);
+    return { y, box };
+  };
+
+  for (const radio of radios) {
+    for (const above of [100, 200]) {
+      await page.goto("/import");
+      const { y, box } = await place(radio, above);
+      const before = await boxes();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(radio).toBeChecked();
+      await expect(radio).toBeFocused();
+      expect(await page.evaluate(() => window.scrollY), `scrollY after clicking ${above}px above the foot`).toBe(y);
+      expect(await boxes(), `layout after clicking ${above}px above the foot`).toEqual(before);
+    }
+  }
+
+  // Its label is the same target.
+  for (const radio of radios) {
+    await page.goto("/import");
+    const label = radio.locator("xpath=..");
+    await place(radio, 150);
+    const y = await page.evaluate(() => window.scrollY);
+    const box = (await label.boundingBox())!;
+    await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2);
+    await expect(radio).toBeChecked();
+    expect(await page.evaluate(() => window.scrollY), "scrollY after clicking the label").toBe(y);
+  }
+
+  // Arrow keys choose the next radio of the group, with room clear of the bar.
+  await page.goto("/import");
+  const [asMade, on, off] = radios;
+  const { y } = await place(off, 220);
+  const before = await boxes();
+  await asMade.evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
+  for (const [key, next] of [["ArrowDown", on], ["ArrowDown", off], ["ArrowUp", on], ["ArrowUp", asMade]] as const) {
+    await page.keyboard.press(key);
+    await expect(next).toBeChecked();
+    expect(await page.evaluate(() => window.scrollY), `scrollY after ${key}`).toBe(y);
+    expect(await boxes(), `layout after ${key}`).toEqual(before);
+  }
 });
