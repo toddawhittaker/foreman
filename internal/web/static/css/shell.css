@@ -1746,6 +1746,19 @@ main > .crumb {
   margin: 0;
 }
 
+/* An area's own page (Server, Worlds, Snapshots) names the area as plain
+   text in a crumb link's box, size and colour, so the word does not move
+   when a tab leads to a sibling page that shows it as a link. */
+.pagehead__crumb > .eyebrow {
+  display: flex;
+  align-items: center;
+  min-block-size: 1.5rem;
+  padding-block: 0.2em;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
 .pagehead > :is(h1, h2) {
   grid-area: title;
   align-self: center;
