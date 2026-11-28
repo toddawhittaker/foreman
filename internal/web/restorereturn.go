@@ -73,7 +73,9 @@ func withResult(ret string, drop []string, result url.Values) string {
 // restoredToast says a restore was done, on the page it returned to, with a
 // link to the world's Snapshots page, which names the snapshot that undoes
 // it. It is nil unless r names a world and snapshot that exist, so a crafted
-// link shows no made-up text.
+// link names only real ones; it can still claim a restore that was not
+// done, which misleads only whoever opens that link (the text is escaped and
+// the link is Foreman's own).
 func (s *server) restoredToast(r *http.Request) []Toast {
 	q := r.URL.Query()
 	id, name := q.Get(restoredWorldQuery), q.Get(restoredSnapQuery)

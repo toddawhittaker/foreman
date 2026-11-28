@@ -52,7 +52,7 @@ func TestRestoreRefusesAForgedReturn(t *testing.T) {
 	hn := ls.harness
 	c := hn.signIn()
 	id, first, _ := hn.seedTwoSnapshots()
-	for _, ret := range []string{"//evil.example/x", "https://evil.example/", "javascript:alert(1)", `/\evil.example`, "/\t/evil.example", "worlds"} {
+	for _, ret := range []string{"//evil.example/x", "https://evil.example/", "javascript:alert(1)", `/\evil.example`, "/\t/evil.example", "worlds", PathSignOut, "/" + strings.Repeat("a", 2100)} {
 		path := withReturn(restorePath(id, first.Name), ret)
 		if form := hn.get(path, withCookie(c)).Body.String(); !strings.Contains(form, `action="`+restorePath(id, first.Name)+`"`) {
 			t.Errorf("%q: the confirmation carries it on:\n%s", ret, between(form, "<form", ">"))
@@ -61,6 +61,20 @@ func TestRestoreRefusesAForgedReturn(t *testing.T) {
 		if loc := rep.Header.Get("Location"); rep.StatusCode != http.StatusSeeOther || !strings.HasPrefix(loc, snapshotsPath(id)+"?undo=") {
 			t.Errorf("%q: %d to %q", ret, rep.StatusCode, loc)
 		}
+	}
+}
+
+// SPEC 14.17: an encoded slash is a local path, and stays one: the redirect
+// keeps it encoded, so a browser never reads it as another host.
+func TestRestoreReturnKeepsAnEncodedSlashLocal(t *testing.T) {
+	ls := newLiveServer(t, nil)
+	hn := ls.harness
+	c := hn.signIn()
+	id, first, _ := hn.seedTwoSnapshots()
+	rep := ls.do(http.MethodPost, withReturn(restorePath(id, first.Name), "/%2F%2Fevil.example"), url.Values{}, http.Header{"Cookie": {c.String()}})
+	loc := rep.Header.Get("Location")
+	if rep.StatusCode != http.StatusSeeOther || strings.HasPrefix(loc, "//") || strings.Contains(loc, "://") || !strings.HasPrefix(loc, "/") {
+		t.Errorf("encoded slash: %d to %q", rep.StatusCode, loc)
 	}
 }
 
