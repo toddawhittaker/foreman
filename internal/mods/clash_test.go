@@ -1,6 +1,7 @@
 package mods
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -51,8 +52,53 @@ func TestClashes(t *testing.T) {
 			if !slices.Equal(conflictKeys(got), conflictKeys(tc.want)) {
 				t.Fatalf("Clashes = %+v, want %+v", got, tc.want)
 			}
+			// The row's caution and the plan agree: installing the row with
+			// the planned mods gives the same clashes (SPEC 9.1, 9.2).
+			if _, self := tc.planned["se"]; self {
+				return
+			}
+			line := GameLine(tc.w.GameVersion)
+			p := portal{"se": {rel("1.0.0", line, tc.deps...)}}
+			names := []string{"se"}
+			for n, deps := range tc.planned {
+				p[n] = []modportal.Release{rel("1.0.0", line, deps...)}
+				names = append(names, n)
+			}
+			w := tc.w
+			w.Mods = nil
+			for _, m := range tc.w.Mods {
+				w.Mods = append(w.Mods, installed(m.Name, "1.0.0", m.Enabled, m.Dependencies...))
+				p[m.Name] = []modportal.Release{rel("1.0.0", line, m.Dependencies...)}
+			}
+			plan, err := Resolve(context.Background(), w, Request{Kind: KindInstall, Names: names}, p.lookup)
+			if err != nil {
+				t.Fatalf("Resolve: %v", err)
+			}
+			if a, b := clashPairs(got), clashPairs(plan.Conflicts); !slices.Equal(a, b) {
+				t.Errorf("the caution says %v, the plan says %v", a, b)
+			}
 		})
 	}
+}
+
+// clashPairs is the sorted set of clashes as code and the two names in
+// order, so a clash said from either side reads the same.
+func clashPairs(cs []Conflict) []string {
+	var out []string
+	for _, c := range cs {
+		if c.Code != ConflictIncompatible && c.Code != ConflictSpaceAgeOff {
+			continue
+		}
+		a, b := c.Mod, c.Other
+		if a > b {
+			a, b = b, a
+		}
+		if k := string(c.Code) + " " + a + " " + b; !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 func conflictKeys(cs []Conflict) []string {

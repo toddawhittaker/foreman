@@ -48,3 +48,38 @@ test("a clashing row's caution opens on hover and on focus, and survives a redra
   await expect(words(page)).toBeVisible();
   await checkPage(page);
 });
+
+const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+test.describe("on a 320 px touch screen", () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+
+  test("the caution is a 44 px target, opens on a tap, and nothing scrolls sideways", async ({ page }) => {
+    await page.goto("/worlds/base/mods");
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    await page.getByLabel("Mod name").fill("fp-clash");
+    await expect(caution(page)).toBeVisible();
+    const box = (await caution(page).boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    expect(await noSideScroll(page)).toBe(true);
+    await caution(page).tap();
+    await expect(words(page)).toBeVisible();
+    expect(await noSideScroll(page)).toBe(true);
+  });
+});
+
+test.describe("without script at 320 px", () => {
+  test.use({ viewport: { width: 320, height: 640 }, javaScriptEnabled: false });
+
+  test("the caution's words show under the row and fit the screen", async ({ page }) => {
+    await page.goto("/worlds/base/mods/search?q=fp-clash");
+    await expect(words(page)).toBeVisible();
+    await expect(words(page)).toHaveText("fp-clash-sa needs Space Age. Turn Space Age on for this world, or pick another mod.");
+    // Without script nothing can be asked of the page, so its boxes are measured.
+    for (const part of [words(page), hit(page, "fp-clash-sa")]) {
+      const box = (await part.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+  });
+});

@@ -932,9 +932,11 @@ ol.plan-steps > li:not(:last-child)::after {
 
 /* Without script the words show under the row's controls. */
 .hit__act:not(.js-on):has(> .hit__clash-text) {
+  flex: 0 1 auto;
   flex-wrap: wrap;
   justify-content: flex-end;
-  max-inline-size: 22rem;
+  min-inline-size: 0;
+  max-inline-size: min(22rem, 100%);
 }
 
 .hit__act:not(.js-on) > .hit__clash-text {
