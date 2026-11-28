@@ -73,6 +73,7 @@ test("delete with a final snapshot, then restore the world", async ({ page, fore
   await expect(page.getByRole("heading")).toHaveCount(1);
   // The final snapshot is a step of every delete, never a choice (SPEC 5.10).
   await expect(page.locator(".confirm li").first()).toHaveText(/^Take a final snapshot, labeled "Before delete"/);
+  await expect(page.locator("main input[type=checkbox]")).toHaveCount(0);
   await expect(page.locator(".confirm")).toContainText("The final snapshot stays under Deleted worlds for 30 days");
   await expect(page.locator(".confirm input[type=checkbox]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Delete world" })).toHaveClass(/button--danger/);
