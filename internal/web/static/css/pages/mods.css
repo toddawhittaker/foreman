@@ -46,12 +46,16 @@ ol.plan-steps {
   list-style: none;
 }
 
+/* The text starts half a box less half a line down, so the first line's
+   middle is the number box's middle however many lines the sentence takes
+   and whatever the text size. */
 ol.plan-steps > li {
   position: relative;
   counter-increment: station;
   min-block-size: 2.75rem;
   margin: 0;
-  padding-block: var(--space-1) var(--space-3);
+  padding-block: 0.125rem var(--space-3);
+  padding-block-start: max(0px, calc((1.75rem - 1lh) / 2));
   padding-inline-start: 2.75rem;
 }
 
