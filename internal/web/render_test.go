@@ -950,8 +950,8 @@ func TestPageAssetsResolve(t *testing.T) {
 	_, body := render(t, r, pageCase{status: 200, page: WorldsPage{}, user: "todd"})
 	re := regexp.MustCompile(`(?:href|src|srcset)="(` + regexp.QuoteMeta(PathStatic) + `[^" ]+)`)
 	found := re.FindAllStringSubmatch(body, -1)
-	if len(found) != 23 {
-		t.Fatalf("want three icons, the stylesheet, htmx, its SSE extension, text.js, time.js, menu.js, subnav.js, toast.js, about.js, live.js, the wordmark in the bar, the wordmark again in the About dialog and eight flags, found %v", found)
+	if len(found) != 24 {
+		t.Fatalf("want three icons, the stylesheet, htmx, its SSE extension, text.js, time.js, menu.js, subnav.js, toast.js, labelfocus.js, about.js, live.js, the wordmark in the bar, the wordmark again in the About dialog and eight flags, found %v", found)
 	}
 	for _, m := range found {
 		u := strings.ReplaceAll(m[1], "&amp;", "&")
