@@ -153,12 +153,12 @@
   gap: var(--space-4);
 }
 
-/* The mod review (DESIGN 8.11). One column reads choices, changes, steps,
-   button. On a wide screen the choices hold the first column and the steps,
-   the changes and the button stack in the second, steps first, so ticking an
-   offer grows the changes in their own column and moves no box or step. The
-   last row takes the first column's spare height, so the second column's
-   blocks stay packed at its top. */
+/* The mod review (DESIGN 8.11). One column reads choices, steps, buttons,
+   changes: a tick grows the changes, which sit below every control, so no
+   box, step or button moves. On a wide screen the choices hold the first
+   column and the steps, the buttons and the changes stack in the second in
+   that same order. The last row takes the first column's spare height, so
+   the second column's blocks stay packed at its top. */
 .confirm__main,
 .confirm__changes,
 .confirm__side,
@@ -185,13 +185,9 @@
     border-inline-end: var(--border-width) solid var(--color-line);
   }
 
-  /* Placed in turn down the second column, skipping a block a plan lacks. */
+  /* Placed in markup order down the second column, skipping a block a plan lacks. */
   .confirm form:has(> .confirm__main) > :is(.confirm__side, .confirm__changes, .confirm__act) {
     grid-column: 2;
-  }
-
-  .confirm form:has(> .confirm__main) > .confirm__side {
-    order: -1;
   }
 
   /* With nothing to choose, the changes lead and the steps sit beside them. */
