@@ -84,6 +84,8 @@ func ParseLine(line string) Event {
 		ev.Kind = KindLoadStarted
 		return ev
 	}
+	// A mod's bare print("Goodbye") matches too, and is harmless: it only
+	// rebases the players record onto the save file as it is now.
 	if rest == "Goodbye" {
 		ev.Kind = KindGameExited
 		return ev
