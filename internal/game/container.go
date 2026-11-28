@@ -133,6 +133,10 @@ func (c *Controller) containerSpec(id, image string, network gameNet, meta world
 		OpenStdin:    true,
 		StopTimeout:  &grace,
 		ExposedPorts: map[string]struct{}{gamePort: {}},
+		// Newer factoriotools images check health over RCON every 30
+		// seconds, and the game logs each connection; Foreman watches the
+		// game itself and reads no health status (SPEC 4.3, 8.7).
+		Healthcheck: docker.NoHealthcheck(),
 		HostConfig: docker.HostConfig{
 			Binds:         []string{filepath.Join(datadir.Worlds(c.hostData), id) + ":" + gameMount},
 			PortBindings:  map[string][]docker.PortBinding{gamePort: {{HostPort: gameHostPort}}},

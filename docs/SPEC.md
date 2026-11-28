@@ -232,6 +232,11 @@ world's game version (4.2). Its fixed parts are:
   per-world port is an additive `world.json` field for later (5.3).
 - **Logs and stop.** A rotating `json-file` log (10 MB, 3 files) and a stop
   timeout of 120 seconds.
+- **No image health check.** Newer `factoriotools/factorio` images check
+  their health over RCON every 30 seconds, and the game logs each new RCON
+  connection, which buries the lines that matter. Foreman turns the image's
+  check off (`Healthcheck` `NONE`): it watches the game itself (8.7) and
+  reads no Docker health status.
 - **One bind mount**: the world's directory at `/factorio` (4.6). The
   game's own write folder stays inside the container, so it is lost when the
   container is recreated.
