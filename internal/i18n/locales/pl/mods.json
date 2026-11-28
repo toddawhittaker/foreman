@@ -510,6 +510,8 @@
   "mods.flow.generated": "Świat {name} został utworzony. Teraz można wybrać jego modyfikacje lub pominąć ten krok.",
   "mods.flow.skip": "Pomiń i przejdź do ustawień modyfikacji",
   "mods.flow.skip_map": "Pomiń i przejdź do ustawień mapy",
+  "mods.ready.changed": "Modyfikacje zmieniono przed utworzeniem mapy.",
+  "mods.ready.changed.link": "Sprawdź ustawienia mapy.",
   "mods.richtext.warning": "Ostrzeżenie",
   "mods.richtext.info": "Uwaga",
   "mods.builtin.base": "Moduł bazowy",

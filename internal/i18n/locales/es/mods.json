@@ -470,6 +470,8 @@
   "mods.flow.generated": "{name} está creado. Ahora elige sus mods o salta este paso.",
   "mods.flow.skip": "Saltar a los ajustes de los mods",
   "mods.flow.skip_map": "Saltar a los ajustes del mapa",
+  "mods.ready.changed": "Los mods cambiaron antes de crear el mapa.",
+  "mods.ready.changed.link": "Revisa los ajustes del mapa.",
   "mods.richtext.warning": "Advertencia",
   "mods.richtext.info": "Nota",
   "mods.builtin.base": "Mod base",

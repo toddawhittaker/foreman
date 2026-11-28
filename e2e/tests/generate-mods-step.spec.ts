@@ -181,3 +181,25 @@ test("a world with a save has no step bar on its Mods tab or review", async ({ p
   await expect(steps(page)).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Skip to (mod|map) settings/ })).toHaveCount(0);
 });
+
+// SPEC 5.6 (Todd's ruling, 2026-11-28): once step 4 is saved the world is
+// Ready, so its Mods tab and review are the world's own: its tabs, no step
+// bar and no way on through the flow.
+test("a Ready world's Mods tab and review have its tabs, not the step bar", async ({ page, foreman, fakeGame, fakePortal }) => {
+  await fakePortal!.add("fp-ready", "1.0.0", ["base >= 2.0"]);
+  await setUp(page, foreman, fakeGame!);
+  const id = await generate(page, "Ready world");
+  await page.goto(newMapPath(id));
+  await expect(page.locator("#generate-form")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Finish" }).click();
+  await expect(page.locator("#world-ready")).toBeVisible();
+
+  await page.goto(`/worlds/${id}/mods`);
+  await expect(page.getByRole("navigation", { name: "World pages" }).getByRole("link", { name: "Mods" })).toBeVisible();
+  await expect(steps(page)).toHaveCount(0);
+  await expect(page.locator("#flow-back, #mods-skip")).toHaveCount(0);
+  await page.goto(`/worlds/${id}/mods/plan?kind=install&name=fp-ready`);
+  await expect(page.getByRole("heading", { level: 1, name: /Install fp-ready/ })).toBeVisible();
+  await expect(steps(page)).toHaveCount(0);
+  await expect(page.locator("#flow-back, #plan-skip, #plan-next")).toHaveCount(0);
+});

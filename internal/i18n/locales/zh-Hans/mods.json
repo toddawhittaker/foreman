@@ -430,6 +430,8 @@
   "mods.flow.generated": "{name} 已创建。接下来可选择其模组，或跳过此步骤。",
   "mods.flow.skip": "跳到模组设置",
   "mods.flow.skip_map": "跳到地图设置",
+  "mods.ready.changed": "模组在地图生成前已更改。",
+  "mods.ready.changed.link": "检查地图设置。",
   "mods.richtext.warning": "警告",
   "mods.richtext.info": "注意",
   "mods.builtin.base": "官方基础包",

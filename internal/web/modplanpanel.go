@@ -140,7 +140,7 @@ func (p PlanPanel) NeededBy(name string) string { return p.neededBy[name] }
 // planPanel reads a world's picks and works out what they need now.
 func (s *server) planPanel(ctx context.Context, sum world.Summary, ret string) (PlanPanel, error) {
 	p, err := s.planPanelTree(ctx, sum, ret)
-	if err == nil && sum.Unfinished && onModsTab(sum.ID, ret) {
+	if err == nil && onModsTab(sum.ID, ret) && sum.Unfinished && !s.ready(ctx, sum) {
 		next := stepTwoNext(sum.ID, len(p.Picks), p.Count, p.Unreachable, s.noModSettings(sum.ID))
 		p.Step = &next
 	}

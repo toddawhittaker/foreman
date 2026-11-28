@@ -619,9 +619,16 @@ not) or a map exchange string, with Space Age on or off. (P0)
   says the map is made the first time the world starts. Switch is then its
   primary action, as for any world, and a secondary "Change setup" link on
   its page opens step 4. Ready is derived, not stored, and a world with a
-  save is neither. It is a label only: everything 5.6 allows or refuses for
-  a world with `new_map` and no save still applies. The REST API, MCP and
-  webhooks do not report either state.
+  save is neither. Its Mods tab and the review of a mod change are the
+  world's own, as for a world with a save: the world's tabs, with no step
+  bar and no Skip, Next or step footer; only a world that is Unfinished and
+  not Ready is in the guided Generate (Todd's ruling, 2026-11-28). Because
+  step 4's planets and controls come from the mods, a mod change that ends
+  well on a Ready world adds to its Done box "Mods changed before the map
+  was made." and a link, "Check the map settings.", to step 4. Otherwise
+  everything 5.6 allows or refuses for a world with `new_map` and no save
+  still applies, the pre-start check's refusal of stale map settings (7.4)
+  among it. The REST API, MCP and webhooks do not report either state.
 - **Planets come from the world's mods** (#775). Step 4 offers the planets
   and autoplace controls that the world's own game image and mods define,
   read by the mod-settings run (9.6) with the world's own startup values (ADR 0034). That list replaces the embedded one,

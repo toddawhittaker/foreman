@@ -229,11 +229,21 @@ type ModsPage struct {
 	NoModSettings bool
 	// Generated says step 1 has just made the world (SPEC 5.6, 17.9).
 	Generated bool
+	// Ready says the world's map settings are saved, so its set-up is done
+	// and the tab is the world's own (SPEC 5.6).
+	Ready bool
 }
 
 // InFlow says the tab is step 2 of the guided Generate: the world has
-// new_map and no save (SPEC 5.6).
-func (p ModsPage) InFlow() bool { return p.World.Unfinished }
+// new_map and no save, and is not yet Ready (SPEC 5.6).
+func (p ModsPage) InFlow() bool { return p.World.Unfinished && !p.Ready }
+
+// MapNote says a mod change on a Ready world ended well: step 4's controls
+// come from the mods, so its saved settings may need a look (SPEC 5.6).
+func (p ModsPage) MapNote() bool { return p.Ready && !p.Done.IsZero() }
+
+// MapSettingsPath is step 4 of Generate, the Ready world's Change setup.
+func (p ModsPage) MapSettingsPath() string { return newMapPath(p.World.ID) }
 
 // Steps is the step bar with step 2 current.
 func (p ModsPage) Steps() []FlowStep { return flowSteps(p.World.ID, flowStepMods, p.NoModSettings) }
@@ -508,7 +518,7 @@ func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User
 
 // modsPage reads the world's mods and what the tab offers.
 func (s *server) modsPage(ctx context.Context, sum world.Summary) (ModsPage, error) {
-	p := ModsPage{World: sum, CountdownForm: s.countdownForm(ctx), UploadLimit: zoneLimit(s.modUploadLimit(ctx))}
+	p := ModsPage{World: sum, CountdownForm: s.countdownForm(ctx), UploadLimit: zoneLimit(s.modUploadLimit(ctx)), Ready: s.ready(ctx, sum)}
 	if sum.Newer || sum.Unreadable {
 		return p, nil
 	}
@@ -1190,8 +1200,11 @@ type ModPlanPage struct {
 	// mod's drop zone shows.
 	UploadLimit uint64
 	World       world.Summary
-	Form        planForm
-	Plan        mods.Plan
+	// Ready says the world's set-up is done, so the review is the world's
+	// own (SPEC 5.6).
+	Ready bool
+	Form  planForm
+	Plan  mods.Plan
 	// Hash is the plan's digest the form posts back; Fingerprint the mods
 	// folder's.
 	Hash, Fingerprint string
@@ -1423,8 +1436,9 @@ func (p ModPlanPage) Tabs() WorldTabs {
 	return t
 }
 
-// InFlow says the review is step 2 of the guided Generate (SPEC 5.6).
-func (p ModPlanPage) InFlow() bool { return p.World.Unfinished }
+// InFlow says the review is step 2 of the guided Generate: the world is
+// Unfinished and not yet Ready (SPEC 5.6).
+func (p ModPlanPage) InFlow() bool { return p.World.Unfinished && !p.Ready }
 
 // Steps is the step bar with step 2 current. The plan is about to change
 // the mods, so step 3 stays a link, which passes on when it has nothing.
@@ -1743,7 +1757,7 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 	// drafts, which would push out the admin's own. The admin's click on
 	// Try again is same-origin and opens the same short address.
 	if !fromThisSite(r) {
-		p := ModPlanPage{World: sum, Error: i18n.M("mods.error.cross_site"), Retry: true, RetryTo: modsPath(sum.ID)}
+		p := ModPlanPage{World: sum, Ready: s.ready(r.Context(), sum), Error: i18n.M("mods.error.cross_site"), Retry: true, RetryTo: modsPath(sum.ID)}
 		if to := r.URL.RequestURI(); len(to) <= maxAddress {
 			p.RetryTo = to
 		}
@@ -1847,6 +1861,12 @@ func (s *server) continuePath(ctx context.Context, sum world.Summary) string {
 // for its first map and its map settings were saved at step 4, so the first
 // start makes the map. A world with a save is neither (SPEC 5.6).
 func setupReady(sum world.Summary, mapSaved bool) bool { return sum.Unfinished && mapSaved }
+
+// ready is setupReady for sum, reading the audit log only for an Unfinished
+// world.
+func (s *server) ready(ctx context.Context, sum world.Summary) bool {
+	return sum.Unfinished && setupReady(sum, s.mapSettingsSaved(ctx, sum.ID))
+}
 
 // mapSettingsSaved says step 4 has been saved for the world: its save is
 // in the audit log (SPEC 12.9). A log that cannot be read says no, so
@@ -1993,7 +2013,7 @@ func planStatus(p ModPlanPage) int {
 
 // planPage works out the plan for f now. A failure to do so is in Error.
 func (s *server) planPage(ctx context.Context, sum world.Summary, f planForm, form CountdownForm) ModPlanPage {
-	p := ModPlanPage{World: sum, Form: f, CountdownForm: form, ConfirmErrors: map[string]i18n.Msg{}, UploadLimit: zoneLimit(s.modUploadLimit(ctx))}
+	p := ModPlanPage{World: sum, Ready: s.ready(ctx, sum), Form: f, CountdownForm: form, ConfirmErrors: map[string]i18n.Msg{}, UploadLimit: zoneLimit(s.modUploadLimit(ctx))}
 	st := s.game.Status(sum.ID)
 	p.Running = game.IsRunning(st.State)
 	if !p.Running {
