@@ -173,9 +173,11 @@ func (p ServerPage) savePlayersKnown() bool {
 }
 
 // PlayersInexact and PlayersTrackedSince carry the notes of SPEC 8.14 into
-// the panel, compactly; the read button stays on the world's page.
+// the panel, compactly; the read button stays on the world's page. A read
+// that runs keeps the notes of the list it keeps (Decision 2026-11-29).
 func (p ServerPage) PlayersInexact() bool {
-	return p.HaveSavePlayers && p.SavePlayers.State == game.SavePlayersReady && p.SavePlayers.Inexact
+	return p.HaveSavePlayers && p.SavePlayers.Inexact &&
+		(p.SavePlayers.State == game.SavePlayersReady || p.PlayersReading())
 }
 
 // PlayersStale is the moment a list from an older save than the one that
@@ -192,6 +194,16 @@ func (p ServerPage) PlayersReading() bool {
 	return p.HaveSavePlayers && p.SavePlayers.State == game.SavePlayersReading && p.savePlayersKnown()
 }
 
+// PlayersStaleRoom is PlayersStale while a read runs: the older-save note
+// it replaced, kept as hidden room so the note and the reading note take
+// one height, and the link under them does not move.
+func (p ServerPage) PlayersStaleRoom() time.Time {
+	if !p.PlayersReading() || !p.SavePlayers.Stale {
+		return time.Time{}
+	}
+	return p.SavePlayers.AsOf
+}
+
 func (p ServerPage) PlayersTrackedSince() time.Time {
 	if !p.HaveSavePlayers {
 		return time.Time{}
@@ -199,6 +211,10 @@ func (p ServerPage) PlayersTrackedSince() time.Time {
 	switch p.SavePlayers.State {
 	case game.SavePlayersTrackedOnly, game.SavePlayersNotSupported:
 		return p.SavePlayers.TrackedSince
+	case game.SavePlayersReading:
+		if p.SavePlayers.Failure != "" && p.PlayersReading() {
+			return p.SavePlayers.TrackedSince
+		}
 	}
 	return time.Time{}
 }

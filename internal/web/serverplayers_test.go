@@ -291,3 +291,39 @@ func TestServerPlayersNotSupportedShowsTracked(t *testing.T) {
 		t.Error("the count link is hidden for tracked players")
 	}
 }
+
+// Decision 2026-11-29: the older-save note and the reading note that takes
+// its place share one slot, the other kept as hidden room with no id, so the
+// link under them does not move; the notes of the list a read keeps (inexact,
+// tracked since) stay while it runs.
+func TestServerPlayersStaleAndReadingShareOneSlot(t *testing.T) {
+	asOf := time.Date(2026, 11, 22, 9, 15, 0, 0, time.UTC)
+	players := []game.SavePlayer{{Name: "alice", PlayTime: 5 * time.Hour}}
+	stale := playersHTML(t, serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReady, Stale: true, AsOf: asOf, Players: players})))
+	mustHave(t, stale, `<div class="slot server-players__note">`, `<p class="hint" id="server-players-stale">`,
+		`<p class="hint slot__room" aria-hidden="true">Reading the newest save.`)
+	mustNotHave(t, stale, `id="server-players-reading"`)
+
+	reading := playersHTML(t, serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading, Stale: true, AsOf: asOf, Players: players})))
+	mustHave(t, reading, `<div class="slot server-players__note">`, `<p class="hint" id="server-players-reading">`,
+		`<p class="hint slot__room" aria-hidden="true">As of <time datetime="2026-11-22T09:15:00Z">`)
+	mustNotHave(t, reading, `id="server-players-stale"`)
+
+	// A current record that is read again (it is inexact) has no older-save room.
+	inexact := serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading, Inexact: true, Players: players}))
+	html := playersHTML(t, inexact)
+	if !inexact.PlayersInexact() {
+		t.Error("the inexact note went while the read runs")
+	}
+	mustHave(t, html, `id="server-players-reading"`)
+	mustNotHave(t, html, "slot__room")
+
+	since := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	failed := serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading, Failure: "timeout", TrackedSince: since, Players: players}))
+	if !failed.PlayersTrackedSince().Equal(since) {
+		t.Errorf("tracked since %v while the read runs, want %v", failed.PlayersTrackedSince(), since)
+	}
+	if firstRead := serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading, Inexact: true})); firstRead.PlayersInexact() {
+		t.Error("a read with no list says the list is inexact")
+	}
+}

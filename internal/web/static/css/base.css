@@ -259,6 +259,25 @@ time {
   white-space: nowrap;
 }
 
+/* A slot holds two things that take turns, such as a button row and the
+   note that takes its place while work runs. Both sit in one cell; the one
+   not showing is kept as hidden room, with no ids or controls, so the slot
+   is as tall as the taller in every language and width, and nothing after
+   it moves when they swap. */
+.slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.slot > * {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+
+.slot__room {
+  visibility: hidden;
+}
+
 main {
   container-type: inline-size;
   display: grid;

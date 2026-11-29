@@ -246,4 +246,20 @@
     delete target.dataset.hadFocus;
     if (!target.contains(document.activeElement)) document.getElementById("act-fix")?.focus();
   });
+
+  // The Overview page's "Read again" posts and the answer swaps the players
+  // panel, which drops the button for the reading note. Focus the button had
+  // goes to the panel's heading, as on the Server page (DESIGN 8.12). Only
+  // the post's answer moves focus: a poll's swap never does.
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    const target = e.detail.target;
+    if (target?.id !== "save-players") return;
+    target.dataset.hadFocus = e.detail.requestConfig?.verb === "post" && target.contains(document.activeElement) ? "1" : "";
+  });
+  document.addEventListener("htmx:afterSwap", (e) => {
+    const target = e.detail.target;
+    if (target?.id !== "save-players" || !target.dataset.hadFocus) return;
+    delete target.dataset.hadFocus;
+    if (!target.contains(document.activeElement)) document.getElementById("save-players-heading")?.focus();
+  });
 })();

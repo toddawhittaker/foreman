@@ -358,6 +358,10 @@ test.describe("accessibility of the players panel", () => {
       new MutationObserver(() => w.said.push(el.textContent ?? "")).observe(el, { childList: true, characterData: true, subtree: true });
     });
     await readAgain(page).click();
+    // The click's answer drops the button, so focus goes to the panel's heading (DESIGN 8.12); the
+    // person moves on, and the read's end takes focus from nowhere.
+    await expect(page.locator("#save-players-heading")).toBeFocused();
+    await worldTab(page).focus();
     await expect.poll(async () => (existsSync(recordPath(foreman)) ? readRecord(foreman).seed.result : ""), live).toBe("ok");
     await expect(section).not.toContainText(/tracked this world since/i, live);
     await expect(readingNote(section)).toHaveCount(0, live);
@@ -366,9 +370,101 @@ test.describe("accessibility of the players panel", () => {
     await page.waitForTimeout(7_000);
     const said = await page.evaluate(() => (window as unknown as { said: string[] }).said.filter((t) => t !== ""));
     expect(said.filter((t) => /were read/.test(t))).toHaveLength(1);
-    expect(["save-players-heading", "save-players-status"]).not.toContain(await focusedId(page));
+    await expect(worldTab(page)).toBeFocused();
     await expect(section.locator("#save-players-status")).toHaveCount(0);
   });
+
+  // DESIGN 8.12: Enter on "Read again" replaces the button with the reading note; focus goes to the
+  // panel's heading, not to the top of the page.
+  test("Enter on Read again moves focus to the panel's heading", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    writeRecord(foreman, { gameTicks: 12 * hour, players: [{ name: "alice", hours: 5 }] });
+    await fakeGame!.call("/preview-mode", { mode: "hang" });
+    const section = await overview(page);
+    await readAgain(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(readingNote(section)).toBeVisible(live);
+    await expect(readAgain(page)).toHaveCount(0);
+    await expect(page.locator("#save-players-heading")).toBeFocused();
+    await checkPage(page);
+    await start(page);
+  });
+});
+
+// Decision 2026-11-29: while a read runs, the list, its notes and its total stay, and the reading
+// note takes the read button's place in one slot of one height, so nothing on the panel moves when
+// a read starts or when it ends, with or without a game running (its memory note keeps its room).
+test.describe("nothing moves during a read", () => {
+  const readingNote = (section: Locator) => section.locator("#save-players-status").getByText(/reading the newest save/i);
+  // The table's box, the box of the element after it, and the panel's, on the page (focus that
+  // moves to the heading may scroll the window), rounded to whole pixels.
+  const boxes = (section: Locator) =>
+    section.evaluate((s) => {
+      const r = (e: Element | null) => {
+        const b = e!.getBoundingClientRect();
+        return [b.x + window.scrollX, b.y + window.scrollY, b.width, b.height].map((n) => Math.round(n));
+      };
+      const table = s.querySelector("#save-players-table");
+      return { table: r(table), next: r(table!.nextElementSibling), panel: r(s) };
+    });
+
+  for (const running of [false, true]) {
+    test(`a read that starts and ends moves nothing${running ? ", while a game runs" : ""}`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+      await setUp(page, foreman, fakeGame!);
+      // The fake's read gives the same players each time, so the read's end leaves the same rows:
+      // the start's own read when the game runs, else the stopped world's view's read.
+      if (running) await start(page);
+      const section = await overview(page);
+      await expect(entries(section)).toHaveCount(2, live);
+      await expect(readAgain(page)).toBeVisible(live);
+      if (running) await expect(section.locator("#save-players-memory")).toBeVisible();
+      const before = await boxes(section);
+
+      await fakeGame!.call("/preview-mode", { mode: "slow" });
+      await readAgain(page).click();
+      await expect(readingNote(section)).toBeVisible();
+      expect(await boxes(section)).toEqual(before);
+      await checkPage(page);
+
+      await expect(readingNote(section)).toHaveCount(0, live);
+      await expect(readAgain(page)).toBeVisible();
+      await expect(entries(section)).toHaveCount(2);
+      expect(await boxes(section)).toEqual(before);
+    });
+  }
+
+  // The notes the kept list showed stay while the read runs: that it may be a little off, and the
+  // failed read's note with the "tracked since" line.
+  for (const kind of ["inexact", "failed"] as const) {
+    test(`a read keeps the ${kind} list's notes and moves nothing as it starts`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+      await setUp(page, foreman, fakeGame!);
+      // The game runs, so no read starts by itself: only the click reads.
+      await start(page);
+      writeRecord(foreman, {
+        inexact: kind === "inexact",
+        result: kind === "failed" ? "timeout" : "ok",
+        trackedSince: "2026-11-10T08:00:00Z",
+        gameTicks: 12 * hour,
+        players: [{ name: "alice", hours: 5, trackedSeconds: 600, lastSeen: "2026-11-20T18:30:00Z" }],
+      });
+      const section = await overview(page);
+      await expect(entries(section)).toHaveCount(1);
+      const notes = kind === "inexact" ? [section.locator("#save-players-inexact")] : [section.locator("#save-players-tracked"), section.getByText(/tracked this world since/i)];
+      for (const n of notes) await expect(n).toBeVisible();
+      const before = await boxes(section);
+
+      await fakeGame!.call("/preview-mode", { mode: "hang" });
+      await readAgain(page).click();
+      await expect(readingNote(section)).toBeVisible();
+      for (const n of notes) await expect(n).toBeVisible();
+      expect(await boxes(section)).toEqual(before);
+      // A poll later the notes are still there.
+      await page.waitForTimeout(3_500);
+      for (const n of notes) await expect(n).toBeVisible();
+      expect(await boxes(section)).toEqual(before);
+      await checkPage(page);
+    });
+  }
 });
 
 // Decision 2026-11-29: a list made for an older save still shows, saying the moment it is true for
