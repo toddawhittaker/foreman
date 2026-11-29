@@ -153,6 +153,9 @@ test("a success toast is announced politely, stays 15 s, and waits while hovered
   await expect(toast).toHaveCount(0);
 });
 
+// Until every toast has slid in (DESIGN 6, "Toasts", Place).
+const landed = (page: Page) => toasts(page).evaluateAll((els) => Promise.all(els.flatMap((el) => el.getAnimations().map((a) => a.finished))).then(() => {}));
+
 test("toasts stack in one fixed place that stays put while the page scrolls", async ({ page }) => {
   await page.clock.install();
   await createAdmin(page);
@@ -162,12 +165,16 @@ test("toasts stack in one fixed place that stays put while the page scrolls", as
     // Through htmx, as the toast-oob partial lands.
     await ask(page, 200, toastOOB("success", "First."));
     await expect(toasts(page)).toHaveCount(1);
+    await landed(page);
     const a = await toasts(page).first().evaluate((el) => el.getBoundingClientRect().toJSON());
     await ask(page, 200, toastOOB("error", "Second."));
     await expect(toasts(page)).toHaveCount(2);
-    // The toast already shown keeps its exact box; the newest goes under it.
-    const [b, a2] = await toasts(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+    // The toast already shown keeps its exact box while the newest slides
+    // in under it.
+    const a2 = await toasts(page).nth(1).evaluate((el) => el.getBoundingClientRect().toJSON());
     expect(a2, `${size.width}: the first toast moved`).toEqual(a);
+    await landed(page);
+    const b = await toasts(page).first().evaluate((el) => el.getBoundingClientRect().toJSON());
     expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
     // Just under the top bar, at the window's end side.
     const bar = (await page.locator("body > header.site").boundingBox())!;
@@ -251,16 +258,19 @@ test("toasts on page load are drawn in reading order, and a later one lands unde
   seedWorld(foreman);
   await page.goto("/worlds/base/saves?uploaded=base.zip&chosen=1");
   await expect(toasts(page)).toHaveCount(2);
+  await landed(page);
   // Newest first in the region, drawn newest last: the first in the region
   // sits under the second.
   const [first, second] = await toasts(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
   expect(first.y).toBeGreaterThanOrEqual(second.y + second.height);
   await ask(page, 200, toastOOB("success", "Later."));
   await expect(toasts(page)).toHaveCount(3);
-  const [later, first2, second2] = await toasts(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+  const [, first2, second2] = await toasts(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
   await expect(toasts(page).first()).toContainText("Later.");
   expect(first2, "the page's toasts keep their place").toEqual(first);
   expect(second2).toEqual(second);
+  await landed(page);
+  const later = await toasts(page).first().evaluate((el) => el.getBoundingClientRect().toJSON());
   expect(later.y).toBeGreaterThanOrEqual(first.y + first.height);
 });
 
@@ -283,7 +293,13 @@ test("when a toast closes, those under it slide up into its place, and at once w
     const sliding = await page.evaluate(() => {
       const region = document.getElementById("toasts")!;
       region.querySelector<HTMLButtonElement>(".toast:last-child [data-toast-close]")!.click();
-      return [...region.children].map((el) => el.getAnimations().map((a) => a.effect!.getTiming().duration));
+      // A toast's own slide in (a CSS animation) is not this slide.
+      return [...region.children].map((el) =>
+        el
+          .getAnimations()
+          .filter((a) => !(a instanceof CSSAnimation))
+          .map((a) => a.effect!.getTiming().duration),
+      );
     });
     await expect(toasts(page)).toHaveCount(2);
     if (motion === "reduce") {

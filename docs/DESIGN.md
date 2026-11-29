@@ -898,7 +898,11 @@ one place across its states and its sibling pages.
     `toast.js` measures the top bar into `--site-room`. The region keeps
     toasts newest first, for reading, and draws them newest last
     (`column-reverse`), so a new toast lands under the ones already shown
-    and they keep their exact place. When one closes (its timer, its close
+    and they keep their exact place: a queue, the oldest on top and the
+    first to go. A new toast slides in from the window's edge and fades in
+    over 330 ms (`toast-in` in `shell.css`, a CSS animation, so one drawn
+    with the page plays from its first paint); the region clips the slide
+    sideways, so no scroll bar shows. When one closes (its timer, its close
     button or Escape), those below it slide up into its place over 330 ms
     rather than jump: `toast.js` measures each, removes the closed one and
     eases each from where it showed to its new place with a `transform`
@@ -965,10 +969,9 @@ one place across its states and its sibling pages.
     keeps staying. The next load of the same path shows them again, in
     their order, after the page's own new ones in the region, so they draw
     above them, and does not read them out again; their timers run from the
-    time left. The page's own new toasts, pushed down by the ones that land
-    above them, slide down over 330 ms with the same `transform` slide as a
-    closing toast, and the carried ones fade and slide in over the same
-    time; under `prefers-reduced-motion: reduce` they land at once. Another
+    time left. The carried ones land in place, marked `data-carried`, with
+    no slide, while the page's own new ones slide in under them (Place), so
+    a redirect never moves a toast already shown or plays its entry again. Another
     path, another language (the entry keeps the page's `lang`), an entry
     more than 10 s old (so a toast that stays until closed never comes back
     on a later visit), a reload or Back drops them (Shown once). The
@@ -1228,10 +1231,11 @@ moves: the control in use keeps its place and the page scrolls by what it
 moved. The row that holds focus always slides with its neighbours. A scroll that focus
 makes is the page's, not a slide. A page load is not eased, and under reduced motion the new
 list lands at once. A list that only grows at its end, with nothing
-after it (the Console and Chat logs), has nothing to ease. A toast (6,
-"Toasts") appears and goes at once, with no slide or fade, at every
-setting; when one goes, the toasts below it follow the same 330 ms slide
-up into its place, at once under reduced motion.
+after it (the Console and Chat logs), has nothing to ease. A new toast (6,
+"Toasts") slides in from the window's edge at the foot of the stack and
+fades in over 330 ms, and the toasts already shown stay still; when one
+goes, the toasts below it follow the same 330 ms slide up into its place.
+Under reduced motion both happen at once.
 
 ## 7. Components
 

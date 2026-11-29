@@ -3,9 +3,10 @@
 // the pointer or focus is on it; an error is read out through #alerts and
 // stays until closed. A success whose words hold a link stays until closed
 // too, since a keyboard user reaches it only after the page's own controls.
-// No toast ever takes focus. When one closes, those under
-// it slide up into its place. A toast that comes after the
-// page is the "toast-oob" partial in an htmx answer, newest first in #toasts;
+// No toast ever takes focus. A new toast slides in at the foot of the stack
+// (shell.css); when one closes, those under it slide up into its place. A
+// toast that comes after the page is the "toast-oob" partial in an htmx
+// answer, newest first in #toasts;
 // one in an error answer, which htmx does not swap, is taken from it here.
 // A toast still showing when the page goes comes back on the next load of
 // the same page, such as a form's redirect back to it, with its time left.
@@ -39,9 +40,10 @@
   }
 
   // Each of els, measured at the tops in before, eases from there to where it
-  // is now. Shared by a toast closing and by carried toasts landing above.
+  // is now.
   function glide(els, before) {
-    for (const el of els) for (const a of el.getAnimations()) a.cancel();
+    // A toast still sliding in keeps that slide; only a glide restarts.
+    for (const el of els) for (const a of el.getAnimations()) if (!(a instanceof CSSAnimation)) a.cancel();
     els.forEach((el, i) => {
       if (!el.isConnected) return;
       const dy = before[i] - el.getBoundingClientRect().top;
@@ -177,20 +179,26 @@
   // may replace the region, so the newest one is measured.
   const root = document.documentElement.style;
   let measured = null;
+  function barIs(h) {
+    root.setProperty("--site-room", `${Math.ceil(h)}px`);
+    // A bar taller than one row (one is 3.5rem) is not pinned (shell.css).
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    document.documentElement.toggleAttribute("data-bar-tall", h > 5 * rem);
+  }
   const sizes = new ResizeObserver((entries) => {
     for (const entry of entries) {
-      const name = entry.target.id === "toasts" ? "--toast-room" : "--site-room";
       const h = entry.borderBoxSize[0].blockSize;
-      root.setProperty(name, `${Math.ceil(h)}px`);
-      // A bar taller than one row (one is 3.5rem) is not pinned (shell.css).
-      if (name === "--site-room") {
-        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-        document.documentElement.toggleAttribute("data-bar-tall", h > 5 * rem);
-      }
+      if (entry.target.id === "toasts") root.setProperty("--toast-room", `${Math.ceil(h)}px`);
+      else barIs(h);
     }
   });
   const bar = document.querySelector("body > header.site");
-  if (bar) sizes.observe(bar);
+  // Measured at once too, so the stack's first frame is already in its place
+  // under a bar taller than the 3.5rem guess, as on a phone.
+  if (bar) {
+    barIs(bar.getBoundingClientRect().height);
+    sizes.observe(bar);
+  }
   function watch() {
     const region = document.getElementById("toasts");
     if (region === measured) return;
@@ -207,8 +215,9 @@
   // showing is kept in this tab's storage with the page's path and the time
   // each has left. The next load of the same path, such as a form's
   // redirect back to the page, shows them again, under
-  // the page's own new ones in the region's order, so they draw above them,
-  // which slides the page's own down; any other path, another language or an
+  // the page's own new ones in the region's order, so they draw above them.
+  // They land before the page's own finish sliding in, and in place, with no
+  // slide of their own, so the toasts already shown never move; any other path, another language or an
   // entry over 10 s old drops them. Read once and removed, so a toast closed or
   // run out after it came back is gone, and a reload or Back, which shows
   // no toast again (Shown once), drops them too. One the new page drew itself, the
@@ -264,11 +273,6 @@
     const drawn = Array.from(region.querySelectorAll("[data-toast]"));
     const keys = new Set(drawn.map((t) => t.getAttribute("data-toast-key")).filter(Boolean));
     const words = new Set(drawn.map(said));
-    // The page's own toasts are measured where they show, before the carried
-    // ones land above them and push them down.
-    const present = still.matches ? [] : Array.from(region.children);
-    const before = present.map((el) => el.getBoundingClientRect().top);
-    const landed = [];
     for (const k of saved.kept) {
       const ms = typeof k.ms === "number" ? k.ms - gone : null;
       if (ms !== null && ms <= 0) continue;
@@ -281,12 +285,10 @@
       if (key) keys.add(key);
       words.add(said(t));
       carried.set(t, ms);
+      // Marked before it lands, so it shows in place and does not slide in.
+      t.setAttribute("data-carried", "");
       region.append(t);
-      landed.push(t);
     }
-    if (still.matches || !landed.length) return;
-    glide(present, before);
-    for (const t of landed) t.animate([{ opacity: 0, transform: "translateY(-12px)" }, { opacity: 1, transform: "none" }], { duration: slideMs, easing: "ease-out" });
   })();
 
   new MutationObserver((changes) => {

@@ -17,6 +17,31 @@ async function bothThemes(page: Page) {
   }
 }
 
+// From each page's first frame for 600 ms: per toast, its words, every top
+// it showed at and the names of the animations it played.
+type Seen = Record<string, { tops: number[]; plays: string[] }>;
+const seen = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: Seen }).__toasts);
+async function watchToasts(page: Page) {
+  await page.addInitScript(() => {
+    const log: Record<string, { tops: number[]; plays: string[] }> = {};
+    (window as unknown as { __toasts: typeof log }).__toasts = log;
+    const t0 = performance.now();
+    const frame = () => {
+      for (const t of document.querySelectorAll<HTMLElement>("#toasts > [data-toast]")) {
+        const k = t.textContent!.replace(/\s+/g, " ").trim();
+        const e = (log[k] ||= { tops: [], plays: [] });
+        e.tops.push(Math.round(t.getBoundingClientRect().top));
+        for (const a of t.getAnimations()) {
+          const name = a instanceof CSSAnimation ? a.animationName : "script";
+          if (!e.plays.includes(name)) e.plays.push(name);
+        }
+      }
+      if (performance.now() - t0 < 600) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
 test("two switches on the API tokens page show both toasts, the older above", { tag: "@looks" }, async ({ page }) => {
   await createAdmin(page);
   await page.goto("/settings/api-tokens");
@@ -198,41 +223,28 @@ for (const [age, carried] of [[11_000, false], [2_000, true]] as const) {
   });
 }
 
-// The carried toast lands above the page's own new one and pushes it down:
-// that shift slides over 330 ms, the carried one fades in, and with reduced
-// motion both land at once (DESIGN 6, "Toasts", Place).
+// A queue (DESIGN 6, "Toasts", Place and Carried): each new toast slides in
+// at the foot, the first included, and the carried one shows in place from
+// the page's first frame, still and playing nothing, so a toast already
+// shown never moves. With reduced motion nothing plays.
 for (const motion of ["no-preference", "reduce"] as const) {
-  test(`a carried toast's arrival ${motion === "reduce" ? "moves nothing under reduced motion" : "slides the new toast down"}`, { tag: "@looks" }, async ({ page }) => {
+  test(`a new toast ${motion === "reduce" ? "lands at once under reduced motion" : "slides in under a carried one that stays still"}`, { tag: "@looks" }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: motion });
-    await page.addInitScript(() => {
-      const log: { text: string; keys: string; ms: unknown }[] = [];
-      (window as unknown as { __anims: typeof log }).__anims = log;
-      const real = Element.prototype.animate;
-      Element.prototype.animate = function (this: Element, kf: Keyframe[], o?: KeyframeAnimationOptions | number) {
-        log.push({ text: (this.textContent || "").replace(/\s+/g, " ").trim(), keys: JSON.stringify(kf), ms: typeof o === "number" ? o : o?.duration });
-        return real.call(this, kf, o);
-      };
-    });
+    await watchToasts(page);
     await createAdmin(page);
     await page.goto("/settings/api-tokens");
     await page.getByRole("button", { name: "Turn on MCP access" }).click();
     await expect(toasts(page)).toHaveCount(1);
+    const plays = motion === "reduce" ? [] : ["toast-in"];
+    await expect.poll(async () => (await seen(page))["Done: Turned MCP access on."]?.plays).toEqual(plays);
     await page.getByRole("button", { name: "Turn on REST API access" }).click();
     await expect(toasts(page)).toHaveText(["Done: Turned REST API access on.", "Done: Turned MCP access on."]);
-    const log = await page.evaluate(() => (window as unknown as { __anims: { text: string; keys: string; ms: unknown }[] }).__anims);
-    if (motion === "reduce") {
-      expect(log).toEqual([]);
-      await bothThemes(page);
-      return;
-    }
-    const fresh = log.filter((a) => a.text.includes("REST API access on"));
-    expect(fresh.length, "the new toast slides").toBe(1);
-    expect(fresh[0].keys).toContain("translateY");
-    expect(fresh[0].ms).toBe(330);
-    const old = log.filter((a) => a.text.includes("MCP access on"));
-    expect(old.length, "the carried toast fades in").toBe(1);
-    expect(old[0].keys).toContain("opacity");
-    expect(old[0].ms).toBe(330);
+    await page.waitForTimeout(650);
+    const frames = await seen(page);
+    expect(frames["Done: Turned REST API access on."].plays, "the new toast").toEqual(plays);
+    const old = frames["Done: Turned MCP access on."];
+    expect(old.plays, "the carried toast").toEqual([]);
+    expect(Math.max(...old.tops) - Math.min(...old.tops), "the carried toast never moves").toBeLessThanOrEqual(1);
     await bothThemes(page);
   });
 }
