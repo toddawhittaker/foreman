@@ -41,6 +41,11 @@
       // The phone's folded list keeps its open state through the redraw
       // (modsearch.js), so its rows are measured open on both sides.
       keepOpen: "#plan-list",
+      // The list of picks scrolls in its own box; the redraw keeps its place,
+      // unless it brings a pick in: the newest shows at the list's top
+      // (DESIGN 8.11), so the list goes there.
+      scrolls: ".plan-tree",
+      newest: ".plan-tree__pick",
     },
     results: {
       parts: ["#results > :not(.mod-found__list)", ".mod-found__list > :not(ul)", ".hit"],
@@ -56,6 +61,24 @@
 
   const shown = (r) => r.width || r.height;
   const own = (el) => el.dataset.flip || el.id;
+  const meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+  // The nearest box between a part and its list that clips what overflows
+  // it, or null.
+  function scrollBox(el, root, seen) {
+    for (let up = el.parentElement; up && up !== root; up = up.parentElement) {
+      if (!seen.has(up)) {
+        const cs = getComputedStyle(up);
+        seen.set(up, cs.overflowX !== "visible" || cs.overflowY !== "visible");
+      }
+      if (seen.get(up)) return up;
+    }
+    return null;
+  }
+
+  // How a box is found again in the redrawn list: by its id, else its tag
+  // and classes.
+  const sel = (el) => (el.id ? `#${CSS.escape(el.id)}` : el.tagName.toLowerCase() + [...el.classList].map((c) => `.${CSS.escape(c)}`).join(""));
 
   // A part is known across the swap by its data-flip key or its id, never
   // its words, which a redraw may change (a group's title, the kept count),
@@ -66,8 +89,9 @@
     const els = [...root.querySelectorAll(zone.parts.join(", "))];
     const set = new Set(els);
     const path = new Map();
+    const clips = new Map();
     for (const el of els) {
-      if (el.matches(".visually-hidden")) continue;
+      if (el.matches(".visually-hidden") || el.closest("[data-ghost]")) continue;
       let up = el.parentElement;
       while (up && up !== root && !set.has(up)) up = up.parentElement;
       const base = up && up !== root ? path.get(up) : "";
@@ -76,10 +100,15 @@
       path.set(el, k);
       const r = el.getBoundingClientRect();
       if (!shown(r)) continue;
-      const v = { el, r };
+      // A part scrolled out of its box does not show, so it does not move.
+      const box = scrollBox(el, root, clips);
+      if (box && !meets(r, box.getBoundingClientRect())) continue;
+      const v = { el, r, box: box ? sel(box) : null };
       if (look) {
         const cs = getComputedStyle(el);
         v.look = Object.fromEntries(kept.map((p) => [p, cs[p]]));
+        // A part still fading in fades out from where it had got to.
+        v.opacity = parseFloat(cs.opacity);
       }
       out.set(k, v);
     }
@@ -104,7 +133,7 @@
     for (const [id, zone] of Object.entries(zones)) {
       const root = document.getElementById(id);
       if (!root) continue;
-      for (const [k, v] of keyed(root, zone, look)) parts.set(id + ":" + k, v);
+      for (const [k, v] of keyed(root, zone, look)) parts.set(id + ":" + k, { ...v, zone: id });
       if (id !== target) {
         const r = root.getBoundingClientRect();
         if (shown(r)) parts.set(id, { el: root, r });
@@ -132,53 +161,82 @@
     return a;
   }
 
-  // The part that is gone fades out where it showed, drawn over the page
-  // and out of its flow, so nothing else waits for it.
-  function ghost(el, r, look) {
-    const g = el.cloneNode(true);
+  // The part that is gone fades out where it showed, inside its list's box
+  // that clips (or the list), so it is cut where the list is and the
+  // list's own styles still hold for it. It is out of the flow, so nothing
+  // else waits for it, and drawn with no ground of its own, so it never
+  // covers what shows now.
+  function ghost(v, r) {
+    const root = document.getElementById(v.zone);
+    if (!root) return;
+    const box = (v.box && root.querySelector(v.box)) || root;
+    if (getComputedStyle(box).position === "static") box.style.position = "relative";
+    const b = box.getBoundingClientRect();
+    const g = v.el.cloneNode(true);
+    // What was ticked or typed in it shows as it was.
+    const from = [v.el, ...v.el.querySelectorAll("input, select, textarea")];
+    const to = [g, ...g.querySelectorAll("input, select, textarea")];
+    from.forEach((f, i) => {
+      if ("checked" in f) to[i].checked = f.checked;
+      if ("value" in f && f.tagName !== "BUTTON" && f.type !== "file") to[i].value = f.value;
+    });
     for (const n of [g, ...g.querySelectorAll("[id], [name], [data-flip], [data-row], [hx-post], [hx-get]")]) {
       for (const a of ["id", "name", "data-flip", "data-row", "hx-post", "hx-get", "autofocus"]) n.removeAttribute(a);
     }
-    Object.assign(g.style, look, {
+    Object.assign(g.style, v.look, {
       position: "absolute",
       margin: "0",
-      left: `${r.left + window.scrollX}px`,
-      top: `${r.top + window.scrollY}px`,
+      left: `${r.left - b.left - box.clientLeft + box.scrollLeft}px`,
+      top: `${r.top - b.top - box.clientTop + box.scrollTop}px`,
       width: `${r.width}px`,
       height: `${r.height}px`,
       pointerEvents: "none",
-      zIndex: "1",
+      backgroundColor: "transparent",
     });
     g.setAttribute("data-ghost", "");
     g.setAttribute("aria-hidden", "true");
     g.inert = true;
-    document.body.append(g);
-    run(g, [{ opacity: 1 }, { opacity: 0 }]).finished.then(
+    box.append(g);
+    const from0 = Number.isFinite(v.opacity) ? v.opacity : 1;
+    run(g, [{ opacity: from0 }, { opacity: 0 }]).finished.then(
       () => g.remove(),
       () => g.remove(),
     );
   }
 
-  // htmx gives a swapped-in element with an id its old classes until the
-  // swap settles (20 ms on), which would move it after the slides were
-  // planned. So the new classes are read from the reply and put on at the
-  // swap, the same ones htmx then puts on.
-  function classes(target, reply) {
+  // htmx gives a swapped-in element with an id its old class and style
+  // (htmx.config.attributesToSettle) until the swap settles, which would
+  // move it after the slides were planned. htmx 2.0.11 settles after it
+  // fires htmx:afterSwap even with no settle delay, so the new values are
+  // read from the reply and put on at the swap, the same ones htmx then
+  // puts on.
+  function settled(target, reply) {
     const out = new Map();
     if (typeof reply !== "string") return out;
+    const attrs = (window.htmx && window.htmx.config.attributesToSettle) || ["class", "style", "width", "height"];
     const doc = new DOMParser().parseFromString(reply, "text/html");
     const root = doc.getElementById(target);
     for (const el of [root, ...(root ? root.querySelectorAll("[id]") : []), ...doc.querySelectorAll("[hx-swap-oob][id], [hx-swap-oob] [id]")]) {
-      if (el && el.id) out.set(el.id, el.getAttribute("class"));
+      if (el && el.id) out.set(el.id, attrs.map((a) => [a, el.getAttribute(a)]));
     }
     return out;
   }
 
+  // A ghost still fading from the last change goes now: the next one is
+  // measured without it.
+  function clearGhosts() {
+    for (const a of [...mine]) if (a.effect.target.hasAttribute("data-ghost")) a.cancel();
+    for (const g of document.querySelectorAll("[data-ghost]")) g.remove();
+  }
+
   let before = null;
-  document.addEventListener("htmx:beforeSwap", (e) => {
+  // On the window, so it runs after the page's own scripts have had their
+  // say: modsearch.js refuses a stale search reply.
+  window.addEventListener("htmx:beforeSwap", (e) => {
     before = null;
     const target = e.detail.target;
-    if (!target || !(target.id in zones) || !e.detail.xhr) return;
+    if (!target || !(target.id in zones) || !e.detail.xhr || !e.detail.shouldSwap) return;
+    clearGhosts();
     const elt = e.detail.requestConfig && e.detail.requestConfig.elt;
     // The control in use in the list: the one asked with, or the first with
     // an id in it. One outside the list, such as a result's "+" for the
@@ -186,10 +244,25 @@
     const asked = elt instanceof Element && target.contains(elt) ? elt : null;
     const use = asked && (asked.id ? asked : asked.querySelector("[id]"));
     const zone = zones[target.id];
+    // Where focus goes when the control asked with names it (the pager).
+    const said = elt instanceof Element ? elt.closest("[data-focus]") : null;
     const open = zone.keepOpen ? [...target.querySelectorAll(zone.keepOpen)].filter((d) => d.open).map((d) => d.id) : [];
+    const scrolls = zone.scrolls ? [...target.querySelectorAll(zone.scrolls)].map((b) => [b.scrollTop, b.scrollLeft]) : [];
+    const had = zone.newest ? new Set([...target.querySelectorAll(zone.newest)].map(own)) : null;
     const m = still.matches ? null : measure(target.id, true);
-    const cls = m ? classes(target.id, e.detail.serverResponse) : new Map();
-    before = { xhr: e.detail.xhr, target: target.id, use: use && use.id, top: use ? use.getBoundingClientRect().top : 0, open, m, cls };
+    const cls = m ? settled(target.id, e.detail.serverResponse) : new Map();
+    before = {
+      xhr: e.detail.xhr,
+      target: target.id,
+      use: use && use.id,
+      top: use ? use.getBoundingClientRect().top : 0,
+      focus: said ? said.dataset.focus : "",
+      open,
+      scrolls,
+      had,
+      m,
+      cls,
+    };
   });
 
   // On the window, so it runs after the page's own scripts have seen the
@@ -200,11 +273,13 @@
     before = null;
     const root = document.getElementById(was.target);
     if (!root) return;
-    for (const [id, c] of was.cls) {
+    for (const [id, attrs] of was.cls) {
       const el = document.getElementById(id);
-      if (el && el.getAttribute("class") !== c) {
-        if (c === null) el.removeAttribute("class");
-        else el.setAttribute("class", c);
+      if (!el) continue;
+      for (const [a, v] of attrs) {
+        if (el.getAttribute(a) === v) continue;
+        if (v === null) el.removeAttribute(a);
+        else el.setAttribute(a, v);
       }
     }
     // htmx fires the swap event on each element it put in, in turn, and this
@@ -215,6 +290,16 @@
       const d = document.getElementById(id);
       if (d && !d.open) d.open = true;
     }
+    // A list that scrolls in its own box shows the same rows as before, so
+    // none slides in from outside it.
+    const zone = zones[was.target];
+    const came = was.had && [...root.querySelectorAll(zone.newest)].some((el) => !was.had.has(own(el)));
+    if (was.scrolls.length && !came) {
+      [...root.querySelectorAll(zone.scrolls)].forEach((b, i) => {
+        if (!was.scrolls[i]) return;
+        [b.scrollTop, b.scrollLeft] = was.scrolls[i];
+      });
+    }
     for (const a of [...mine]) if (!a.effect.target.hasAttribute("data-ghost")) a.cancel();
     // The control in use stays where it showed in the window.
     const use = was.use ? document.getElementById(was.use) : null;
@@ -223,11 +308,14 @@
       if (Math.abs(dy) >= 0.5) window.scrollTo({ top: window.scrollY + dy, behavior: "instant" });
     }
     // What will hold focus: the control in use, else the one the reply
-    // names for it (data-focus, modsearch.js). Focus may scroll the page to
-    // show it, which once the swap settles would jump the page under the
-    // slides, so it goes there now, before the parts are measured.
+    // names for it (data-focus, modsearch.js), else the one the control
+    // asked with names (the pager names the results' heading). Focus may
+    // scroll the page to show it, which once the swap settles would jump
+    // the page under the slides, so it goes there now, before the parts are
+    // measured.
     const said = root.querySelector("[data-said][data-focus]");
-    const next = said && document.getElementById(said.dataset.focus);
+    const to = said ? said.dataset.focus : was.focus;
+    const next = to ? document.getElementById(to) : null;
     // That scroll is the page's, not the list's: nothing slides for it.
     const scrolled = window.scrollY;
     if (next && next !== document.activeElement) next.focus();
@@ -238,8 +326,10 @@
       (el) => el && el !== document.body && el.isConnected,
     );
     const now = measure(was.target);
+    // Each element once: a list's root may also be what is around another.
     const all = [...now.parts.entries()].map(([k, v]) => ({ k, ...v }));
-    for (const n of now.near) all.push({ k: null, el: n.el, r: n.r, near: true });
+    const seen = new Set(all.map((p) => p.el));
+    for (const n of now.near) if (!seen.has(n.el)) all.push({ k: null, el: n.el, r: n.r, near: true });
     all.sort((a, b) => (a.el === b.el ? 0 : a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
     const oldNear = new Map(was.m.near.map((n) => [n.el, n]));
     // What each moved part was moved by, so a part inside it moves by the rest.
@@ -280,7 +370,7 @@
     const gone = [...was.m.parts.entries()].filter(([k]) => !now.parts.has(k));
     for (const [, v] of gone) {
       if (v.el.isConnected || gone.some(([, w]) => w.el !== v.el && w.el.contains(v.el))) continue;
-      ghost(v.el, then(v.r), v.look);
+      ghost(v, then(v.r));
     }
   });
 })();

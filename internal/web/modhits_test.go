@@ -78,6 +78,7 @@ func TestSearchPagesAndList(t *testing.T) {
 		`<div><dt>Latest</dt><dd translate="no">1.0.0</dd></div>`, `<div><dt>Downloads</dt><dd>1,000</dd></div>`,
 		`<nav class="pager result-pager" data-flip="pager-top" aria-label="Result pages, above the list"`,
 		`<nav class="pager result-pager" data-flip="pager-bottom" aria-label="Result pages, below the list"`,
+		`hx-swap="outerHTML" data-focus="results-heading"`,
 		`<label for="page-top">Page</label>`, `id="page-top" name="page" type="text" inputmode="numeric"`, `value="1"`,
 		`<span id="pages-top">of 3</span>`, `<span class="visually-hidden">Go to page</span>`,
 		`<a href="`+search+`?page=2&amp;q=pager" class="button button--quiet result-pager__step" rel="next" hx-get="`+search+`?page=2&amp;q=pager">Next page</a>`,

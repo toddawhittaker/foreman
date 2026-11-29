@@ -108,13 +108,13 @@
 </div>
 {{- end}}
 
-{{/* Previous, a page box with Go, and Next, above and below the results; each its own form, so it works as a plain link or GET without script (SPEC 9.1). Takes ResultPager. */}}
+{{/* Previous, a page box with Go, and Next, above and below the results; each its own form, so it works as a plain link or GET without script (SPEC 9.1). A page control's own place is gone after the swap, so focus goes to the results' heading (data-focus, listmotion.js). Takes ResultPager. */}}
 {{define "result-pager" -}}
 {{- $p := .Search}}
 {{- $where := .Where}}
 {{- with .Search.Results}}
 {{- if gt .Pages 1}}
-<nav class="pager result-pager" data-flip="pager-{{$where}}" aria-label="{{if eq $where "top"}}{{t "mods.hits.pages_top"}}{{else}}{{t "mods.hits.pages_bottom"}}{{end}}" hx-target="#results" hx-select="#results" hx-swap="outerHTML"{{if not $p.Tab}} hx-push-url="true"{{end}}>
+<nav class="pager result-pager" data-flip="pager-{{$where}}" aria-label="{{if eq $where "top"}}{{t "mods.hits.pages_top"}}{{else}}{{t "mods.hits.pages_bottom"}}{{end}}" hx-target="#results" hx-select="#results" hx-swap="outerHTML" data-focus="results-heading"{{if not $p.Tab}} hx-push-url="true"{{end}}>
   {{- if gt .Page 1}}
   <a href="{{$p.PagePath .Prev}}" class="button button--quiet result-pager__step" rel="prev" hx-get="{{$p.PagePath .Prev}}">{{t "mods.hits.prev"}}</a>
   {{- else}}
@@ -225,8 +225,8 @@
 {{- if not .Note.IsZero}}
 <p class="plan-tree__note" data-flip="note">{{msg .Note}}</p>
 {{- end}}
-{{- range $i, $w := .Warnings}}
-<p class="plan-tree__warn" data-flip="warn-{{$i}}"><strong class="visually-hidden">{{t "common.label.warning"}}</strong> {{msg .}}</p>
+{{- range .Warnings}}
+<p class="plan-tree__warn" data-flip="warn-{{.Key}}"><strong class="visually-hidden">{{t "common.label.warning"}}</strong> {{msg .Msg}}</p>
 {{- end}}
 {{- end}}
 

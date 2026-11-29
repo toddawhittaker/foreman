@@ -136,8 +136,12 @@
     if (results && e.detail.target?.id === "results") {
       markError(!!document.getElementById("mod-search-error"));
       say(results.querySelector("#mod-search-error, #results-count, .empty, .message")?.textContent.trim());
-      // A page control's own place is gone, so focus goes to the new page's heading.
-      if (paged) document.getElementById("results-heading")?.focus();
+      // A page control's own place is gone, so focus goes to the new page's
+      // heading. listmotion.js puts it there at the swap (the pager's
+      // data-focus), before the slides start, so focusing it again here
+      // would only matter, and scroll, where that did not run.
+      const heading = document.getElementById("results-heading");
+      if (paged && heading && document.activeElement !== heading) heading.focus();
       return;
     }
     const plan = document.getElementById("plan-panel");

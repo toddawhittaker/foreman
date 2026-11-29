@@ -22,6 +22,11 @@ test.beforeEach(async ({ page, foreman, fakeGame, fakePortal }) => {
   await portal.add("fp-lane", "1.0.0");
   await portal.add("fp-opt", "1.0.0", ["base >= 2.0", "+ fp-lane"]);
   await portal.add("fp-main", "1.0.0", ["base >= 2.0", "? fp-opt"]);
+  // cl-clash cannot be used with cl-war-a nor cl-war-b: two warnings on one pick.
+  for (const n of ["cl-war-a", "cl-war-b"]) await portal.add(n, "1.0.0");
+  await portal.add("cl-clash", "1.0.0", ["base >= 2.0", "! cl-war-a", "! cl-war-b"]);
+  // Enough results for a second page.
+  for (let i = 0; i < 12; i++) await portal.add(`pg-${String(i).padStart(2, "0")}`, "1.0.0");
   await setUpModsWorld(page, foreman, fakeGame!, world);
 });
 
@@ -36,6 +41,7 @@ type Result = {
   came: string[];
   gone: string[];
   ghosts: number;
+  ghostTexts: string[];
   held: string[];
   heldMoves: boolean;
   focused: string;
@@ -106,6 +112,7 @@ function change(page: Page, zone: string, parts: string, act: Act): Promise<Resu
       const nowKeys = new Map(now.map((el) => [el, key(el, now)]));
       const eased = now.filter((el) => targets.includes(el)).map((el) => nowKeys.get(el)!);
       const ghosts = document.querySelectorAll("[data-ghost]").length;
+      const ghostTexts = [...document.querySelectorAll("[data-ghost]")].map((g) => g.textContent!.replace(/\s+/g, " ").trim());
       // Focus lands when the swap settles.
       await new Promise((r) => setTimeout(r, 60));
       const focus = document.activeElement as HTMLElement | null;
@@ -140,6 +147,7 @@ function change(page: Page, zone: string, parts: string, act: Act): Promise<Resu
         came,
         gone,
         ghosts,
+        ghostTexts,
         held: holders.map((el) => nowKeys.get(el)!),
         heldMoves: holders.some((el) => targets.includes(el)),
         focused: focus?.id ?? "",
@@ -273,3 +281,185 @@ for (const reduced of [false, true]) {
     await checkPage(page);
   });
 }
+
+// Puts mods in the plan as the "+" does, oldest first, from a page of the world.
+async function seed(page: Page, names: string[]) {
+  await page.goto("/worlds/base/mods");
+  await page.evaluate(async (names) => {
+    for (const name of names) {
+      const r = await fetch(location.pathname + "/plan/mods", { method: "POST", body: new URLSearchParams({ name, op: "add" }) });
+      if (!r.ok) throw new Error(`seed ${name}: ${r.status}`);
+    }
+  }, names);
+}
+
+async function openPlanList(page: Page) {
+  if (phone(page)) await page.locator("#plan-list").evaluate((d) => ((d as HTMLDetailsElement).open = true));
+}
+
+// What each ghost shows of itself: its box cut by every box above it that
+// clips what overflows, in the window.
+function ghostsShown(page: Page, act: string) {
+  return page.evaluate(async (act) => {
+    const swapped = new Promise((r) =>
+      window.addEventListener("htmx:afterSwap", function seen(e) {
+        if ((e as CustomEvent).detail.target?.id !== "plan-panel") return;
+        window.removeEventListener("htmx:afterSwap", seen);
+        r(null);
+      }),
+    );
+    (document.querySelector(act) as HTMLElement).click();
+    await swapped;
+    const box = document.querySelector(".plan-tree")!;
+    const tree = box.getBoundingClientRect();
+    return {
+      treeScrolled: box.scrollTop,
+      tree: { top: tree.top, bottom: tree.bottom, left: tree.left, right: tree.right },
+      ghosts: [...document.querySelectorAll<HTMLElement>("[data-ghost]")].map((g) => {
+        const r = g.getBoundingClientRect();
+        let [top, bottom, left, right] = [r.top, r.bottom, r.left, r.right];
+        for (let up = g.parentElement; up; up = up.parentElement) {
+          const cs = getComputedStyle(up);
+          if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
+          const c = up.getBoundingClientRect();
+          [top, bottom, left, right] = [Math.max(top, c.top), Math.min(bottom, c.bottom), Math.max(left, c.left), Math.min(right, c.right)];
+        }
+        return { top, bottom, left, right, text: g.textContent!.trim().slice(0, 40) };
+      }),
+    };
+  }, act);
+}
+
+test("a pick that goes from a scrolled plan list fades out inside the list's box", { tag: "@looks" }, async ({ page }) => {
+  const picks = ["fp-rail-a", "fp-rail-b", "fp-rail-c", "fp-core", "fp-lib", "fp-lane", "fp-opt", "fp-main", "fp-trains", "cl-war-a", "cl-war-b", "fp-rails"];
+  await seed(page, picks);
+  // The newest pick shows at the top of the list, scrolled out of its box.
+  await findView(page, "fp-rails");
+  await openPlanList(page);
+  const tree = page.locator(".plan-tree");
+  const room = await tree.evaluate((t) => t.scrollHeight - t.clientHeight);
+  expect(room, "the plan list scrolls").toBeGreaterThan(100);
+  await tree.evaluate((t) => (t.scrollTop = t.scrollHeight));
+  const r = await ghostsShown(page, "#mod-fp-rails-hit .hit__form button");
+  await expect(page.locator(".plan-tree__pick")).toHaveCount(picks.length - 1);
+  expect(r.treeScrolled, "the list keeps its scroll").toBeGreaterThan(0);
+  for (const g of r.ghosts) {
+    if (g.bottom <= g.top || g.right <= g.left) continue;
+    expect(g.top, `${g.text} shows above the list`).toBeGreaterThanOrEqual(r.tree.top - 0.5);
+    expect(g.bottom, `${g.text} shows below the list`).toBeLessThanOrEqual(r.tree.bottom + 0.5);
+  }
+  await motionDone(page);
+  await checkPage(page);
+});
+
+test("a warning that goes fades out, and the one after it slides into its place", { tag: "@looks" }, async ({ page }) => {
+  await seed(page, ["cl-war-a", "cl-war-b", "cl-clash"]);
+  await findView(page, "cl-clash");
+  await openPlanList(page);
+  const warns = page.locator('[data-flip="pick-cl-clash"] > .plan-tree__warn');
+  await expect(warns).toHaveCount(2);
+  const [first, second] = (await warns.allTextContents()).map((t) => t.replace(/\s+/g, " ").trim());
+  const goes = /cl-war-a/.test(first) ? "cl-war-a" : "cl-war-b";
+  const r = await change(page, "plan-panel", panelParts, { click: remove(goes) });
+  await expect(warns).toHaveCount(1);
+  await expect(warns).toHaveText(second);
+  expectEased(r, "a warning goes");
+  expect(r.ghostTexts.join(" | "), "the warning that went fades out").toContain(first);
+  expect(r.ghostTexts.join(" | "), "the one that stays does not fade out").not.toContain(second);
+  expect(r.moved.join(" "), "the one that stays slides").toMatch(/pick-cl-clash\/warn-/);
+  await checkPage(page);
+});
+
+test("taking a pick out from the middle puts focus on the next one, which does not slide", { tag: "@looks" }, async ({ page }) => {
+  // Shown newest first: c, b, a.
+  await seed(page, ["fp-rail-a", "fp-rail-b", "fp-rail-c"]);
+  await findView(page, "fp-rail");
+  await openPlanList(page);
+  const r = await change(page, "plan-panel", panelParts, { click: remove("fp-rail-b") });
+  await expect(page.locator(".plan-tree__pick")).toHaveCount(2);
+  expectEased(r, "the middle goes");
+  expect(r.focused).toBe("mod-fp-rail-a-unpick");
+  expect(r.held.join(" ")).toMatch(/pick-fp-rail-a/);
+  await expect(page.locator("#mod-fp-rail-a-unpick")).toBeFocused();
+  // The last goes: focus to the one above it.
+  await change(page, "plan-panel", panelParts, { click: remove("fp-rail-a") });
+  await expect(page.locator("#mod-fp-rail-c-unpick")).toBeFocused();
+  await checkPage(page);
+});
+
+test("a pick fading out is out of reach: hidden, inert, and Tab never lands in it", { tag: "@looks" }, async ({ page }) => {
+  await seed(page, ["fp-rail-a", "fp-rail-b"]);
+  await findView(page, "fp-rail");
+  await openPlanList(page);
+  await page.locator(remove("fp-rail-b")).focus();
+  await page.keyboard.press("Enter");
+  const ghost = page.locator("[data-ghost]").first();
+  await expect(ghost).toBeAttached();
+  const g = await ghost.evaluate((el) => ({ inert: (el as HTMLElement).inert, hidden: el.getAttribute("aria-hidden") }));
+  expect(g).toEqual({ inert: true, hidden: "true" });
+  await expect(page.locator("#mod-fp-rail-a-unpick")).toBeFocused();
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest("[data-ghost]")), "Tab lands in a ghost").toBe(false);
+  }
+  await motionDone(page);
+});
+
+test("the bottom pager keeps the window still while the next page slides in", { tag: "@looks" }, async ({ page }) => {
+  await findView(page, "pg-");
+  const next = page.getByRole("navigation", { name: "Result pages, below the list" }).getByRole("link", { name: "Next page" });
+  await next.scrollIntoViewIfNeeded();
+  expect(await page.locator("#results-heading").evaluate((h) => h.getBoundingClientRect().bottom), "the heading is above the window").toBeLessThan(0);
+  const tops = await page.evaluate(async () => {
+    const swapped = new Promise((r) =>
+      window.addEventListener("htmx:afterSwap", function seen(e) {
+        if ((e as CustomEvent).detail.target?.id !== "results") return;
+        window.removeEventListener("htmx:afterSwap", seen);
+        r(null);
+      }),
+    );
+    document.querySelector<HTMLElement>('.result-pager[data-flip="pager-bottom"] a[rel="next"]')!.click();
+    await swapped;
+    const out = [scrollY];
+    const end = performance.now() + 450;
+    while (performance.now() < end) {
+      await new Promise((r) => requestAnimationFrame(r));
+      out.push(scrollY);
+    }
+    return out;
+  });
+  expect(new Set(tops).size, `the window moved during the slide: ${tops.join(", ")}`).toBe(1);
+  await expect(page.locator("#results-heading")).toBeFocused();
+  await motionDone(page);
+  await checkPage(page);
+});
+
+test("a change made while ghosts still fade clears them first", { tag: "@looks" }, async ({ page }) => {
+  await findView(page, "fp-rail");
+  const left = await page.evaluate(async () => {
+    const swap = (zone: string) =>
+      new Promise((r) =>
+        window.addEventListener("htmx:afterSwap", function seen(e) {
+          if ((e as CustomEvent).detail.target?.id !== zone) return;
+          window.removeEventListener("htmx:afterSwap", seen);
+          r(null);
+        }),
+      );
+    const box = document.querySelector<HTMLInputElement>("#mod-search")!;
+    const fewer = swap("results");
+    box.value = "fp-rail-a";
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    await fewer;
+    const old = [...document.querySelectorAll("[data-ghost]")];
+    for (const g of old) g.setAttribute("data-old", "");
+    // While those still fade, a "+" changes the plan.
+    await new Promise((r) => setTimeout(r, 30));
+    const picked = swap("plan-panel");
+    document.querySelector<HTMLElement>("#mod-fp-rail-a-hit .hit__form button")!.click();
+    await picked;
+    return { faded: old.length, left: document.querySelectorAll("[data-old]").length };
+  });
+  expect(left.faded, "the search left ghosts fading").toBeGreaterThan(0);
+  expect(left.left, "ghosts of the last change still show").toBe(0);
+  await motionDone(page);
+});

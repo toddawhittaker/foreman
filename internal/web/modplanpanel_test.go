@@ -31,7 +31,7 @@ func samplePanel(w world.Summary) PlanPanel {
 			{Name: "alpha", Title: "Alpha", Version: "1.0.0", Children: []PlanNode{lib,
 				{Name: "old", Title: "old", Version: "1.0.0", Of: i18n.M("server.list.names", "names", i18n.Ident("Alpha")), Note: i18n.M("mods.plan_panel.update", "version", "2.0.0")}}},
 			{Name: longName, Title: longName, Version: "0.1.0", Children: []PlanNode{
-				{Name: "gone", Title: "gone", Of: i18n.M("server.list.names", "names", i18n.Ident(longName)), Warnings: []i18n.Msg{i18n.M("mods.plan_panel.warn.not_on_portal")}}}},
+				{Name: "gone", Title: "gone", Of: i18n.M("server.list.names", "names", i18n.Ident(longName)), Warnings: []PlanWarning{{Key: "not-on-portal-", Msg: i18n.M("mods.plan_panel.warn.not_on_portal")}}}}},
 		},
 		neededBy: map[string]string{"lib": "Alpha"}}
 }
@@ -246,7 +246,7 @@ func TestPlanPanelTree(t *testing.T) {
 	}
 	wantIn(t, "beta", beta,
 		dep("old", "1.0.0", "beta")+`<p class="plan-tree__note" data-flip="note">Will update to 2.0.0</p>`,
-		`<span class="plan-tree__name"><span class="mod-title ident" translate="no">gone</span></span></div><p class="plan-tree__why">Needed by beta</p><p class="plan-tree__warn" data-flip="warn-0"><strong class="visually-hidden">Warning:</strong> Not on the mod portal</p>`)
+		`<span class="plan-tree__name"><span class="mod-title ident" translate="no">gone</span></span></div><p class="plan-tree__why">Needed by beta</p><p class="plan-tree__warn" data-flip="warn-not-on-portal-"><strong class="visually-hidden">Warning:</strong> Not on the mod portal</p>`)
 	// core hangs under lib, not beside it.
 	if !strings.Contains(beta, `<p class="plan-tree__why">Needed by beta and alpha</p><ul class="plan-tree__deps" role="list"><li class="plan-tree__dep" data-flip="dep-core"><div class="plan-tree__row">`+
 		`<span class="plan-tree__name">`+portalName("core")+`</span>`) {
@@ -446,8 +446,34 @@ func TestPlanPanelNewestFirst(t *testing.T) {
 	// The phone bar's one line names them in the same order.
 	wantIn(t, "names", panel, `<span class="plan-panel__names" translate="no">gamma, beta, alpha</span>`)
 
-	// Taking a pick out from the panel puts focus on the cross of the top row.
+	// Taking a pick out from the panel puts focus on the cross of the pick
+	// that took its place.
 	rec := g.harness.post(planModsPath(id), url.Values{"name": {"beta"}, "op": {"remove"}, "from": {"panel"}},
 		withCookie(g.cookie), withHeader("HX-Request", "true"))
-	wantIn(t, "remove", plain(rec.Body.String()), `data-focus="`+modID("gamma", "unpick")+`"`)
+	wantIn(t, "remove", plain(rec.Body.String()), `data-focus="`+modID("alpha", "unpick")+`"`)
+}
+
+// WCAG 2.4.3: taking a pick out from the panel puts focus on the pick that
+// took its place (the next one down), else the one above it, else the
+// panel's heading.
+func TestPlanPanelRemoveFocusesTheNextPick(t *testing.T) {
+	g := newModsRig(t, true)
+	for _, n := range []string{"alpha", "beta", "gamma"} {
+		g.portal.AddZip(n, "1.0.0")
+	}
+	id := g.world20("Base")
+	// Shown newest first: gamma, beta, alpha.
+	g.pick(id, "alpha", "beta", "gamma")
+	remove := func(name string) string {
+		t.Helper()
+		rec := g.harness.post(planModsPath(id), url.Values{"name": {name}, "op": {"remove"}, "from": {"panel"}},
+			withCookie(g.cookie), withHeader("HX-Request", "true"))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("remove %s: %d", name, rec.Code)
+		}
+		return rec.Body.String()
+	}
+	wantIn(t, "the middle one goes", remove("beta"), `data-focus="mod-alpha-unpick"`)
+	wantIn(t, "the last one goes", remove("alpha"), `data-focus="mod-gamma-unpick"`)
+	wantIn(t, "the only one goes", remove("gamma"), `data-focus="plan-heading"`)
 }

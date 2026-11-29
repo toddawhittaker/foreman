@@ -214,10 +214,10 @@ func TestPlanTextsUseTitles(t *testing.T) {
 func TestPlanPanelWarningsAndMessagesUseTitles(t *testing.T) {
 	tr := planTree{plan: mods.Plan{Conflicts: []mods.Conflict{{Code: mods.ConflictIncompatible, Mod: "a", Other: "b"}}},
 		title: func(n string) string { return "Title of " + n }, titles: map[string]string{}, changes: map[string]mods.Change{}}
-	if got := englishAll(tr.warnings("a")); !slices.Equal(got, []string{"Cannot run with Title of b"}) {
+	if got := warnTexts(tr.warnings("a")); !slices.Equal(got, []string{"Cannot run with Title of b"}) {
 		t.Errorf("a's warnings %v", got)
 	}
-	if got := englishAll(tr.warnings("b")); !slices.Equal(got, []string{"Cannot run with Title of a"}) {
+	if got := warnTexts(tr.warnings("b")); !slices.Equal(got, []string{"Cannot run with Title of a"}) {
 		t.Errorf("b's warnings %v", got)
 	}
 }
@@ -237,7 +237,7 @@ func TestBuiltinModsHaveTheGamesNames(t *testing.T) {
 	}
 	tr := planTree{plan: mods.Plan{Conflicts: conflicts}, title: func(n string) string { return s.portalTitle(ctx, n) },
 		titles: map[string]string{}, changes: map[string]mods.Change{}}
-	if got := englishAll(tr.warnings("se")); !slices.Equal(got, []string{"Cannot run with Space Age", "Cannot run with Quality"}) {
+	if got := warnTexts(tr.warnings("se")); !slices.Equal(got, []string{"Cannot run with Space Age", "Cannot run with Quality"}) {
 		t.Errorf("panel warnings %v", got)
 	}
 	p := ModPlanPage{World: world.Summary{ID: "w", Name: "W", GameVersion: "2.0.77"}, Form: planForm{Kind: mods.KindInstall, Names: []string{"se"}},
@@ -299,4 +299,13 @@ func TestPlanTickedRecommendedShowsItsDetails(t *testing.T) {
 	if d := strings.Index(rec, "<details"); d > strings.Index(rec, "Summary of rec") {
 		t.Error("the summary is outside the foldout")
 	}
+}
+
+// warnTexts is each warning's words in English.
+func warnTexts(ws []PlanWarning) []string {
+	out := make([]string, len(ws))
+	for i, w := range ws {
+		out[i] = english(w.Msg)
+	}
+	return out
 }
