@@ -4,8 +4,8 @@
 // the Overview's players), or a live update swaps one in by server-sent
 // events (the Server page's players and newest snapshots), each part on the
 // page is measured where it shows, htmx swaps the new list in, and each part starts from where it was and eases to its new place
-// with a transform only (FLIP, as toast.js does). A part that is new fades
-// and slides in; one that is gone fades out where it was while those after
+// with a transform only (FLIP, as toast.js does). A part that is new waits
+// while the slides open its room, then fades and slides in; one that is gone fades out where it was while those after
 // it slide into its place. All of it takes 330 ms, ease-out. The control in
 // use keeps its place in the window, so the page scrolls by what it moved
 // and focus never leaves view, and the part that holds it never slides.
@@ -21,6 +21,9 @@
   "use strict";
   const slideMs = 330;
   const enterPx = 8;
+  // How far through the eased slide a new part starts to show: 0.85 of the
+  // way comes about 220 ms in, so it fades in over the last 110 ms.
+  const enterAt = 0.85;
   const easing = "ease-out";
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -238,7 +241,9 @@
     // A row whose table is gone (the last one left) goes with it, never loose.
     if (v.table && !table) return;
     const box = table || (v.box && root.querySelector(v.box)) || root;
-    if (getComputedStyle(box).position === "static") box.style.position = "relative";
+    // htmx rewrites a swapped box's style as the swap settles, so the box is
+    // marked, and base.css makes it hold the ghost.
+    if (getComputedStyle(box).position === "static") box.setAttribute("data-ghost-box", "");
     const b = box.getBoundingClientRect();
     const g = v.el.cloneNode(true);
     // What was ticked or typed in it shows as it was.
@@ -491,10 +496,17 @@
       }
       if (!old) {
         if (p.near) continue;
-        // A part that is new fades and slides in; what it holds comes with it.
+        // A part that is new waits, unseen, while the parts around it slide
+        // open its room, then fades in and drops 8 px into place, all within
+        // the 330 ms: shown sooner, it would be drawn over neighbours not yet
+        // out of its way. The wait and the drop are on the eased progress, so
+        // the fade starts when the slides are most of the way there. Its
+        // transform only undoes a holder's move, all the way through; the
+        // drop is its own (translate).
         run(p.el, [
-          { opacity: 0, transform: `translate(${-up.dx}px, ${-up.dy - enterPx}px)` },
-          { opacity: 1, transform: "none" },
+          { offset: 0, opacity: 0, transform: `translate(${-up.dx}px, ${-up.dy}px)`, translate: `0 ${-enterPx}px` },
+          { offset: enterAt, opacity: 0, translate: `0 ${-enterPx}px` },
+          { offset: 1, opacity: 1, transform: "none", translate: "0 0" },
         ]);
         moved.set(p.el, { dx: 0, dy: 0, entering: true });
         continue;
