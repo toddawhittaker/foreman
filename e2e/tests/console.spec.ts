@@ -109,7 +109,7 @@ test.describe("with the fake game", () => {
     await expect(logBox(page)).toContainText("alice: q1049", live);
     await expect.poll(() => page.locator(".log pre > span").count(), live).toBe(1000);
     // They are the newest 1,000: q50 to q1049.
-    await expect(page.locator(".log pre > span").first()).toContainText("alice: q50");
+    await expect(page.locator(".log pre > span").first()).toHaveText(/alice: q50\s*$/);
     await expect(page.locator(".log pre > span").last()).toContainText("alice: q1049");
     // A reload shows the server's own copy, which holds the same limit.
     await page.reload();

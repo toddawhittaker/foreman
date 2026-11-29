@@ -51,7 +51,11 @@ A first `changes` job decides whether the build and test jobs (`verify`,
 `e2e` and `image`) run. It skips them in three cases. First, when a pull
 request or a push to an epic branch changes only files that nothing in the build, the tests or CI
 reads: anything under `docs/`, `.claude/` or `.githooks/`, and Markdown
-files anywhere outside `.github/`. Second, when an earlier green run
+files anywhere outside `.github/`. A pull request is compared with the
+base it merges onto. A push is compared with the nearest commit behind it
+that a green run tested, not with the previous push, whose run this push
+may have cancelled; with no tested commit among the 40 behind it,
+everything runs. Second, when an earlier green run
 already tested the same git tree, on a pull request or a push. So the
 epic pull request into `main` reuses the run on the epic branch's head.
 Third, once an epic branch has an open pull request into `main`, a push to it
