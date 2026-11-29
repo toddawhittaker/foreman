@@ -16,9 +16,11 @@ for anything `gh` has no command for, such as a PR's changed files.
 
 ## Checks
 
-`make verify` run locally on a PR's head commit is the check that gates
-every merge, and the orchestrator or the merger agent runs it before
-merging. The CI workflow in `.github/workflows/ci.yml` runs on every
+The local check that gates a merge depends on the pull request. A task
+pull request into an epic gets the per-task check in "Checking a task
+pull request" below. The epic head gets the full `make verify` before its
+pull request into `main`, and so does any other pull request into `main`
+that changes code. The CI workflow in `.github/workflows/ci.yml` runs on every
 pull request into `main`, every push to `main`, and every push to an
 `epic/` branch. A task pull request into an epic branch runs no CI; the
 push its merge makes does, and a failure there becomes a fix task at
@@ -107,7 +109,8 @@ The CI time target is 15 minutes for a full run, the same budget the
 A task agent runs fast checks only. Every command it runs must finish in
 under 3 minutes, in the foreground:
 
-- `make check-go fmt-check vet lint typecheck`;
+- `make verify-fast` (the Go version, format, vet, lint and type
+  checks);
 - `go test` for the packages it changed, each under `timeout 170`;
 - only the end-to-end spec files it edited or added, as `make e2e
   E2E_ARGS="tests/a.spec.ts ... --workers=4"`, split so each run is
@@ -117,10 +120,17 @@ A task agent never runs the full `make verify`, the full `make e2e`,
 `make test-game` or `make e2e-game`. The orchestrator runs those, CI
 runs the full suite, and failures come back to the agent.
 
+The coding agents' Stop hook runs `make verify-fast` when they finish, so
+an agent cannot stop with a format, lint or type error.
+
 The orchestrator then checks the task's head merged with the epic head,
-in its own background runs: `make verify`, plus the browser tests chosen
-by file, not by task. For each changed file, run every spec that loads a
-page using it:
+in its own background runs: `make verify-fast`, the race-enabled tests of
+the changed packages (`make test-pkgs PKGS="..."`, no coverage floor),
+and the browser tests chosen by file, not by task. This stands in for the
+full `make verify` because CI runs the whole suite on every push to the
+epic branch: check that run for each merge commit, and a failure becomes
+a fix task at once. For the browser tests, run every spec that loads a
+page using each changed file:
 
 - a template: its handler's page, and the specs that visit that page;
 - a script: every page that loads it;
@@ -284,8 +294,8 @@ can still be missed, so a test waits for what its action sets running
 - Work happens on short-lived task branches cut from the epic branch,
   named `<epic-slug>/<task>`. A task branch is merged into its epic by
   pull request, squash merge. The orchestrator merges it with `gh pr
-  merge --squash` once it has checked the work and `make verify`
-  passes; no person reviews a task pull request.
+  merge --squash` once the per-task check ("Checks") passes; no person
+  reviews a task pull request.
 - A one-off change that belongs to no epic goes on a short-lived branch
   cut from `main`, named `fix/<slug>` (or `chore/<slug>` when it changes
   no product behaviour), and reaches `main` by a pull request.
@@ -476,16 +486,15 @@ list only shrinks.
 
 Every pull request cites the SPEC.md and STACK.md sections it serves and
 says how it was verified. The template, in
-`.github/pull_request_template.md`, asks for both. `make verify` must
-pass. An epic pull request must be up to date with `main` before it is
+`.github/pull_request_template.md`, asks for both. The check "Checks"
+names for its kind must pass. An epic pull request must be up to date with `main` before it is
 merged. Task pull requests into an epic need not be; they are updated only
 when GitHub reports a conflict.
 
 There are four kinds of pull request:
 
 - A **task pull request**, from a task branch into its epic, is squash
-  merged by the orchestrator once it has checked the work and `make verify`
-  passes. Review happens once, later, over the whole epic.
+  merged by the orchestrator once the per-task check passes. Review happens once, later, over the whole epic.
 - An **epic pull request**, from an epic branch into `main`, is opened
   only after every task pull request has landed, the reviewers named in
   the `epic-run` skill have run over the epic head, every required finding
@@ -499,9 +508,10 @@ There are four kinds of pull request:
   user merges it.
 
 Group small related changes into one pull request, or put them on the
-current epic branch. Auto-merge is on for the repository, so merge on
-green is `gh pr merge <n> --auto --squash --delete-branch`, after
-`gh pr update-branch` when `main` has moved.
+current epic branch. I merge every pull request into `main` myself. The
+team opens it, brings it up to date with `gh pr update-branch` when
+`main` has moved, reports, and stops; it never turns on auto-merge for
+one.
 
 The merger agent lands a list of task pull requests, or one that
 conflicts. It reruns `make verify` up to twice when a failure looks like a
@@ -591,7 +601,7 @@ of the same name:
 |---|---|
 | `docs/WORKFLOW.md` | Every starter heading is kept and filled in. Foreman's own sections are "Checking a task pull request", "Real-game check", "Agents on other machines", "Where CSS goes" and this one. |
 | `docs/REVIEW.md` | Every starter heading is kept and filled in. |
-| `.claude/settings.json` | The starter's hooks and `attribution`, plus `gh pr merge` and the two `gh api` permissions, the model and the effort level. It leaves out `make verify-fast`, a target Foreman does not have. |
+| `.claude/settings.json` | The starter's hooks and `attribution`, plus `gh pr merge` and the two `gh api` permissions, the model and the effort level. |
 | `.githooks/pre-commit`, `.githooks/commit-msg`, `.githooks/ai-credit.pattern`, `docs/adr/0000-template.md` | The same as the starter, so the sync says nothing about them. Keep them that way: change the shared team instead. `.github/ai-trailer-check` and its test read the pattern file; run the test after the pattern changes. |
 
 CLAUDE.md follows `.claude/skills/project-setup/CLAUDE-FORMAT.md`: it

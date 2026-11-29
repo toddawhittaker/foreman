@@ -41,10 +41,14 @@ DOCKER_RUN := docker run --rm --init -v $(CURDIR):$(CURDIR) -w $(CURDIR) -u $(sh
 	-e GOCACHE=$(CACHE)/go-build -e GOMODCACHE=$(CACHE)/gomod \
 	-e GOLANGCI_LINT_CACHE=$(CACHE)/golangci -e npm_config_cache=$(CACHE)/npm
 
-.PHONY: verify check-go fmt-check fmt vet lint test test-pkgs test-shards coverage-floor typecheck build build-fakegame build-fakeportal build-fakeidp image run e2e e2e-deps e2e-report \
+.PHONY: verify verify-fast check-go fmt-check fmt vet lint test test-pkgs test-shards coverage-floor typecheck build build-fakegame build-fakeportal build-fakeidp image run e2e e2e-deps e2e-report \
 	test-game test-game-resources test-catalogue game-images e2e-game vuln ci tidy i18n-hash deploy design-export
 
 verify: check-go fmt-check vet lint test typecheck
+
+# Everything in verify but the unit tests: what a coding agent's Stop hook
+# runs (docs/WORKFLOW.md, "Checking a task pull request").
+verify-fast: check-go fmt-check vet lint typecheck
 
 # The local toolchain and the build image must be the pinned Go.
 check-go:

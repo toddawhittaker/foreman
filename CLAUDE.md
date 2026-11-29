@@ -79,6 +79,10 @@ Process:
   "Agents on other machines": a worktree each through `t3_thread_launch`,
   and a report sent back to the orchestrator's thread as the last step.
 - Prefer a `make` target over an invented command.
+- Run security-reviewer on a task that touches the Docker API or the
+  settings of a container Foreman creates, RCON, or the trusted sign-in
+  headers, besides the cases `epic-run`, step 9, names
+  (docs/REVIEW.md, "Security review").
 - Write the test first when the behaviour is clear enough to state.
   Design tests from the SPEC.md invariant and the vision's principles.
 - When you rule on a disagreement between agents, say what was ruled in
