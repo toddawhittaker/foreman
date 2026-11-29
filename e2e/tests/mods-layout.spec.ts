@@ -312,13 +312,6 @@ test.describe("a plan at the width where main meets 60rem", () => {
   test.use({ fakePortalOn: true, portalAccountOn: true });
   for (const width of [1008, 1010, 1020, 1024]) {
     test(`at ${width} px the Plan card is one layout, the column or the bar`, { tag: "@looks" }, async ({ page, foreman, fakeGame, fakePortal }) => {
-      // Known to fail from 63rem to 63.99rem: the split's 60rem container query
-      // is met while the 63.99rem phone rules still apply, so the plan sits in
-      // the side column with the bar's sticky foot. The fix waits on a choice
-      // (fixes 21, P2c): subnav.js opens #plan-list and #mod-tools by a 64rem
-      // media query, and the bar's scroll room sits on html, so neither can
-      // follow a container query. Remove this line with the fix.
-      test.fail(width < 1024, "the 63rem to 63.99rem mix of column and bar");
       await fakePortal!.add("fp-one", "1.0.0", ["base >= 2.0"]);
       await setUpModsWorld(page, foreman, fakeGame!, { version: version20, fixture: "2.0.77-no-space-age.zip", mods: { other: "2.0" } });
       await page.setViewportSize({ width, height: 700 });
