@@ -65,6 +65,27 @@
   document.addEventListener("htmx:sseError", () => lost());
   document.addEventListener("htmx:sseOpen", () => back());
 
+  // Each event of a page's stream names the state it sent as its id, and the
+  // browser sends the last one back when it reconnects, so the stream reads
+  // out only a change the page has not shown (DESIGN 7.5). A stream refused
+  // on a reconnect, as during a restart, is closed for good, and htmx opens
+  // a new one from sse-connect with no id; so that address's "shown" follows
+  // the state the page shows now. A message the page drops (the
+  // announcement) is still one it has had, so this listens before the drop;
+  // one that only triggers a load (the mods notice) has no "before".
+  function follow(e) {
+    const state = e.detail?.lastEventId;
+    const stream = e.target.closest?.("[sse-connect]");
+    const address = stream?.getAttribute("sse-connect");
+    if (!state || !address) return;
+    const next = new URL(address, location.href);
+    if (!next.searchParams.has("shown") || next.searchParams.get("shown") === state) return;
+    next.searchParams.set("shown", state);
+    stream.setAttribute("sse-connect", next.pathname + next.search);
+  }
+  document.addEventListener("htmx:sseBeforeMessage", follow);
+  document.addEventListener("htmx:sseMessage", follow);
+
   // The active world changed in a switch, so this page's world is no longer
   // the one the Server page shows: load the page again to show the new one.
   // The reload would drop the announcement, so the sentence is kept for the

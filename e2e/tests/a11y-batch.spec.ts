@@ -1,5 +1,6 @@
 import { test, expect, createAdmin, seedWorld, image21, type FakeGame, type Foreman } from "./foreman.js";
 import type { Page } from "@playwright/test";
+import { request as httpRequest } from "node:http";
 
 // Accessibility fixes found in the UI batch review (SPEC 17, WCAG 2.2 AA):
 // state changes on the Console page are spoken, the open user menu never
@@ -50,6 +51,57 @@ test.describe("with the fake game", () => {
     crashed();
     await expect(badge(page)).toHaveText("Crashed", live);
     await expect(page.locator("#announcer")).toHaveText("Server is now crashed", live);
+  });
+
+  // DESIGN 7.5: a stream refused on a reconnect (a proxy's 502 while Foreman
+  // restarts) is closed for good, and htmx opens a new one from the page's
+  // stream address. That address names the state the page shows now, so a
+  // crash already read out is not read out again.
+  test("a stream opened again after a refused reconnect does not repeat a crash", async ({ page, foreman, fakeGame }) => {
+    await started(page, foreman, fakeGame!);
+    await page.addInitScript(() => {
+      const w = window as unknown as { said: string[]; opens: number };
+      w.said = [];
+      w.opens = 0;
+      document.addEventListener("htmx:sseBeforeMessage", (e) => {
+        if ((e.target as Element).getAttribute("sse-swap") !== "announce") return;
+        const said = new DOMParser().parseFromString((e as CustomEvent).detail.data, "text/html").body.textContent!.trim();
+        if (said) w.said.push(said);
+      });
+      document.addEventListener("htmx:sseOpen", () => w.opens++);
+    });
+    // The first stream is passed on until the crash has been sent, then
+    // ends, as a restarting Foreman's would; the browser's own reconnect is
+    // refused, as a proxy does while Foreman is down; the stream htmx then
+    // opens goes through.
+    let crashed!: () => void;
+    const crash = new Promise<void>((resolve) => (crashed = resolve));
+    const asked: string[] = [];
+    await page.route(/\/worlds\/base\/events(\?.*)?$/, async (route) => {
+      const n = asked.push(route.request().url());
+      if (n === 1) {
+        const body = await firstSends(route.request().url(), await route.request().allHeaders(), crash, "Server is now crashed");
+        await route.fulfill({ status: 200, contentType: "text/event-stream", body });
+      } else if (n === 2) {
+        await route.fulfill({ status: 502, body: "" });
+      } else {
+        await route.continue();
+      }
+    });
+    await page.goto("/console");
+    await expect(badge(page)).toHaveText("Running");
+    await fakeGame!.call("/hold-restarts", { name: "foreman-base", on: true });
+    await fakeGame!.call("/crash", { name: "foreman-base" });
+    crashed();
+    await expect(page.locator("#announcer")).toHaveText("Server is now crashed", live);
+
+    await expect.poll(() => page.evaluate(() => (window as unknown as { opens: number }).opens), live).toBe(2);
+    expect(asked).toHaveLength(3);
+    expect(new URL(asked[2]).searchParams.get("shown")).toBe("crashed");
+    // The new stream's first send has come and gone with nothing said.
+    await expect(badge(page)).toHaveText("Crashed");
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual(["Server is now crashed"]);
   });
 
   // Headings go h1, then h2, never h3 straight after the h1, even while an
@@ -139,3 +191,30 @@ test.describe("with a public address", () => {
     await expect(announcer).toHaveText("Address copied");
   });
 });
+
+// firstSends reads a live stream at url from Foreman itself, once after has
+// settled, until text has been sent and the send it is in has ended, and
+// gives what came: a stream cut off there, for a route to answer with.
+function firstSends(url: string, headers: Record<string, string>, after: Promise<void>, text: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(url, { headers }, (res) => {
+      let body = "";
+      let waited = false;
+      res.setEncoding("utf8");
+      res.on("data", async (chunk: string) => {
+        body += chunk;
+        if (!waited) {
+          waited = true;
+          await after;
+        }
+        const at = body.indexOf(text);
+        if (at >= 0 && body.indexOf("\n\n", at) >= 0) {
+          req.destroy();
+          resolve(body);
+        }
+      });
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
