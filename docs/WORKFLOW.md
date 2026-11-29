@@ -48,8 +48,9 @@ id>"`, from three green full runs (every slice passed, none a partial
 re-run of failed jobs; each run's latest attempt is read), within a week
 of the runs, while their blob reports are kept. The timing report
 below shows each slice's summed test time, so a drifting split shows, and
-it warns, never fails, when a spec file has no entry in the timings or the
-slowest slice runs more than 35% above the mean of the twelve. A
+it warns, never fails, when a spec file has no entry in the timings or,
+once each slice's runner speed is allowed for, the heaviest slice runs more
+than 20% above the mean of the twelve. A
 test
 tagged `@looks` runs in all four projects (both themes, at desktop and at
 320 px); any other test runs once, in desktop-dark (DESIGN 10).

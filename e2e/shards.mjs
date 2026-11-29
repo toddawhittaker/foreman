@@ -22,13 +22,23 @@ const testDir = path.join(here, "tests");
 const timesFile = path.join(here, "shard-times.json");
 const defaultSlices = 12;
 
-// How far above the mean of the slices the slowest may run before the timings
-// count as drifted. CI runners differ by about 1.3x between slices of the same
-// code, so a margin under that warns on noise: the slices of the run that
-// followed the last rebalance (run 46316910257, 12 fresh slices) already had
-// their slowest 28% above the mean, so 35% leaves a margin above that noise
-// and still fires when a file outgrows its share.
-const driftMargin = 0.35;
+// How far above the mean adjusted load the heaviest slice may sit before the
+// timings count as drifted. Each slice runs on its own runner, and a runner can
+// be 1.25 to 1.45 times slower than another on the same tests, so raw slice
+// times would warn on any slow runner. The drift check divides each slice's
+// runner speed out first (sliceSpeed), and what is left is real imbalance plus
+// the spread of a median of a few ratios, which 20% clears while still firing
+// when a file outgrows its share.
+const driftMargin = 0.2;
+// Files stored under this many seconds are mostly fixed overhead (start-up,
+// sign-in), so their ratio says little about the runner's speed.
+const speedMinSecs = 10;
+// A slice with fewer usable files than this takes its speed from its totals.
+const speedMinFiles = 3;
+// A file named as grown: this much slower than its own slice's speed, and big
+// enough (stored seconds) to move a slice.
+const grownRatio = 1.5;
+const grownMinSecs = 60;
 
 // The files Playwright finds under testDir with its default testMatch, named
 // relative to testDir as its reports name them.
@@ -123,6 +133,26 @@ function sliceSeconds(measured, times, n) {
   return pack(specFiles(), times, n).map((s) => s.files.reduce((sum, f) => sum + (measured[f] ?? 0), 0));
 }
 
+// A slice's runner speed against the stored timings: the median of its files'
+// measured-over-stored ratios, counting only files big enough to be more than
+// overhead; with too few of those, its total measured over its total stored.
+// Its adjusted load is its measured time at that speed, so a slow runner does
+// not look like a heavy slice, and timings that are uniformly stale cancel out.
+// Also the big files that ran far slower than the rest of their slice.
+function sliceLoad(files, measured, times) {
+  const ran = files.filter((f) => f in measured && f in times);
+  const secs = ran.reduce((sum, f) => sum + measured[f], 0);
+  const stored = ran.reduce((sum, f) => sum + times[f], 0);
+  const ratios = ran.filter((f) => times[f] >= speedMinSecs).map((f) => measured[f] / times[f]);
+  const speed = ratios.length >= speedMinFiles ? median(ratios) : stored > 0 ? secs / stored : 1;
+  const total = files.reduce((sum, f) => sum + (measured[f] ?? 0), 0);
+  const grown = ran
+    .filter((f) => times[f] >= grownMinSecs && speed > 0)
+    .map((f) => ({ file: f, growth: measured[f] / times[f] / speed }))
+    .filter((g) => g.growth > grownRatio);
+  return { speed, adjusted: speed > 0 ? total / speed : total, grown };
+}
+
 const refresh = 'Refresh the timings with make e2e-times RUNS="<three green full runs>" (docs/WORKFLOW.md, "Checks").';
 
 // The ways the timings no longer match this run, as sentences; none when they
@@ -134,12 +164,19 @@ function driftWarnings(measured, times, n) {
   if (unmeasured.length) {
     out.push(`${unmeasured.length} spec file${unmeasured.length === 1 ? " has" : "s have"} no entry in e2e/shard-times.json, so each counts as the median file: ${unmeasured.join(", ")}. ${refresh}`);
   }
-  const secs = sliceSeconds(measured, times, n);
-  const mean = secs.reduce((a, b) => a + b, 0) / n;
-  const slowest = secs.indexOf(Math.max(...secs));
-  if (mean > 0 && secs[slowest] > mean * (1 + driftMargin)) {
-    const pct = Math.round((secs[slowest] / mean - 1) * 100);
-    out.push(`E2E slice ${slowest + 1}/${n} ran ${pct}% above the mean of the ${n} slices (more than ${Math.round(driftMargin * 100)}%), so e2e/shard-times.json no longer splits the suite evenly. ${refresh}`);
+  const loads = pack(specFiles(), times, n).map((s) => sliceLoad(s.files, measured, times));
+  const mean = loads.reduce((a, l) => a + l.adjusted, 0) / n;
+  let heaviest = 0;
+  for (let i = 1; i < n; i++) if (loads[i].adjusted > loads[heaviest].adjusted) heaviest = i;
+  if (mean > 0 && loads[heaviest].adjusted > mean * (1 + driftMargin)) {
+    const pct = Math.round((loads[heaviest].adjusted / mean - 1) * 100);
+    const grown = loads
+      .flatMap((l) => l.grown)
+      .sort((a, b) => b.growth - a.growth)
+      .slice(0, 3)
+      .map((g) => `${g.file} (${g.growth.toFixed(1)}x its slice)`);
+    const named = grown.length ? ` Grown most against their own slice: ${grown.join(", ")}.` : "";
+    out.push(`E2E slice ${heaviest + 1}/${n} ran ${pct}% above the mean of the ${n} slices once each runner's speed is allowed for (more than ${Math.round(driftMargin * 100)}%), so e2e/shard-times.json no longer splits the suite evenly.${named} ${refresh}`);
   }
   return out;
 }
