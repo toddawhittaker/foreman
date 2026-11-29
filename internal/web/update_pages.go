@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"net/url"
 	"strings"
 
@@ -46,6 +47,9 @@ type RollbackPage struct {
 	Running  bool
 	CountdownForm
 	Error i18n.Msg
+	// Return is the page the rollback was begun on, which a rollback that
+	// ends at once and Cancel go back to (SPEC 10.4).
+	Return string
 }
 
 // RollbackOffer is what the world page shows to offer a rollback: the
@@ -131,7 +135,7 @@ func (p UpdatePage) WorldPath() string { return worldPath(p.World.ID) }
 func (p UpdatePage) VersionsPath() string {
 	return versionsPath(p.World.GameVersion, p.Target)
 }
-func (p RollbackPage) Path() string      { return worldPath(p.World.ID) + "/rollback" }
-func (p RollbackPage) WorldPath() string { return worldPath(p.World.ID) }
+func (p RollbackPage) Path() string      { return withReturn(rollbackPath(p.World.ID), p.Return) }
+func (p RollbackPage) WorldPath() string { return cmp.Or(p.Return, worldPath(p.World.ID)) }
 func (p WorldPage) UpdatePath() string   { return worldPath(p.World.ID) + "/update" }
 func (ImportForm) VersionsPath() string  { return versionsPath("", "") }

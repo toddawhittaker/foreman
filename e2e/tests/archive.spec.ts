@@ -126,3 +126,26 @@ test("when every world is archived the list says so and keeps the way to add one
   await expect(foldout.getByRole("heading", { level: 2 })).toHaveCount(2);
   await checkPage(page);
 });
+
+// Unarchive on an archived row of the list comes back to the list, where the
+// world is in the main list again and the toast links to it.
+test("unarchive from the list stays on the list", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  seedSecond(foreman);
+  await page.goto("/worlds/second");
+  await page.getByRole("button", { name: "Archive world", exact: true }).click();
+  await expect(page.locator("h1 .badge")).toHaveText("Archived");
+
+  await page.goto("/worlds");
+  await page.locator("#archived-worlds summary").click();
+  await page.locator("#act-unarchive-second").click();
+  await expect(page).toHaveURL(/\/worlds(\?unarchived=second)?$/);
+  const toast = page.locator("#toasts .toast--success");
+  await expect(toast).toContainText("Second is unarchived.");
+  await expect(page.locator("#archived-worlds")).toHaveCount(0);
+  await expect(page.locator("ul.worlds > li")).toHaveCount(2);
+  await checkPage(page);
+  await toast.getByRole("link", { name: "Open Second" }).click();
+  await expect(page).toHaveURL("/worlds/second");
+});

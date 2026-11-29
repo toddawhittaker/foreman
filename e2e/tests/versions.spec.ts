@@ -186,13 +186,18 @@ test.describe("with the fake game", () => {
     await expect(page.getByRole("link", { name: "Roll back to 2.1.24" })).toBeVisible();
     await checkPage(page);
 
-    // A stopped world rolls back before the reply and lands on Snapshots with the undo snapshot.
+    // A stopped world rolls back before the reply and comes back to its page,
+    // whose toast links to the snapshots, where the undo snapshot is named.
     await page.getByRole("link", { name: "Roll back to 2.1.24" }).click();
     await expect(page.getByLabel("Countdown in seconds")).toHaveCount(0);
     await checkPage(page);
     await page.getByRole("button", { name: "Roll back to 2.1.24" }).click();
-    await expect(page).toHaveURL(/\/worlds\/base\/snapshots(\?undo=.*)?$/);
+    await expect(page).toHaveURL(/\/worlds\/base(\?restored-.*)?$/);
     expect(diskVersion(foreman, "base")).toBe("2.1.24");
+    const toast = page.locator("#toasts .toast--success");
+    await expect(toast).toContainText('Base is restored from the snapshot "Before update".');
+    await checkPage(page);
+    await toast.getByRole("link", { name: "Open its snapshots" }).click();
     await expect(page.locator("main")).toContainText("Before restore");
     expect(await creates(g)).toBe(before);
     expect(foreman.logs()).not.toMatch(/"level":"ERROR"/);
@@ -323,7 +328,8 @@ test.describe("with the fake game", () => {
     await page.getByRole("link", { name: "Roll back to 2.1.24" }).click();
     await checkPage(page);
     await page.getByRole("button", { name: "Roll back to 2.1.24" }).click();
-    await expect(page).toHaveURL(/\/worlds\/second\/snapshots(\?undo=.*)?$/);
+    await expect(page).toHaveURL(/\/worlds\/second(\?restored-.*)?$/);
+    await expect(page.locator("#toasts .toast--success")).toContainText('Second is restored from the snapshot "Before update".');
     expect(diskVersion(foreman, "second")).toBe("2.1.24");
     expect(await creates(g)).toBe(before);
     expect(foreman.logs()).not.toMatch(/"level":"ERROR"/);

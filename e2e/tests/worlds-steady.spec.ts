@@ -172,6 +172,13 @@ test("Restore opened from the Snapshots tab keeps Snapshots highlighted, and fro
   await page.getByRole("link", { name: /^Cancel/ }).click();
   await expect(page).toHaveURL("/snapshots");
 
+  // The restore itself comes back to the tab too, with its toast.
+  await page.getByRole("link", { name: /^Restore/ }).first().click();
+  await page.getByRole("button", { name: "Restore snapshot" }).click();
+  await expect(page).toHaveURL(/\/snapshots(\?restored-.*)?$/);
+  await expect(page.locator("#toasts .toast--success")).toContainText('Second is restored from the snapshot "Keep me".');
+  await checkPage(page);
+
   await page.goto("/worlds/second/snapshots");
   await page.getByRole("link", { name: /^Restore/ }).first().click();
   await expect(nav.getByRole("link", { name: "Worlds" })).toHaveAttribute("aria-current", "true");
