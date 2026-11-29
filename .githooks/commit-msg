@@ -1,7 +1,14 @@
 #!/bin/sh
-# Refuses a commit message that credits an AI assistant as a co-author.
+# Refuses a commit message that credits an AI assistant: a co-author line
+# that names one, or a "generated with" line (docs/WORKFLOW.md, "Commit
+# messages"). The pattern is in ai-credit.pattern beside this file, so a
+# CI check of pull request titles and bodies can read the same one.
 # Enable with: git config core.hooksPath .githooks
-if ! .github/ai-trailer-check "$1"; then
-  echo "commit-msg: remove the AI attribution line from the message (docs/WORKFLOW.md, \"Secret scanning\")." >&2
-  exit 1
-fi
+grep -Eiq -f "$(dirname "$0")/ai-credit.pattern" "$1"
+case $? in
+  0) echo "commit-msg: remove the AI co-author or \"generated with\" line from the message." >&2
+     exit 1 ;;
+  1) exit 0 ;;
+  *) echo "commit-msg: could not read the message or the pattern; refusing the commit." >&2
+     exit 1 ;;
+esac
