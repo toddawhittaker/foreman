@@ -10,8 +10,13 @@
 
   function followLog(frame) {
     const box = frame.querySelector(".log");
-    // The game log's lines are spans in a pre; chat's are list items.
-    const pre = (box.querySelector("pre") || box.querySelector("ol"));
+    // The lines are in the box's shadow root, which the page declares, so a
+    // new line restyles only the log (DESIGN 8.5). The game log's lines are
+    // spans in a pre; chat's are list items.
+    const shadow = box.shadowRoot;
+    const pre = (shadow.querySelector("pre") || shadow.querySelector("ol"));
+    // time.js looks only through the page, not into a shadow root.
+    window.foremanTimes?.run(shadow);
     const jump = frame.querySelector("button");
     const max = Number(frame.dataset.maxLines);
 
@@ -85,7 +90,7 @@
     const dateOf = (line) => (line.hidden ? "" : line.querySelector(":scope > .log-time > .log-date")?.textContent.trim() || "");
     // Marks the lines from the given one to the end. The day they continue
     // is that of the nearest shown, dated line before it, so a batch costs
-    // what it adds, not what the log holds (DESIGN 6, "Performance").
+    // what it adds, not what the log holds (DESIGN 8.5).
     const markDays = (from) => {
       let day = "";
       for (let prev = from?.previousElementSibling; prev && !day; prev = prev.previousElementSibling) day = dateOf(prev);

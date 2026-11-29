@@ -2669,7 +2669,10 @@ No infinite scroll.
   <h2 id="log-heading">Game log</h2>
   <div class="log-frame">
     <div class="log" tabindex="0" role="region" aria-label="Game log lines">
-      <pre>…</pre>
+      <template shadowrootmode="open">
+        <link rel="stylesheet" href="/static/log.css?v=…">
+        <pre lang="en">…</pre>
+      </template>
     </div>
     <button type="button" class="button" hidden>Jump to newest</button>
   </div>
@@ -2704,10 +2707,11 @@ Inside it, the command field comes above its history:
 
 Classes and their contract:
 
-- `log`: the scroll box. Holds one `pre` (the game log) or one `ol.console-history`. It
-  must keep `tabindex="0"`, `role="region"` and an `aria-label`, because a
-  scrolling box needs a name and a keyboard stop. Nothing inside it may set
-  its own width; lines wrap.
+- `log`: the scroll box. The game log's box holds its `pre` in a shadow
+  root (below); the console history's box holds one `ol.console-history`
+  directly. It must keep `tabindex="0"`, `role="region"` and an
+  `aria-label`, because a scrolling box needs a name and a keyboard stop.
+  Nothing inside it may set its own width; lines wrap.
 - `log-frame`: optional wrapper, used only when the box carries a "Jump to
   newest" button. The button floats over the log's bottom end corner
   (`--space-3` up from the foot, the card's padding in from the end, with
@@ -2804,7 +2808,28 @@ Classes and their contract:
   and state changes are announced through the badge (7.5) instead.
 - New lines are appended, not re-rendered, and the DOM keeps a fixed
   maximum (Epic 3 sets the number; 1,000 lines is a reasonable start).
-  Older lines are dropped from the top.
+  Older lines are dropped from the top. A batch costs what it adds, not
+  what the log holds: its day marks touch only its own lines, and the
+  first line when older ones were dropped.
+- **The lines sit in a shadow root.** The game log's `pre`, and Chat's
+  `ol.chat-lines` (8.14), are in the log box's shadow root, declared in the
+  page (`<template shadowrootmode="open">`), so the browser draws them
+  without script. Their rules are in `static/log.css`, linked inside that
+  shadow root and from nowhere else; the link holds the first paint as the
+  page's own style sheet does, so a line never shows unstyled. The box
+  itself (its face, size, padding, fade and mono face) stays in
+  `foreman.css`, and reaches the lines by inheritance, as do the tokens,
+  which are custom properties. A rule for the lines goes in `log.css`:
+  one in `foreman.css` does not reach them. The reason is speed: the
+  site's `:has()` rules make the browser restyle the whole page for each
+  change among the page's own elements, about 35 ms a batch on a full
+  1,000-line log, and inside the shadow root a batch restyles only the
+  log, about 1 ms. The box keeps the role, name and, for Chat, the live
+  region, so screen readers read the lines as before; find in page,
+  selecting and copying reach them too. With the box focused, Select all
+  takes the log's lines alone. A script reaches the lines through the
+  box's `shadowRoot`; `time.js` does not look inside it, so `log.js` puts
+  Chat's times in local time itself.
 - Auto-scroll follows new lines only while the view is at the bottom; if
   a person scrolls up to read, it stops following, and a "Jump to newest"
   button appears.
@@ -4644,12 +4669,13 @@ only, 7.5), then the Server tabs with Chat current.
 <section class="panel" aria-labelledby="chat-heading">
   <h2 id="chat-heading" class="visually-hidden">Chat</h2>
   <div class="log-frame">
-    <div class="log" tabindex="0" role="log" aria-label="Chat messages"><ol class="chat-lines">
+    <div class="log" tabindex="0" role="log" aria-label="Chat messages"><template shadowrootmode="open">
+      <link rel="stylesheet" href="/static/log.css?v=…"><ol class="chat-lines">
       <li><time datetime="2026-11-12T19:04:11Z">19:04</time>
         <span class="chat-name">Alice</span> <span class="chat-text" dir="auto">is anyone near the oil field?</span></li>
       <li class="chat-line--server"><time …>19:04</time>
         <span class="chat-name">Server</span> <span class="chat-text" dir="auto">todd: on my way</span></li>
-    </ol></div>
+    </ol></template></div>
     <button type="button" class="button" id="chat-jump" hidden>Jump to newest</button>
   </div>
   <form method="post" action="/worlds/family-base-2025/chat" id="chat-form" novalidate>
@@ -5124,7 +5150,8 @@ The rules the Epic 9 pages add to the stylesheet.
   raised face or border, so the table still reads as a table; open, the
   `.actions` row sits under the name with `gap: var(--space-2)`.
   `.player-actions .badge` sits on the name's line and never wraps.
-- `.chat-lines`: in the `log` box but in `--font-body` at `--text-md`, not
+- `.chat-lines`: in the `log` box's shadow root, styled by `static/log.css`
+  (8.5); in `--font-body` at `--text-md`, not
   mono; `li` a block with a hanging indent of `2ch`; `time` in
   `text-muted` with `font-variant-numeric: tabular-nums`; `.chat-name`
   weight 600 in `heading`; `.chat-line--server .chat-name` in `link`
@@ -5451,7 +5478,10 @@ sits in `shell.css` rather than in base so it still wins over a component
 link's resting colour. The factory map page's own `factorymap.css`, linked
 only from that page, is unlayered, so its rules beat any layered rule
 whatever the selectors; a new rule that must beat one of its rules belongs
-in it.
+in it. The Console's and Chat's log lines have their own `static/log.css`,
+linked only inside the log box's shadow root (8.5), where `foreman.css`
+does not reach; it is unlayered, and every rule for those lines belongs in
+it.
 
 A rule sits in the file of what it styles. A rule that names a page's own
 class or id belongs to that page, with a one-line comment saying why the

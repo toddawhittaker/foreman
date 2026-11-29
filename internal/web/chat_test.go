@@ -64,7 +64,9 @@ func TestChatTabShowsHistory(t *testing.T) {
 	for _, want := range []string{
 		`role="log"`, `aria-label="Chat messages"`, `data-max-lines="200"`, `Jump to newest`, `src="/static/log.js`,
 		`data-log-events="` + chatPath(id, "/events") + `?after=` + strconv.FormatUint(last[len(last)-1].Seq+1, 10) + `"`,
-		`<div class="log" tabindex="0" role="log" aria-label="Chat messages"><ol class="chat-lines">`, `data-log-html`,
+		// The list sits in the box's shadow root with the lines' own style sheet (DESIGN 8.5).
+		`<div class="log" tabindex="0" role="log" aria-label="Chat messages"><template shadowrootmode="open"><link rel="stylesheet" href="/static/log.css?v=`,
+		`"><ol class="chat-lines">`, `</ol></template></div>`, `data-log-html`,
 		`<span class="chat-name">alice</span> <span class="chat-text" dir="auto">&lt;b&gt;hi&lt;/b&gt; &amp; &#34;bye&#34;</span></li>`,
 		`<li class="chat-line--server"><time datetime="`,
 		`<span class="chat-name">Server</span> <span class="chat-text" dir="auto">on my way</span></li>`,

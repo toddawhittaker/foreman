@@ -489,6 +489,29 @@ func TestStylesheetUsesSizeTokens(t *testing.T) {
 	}
 }
 
+// The log lines' own sheet, linked inside the log box's shadow root (DESIGN
+// 8.5, 11), is held to the same rules: no conflicts and the size tokens.
+func TestLogStylesheetFollowsTheGuard(t *testing.T) {
+	css, err := stylesheet()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := staticFS.ReadFile("static/log.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := parseCSS("log.css", string(body))
+	if len(rules) < 20 {
+		t.Fatalf("read only %d rules from log.css", len(rules))
+	}
+	for _, c := range cssConflicts(rules) {
+		t.Error(c.msg)
+	}
+	for _, c := range rawTokenValues(rules, rootProperties(string(css)), rawValueExceptions) {
+		t.Error(c)
+	}
+}
+
 // The guard catches what it is for: a second rule that restyles a
 // component, and a raw value a token names.
 func TestStylesheetGuardCatchesPlantedMistakes(t *testing.T) {

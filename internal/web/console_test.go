@@ -233,7 +233,10 @@ func TestConsoleSendsAndAudits(t *testing.T) {
 		t.Fatalf("send: %d to %q\n%s", rep.StatusCode, rep.Header.Get("Location"), rep.body)
 	}
 	body := g.get(PathConsole)
-	for _, want := range []string{`<li id="last-reply">`, "You sent </span>/players online", "Online players (0):", `aria-label="Console history"`, `aria-label="Game log lines"`} {
+	// The game log's lines sit in the box's shadow root with their own style
+	// sheet, declared in the page so they show without script (DESIGN 8.5).
+	for _, want := range []string{`<li id="last-reply">`, "You sent </span>/players online", "Online players (0):", `aria-label="Console history"`, `aria-label="Game log lines"`,
+		`<template shadowrootmode="open"><link rel="stylesheet" href="/static/log.css?v=`, `"><pre lang="en">`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("console page lacks %q:\n%s", want, body)
 		}
