@@ -11,6 +11,8 @@
 //                                         lists (`playwright test --list --reporter=json > list.json`)
 //   node shards.mjs --times <report.json>...   new shard-times.json from Playwright JSON reports
 //   node shards.mjs --slices <n> <report.json> each slice's summed test time in that report
+//   node shards.mjs --drift <n> <report.json>  one warning line per way shard-times.json has gone stale
+//                                         against that report; nothing when it is still good (never fails on drift)
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +21,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const testDir = path.join(here, "tests");
 const timesFile = path.join(here, "shard-times.json");
 const defaultSlices = 12;
+
+// How far above the mean of the slices the slowest may run before the timings
+// count as drifted. CI runners differ by about 1.3x between slices of the same
+// code, so a margin under that warns on noise: the slices of the run that
+// followed the last rebalance (run 46316910257, 12 fresh slices) already had
+// their slowest 28% above the mean, so 35% leaves a margin above that noise
+// and still fires when a file outgrows its share.
+const driftMargin = 0.35;
 
 // The files Playwright finds under testDir with its default testMatch, named
 // relative to testDir as its reports name them.
@@ -108,6 +118,32 @@ function fileSeconds(report) {
 
 const readReport = (p) => fileSeconds(JSON.parse(fs.readFileSync(p, "utf8")));
 
+// Each slice's summed test time in a report, in slice order.
+function sliceSeconds(measured, times, n) {
+  return pack(specFiles(), times, n).map((s) => s.files.reduce((sum, f) => sum + (measured[f] ?? 0), 0));
+}
+
+const refresh = 'Refresh the timings with make e2e-times RUNS="<three green full runs>" (docs/WORKFLOW.md, "Checks").';
+
+// The ways the timings no longer match this run, as sentences; none when they
+// still do or when the report holds no tests.
+function driftWarnings(measured, times, n) {
+  if (Object.keys(measured).length === 0) return [];
+  const out = [];
+  const unmeasured = specFiles().filter((f) => !(f in times));
+  if (unmeasured.length) {
+    out.push(`${unmeasured.length} spec file${unmeasured.length === 1 ? " has" : "s have"} no entry in e2e/shard-times.json, so each counts as the median file: ${unmeasured.join(", ")}. ${refresh}`);
+  }
+  const secs = sliceSeconds(measured, times, n);
+  const mean = secs.reduce((a, b) => a + b, 0) / n;
+  const slowest = secs.indexOf(Math.max(...secs));
+  if (mean > 0 && secs[slowest] > mean * (1 + driftMargin)) {
+    const pct = Math.round((secs[slowest] / mean - 1) * 100);
+    out.push(`E2E slice ${slowest + 1}/${n} ran ${pct}% above the mean of the ${n} slices (more than ${Math.round(driftMargin * 100)}%), so e2e/shard-times.json no longer splits the suite evenly. ${refresh}`);
+  }
+  return out;
+}
+
 function parseSlice(arg) {
   const m = /^(\d+)\/(\d+)$/.exec(arg ?? "");
   const i = m && Number(m[1]);
@@ -168,10 +204,14 @@ if (mode === "--check") {
   const measured = readReport(rest[1]);
   const times = readTimes();
   if (!times) fail("The timings file is missing or not valid, so the slices were split by --shard.");
-  pack(specFiles(), times, n).forEach((s, i) => {
-    const secs = s.files.reduce((sum, f) => sum + (measured[f] ?? 0), 0);
-    console.log(`${i + 1}/${n}\t${Math.round(secs)}`);
-  });
+  sliceSeconds(measured, times, n).forEach((secs, i) => console.log(`${i + 1}/${n}\t${Math.round(secs)}`));
+} else if (mode === "--drift") {
+  const n = parseCount(rest[0]);
+  if (!rest[1]) fail("Give the run's Playwright JSON report.");
+  const measured = readReport(rest[1]);
+  const times = readTimes();
+  if (!times) fail("The timings file is missing or not valid, so the slices were split by --shard.");
+  for (const w of driftWarnings(measured, times, n)) console.log(w);
 } else {
   const [i, n] = parseSlice(mode);
   const times = readTimes();

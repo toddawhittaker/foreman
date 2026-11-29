@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Writes this CI run's timing to the job summary: each job's time, the spread
-# of the e2e slices, and the slowest end-to-end tests. Past the budget it
-# warns, never fails. Usage: ci-timing <Playwright JSON report, may be missing>
+# of the e2e slices, and the slowest end-to-end tests. Past the budget, or when
+# e2e/shard-times.json no longer fits the run (unmeasured spec files, a slice
+# far above the mean), it warns, never fails.
+# Usage: ci-timing <Playwright JSON report, may be missing>
 # Needs GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_STEP_SUMMARY.
 set -euo pipefail
 
@@ -14,6 +16,13 @@ started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/
 
 # Wall time: from the run's start to the last job that finished before this one.
 wall=$(jq -r --arg s "$started" '(map(.completed_at | fromdateiso8601) | max) - ($s | fromdateiso8601)' <<< "$jobs")
+
+# Whether the timings still fit this run (e2e/shards.mjs --drift): one line per
+# problem, nothing when they fit, the report is missing or the timings are unreadable.
+drift=
+if [ -n "$report" ] && [ -s "$report" ]; then
+  drift=$(node e2e/shards.mjs --drift 12 "$report" 2>/dev/null) || drift=
+fi
 
 mmss() { printf '%dm%02ds' $(($1 / 60)) $(($1 % 60)); }
 
@@ -41,6 +50,9 @@ mmss() { printf '%dm%02ds' $(($1 / 60)) $(($1 % 60)); }
     while IFS=$'\t' read -r slice secs; do echo "| $slice | $(mmss $((secs / 3))) |"; done <<< "$balance"
     echo
   fi
+  if [ -n "$drift" ]; then
+    while IFS= read -r line; do echo "**Warning:** $line"; echo; done <<< "$drift"
+  fi
   if [ -n "$report" ] && [ -s "$report" ]; then
     echo "### The 20 slowest end-to-end tests"
     echo
@@ -56,4 +68,7 @@ mmss() { printf '%dm%02ds' $(($1 / 60)) $(($1 % 60)); }
 
 if [ "$wall" -gt $((budget_min * 60)) ]; then
   echo "::warning::This CI run took $(mmss "$wall"), over the ${budget_min}-minute budget. See the CI timing summary for the slow jobs and tests."
+fi
+if [ -n "$drift" ]; then
+  while IFS= read -r line; do echo "::warning::$line"; done <<< "$drift"
 fi
