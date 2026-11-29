@@ -196,7 +196,7 @@ test("a new token's page shows both addresses, each with its own copy button", {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/mcp$/);
 });
 
-// The 320 px language sweep (i18n-layout-*.spec.ts) does not visit this page, so its two screens
+// The 320 px language sweep (the i18n-*layout* specs) does not visit this page, so its two screens
 // are checked here: the longest translations still fit at 320 px and pass axe.
 for (const lang of languages) {
   test(`${lang}: the page and the created page fit and pass axe`, { tag: "@looks" }, async ({ page, foreman }) => {
