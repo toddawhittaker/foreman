@@ -33,12 +33,18 @@ the whole run stays under the free plan's limit of 20 jobs at once.
 `e2e/shards.mjs` packs whole spec files into the slices so each holds
 about the same measured time, from each file's median time over a few
 green runs in `e2e/shard-times.json`. A new spec file counts as the
-median file and still runs; slice 1 checks that every spec file is in
-exactly one slice. If the timings file cannot be read, the slices fall
-back to Playwright's own `--shard` split by test count. When spec files
-are added, split or grow, refresh the timings from three green full
-runs with `make e2e-times RUNS="<run id> <run id> <run id>"`, within a
-week of the runs, while their blob reports are kept. The timing report
+median file and still runs. In CI, slice 1 also fails unless every spec
+file is in exactly one slice and the files packed are those that
+`playwright test --list` finds over all of `tests/`, so a `testMatch` or
+`testIgnore` that hides a file shows. If the timings file cannot be
+read, the slices fall back to Playwright's own `--shard` split by test
+count: locally the slices together still run every test, but in CI
+slice 1 fails its check, so an unreadable timings file turns the run
+red (slices 2 to 12 alone would run the fallback). When spec files are added, split or grow,
+refresh the timings with `make e2e-times RUNS="<run id> <run id> <run
+id>"`, from three green full runs (every slice passed, none a partial
+re-run of failed jobs; each run's latest attempt is read), within a week
+of the runs, while their blob reports are kept. The timing report
 below shows each slice's summed test time, so a drifting split shows. A
 test
 tagged `@looks` runs in all four projects (both themes, at desktop and at

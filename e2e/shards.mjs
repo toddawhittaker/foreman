@@ -6,6 +6,9 @@
 //
 //   node shards.mjs <i>/<n>               the spec files of slice i, one per line
 //   node shards.mjs --check [n]           fail unless every spec file is in exactly one of n slices
+//   node shards.mjs --check [n] --playwright <list.json>
+//                                         the same, and fail unless the files are those Playwright itself
+//                                         lists (`playwright test --list --reporter=json > list.json`)
 //   node shards.mjs --times <report.json>...   new shard-times.json from Playwright JSON reports
 //   node shards.mjs --slices <n> <report.json> each slice's summed test time in that report
 import fs from "node:fs";
@@ -33,6 +36,21 @@ function specFiles() {
   };
   walk(testDir);
   return found.sort();
+}
+
+// The spec files Playwright's own listing names, relative to testDir. The JSON
+// reporter nests a file's tests under a suite named for the file.
+function playwrightFiles(listFile) {
+  let report;
+  try {
+    report = JSON.parse(fs.readFileSync(listFile, "utf8"));
+  } catch {
+    fail(`${listFile} is not the JSON that "playwright test --list --reporter=json" prints.`);
+  }
+  if (!Array.isArray(report.suites)) fail(`${listFile} has no suites; Playwright found no tests or failed to list them.`);
+  const errors = (report.errors ?? []).map((e) => e.message ?? String(e));
+  if (errors.length) fail(`Playwright could not list the tests:\n${errors.join("\n")}`);
+  return [...new Set(report.suites.map((s) => s.file))].sort();
 }
 
 // The measured seconds per file, or null when the file is missing or malformed.
@@ -112,7 +130,9 @@ function fail(msg) {
 const [mode, ...rest] = process.argv.slice(2);
 
 if (mode === "--check") {
-  const n = parseCount(rest[0]);
+  const at = rest.indexOf("--playwright");
+  if (at !== -1 && !rest[at + 1]) fail("Give the file Playwright's JSON listing was saved to after --playwright.");
+  const n = parseCount(at === 0 ? undefined : rest[0]);
   const times = readTimes();
   if (!times) fail(`${path.relative(process.cwd(), timesFile)} is missing or not valid; CI would fall back to --shard.`);
   const files = specFiles();
@@ -125,9 +145,14 @@ if (mode === "--check") {
     if (in_.length !== 1) problems.push(`${f} is in ${in_.length === 0 ? "no slice" : `slices ${in_.join(", ")}`}.`);
   }
   slices.forEach((s, i) => s.files.length === 0 && problems.push(`Slice ${i + 1}/${n} has no files.`));
+  if (at !== -1) {
+    const theirs = playwrightFiles(rest[at + 1]);
+    for (const f of files) if (!theirs.includes(f)) problems.push(`${f} is packed here but Playwright does not list it.`);
+    for (const f of theirs) if (!files.includes(f)) problems.push(`${f} is listed by Playwright but no slice holds it.`);
+  }
   if (problems.length) fail(problems.join("\n"));
   const missing = files.filter((f) => !(f in times));
-  console.log(`All ${files.length} spec files are in exactly one of ${n} slices.`);
+  console.log(`All ${files.length} spec files are in exactly one of ${n} slices${at === -1 ? "" : ", and they are the files Playwright lists"}.`);
   if (missing.length) console.log(`No measured time yet, so each counts as the median: ${missing.join(", ")}.`);
 } else if (mode === "--times") {
   if (rest.length === 0) fail("Give one or more Playwright JSON reports.");
