@@ -50,6 +50,8 @@
   {{- /* Delete selected comes before the list in the code, one Shift+Tab from the
        first box, and floats at the window's foot on screen (DESIGN 8.3). With
        script it shows once a box is ticked. */}}
+  {{- /* Select all ticks every box in the list; it shows only with script, above the list (DESIGN 8.3). */}}
+  <label class="check select-all" data-select-all hidden><input type="checkbox"><span>{{t "worlds.snapshots.select_all"}}</span></label>
   <div class="actions select-bar" data-select-bar>
     <span class="select-bar__count" data-tick-count aria-hidden="true"></span>
     <button type="submit" class="button button--risky" data-needs-tick>{{t "worlds.snapshots.delete_selected"}}</button>
