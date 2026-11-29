@@ -116,7 +116,9 @@ test("turning MCP access on moves neither the plates nor its button's row", asyn
     const button = await box(page, "#act-mcp");
     await page.locator("#act-mcp").click();
     await expect(page.locator("#act-mcp")).toHaveAttribute("value", on ? "off" : "on");
-    await expect(page.locator("#toasts > [data-toast]")).toHaveCount(1);
+    // The newest toast is this click's; one still showing from the last
+    // round comes back above it (DESIGN 6, "Toasts").
+    await expect(page.locator("#toasts > [data-toast]").first()).toHaveText(`Done: Turned MCP access ${on ? "on" : "off"}.`);
     expect(await place(), label).toEqual(before);
     expect((await box(page, "#act-mcp")).y, label).toBe(button.y);
   });

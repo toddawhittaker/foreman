@@ -75,7 +75,7 @@ test("make an online player admin in two clicks, then undo it in one more", { ta
   await checkPage(page);
 
   await page.getByRole("button", { name: "Undo: remove alice as admin" }).click();
-  await expect(page.locator("#toasts .toast")).toContainText("alice is no longer an admin of Base.");
+  await expect(page.locator("#toasts .toast").first()).toContainText("alice is no longer an admin of Base.");
   await expectWithin(clicks, 3, "Make a player admin, then undo it");
   expect(await commands(fakeGame!)).toContain("/demote alice");
   await page.locator("#ps-alice").click();
