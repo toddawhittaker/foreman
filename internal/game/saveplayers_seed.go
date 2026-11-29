@@ -250,15 +250,26 @@ func (c *Controller) seedRunning(id string) bool {
 	return c.seeds.running[id] > 0
 }
 
-// seedBegan counts a read of the world as running; seedEnded ends it and
-// tells the world's pages. s.mu is held for seedBegan.
-func (s *seedState) seedBegan(id string) {
+// beginSeed counts a read of the world as running and tells the world's
+// pages, unless alone is set and a read of the world runs already. It
+// reports whether it counted one; seedEnded ends it.
+func (c *Controller) beginSeed(id string, alone bool) bool {
+	s := &c.seeds
+	s.mu.Lock()
+	if alone && s.running[id] > 0 {
+		s.mu.Unlock()
+		return false
+	}
 	if s.running == nil {
 		s.running = map[string]int{}
 	}
 	s.running[id]++
+	s.mu.Unlock()
+	c.world(id).hub.Publish(Update{Kind: UpdateSavePlayers})
+	return true
 }
 
+// seedEnded ends a read beginSeed counted and tells the world's pages.
 func (c *Controller) seedEnded(id string) {
 	c.seeds.mu.Lock()
 	if c.seeds.running[id]--; c.seeds.running[id] <= 0 {
@@ -282,8 +293,9 @@ func (c *Controller) playersReadDue(id string) bool {
 
 // readPlayersBeforeStart reads the world's players before its game starts,
 // when the record is due and no game runs on this Foreman, so a world that
-// always runs is still read: at a start, and at a restart once its stop is
-// done (SPEC 8.14, Decision 2026-11-29). The caller holds the world's lock,
+// always runs is still read: at a start, a switch that starts, and a restart
+// or a restore that starts once its stop is done (SPEC 8.14, Decision
+// 2026-11-29). The caller holds the world's lock,
 // and its start has not made the container yet, so the read neither takes
 // the lock nor is refused as the world is starting. The read has its usual
 // memory limit and time (SPEC 8.16), and its result reaches the pages as it
@@ -293,10 +305,7 @@ func (c *Controller) readPlayersBeforeStart(ctx context.Context, id string) {
 	if c.seeds.noAuto || !c.playersReadDue(id) || !c.noGameRunsNow() {
 		return
 	}
-	c.seeds.mu.Lock()
-	c.seeds.seedBegan(id)
-	c.seeds.mu.Unlock()
-	c.world(id).hub.Publish(Update{Kind: UpdateSavePlayers})
+	c.beginSeed(id, false)
 	defer c.seedEnded(id)
 	c.log.Info("reading the players of the save before the game starts", "world", id)
 	c.keepSeed(withWorldLockHeld(ctx, id), id)
@@ -320,15 +329,11 @@ func (c *Controller) noGameRunsNow() bool {
 // startSeed starts a read of the world's save unless one runs. It reports
 // whether a read is running; false only after shutdown.
 func (c *Controller) startSeed(id string) bool {
-	s := &c.seeds
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.running[id] > 0 {
+	if !c.beginSeed(id, true) {
 		return true
 	}
-	s.seedBegan(id)
 	if !c.spawn(func() { c.runSeed(id) }) {
-		delete(s.running, id)
+		c.seedEnded(id)
 		return false
 	}
 	return true

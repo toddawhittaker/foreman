@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -679,9 +681,10 @@ func (r *seedRig) containerRunning(id string) bool {
 	return err == nil && cont.State.Status == "running"
 }
 
-// Decision 2026-11-29: a start, a restart and a switch read a due record
-// before the game's container starts, while no game runs on this Foreman; a
-// read that fails is recorded and does not stop the start.
+// Decision 2026-11-29: a start, a restart, a switch and a restore that
+// starts read a due record before the game's container starts, while no
+// game runs on this Foreman; a read that fails is recorded and does not stop
+// the start.
 func TestStartReadsADueRecordFirst(t *testing.T) {
 	type probe struct {
 		reads   int
@@ -742,6 +745,59 @@ func TestStartReadsADueRecordFirst(t *testing.T) {
 		if rec, _ := r.record(); rec.Inexact {
 			t.Error("the read before the restart's start left the record inexact")
 		}
+	})
+	t.Run("restart with a tracker that lags", func(t *testing.T) {
+		// The game rewrites its save as it quits, and the tracker takes in
+		// that save only after the stop's save wait has ended: the start
+		// waits for the tracker, so the record it moves to the new save is
+		// not read again.
+		r, p := newProbe(t, false)
+		read := r.c.seeds.read
+		r.stop() // only the proxied controller runs
+		r.proxyDocker(rigOptions{}, func(w http.ResponseWriter, req *http.Request, next http.Handler) {
+			if req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/stop") {
+				s, _, _ := r.worlds.LoadTarget(r.id)
+				later := s.ModTime.Add(time.Second)
+				if err := os.Chtimes(filepath.Join(r.worldDir(r.id), world.SavesDir, s.Name), later, later); err != nil {
+					t.Error(err)
+				}
+			}
+			next.ServeHTTP(w, req)
+		})
+		r.c.seeds.noAuto, r.c.seeds.read = false, read
+		// The fake game names the save it loads save.zip, and the tracker
+		// moves a record only for the save the game loaded.
+		r.putSave(r.id, "2.1.24-no-space-age.zip", "save.zip", time.Now())
+		r.start(r.id)
+		r.waitState(r.id, StateRunning)
+		tr := r.c.tracked(r.id)
+		tr.mu.Lock()
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			tr.mu.Unlock()
+		}()
+		if err := r.c.Restart(context.Background(), r.id, admin, StopOptions{}, StartOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		check(t, r, p, 1, saveplayers.ResultOK)
+	})
+	t.Run("restore", func(t *testing.T) {
+		r, p := newProbe(t, false)
+		r.start(r.id)
+		r.waitState(r.id, StateRunning)
+		// The snapshot keeps the record, and the restore brings it back: an
+		// inexact one is due.
+		rec, _ := r.record()
+		rec.Inexact = true
+		r.writePlayersRecord(r.id, rec)
+		snap, err := r.c.Snapshot(context.Background(), r.id, admin, "good")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.c.Restore(context.Background(), r.id, admin, snap.Name, StopOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		check(t, r, p, 2, saveplayers.ResultOK)
 	})
 	t.Run("switch", func(t *testing.T) {
 		r, p := newProbe(t, false)

@@ -2331,15 +2331,16 @@ they were last seen. (P1)
   - While a read runs, the list it will replace stays, with a "Reading"
     note in the read button's place on the Overview page and under the
     Server page's Players panel.
-  - **Read before a start.** A start, a restart (once its stop is done) or a
-    switch that starts a world whose record is due (missing, unreadable,
-    made for another save, or inexact) reads the save first, while no game
-    runs on this Foreman, then starts the game. The read has its usual
-    limits (8.16) and its result arrives live; the start takes its time,
-    within the "Check the world" step, and the Server page's play time and
-    Players panel say the save is being read. A read that fails is recorded
-    as any other and does not stop the start. The read is the start's own:
-    it runs under the start's lock and is not cancelled by it.
+  - **Read before a start.** A Start, a Restart (once its stop is done), a
+    Switch that starts, or a restore that starts a world whose record is
+    due (missing, unreadable, made for another save, or inexact) reads the
+    save first, while no game runs on this Foreman, then starts the game.
+    The read has its usual limits (8.16) and its result arrives live; the
+    start takes its time, within the "Check the world" step, and the
+    Server page's play time and Players panel say the save is being read.
+    A read that fails is recorded as any other and does not stop the
+    start. The read is the start's own: it runs under the start's lock and
+    is not cancelled by it.
   - A world whose save cannot be read still shows the players and sessions
     Foreman tracked itself, and their count.
 - **Where it shows.** The full list is on the world's Overview page. The
@@ -2386,9 +2387,9 @@ and its factory map (5.16) by running the save in a one-off container
 - **Every start cancels a read.** A start of the world, a switch, an
   update, a rollback, a mod change or a restart cancels any read of it and
   waits until its container is removed before the game's container is
-  made; a read asked for meanwhile is refused. The read a start runs
-  itself before its container (8.14, read before a start) is the one
-  exception.
+  made; a read asked for meanwhile is refused. The read that a Start, a
+  Restart, a Switch that starts, or a restore that starts runs itself
+  before its container (8.14, read before a start) is the one exception.
 - **A world's lock cancels a read.** Any operation that takes a world's
   lock, a person's or Foreman's own (a snapshot, a restore, the mod
   settings run), first cancels that world's players read or factory map

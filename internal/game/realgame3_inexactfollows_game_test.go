@@ -4,8 +4,9 @@ package game
 
 // Decision 2026-11-29, on the real game: a record that Foreman's own restart
 // marked inexact follows the save the game rewrites at a restart, keeping
-// its play time and players and staying inexact; and a start with a record
-// made for another save reads the save before the game's container starts.
+// its play time and players and staying inexact; a start with a record
+// made for another save reads the save before the game's container starts;
+// and a restart with an exact record moves it and reads nothing.
 // The game runs in a sidecar's network that publishes no port. Run by `make
 // test-game`, never by `make verify`.
 
@@ -117,6 +118,26 @@ func TestRealGameInexactRecordFollowsRestart(t *testing.T) {
 			t.Errorf("the read gives %d ticks, below the %d tracked", read.GameTicks, after.GameTicks)
 		}
 		t.Logf("READ FIRST at %s, container started %s, %d ticks", read.Seed.At, st.StartedAt, read.GameTicks)
+
+		// An exact record for the save that loads, and a restart with reads
+		// by themselves on: the stop's last save moves the record before the
+		// start looks, so the start reads nothing (SPEC 8.14).
+		waitState(t, c2, id, StateRunning, time.Minute)
+		time.Sleep(5 * time.Second)
+		if err := c2.Restart(ctx, id, admin, StopOptions{Countdown: time.Second}, StartOptions{}); err != nil {
+			t.Fatalf("restart with an exact record: %v\nlog:\n%s", err, strings.Join(logLines(c2, id), "\n"))
+		}
+		waitState(t, c2, id, StateRunning, time.Minute)
+		kept := ifrRecord(t, e, id)
+		target, _, _ = e.worlds.LoadTarget(id)
+		if !kept.Seed.At.Equal(read.Seed.At) {
+			t.Errorf("the restart read the save again at %s (last read %s): the exact record was due", kept.Seed.At, read.Seed.At)
+		}
+		if !sameSave(kept.Basis, target) || kept.Basis.Same(read.Basis) || kept.Inexact {
+			t.Errorf("after the restart the record is for %+v (inexact %v), was %+v; the world loads %s (%d bytes, %s): want it moved, exact",
+				kept.Basis, kept.Inexact, read.Basis, target.Name, target.Size, target.ModTime)
+		}
+		t.Logf("EXACT FOLLOWED %s -> %s, no read", read.Basis.Modified, kept.Basis.Modified)
 		if err := c2.Stop(ctx, id, admin, StopOptions{Countdown: time.Second}); err != nil {
 			t.Fatalf("last stop: %v", err)
 		}

@@ -441,8 +441,11 @@ type worldRun struct {
 	following    bool
 	followGen    int
 	followCancel context.CancelFunc
-	followedRun  time.Time // the run the follower reads
-	lastLineAt   time.Time // Docker's time for the last line read, to resume from
+	// followDone is closed when the current follower has handled its last
+	// line, the players record's part too (followLocked).
+	followDone  chan struct{}
+	followedRun time.Time // the run the follower reads
+	lastLineAt  time.Time // Docker's time for the last line read, to resume from
 
 	op       *Operation // the operation running now, or the last one
 	opState  State      // what the operation shows while it runs; "" to let the container decide

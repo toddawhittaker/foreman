@@ -235,8 +235,8 @@ func (c *Controller) checkLocked(ctx context.Context, o *opRun, by Actor, opts S
 	if err != nil {
 		return err
 	}
-	// A restart reads here, once its stop is done, and a switch for the
-	// world it starts (SPEC 8.14).
+	// A restart and a restore read here, once their stop is done, and a
+	// switch for the world it starts (SPEC 8.14).
 	c.readPlayersBeforeStart(ctx, id)
 	o.done(StepCheck)
 	return c.anywaySnapshot(o, by, check)
@@ -580,10 +580,17 @@ func (c *Controller) stopWarn(ctx context.Context, o *opRun, countdown time.Dura
 	o.show(StateStopping)
 	o.begin(StepStopContainer)
 	restore := c.markStopping(w)
+	w.mu.Lock()
+	followEnd := w.followEndLocked(cont.ID)
+	w.mu.Unlock()
 	if err := c.docker.StopContainer(ctx, cont.ID, StopGraceSeconds); err != nil && !errors.Is(err, docker.ErrNotModified) {
 		restore()
 		return err
 	}
+	// The save the game writes as it quits reaches the players record only
+	// once the follower has handled its line: what starts next, such as a
+	// restart's read before its start, sees the record moved to it.
+	c.waitFollowEnd(ctx, followEnd)
 	c.refresh(ctx, w, cont.ID)
 	o.done(StepStopContainer)
 	return nil
