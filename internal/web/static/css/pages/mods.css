@@ -1642,7 +1642,9 @@ ol.plan-steps > li:not(:last-child)::after {
       grid-row: 3 / -1;
     }
 
-    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #plan-panel > .empty {
+    /* The empty plan's body: everything under its title band, as the
+       results' body above; the shared .empty keeps its own look. */
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #plan-panel > :not(h2, .plan-panel__head) {
       grid-row: 3;
     }
 
