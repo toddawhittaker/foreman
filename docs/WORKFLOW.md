@@ -32,8 +32,10 @@ Playwright tests in twelve slices side by side, three workers each, so
 the whole run stays under the free plan's limit of 20 jobs at once.
 `e2e/shards.mjs` packs whole spec files into the slices so each holds
 about the same measured time, from each file's median time over a few
-green runs in `e2e/shard-times.json`. A new spec file counts as the
-median file and still runs. In CI, slice 1 also fails unless every spec
+green runs in `e2e/shard-times.json`. The slices stay at twelve with
+three workers each. A file is packed whole, so a file that outgrows a
+slice's share is split into several files, as `i18n.spec.ts` was. A new
+spec file counts as the median file and still runs. In CI, slice 1 also fails unless every spec
 file is in exactly one slice and the files packed are those that
 `playwright test --list` finds over all of `tests/`, so a `testMatch` or
 `testIgnore` that hides a file shows. If the timings file cannot be
