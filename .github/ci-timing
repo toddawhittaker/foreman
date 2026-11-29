@@ -33,6 +33,14 @@ mmss() { printf '%dm%02ds' $(($1 / 60)) $(($1 % 60)); }
     echo "E2E slices: fastest $(mmss "$fast"), slowest $(mmss "$slow")."
     echo
   fi
+  # Each slice's summed test time over its three workers shows how evenly
+  # e2e/shard-times.json still splits the suite.
+  if [ -n "$report" ] && [ -s "$report" ] && balance=$(node e2e/shards.mjs --slices 12 "$report" 2>/dev/null); then
+    echo "| E2E slice | Test time / 3 workers |"
+    echo "| --- | --- |"
+    while IFS=$'\t' read -r slice secs; do echo "| $slice | $(mmss $((secs / 3))) |"; done <<< "$balance"
+    echo
+  fi
   if [ -n "$report" ] && [ -s "$report" ]; then
     echo "### The 20 slowest end-to-end tests"
     echo

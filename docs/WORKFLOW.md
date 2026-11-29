@@ -29,7 +29,18 @@ together check the same things as `make ci`, plus the image size limit:
 `make verify` is split into `vet`, `lint` and `test` jobs, the type check
 runs with `e2e`, and `image` builds the container. The `e2e` job runs the
 Playwright tests in twelve slices side by side, three workers each, so
-the whole run stays under the free plan's limit of 20 jobs at once. A test
+the whole run stays under the free plan's limit of 20 jobs at once.
+`e2e/shards.mjs` packs whole spec files into the slices so each holds
+about the same measured time, from each file's median time over a few
+green runs in `e2e/shard-times.json`. A new spec file counts as the
+median file and still runs; slice 1 checks that every spec file is in
+exactly one slice. If the timings file cannot be read, the slices fall
+back to Playwright's own `--shard` split by test count. When spec files
+are added, split or grow, refresh the timings from three green full
+runs with `make e2e-times RUNS="<run id> <run id> <run id>"`, within a
+week of the runs, while their blob reports are kept. The timing report
+below shows each slice's summed test time, so a drifting split shows. A
+test
 tagged `@looks` runs in all four projects (both themes, at desktop and at
 320 px); any other test runs once, in desktop-dark (DESIGN 10).
 Each end-to-end test has 30 seconds (`e2e/tests/cap.ts`). A test that
@@ -44,7 +55,8 @@ one HTML report, the `e2e-report-<attempt>` artifact on the run's page,
 kept 14 days. Download it and open `index.html` to see every test, its
 time, and the trace of any failure. The same job writes a timing report
 to the run's summary page (`.github/ci-timing`): each job's time, the
-fastest and slowest e2e slice, and the 20 slowest tests. When the run
+fastest and slowest e2e slice, each slice's summed test time over its
+three workers, and the 20 slowest tests. When the run
 takes longer than its 15-minute budget, it adds a warning to the run; it
 never fails it. The `ci` job does not wait for it.
 
