@@ -282,8 +282,10 @@ const specimenGroups: [string, SpecimenPage[]][] = [
 test.describe("specimens match the real components", () => {
   test.use({ fakeGameOn: true });
 
-  // One test per width and page group, so each stays well under the time cap.
-  for (const width of shellWidths) for (const [group, pages] of specimenGroups) test(`on ${group}, in both themes, at ${width} px`, async ({ page, foreman, fakeGame }) => {
+  // One test per width, page group and theme, so each stays well under the
+  // time cap: on CI each look on the large component page takes about 150 ms,
+  // and both themes in one test ran past the cap at 1280 px.
+  for (const width of shellWidths) for (const [group, pages] of specimenGroups) for (const theme of ["light", "dark"] as const) test(`on ${group}, in the ${theme} theme, at ${width} px`, async ({ page, foreman, fakeGame }) => {
     await setUpModsWorld(page, foreman, fakeGame!, { mods: { "flow-control": "2.1", other: { factorio: "2.1", enabled: false } }, start: true });
     // A world that is not active can be deleted, so its confirmation page is the component's.
     seedSecond(foreman);
@@ -291,30 +293,28 @@ test.describe("specimens match the real components", () => {
     const names = specimenPages.flatMap(([, pairs]) => pairs.map((p) => p.name));
     expect(names.length, "each pair has its own name").toBe(new Set(names).size);
     await page.setViewportSize({ width, height: 900 });
-    for (const theme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: theme });
-      const real: Record<string, Look> = {};
-      const here = pages.map(([path, pairs, prepare]) => ({ path, prepare, pairs: pairs.filter((p) => (p.widths ?? wide).includes(width)) })).filter((e) => e.pairs.length > 0);
-      for (const { path, pairs, prepare } of here) {
-        await page.goto(path);
-        await prepare?.(page);
-        for (const p of pairs) {
-          if (p.menu) await openMenu(page);
-          // The account menu the pairs before left open would lie over it.
-          if (p.hover) await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("header.site details[open]").forEach((d) => (d.open = false)));
-          if (p.hover) await point(page.locator(p.real));
-          real[p.name] = await look(page.locator(p.real), p.boxAt?.[width] ?? p.box ?? "both", p.margins);
-          if (p.hover) await page.mouse.move(0, 0);
-        }
+    await page.emulateMedia({ colorScheme: theme });
+    const real: Record<string, Look> = {};
+    const here = pages.map(([path, pairs, prepare]) => ({ path, prepare, pairs: pairs.filter((p) => (p.widths ?? wide).includes(width)) })).filter((e) => e.pairs.length > 0);
+    for (const { path, pairs, prepare } of here) {
+      await page.goto(path);
+      await prepare?.(page);
+      for (const p of pairs) {
+        if (p.menu) await openMenu(page);
+        // The account menu the pairs before left open would lie over it.
+        if (p.hover) await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("header.site details[open]").forEach((d) => (d.open = false)));
+        if (p.hover) await point(page.locator(p.real));
+        real[p.name] = await look(page.locator(p.real), p.boxAt?.[width] ?? p.box ?? "both", p.margins);
+        if (p.hover) await page.mouse.move(0, 0);
       }
-      await page.goto("/design");
-      const pane = page.locator(`.design-pane[data-theme="${theme}"]`);
-      for (const { pairs } of here) {
-        for (const p of pairs) {
-          if (p.hover) await point(pane.locator(p.design));
-          expect.soft(await look(pane.locator(p.design), p.boxAt?.[width] ?? p.box ?? "both", p.margins), `${theme} at ${width}: ${p.name}`).toEqual(real[p.name]);
-          if (p.hover) await page.mouse.move(0, 0);
-        }
+    }
+    await page.goto("/design");
+    const pane = page.locator(`.design-pane[data-theme="${theme}"]`);
+    for (const { pairs } of here) {
+      for (const p of pairs) {
+        if (p.hover) await point(pane.locator(p.design));
+        expect.soft(await look(pane.locator(p.design), p.boxAt?.[width] ?? p.box ?? "both", p.margins), `${theme} at ${width}: ${p.name}`).toEqual(real[p.name]);
+        if (p.hover) await page.mouse.move(0, 0);
       }
     }
   });
