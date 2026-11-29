@@ -925,7 +925,10 @@ one place across its states and its sibling pages.
     toast itself is not an alert, so it is read once. A toast never takes focus; closing the one that holds focus
     returns it to where it was before, else to `main`, with
     `preventScroll`, so the page does not move: its top scroll padding
-    holds the stack's room, which a plain `focus()` would scroll to clear. Escape closes the
+    holds the stack's room, which a plain `focus()` would scroll to clear.
+    Only when that control is then out of the window, under the top bar or
+    under the stack that is left, is it scrolled into view (`block:
+    "nearest"`) on the next frame, once the stack has shrunk. Escape closes the
     newest toast, unless focus is in a text field, a menu or a dialog, or a
     menu or dialog is open.
   - **Shown once.** A page that builds a toast from a result parameter in
@@ -954,10 +957,16 @@ one place across its states and its sibling pages.
     keeps staying. The next load of the same path shows them again, in
     their order, after the page's own new ones in the region, so they draw
     above them, and does not read them out again; their timers run from the
-    time left. Another path, a reload or Back drops them (Shown once). The
+    time left. The page's own new toasts, pushed down by the ones that land
+    above them, slide down over 330 ms with the same `transform` slide as a
+    closing toast, and the carried ones fade and slide in over the same
+    time; under `prefers-reduced-motion: reduce` they land at once. Another
+    path, another language (the entry keeps the page's `lang`), an entry
+    more than 10 s old (so a toast that stays until closed never comes back
+    on a later visit), a reload or Back drops them (Shown once). The
     entry is read once and removed, so a toast that closes or runs out
     after it came back is gone. One the new page drew itself, by its key or
-    by the same kind and words, is not shown twice, and a carried keyed
+    by the same words (each opens with its kind's label), is not shown twice, and a carried keyed
     toast is in the page before `live.js` reads the keys it has shown, so
     the Server page's stream never sends it again. Without storage the page
     works and the toasts go with it.

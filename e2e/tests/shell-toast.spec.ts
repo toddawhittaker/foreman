@@ -383,7 +383,9 @@ test("closing a toast by mouse or by Escape leaves the page where it is", { tag:
     // The control sits just under the bar, inside the stack's scroll room.
     await target.evaluate((el) => {
       (el as HTMLElement).focus({ preventScroll: true });
-      const bar = document.querySelector("header.site")!.getBoundingClientRect().bottom;
+      // The bar's height, where the stack starts, not where the bar now is: once
+      // the page has scrolled the bar is gone, and the control would be out of sight.
+      const bar = (document.querySelector("header.site") as HTMLElement).offsetHeight;
       window.scrollBy(0, el.getBoundingClientRect().top - bar - 4);
     });
     const before = await where();
@@ -485,4 +487,36 @@ test.describe("without script", () => {
     // A close button needs script, so there is none to press in vain.
     await expect(toast.getByRole("button")).toHaveCount(0);
   });
+});
+
+// A toast that closes while its control is out of view brings the control
+// back into view; one that was in view is not scrolled (DESIGN 6, "Toasts").
+test("closing the toast that held focus scrolls the control back into view only when it was out of sight", async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/settings/general");
+  await page.evaluate(() => {
+    const tall = document.createElement("div");
+    tall.style.blockSize = "3000px";
+    document.querySelector("main")!.append(tall);
+  });
+  // A control in the page's flow, not in the sticky settings navigation.
+  const control = "main form :is(input:not([type=hidden]), button, select)";
+  const target = page.locator(control).first();
+  await target.evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
+  await show(page, "error", "Away.");
+  await expect(toasts(page)).toHaveCount(1);
+  await toasts(page).locator("[data-toast-close]").focus();
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  expect(await target.evaluate((el) => el.getBoundingClientRect().bottom), "the control is out of sight").toBeLessThan(0);
+  await page.keyboard.press("Escape");
+  await expect(toasts(page)).toHaveCount(0);
+  await expect(target).toBeFocused();
+  await expect
+    .poll(() =>
+      page.evaluate((control) => {
+        const r = document.querySelector(control)!.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight;
+      }, control),
+    )
+    .toBe(true);
 });

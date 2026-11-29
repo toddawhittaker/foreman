@@ -150,3 +150,89 @@ test("the theme and language menus never bring an unarchive toast back", { tag: 
   await pickLanguage(page, "en");
   await expect(toasts(page)).toHaveCount(0);
 });
+
+// A toast is words in the language of the page it was drawn on: the language
+// form reloads the page in the new one, so nothing is carried across it
+// (DESIGN 6, "Toasts", Carried).
+test("a toast still showing is not carried into another language", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  seedSecond(foreman);
+  await page.goto("/worlds/second");
+  await page.getByRole("button", { name: "Archive world", exact: true }).click();
+  await expect(page.locator("h1 .badge")).toHaveText("Archived");
+  await page.goto("/worlds");
+  await page.locator("#archived-worlds summary").click();
+  await page.locator("#act-unarchive-second").click();
+  await expect(toasts(page)).toContainText("Second is unarchived.");
+  // The toast may cover the menu's buttons for its few seconds (DESIGN 6,
+  // "Toasts"), so the language is chosen by keyboard.
+  await openMenu(page);
+  await page.locator("details.menu__langs > summary").focus();
+  await page.keyboard.press("Enter");
+  await page.locator('details.menu button[name="lang"][value="de"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await expect(page.locator("ul.worlds > li")).toHaveCount(2);
+  await expect(toasts(page)).toHaveCount(0);
+});
+
+// A toast that stays until closed (an error, a link) would otherwise come
+// back on any later visit to the path: an entry older than 10 s is dropped.
+for (const [age, carried] of [[11_000, false], [2_000, true]] as const) {
+  test(`an entry ${age / 1000} s old is ${carried ? "carried" : "dropped"}`, async ({ page }) => {
+    await createAdmin(page);
+    const other = await page.context().newPage();
+    await other.addInitScript((ms) => {
+      // Seeded after the page that left has gone, once.
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      const html = `<div class="toast toast--error" data-toast><p class="toast__text"><strong>Error:</strong> <span data-toast-text>Old news.</span></p><button type="button" class="toast__close" aria-label="Close this message" data-toast-close></button></div>`;
+      sessionStorage.setItem("foreman.toasts", JSON.stringify({ path: "/settings/general", at: Date.now() - ms, lang: "en", kept: [{ html, ms: null }] }));
+    }, age);
+    await other.goto("/settings/general");
+    await expect(other.locator("main h1")).toBeVisible();
+    await other.waitForTimeout(300);
+    await expect(toasts(other)).toHaveCount(carried ? 1 : 0);
+    await other.close();
+  });
+}
+
+// The carried toast lands above the page's own new one and pushes it down:
+// that shift slides over 330 ms, the carried one fades in, and with reduced
+// motion both land at once (DESIGN 6, "Toasts", Place).
+for (const motion of ["no-preference", "reduce"] as const) {
+  test(`a carried toast's arrival ${motion === "reduce" ? "moves nothing under reduced motion" : "slides the new toast down"}`, { tag: "@looks" }, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.addInitScript(() => {
+      const log: { text: string; keys: string; ms: unknown }[] = [];
+      (window as unknown as { __anims: typeof log }).__anims = log;
+      const real = Element.prototype.animate;
+      Element.prototype.animate = function (this: Element, kf: Keyframe[], o?: KeyframeAnimationOptions | number) {
+        log.push({ text: (this.textContent || "").replace(/\s+/g, " ").trim(), keys: JSON.stringify(kf), ms: typeof o === "number" ? o : o?.duration });
+        return real.call(this, kf, o);
+      };
+    });
+    await createAdmin(page);
+    await page.goto("/settings/api-tokens");
+    await page.getByRole("button", { name: "Turn on MCP access" }).click();
+    await expect(toasts(page)).toHaveCount(1);
+    await page.getByRole("button", { name: "Turn on REST API access" }).click();
+    await expect(toasts(page)).toHaveText(["Done: Turned REST API access on.", "Done: Turned MCP access on."]);
+    const log = await page.evaluate(() => (window as unknown as { __anims: { text: string; keys: string; ms: unknown }[] }).__anims);
+    if (motion === "reduce") {
+      expect(log).toEqual([]);
+      await bothThemes(page);
+      return;
+    }
+    const fresh = log.filter((a) => a.text.includes("REST API access on"));
+    expect(fresh.length, "the new toast slides").toBe(1);
+    expect(fresh[0].keys).toContain("translateY");
+    expect(fresh[0].ms).toBe(330);
+    const old = log.filter((a) => a.text.includes("MCP access on"));
+    expect(old.length, "the carried toast fades in").toBe(1);
+    expect(old[0].keys).toContain("opacity");
+    expect(old[0].ms).toBe(330);
+    await bothThemes(page);
+  });
+}

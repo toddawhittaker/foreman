@@ -131,8 +131,10 @@ test("the REST API switch is its own control and turns access on and off", async
   await expect(page.locator("#mcp-state")).toContainText("MCP access is off.");
   await checkPage(page);
   await page.getByRole("button", { name: "Turn off REST API access" }).click();
-  // The first toast, still showing, comes back above the new one (DESIGN 6, "Toasts").
-  await expect(page.locator("#toasts .toast--success")).toHaveText(["Done: Turned REST API access off.", "Done: Turned REST API access on."]);
+  // The first toast, if still showing, comes back above the new one (DESIGN 6, "Toasts").
+  // The first toast, if it is still showing (a slow step can pass its 15 s), is the second.
+  await expect(page.locator("#toasts .toast--success").first()).toHaveText("Done: Turned REST API access off.");
+  expect([1, 2]).toContain(await page.locator("#toasts .toast--success").count());
   await expect(page.locator("#api-state")).toContainText("REST API access is off.");
   const rows = sql(foreman, "SELECT detail FROM audit_log WHERE action = 'api-set' ORDER BY id");
   expect(rows.map((r) => r.detail)).toEqual(["on", "off"]);

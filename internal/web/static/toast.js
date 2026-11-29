@@ -35,12 +35,36 @@
     const others = Array.from(region.children);
     const before = others.map((el) => el.getBoundingClientRect().top);
     gone();
-    for (const el of others) for (const a of el.getAnimations()) a.cancel();
-    others.forEach((el, i) => {
+    glide(others, before);
+  }
+
+  // Each of els, measured at the tops in before, eases from there to where it
+  // is now. Shared by a toast closing and by carried toasts landing above.
+  function glide(els, before) {
+    for (const el of els) for (const a of el.getAnimations()) a.cancel();
+    els.forEach((el, i) => {
       if (!el.isConnected) return;
       const dy = before[i] - el.getBoundingClientRect().top;
       if (Math.abs(dy) < 0.5) return;
       el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: slideMs, easing: "ease-out" });
+    });
+  }
+
+  // After a toast that held focus closes, focus has gone back to a control
+  // that may have been scrolled out of sight, or may sit under the top bar or
+  // the stack that is left. Only then is it scrolled to; one in plain view
+  // never moves the page. The stack has shrunk by the next frame.
+  function showControl(back) {
+    requestAnimationFrame(() => {
+      if (!back.isConnected || back.id === "main") return;
+      const r = back.getBoundingClientRect();
+      let top = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+      const region = document.getElementById("toasts");
+      if (region && region.children.length) {
+        const s = region.getBoundingClientRect();
+        if (r.right > s.left && r.left < s.right) top = Math.max(top, s.bottom);
+      }
+      if (r.top < top || r.bottom > window.innerHeight) back.scrollIntoView({ block: "nearest" });
     });
   }
 
@@ -51,7 +75,9 @@
     const back = lastOutside && lastOutside.isConnected ? lastOutside : document.getElementById("main");
     // The page stays where it is: its top scroll padding holds the stack's
     // room, which focus would otherwise scroll to clear.
-    if (back) back.focus({ preventScroll: true });
+    if (!back) return;
+    back.focus({ preventScroll: true });
+    showControl(back);
   }
 
   // Emptied first and filled on the next frame, so the same words twice are
@@ -175,13 +201,15 @@
   // showing is kept in this tab's storage with the page's path and the time
   // each has left. The next load of the same path, such as a form's
   // redirect back to the page, shows them again, under
-  // the page's own new ones in the region's order, so they draw above them;
-  // any other path drops them. Read once and removed, so a toast closed or
+  // the page's own new ones in the region's order, so they draw above them,
+  // which slides the page's own down; any other path, another language or an
+  // entry over 10 s old drops them. Read once and removed, so a toast closed or
   // run out after it came back is gone, and a reload or Back, which shows
   // no toast again (Shown once), drops them too. One the new page drew itself, the
-  // same key or the same kind and words, is not shown twice. The page works
+  // same key or the same words, which open with the kind's label, is not shown twice. The page works
   // without storage.
   const carryKey = "foreman.toasts";
+  const maxCarryMs = 10000;
   window.addEventListener("pagehide", () => {
     const kept = [];
     for (const t of document.querySelectorAll(inRegion)) {
@@ -193,7 +221,7 @@
       kept.push({ html: copy.outerHTML, ms });
     }
     try {
-      if (kept.length) sessionStorage.setItem(carryKey, JSON.stringify({ path: location.pathname, at: Date.now(), kept }));
+      if (kept.length) sessionStorage.setItem(carryKey, JSON.stringify({ path: location.pathname, lang: document.documentElement.lang, at: Date.now(), kept }));
       else sessionStorage.removeItem(carryKey);
     } catch (_) {
       // Without storage the toasts go with the page.
@@ -208,7 +236,7 @@
       // Nothing was kept.
     }
   });
-  const said = (t) => `${t.classList.contains("toast--error")}|${t.textContent.replace(/\s+/g, " ").trim()}`;
+  const said = (t) => t.textContent.replace(/\s+/g, " ").trim();
   (() => {
     let saved = null;
     try {
@@ -221,10 +249,20 @@
     if (how && (how.type === "reload" || how.type === "back_forward")) return;
     const region = document.getElementById("toasts");
     if (!region || !saved || saved.path !== location.pathname || !Array.isArray(saved.kept)) return;
+    // Words in another language are not carried, and an entry that has waited
+    // more than 10 s is not a toast "still showing": one that stays until
+    // closed must not come back on a later visit.
+    if (saved.lang !== document.documentElement.lang) return;
     const gone = Math.max(0, Date.now() - (Number(saved.at) || 0));
+    if (gone > maxCarryMs) return;
     const drawn = Array.from(region.querySelectorAll("[data-toast]"));
     const keys = new Set(drawn.map((t) => t.getAttribute("data-toast-key")).filter(Boolean));
     const words = new Set(drawn.map(said));
+    // The page's own toasts are measured where they show, before the carried
+    // ones land above them and push them down.
+    const present = still.matches ? [] : Array.from(region.children);
+    const before = present.map((el) => el.getBoundingClientRect().top);
+    const landed = [];
     for (const k of saved.kept) {
       const ms = typeof k.ms === "number" ? k.ms - gone : null;
       if (ms !== null && ms <= 0) continue;
@@ -238,7 +276,11 @@
       words.add(said(t));
       carried.set(t, ms);
       region.append(t);
+      landed.push(t);
     }
+    if (still.matches || !landed.length) return;
+    glide(present, before);
+    for (const t of landed) t.animate([{ opacity: 0, transform: "translateY(-12px)" }, { opacity: 1, transform: "none" }], { duration: slideMs, easing: "ease-out" });
   })();
 
   new MutationObserver((changes) => {
