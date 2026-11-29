@@ -1,5 +1,11 @@
 # Branching, review, and checks
 
+This file began as the shared agent team's starter
+(`templates/docs/WORKFLOW.md` in coding-agent-setup) and is now Foreman's
+own. The agents cite it by section name, so it keeps every heading the
+starter has. "Updating the shared team", at the end, says which sections
+are Foreman's own and how to bring a newer team in.
+
 ## Where the code lives
 
 The repository is on GitHub: `origin` is
@@ -73,8 +79,9 @@ credits an AI assistant as co-author, and names the commit. Editing the
 title or body does not rerun CI, so an edit is checked at the next push.
 GitHub lists
 every co-author as a contributor, and a squash merge copies those lines
-onto `main`. The pattern lives in `.github/ai-trailer-check`, which the
-commit-msg hook also runs (see "Secret scanning").
+onto `main`. The job runs `.github/ai-trailer-check`, which reads the same
+pattern file as the commit-msg hook (see "Commit messages and pull
+requests"), after `.github/ai-trailer-check-test` has tested it.
 
 CI runs on GitHub-hosted `ubuntu-24.04` runners, so the job's operating
 system changes only when we change it. A push to a pull request cancels
@@ -91,6 +98,65 @@ the end-to-end npm packages and the Dockerfile's base image. The
 Makefile's tool images, and `@playwright/test` with them, are updated by
 hand. GitHub's secret scanning and push protection are on, beside the
 local gitleaks hook.
+
+The CI time target is 15 minutes for a full run, the same budget the
+`report` job warns about.
+
+### Checking a task pull request
+
+A task agent runs fast checks only. Every command it runs must finish in
+under 3 minutes, in the foreground:
+
+- `make check-go fmt-check vet lint typecheck`;
+- `go test` for the packages it changed, each under `timeout 170`;
+- only the end-to-end spec files it edited or added, as `make e2e
+  E2E_ARGS="tests/a.spec.ts ... --workers=4"`, split so each run is
+  under 3 minutes.
+
+A task agent never runs the full `make verify`, the full `make e2e`,
+`make test-game` or `make e2e-game`. The orchestrator runs those, CI
+runs the full suite, and failures come back to the agent.
+
+The orchestrator then checks the task's head merged with the epic head,
+in its own background runs: `make verify`, plus the browser tests chosen
+by file, not by task. For each changed file, run every spec that loads a
+page using it:
+
+- a template: its handler's page, and the specs that visit that page;
+- a script: every page that loads it;
+- a locale file: the i18n specs, plus the pages that show its keys.
+
+Find the specs with `grep -l` over `e2e/tests` for the route, template
+or element ids, and pass them as `make e2e E2E_ARGS="tests/a.spec.ts
+tests/b.spec.ts"`. A change to a file every page uses (`foreman.css`,
+`layout.html`, `live.js`, `time.js`, `render.go`, `server.go`, the e2e
+helpers) runs the specs for the pages the change is aimed at; CI covers
+the rest. Never run the full browser suite for one task.
+
+Heavy runs share the machine with other work. Run one heavy job at a
+time, at most two `make e2e` runs at once, and four Playwright workers
+each. Wait until the load average is under 20 and 12 GB of memory is
+free before starting one.
+
+### Real-game check
+
+An epic that touches server control, world switching, snapshots, mods or
+game versions is checked against a real `factoriotools/factorio`
+container before its epic pull request: the game must reach "InGame"
+with the expected save and mods. Size the check to what the epic
+touched:
+
+- Run the full `make test-game` only when the epic changes game, world,
+  snapshot, mod or version code itself (`internal/game`,
+  `internal/world`, the mod and version code). It takes about an hour.
+- Otherwise run only the real-game tests for the areas it changed, for
+  example `go test -tags game -count=1 -p 1 -v -run
+  'TestRealGameAPI|TestRealGameMCP' ./internal/web/`, with the image
+  variables the Makefile's `GAME_GO_TEST` sets. An epic that reaches the
+  game only through existing code (the API layer, a page) needs no more
+  than that.
+- Run the resource tests (`make test-game-resources`, about 40 minutes)
+  only when map generation or resource counting changed.
 
 ## Local development
 
@@ -208,6 +274,10 @@ can still be missed, so a test waits for what its action sets running
 ## Branches
 
 - `main` is always releasable. It changes only through a pull request.
+- A change to the vision, the spec, the stack, `CLAUDE.md` or this file
+  that is not part of an epic goes on a short-lived branch named
+  `docs/<slug>` and reaches `main` by a pull request. An epic that depends
+  on the change is cut after that merge.
 - Each epic in the SPEC.md epic list gets a long-lived branch named
   `epic/<n>-<slug>`, for example `epic/1-server-control`. It also changes
   only through a pull request.
@@ -216,6 +286,9 @@ can still be missed, so a test waits for what its action sets running
   pull request, squash merge. The orchestrator merges it with `gh pr
   merge --squash` once it has checked the work and `make verify`
   passes; no person reviews a task pull request.
+- A one-off change that belongs to no epic goes on a short-lived branch
+  cut from `main`, named `fix/<slug>` (or `chore/<slug>` when it changes
+  no product behaviour), and reaches `main` by a pull request.
 - When an epic's acceptance criteria are met and its epic-level review is
   done, the epic branch is merged into `main` by pull request with a merge
   commit, so the epic's history is kept.
@@ -236,7 +309,7 @@ checkout can read it.
   ADR, and deletes the plan.
 - Parallel task pull requests do not edit `docs/STATUS.md`, because they
   would all conflict on it. Each one puts its proposed STATUS line (what it
-  delivered, gaps left) in its pull request body instead. The fold task
+  delivered, gaps left) in its pull request body instead. The closing task (the fold)
   writes the epic's STATUS section once, from those bodies.
 - So `main` never holds a plan at a merge. Git history keeps it.
 
@@ -250,6 +323,10 @@ brings large gaps to the user to decide.
 At each milestone gate in SPEC.md, the architect also reviews the whole
 system, one area per run, for layers and boundaries that local decisions
 have bent. The user picks which findings become an epic.
+
+The shared `epic-run` skill calls the epic's last task the closing task;
+here it is also called the fold. A fix batch's branch may be named
+`epic/fixes-<n>`.
 
 ## Agents on other machines
 
@@ -401,7 +478,7 @@ pass. An epic pull request must be up to date with `main` before it is
 merged. Task pull requests into an epic need not be; they are updated only
 when GitHub reports a conflict.
 
-There are two kinds of pull request, merged by different people:
+There are four kinds of pull request:
 
 - A **task pull request**, from a task branch into its epic, is squash
   merged by the orchestrator once it has checked the work and `make verify`
@@ -411,6 +488,12 @@ There are two kinds of pull request, merged by different people:
   the `epic-run` skill have run over the epic head, every required finding
   is fixed or explicitly deferred, and the full local checks are green.
   Only the user merges an epic pull request into `main`.
+- A **documents pull request**, from a `docs/<slug>` branch into `main`,
+  changes only the vision, the spec, the stack, `CLAUDE.md` or this file.
+  Only the user merges it.
+- A **one-off pull request**, from a `fix/<slug>` or `chore/<slug>` branch
+  into `main`, makes one small change that belongs to no epic. Only the
+  user merges it.
 
 Group small related changes into one pull request, or put them on the
 current epic branch. Auto-merge is on for the repository, so merge on
@@ -421,6 +504,38 @@ The merger agent lands a list of task pull requests, or one that
 conflicts. It reruns `make verify` up to twice when a failure looks like a
 flake, and escalates anything else. It never edits code to make a check
 pass.
+
+## Writing as the author
+
+Everything the team writes into this repository reads as if its author
+wrote it: commit messages, pull request titles and bodies, issues, and
+every document, such as the vision, the spec, the stack, decision records,
+epic plans, `docs/STATUS.md` and `HANDOFF.md`. Write in the first person
+("I chose one server because…") or state the thing itself ("Move the
+check so…", "The product runs on one server because…"). Never refer to
+the author in the third person: not "the user", "the owner", "the
+maintainer" or their name as the one who asked, decided or approved, and
+not "as requested". A person who uses the product is still "a user"; this
+rule is about the author. A squash merge copies a pull request body into
+the history on `main`, so the body is history too.
+
+## Commit messages and pull requests
+
+Write a commit message in plain English: what changed and why, in
+complete sentences, and in the author's voice ("Writing as the author").
+
+A commit message credits no AI assistant: no co-author line that names
+one (Claude, Anthropic, Copilot, ChatGPT, OpenAI, Gemini, Cursor or
+Codex, as a whole word) and no line that starts "Generated with" or
+"Generated by" and then names one. A quoted mention of such a line
+passes. The person who commits owns the change, whatever helped write
+it. The `commit-msg` hook in `.githooks/` refuses a message that has such
+a line. Agents write commit messages themselves, so the empty
+`attribution` in `.claude/settings.json`, which stops Claude Code adding
+its own line, is not enough; the hook is. The hook reads its pattern from
+`.githooks/ai-credit.pattern`. The CI `trailers` job checks every commit,
+title and body of a pull request against the same file (see "Checks"),
+so the two cannot drift apart.
 
 ## Secret scanning
 
@@ -435,16 +550,51 @@ Install gitleaks from https://github.com/gitleaks/gitleaks/releases or
 your package manager. Files that legitimately contain secret-shaped
 strings are allowlisted in `.gitleaks.toml`.
 
-The same hooks folder holds a commit-msg hook. It refuses a commit message
-that names an AI assistant as a co-author (a `Co-authored-by:` line for
-Claude or Anthropic, or a "Generated with Claude Code" line). Agents write
-commit messages themselves, so Claude Code's own attribution setting cannot
-stop such a line; this hook does. CI runs the same check on every pull
-request (see "Checks").
-
 ## Dependencies
 
 Versions are pinned exactly and the lockfile is committed. Each world
 records its exact game version and runs the game image by that version tag
 (ADR 0005), per the vision's "Pinned, never drifting" principle. The game
 test images are pinned by digest (STACK.md, section 1).
+
+## Updating the shared team
+
+The agents, skills, hooks, output style and process rules under `.claude/`
+are a copy of the shared team in
+`https://github.com/toddawhittaker/coding-agent-setup`.
+`.claude/team-version` records the commit they were copied from. To bring
+a newer team in, on a branch cut from `main`:
+
+```sh
+cd ../coding-agent-setup && git pull
+scripts/sync.sh ../foreman
+```
+
+Read the diff, then open a one-off pull request. The sync treats files in
+two ways.
+
+It replaces everything under `.claude/agents/`, `.claude/skills/`,
+`.claude/hooks/`, `.claude/output-styles/` and `.claude/team/`. Never edit
+those here. A rule only Foreman has goes in CLAUDE.md, "Project rules", in
+this file, or in docs/REVIEW.md under the heading for its role. A rule
+every project should have is changed in the shared team, then synced.
+
+It never replaces a starter file, which is Foreman's own. For each one
+that differs from the starter it prints `kept`, with what the starter
+gained since the last sync. Bring that over by hand, under the heading
+of the same name:
+
+| Starter file | How Foreman's copy differs |
+|---|---|
+| `docs/WORKFLOW.md` | Every starter heading is kept and filled in. Foreman's own sections are "Checking a task pull request", "Real-game check", "Agents on other machines", "Where CSS goes" and this one. |
+| `docs/REVIEW.md` | Every starter heading is kept and filled in. |
+| `.claude/settings.json` | The starter's hooks and `attribution`, plus `gh pr merge` and the two `gh api` permissions, the model and the effort level. It leaves out `make verify-fast`, a target Foreman does not have. |
+| `.githooks/pre-commit`, `.githooks/commit-msg`, `.githooks/ai-credit.pattern`, `docs/adr/0000-template.md` | The same as the starter, so the sync says nothing about them. Keep them that way: change the shared team instead. `.github/ai-trailer-check` and its test read the pattern file; run the test after the pattern changes. |
+
+CLAUDE.md follows `.claude/skills/project-setup/CLAUDE-FORMAT.md`: it
+points to `.claude/team/RULES.md` and never copies from it. After a sync,
+check that each section name the shared files cite still exists here:
+
+```sh
+grep -rhoE '(WORKFLOW|REVIEW|CLAUDE)\.md`?,? "[^"]+"' .claude/agents .claude/skills .claude/team | sort -u
+```

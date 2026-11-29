@@ -1,0 +1,1 @@
+^(co-authored-by:(.*[^[:alnum:]])?(claude|anthropic|copilot|chatgpt|openai|gemini|cursor|codex)([^[:alnum:]]|$)|[^[:alnum:]"`']*generated (with|by) \[?(claude|anthropic|copilot|chatgpt|openai|gemini|cursor|codex)([^[:alnum:]-]|$))
