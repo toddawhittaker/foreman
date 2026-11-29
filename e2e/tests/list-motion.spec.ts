@@ -1,4 +1,4 @@
-import { test, expect, checkPage, setUpModsWorld, showModsView, version20 } from "./foreman.js";
+import { test, expect, checkPage, setUpModsWorld, showModsView, version20, motionDone } from "./foreman.js";
 import type { Page } from "@playwright/test";
 
 // DESIGN 6, Motion; decision (2026-11-29): a list that changes in place
@@ -188,6 +188,10 @@ async function findView(page: Page, query: string) {
   await showModsView(page, "find");
   await page.locator("#mod-search").fill(query);
   await expect(page.locator("#results-count")).toBeVisible();
+  // htmx readies the swapped-in "+" when the swap settles; a click before
+  // that would send the form without script.
+  await expect(page.locator("#results")).not.toHaveClass(/htmx-settling/);
+  await motionDone(page);
 }
 
 for (const reduced of [false, true]) {
