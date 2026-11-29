@@ -6,7 +6,8 @@
 // from where it was and eases to its new place with a transform only. A part
 // that is new fades and slides in; one that is gone goes at once and those
 // after it slide into its place. The chosen list keeps its place in the
-// window, so the page scrolls by what it moved and focus never leaves view.
+// window, so the page scrolls by what it moved and focus never leaves view;
+// the part that holds it never slides, even when the columns flip.
 // A tick moves nothing (its offers are judged against the fixed plan), so
 // only a version list's redraw is eased. Under reduced motion it all lands
 // at once.
@@ -32,19 +33,15 @@
     ".form-foot > *",
   ].join(", ");
 
-  // A part is known across the swap by its data-flip key, its id, or else its
-  // words; a key met twice is counted.
+  // A part is known across the swap by its data-flip key or its id, never
+  // its words, which a redraw may change (a group's title, the kept count).
+  // The template keys every part; one it missed is left to land at once.
   function keyed(plan) {
-    const seen = new Map();
     const out = new Map();
     for (const el of plan.querySelectorAll(parts)) {
+      const k = el.dataset.flip || el.id;
       const r = el.getBoundingClientRect();
-      if (!r.width && !r.height) continue;
-      let k = el.dataset.flip || el.id || `${el.tagName}:${el.textContent.trim().replace(/\s+/g, " ").slice(0, 120)}`;
-      const n = (seen.get(k) || 0) + 1;
-      seen.set(k, n);
-      if (n > 1) k += `#${n}`;
-      out.set(k, { el, r });
+      if (k && (r.width || r.height)) out.set(k, { el, r });
     }
     return out;
   }
@@ -99,6 +96,10 @@
     for (const { el } of was.around) for (const a of el.getAnimations()) a.cancel();
     for (const { el, r } of was.around) if (el.isConnected) slide(el, r, el.getBoundingClientRect());
     for (const [k, { el, r }] of keyed(plan)) {
+      // The control in use never moves under the hand: the scroll above
+      // holds it in the window, and a sideways jump when the columns flip
+      // lands at once rather than slide.
+      if ((select && el.contains(select)) || el.contains(document.activeElement)) continue;
       const old = was.parts.get(k);
       if (old) slide(el, old.r, r);
       else

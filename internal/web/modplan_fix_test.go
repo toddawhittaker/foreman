@@ -42,7 +42,7 @@ func TestPlanConflictOffersItsFix(t *testing.T) {
 		t.Fatalf("fixed plan %d\n%s", code, body)
 	}
 	wantIn(t, "fixed rows", planRows(body), "fp-clash 1.0.0", "fp-other 1.0.0")
-	wantIn(t, "fixed", plain(body), "Change the mods of Base?", "<dt>Install</dt>", "<dt>Remove</dt>",
+	wantIn(t, "fixed", plain(body), "Change the mods of Base?", `">Install</dt>`, `">Remove</dt>`,
 		`<input type="hidden" name="also-remove" value="fp-other">`, `class="button button--danger" id="act-apply"><span data-label>Change 2 mods</span></button>`, `<section class="confirm">`)
 
 	// A redraw from the fix announces it and puts focus on the changes.
@@ -116,7 +116,7 @@ func TestPlanKeptModsFold(t *testing.T) {
 	_, body := renderIn(t, r, pageCase{"plan", "todd", 200, p}, "en")
 	body = plain(body)
 	rows := planRows(body)
-	wantIn(t, "kept", body, "<summary>1 other mod stays as it is</summary>")
+	wantIn(t, "kept", body, `<summary data-flip="kept">1 other mod stays as it is</summary>`)
 	wantIn(t, "kept row", rows, "lib 2.0.0 (beta needs it)")
 	z, a, b := strings.Index(rows, "zeta 1.0.0"), strings.Index(rows, "alpha 1.0.0"), strings.Index(rows, "beta 1.0.0")
 	if z < 0 || z > a || a > b {

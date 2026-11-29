@@ -4167,15 +4167,27 @@ take on the page is told under the confirm button:
   column). Decision (2026-11-28): the offers stay in their usual lists
   with their usual ticks (a recommended one ticked), and the move is eased,
   not held back. `planmotion.js` measures each part of the plan (an offer,
-  a row, a step, a button, a legend or hint, keyed by `data-flip`, its id
-  or its words), lets htmx swap the new plan in, and slides each from
+  a row, a step, a button, a legend or hint, a group's title, the kept
+  mods' summary), each keyed by its `data-flip` or its id and never by its
+  words, which a redraw may change; lets htmx swap the new plan in, and
+  slides each from
   where it showed to its new place over 150 ms with a `transform` only,
   cancelling any slide still running so quick changes still end in place.
   A new part fades and slides in from 8 px above; a part that is gone goes
   at once and those after it slide into its place. The chosen list keeps
   its place in the window (the page scrolls by what it moved, unless it is
-  at an end) and keeps focus. Under `prefers-reduced-motion: reduce` the
-  new plan lands at once. A tick never runs this: it moves nothing.
+  at an end) and keeps focus, and its row never slides: the control in use
+  never moves under the hand. On a wide screen, the first or last offer
+  brings in or takes out the choices column, and the changes swap columns
+  with it (the layout above); the row with the list then lands in its new
+  column at once rather than slide there. Under `prefers-reduced-motion:
+  reduce` the new plan lands at once. A tick never runs this: it moves
+  nothing. The redraw's sentence for a screen reader names the release
+  chosen, each offer that came in (a recommended one "(recommended,
+  ticked)", as it arrives ticked and the install grows) and each that went,
+  then the count, e.g. "Version 2.1.0 chosen for Foo. Now offered: Bar
+  (recommended, ticked) and Baz. No longer offered: Qux. Plan updated: 3
+  mods change."
 - The review page has no search or "Add another mod". Adding happens only
   on the Mods tab (SPEC 9.2). Cancel and "Back to the mods" link to the Mods
   tab. Removing a mod on the review page redraws the plan in place with

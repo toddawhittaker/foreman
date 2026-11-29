@@ -396,6 +396,12 @@
     "few": "Plan zaktualizowany: dodano {mod}. Zmieniają się {count} modyfikacje.",
     "many": "Plan zaktualizowany: dodano {mod}. Zmienia się {count} modyfikacji."
   },
+  "mods.plan.version_chosen": "Dla {mod} wybrano wersję {version}.",
+  "mods.plan.offers_in": "Teraz oferowane: {mods}.",
+  "mods.plan.offers_out": "Nie są już oferowane: {mods}.",
+  "mods.plan.offer.recommended_ticked": "{mod} (polecana, zaznaczona)",
+  "mods.plan.offer.recommended": "{mod} (polecana)",
+  "mods.plan.offer.ticked": "{mod} (zaznaczona)",
   "mods.plan.redrawn_conflicts": {
     "one": "Plan zaktualizowany: ma konflikt, więc nie można go zastosować.",
     "few": "Plan zaktualizowany: ma {count} konflikty, więc nie można go zastosować.",

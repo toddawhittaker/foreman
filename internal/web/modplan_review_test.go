@@ -71,7 +71,7 @@ func TestReviewPageHasNoAddSearch(t *testing.T) {
 			t.Errorf("the review page still has %q", gone)
 		}
 	}
-	wantIn(t, "cancel", plain(ok), tab+`>Cancel, change nothing</a>`)
+	wantIn(t, "cancel", plain(ok), tab+` data-flip="plan-cancel">Cancel, change nothing</a>`)
 
 	code, conflict := g.getStatus(planPath(id, url.Values{"kind": {"install"}, "name": {"fp-main"}, "optional": {"fp-conf"}}))
 	if code != http.StatusConflict {

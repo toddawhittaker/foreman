@@ -367,6 +367,12 @@
     "one": "Plan updated: adds {mod}. {count} mod changes.",
     "other": "Plan updated: adds {mod}. {count} mods change."
   },
+  "mods.plan.version_chosen": "Version {version} chosen for {mod}.",
+  "mods.plan.offers_in": "Now offered: {mods}.",
+  "mods.plan.offers_out": "No longer offered: {mods}.",
+  "mods.plan.offer.recommended_ticked": "{mod} (recommended, ticked)",
+  "mods.plan.offer.recommended": "{mod} (recommended)",
+  "mods.plan.offer.ticked": "{mod} (ticked)",
   "mods.plan.redrawn_conflicts": {
     "one": "Plan updated: it has a conflict, so it cannot be applied.",
     "other": "Plan updated: it has {count} conflicts, so it cannot be applied."

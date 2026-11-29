@@ -35,7 +35,7 @@ test("the plan lists the line's releases, newest that fits first, and an older o
   // Choosing 1.0.0 from the keyboard redraws the plan in place; focus stays on the list.
   await version.focus();
   await version.selectOption("1.0.0");
-  await expect(page.locator("#announcer")).toHaveText("Plan updated: 2 mods change.");
+  await expect(page.locator("#announcer")).toHaveText("Version 1.0.0 chosen for fp-ver. Plan updated: 2 mods change.");
   await expect(planRow(page, "fp-ver")).toContainText("1.0.0");
   await expect(page.getByLabel("Version of fp-ver")).toBeFocused();
   await checkPage(page);
@@ -75,7 +75,7 @@ test("a late redraw does not undo a newer version choice", async ({ page, forema
   release();
 
   await expect(planRow(page, "fp-race")).toContainText("2.0.0");
-  await expect(page.locator("#announcer")).toHaveText("Plan updated: 1 mod changes.");
+  await expect(page.locator("#announcer")).toHaveText("Version 2.0.0 chosen for fp-race. Plan updated: 1 mod changes.");
   // Wait out any late swap, then check the choice stayed.
   await page.waitForTimeout(1000);
   await expect(page.getByLabel("Version of fp-race")).toHaveValue("2.0.0");

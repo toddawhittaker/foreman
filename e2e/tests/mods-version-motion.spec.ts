@@ -34,6 +34,12 @@ type Result = {
   focused: string;
   topBefore: number;
   topAfter: number;
+  leftBefore: number;
+  leftAfter: number;
+  leftSettled: number;
+  held: string;
+  unkeyed: string[];
+  doubled: string[];
   atEnd: boolean;
   inView: boolean;
   left: number;
@@ -47,27 +53,53 @@ type Result = {
 function choose(page: Page, id: string, value: string): Promise<Result> {
   return page.evaluate(
     async ({ id, value }) => {
-      const tracked = () => [...document.querySelectorAll<HTMLElement>("#mod-plan [data-flip], .confirm__act .actions > *")];
-      const key = (el: HTMLElement) => el.dataset.flip || el.id || el.textContent!.trim();
-      const boxes = () =>
-        tracked()
-          .map((el) => ({ el, r: el.getBoundingClientRect() }))
-          .filter(({ r }) => r.width || r.height)
-          .map(({ el, r }) => ({ key: key(el), x: r.left, y: r.top }));
+      // The parts planmotion.js measures, as it lists them.
+      const parts = [
+        "#mod-plan > :not(section)",
+        ".confirm__main > :not(fieldset)",
+        ".confirm__main fieldset > :not(input)",
+        ".confirm__side > :not(ol)",
+        "ol.plan-steps > li",
+        ".confirm__act > :not(.actions)",
+        ".confirm__act > .actions > *",
+        ".confirm__changes > :not(dl, details, noscript)",
+        ".plan-groups dt",
+        ".plan-row",
+        ".confirm__changes>details>summary",
+        ".form-foot > *",
+      ].join(", ");
+      const tracked = () =>
+        [...document.querySelectorAll<HTMLElement>(parts)].filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width || r.height;
+        });
+      const key = (el: HTMLElement) => el.dataset.flip || el.id;
+      const boxes = () => tracked().map((el) => ({ key: key(el), x: el.getBoundingClientRect().left, y: el.getBoundingClientRect().top }));
+      // Every part is keyed, and by a key no other part has, so none is paired by its words.
+      const keys = () => tracked().map(key);
+      const unkeyed = tracked()
+        .filter((el) => !key(el))
+        .map((el) => el.outerHTML.slice(0, 80));
       // Only the script's own animations count, not a colour's transition.
       const scripted = () => document.getAnimations().filter((a) => a.constructor === Animation);
       const select = document.getElementById(id) as HTMLSelectElement;
       select.focus();
       const before = boxes();
       const topBefore = select.getBoundingClientRect().top;
+      const leftBefore = select.getBoundingClientRect().left;
       const swapped = new Promise((r) => window.addEventListener("htmx:afterSwap", r, { once: true }));
       select.value = value;
       select.dispatchEvent(new Event("change", { bubbles: true }));
       await swapped;
+      // A part counts as eased only when it is itself an animation's target.
       const running = scripted().map((a) => (a.effect as KeyframeEffect).target as Element);
       const moving = tracked()
-        .filter((el) => running.some((t) => t.contains(el)))
+        .filter((el) => running.includes(el))
         .map(key);
+      const list = document.getElementById(id)!;
+      const held = key(tracked().find((el) => el.contains(list))!);
+      const leftAfter = list.getBoundingClientRect().left;
+      const doubled = keys().filter((k, i, all) => k && all.indexOf(k) !== i);
       const count = running.length;
       const focused = document.activeElement?.id ?? "";
       const topAfter = document.getElementById(id)!.getBoundingClientRect().top;
@@ -83,6 +115,12 @@ function choose(page: Page, id: string, value: string): Promise<Result> {
         focused,
         topBefore,
         topAfter,
+        leftBefore,
+        leftAfter,
+        leftSettled: now.left,
+        held,
+        unkeyed,
+        doubled,
         atEnd: scrollY <= 0 || scrollY + innerHeight >= doc.scrollHeight - 1,
         inView: now.top >= 0 && now.bottom <= innerHeight,
         left: scripted().length,
@@ -97,9 +135,13 @@ function choose(page: Page, id: string, value: string): Promise<Result> {
 const near = (a: Box, b: Box) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5;
 
 function expectEased(r: Result, label: string) {
+  expect(r.unkeyed, `${label}: parts with no key`).toEqual([]);
+  expect(r.doubled, `${label}: keys met twice`).toEqual([]);
   const was = new Map(r.before.map((b) => [b.key, b]));
   let moved = 0;
   for (const b of r.final) {
+    // The row holding the list in use is checked by expectListKept.
+    if (b.key === r.held) continue;
     const old = was.get(b.key);
     // A part that is new, or that moved in the window, is animating right after the swap.
     if (!old || !near(old, b)) {
@@ -120,8 +162,15 @@ function expectAtOnce(r: Result, label: string) {
   expect(r.final, label).toEqual(r.settled);
 }
 
-function expectListKept(r: Result, id: string, label: string) {
+function expectListKept(r: Result, id: string, label: string, sideways: boolean) {
   expect(r.focused, label).toBe(id);
+  // The row holding the list in use never slides: it is where it lands from
+  // the swap on.
+  expect(r.moving, `${label}: the list's row slides`).not.toContain(r.held);
+  expect(r.leftAfter, `${label}: the list slides sideways`).toBeCloseTo(r.leftSettled, 1);
+  // It keeps its column unless the choices column came or went and the
+  // columns flipped (DESIGN 8.11); then it is there at once.
+  if (!sideways) expect(r.leftAfter, `${label}: the list moved sideways`).toBeCloseTo(r.leftBefore, 1);
   // The chosen list stays where it was in the window, unless the page is at
   // an end and cannot scroll further; then it is still in view.
   if (Math.abs(r.topAfter - r.topBefore) > 0.5) {
@@ -131,11 +180,11 @@ function expectListKept(r: Result, id: string, label: string) {
 }
 
 const cases = [
-  { mod: "fp-main", what: "an offer column that stays" },
-  { mod: "fp-flat", what: "the choices column coming and going" },
+  { mod: "fp-main", what: "an offer column that stays", flips: false },
+  { mod: "fp-flat", what: "the choices column coming and going", flips: true },
 ];
 
-for (const { mod, what } of cases) {
+for (const { mod, what, flips } of cases) {
   test(`a version change that takes an offer out and brings it back eases what moves (${what})`, { tag: "@looks" }, async ({ page }) => {
     await page.goto(`/worlds/base/mods/plan?kind=install&name=${mod}`);
     const id = await page.getByLabel(`Version of ${mod}`).getAttribute("id");
@@ -147,15 +196,18 @@ for (const { mod, what } of cases) {
     await expect(rec).toHaveCount(0);
     await expect(planRow(page, "fp-rec")).toHaveCount(0);
     expectEased(out, "taken out");
-    expectListKept(out, id!, "taken out");
+    expectListKept(out, id!, "taken out", flips);
+    // A screen reader hears which offer went (DESIGN 8.11).
+    await expect(page.locator("#announcer")).toContainText(/No longer offered: [^.]*fp-rec/i);
 
     const back = await choose(page, id!, "");
     await expect(rec).toBeChecked();
     await expect(planRow(page, "fp-rec")).toContainText("(recommended by");
     expectEased(back, "brought back");
     expect(back.moving, "the new offer slides in").toContain("offer-" + (await rec.getAttribute("id")));
-    expectListKept(back, id!, "brought back");
+    expectListKept(back, id!, "brought back", flips);
     await expect(page.locator(`#${id}`)).toBeFocused();
+    await expect(page.locator("#announcer")).toContainText(/Now offered: [^.]*fp-rec[^.]* \(recommended, ticked\)/i);
     await checkPage(page);
   });
 
@@ -170,12 +222,12 @@ for (const { mod, what } of cases) {
     const out = await choose(page, id!, "1.0.0");
     await expect(rec).toHaveCount(0);
     expectAtOnce(out, "taken out");
-    expectListKept(out, id!, "taken out");
+    expectListKept(out, id!, "taken out", flips);
 
     const back = await choose(page, id!, "");
     await expect(rec).toBeChecked();
     expectAtOnce(back, "brought back");
-    expectListKept(back, id!, "brought back");
+    expectListKept(back, id!, "brought back", flips);
     await checkPage(page);
   });
 }
@@ -202,7 +254,7 @@ test("quick version changes still end in place", async ({ page }) => {
   }
   await page.waitForTimeout(400);
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.constructor === Animation).length)).toBe(0);
-  const transforms = await page.locator("#mod-plan [data-flip], .confirm__act .actions > *").evaluateAll((els) => els.map((el) => getComputedStyle(el).transform));
+  const transforms = await page.locator("#mod-plan [data-flip], #mod-plan [id]").evaluateAll((els) => els.map((el) => getComputedStyle(el).transform));
   for (const t of transforms) expect(t).toBe("none");
   await expect(version).toBeFocused();
 });
