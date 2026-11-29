@@ -191,7 +191,7 @@ func (p ConsolePage) liveURL() string {
 	if !p.HasWorld {
 		return ""
 	}
-	return gamePath(p.World.ID, "events")
+	return gameEventsURL(p.World.ID, p.Status.State, nil)
 }
 
 // gameLineKind finds the game's own Error and Warning lines, such as

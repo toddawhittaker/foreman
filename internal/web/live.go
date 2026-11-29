@@ -3,6 +3,7 @@ package web
 import (
 	"html"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -44,6 +45,7 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	}
 	out.doneOp, _ = strconv.ParseUint(r.URL.Query().Get(doneOpParam), 10, 64)
 	out.toastSeq, _ = strconv.ParseUint(r.URL.Query().Get(toastSeqParam), 10, 64)
+	out.shown = shownState(r)
 	out.toasted = func(keys []string) { s.runs.streamToasts(sum.ID, keys, out.toastSeq) }
 
 	view, updates, stop := s.game.Watch(sum.ID)
@@ -186,11 +188,14 @@ type liveStream struct {
 	render *Renderer
 	loc    i18n.Locale       // the language the page was opened in
 	sent   map[string]string // the last HTML sent for each region
-	// started is set after the first send, which is never read out: it is
-	// what the page already shows.
+	// started is set after the first send, which reads out only a state
+	// the page does not show already.
 	started bool
-	state   game.State // the last state sent
-	result  string     // the last results sent, as read out
+	// shown is the state the page shows when the stream opens, or "" when
+	// that is not known.
+	shown  game.State
+	state  game.State // the last state sent
+	result string     // the last results sent, as read out
 	// toastsSeen holds the keys of the result toasts this connection has
 	// had, sent or already on the page, so each is sent once (DESIGN 6).
 	toastsSeen map[string]bool
@@ -219,6 +224,36 @@ const doneOpParam = "op"
 
 // toastSeqParam on the stream's address is the page's ToastSeq.
 const toastSeqParam = "toasted"
+
+// shownStateParam on the stream's address is the state the page was drawn
+// with, so a change before the stream opens is read out (DESIGN 7.5).
+const shownStateParam = "shown"
+
+// gameEventsURL is the address of world id's stream for a page drawn in
+// state shown, with the page's other values in q.
+func gameEventsURL(id string, shown game.State, q url.Values) string {
+	if q == nil {
+		q = url.Values{}
+	}
+	q.Set(shownStateParam, string(shown))
+	return gamePath(id, "events") + "?" + q.Encode()
+}
+
+// shownState is the state the page shows as its stream opens: after a
+// reconnect, the last one its stream sent, which the browser names in
+// Last-Event-ID; before that, the one it was drawn with. It is "" when
+// neither names a state.
+func shownState(r *http.Request) game.State {
+	v := r.URL.Query().Get(shownStateParam)
+	if id := r.Header.Get("Last-Event-ID"); id != "" {
+		v = id
+	}
+	switch s := game.State(v); s {
+	case game.StateStopped, game.StateStarting, game.StateRunning, game.StateStopping, game.StateCrashed, game.StateCrashLooping, game.StateUnknown:
+		return s
+	}
+	return ""
+}
 
 // ModNoticeTrigger loads the mods notice with the page, and again each time
 // an operation on the world ends.
@@ -258,13 +293,17 @@ func (l *liveStream) send(p ServerPage) error {
 	// A new result's toasts read themselves out, so only a failure, which
 	// stays on the plate, is said here (DESIGN 6, "Toasts").
 	p.LiveToasts = l.newToasts(p)
-	if l.started {
-		if result != "" && result != l.result {
-			say = failureAnnouncement(p)
-		}
-		if say.IsZero() && l.state != p.Status.State {
-			say = announcement(p.Status.State)
-		}
+	if l.started && result != "" && result != l.result {
+		say = failureAnnouncement(p)
+	}
+	// The first send says a state only when the page shows another one,
+	// such as a crash between the page's drawing and the stream's opening.
+	before, known := l.state, l.started
+	if !l.started {
+		before, known = l.shown, l.shown != ""
+	}
+	if say.IsZero() && known && before != p.Status.State {
+		say = announcement(p.Status.State)
 	}
 	if !say.IsZero() && !p.StartBlocked().IsZero() {
 		say = join(say, blockedAnnouncement)
@@ -363,12 +402,16 @@ func (l *liveStream) send(p ServerPage) error {
 	return l.rc.Flush()
 }
 
-// event writes one event; each line of data gets its own field.
+// event writes one event; each line of data gets its own field. Its ID is
+// the state sent, which a reconnecting browser names in Last-Event-ID.
 func (l *liveStream) event(name, data string) error {
 	var b strings.Builder
 	b.WriteString("event: " + name + "\n")
 	for _, line := range strings.Split(strings.ReplaceAll(data, "\r", ""), "\n") {
 		b.WriteString("data: " + line + "\n")
+	}
+	if l.state != "" {
+		b.WriteString("id: " + string(l.state) + "\n")
 	}
 	b.WriteString("\n")
 	_, err := l.w.Write([]byte(b.String()))

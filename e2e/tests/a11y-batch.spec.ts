@@ -22,11 +22,33 @@ test.describe("with the fake game", () => {
   test.use({ fakeGameOn: true });
 
   // The Console page follows the live stream, so a crash is spoken there too.
+  // Docker's restart policy is held, so the game stays crashed until the
+  // sentence is read.
   test("the Console page announces a crash", async ({ page, foreman, fakeGame }) => {
     await started(page, foreman, fakeGame!);
     await page.goto("/console");
     await expect(badge(page)).toHaveText("Running");
+    await fakeGame!.call("/hold-restarts", { name: "foreman-base", on: true });
     await fakeGame!.call("/crash", { name: "foreman-base" });
+    await expect(page.locator("#announcer")).toHaveText("Server is now crashed", live);
+  });
+
+  // DESIGN 7.5: a crash after the page was drawn and before its stream
+  // opened is read out too, not swapped in silently.
+  test("a crash before the Console page's stream opens is announced", async ({ page, foreman, fakeGame }) => {
+    await started(page, foreman, fakeGame!);
+    let crashed!: () => void;
+    const crash = new Promise<void>((resolve) => (crashed = resolve));
+    await page.route(/\/worlds\/base\/events(\?.*)?$/, async (route) => {
+      await crash;
+      await route.continue();
+    });
+    await page.goto("/console");
+    await expect(badge(page)).toHaveText("Running");
+    await fakeGame!.call("/hold-restarts", { name: "foreman-base", on: true });
+    await fakeGame!.call("/crash", { name: "foreman-base" });
+    crashed();
+    await expect(badge(page)).toHaveText("Crashed", live);
     await expect(page.locator("#announcer")).toHaveText("Server is now crashed", live);
   });
 
