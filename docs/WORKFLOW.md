@@ -47,7 +47,10 @@ refresh the timings with `make e2e-times RUNS="<run id> <run id> <run
 id>"`, from three green full runs (every slice passed, none a partial
 re-run of failed jobs; each run's latest attempt is read), within a week
 of the runs, while their blob reports are kept. The timing report
-below shows each slice's summed test time, so a drifting split shows. A
+below shows each slice's summed test time, so a drifting split shows, and
+it warns, never fails, when a spec file has no entry in the timings or,
+once each slice's runner speed is allowed for, the heaviest slice runs more
+than 20% above the mean of the twelve. A
 test
 tagged `@looks` runs in all four projects (both themes, at desktop and at
 320 px); any other test runs once, in desktop-dark (DESIGN 10).
@@ -341,6 +344,9 @@ checkout can read it.
   would all conflict on it. Each one puts its proposed STATUS line (what it
   delivered, gaps left) in its pull request body instead. The closing task (the fold)
   writes the epic's STATUS section once, from those bodies.
+- The closing task also refreshes `e2e/shard-times.json` with `make
+  e2e-times` from the epic branch's green full runs when the epic added,
+  split or grew spec files, and commits it (see "Checks").
 - So `main` never holds a plan at a merge. Git history keeps it.
 
 Before a feature epic's plan is written, the architect agent designs it
