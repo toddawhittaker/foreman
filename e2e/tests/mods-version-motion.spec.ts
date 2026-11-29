@@ -43,7 +43,10 @@ type Result = {
   unkeyed: string[];
   doubled: string[];
   atEnd: boolean;
+  scrolled: number;
   inView: boolean;
+  finalTop: number;
+  atEdge: boolean;
   left: number;
   settled: Box[];
   transforms: string[];
@@ -87,6 +90,7 @@ function choose(page: Page, id: string, value: string): Promise<Result> {
       const select = document.getElementById(id) as HTMLSelectElement;
       select.focus();
       const before = boxes();
+      const y0 = scrollY;
       const topBefore = select.getBoundingClientRect().top;
       const leftBefore = select.getBoundingClientRect().left;
       const swapped = new Promise((r) => window.addEventListener("htmx:afterSwap", r, { once: true }));
@@ -125,8 +129,19 @@ function choose(page: Page, id: string, value: string): Promise<Result> {
         held,
         unkeyed,
         doubled,
+        scrolled: scrollY - y0,
         atEnd: scrollY <= 0 || scrollY + innerHeight >= doc.scrollHeight - 1,
-        inView: now.top >= 0 && now.bottom <= innerHeight,
+        // Within a pixel: a nudge to the view's edge may leave a fraction over.
+        inView: now.top >= -1 && now.bottom <= innerHeight + 1,
+        finalTop: now.top,
+        // Just inside the page's scroll padding: where a scroll that only
+        // keeps the list in view leaves it.
+        atEdge: (() => {
+          const cs = getComputedStyle(doc);
+          const top = parseFloat(cs.scrollPaddingTop) || 0;
+          const bottom = innerHeight - (parseFloat(cs.scrollPaddingBottom) || 0);
+          return Math.abs(now.top - top) <= 1 || Math.abs(now.bottom - bottom) <= 1;
+        })(),
         left: scripted().length,
         settled,
         transforms: tracked().map((el) => getComputedStyle(el).transform),
@@ -144,9 +159,9 @@ function expectEased(r: Result, label: string) {
   const was = new Map(r.before.map((b) => [b.key, b]));
   let moved = 0;
   for (const b of r.final) {
-    // The row holding the list in use is checked by expectListKept.
-    if (b.key === r.held) continue;
     const old = was.get(b.key);
+    // The row holding the list in use lands in a new column at once (DESIGN 8.11).
+    if (b.key === r.held && old && Math.abs(old.x - b.x) >= 0.5) continue;
     // A part that is new, or that moved in the window, is animating right after the swap.
     if (!old || !near(old, b)) {
       moved++;
@@ -170,19 +185,19 @@ function expectAtOnce(r: Result, label: string) {
 
 function expectListKept(r: Result, id: string, label: string, sideways: boolean) {
   expect(r.focused, label).toBe(id);
-  // The row holding the list in use never slides: it is where it lands from
-  // the swap on.
-  expect(r.moving, `${label}: the list's row slides`).not.toContain(r.held);
   expect(r.leftAfter, `${label}: the list slides sideways`).toBeCloseTo(r.leftSettled, 1);
   // It keeps its column unless the choices column came or went and the
   // columns flipped (DESIGN 8.11); then it is there at once.
   if (!sideways) expect(r.leftAfter, `${label}: the list moved sideways`).toBeCloseTo(r.leftBefore, 1);
-  // The chosen list stays where it was in the window, unless the page is at
-  // an end and cannot scroll further; then it is still in view.
-  if (Math.abs(r.topAfter - r.topBefore) > 0.5) {
-    expect(r.atEnd, `${label}: list moved ${r.topAfter - r.topBefore} px`).toBe(true);
-    expect(r.inView, label).toBe(true);
-  }
+  // Either the window stayed and the list moved with its row (the change
+  // showed in the window), or the page scrolled just enough to keep the list
+  // in view (it ends at the edge of the view), or the list kept its place
+  // and the page scrolled (the change was out of view), unless the page is
+  // at an end; either way the list is still in view (DESIGN 6, Motion).
+  const kept = Math.abs(r.topAfter - r.topBefore) <= 0.5;
+  const stayed = Math.abs(r.scrolled) <= 0.5;
+  if (!kept && !stayed && !r.atEdge) expect(r.atEnd, `${label}: list moved ${r.topAfter - r.topBefore} px and the window ${r.scrolled} px`).toBe(true);
+  expect(r.inView, `${label}: the list is in view (${JSON.stringify({ before: r.topBefore, after: r.topAfter, scrolled: r.scrolled, final: r.finalTop })})`).toBe(true);
 }
 
 const cases = [

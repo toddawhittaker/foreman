@@ -639,9 +639,8 @@ one place across its states and its sibling pages.
   tall, and the bar is still one row (no taller than 5rem, measured by
   `toast.js`; a long language or large text can wrap it). Zoom shrinks the
   window in CSS pixels, so at 200% on a common screen the bar scrolls with
-  the page (WCAG 1.4.10). Pinned, it keeps the page's place in view when a
-  list keeps the control in use still and scrolls the page (6, Motion), and
-  it never covers focus (4, 2.4.11). Otherwise it scrolls with the page.
+  the page (WCAG 1.4.10). Pinned, it stays in view
+  while the page scrolls, and it never covers focus (4, 2.4.11). Otherwise it scrolls with the page.
   From 40rem it is at least 56 px tall. Its side padding follows `main`'s,
   so its parts line up with the page column. Four parts, in this order:
   1. **The wordmark** is the home link: the rusty Foreman wordmark (a gear
@@ -1205,9 +1204,8 @@ the search results (typing or a page control), and the lists a live
 update swaps: the Server page's players (a join or a leave, by
 server-sent events, rows keyed by the player's name), its newest
 snapshots (keyed by the snapshot), and the players on a world's Overview
-(its poll or a read, keyed by name). A live update has no control in use:
-it never moves focus, and the row that holds focus slides with its
-neighbours. It scrolls the window only when the list's top is above the
+(its poll or a read, keyed by name). A live update has no control in use and
+never moves focus. It scrolls the window only when the list's top is above the
 window's: then the first of the list's rows that shows in the window and is
 still there after the swap keeps its place in the window (when none is, the
 first thing after the list that shows does), so nothing in view moves for a
@@ -1219,10 +1217,16 @@ lists opt out of scroll anchoring (`overflow-anchor: none`), which would
 hold an old row while htmx has both in and then jump the window. Each part that moves
 has a stable key (`data-flip` or its id, never its words, which a redraw
 may change), and a part inside another moves by what is left of its
-holder's move. The control in use keeps its place in the window (the
-page scrolls by what it moved, unless it is at an end), the part that
-holds focus never slides, and a scroll that focus makes is the page's,
-not a slide. A page load is not eased, and under reduced motion the new
+holder's move. Decision (2026-11-29): when a part that comes in or
+goes shows in the window, the window stays where it is and the control in
+use moves with its row, which slides with its neighbours like any other;
+the page scrolls only when that control would otherwise leave the window or
+go under the pinned top bar or a bar stuck to the foot (the page's scroll
+padding), and then only by enough to keep it in view. When every part that
+comes in or goes is out of the window (far up the page), nothing in view
+moves: the control in use keeps its place and the page scrolls by what it
+moved. The row that holds focus always slides with its neighbours. A scroll that focus
+makes is the page's, not a slide. A page load is not eased, and under reduced motion the new
 list lands at once. A list that only grows at its end, with nothing
 after it (the Console and Chat logs), has nothing to ease. A toast (6,
 "Toasts") appears and goes at once, with no slide or fade, at every
@@ -4277,16 +4281,17 @@ take on the page is told under the confirm button:
   A new part waits unseen while the slides open its room, then fades and drops in
   from 8 px above in the last 110 ms; a part that is gone fades
   out where it was and those after it slide into its place. The chosen list keeps
-  its place in the window (the page scrolls by what it moved, unless it is
-  at an end) and keeps focus, and its row never slides: the control in use
-  never moves under the hand. On a wide screen, the first or last offer
+  focus. When what comes in or goes shows in the window, it moves with its
+  row, which slides with the rest, and the window stays where it is; when
+  that is all out of the window, it keeps its place (6, Motion). On a wide screen, the first or last offer
   brings in or takes out the choices column, and the changes swap columns
   with it (the layout above); the row with the list then lands in its new
   column at once rather than slide there. Under `prefers-reduced-motion:
   reduce` the new plan lands at once. A tick moves no box, step or
   button; when it brings an offer in or takes one out, or grows the
   changes, the same 330 ms motion eases the offers and rows after it, and
-  the box in use keeps its place and focus. The redraw's sentence for a screen reader names the release
+  the box in use keeps focus and, when the change shows in the window, moves
+  with its row (6, Motion). The redraw's sentence for a screen reader names the release
   chosen, each offer that came in (a recommended one "(recommended,
   ticked)", as it arrives ticked and the install grows) and each that went,
   then the count, e.g. "Version 2.1.0 chosen for Foo. Now offered: Bar
