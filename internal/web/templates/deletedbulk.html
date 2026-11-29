@@ -1,0 +1,63 @@
+{{define "title"}}{{msg .Page.Heading}}{{end}}
+
+{{define "head-title"}}{{msg .Page.Heading}}{{end}}
+
+{{define "content" -}}
+{{with .Page}}
+{{template "pagehead" $}}
+{{- if .Items}}
+{{template "summary" .Problems}}
+<section class="confirm">
+  <ul>
+    {{- range .Items}}
+    {{- if $.Page.ForGood}}
+    <li>{{tHTML "worlds.deleted.bulk.forgood.item" "world" (strong .World.Name) "count" (len .World.Snapshots) "size" (bytes .Bytes) "folder" (code (printf "snapshots/%s" .World.ID))}}</li>
+    {{- else}}
+    <li>{{tHTML "worlds.deleted.bulk.restore.item" "world" (strong .World.Name) "label" (snapLabel .Snapshot) "when" (momentUTCSeconds .Snapshot.TakenAt)}}</li>
+    {{- end}}
+    {{- end}}
+  </ul>
+  <p>{{t "common.confirm.will"}}</p>
+  <ul>
+    {{- if .ForGood}}
+    <li>{{t "worlds.deleted.forgood.frees" "size" (bytes .Frees)}}</li>
+    <li>{{t "worlds.deleted.bulk.forgood.undo"}}</li>
+    {{- else}}
+    <li>{{t "worlds.deleted.bulk.restore.recreate"}}</li>
+    <li>{{t "worlds.deleted.bulk.restore.each"}}</li>
+    {{- end}}
+  </ul>
+  <form method="post" action="{{.Path}}" novalidate>
+    {{- range .Items}}
+    <input type="hidden" name="world" value="{{$.Page.Value .}}">
+    {{- end}}
+    {{- if .ForGood}}
+    {{template "required-note"}}
+    {{- /* One world asks for its name, as the single page does; more ask for how many (SPEC 5.10). */}}
+    <div class="field">
+      {{- if .AsksName}}
+      <label for="confirm-name" class="required">{{t "worlds.delete.name_label"}}</label>
+      <p class="hint" id="confirm-name-hint">{{tHTML "worlds.delete.name_hint" "name" (strong (index .Items 0).World.Name)}}</p>
+      <input id="confirm-name" name="confirm_name" type="text" value="{{.ConfirmName}}" autocomplete="off" required
+      {{- else}}
+      <label for="confirm-count" class="required">{{t "worlds.deleted.bulk.forgood.count_label"}}</label>
+      <p class="hint" id="confirm-count-hint">{{tHTML "worlds.deleted.bulk.forgood.count_hint" "count" (strong (printf "%d" .Count))}}</p>
+      <input id="confirm-count" name="confirm_count" type="text" inputmode="numeric" value="{{.ConfirmCount}}" autocomplete="off" required
+      {{- end}}
+        {{- if not .ConfirmError.IsZero}} aria-invalid="true" aria-describedby="{{.ConfirmID}}-hint {{.ConfirmID}}-error"{{else}} aria-describedby="{{.ConfirmID}}-hint"{{end}}>
+      {{- if not .ConfirmError.IsZero}}
+      <p class="error" id="{{.ConfirmID}}-error"><strong>{{t "common.error.label"}}</strong> {{msg .ConfirmError}}</p>
+      {{- end}}
+    </div>
+    {{- end}}
+    <div class="actions">
+      <a href="{{.BackPath}}">{{if .ForGood}}{{t "worlds.deleted.forgood.cancel"}}{{else}}{{t "worlds.deleted.bulk.restore.cancel"}}{{end}}</a>
+      <button type="submit" class="button button--danger">{{msg .Button}}</button>
+    </div>
+  </form>
+</section>
+{{- else}}
+<div class="actions"><a href="{{.BackPath}}">{{t "worlds.deleted.bulk.back"}}</a></div>
+{{- end}}
+{{- end}}
+{{- end}}

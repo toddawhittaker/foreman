@@ -2513,10 +2513,18 @@ end of its form, where it sticks to the window's foot (6, rule 7), and
 worlds, keeps its columns. On Deleted worlds each world's panel says, under
 its name, the date its snapshots are removed for good, as a `time` element
 with `data-day` so it shows as a date in the viewer's zone (SPEC 17.11),
-and ends with one "Delete for good" button, with the world's name after it
-for a screen reader and grey, since it only opens the confirmation (7.1). It opens the typed-name confirmation (7.4), which lists how
+and its title row starts with the world's tick box (a 44 px label that names
+the world for a screen reader) and ends with "Delete for good": a red
+danger button with a trash icon and its words, with the world's name after
+it for a screen reader, so it reads as acting on the whole world, not one
+snapshot (decision 2026-11-28). It opens the typed-name confirmation (7.4), which lists how
 many snapshots go, their size and folder, what that frees, and that it
-cannot be undone: two clicks and the name from the Deleted worlds page. A snapshot table also stacks each cell (snapshot,
+cannot be undone: two clicks and the name from the Deleted worlds page.
+Ticked worlds use the snapshot list's selection bar: the count, "Restore
+selected" (secondary) and "Delete selected for good" (risky), before the
+first panel in the code, floating at the window's foot once a box is
+ticked and keeping its room while hidden, so ticking moves nothing. Each
+opens one confirmation for all the ticked worlds (SPEC 5.10). A snapshot table also stacks each cell (snapshot,
 then "Taken:", then "Size:") when its panel is narrower than 14rem, which is
 200% text on a 320 px phone. Changing `display` can drop table semantics in some browsers, so
 these tables carry explicit `table`, `rowgroup`, `row`, `columnheader` and

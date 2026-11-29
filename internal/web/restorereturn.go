@@ -70,28 +70,39 @@ func withResult(ret string, drop []string, result url.Values) string {
 	return u.String()
 }
 
-// restoredToast says a restore was done, on the page it returned to, with a
-// link to the world's Snapshots page, which names the snapshot that undoes
-// it. It is nil unless r names a world and snapshot that exist, so a crafted
-// link names only real ones; it can still claim a restore that was not
-// done, which misleads only whoever opens that link (the text is escaped and
-// the link is Foreman's own).
-func (s *server) restoredToast(r *http.Request) []Toast {
+// restoredFacts reads the world and snapshot r's address says were just
+// restored. ok is false unless both exist, so a crafted link names only real
+// ones; it can still claim a restore that was not done, which misleads only
+// whoever opens that link (the text is escaped and the link is Foreman's
+// own).
+func (s *server) restoredFacts(r *http.Request) (sum world.Summary, snap world.Snapshot, ok bool) {
 	q := r.URL.Query()
 	id, name := q.Get(restoredWorldQuery), q.Get(restoredSnapQuery)
 	if !world.ValidID(id) || !world.ValidSnapshotName(name) {
-		return nil
+		return world.Summary{}, world.Snapshot{}, false
 	}
 	snap, err := s.worlds.Snapshot(id, name)
 	if err != nil {
-		return nil
+		return world.Summary{}, world.Snapshot{}, false
 	}
-	sum, err := s.worlds.Get(r.Context(), id)
+	sum, err = s.worlds.Get(r.Context(), id)
 	if err != nil {
+		return world.Summary{}, world.Snapshot{}, false
+	}
+	return sum, snap, true
+}
+
+// restoredToast says a restore was done, on the page it returned to, with a
+// link to the world's Snapshots page, which names the snapshot that undoes
+// it. It is nil unless r names a world and snapshot that exist.
+func (s *server) restoredToast(r *http.Request) []Toast {
+	sum, snap, ok := s.restoredFacts(r)
+	if !ok {
 		return nil
 	}
+	id, name := sum.ID, snap.Name
 	details := snapshotsPath(id) + "?" + url.Values{"restored": {name}}.Encode()
-	if undo := q.Get(restoredUndoQuery); world.ValidSnapshotName(undo) {
+	if undo := r.URL.Query().Get(restoredUndoQuery); world.ValidSnapshotName(undo) {
 		if _, err := s.worlds.Snapshot(id, undo); err == nil {
 			details = snapshotsPath(id) + "?" + url.Values{"undo": {undo}}.Encode()
 		}

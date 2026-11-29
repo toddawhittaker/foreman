@@ -1,5 +1,7 @@
 {{define "title"}}{{t "worlds.deleted.title"}}{{end}}
 
+{{define "scripts"}}<script src="{{static "ticks.js"}}" defer></script>{{end}}
+
 {{define "head-crumb"}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") "" (t "worlds.deleted.title"))}}{{end}}
 {{define "head-title"}}{{t "worlds.deleted.title"}}{{end}}
 {{define "head-nav"}}{{template "worlds-area-tabs" "deleted"}}{{end}}
@@ -8,36 +10,56 @@
 {{with .Page}}
 {{template "pagehead" $}}
 <p class="page-intro">{{t "worlds.deleted.intro"}}</p>
-{{- range .Worlds}}
-<section class="panel" aria-labelledby="world-{{.ID}}">
-  <h2 id="world-{{.ID}}">{{.Name}}</h2>
-  <p>{{with .PurgeAt}}{{if .IsZero}}{{t "worlds.deleted.purge_unknown"}}{{else}}{{tHTML "worlds.deleted.purge_at" "date" (momentDay .)}}{{end}}{{end}}</p>
-  <table class="snapshot-list" role="table">
-    <caption>{{t "worlds.deleted.caption" "world" .Name}}</caption>
-    <thead role="rowgroup">
-      <tr role="row"><th scope="col" role="columnheader">{{t "worlds.col.snapshot"}}</th><th scope="col" role="columnheader">{{t "worlds.col.taken"}}</th><th scope="col" class="num" role="columnheader">{{t "worlds.col.size"}}</th></tr>
-    </thead>
-    <tbody role="rowgroup">
-      {{- $id := .ID}}
-      {{- range .Snapshots}}
-      <tr role="row">
-        <td role="cell">{{with snapReason .}}{{.}}<br>{{end}}{{snapLabel .}}<br><a class="button" href="{{$.Page.RestorePath $id .Name}}"><span aria-hidden="true">{{t "worlds.snapshots.restore"}}</span><span class="visually-hidden">{{tHTML "worlds.snapshots.restore_named" "label" (snapLabel .) "when" (momentUTCSeconds .TakenAt)}}</span></a></td>
-        <td role="cell" data-label="{{t "worlds.col.taken"}}">{{template "when" .TakenAt}}</td>
-        <td class="num" role="cell" data-label="{{t "worlds.col.size"}}">{{bytes .Size}}</td>
-      </tr>
-      {{- end}}
-    </tbody>
-  </table>
-  <div class="actions"><a class="button" href="{{$.Page.DeleteForGoodPath .ID}}">{{t "worlds.deleted.forgood.button"}}<span class="visually-hidden" translate="no"> {{.Name}}</span></a></div>
-</section>
+{{- if .Worlds}}
+{{- /* Tick worlds, then restore them or delete them for good together. The
+     selection bar comes before the worlds in the code, so a keyboard user
+     reaches it with one Shift+Tab from the first box, and floats at the
+     window's foot on screen (DESIGN 8.3). Without script it stays in view;
+     with script it shows once a box is ticked, keeping its room. */}}
+<form method="post" action="{{.RestoreReviewPath}}" class="panels" novalidate>
+  <p class="visually-hidden">{{t "worlds.deleted.select_hint"}}</p>
+  <div class="actions select-bar" data-select-bar>
+    <span class="select-bar__count" data-tick-count aria-hidden="true"></span>
+    <button type="submit" class="button" data-needs-tick="world">{{t "worlds.deleted.restore_selected"}}</button>
+    <button type="submit" class="button button--risky" formaction="{{.ForgetReviewPath}}" data-needs-tick="world">{{t "worlds.deleted.forgood_selected"}}</button>
+  </div>
+  {{- range .Worlds}}
+  <section class="panel deleted-world" aria-labelledby="world-{{.ID}}">
+    <div class="group__head deleted-world__head">
+      <div class="deleted-world__title">
+        <label class="deleted-world__tick"><input type="checkbox" name="world" value="{{.ID}}"><span class="visually-hidden" translate="no">{{.Name}}</span></label>
+        <h2 id="world-{{.ID}}">{{.Name}}</h2>
+      </div>
+      {{- /* Red, at the end of the title row: it acts on the whole world, not one snapshot (DESIGN 8.3). */}}
+      <a class="button button--danger deleted-world__forget" href="{{$.Page.DeleteForGoodPath .ID}}">{{t "worlds.deleted.forgood.button"}}<span class="visually-hidden" translate="no"> {{.Name}}</span></a>
+    </div>
+    <p>{{with .PurgeAt}}{{if .IsZero}}{{t "worlds.deleted.purge_unknown"}}{{else}}{{tHTML "worlds.deleted.purge_at" "date" (momentDay .)}}{{end}}{{end}}</p>
+    <table class="snapshot-list" role="table">
+      <caption>{{t "worlds.deleted.caption" "world" .Name}}</caption>
+      <thead role="rowgroup">
+        <tr role="row"><th scope="col" role="columnheader">{{t "worlds.col.snapshot"}}</th><th scope="col" role="columnheader">{{t "worlds.col.taken"}}</th><th scope="col" class="num" role="columnheader">{{t "worlds.col.size"}}</th></tr>
+      </thead>
+      <tbody role="rowgroup">
+        {{- $id := .ID}}
+        {{- range .Snapshots}}
+        <tr role="row">
+          <td role="cell">{{with snapReason .}}{{.}}<br>{{end}}{{snapLabel .}}<br><a class="button" href="{{$.Page.RestorePath $id .Name}}"><span aria-hidden="true">{{t "worlds.snapshots.restore"}}</span><span class="visually-hidden">{{tHTML "worlds.snapshots.restore_named" "label" (snapLabel .) "when" (momentUTCSeconds .TakenAt)}}</span></a></td>
+          <td role="cell" data-label="{{t "worlds.col.taken"}}">{{template "when" .TakenAt}}</td>
+          <td class="num" role="cell" data-label="{{t "worlds.col.size"}}">{{bytes .Size}}</td>
+        </tr>
+        {{- end}}
+      </tbody>
+    </table>
+  </section>
+  {{- end}}
+  {{- if .More}}
+  <div class="actions"><a href="{{.AllPath}}">{{t "worlds.deleted.older"}}</a></div>
+  {{- end}}
+</form>
 {{- else}}
 <section class="panel">
   {{template "empty" (empty "deleted" (t "worlds.deleted.empty"))}}
 </section>
 {{- end}}
-{{- if .More}}
-<div class="actions"><a href="{{.AllPath}}">{{t "worlds.deleted.older"}}</a></div>
 {{- end}}
 {{- end}}
-{{- end}}
-
