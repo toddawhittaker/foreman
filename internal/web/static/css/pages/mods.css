@@ -1470,6 +1470,16 @@ ol.plan-steps > li:not(:last-child)::after {
   align-self: stretch;
 }
 
+/* Phone: a sticky box holds only within its parent's, and the plan's column
+   is just as tall as the plan, so the held bar (above) would end wherever
+   the page happens to be scrolled. Here the column gives way, and the bar
+   holds to the screen's foot within the whole split (DESIGN 8.11). */
+@media (max-width: 63.99rem) {
+  .split--mods > .mod-side {
+    display: contents;
+  }
+}
+
 /* Without script both views show and the switch hides, so searching and
    the plan work as plain links and forms (SPEC 9.1). */
 @media (scripting: enabled) {

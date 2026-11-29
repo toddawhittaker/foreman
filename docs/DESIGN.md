@@ -1190,7 +1190,13 @@ where it was while those after it slide into its place, all over 330 ms,
 ease-out. One shared script, `listmotion.js`, does it for every such
 list: the mod plan review (8.11, a tick or a version), the Plan panel on
 the Mods tab and Generate's step 2 (a pick, "+", or a mod taken out),
-and the search results (typing or a page control). Each part that moves
+the search results (typing or a page control), and the lists a live
+update swaps: the Server page's players (a join or a leave, by
+server-sent events, rows keyed by the player's name), its newest
+snapshots (keyed by the snapshot), and the players on a world's Overview
+(its poll or a read, keyed by name). A live update has no control in use:
+it never moves focus nor scrolls the window, and the row that holds focus
+does not slide. Each part that moves
 has a stable key (`data-flip` or its id, never its words, which a redraw
 may change), and a part inside another moves by what is left of its
 holder's move. The control in use keeps its place in the window (the

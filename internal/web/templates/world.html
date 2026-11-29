@@ -1,7 +1,8 @@
 {{define "title"}}{{.Page.World.Name}}{{end}}
 {{define "scripts"}}<script src="{{static "live.js"}}" defer></script>
 <script src="{{static "copy.js"}}" defer></script>
-<script src="{{static "toggletip.js"}}" defer></script>{{end}}
+<script src="{{static "toggletip.js"}}" defer></script>
+<script src="{{static "listmotion.js"}}" defer></script>{{end}}
 
 {{define "head-crumb"}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") "" .Page.World.Name)}}{{end}}
 {{define "head-title"}}{{with .Page}}{{.World.Name}}{{if .World.Active}} <span class="badge badge--active">{{t "worlds.badge.active"}}</span>{{end}}{{if .World.Archived}} <span class="badge">{{t "worlds.badge.archived"}}</span>{{end}}{{if .Ready}} <span class="badge">{{t "worlds.badge.ready"}}</span>{{else if .World.Unfinished}} <span class="badge">{{t "worlds.badge.unfinished"}}</span>{{end}}{{end}}{{end}}

@@ -2,7 +2,8 @@
 
 {{define "scripts"}}<script src="{{static "live.js"}}" defer></script>
 <script src="{{static "countdown.js"}}" defer></script>
-<script src="{{static "copy.js"}}" defer></script>{{end}}
+<script src="{{static "copy.js"}}" defer></script>
+<script src="{{static "listmotion.js"}}" defer></script>{{end}}
 
 {{- /* The page header (DESIGN 6): the crumb, or the area's name while no
      world exists; the world's name and state; where players join; the
@@ -58,7 +59,8 @@
     <h2 id="players-heading" tabindex="-1">{{t "server.players.heading"}}</h2>
     <div sse-swap="saveplayers">{{template "server-saveplayers" .}}</div>
   </div>
-  <div sse-swap="players">{{template "server-players" .}}</div>
+  {{- /* Live, and keyed row by row, so a join or a leave eases the rows it moves (DESIGN 6, Motion; listmotion.js). */}}
+  <div id="server-players" sse-swap="players">{{template "server-players" .}}</div>
   {{- /* The Undo of the admin's last player action sits under the list it changed, outside the live region, so the next update keeps it and no row moves (DESIGN 8.12). */}}
   {{template "server-player-undo" .}}
 </section>
@@ -66,7 +68,7 @@
 <section class="panel card recent-snaps" aria-labelledby="recent-snaps-heading">
   <h2 id="recent-snaps-heading">{{t "common.nav.snapshots"}}</h2>
   {{- /* Live, so a snapshot an operation took shows when it ends (SPEC 16.3). */}}
-  <div sse-swap="snaps">{{template "server-snaps" .}}</div>
+  <div id="server-snaps" sse-swap="snaps">{{template "server-snaps" .}}</div>
   <div class="actions"><a href="{{.SnapshotsPath}}" id="act-recent-snapshots">{{t "worlds.snapshots.list"}}</a></div>
 </section>
 </div>
@@ -301,51 +303,51 @@
   <tbody role="rowgroup">
     {{- range $v.Rows}}
     {{- if .Online}}
-    <tr role="row" id="{{.RowID}}"><td role="cell">{{template "server-player" .}}</td><td class="num" role="cell" data-label="{{t "server.players.online_for"}}">{{msg .SessionText}}</td></tr>
+    <tr role="row" id="{{.RowID}}" data-flip="{{.Name}}"><td role="cell">{{template "server-player" .}}</td><td class="num" role="cell" data-label="{{t "server.players.online_for"}}">{{msg .SessionText}}</td></tr>
     {{- else}}
-    <tr role="row"><td role="cell"><span translate="no">{{.Name}}</span>{{if not .LastSeen.IsZero}}<br><span class="hint">{{tHTML "saveplayers.last_seen" "when" (momentUTC .LastSeen)}}</span>{{end}}{{if .BeforeForeman}}<br><span class="hint">{{t "saveplayers.before_foreman"}}</span>{{end}}</td><td class="num" role="cell" data-label="{{t "server.playtime.label"}}">{{msg .PlayTimeText}}</td></tr>
+    <tr role="row" data-flip="{{.Name}}"><td role="cell"><span translate="no">{{.Name}}</span>{{if not .LastSeen.IsZero}}<br><span class="hint">{{tHTML "saveplayers.last_seen" "when" (momentUTC .LastSeen)}}</span>{{end}}{{if .BeforeForeman}}<br><span class="hint">{{t "saveplayers.before_foreman"}}</span>{{end}}</td><td class="num" role="cell" data-label="{{t "server.playtime.label"}}">{{msg .PlayTimeText}}</td></tr>
     {{- end}}
     {{- end}}
   </tbody>
 </table>
 {{- if .PlayersInexact}}
-<p class="hint server-players__note">{{t "server.players.inexact"}}</p>
+<p class="hint server-players__note" data-flip="inexact">{{t "server.players.inexact"}}</p>
 {{- end}}
 {{- with .PlayersTrackedSince}}{{if not .IsZero}}
-<p class="hint server-players__note">{{tHTML "server.players.tracked_since" "when" (momentUTC .)}}</p>
+<p class="hint server-players__note" data-flip="tracked">{{tHTML "server.players.tracked_since" "when" (momentUTC .)}}</p>
 {{- end}}{{end}}
 {{- /* The older-save note and the reading note that replaces it share one slot, the other kept
      as hidden room, so the link under them does not move when one gives way (Decision 2026-11-29). */}}
 {{- if .PlayersReading}}
-<div class="slot server-players__note">
+<div class="slot server-players__note" data-flip="note">
   <p class="hint" id="server-players-reading">{{t "saveplayers.reading_kept"}}</p>
   {{- with .PlayersStaleRoom}}{{if not .IsZero}}
   <p class="hint slot__room" aria-hidden="true">{{tHTML "saveplayers.stale" "when" (momentUTC .)}}</p>
   {{- end}}{{end}}
 </div>
 {{- else}}{{with .PlayersStale}}{{if not .IsZero}}
-<div class="slot server-players__note">
+<div class="slot server-players__note" data-flip="note">
   <p class="hint" id="server-players-stale">{{tHTML "saveplayers.stale" "when" (momentUTC .)}}</p>
   <p class="hint slot__room" aria-hidden="true">{{t "saveplayers.reading_kept"}}</p>
 </div>
 {{- end}}{{end}}{{end}}
 {{- if $v.More}}
-<p class="server-players__note"><a href="{{.SavePlayersLink}}" id="act-all-players">{{t "server.players.all" "count" $v.Total}}</a></p>
+<p class="server-players__note" data-flip="all"><a href="{{.SavePlayersLink}}" id="act-all-players">{{t "server.players.all" "count" $v.Total}}</a></p>
 {{- end}}
 {{- else if .NobodyYet}}
-{{template "empty" (empty "players" (t "server.players.none_yet"))}}
+{{template "empty" (empty "players" (t "server.players.none_yet") "server-players-empty")}}
 {{- else if .PlayersKnown}}
-{{template "empty" (empty "players" (t "server.online.nobody"))}}
+{{template "empty" (empty "players" (t "server.online.nobody") "server-players-empty")}}
 {{- else if eq .Status.State "unknown"}}
-{{template "empty" (empty "players" (t "server.players.cannot_see"))}}
+{{template "empty" (empty "players" (t "server.players.cannot_see") "server-players-empty")}}
 {{- else if .PlayersError}}
-{{template "empty" (empty "players" (t "server.players.failed"))}}
+{{template "empty" (empty "players" (t "server.players.failed") "server-players-empty")}}
 {{- else if eq .Status.State "starting"}}
-{{template "empty" (empty "players" (t "server.players.not_listed_starting"))}}
+{{template "empty" (empty "players" (t "server.players.not_listed_starting") "server-players-empty")}}
 {{- else if eq .Status.State "stopping"}}
-{{template "empty" (empty "players" (t "server.players.not_listed_stopping"))}}
+{{template "empty" (empty "players" (t "server.players.not_listed_stopping") "server-players-empty")}}
 {{- else}}
-{{template "empty" (empty "players" (t "server.players.not_running"))}}
+{{template "empty" (empty "players" (t "server.players.not_running") "server-players-empty")}}
 {{- end}}
 {{- end}}
 
@@ -562,12 +564,12 @@
 {{/* The Server page's newest snapshots. Takes the ServerPage. */}}
 {{define "server-snaps"}}
 {{- with .RecentSnapshots}}
-  <ul class="recent-snaps__list" role="list">
+  <ul class="recent-snaps__list" role="list" data-flip="list">
     {{- range .}}
-    <li><span class="recent-snaps__name">{{with snapReason .}}<span class="snap-kind">{{.}}</span>{{end}}<span>{{snapLabel .}}</span></span>{{template "when" .TakenAt}}</li>
+    <li data-flip="{{.Name}}"><span class="recent-snaps__name">{{with snapReason .}}<span class="snap-kind">{{.}}</span>{{end}}<span>{{snapLabel .}}</span></span>{{template "when" .TakenAt}}</li>
     {{- end}}
   </ul>
   {{- else}}{{if not .RecentFailed}}
-  {{template "empty" (empty "snapshots" (t "worlds.snapshots.empty"))}}
+  {{template "empty" (empty "snapshots" (t "worlds.snapshots.empty") "server-snaps-empty")}}
   {{- end}}{{end}}
 {{- end}}

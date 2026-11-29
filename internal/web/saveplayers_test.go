@@ -146,16 +146,16 @@ func TestSavePlayersReadingNoteAndButtonShareOneSlot(t *testing.T) {
 	ready := viewOf(game.SavePlayersReady, game.SavePlayer{Name: "alice", PlayTime: time.Hour})
 	ready.Stale, ready.AsOf = true, asOf
 	body := panelHTML(t, i18n.English, panelFor(testWorld, ready, false, true, true, 2<<30))
-	mustHave(t, body, `<div class="slot">`, `id="save-players-read"`,
+	mustHave(t, body, `<div class="slot" data-flip="read">`, `id="save-players-read"`,
 		`<div class="slot__room" aria-hidden="true"><span class="working">`, "Until it is done, these are the last figures read.",
-		`<p class="hint" id="save-players-memory">`)
+		`<p class="hint" id="save-players-memory" data-flip="memory">`)
 
 	reading := ready
 	reading.State = game.SavePlayersReading
 	body = panelHTML(t, i18n.English, panelFor(testWorld, reading, false, true, true, 2<<30))
 	room := body[strings.Index(body, `<div class="actions slot__room" aria-hidden="true">`):]
-	mustHave(t, body, `<div class="slot">`, `id="save-players-status"`, `<div class="actions slot__room" aria-hidden="true">`,
-		`<p class="hint slot__room" aria-hidden="true">While a game runs`)
+	mustHave(t, body, `<div class="slot" data-flip="read">`, `id="save-players-status"`, `<div class="actions slot__room" aria-hidden="true">`,
+		`<p class="hint slot__room" aria-hidden="true" data-flip="memory">While a game runs`)
 	mustHave(t, room, `<span class="button">Read again</span>`, ", from an older save.")
 	mustNotHave(t, body, "<button", `id="save-players-read"`, `id="save-players-stale"`, `id="save-players-memory"`)
 
