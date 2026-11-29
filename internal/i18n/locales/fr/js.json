@@ -44,5 +44,13 @@
   "js.console.shown": {
     "one": "{shown} sur {count} ligne affichée",
     "other": "{shown} sur {count} lignes affichées"
+  },
+  "js.ticks.snapshots": {
+    "one": "{count} instantané coché",
+    "other": "{count} instantanés cochés"
+  },
+  "js.ticks.worlds": {
+    "one": "{count} monde coché",
+    "other": "{count} mondes cochés"
   }
 }

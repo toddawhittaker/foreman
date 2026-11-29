@@ -44,5 +44,13 @@
   "js.console.shown": {
     "one": "{shown} of {count} line shown",
     "other": "{shown} of {count} lines shown"
+  },
+  "js.ticks.snapshots": {
+    "one": "{count} snapshot ticked",
+    "other": "{count} snapshots ticked"
+  },
+  "js.ticks.worlds": {
+    "one": "{count} world ticked",
+    "other": "{count} worlds ticked"
   }
 }

@@ -3,7 +3,9 @@
 // counts ("snap" when empty). Select all, above the list, ticks or unticks
 // every one of those boxes and shows ticked, mixed or unticked to match.
 // Without script the buttons stay in view and enabled, Select all stays
-// out of the page, and the server says when nothing was ticked.
+// out of the page, and the server says when nothing was ticked. The number
+// is aria-hidden, so a change the user makes is read out in words through
+// #announcer, once per form, never on load (DESIGN 7.5, WCAG 4.1.3).
 (() => {
   "use strict";
   for (const button of document.querySelectorAll("[data-needs-tick]")) {
@@ -32,6 +34,7 @@
   // Select all is bound once per form, whatever the number of buttons. Its
   // own change bubbles to the form, so each button's sync follows.
   for (const form of new Set([...document.querySelectorAll("[data-needs-tick]")].map((b) => b.form))) {
+    announceChanges(form);
     const all = form && form.querySelector("[data-select-all]");
     const allBox = all && all.querySelector("input");
     if (!allBox) continue;
@@ -39,6 +42,24 @@
     all.hidden = false;
     allBox.addEventListener("change", () => {
       for (const box of form.querySelectorAll(`input[name="${name}"]`)) box.checked = allBox.checked;
+    });
+  }
+
+  // A form has several buttons, each with its own sync; this one listener
+  // says the count once. The bar's data-tick-text names the catalogue key,
+  // and the page's language picks the plural form.
+  function announceChanges(form) {
+    const text = form.querySelector("[data-tick-text]");
+    const first = form.querySelector("[data-needs-tick]");
+    if (!text || !first) return;
+    const name = first.dataset.needsTick || "snap";
+    const ticked = () => form.querySelectorAll(`input[name="${name}"]:checked`).length;
+    let last = ticked();
+    form.addEventListener("change", () => {
+      const now = ticked();
+      if (now === last) return;
+      last = now;
+      window.foremanLive?.announce(window.foremanText(text.dataset.tickText, { count: now }));
     });
   }
 })();

@@ -247,6 +247,11 @@ test("Select all ticks every world, shows mixed, and moves nothing", { tag: "@lo
   const all = selectAll(page);
   const bar = page.locator("[data-select-bar]");
   const count = page.locator(".select-bar__count");
+  // The visible number is aria-hidden; the count is said through #announcer
+  // after a change the user made, never on load (WCAG 4.1.3, DESIGN 7.5).
+  const said = page.locator("#announcer");
+  await expect(count).toHaveAttribute("aria-hidden", "true");
+  await expect(said).toHaveText("");
   await expect(all).toBeVisible();
   await expect(all).not.toBeChecked();
   await expect(bar).toBeHidden();
@@ -264,6 +269,7 @@ test("Select all ticks every world, shows mixed, and moves nothing", { tag: "@lo
   await all.check();
   await expect(bar).toBeVisible();
   await expect(count).toHaveText("2");
+  await expect(said).toHaveText("2 worlds ticked");
   await expect(page.locator('input[name="world"]:checked')).toHaveCount(2);
   await expect(all).toHaveJSProperty("indeterminate", false);
   expect(await pageBoxes(page)).toEqual(before);
@@ -272,6 +278,7 @@ test("Select all ticks every world, shows mixed, and moves nothing", { tag: "@lo
   // One unticked: mixed, and the count follows.
   await page.getByRole("checkbox", { name: "Bravo", exact: true }).uncheck();
   await expect(count).toHaveText("1");
+  await expect(said).toHaveText("1 world ticked");
   await expect(all).not.toBeChecked();
   await expect(all).toHaveJSProperty("indeterminate", true);
   expect(await pageBoxes(page)).toEqual(before);
@@ -282,6 +289,7 @@ test("Select all ticks every world, shows mixed, and moves nothing", { tag: "@lo
   await expect(all).toBeChecked();
   await all.uncheck();
   await expect(page.locator('input[name="world"]:checked')).toHaveCount(0);
+  await expect(said).toHaveText("0 worlds ticked");
   await expect(bar).toBeHidden();
   await expect(all).toHaveJSProperty("indeterminate", false);
   expect(await pageBoxes(page)).toEqual(before);

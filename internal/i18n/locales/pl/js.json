@@ -47,5 +47,15 @@
     "one": "Pokazano {shown} z {count} wiersza",
     "few": "Pokazano {shown} z {count} wierszy",
     "many": "Pokazano {shown} z {count} wierszy"
+  },
+  "js.ticks.snapshots": {
+    "one": "Zaznaczono {count} migawkę",
+    "few": "Zaznaczono {count} migawki",
+    "many": "Zaznaczono {count} migawek"
+  },
+  "js.ticks.worlds": {
+    "one": "Zaznaczono {count} świat",
+    "few": "Zaznaczono {count} światy",
+    "many": "Zaznaczono {count} światów"
   }
 }

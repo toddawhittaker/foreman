@@ -44,5 +44,13 @@
   "js.console.shown": {
     "one": "{shown} von {count} Zeile angezeigt",
     "other": "{shown} von {count} Zeilen angezeigt"
+  },
+  "js.ticks.snapshots": {
+    "one": "{count} Snapshot angehakt",
+    "other": "{count} Snapshots angehakt"
+  },
+  "js.ticks.worlds": {
+    "one": "{count} Welt angehakt",
+    "other": "{count} Welten angehakt"
   }
 }

@@ -41,5 +41,11 @@
   },
   "js.console.shown": {
     "other": "显示 {count} 行中的 {shown} 行"
+  },
+  "js.ticks.snapshots": {
+    "other": "已勾选 {count} 个快照"
+  },
+  "js.ticks.worlds": {
+    "other": "已勾选 {count} 个世界"
   }
 }
