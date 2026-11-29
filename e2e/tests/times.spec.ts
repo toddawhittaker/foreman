@@ -57,7 +57,7 @@ test("without JavaScript times stay in UTC", async ({ page, foreman, browser }) 
 // the name does not go stale or grow.
 test("a time in an accessible name has no relative text", { tag: "@looks" }, async ({ page, foreman }) => {
   await takeSnapshot(page, foreman);
-  const name = page.getByRole("checkbox");
+  const name = page.locator('input[name="snap"]');
   await expect(name).toHaveAccessibleName(/^Manual snapshot \(taken .*\b(EST|EDT)\)$/);
   await expect(name).not.toHaveAccessibleName(/ago|now/);
   await expect(name).not.toHaveAccessibleName(/ ,/);
