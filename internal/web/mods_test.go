@@ -1064,6 +1064,43 @@ func TestModsTabWithTheResultDoesNotReload(t *testing.T) {
 	}
 }
 
+// SPEC 9.13, 17.9: each load that follows the admin's own mod change of a
+// world that is not active shows the result, or reloads its activity block
+// until it can. A change that ends between reading the result and reading
+// whether it runs must not leave a page with neither.
+func TestModsTabAfterTheChangeShowsTheResultOrWaits(t *testing.T) {
+	g := newModsRig(t, true)
+	g.world20("Active")
+	id := g.world20("Other", "alpha_1.0.0")
+	head := http.Header{"Cookie": {g.cookie.String()}}
+	kinds := []mods.Kind{mods.KindDisable, mods.KindEnable}
+	for i := range 100 {
+		_, body := g.getStatus(kindPlanPath(id, kinds[i%2], "alpha"))
+		g.wantRedirectTo(modsPath(id)+ownResultQuery, g.post(modsPath(id)+"/plan", planValues(t, body)))
+		var wg sync.WaitGroup
+		for range 16 {
+			wg.Go(func() {
+				deadline := time.Now().Add(10 * time.Second)
+				for time.Now().Before(deadline) {
+					page := g.do(http.MethodGet, modsPath(id)+ownResultQuery, nil, head).body
+					if strings.Contains(page, `id="world-result"`) {
+						return
+					}
+					if !strings.Contains(page, `hx-trigger="every`) {
+						t.Errorf("the tab shows no result and does not wait for one:\n%s", page)
+						return
+					}
+				}
+				t.Error("the result never showed")
+			})
+		}
+		wg.Wait()
+		if t.Failed() {
+			return
+		}
+	}
+}
+
 // SPEC 9.1: the tab's "Mods matching" panel is always there; the box asks the
 // search page for its results while typing and keeps the tab's address;
 // without script the box's form goes to the search page. The plan panel
