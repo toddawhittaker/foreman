@@ -903,11 +903,14 @@ one place across its states and its sibling pages.
     over 330 ms (`toast-in` in `shell.css`, a CSS animation, so one drawn
     with the page plays from its first paint); the region clips the slide
     sideways, so no scroll bar shows. When one closes (its timer, its close
-    button or Escape), those below it slide up into its place over 330 ms
-    rather than jump: `toast.js` measures each, removes the closed one and
-    eases each from where it showed to its new place with a `transform`
-    only, so several closing at once still end in place. Under
-    `prefers-reduced-motion: reduce` they move at once. A stack taller
+    button or Escape), it fades out where it shows over 200 ms, then its
+    room folds shut over 330 ms, so those below it slide up together as one
+    block: `toast.js` grows a negative bottom margin until it takes back the
+    toast's height and the gap after it, so the region shrinks with the
+    fold and clips nothing, then removes the toast. While it fades and folds
+    it is marked `data-closing`, takes no pointer and is left out of
+    Escape's newest and of the carry. Several closing at once each fold
+    their own room. Under `prefers-reduced-motion: reduce` it goes at once. A stack taller
     than the window scrolls inside itself (WCAG 1.4.10).
     While a toast shows, `toast.js` measures the stack into `--toast-room`
     and the page's top scroll padding grows by the bar and the stack, so a
@@ -1234,7 +1237,8 @@ list lands at once. A list that only grows at its end, with nothing
 after it (the Console and Chat logs), has nothing to ease. A new toast (6,
 "Toasts") slides in from the window's edge at the foot of the stack and
 fades in over 330 ms, and the toasts already shown stay still; when one
-goes, the toasts below it follow the same 330 ms slide up into its place.
+goes, it fades out, then the toasts below it slide up together over the
+same 330 ms into its place.
 Under reduced motion both happen at once.
 
 ## 7. Components

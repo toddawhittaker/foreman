@@ -4,7 +4,8 @@
 // stays until closed. A success whose words hold a link stays until closed
 // too, since a keyboard user reaches it only after the page's own controls.
 // No toast ever takes focus. A new toast slides in at the foot of the stack
-// (shell.css); when one closes, those under it slide up into its place. A
+// (shell.css); when one closes, it fades out and those under it slide up
+// together into its place. A
 // toast that comes after the page is the "toast-oob" partial in an htmx
 // answer, newest first in #toasts;
 // one in an error answer, which htmx does not swap, is taken from it here.
@@ -12,7 +13,7 @@
 // the same page, such as a form's redirect back to it, with its time left.
 (() => {
   "use strict";
-  const inRegion = "#toasts > [data-toast]";
+  const inRegion = "#toasts > [data-toast]:not([data-closing])";
   // 15 s, counted again each time the pointer or focus leaves it.
   const successMs = 15000;
   const slideMs = 330;
@@ -23,39 +24,32 @@
     if (!e.target.closest("#toasts")) lastOutside = e.target;
   });
 
-  // The toasts under the one that closes slide up into its place rather than
-  // jump (FLIP): each is measured where it shows, the toast goes, and each
-  // starts from where it was and eases to its new place. A box taken while
-  // one is still sliding includes that slide, so several closing at once
-  // still move smoothly. Only transform moves; the page never does.
-  function slideUp(region, gone) {
-    if (!region || still.matches) {
-      gone();
-      return;
+  // A toast that closes fades out where it shows, then its room folds shut,
+  // so the toasts under it slide up together as one block. The fold is a
+  // margin that grows more negative until it takes back the toast's height
+  // and the gap after it, so the stack's own box shrinks with it and clips
+  // nothing; the toast leaves the page once the fold is done. Several
+  // closing at once each fold their own room. Under reduced motion it goes
+  // at once. The page never moves.
+  const fadeMs = 200;
+  function leave(toast) {
+    if (still.matches || !toast.parentElement) {
+      toast.remove();
+      return Promise.resolve();
     }
-    const others = Array.from(region.children);
-    const before = others.map((el) => el.getBoundingClientRect().top);
-    gone();
-    glide(others, before);
-  }
-
-  // Each of els, measured at the tops in before, eases from there to where it
-  // is now.
-  function glide(els, before) {
-    // A toast still sliding in keeps that slide; only a glide restarts.
-    for (const el of els) for (const a of el.getAnimations()) if (!(a instanceof CSSAnimation)) a.cancel();
-    els.forEach((el, i) => {
-      if (!el.isConnected) return;
-      const dy = before[i] - el.getBoundingClientRect().top;
-      if (Math.abs(dy) < 0.5) return;
-      el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: slideMs, easing: "ease-out" });
-    });
+    const room = toast.getBoundingClientRect().height + (parseFloat(getComputedStyle(toast.parentElement).rowGap) || 0);
+    for (const a of toast.getAnimations()) a.cancel();
+    const fade = toast.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeMs, easing: "ease-in", fill: "forwards" });
+    return fade.finished
+      .then(() => toast.animate([{ marginBlockEnd: "0px" }, { marginBlockEnd: `${-room}px` }], { duration: slideMs, easing: "ease-in-out", fill: "forwards" }).finished)
+      .catch(() => {})
+      .then(() => toast.remove());
   }
 
   // After a toast that held focus closes, focus has gone back to a control
   // that may have been scrolled out of sight, or may sit under the top bar or
   // the stack that is left. Only then is it scrolled to; one in plain view
-  // never moves the page. The stack has shrunk by the next frame.
+  // never moves the page.
   function showControl(back) {
     requestAnimationFrame(() => {
       if (!back.isConnected || back.id === "main") return;
@@ -71,15 +65,20 @@
   }
 
   function close(toast) {
+    if (toast.hasAttribute("data-closing")) return;
     const held = toast.contains(document.activeElement);
-    slideUp(toast.parentElement, () => toast.remove());
+    // Out of every count of the stack (Escape's newest, the carry) while it
+    // fades and folds.
+    toast.setAttribute("data-closing", "");
+    const gone = leave(toast);
     if (!held) return;
     const back = lastOutside && lastOutside.isConnected ? lastOutside : document.getElementById("main");
     // The page stays where it is: its top scroll padding holds the stack's
     // room, which focus would otherwise scroll to clear.
     if (!back) return;
     back.focus({ preventScroll: true });
-    showControl(back);
+    // Once the toast has folded away, so the stack measured is the one left.
+    gone.then(() => showControl(back));
   }
 
   // Emptied first and filled on the next frame, so the same words twice are

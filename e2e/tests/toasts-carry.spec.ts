@@ -62,7 +62,11 @@ test("two switches on the API tokens page show both toasts, the older above", { 
   // are gone for good.
   await page.goto("/settings/api-tokens");
   await expect(toasts(page)).toHaveCount(2);
-  while ((await toasts(page).count()) > 0) await toasts(page).first().locator("[data-toast-close]").click();
+  // One at a time: a toast fading out takes no click.
+  for (let n = await toasts(page).count(); n > 0; n--) {
+    await toasts(page).first().locator("[data-toast-close]").click();
+    await expect(toasts(page)).toHaveCount(n - 1);
+  }
   await page.goto("/settings/api-tokens");
   await expect(page.locator("#api-state")).toContainText("REST API access is on.");
   await expect(toasts(page)).toHaveCount(0);

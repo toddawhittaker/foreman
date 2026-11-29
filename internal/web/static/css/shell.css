@@ -1892,6 +1892,11 @@ main > .crumb {
     pointer-events: auto;
     box-shadow: var(--shadow-pop);
   }
+
+  /* A toast fading out takes no pointer; the ones sliding up pass over it. */
+  .toast[data-closing] {
+    pointer-events: none;
+  }
 }
 
 @keyframes toast-in {
