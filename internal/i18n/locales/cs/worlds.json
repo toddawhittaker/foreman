@@ -585,9 +585,9 @@
     "other": "Smazat {count} světů natrvalo?"
   },
   "worlds.deleted.bulk.forgood.item": {
-    "one": "{world}: jeho {count} snímek ({size}), složka {folder}",
-    "few": "{world}: jeho {count} snímky ({size} celkem), složka {folder}",
-    "other": "{world}: jeho {count} snímků ({size} celkem), složka {folder}"
+    "one": "{world}: jeho {count} snímek ({size}) ve složce {folder}",
+    "few": "{world}: jeho {count} snímky ({size} celkem) ve složce {folder}",
+    "other": "{world}: jeho {count} snímků ({size} celkem) ve složce {folder}"
   },
   "worlds.deleted.bulk.forgood.undo": "Toto nelze vrátit zpět. Tyto světy pak už nepůjde obnovit.",
   "worlds.deleted.bulk.forgood.count_label": "Pro potvrzení zadat počet světů",

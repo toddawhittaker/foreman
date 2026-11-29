@@ -585,9 +585,9 @@
     "many": "Usunąć na zawsze {count} światów?"
   },
   "worlds.deleted.bulk.forgood.item": {
-    "one": "{world}: jego {count} migawka ({size}), czyli folder {folder}",
-    "few": "{world}: jego {count} migawki ({size} łącznie), czyli folder {folder}",
-    "many": "{world}: jego {count} migawek ({size} łącznie), czyli folder {folder}"
+    "one": "{world}: jego {count} migawka ({size}) w folderze {folder}",
+    "few": "{world}: jego {count} migawki ({size} łącznie) w folderze {folder}",
+    "many": "{world}: jego {count} migawek ({size} łącznie) w folderze {folder}"
   },
   "worlds.deleted.bulk.forgood.undo": "Tej operacji nie można cofnąć. Tych światów nie będzie można już przywrócić.",
   "worlds.deleted.bulk.forgood.count_label": "Wpisz liczbę światów, aby potwierdzić",
