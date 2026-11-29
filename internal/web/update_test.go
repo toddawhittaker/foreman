@@ -565,11 +565,16 @@ func TestRollbackOfAnInactiveWorld(t *testing.T) {
 	}
 	before := len(g.mutations())
 
-	g.wantContains("world page", g.get(worldPath(b)), `id="act-rollback"`, "Roll back to "+oldVersion)
-	rep := g.post(rollbackURL(b), url.Values{})
-	if rep.StatusCode != http.StatusSeeOther || !strings.HasPrefix(rep.Header.Get("Location"), snapshotsPath(b)) {
-		t.Fatalf("rollback: %d to %q\n%s", rep.StatusCode, rep.Header.Get("Location"), rep.body)
+	// The Overview's rollback comes back to the Overview, with the toast.
+	offered := withReturn(rollbackURL(b), worldPath(b))
+	g.wantContains("world page", g.get(worldPath(b)), `id="act-rollback"`, "Roll back to "+oldVersion, `href="`+offered+`"`)
+	g.wantContains("rollback page", g.get(offered), `<a href="`+worldPath(b)+`">`)
+	rep := g.post(offered, url.Values{})
+	loc := rep.Header.Get("Location")
+	if rep.StatusCode != http.StatusSeeOther || !strings.HasPrefix(loc, worldPath(b)+"?restored-") {
+		t.Fatalf("rollback: %d to %q\n%s", rep.StatusCode, loc, rep.body)
 	}
+	wantIn(t, "overview", toastRegion(g.get(loc)), "Bravo is restored from the snapshot &#34;Before update&#34;. <a href=")
 	if got := g.version(b); got != oldVersion {
 		t.Errorf("version %s after rollback, want %s", got, oldVersion)
 	}
@@ -782,7 +787,7 @@ func TestUpdateRunningWorldRestarts(t *testing.T) {
 	if err := g.fake.Join(game.ContainerName(id), "bob"); err != nil {
 		t.Fatal(err)
 	}
-	g.waitPage(`<tr role="row" id="pr-bob">`)
+	g.waitPage(`<tr role="row" id="pr-bob" data-flip="bob">`)
 
 	g.wantRedirectTo(PathServer, g.post(updateURL(id), url.Values{"game_version": {newVersion}, "countdown": {"1"}}))
 	if err := g.waitResult(id, game.AuditUpdate); err != nil {
@@ -927,7 +932,7 @@ func TestRollbackStoppedWorld(t *testing.T) {
 	}
 
 	worldPage := g.get(worldPath(id))
-	g.wantContains("world page", worldPage, `id="act-rollback"`, `href="`+rollbackURL(id)+`"`, "Roll back to "+oldVersion, `&#34;Before update&#34;`)
+	g.wantContains("world page", worldPage, `id="act-rollback"`, `href="`+withReturn(rollbackURL(id), worldPath(id))+`"`, "Roll back to "+oldVersion, `&#34;Before update&#34;`)
 	page := g.get(rollbackURL(id))
 	g.wantContains("rollback page", page, "Go back from Factorio "+newVersion+" to "+oldVersion+"?", `&#34;Before update&#34;`,
 		"everything played since the update is lost", "Roll back to "+oldVersion, `action="`+rollbackURL(id)+`"`, "Before restore")

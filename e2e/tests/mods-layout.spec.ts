@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, openModTools, setUpModsWorld, showModsView, version20 } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, openModTools, setUpModsWorld, showModsView, version20, motionDone } from "./foreman.js";
 import type { Page } from "@playwright/test";
 
 // On a wide screen the Plan card sticks in view while the page scrolls,
@@ -114,6 +114,7 @@ test.describe("a long plan on a wide screen", () => {
     await page.locator(`#mod-${n}-hit`).getByRole("button", { name: `Add ${n} to the plan`, exact: true }).click();
     await expect(page.locator(`#mod-${n}-hit`)).toContainText("In plan");
     await expect(plan(page).locator(".plan-tree__pick")).toHaveCount(caps.indexOf(n) + 1);
+    await motionDone(page);
   };
   // The element is inside the window and is what a click at its centre hits.
   const seen = (page: Page, sel: string) =>
@@ -256,5 +257,93 @@ test("on a wide screen the Plan card's top lines up with the first panel under t
     const [panel, plan, bar] = await firstPanel();
     expect(Math.abs(plan - panel), `${view}: the plan's top is the first panel's`).toBeLessThan(1);
     expect(Math.round(panel - bar), `${view}: 16 px under the bar`).toBe(16);
+  }
+});
+
+// DESIGN 8.11: a finished world's Find a mod view draws the pair as step 2
+// does: before a search, with nothing in the plan, "Mods matching" and "Plan"
+// are one height and their blueprint drawings are level. The notes stay at
+// the top of "Mods matching"; the empty plan keeps the same room above its
+// drawing, so the drawings stay level at every wide width and at large text,
+// where the notes wrap.
+test("with the plan empty, Find a mod's Mods matching and Plan are one height with their drawings level", { tag: "@looks" }, async ({ page, foreman }, info) => {
+  test.skip(info.project.name.startsWith("phone"), "on a phone the plan follows the results");
+  await createAdmin(page);
+  seedWorld(foreman, { mods: {} });
+  const sizes = [
+    { width: 1280, font: "" },
+    { width: 1600, font: "" },
+    { width: 2200, font: "" },
+    { width: 2600, font: "200%" },
+  ];
+  for (const { width, font } of sizes) {
+    const at = `${width} px${font ? `, text at ${font}` : ""}`;
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/worlds/base/mods");
+    if (font) await page.evaluate((font) => (document.documentElement.style.fontSize = font), font);
+    await showModsView(page, "find");
+    const [results, plan, resultsArt, planArt, notes, hint] = await page.evaluate(() =>
+      ["#results", "#plan-panel", "#results > .empty--art", "#plan-panel > .empty--art", "#results > .mods-find__notes", "#mod-search-hint"].map((sel) => {
+        const r = document.querySelector(sel)!.getBoundingClientRect();
+        return { top: r.top, height: r.height };
+      }),
+    );
+    expect(Math.abs(results.top - plan.top), `${at}: side by side`).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(results.height - plan.height), `${at}: one height`).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(resultsArt.top - planArt.top), `${at}: the drawings level`).toBeLessThanOrEqual(0.5);
+    // The notes lead the card, above its drawing.
+    expect(notes.top + notes.height, `${at}: the notes above the drawing`).toBeLessThanOrEqual(resultsArt.top);
+    // At large text the notes take more than one line.
+    if (font) expect(notes.height, `${at}: the notes wrap`).toBeGreaterThan(hint.height * 1.5);
+  }
+  // The Installed mods view is taller; the plan keeps its own height there.
+  await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+  await showModsView(page, "installed");
+  const [main, side] = await page.evaluate(() => [".mods-main", "#plan-panel"].map((sel) => document.querySelector(sel)!.getBoundingClientRect().height));
+  expect(side).toBeLessThan(main);
+});
+
+// Between 63rem and 64rem the window is wide enough for main's content box
+// (1.5rem side padding from 48rem) to meet the split's 60rem container query,
+// though it is under 64rem: the Plan card is then either the side column or
+// the bar at the foot, never a mix of the two, and the page never scrolls
+// sideways (DESIGN 8.11, WCAG 1.4.10).
+test.describe("a plan at the width where main meets 60rem", () => {
+  test.use({ fakePortalOn: true, portalAccountOn: true });
+  for (const width of [1008, 1010, 1020, 1024]) {
+    test(`at ${width} px the Plan card is one layout, the column or the bar`, { tag: "@looks" }, async ({ page, foreman, fakeGame, fakePortal }) => {
+      await fakePortal!.add("fp-one", "1.0.0", ["base >= 2.0"]);
+      await setUpModsWorld(page, foreman, fakeGame!, { version: version20, fixture: "2.0.77-no-space-age.zip", mods: { other: "2.0" } });
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto("/worlds/base/mods");
+      await page.getByLabel("Mod name").fill("fp-one");
+      await page.locator("#mod-fp-one-hit").getByRole("button", { name: "Add fp-one to the plan", exact: true }).click();
+      await expect(page.locator("#mod-fp-one-hit")).toContainText("In plan");
+      await motionDone(page);
+      for (const by of [0, 300]) {
+        await page.evaluate((by) => window.scrollTo(0, by), by);
+        const r = await page.evaluate(() => {
+          const plan = document.querySelector<HTMLElement>("#plan-panel")!;
+          const side = document.querySelector<HTMLElement>(".mod-side")!;
+          const main = document.querySelector<HTMLElement>(".mods-main")!;
+          const split = document.querySelector<HTMLElement>(".split--mods")!;
+          const p = plan.getBoundingClientRect();
+          const m = main.getBoundingClientRect();
+          const s = split.getBoundingClientRect();
+          const cs = getComputedStyle(plan);
+          return {
+            sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            column: p.left >= m.right && getComputedStyle(side).display !== "contents" && cs.insetBlockEnd !== "0px",
+            bar: p.right <= m.right + 1 && Math.abs(p.width - s.width) < 1 && getComputedStyle(side).display === "contents" && cs.position === "sticky" && cs.insetBlockEnd === "0px",
+            overlaps: p.left < m.right && m.left < p.right && p.top < m.bottom && m.top < p.bottom && !(p.bottom <= innerHeight + 1 && cs.position === "sticky" && cs.insetBlockEnd === "0px"),
+            at: `${p.left},${p.top} ${p.width}x${p.height}; main ${m.left},${m.top} ${m.width}x${m.height}; side ${getComputedStyle(side).display}; ${cs.position} ${cs.insetBlockStart}/${cs.insetBlockEnd}`,
+          };
+        });
+        expect(r.sideways, `scrolled ${by}: the page scrolls sideways`).toBeLessThanOrEqual(0);
+        expect(r.column !== r.bar, `scrolled ${by}: one layout (${r.at})`).toBe(true);
+        expect(r.overlaps, `scrolled ${by}: the plan overlaps the main column (${r.at})`).toBe(false);
+      }
+      await checkPage(page);
+    });
   }
 });

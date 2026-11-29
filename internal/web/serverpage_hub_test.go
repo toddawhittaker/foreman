@@ -71,9 +71,9 @@ func TestDoneOffersUndoAndItsTime(t *testing.T) {
 		sentences []string
 	}{
 		"restore": {res: actionResult{Action: game.ActionRestore, Undo: "20261104T100000Z"},
-			path: restorePath("base", "20261104T100000Z"), label: "Undo this restore"},
+			path: withReturn(restorePath("base", "20261104T100000Z"), PathServer), label: "Undo this restore"},
 		"rollback": {res: actionResult{Action: game.AuditRollback, Undo: "20261104T100001Z"},
-			path: restorePath("base", "20261104T100001Z"), label: "Undo this rollback"},
+			path: withReturn(restorePath("base", "20261104T100001Z"), PathServer), label: "Undo this rollback"},
 		"update": {res: actionResult{Action: game.AuditUpdate, Version: "2.1.24"},
 			rollback: &RollbackOffer{Version: "2.1.23", Path: rollbackPath("base")},
 			path:     rollbackPath("base"), label: "Roll back to 2.1.23"},
@@ -197,7 +197,7 @@ func TestCrashLoopOffersRecovery(t *testing.T) {
 	})
 	html := controlHTML(t, switched)
 	wantAll(t, "crash loop", html,
-		`href="`+restorePath("base", snap.Name)+`" class="button" id="act-recover-restore">Restore &#34;Before start anyway&#34; (<time datetime="2026-11-04T09:59:00Z">2026-11-04 09:59 UTC</time>)</a>`,
+		`href="`+withReturn(restorePath("base", snap.Name), PathServer)+`" class="button" id="act-recover-restore">Restore &#34;Before start anyway&#34; (<time datetime="2026-11-04T09:59:00Z">2026-11-04 09:59 UTC</time>)</a>`,
 		`href="/worlds/alpha/switch" class="button" id="act-switch-back">Switch back to Alpha</a>`,
 		"then try to start it again.", ">Try to start again<")
 	wantNone(t, "crash loop", html, "<strong>Note:</strong>", "Worlds page", `id="act-undo"`)
@@ -320,7 +320,7 @@ func TestCancelStopOverHTTP(t *testing.T) {
 	if err := g.fake.Join(game.ContainerName(id), "alice"); err != nil {
 		t.Fatal(err)
 	}
-	g.waitPage(`<tr role="row" id="pr-alice">`)
+	g.waitPage(`<tr role="row" id="pr-alice" data-flip="alice">`)
 	g.wantContains("force stop form", g.get(gamePath(id, "force-stop")), "These players are disconnected: alice.")
 
 	g.wantRedirectHome(g.post(gamePath(id, "stop"), url.Values{"countdown": {"120"}}))

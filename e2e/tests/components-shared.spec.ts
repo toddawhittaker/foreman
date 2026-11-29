@@ -297,7 +297,10 @@ async function noSidewaysScroll(page: Page, table: string) {
     for (let e: Element | null = t.parentElement; e && e !== document.documentElement; e = e.parentElement) {
       if (getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth) clipped.push(`${name(e)} ${e.scrollWidth} > ${e.clientWidth}`);
     }
-    const plate = t.closest(".panel, .card")!;
+    // A live update can swap the panel out from under the table; null makes
+    // the caller measure again.
+    const plate = t.closest(".panel, .card");
+    if (!plate) return null;
     const p = plate.getBoundingClientRect();
     const ps = getComputedStyle(plate);
     const inner = { left: p.left + parseFloat(ps.borderLeftWidth), right: p.right - parseFloat(ps.borderRightWidth) };
@@ -321,14 +324,14 @@ for (const width of [360, 400]) test.describe(`at ${width} px`, () => {
     // by the section's 3 s poll (SPEC 8.16, 16.3), a live update: wait for the read to end.
     await expect(page.locator("#save-players-status")).toHaveCount(0, live);
     await expect(page.locator("#save-players-table")).toBeVisible();
-    expect(await noSidewaysScroll(page, "#save-players-table")).toEqual({ page: true, clipped: [], inPlate: true });
+    await expect.poll(() => noSidewaysScroll(page, "#save-players-table"), live).toEqual({ page: true, clipped: [], inPlate: true });
 
     await page.goto("/");
     await page.getByRole("button", { name: "Start server" }).click();
     await expect(stateBadge(page)).toHaveText("Running", live);
     await fakeGame!.call("/join", { name: "foreman-base", player: "alice" });
     await expect(page.locator("#server-players-table")).toBeVisible(live);
-    expect(await noSidewaysScroll(page, "#server-players-table")).toEqual({ page: true, clipped: [], inPlate: true });
+    await expect.poll(() => noSidewaysScroll(page, "#server-players-table"), live).toEqual({ page: true, clipped: [], inPlate: true });
   });
 });
 

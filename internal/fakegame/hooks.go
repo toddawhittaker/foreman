@@ -128,6 +128,24 @@ func (g *Game) Chat(name, player, text string) error {
 	return nil
 }
 
+// maxChatMany bounds one ChatMany call, so a typo cannot fill the game's log.
+const maxChatMany = 5000
+
+// ChatMany makes a player who is on say count lines, text0 to text<count-1>,
+// in one call. A test that needs a long log uses it instead of count
+// separate Chat calls.
+func (g *Game) ChatMany(name, player, text string, count int) error {
+	if count < 1 || count > maxChatMany {
+		return fmt.Errorf("chat-many needs a count from 1 to %d", maxChatMany)
+	}
+	for i := 0; i < count; i++ {
+		if err := g.Chat(name, player, fmt.Sprintf("%s%d", text, i)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // SetOOM makes every start of the named container end as the out-of-memory
 // killer ends it: the log stops while mods load, and the container exits 137
 // with OOMKilled set. Docker's restart policy then applies. Turning it on
@@ -359,6 +377,7 @@ type hookRequest struct {
 	On     bool   `json:"on"`     // crash-loop, rcon-refuse, save-hangs, blank-time, image
 	Mode   string `json:"mode"`   // preview-mode
 	Text   string `json:"text"`   // chat
+	Count  int    `json:"count"`  // chat-many: how many lines, text0 and up
 	Port   string `json:"port"`   // port-in-use: the host port that is taken; sidecar-port: the one published, "" for none
 }
 
@@ -376,6 +395,7 @@ type hookRequest struct {
 //	POST /blank-time    name, on (/time answers with an empty line)
 //	POST /image         ref, on (the image is present)
 //	POST /chat          name, player, text
+//	POST /chat-many     name, player, text (a prefix), count
 //	POST /oom           name, on
 //	POST /port-in-use   name, port (the next start of that name fails)
 //	POST /preview-mode  mode ("ok", "fail", "hang", "slow", "oom" or "no-patches")
@@ -417,6 +437,7 @@ func (g *Game) HookHandler() http.Handler {
 	hook("/join", func(q hookRequest) error { return g.Join(q.Name, q.Player) })
 	hook("/leave", func(q hookRequest) error { return g.Leave(q.Name, q.Player) })
 	hook("/chat", func(q hookRequest) error { return g.Chat(q.Name, q.Player, q.Text) })
+	hook("/chat-many", func(q hookRequest) error { return g.ChatMany(q.Name, q.Player, q.Text, q.Count) })
 	hook("/oom", func(q hookRequest) error { g.SetOOM(q.Name, q.On); return nil })
 	hook("/port-in-use", func(q hookRequest) error {
 		if q.Name == "" || q.Port == "" {

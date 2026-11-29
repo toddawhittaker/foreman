@@ -42,7 +42,7 @@ func TestServerRecentSnapshots(t *testing.T) {
 	g.wantContains("snapshots", body, `class="recent-snaps__list"`, link)
 	g.wantMissing("snapshots", body, empty)
 	list, _, _ := strings.Cut(body[strings.Index(body, `class="recent-snaps__list"`):], "</ul>")
-	if n := strings.Count(list, "<li>"); n != recentSnapshotCount {
+	if n := strings.Count(list, "<li data-flip="); n != recentSnapshotCount {
 		t.Errorf("%d recent snapshots listed, want %d", n, recentSnapshotCount)
 	}
 

@@ -215,6 +215,9 @@ func (r *rig) newController(opts rigOptions) *Controller {
 		HostDataDir: r.data, GameUID: 845, GameGID: 845,
 		Network: opts.network, NetworkContainer: opts.sidecar, SelfID: opts.selfID,
 		Now: r.clock.Now, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		// A start reads a due players record first (SPEC 8.14); the seed
+		// rig turns that on for the tests of it.
+		NoAutoPlayersRead: true,
 	}
 	if opts.logs != nil {
 		cfg.Log = slog.New(slog.NewTextHandler(opts.logs, nil))

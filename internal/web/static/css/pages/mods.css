@@ -737,7 +737,16 @@ ol.plan-steps > li:not(:last-child)::after {
 }
 
 /* Phone: once the plan has a mod it holds to the bottom of the screen as a
-   bar with the count, the names and Review; it opens to the full list. */
+   bar with the count, the names and Review; it opens to the full list.
+   63.99rem is the width just under the one where main's side padding is 2rem
+   (base.css, min-width 64rem; the header, .site in shell.css, lines up with
+   it): there main's content box is 64rem - 2 x 2rem = 60rem, the width the
+   split's `@container (min-width: 60rem)` asks for, since a container query
+   reads main's content box, not the window. From 63rem to 63.99rem that
+   query is met too (main's padding is 1.5rem), so the split's two-column
+   rules also wait for `@media (min-width: 64rem)`: the phone rules (here and
+   at `.split--mods > .mod-side` below) and the split's rules move together.
+   Change main's padding, the 60rem or this breakpoint, and check all three. */
 @media (max-width: 63.99rem) {
   .plan-panel:not(.plan-panel--empty) {
     position: sticky;
@@ -1470,6 +1479,17 @@ ol.plan-steps > li:not(:last-child)::after {
   align-self: stretch;
 }
 
+/* Phone: a sticky box holds only within its parent's, and the plan's column
+   is just as tall as the plan, so the held bar (above) would end wherever
+   the page happens to be scrolled. Here the column gives way, and the bar
+   holds to the screen's foot within the whole split (DESIGN 8.11). The same
+   63.99rem as the phone bar above: see the note there. */
+@media (max-width: 63.99rem) {
+  .split--mods > .mod-side {
+    display: contents;
+  }
+}
+
 /* Without script both views show and the switch hides, so searching and
    the plan work as plain links and forms (SPEC 9.1). */
 @media (scripting: enabled) {
@@ -1546,34 +1566,119 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-@container (min-width: 60rem) {
-  .split.split--mods {
-    grid-template-columns: minmax(0, 1fr) 24rem;
-    align-items: stretch;
-  }
+/* The split goes two-column from 64rem of window, the width where the phone
+   rules above (the foot bar, `.split--mods > .mod-side { display: contents }`)
+   end and subnav.js's data-open-wide and the sticky-top rules begin. The
+   60rem container query alone met from 63rem, where main's padding is 1.5rem,
+   so 1008 to 1023 px had the column and the bar at once. Change this 64rem
+   with the 63.99rem phone rules. */
+@media (min-width: 64rem) {
+  @container (min-width: 60rem) {
+    .split.split--mods {
+      grid-template-columns: minmax(0, 1fr) 24rem;
+      align-items: stretch;
+    }
 
-  .split--mods > .mod-side {
-    grid-column: 2;
-    grid-row: 1;
-  }
+    .split--mods > .mod-side {
+      grid-column: 2;
+      grid-row: 1;
+    }
 
-  .split--mods > .mods-bar {
-    grid-column: 1;
-    grid-row: 1;
-  }
+    .split--mods > .mods-bar {
+      grid-column: 1;
+      grid-row: 1;
+    }
 
-  .split--mods:has(> .mods-bar) > :is(.mods-main, .mod-side) {
-    grid-row: 2;
-  }
+    .split--mods:has(> .mods-bar) > :is(.mods-main, .mod-side) {
+      grid-row: 2;
+    }
 
-  .mods-bar {
-    flex-wrap: nowrap;
+    .mods-bar {
+      flex-wrap: nowrap;
+    }
   }
 }
 
 @container (min-width: 90rem) {
   .split.split--mods {
     grid-template-columns: minmax(0, 1fr) 28rem;
+  }
+}
+
+/* The hits are one part of "Mods matching", as an error or the empty state
+   is, so its body is one item of the row below. They are their own
+   container, as wide as the panel's inside, so their layout does not
+   depend on the panel being one. */
+.mod-found__list {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* Side by side in the Find a mod view, an empty plan and "Mods matching"
+   share their rows: the title band, the notes, the body. "Mods matching"
+   keeps its notes at the top in every state, so the Browse link never
+   moves, and the empty plan leaves the notes' row blank above its drawing,
+   so the two blueprint drawings are level however the notes wrap. Before
+   any hit the plan runs to the last row too, so the pair is one height;
+   once hits come it ends with its drawing, its own height, and sticks as
+   before, its top and drawing where they were. A plan with mods in it, or
+   with an error, is not part of the pair. The pair is known by the plan's
+   empty state, not its class: htmx keeps the old class on a redrawn plan
+   until the settle, a frame after its mods show. Without script both views
+   show, so there is no pair (DESIGN 8.11). */
+@media (scripting: enabled) and (min-width: 64rem) {
+  @container (min-width: 60rem) {
+    /* The bar, then the title bands, the notes, the bodies, and what the
+       longer body runs past the other. The shared rows have no gaps of
+       their own, so a short list of hits ends with the plan beside it; the
+       panels keep their own gaps, and the bar its 16 px. */
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) {
+      grid-template-rows: auto auto auto auto minmax(0, 1fr);
+      row-gap: 0;
+    }
+
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) > .mods-bar {
+      margin-block-end: var(--space-4);
+    }
+
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) > :is(.mods-main, .mod-side) {
+      grid-row: 2 / -1;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+
+    /* A container is laid out on its own and cannot share its parent's
+       rows, so the two panels are not containers here; nothing in an empty
+       plan or in the results' notes, error or empty state asks their width. */
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #results,
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #plan-panel {
+      container-type: normal;
+      display: grid;
+      grid-row: 1 / -1;
+      grid-template-rows: subgrid;
+    }
+
+    /* Each part keeps its own height at the top of its rows, so nothing in
+       it moves when the pair ends; the title bands fill their shared row. */
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) :is(#results, #plan-panel) > :not(h2, .plan-panel__head) {
+      align-self: start;
+    }
+
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #results > :not(h2, .mods-find__notes) {
+      grid-row: 3 / -1;
+    }
+
+    /* The empty plan's body: everything under its title band, as the
+       results' body above; the shared .empty keeps its own look. */
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #plan-panel > :not(h2, .plan-panel__head) {
+      grid-row: 3;
+    }
+
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)):has(#results .hits) #plan-panel {
+      grid-row: 1 / 4;
+    }
   }
 }
 
@@ -1657,9 +1762,11 @@ a.mod-title:hover {
   }
 }
 
-@container (min-width: 60rem) {
-  .split--mods:has(> .panel + .panel) > .mod-side {
-    grid-row: 1 / span 2;
+@media (min-width: 64rem) {
+  @container (min-width: 60rem) {
+    .split--mods:has(> .panel + .panel) > .mod-side {
+      grid-row: 1 / span 2;
+    }
   }
 }
 

@@ -22,10 +22,15 @@ test.describe("with the fake game", () => {
       await expect(page.locator("#toasts .toast--success")).toBeVisible(live);
       await expect(page.locator("#act-dismiss")).toBeVisible();
 
-      const undo = (await page.locator("#act-undo").boundingBox())!;
-      const close = (await page.locator("#act-dismiss").boundingBox())!;
-      const overlap = undo.x < close.x + close.width && close.x < undo.x + undo.width && undo.y < close.y + close.height && close.y < undo.y + undo.height;
-      expect(overlap).toBe(false);
+      // A live update can swap the plate between the two reads; null makes
+      // the poll measure again.
+      const overlaps = () => page.evaluate(() => {
+        const undo = document.getElementById("act-undo")?.getBoundingClientRect();
+        const close = document.getElementById("act-dismiss")?.getBoundingClientRect();
+        if (!undo || !close || !undo.width || !close.width) return null;
+        return undo.x < close.x + close.width && close.x < undo.x + undo.width && undo.y < close.y + close.height && close.y < undo.y + undo.height;
+      });
+      await expect.poll(overlaps, live).toBe(false);
       await checkPage(page);
     });
   }

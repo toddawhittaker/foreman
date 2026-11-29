@@ -963,3 +963,13 @@ export async function dropFile(
   await before?.();
   await area.dispatchEvent("drop", { dataTransfer: dt });
 }
+
+// Waits until a list's motion has ended (listmotion.js, DESIGN 6, Motion):
+// a swapped list eases what it moves over 330 ms, so a test that reads where
+// things settle, or what a click at a point hits, reads after it. Call it
+// only once the swapped content is on the page (wait for something the
+// reply shows first): before the swap there is no motion yet, so it would
+// return at once and the test would read the page mid-slide.
+export async function motionDone(page: Page) {
+  await page.waitForFunction(() => !document.querySelector("[data-ghost]") && document.getAnimations().every((a) => a.constructor !== Animation));
+}

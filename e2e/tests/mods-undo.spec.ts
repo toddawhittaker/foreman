@@ -55,19 +55,19 @@ test("three changes on a stopped world share one snapshot, and undo lists and pu
   await expect(undoOne(page)).toBeVisible();
   const [first] = modSnapshots(foreman);
   expect(first).toBeDefined();
-  await expect(undoOne(page)).toHaveAttribute("href", `/worlds/base/snapshots/${first.name}/restore`);
+  await expect(undoOne(page)).toHaveAttribute("href", `/worlds/base/snapshots/${first.name}/restore?return=%2F`);
 
   await change(page, "install", "fp-new", "Install 1 mod");
   await expect(doneBox(page)).toContainText("Installed fp-new in Base.");
   await expect(doneBox(page)).toContainText(kept);
   expect(await keptAt(page)).toBe(first.takenAt.replace(/\.\d+Z$/, "Z"));
-  await expect(undoRun(page)).toHaveAttribute("href", `/worlds/base/snapshots/${first.name}/restore`);
+  await expect(undoRun(page)).toHaveAttribute("href", `/worlds/base/snapshots/${first.name}/restore?return=%2F`);
   await expect(undoOne(page)).toHaveCount(0);
 
   await change(page, "disable", "fp-b", "Disable 1 mod");
   await expect(doneBox(page)).toContainText("Disabled fp-b in Base.");
   await expect(doneBox(page)).toContainText(kept);
-  await expect(undoRun(page)).toHaveAttribute("href", `/worlds/base/snapshots/${first.name}/restore`);
+  await expect(undoRun(page)).toHaveAttribute("href", `/worlds/base/snapshots/${first.name}/restore?return=%2F`);
   expect(modSnapshots(foreman)).toHaveLength(1);
   await checkPage(page);
 
@@ -104,13 +104,13 @@ test("after a start and a stop the next change takes a new snapshot, and the und
   const snaps = modSnapshots(foreman);
   expect(snaps).toHaveLength(2);
   expect(snaps[1].takenAt > first.takenAt).toBe(true);
-  await expect(undoOne(page)).toHaveAttribute("href", `/worlds/base/snapshots/${snaps[1].name}/restore`);
+  await expect(undoOne(page)).toHaveAttribute("href", `/worlds/base/snapshots/${snaps[1].name}/restore?return=%2F`);
 
   // The new run shares the new snapshot.
   await change(page, "enable", "fp-a", "Enable 1 mod");
   await expect(doneBox(page)).toContainText(kept);
   expect(await keptAt(page)).toBe(snaps[1].takenAt.replace(/\.\d+Z$/, "Z"));
-  await expect(undoRun(page)).toHaveAttribute("href", `/worlds/base/snapshots/${snaps[1].name}/restore`);
+  await expect(undoRun(page)).toHaveAttribute("href", `/worlds/base/snapshots/${snaps[1].name}/restore?return=%2F`);
   expect(modSnapshots(foreman)).toHaveLength(2);
 });
 
@@ -124,7 +124,7 @@ test("on a running world each change takes its own snapshot", async ({ page, for
   await expect(stateBadge(page)).toHaveText("Running", live);
   const snaps = modSnapshots(foreman);
   expect(snaps).toHaveLength(2);
-  await expect(undoOne(page)).toHaveAttribute("href", `/worlds/base/snapshots/${snaps[1].name}/restore`);
+  await expect(undoOne(page)).toHaveAttribute("href", `/worlds/base/snapshots/${snaps[1].name}/restore?return=%2F`);
   await expect(undoRun(page)).toHaveCount(0);
 });
 
@@ -142,5 +142,5 @@ test("a settings save between two mod changes ends the sharing", async ({ page, 
   await expect(doneBox(page)).toContainText(`Disabled fp-b in Base. ${took}`);
   const snaps = modSnapshots(foreman);
   expect(snaps).toHaveLength(2);
-  await expect(undoOne(page)).toHaveAttribute("href", `/worlds/base/snapshots/${snaps[1].name}/restore`);
+  await expect(undoOne(page)).toHaveAttribute("href", `/worlds/base/snapshots/${snaps[1].name}/restore?return=%2F`);
 });

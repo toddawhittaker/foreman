@@ -13,48 +13,43 @@
 {{end}}
 
 {{/* The content of the panel, one answer for each state of the list. Dot is a
-     SavePlayersPanel. Every top-level element is a row of the panel's grid. */}}
+     SavePlayersPanel. Every top-level element is a row of the panel's grid, keyed
+     (data-flip or its id) so a poll that brings a player in eases what it moves
+     (DESIGN 6, Motion; listmotion.js). */}}
 {{define "save-players-body"}}
-<h2 id="save-players-heading">{{t "saveplayers.heading"}}</h2>
-{{- if .Polls}}
-<div hidden hx-get="{{.PollPath}}" hx-trigger="every 3s" hx-target="#save-players" hx-swap="innerHTML"></div>
-{{- else if .Live}}
-<div hidden hx-get="{{.LivePollPath}}" hx-trigger="every 5s" hx-target="#save-players" hx-swap="innerHTML"></div>
-{{- end}}
-{{- if not .Announce.IsZero}}
-<div id="save-players-live" hx-swap-oob="innerHTML">{{msg .Announce}}</div>
-{{- end}}
+{{- /* tabindex="-1": focus lands here when the read button it held is replaced (DESIGN 8.12). */}}
+<h2 id="save-players-heading" tabindex="-1">{{t "saveplayers.heading"}}</h2>
 {{- if not .Refused.IsZero}}
 <div class="message message--warning" id="save-players-refused" role="alert">
   <p><strong>{{t "common.label.warning"}}</strong> {{t "saveplayers.refused"}} {{msg .Refused}}</p>
 </div>
 {{- end}}
-{{- if eq .Kind "reading"}}
+{{- if and (eq .Kind "reading") (not .Kept)}}
 <div id="save-players-status">{{template "working" (t "saveplayers.reading")}}</div>
 {{- else if eq .Kind "unavailable"}}
-{{template "empty" (empty "players" (t "saveplayers.unavailable"))}}
+{{template "empty" (empty "players" (t "saveplayers.unavailable") "save-players-empty")}}
 {{- else if eq .Kind "no-save"}}
-{{template "empty" (empty "players" (t "saveplayers.no_save"))}}
+{{template "empty" (empty "players" (t "saveplayers.no_save") "save-players-empty")}}
 {{- else}}
 {{- if eq .Kind "never"}}
-<p>{{t "saveplayers.never"}}</p>
+<p data-flip="never">{{t "saveplayers.never"}}</p>
 {{- else if eq .Kind "unsupported"}}
-<p>{{t "saveplayers.unsupported"}}</p>
-{{- else if eq .Kind "tracked"}}
+<p data-flip="unsupported">{{t "saveplayers.unsupported"}}</p>
+{{- else if .ShowsFailure}}
 <div class="message message--note" id="save-players-tracked">
   <p><strong>{{t "common.label.note"}}</strong> {{msg .Failure}}</p>
 </div>
 {{- end}}
-{{- if and (or (eq .Kind "tracked") (eq .Kind "unsupported")) (not .TrackedSince.IsZero)}}
-<p>{{tHTML "saveplayers.tracked_since" "when" (momentUTC .TrackedSince)}}</p>
+{{- if .ShowsTrackedSince}}
+<p data-flip="tracked">{{tHTML "saveplayers.tracked_since" "when" (momentUTC .TrackedSince)}}</p>
 {{- end}}
-{{- if and (eq .Kind "ready") .Inexact}}
+{{- if .ShowsInexact}}
 <div class="message message--note" id="save-players-inexact">
   <p><strong>{{t "common.label.note"}}</strong> {{t "saveplayers.inexact"}}</p>
 </div>
 {{- end}}
 {{- if .TotalKnown}}
-<p>{{t "saveplayers.total" "time" (msg .Total)}}</p>
+<p data-flip="total">{{t "saveplayers.total" "time" (msg .Total)}}</p>
 {{- end}}
 {{- if .ShowTable}}
 <table role="table" id="save-players-table">
@@ -62,25 +57,60 @@
   <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{t "saveplayers.col.player"}}</th><th scope="col" role="columnheader">{{t "saveplayers.col.time"}}</th></tr></thead>
   <tbody role="rowgroup">
     {{- range .Rows}}
-    <tr role="row">
+    <tr role="row" data-flip="{{.Name}}">
       <th scope="row" role="rowheader"><span translate="no">{{.Name}}</span><br><span class="hint">{{if .Online}}{{t "saveplayers.now"}}{{else if .LastSeen.IsZero}}{{t "saveplayers.last_seen.unknown"}}{{else}}{{tHTML "saveplayers.last_seen" "when" (momentUTC .LastSeen)}}{{end}}</span></th>
       <td role="cell" data-label="{{t "saveplayers.col.time"}}"><span class="nowrap">{{msg .PlayTime}}</span>{{if .BeforeForeman}}<br><span class="hint">{{t "saveplayers.before_foreman"}}</span>{{end}}</td>
     </tr>
     {{- end}}
   </tbody>
 </table>
-{{- else if or (eq .Kind "ready") (eq .Kind "tracked") (eq .Kind "unsupported")}}
-{{template "empty" (empty "players" (t "saveplayers.nobody"))}}
+{{- else if .ShowsNobody}}
+{{template "empty" (empty "players" (t "saveplayers.nobody") "save-players-empty")}}
 {{- end}}
-{{- if .CanRead}}
-<div class="actions">
-  <form method="post" action="{{.PlayersReadPath}}" hx-post="{{.PlayersReadPath}}" hx-target="#save-players" hx-swap="innerHTML">
-    <button type="submit" class="button" id="save-players-read"{{if .Running}} aria-describedby="save-players-memory"{{end}}>{{if .First}}{{t "saveplayers.read.first"}}{{else}}{{t "saveplayers.read.again"}}{{end}}</button>
-  </form>
+{{- /* The button row and the reading note that takes its place while a read runs share one
+     slot, the one not showing kept as hidden room, so the slot is as tall as the taller of the
+     two and nothing below moves when a read starts or ends (Decision 2026-11-29). The room has
+     no ids and no controls. The memory note under the button keeps its room the same way. */}}
+{{- if eq .Kind "reading"}}
+<div class="slot" data-flip="read">
+  <div id="save-players-status">{{template "working" (t "saveplayers.reading_kept")}}</div>
+  <div class="actions slot__room" aria-hidden="true">
+    <form><span class="button">{{t "saveplayers.read.again"}}</span></form>
+    {{- if .Stale}}
+    <span class="hint">{{tHTML "saveplayers.stale" "when" (momentUTC .AsOf)}}</span>
+    {{- end}}
+  </div>
 </div>
 {{- if .Running}}
-<p class="hint" id="save-players-memory">{{if .HaveMemory}}{{t "saveplayers.read.memory" "memory" (bytes .Memory)}}{{else}}{{t "saveplayers.read.memory_unknown"}}{{end}}</p>
+<p class="hint slot__room" aria-hidden="true" data-flip="memory">{{if .HaveMemory}}{{t "saveplayers.read.memory" "memory" (bytes .Memory)}}{{else}}{{t "saveplayers.read.memory_unknown"}}{{end}}</p>
+{{- end}}
+{{- else if .CanRead}}
+<div class="slot" data-flip="read">
+  <div class="actions">
+    <form method="post" action="{{.PlayersReadPath}}" hx-post="{{.PlayersReadPath}}" hx-target="#save-players" hx-swap="innerHTML">
+      <button type="submit" class="button" id="save-players-read"{{with .ReadDescribedBy}} aria-describedby="{{.}}"{{end}}>{{if .First}}{{t "saveplayers.read.first"}}{{else}}{{t "saveplayers.read.again"}}{{end}}</button>
+    </form>
+    {{- if .Stale}}
+    <span class="hint" id="save-players-stale">{{tHTML "saveplayers.stale" "when" (momentUTC .AsOf)}}</span>
+    {{- end}}
+  </div>
+  {{- if .KeepsReadingRoom}}
+  <div class="slot__room" aria-hidden="true">{{template "working" (t "saveplayers.reading_kept")}}</div>
+  {{- end}}
+</div>
+{{- if .Running}}
+<p class="hint" id="save-players-memory" data-flip="memory">{{if .HaveMemory}}{{t "saveplayers.read.memory" "memory" (bytes .Memory)}}{{else}}{{t "saveplayers.read.memory_unknown"}}{{end}}</p>
 {{- end}}
 {{- end}}
+{{- end}}
+{{- /* Last, so whether the panel polls never changes which element follows the heading (the
+     styles of the first line under it), and nothing moves when a read starts. */}}
+{{- if .Polls}}
+<div hidden hx-get="{{.PollPath}}" hx-trigger="every 3s" hx-target="#save-players" hx-swap="innerHTML"></div>
+{{- else if .Live}}
+<div hidden hx-get="{{.LivePollPath}}" hx-trigger="every 5s" hx-target="#save-players" hx-swap="innerHTML"></div>
+{{- end}}
+{{- if not .Announce.IsZero}}
+<div id="save-players-live" hx-swap-oob="innerHTML">{{msg .Announce}}</div>
 {{- end}}
 {{end}}

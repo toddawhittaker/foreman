@@ -18,6 +18,7 @@
 <script src="{{static "menu.js"}}" defer></script>
 <script src="{{static "subnav.js"}}" defer></script>
 <script src="{{static "toast.js"}}" defer></script>
+<script src="{{static "labelfocus.js"}}" defer></script>
 {{- if .User}}
 <script src="{{static "about.js"}}" defer></script>
 <script src="{{static "live.js"}}" defer></script>
@@ -184,7 +185,7 @@
 {{- if .Online.Asked}}
 <p id="online">{{msg .Online.Text}}</p>
 {{- end}}
-<div class="field">
+<div class="field" data-flip="countdown">
   <label for="countdown">{{t "common.countdown.label"}}</label>
   <p class="hint" id="countdown-hint">{{t "common.countdown.hint"}}</p>
   {{- /* No warning sets the field to 0. It needs script, so it starts hidden and the hint says 0 means no warning (SPEC 7.6: no checkbox). */}}
@@ -234,7 +235,7 @@
 {{/* The note that explains the asterisk on required fields (DESIGN 7.2). Screen
      readers hear "required" from each field's attribute instead. */}}
 {{define "required-note" -}}
-<p class="hint required-note"><span class="req" aria-hidden="true">*</span> {{t "common.required.note"}}</p>
+<p class="hint required-note" data-flip="required-note"><span class="req" aria-hidden="true">*</span> {{t "common.required.note"}}</p>
 {{- end}}
 
 

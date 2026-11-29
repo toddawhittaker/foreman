@@ -890,8 +890,13 @@ one place across its states and its sibling pages.
     `toast.js` measures the top bar into `--site-room`. The region keeps
     toasts newest first, for reading, and draws them newest last
     (`column-reverse`), so a new toast lands under the ones already shown
-    and they keep their exact place. Closing one lets those below it move
-    up. A stack taller than the window scrolls inside itself (WCAG 1.4.10).
+    and they keep their exact place. When one closes (its timer, its close
+    button or Escape), those below it slide up into its place over 330 ms
+    rather than jump: `toast.js` measures each, removes the closed one and
+    eases each from where it showed to its new place with a `transform`
+    only, so several closing at once still end in place. Under
+    `prefers-reduced-motion: reduce` they move at once. A stack taller
+    than the window scrolls inside itself (WCAG 1.4.10).
     While a toast shows, `toast.js` measures the stack into `--toast-room`
     and the page's top scroll padding grows by the bar and the stack, so a
     control scrolled into view is never left under it (WCAG 2.4.11). The
@@ -909,13 +914,21 @@ one place across its states and its sibling pages.
     close button ("Close this message") sits at its end, shown only under
     `(scripting: enabled)`, so a browser that cannot tell never shows a
     button that does nothing.
-  - **Behaviour.** A success is read out through `#announcer`, stays at
-    least 6 s (8 s, counted again when the pointer or focus leaves it) and
-    waits while hovered or focused. An error is read out through `#alerts`,
-    the layout's one empty `role="alert"` region beside `#announcer`, and
-    stays until closed; the toast itself is not an alert, so it is read
-    once. A toast never takes focus; closing the one that holds focus
-    returns it to where it was before, else to `main`. Escape closes the
+  - **Behaviour.** A success is read out through `#announcer`, stays 15 s
+    (counted again when the pointer or focus leaves it) and waits while
+    hovered or focused. A success whose words hold a link stays until
+    closed, as an error does: the region comes after `main`, so a keyboard
+    user reaches the link only after the page's own controls, and a timer
+    would often close it first (WCAG 2.2.1).
+    An error is read out through `#alerts`, the layout's one empty
+    `role="alert"` region beside `#announcer`, and stays until closed; the
+    toast itself is not an alert, so it is read once. A toast never takes focus; closing the one that holds focus
+    returns it to where it was before, else to `main`, with
+    `preventScroll`, so the page does not move: its top scroll padding
+    holds the stack's room, which a plain `focus()` would scroll to clear.
+    Only when that control is then out of the window, under the top bar or
+    under the stack that is left, is it scrolled into view (`block:
+    "nearest"`) on the next frame, once the stack has shrunk. Escape closes the
     newest toast, unless focus is in a text field, a menu or a dialog, or a
     menu or dialog is open.
   - **Shown once.** A page that builds a toast from a result parameter in
@@ -930,17 +943,47 @@ one place across its states and its sibling pages.
     come with no parameter: the server keeps a key for each result toast a
     page has shown (`Toasted`), so a page drawn later, a live update or a
     reconnect leaves it out, while its Undo row stays (SPEC 17.9). A toast from
-    a POST answer is not in the address and never comes back.
+    a POST answer is not in the address and never comes back. The account
+    menu's theme and language forms go back to the page's address without
+    those parameters: `Render` takes each toast's `Drop` out of the view's
+    `Return`, so switching the theme or the language never shows a toast
+    again.
+  - **Carried.** A toast still showing when the page goes comes back on the
+    next load of the same path, such as a form's redirect back to the page
+    ("Turn off MCP access", then "Turn off REST API access"). On `pagehide`
+    `toast.js` keeps each one, success or error, in this tab's
+    `sessionStorage` with the page's path and the time a timed success has
+    left; one that stays until closed (an error, a success with a link)
+    keeps staying. The next load of the same path shows them again, in
+    their order, after the page's own new ones in the region, so they draw
+    above them, and does not read them out again; their timers run from the
+    time left. The page's own new toasts, pushed down by the ones that land
+    above them, slide down over 330 ms with the same `transform` slide as a
+    closing toast, and the carried ones fade and slide in over the same
+    time; under `prefers-reduced-motion: reduce` they land at once. Another
+    path, another language (the entry keeps the page's `lang`), an entry
+    more than 10 s old (so a toast that stays until closed never comes back
+    on a later visit), a reload or Back drops them (Shown once). The
+    entry is read once and removed, so a toast that closes or runs out
+    after it came back is gone. One the new page drew itself, by its key or
+    by the same words (each opens with its kind's label), is not shown twice, and a carried keyed
+    toast is in the page before `live.js` reads the keys it has shown, so
+    the Server page's stream never sends it again. Without storage the page
+    works and the toasts go with it.
   - **Errors stay.** An error toast has no timer: it stays until it is
     closed, or until the page changes, so a failure is not missed.
   - **Words.** The text is printed with `msgHTML`, which escapes the
     sentence and every plain argument and adds only a fragment's own markup,
     so a time in it is a `<time>` element the page shows in the browser's
-    local zone (SPEC 17.11), never UTC text.
-  - **No action slot.** A toast holds words and its close button only. A
-    result that offers a button (Undo, Next, Switch back) keeps that
-    button in the page, as the Server page's Undo row and the Mods tab's
-    Done box do (SPEC 17.9).
+    local zone (SPEC 17.11), never UTC text. The words may hold a link to
+    one of Foreman's own pages, the way onward from the result ("Restored
+    Second. Open Second"), built with `Locale.Link`: a plain underlined
+    link in the text, reached by Tab before the close button, with the
+    usual focus ring; such a toast stays until closed (Behaviour).
+  - **No action slot.** A toast holds words, a link in those words, and
+    its close button only; never a button of its own. A result that offers
+    a button (Undo, Next, Switch back) keeps that button in the page, as
+    the Server page's Undo row and the Mods tab's Done box do (SPEC 17.9).
 
 - Viewport media queries are used for the shell (the bar's rows, the
   page's padding and width, plate padding, the tab icons) and where a
@@ -1130,12 +1173,50 @@ order and the picture agree.
 
 ### Motion
 
-Only `opacity` and `transform` may animate, for at most 150 ms. Under
+Only `opacity` and `transform` may animate. A list's slides and fades
+take 330 ms, ease-out; any other motion takes at most 150 ms. Under
 `prefers-reduced-motion: reduce`, nothing animates: the working bar
 (7.6) stands still and fills its track in a muted tone, and its words
-carry the meaning. A toast (6, "Toasts") appears and goes at once, with
-no slide or fade, at every setting. Nothing on these screens needs motion
-to be understood.
+carry the meaning. Nothing on these screens needs motion to be
+understood.
+
+**A list that changes in place eases what it shifts.** Decision
+(2026-11-29): when an htmx swap or a script inserts into or removes from
+a list, with no page load, and that would move other content, the parts
+after the change slide to their new place with a `transform` (FLIP:
+measured where they showed, swapped, eased from there), an entering part
+fades in and slides 8 px down into place, and a leaving one fades out
+where it was while those after it slide into its place, all over 330 ms,
+ease-out. One shared script, `listmotion.js`, does it for every such
+list: the mod plan review (8.11, a tick or a version), the Plan panel on
+the Mods tab and Generate's step 2 (a pick, "+", or a mod taken out),
+the search results (typing or a page control), and the lists a live
+update swaps: the Server page's players (a join or a leave, by
+server-sent events, rows keyed by the player's name), its newest
+snapshots (keyed by the snapshot), and the players on a world's Overview
+(its poll or a read, keyed by name). A live update has no control in use:
+it never moves focus, and the row that holds focus slides with its
+neighbours. It scrolls the window only when the list's top is above the
+window's: then the first of the list's rows that shows in the window and is
+still there after the swap keeps its place in the window (when none is, the
+first thing after the list that shows does), so nothing in view moves for a
+change elsewhere: a row that comes in below the window moves nothing, and
+one that comes in within the view slides only the rows under it. This holds
+with motion and under reduced motion alike. When the swap moved focus
+(live.js sends it to a list's heading), the scroll that shows it stands; those
+lists opt out of scroll anchoring (`overflow-anchor: none`), which would
+hold an old row while htmx has both in and then jump the window. Each part that moves
+has a stable key (`data-flip` or its id, never its words, which a redraw
+may change), and a part inside another moves by what is left of its
+holder's move. The control in use keeps its place in the window (the
+page scrolls by what it moved, unless it is at an end), the part that
+holds focus never slides, and a scroll that focus makes is the page's,
+not a slide. A page load is not eased, and under reduced motion the new
+list lands at once. A list that only grows at its end, with nothing
+after it (the Console and Chat logs), has nothing to ease. A toast (6,
+"Toasts") appears and goes at once, with no slide or fade, at every
+setting; when one goes, the toasts below it follow the same 330 ms slide
+up into its place, at once under reduced motion.
 
 ## 7. Components
 
@@ -1491,6 +1572,19 @@ header's (6, "Shell") and has no id: nothing names the box by
 it. The mod plan is the one exception: its question changes as the plan
 does, so the words sit in `<span id="confirm-heading">` inside the `h1`,
 which a redraw swaps out of band.
+
+**Where it ends.** An action ends on the page it was begun on. When a
+restore or rollback confirmation is opened from a page other than the
+world's Snapshots page (the Mods tab's or the Server page's Undo, a
+world's Overview, the Snapshots tab), its link carries that page as
+`?return=`, which only one of Foreman's own paths passes (SPEC 14.17).
+Cancel goes back there, and an action that ends at once comes back there
+with a Done toast, such as 'Second is restored from the snapshot "Before
+mod change". Open its snapshots', whose link is the way on (SPEC 6.5,
+17.9). An action on the active world that runs in the background still
+shows its progress on the Server page (SPEC 17.7). The Worlds list's
+Unarchive needs no confirmation and follows the same rule: it stays on
+the list, and its toast links to the world.
 
 ```html
 <header class="pagehead">
@@ -2485,10 +2579,31 @@ end of its form, where it sticks to the window's foot (6, rule 7), and
 worlds, keeps its columns. On Deleted worlds each world's panel says, under
 its name, the date its snapshots are removed for good, as a `time` element
 with `data-day` so it shows as a date in the viewer's zone (SPEC 17.11),
-and ends with one "Delete for good" button, with the world's name after it
-for a screen reader and grey, since it only opens the confirmation (7.1). It opens the typed-name confirmation (7.4), which lists how
+and its title row starts with the world's tick box (a 44 px label that names
+the world for a screen reader) and ends with "Delete for good": a red
+danger button with a trash icon and its words, with the world's name after
+it for a screen reader, so it reads as acting on the whole world, not one
+snapshot (decision 2026-11-28). It opens the typed-name confirmation (7.4), which lists how
 many snapshots go, their size and folder, what that frees, and that it
-cannot be undone: two clicks and the name from the Deleted worlds page. A snapshot table also stacks each cell (snapshot,
+cannot be undone: two clicks and the name from the Deleted worlds page.
+Ticked worlds use the snapshot list's selection bar: the count, "Restore
+selected" (secondary) and "Delete selected for good" (risky), before the
+first panel in the code, floating at the window's foot once a box is
+ticked and keeping its room while hidden, so ticking moves nothing. Each
+opens one confirmation for all the ticked worlds (SPEC 5.10). **Select all** (decision 2026-11-29) heads each of the three lists that
+have this bar (Deleted worlds, a world's Snapshots tab, the all-snapshots
+page): a label with a real checkbox, in a row above the first
+panel or table and before the bar in the code, so the bar stays one
+Shift+Tab from the first box. The label names the list: "Select all worlds"
+on Deleted worlds, "Select all snapshots" on both snapshot lists. It is only
+as wide as its words, so a click on the blank part of its row ticks nothing.
+It is drawn only with script (it has `hidden` until `ticks.js` runs), since
+the plain form already works; while hidden it keeps its room, like the
+selection bar, so showing it on load moves nothing. It
+ticks or unticks every box the bar counts; it shows ticked when all are,
+mixed (`indeterminate`) when some are and unticked when none are, and
+ticking a single box updates it. It is a 44 px target like the row boxes,
+and ticking moves nothing. A snapshot table also stacks each cell (snapshot,
 then "Taken:", then "Size:") when its panel is narrower than 14rem, which is
 200% text on a 320 px phone. Changing `display` can drop table semantics in some browsers, so
 these tables carry explicit `table`, `rowgroup`, `row`, `columnheader` and
@@ -3917,7 +4032,8 @@ line is followed by a link that loads the page with the form already read.
 
 A change to a world that is not active reports on its own Mods tab: a
 steps list (7.6) while it runs, then a Done message with "Undo this mod
-change", which goes to the restore confirmation (7.4).
+change", which goes to the restore confirmation (7.4) and comes back to
+the Mods tab with a Done toast (7.4, "Where it ends").
 
 **Search and the plan panel** (SPEC 9.1, 9.2, 9.14). The Mods tab and the
 search page (`/worlds/{id}/mods/search?q=`, the same results without
@@ -3943,9 +4059,17 @@ bar keeps its frame while the other cards lie flat.
 
 - "Mods matching" is always there. Before a search it says "Type at
   least 2 characters of a mod's name in Find a mod. Matching mods show
-  here." and is drawn as one quiet line under Find a mod, not a plate: its
-  heading at `--text-sm` in `text-muted` and the sentence beside it, with
-  no face or edge, so the first results start right under the box. With script, typing replaces only this panel 300 ms after the
+  here." with the blueprint drawing (7.6). The notes on what the search
+  looks in, with "Browse the portal", lead the panel under its title band
+  in every state (before a search, hits, none, an error, the portal out of
+  reach), so the link never moves. Decision (2026-11-28): on a wide screen,
+  beside an empty plan, the two plates are a pair that share their rows,
+  the title band, the notes and the body: one height, the row's, and their
+  drawings level, as the plan leaves the notes' row blank above its
+  drawing however the notes wrap (CSS subgrid, no script). Once hits come
+  the plan is its own height again and sticks; its top and its drawing
+  stay where they were, so neither a search nor a pick moves them. The finished world's Find a mod view and Generate's
+  step 2 draw the pair the same way. With script, typing replaces only this panel 300 ms after the
   last key (htmx); under 2 characters the server sends that sentence back
   and asks the portal nothing. A reply that no longer matches the box is
   dropped. The count, the empty sentence or the error is read out through
@@ -4115,7 +4239,9 @@ take on the page is told under the confirm button:
   buttons, then "Changes:" (every group, the "stay as they are" fold or
   "Nothing changes at this version", and the no-script Recalculate). A
   tick grows only the changes, which come after every control, so no box,
-  step or button moves. On a box at least 64rem wide the choices hold the
+  step or button moves, at any frame of the redraw: a time in a step ("Keep
+  the snapshot from …") is put in local words as the redraw is swapped in,
+  before the page is drawn, not once it settles. On a box at least 64rem wide the choices hold the
   first column (2fr) and the second (3fr), after a 1 px `line`, stacks the
   rest in the same order: "This will:", the countdown and the buttons, then
   the changes. A plan with nothing to choose keeps the changes in the first
@@ -4124,6 +4250,36 @@ take on the page is told under the confirm button:
   Every mod the plan installs is under Install: a ticked optional or
   recommended one is marked "(offered by *mod*)" or "(recommended by
   *mod*)", and leaves the list when unticked.
+  Choosing another release in a row's version list is the one change that
+  may move the parts above or beside it: the new release can bring a
+  dependency offer in or take one out (with its row under Install, the
+  steps, the button's words and, for the first or last offer, the choices
+  column). Decision (2026-11-28): the offers stay in their usual lists
+  with their usual ticks (a recommended one ticked), and the move is eased,
+  not held back. `listmotion.js` (6, Motion) measures each part of the plan (an offer,
+  a row, a step, a button, a legend or hint, a group's title, the kept
+  mods' summary), each keyed by its `data-flip` or its id and never by its
+  words, which a redraw may change; lets htmx swap the new plan in, and
+  slides each from
+  where it showed to its new place over 330 ms with a `transform` only,
+  cancelling any slide still running so quick changes still end in place.
+  A new part fades and slides in from 8 px above; a part that is gone fades
+  out where it was and those after it slide into its place. The chosen list keeps
+  its place in the window (the page scrolls by what it moved, unless it is
+  at an end) and keeps focus, and its row never slides: the control in use
+  never moves under the hand. On a wide screen, the first or last offer
+  brings in or takes out the choices column, and the changes swap columns
+  with it (the layout above); the row with the list then lands in its new
+  column at once rather than slide there. Under `prefers-reduced-motion:
+  reduce` the new plan lands at once. A tick moves no box, step or
+  button; when it brings an offer in or takes one out, or grows the
+  changes, the same 330 ms motion eases the offers and rows after it, and
+  the box in use keeps its place and focus. The redraw's sentence for a screen reader names the release
+  chosen, each offer that came in (a recommended one "(recommended,
+  ticked)", as it arrives ticked and the install grows) and each that went,
+  then the count, e.g. "Version 2.1.0 chosen for Foo. Now offered: Bar
+  (recommended, ticked) and Baz. No longer offered: Qux. Plan updated: 3
+  mods change."
 - The review page has no search or "Add another mod". Adding happens only
   on the Mods tab (SPEC 9.2). Cancel and "Back to the mods" link to the Mods
   tab. Removing a mod on the review page redraws the plan in place with

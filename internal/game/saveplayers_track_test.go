@@ -203,7 +203,8 @@ func TestTrackRunWhileForemanDown(t *testing.T) {
 
 // SPEC 8.14: a save the game finished moves the record to it, so the record
 // still matches the save that loads next; but only from the save the run
-// went on from, and not once the record is inexact.
+// went on from. An inexact record moves too, and stays inexact (Decision
+// 2026-11-29).
 func TestTrackSaveRebases(t *testing.T) {
 	cases := []struct {
 		name       string
@@ -215,7 +216,7 @@ func TestTrackSaveRebases(t *testing.T) {
 		{"own run", true, "base.zip", false, true},
 		{"replayed load", false, "base.zip", false, false},
 		{"other save loaded", true, "older.zip", false, false},
-		{"inexact", true, "base.zip", true, false},
+		{"inexact", true, "base.zip", true, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -229,9 +230,13 @@ func TestTrackSaveRebases(t *testing.T) {
 			r.c.trackLine(id, Event{Kind: KindLoadStarted, Time: trackT0.Add(time.Second)}, tc.loaded, tc.live)
 			r.putSave(id, "2.1.24-no-space-age.zip", "_autosave1.zip", time.Now())
 			r.c.trackLine(id, Event{Kind: KindSaveFinished, Time: trackT0.Add(5 * time.Minute)}, "", tc.live)
-			got := r.playersRecord(id).Basis.Save
+			after := r.playersRecord(id)
+			got := after.Basis.Save
 			if rebased := got == "_autosave1.zip"; rebased != tc.wantRebase {
 				t.Errorf("basis %s, rebased %v, want %v", got, rebased, tc.wantRebase)
+			}
+			if after.Inexact != tc.inexact {
+				t.Errorf("inexact %v, want %v: a move keeps the flag", after.Inexact, tc.inexact)
 			}
 		})
 	}
@@ -519,5 +524,91 @@ func countUpdates(ch <-chan Update, k UpdateKind) int {
 		default:
 			return n
 		}
+	}
+}
+
+// SPEC 8.14: the game writes its save again as it quits, and logs no
+// "Saving finished" for it, only "Goodbye" once the file is whole
+// (testdata/README.md, section 3). The record moves to that save, so after
+// a stop or a restart it still matches the save that loads and the page
+// still shows each player's play time; also when the monitor saw the stop
+// before the line was read.
+func TestTrackExitSaveRebases(t *testing.T) {
+	for _, tc := range []struct{ endFirst, inexact bool }{{false, false}, {true, false}, {false, true}, {true, true}} {
+		endFirst := tc.endFirst
+		name := "line first"
+		if endFirst {
+			name = "end first"
+		}
+		if tc.inexact {
+			// An inexact record follows the quit save too (Decision
+			// 2026-11-29).
+			name += " inexact"
+		}
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t, rigOptions{noRun: true})
+			id := r.newWorld("Exit save")
+			rec0 := r.putPlayersRecord(id, trackT0)
+			if tc.inexact {
+				rec0.Inexact = true
+				r.writePlayersRecord(id, rec0)
+			}
+			r.c.trackLine(id, Event{Kind: KindLoadStarted, Time: trackT0.Add(time.Second)}, "base.zip", true)
+			// The stop's /server-save, then the save as the game quits,
+			// which rewrites the same file.
+			r.putSave(id, "2.1.24-no-space-age.zip", "base.zip", time.Now().Add(-time.Minute))
+			r.c.trackLine(id, Event{Kind: KindSaveFinished, Time: trackT0.Add(5 * time.Minute)}, "", true)
+			r.putSave(id, "2.1.24-space-age.zip", "base.zip", time.Now())
+			if endFirst {
+				r.c.trackRunEnd(id, runEnd{at: trackT0.Add(6 * time.Minute), started: trackT0})
+			}
+			r.c.trackLine(id, ParseLine(trackT0.Add(5*time.Minute+time.Second).Format(time.RFC3339Nano)+"   65.272 Goodbye"), "", true)
+			rec := r.playersRecord(id)
+			want, _ := r.c.loadTarget(id)
+			if !rec.Basis.Same(want) {
+				t.Errorf("basis %+v, want the save that loads next %+v", rec.Basis, want)
+			}
+			if rec.Inexact != tc.inexact {
+				t.Errorf("inexact %v, want %v", rec.Inexact, tc.inexact)
+			}
+		})
+	}
+}
+
+// Decision 2026-11-29: a game Foreman takes on after its own restart marks
+// the record inexact, and when the record still matches the save that loads
+// next, the run's saves move it on: the log read again from the run's start
+// does not stop that, and the record keeps its players and stays inexact.
+// A record for another save does not move: the run's save is not known.
+func TestTrackReattachedRunRebases(t *testing.T) {
+	for _, matched := range []bool{true, false} {
+		t.Run(map[bool]string{true: "record matched", false: "record for another save"}[matched], func(t *testing.T) {
+			r := newRig(t, rigOptions{noRun: true})
+			id := r.newWorld("Reattach")
+			rec := r.putPlayersRecord(id, trackT0)
+			rec.Players = []saveplayers.Player{{Name: "ann", SeededTicks: 216000}}
+			r.writePlayersRecord(id, rec)
+			if !matched {
+				r.putSave(id, "2.1.24-no-space-age.zip", "_autosave2.zip", time.Now().Add(-30*time.Minute))
+			}
+			r.c.trackReattach(id)
+			// The run's log, read again from its start.
+			r.c.trackLine(id, Event{Kind: KindLoadStarted, Time: trackT0.Add(time.Second)}, "base.zip", false)
+			r.c.trackLine(id, Event{Kind: KindSaveFinished, Time: trackT0.Add(2 * time.Minute)}, "", false)
+			// The run's next save, live.
+			r.putSave(id, "2.1.24-no-space-age.zip", "_autosave1.zip", time.Now())
+			r.c.trackLine(id, Event{Kind: KindSaveFinished, Time: trackT0.Add(5 * time.Minute)}, "", true)
+			after := r.playersRecord(id)
+			want, _ := r.c.loadTarget(id)
+			if after.Basis.Same(want) != matched {
+				t.Errorf("basis %+v, load target %+v: moved %v, want %v", after.Basis, want, !matched, matched)
+			}
+			if !after.Inexact {
+				t.Error("the re-attach did not mark the record inexact")
+			}
+			if p, ok := trackedOf(after, "ann"); !ok || p.SeededTicks != 216000 {
+				t.Errorf("ann %+v (present %v), want kept", p, ok)
+			}
+		})
 	}
 }

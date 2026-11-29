@@ -200,3 +200,60 @@ test("a checkbox label that wraps starts its words where a one-line label does",
   expect(two.lines).toBeGreaterThan(1);
   expect({ box: two.box, words: two.words }).toEqual({ box: one.box, words: one.words });
 });
+
+// A checkbox chosen by its words near the window's foot, inside the room the
+// page's foot bar keeps clear for focus (shell.css), does not scroll the page
+// (labelfocus.js); the Import page's radios have their own test.
+test("choosing a checkbox by its words near the window's foot does not scroll the page", async ({ page, foreman, fakeGame }) => {
+  await setUp(page, foreman, fakeGame!);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto("/settings/general");
+  const box = page.locator("#general-update-check");
+  const label = page.locator("label.check:has(#general-update-check)");
+  const was = await box.isChecked();
+  await label.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    window.scrollTo(0, window.scrollY + r.top + r.height / 2 - (innerHeight - 100));
+  });
+  const y = await page.evaluate(() => window.scrollY);
+  expect(y, "the page scrolled to place the label").toBeGreaterThan(0);
+  const r = (await label.boundingBox())!;
+  // The label's words, not the box.
+  await page.mouse.click(r.x + r.width - 4, r.y + r.height / 2);
+  await expect(box).toBeChecked({ checked: !was });
+  await expect(box).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(y);
+});
+
+// Choosing a checkbox by its words leaves the label's text selectable and
+// shows no keyboard focus ring, even after the keyboard was used
+// (labelfocus.js lets the browser focus it its own way).
+test("a checkbox label's words can still be selected by a drag, and a mouse choice shows no focus ring", async ({ page, foreman, fakeGame }) => {
+  await setUp(page, foreman, fakeGame!);
+  await page.goto("/settings/general");
+  const box = page.locator("#general-update-check");
+  const label = page.locator("label.check:has(#general-update-check)");
+  // A tall window, so the foot bar covers none of the form.
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  // The keyboard first, so a script's focus would inherit its ring.
+  await page.keyboard.press("Tab");
+  // The middle of the label's first line of words.
+  const words = await label.evaluate((el) => {
+    const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())!;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const r = [...range.getClientRects()].find((q) => q.width > 0)!;
+    return { x: r.left + Math.min(r.width / 2, 40), y: r.top + r.height / 2, start: r.left + 2, end: r.right - 2 };
+  });
+  expect(await label.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), words), "the press lands on the label").toBe(true);
+  await page.mouse.click(words.x, words.y);
+  await expect(box).toBeFocused();
+  expect(await box.evaluate((el) => el.matches(":focus-visible")), "no ring after a mouse choice").toBe(false);
+  // A drag across its words selects them.
+  await page.evaluate(() => getSelection()!.removeAllRanges());
+  await page.mouse.move(words.start, words.y);
+  await page.mouse.down();
+  await page.mouse.move(words.end, words.y, { steps: 5 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => getSelection()!.toString().trim().length), "the drag selected the words").toBeGreaterThan(3);
+});

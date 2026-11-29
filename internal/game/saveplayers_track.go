@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -39,6 +40,10 @@ type trackedWorld struct {
 	// for a run Foreman did not see begin; a record is moved to a new save
 	// only from its target (SPEC 8.14).
 	target saveplayers.Basis
+	// resume is the save a run Foreman took on after a restart goes on
+	// from, when the record showed it (trackReattach). Only a live line
+	// uses it: the log read again from the run's start does not.
+	resume saveplayers.Basis
 	// endedTarget is the target of the run that ended last, for a save
 	// line of it read after its end.
 	endedTarget saveplayers.Basis
@@ -148,9 +153,9 @@ func foldOpen(r *saveplayers.Record, open map[string]time.Time, at time.Time) {
 	r.AsOf = at
 }
 
-// trackLine takes in a join, leave or load line of the world's log, or a
-// finished save (SPEC 8.14). live is false for a line replayed after a
-// re-attach. loaded is the save a load line names.
+// trackLine takes in a join, leave or load line of the world's log, a
+// finished save, or the game's quit (SPEC 8.14). live is false for a line
+// replayed after a re-attach. loaded is the save a load line names.
 func (c *Controller) trackLine(id string, ev Event, loaded string, live bool) {
 	at := ev.Time
 	if at.IsZero() {
@@ -167,7 +172,7 @@ func (c *Controller) trackLine(id string, ev Event, loaded string, live bool) {
 		// A line of a run that has ended: its sessions ended with it. A
 		// save it finished last, read only after the end was seen, still
 		// says which save loads next.
-		if ev.Kind == KindSaveFinished {
+		if ev.Kind == KindSaveFinished || ev.Kind == KindGameExited {
 			t.lineAt = at
 			c.trackLateSave(id, t, live)
 		}
@@ -190,32 +195,43 @@ func (c *Controller) trackLine(id string, ev Event, loaded string, live bool) {
 		clear(t.open)
 		t.target, t.endedTarget = saveplayers.Basis{}, saveplayers.Basis{}
 		if live {
+			t.resume = saveplayers.Basis{}
 			if s, ok := c.loadTarget(id); ok && s.Save == loaded {
 				t.target = s
 			}
 		}
 	case KindSaveFinished:
-		c.trackSaved(id, t, at, live)
+		c.trackSaved(id, t, at, live, true)
+	case KindGameExited:
+		// The game saves again as it quits and logs no "Saving finished"
+		// for that save, only this line once the file is whole; a quitting
+		// game is not asked its play time.
+		c.trackSaved(id, t, at, live, false)
 	}
 }
 
 // trackSaved takes in a save the game finished at at. A record that
 // matched the save the game went on from is moved to the new one, so it
-// still matches the save that loads next (SPEC 8.14). The game is asked
-// for its play time (SPEC 8.15). t.mu is held.
-func (c *Controller) trackSaved(id string, t *trackedWorld, at time.Time, live bool) {
-	var next saveplayers.Basis
-	if live && t.target != (saveplayers.Basis{}) {
+// still matches the save that loads next (SPEC 8.14). An inexact record
+// moves too and stays inexact (Decision 2026-11-29). With ask, the game is
+// asked for its play time (SPEC 8.15). t.mu is held.
+func (c *Controller) trackSaved(id string, t *trackedWorld, at time.Time, live, ask bool) {
+	var from, next saveplayers.Basis
+	if live {
+		from = cmp.Or(t.target, t.resume)
+		t.resume = saveplayers.Basis{}
+	}
+	if from != (saveplayers.Basis{}) {
 		next, _ = c.loadTarget(id)
 	}
 	c.trackRecord(id, func(r *saveplayers.Record) {
 		foldOpen(r, t.open, at)
-		if next != (saveplayers.Basis{}) && !r.Inexact && r.Basis.Same(t.target) {
+		if next != (saveplayers.Basis{}) && r.Basis.Same(from) {
 			r.Rebase(next, at)
 		}
 	})
 	t.target = next
-	if live {
+	if live && ask {
 		c.askGameTimeLocked(id, t)
 	}
 }
@@ -230,7 +246,7 @@ func (c *Controller) trackLateSave(id string, t *trackedWorld, live bool) {
 	next, _ := c.loadTarget(id)
 	if next != (saveplayers.Basis{}) {
 		c.trackRecord(id, func(r *saveplayers.Record) {
-			if !r.Inexact && r.Basis.Same(t.endedTarget) {
+			if r.Basis.Same(t.endedTarget) {
 				r.Rebase(next, time.Time{})
 			}
 		})
@@ -291,18 +307,28 @@ func (c *Controller) trackRunEnd(id string, e runEnd) {
 		return
 	}
 	clear(t.open)
-	t.target, t.endedTarget = saveplayers.Basis{}, t.target
+	t.target, t.endedTarget = saveplayers.Basis{}, cmp.Or(t.target, t.resume)
+	t.resume = saveplayers.Basis{}
 	t.gameTime, t.gameTimeAt = 0, time.Time{}
 }
 
 // trackReattach marks the record inexact when Foreman takes on a game that
-// was running while Foreman was down (SPEC 8.14).
+// was running while Foreman was down (SPEC 8.14). A record that still
+// matches the save that loads next shows the game saved nothing since, so
+// the run goes on from that save, and the record follows the run's next
+// saves (Decision 2026-11-29); otherwise the run's save is not known.
 func (c *Controller) trackReattach(id string) {
 	t := c.tracked(id)
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.target = saveplayers.Basis{}
-	c.trackRecord(id, func(r *saveplayers.Record) { r.Inexact = true })
+	t.target, t.resume = saveplayers.Basis{}, saveplayers.Basis{}
+	next, _ := c.loadTarget(id)
+	c.trackRecord(id, func(r *saveplayers.Record) {
+		r.Inexact = true
+		if next != (saveplayers.Basis{}) && r.Basis.Same(next) {
+			t.resume = next
+		}
+	})
 }
 
 // liveGameTime returns the last /time reading of the world's running game

@@ -33,6 +33,7 @@ func (s *server) deletedRoutes() {
 	s.mux.HandleFunc("GET "+PathDeleted, s.requireUser(s.handleDeleted))
 	s.mux.HandleFunc("GET "+PathDeleteForGood, s.requireUser(s.handleDeleteForGoodForm))
 	s.mux.HandleFunc("POST "+PathDeleteForGood, s.requireUser(s.handleDeleteForGood))
+	s.deletedBulkRoutes()
 }
 
 // DeletedPage lists deleted worlds, each with the snapshots that remain and
@@ -41,9 +42,15 @@ type DeletedPage struct {
 	Worlds []world.DeletedWorld
 	// More is true when rows past maxListRows are hidden for some world.
 	More bool
-	// Gone is true when the world just deleted for good is really gone, for
-	// the message.
-	Gone bool
+	// Gone is how many of the worlds just deleted for good are really gone,
+	// for the message.
+	Gone int
+	// Restored says the restores begun here were done, each linking its
+	// world (SPEC 6.5, 17.9).
+	Restored []Toast
+	// Results say what a bulk action that did not all work did, world by
+	// world.
+	Results []Toast
 }
 
 func (DeletedPage) templateName() string { return "deleted" }
@@ -55,24 +62,56 @@ func (DeletedPage) WorldsPath() string { return PathWorlds }
 // AllPath shows every snapshot.
 func (DeletedPage) AllPath() string { return PathDeleted + "?all=1" }
 
-// RestorePath is the confirmation page for one snapshot.
-func (DeletedPage) RestorePath(id, snap string) string { return restorePath(id, snap) }
+// RestorePath is the confirmation page for one snapshot. The restore
+// returns here (SPEC 6.5).
+func (DeletedPage) RestorePath(id, snap string) string {
+	return withReturn(restorePath(id, snap), PathDeleted)
+}
+
+// RestoreReviewPath and ForgetReviewPath confirm the ticked worlds.
+func (DeletedPage) RestoreReviewPath() string { return PathDeletedRestoreReview }
+func (DeletedPage) ForgetReviewPath() string  { return PathDeletedForgetReview }
 
 // DeleteForGoodPath is the confirmation page for removing a world for good.
 func (DeletedPage) DeleteForGoodPath(id string) string { return deleteForGoodPath(id) }
 
 func (p DeletedPage) toasts() []Toast {
-	if !p.Gone {
-		return nil
+	var out []Toast
+	if p.Gone > 0 {
+		out = append(out, goneToast(p.Gone, []string{goneManyQuery}))
 	}
-	return []Toast{{Text: i18n.M("worlds.deleted.gone"), Drop: []string{"gone"}}}
+	out = append(out, p.Restored...)
+	return append(out, p.Results...)
 }
 
 func (s *server) handleDeleted(w http.ResponseWriter, r *http.Request, u store.User) {
-	list, err := s.worlds.Deleted()
+	p, err := s.deletedPage(r)
 	if err != nil {
 		s.fail(w, r, "list deleted worlds", err)
 		return
+	}
+	// A crafted link cannot claim a live or listed world is gone. The
+	// message does not name the world, so the link carries no text to show.
+	seen := map[string]bool{}
+	for _, id := range r.URL.Query()[goneManyQuery] {
+		if !seen[id] && s.worlds.GoneForGood(id) {
+			p.Gone++
+		}
+		seen[id] = true
+	}
+	if sum, snap, ok := s.restoredFacts(r); ok {
+		p.Restored = append(p.Restored, restoredDeletedToast(sum, snap, dropRestored))
+	}
+	p.Restored = append(p.Restored, s.restoredToasts(r.Context(), readRestoredMany(r), []string{restoredManyQuery})...)
+	s.page(w, r, http.StatusOK, u.Username, p)
+}
+
+// deletedPage lists the deleted worlds, each cut to maxListRows snapshots
+// unless r asks for all.
+func (s *server) deletedPage(r *http.Request) (DeletedPage, error) {
+	list, err := s.worlds.Deleted()
+	if err != nil {
+		return DeletedPage{}, err
 	}
 	p := DeletedPage{Worlds: list}
 	if r.URL.Query().Get("all") == "" {
@@ -82,12 +121,7 @@ func (s *server) handleDeleted(w http.ResponseWriter, r *http.Request, u store.U
 			}
 		}
 	}
-	// A crafted link cannot claim a live or listed world is gone. The
-	// message does not name the world, so the link carries no text to show.
-	if id := r.URL.Query().Get("gone"); id != "" {
-		p.Gone = s.worlds.GoneForGood(id)
-	}
-	s.page(w, r, http.StatusOK, u.Username, p)
+	return p, nil
 }
 
 // DeleteForGoodPage confirms removing a deleted world's snapshots for good
@@ -183,7 +217,7 @@ func (s *server) handleDeleteForGood(w http.ResponseWriter, r *http.Request, u s
 	p.ConfirmName = r.PostFormValue("confirm_name")
 	err := s.deleteForGood(r.Context(), actor(u), p.World.ID, p.ConfirmName)
 	if err == nil {
-		http.Redirect(w, r, PathDeleted+"?"+url.Values{"gone": {p.World.ID}}.Encode(), http.StatusSeeOther)
+		http.Redirect(w, r, PathDeleted+"?"+url.Values{goneManyQuery: {p.World.ID}}.Encode(), http.StatusSeeOther)
 		return
 	}
 	if errors.Is(err, world.ErrWrongName) {

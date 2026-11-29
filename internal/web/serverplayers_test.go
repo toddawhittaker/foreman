@@ -238,3 +238,92 @@ func TestOnlineChipComesBeforeTheActions(t *testing.T) {
 		t.Errorf("chip at %d, actions at %d:\n%s", chip, menu, html)
 	}
 }
+
+// Decision 2026-11-29: the Server page's Players card shows a list from an
+// older save, with its count link and a short note of the moment it is true
+// for; while a read runs it keeps the list and says it is being read.
+func TestServerPlayersStaleAndReadingKeepTheList(t *testing.T) {
+	asOf := time.Date(2026, 11, 22, 9, 15, 0, 0, time.UTC)
+	players := []game.SavePlayer{{Name: "alice", PlayTime: 5 * time.Hour}, {Name: "bob", PlayTime: time.Hour}}
+	p := serverCase(game.StateRunning, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReady, Stale: true, AsOf: asOf, Players: players}))
+	html := playersHTML(t, p)
+	for _, want := range []string{"alice", "bob", `id="server-players-stale"`, `datetime="2026-11-22T09:15:00Z"`, ", from an older save."} {
+		if !strings.Contains(html, want) {
+			t.Errorf("stale card lacks %q: %s", want, html)
+		}
+	}
+	if !p.ShowSavePlayers() || p.PlayersPanel().Total != 2 {
+		t.Errorf("stale card: count shown %v, total %d", p.ShowSavePlayers(), p.PlayersPanel().Total)
+	}
+	p = serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading, Stale: true, AsOf: asOf, Players: players}))
+	html = playersHTML(t, p)
+	for _, want := range []string{"alice", "bob", `id="server-players-reading"`, "Reading the newest save."} {
+		if !strings.Contains(html, want) {
+			t.Errorf("reading card lacks %q: %s", want, html)
+		}
+	}
+	if strings.Contains(html, "server-players-stale") || strings.Contains(html, "No one has played") {
+		t.Errorf("reading card: %s", html)
+	}
+	if !p.ShowSavePlayers() || p.PlayersPanel().Total != 2 {
+		t.Errorf("reading card: count shown %v, total %d", p.ShowSavePlayers(), p.PlayersPanel().Total)
+	}
+	// A read with no list yet shows no rows and claims nobody played.
+	p = serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading}))
+	if html := playersHTML(t, p); strings.Contains(html, "server-players-reading") || strings.Contains(html, "No one has played") {
+		t.Errorf("first read: %s", html)
+	}
+}
+
+// Decision 2026-11-29: a world whose save cannot be read still shows the
+// players Foreman tracked itself, with their count.
+func TestServerPlayersNotSupportedShowsTracked(t *testing.T) {
+	seen := time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)
+	p := serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersNotSupported, TrackedSince: seen,
+		Players: []game.SavePlayer{{Name: "carol", PlayTime: 90 * time.Minute, LastSeen: seen}}}))
+	html := playersHTML(t, p)
+	for _, want := range []string{"carol", "1 h 30 min", "Last seen", "Tracked since"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("not-supported card lacks %q: %s", want, html)
+		}
+	}
+	if !p.ShowSavePlayers() {
+		t.Error("the count link is hidden for tracked players")
+	}
+}
+
+// Decision 2026-11-29: the older-save note and the reading note that takes
+// its place share one slot, the other kept as hidden room with no id, so the
+// link under them does not move; the notes of the list a read keeps (inexact,
+// tracked since) stay while it runs.
+func TestServerPlayersStaleAndReadingShareOneSlot(t *testing.T) {
+	asOf := time.Date(2026, 11, 22, 9, 15, 0, 0, time.UTC)
+	players := []game.SavePlayer{{Name: "alice", PlayTime: 5 * time.Hour}}
+	stale := playersHTML(t, serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReady, Stale: true, AsOf: asOf, Players: players})))
+	mustHave(t, stale, `<div class="slot server-players__note" data-flip="note">`, `<p class="hint" id="server-players-stale">`,
+		`<p class="hint slot__room" aria-hidden="true">Reading the newest save.`)
+	mustNotHave(t, stale, `id="server-players-reading"`)
+
+	reading := playersHTML(t, serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading, Stale: true, AsOf: asOf, Players: players})))
+	mustHave(t, reading, `<div class="slot server-players__note" data-flip="note">`, `<p class="hint" id="server-players-reading">`,
+		`<p class="hint slot__room" aria-hidden="true">As of <time datetime="2026-11-22T09:15:00Z">`)
+	mustNotHave(t, reading, `id="server-players-stale"`)
+
+	// A current record that is read again (it is inexact) has no older-save room.
+	inexact := serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading, Inexact: true, Players: players}))
+	html := playersHTML(t, inexact)
+	if !inexact.PlayersInexact() {
+		t.Error("the inexact note went while the read runs")
+	}
+	mustHave(t, html, `id="server-players-reading"`)
+	mustNotHave(t, html, "slot__room")
+
+	since := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	failed := serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading, Failure: "timeout", TrackedSince: since, Players: players}))
+	if !failed.PlayersTrackedSince().Equal(since) {
+		t.Errorf("tracked since %v while the read runs, want %v", failed.PlayersTrackedSince(), since)
+	}
+	if firstRead := serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading, Inexact: true})); firstRead.PlayersInexact() {
+		t.Error("a read with no list says the list is inexact")
+	}
+}

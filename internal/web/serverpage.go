@@ -22,6 +22,8 @@ import (
 // ServerPage is the server's status and controls for the active world
 // (SPEC 7.1, 7.2, 8.1, DESIGN 7.5, 7.6).
 type ServerPage struct {
+	// Restored says a restore begun here was done (restoredToast).
+	Restored []Toast
 	World    world.Summary
 	HasWorld bool
 	// Admin says the viewer may change Foreman's settings, so a failure can
@@ -160,17 +162,11 @@ func (p ServerPage) PlayTime() i18n.Msg {
 	return i18n.M("server.playtime.value", "hours", m/60, "minutes", m%60)
 }
 
-// ShowSavePlayers is true when there are players to count. A save that is
-// not read, or cannot be, has none, and the page never counts a guess.
+// ShowSavePlayers is true when there are players to count: a save not read
+// yet has none, and the page never counts a guess. A save that cannot be
+// read counts the players Foreman tracked itself (Decision 2026-11-29).
 func (p ServerPage) ShowSavePlayers() bool {
-	if !p.HaveSavePlayers {
-		return false
-	}
-	switch p.SavePlayers.State {
-	case game.SavePlayersNone, game.SavePlayersNotSupported:
-		return false
-	}
-	return len(p.SavePlayers.Players) > 0
+	return p.HaveSavePlayers && p.SavePlayers.State != game.SavePlayersNone && len(p.SavePlayers.Players) > 0
 }
 
 // SavePlayersText says how many players the save has, counted as the Players
@@ -837,7 +833,7 @@ func (p ServerPage) Failure() *Failure {
 	err := p.Result.Err
 	f := &Failure{Undo: p.Result.Undo}
 	if f.Undo != "" {
-		f.UndoPath = restorePath(p.World.ID, f.Undo)
+		f.UndoPath = withReturn(restorePath(p.World.ID, f.Undo), PathServer)
 	}
 	if p.Result.Action == game.AuditMods {
 		f.UndoLabel = i18n.M("worlds.snapshot.label.before_mods")

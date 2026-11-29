@@ -101,7 +101,10 @@ SIGTERM and SIGINT both save cleanly in all three versions. Each logs
 `Received SIGTERM, shutting down` (or `SIGINT`), `Quitting: signal.`,
 `Saving map as /factorio/saves/<save>.zip`, `Saving progress` lines, the
 multiplayer shutdown, and `Goodbye`, then exits with code 0. The save is
-written to the loaded file name, not an autosave slot.
+written to the loaded file name, not an autosave slot. This save logs no
+`Saving finished`. A 2.1.24 check (2026-11-28) found the file's
+modification time a few milliseconds after the `Saving progress: 100%`
+line and well before `Goodbye`, so the file is whole only by `Goodbye`.
 
 `docker stop` (SIGTERM) on the small test map (about 0.5 to 0.8 MB) took
 0.44 to 0.66 seconds end to end; SIGINT took 1.1 to 1.2 seconds measured

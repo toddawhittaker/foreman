@@ -1,4 +1,4 @@
-import { test, expect, checkPage, setUpModsWorld, doneBox, live, makeZip, version20, openModTools, redrawn } from "./foreman.js";
+import { test, expect, checkPage, setUpModsWorld, doneBox, live, makeZip, version20, openModTools, redrawn, motionDone } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -292,6 +292,9 @@ test("ticking or clearing an offer moves no box and does not scroll", async ({ p
     await redrawn(page, "mod-plan", () => target[act]());
     await expect(page.locator("#announcer")).toContainText("Plan updated");
     await expect(target).toBeFocused();
+    // An offer the tick brings in eases in at the end (DESIGN 6, Motion);
+    // every box is read where it settles.
+    await motionDone(page);
     const after = await layout();
     expect(after.scrollY, `${label}: scrollY`).toBe(before.scrollY);
     for (const [id, b] of Object.entries(before.boxes)) {

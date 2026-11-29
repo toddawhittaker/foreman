@@ -76,8 +76,9 @@ func TestSearchPagesAndList(t *testing.T) {
 		`<h3 class="hit__title"><a href="https://mods.factorio.com/mod/pager-00" target="_blank" rel="noopener noreferrer">Pager 00<span class="visually-hidden"> on the mod portal, opens in a new tab</span></a> <code translate="no">pager-00</code></h3>`,
 		`<p class="hit__summary">Pages through pager-00</p>`,
 		`<div><dt>Latest</dt><dd translate="no">1.0.0</dd></div>`, `<div><dt>Downloads</dt><dd>1,000</dd></div>`,
-		`<nav class="pager result-pager" aria-label="Result pages, above the list"`,
-		`<nav class="pager result-pager" aria-label="Result pages, below the list"`,
+		`<nav class="pager result-pager" data-flip="pager-top" aria-label="Result pages, above the list"`,
+		`<nav class="pager result-pager" data-flip="pager-bottom" aria-label="Result pages, below the list"`,
+		`hx-swap="outerHTML" data-focus="results-heading"`,
 		`<label for="page-top">Page</label>`, `id="page-top" name="page" type="text" inputmode="numeric"`, `value="1"`,
 		`<span id="pages-top">of 3</span>`, `<span class="visually-hidden">Go to page</span>`,
 		`<a href="`+search+`?page=2&amp;q=pager" class="button button--quiet result-pager__step" rel="next" hx-get="`+search+`?page=2&amp;q=pager">Next page</a>`,
@@ -142,7 +143,7 @@ func TestSearchShortAndEmpty(t *testing.T) {
 		t.Fatalf("short: %d", rec.Code)
 	}
 	wantIn(t, "short", rec.Body.String(), `<h2 id="results-heading" tabindex="-1">Mods matching</h2>`,
-		`<p class="empty empty--art empty--mods"><span class="empty__text">Type at least 2 characters of a mod&#39;s name in Find a mod. Matching mods show here.</span></p>`)
+		`<p class="empty empty--art empty--mods" id="results-start"><span class="empty__text">Type at least 2 characters of a mod&#39;s name in Find a mod. Matching mods show here.</span></p>`)
 	if g.portal.ListCalls() != calls {
 		t.Error("a search under 2 characters asked the portal")
 	}
@@ -164,7 +165,7 @@ func TestSearchShortWithoutScript(t *testing.T) {
 			t.Fatalf("short %q: %d", q, code)
 		}
 		wantIn(t, "short "+q, body, `<h2 id="results-heading" tabindex="-1">Mods matching</h2>`,
-			`<p class="empty empty--art empty--mods"><span class="empty__text">Type at least 2 characters of a mod&#39;s name in Find a mod. Matching mods show here.</span></p>`)
+			`<p class="empty empty--art empty--mods" id="results-start"><span class="empty__text">Type at least 2 characters of a mod&#39;s name in Find a mod. Matching mods show here.</span></p>`)
 	}
 	if g.portal.ListCalls() != calls {
 		t.Error("a search under 2 characters without script asked the portal")

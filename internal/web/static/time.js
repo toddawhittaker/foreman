@@ -153,6 +153,28 @@
 
   run(document);
   setInterval(refresh, 60000);
+  // On the swap, in the same task, so no frame shows a redraw's time in the
+  // server's shorter words: the local words would push the lines after it
+  // down a frame later (DESIGN 8.11, "nothing moves"). htmx fires the swap
+  // event on each element it put in, an out-of-band one too, so only that
+  // element is looked through; anything else, such as a text node or an
+  // element no longer in the page, has the whole page looked through.
+  document.addEventListener("htmx:afterSwap", function (e) {
+    var el = e.target;
+    if (!(el instanceof Element) || !el.isConnected) {
+      run(document);
+      return;
+    }
+    if (el.matches("time[datetime]")) {
+      localize(el);
+    }
+    run(el);
+  });
+  // The settle catches anything a swap's settle step adds. For a new element
+  // with the same id as an old one, htmx shows the old element's class and
+  // style (its attributesToSettle) through the swap and puts the new ones
+  // back at the settle, after the swap run above. No <time> has an id, so
+  // none is rewritten after it is shown in local time; keep it that way.
   document.addEventListener("htmx:afterSettle", function () {
     run(document);
   });

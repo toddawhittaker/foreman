@@ -82,7 +82,9 @@ test("a rename says Done", async ({ page, foreman, fakeGame }) => {
   await expect(page.locator("#toasts .toast--success p")).toHaveText("Done: Renamed to Second base.");
   await checkPage(page);
 
-  // A link that names something else is not believed.
+  // A link that names something else is not believed. The toast is closed
+  // first, or the next load of this page would carry it (DESIGN 6, "Toasts").
+  await page.locator("#toasts [data-toast-close]").click();
   await page.goto("/worlds/second?renamed=Something+else");
   await expect(page.locator("#toasts .toast--success")).toHaveCount(0);
 });

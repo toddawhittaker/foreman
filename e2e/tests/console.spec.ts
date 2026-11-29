@@ -102,11 +102,15 @@ test.describe("with the fake game", () => {
 
   test("the page keeps at most 1,000 log lines", async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!);
-    for (let chunk = 0; chunk < 12; chunk++) {
-      await Promise.all(Array.from({ length: 100 }, (_, i) => fakeGame!.call("/join", { name: container, player: `q${chunk * 100 + i}` })));
-    }
-    await expect(logBox(page)).toContainText(/q\d+ joined the game/, live);
+    // One call writes 1,050 chat lines, q0 to q1049. Chat lines, not joins: the
+    // controller records every join, which is slow and not what this test is about.
+    await fakeGame!.call("/join", { name: container, player: "alice" });
+    await fakeGame!.call("/chat-many", { name: container, player: "alice", text: "q", count: 1050 });
+    await expect(logBox(page)).toContainText("alice: q1049", live);
     await expect.poll(() => page.locator(".log pre > span").count(), live).toBe(1000);
+    // They are the newest 1,000: q50 to q1049.
+    await expect(page.locator(".log pre > span").first()).toHaveText(/alice: q50\s*$/);
+    await expect(page.locator(".log pre > span").last()).toContainText("alice: q1049");
     // A reload shows the server's own copy, which holds the same limit.
     await page.reload();
     expect(await page.locator(".log pre > span").count()).toBeLessThanOrEqual(1000);

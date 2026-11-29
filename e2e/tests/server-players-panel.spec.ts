@@ -13,22 +13,23 @@ const hour = 3600 * 60; // game ticks in an hour
 
 // Writes a players.json that counts as current for the save base loads (SPEC 8.14), so the
 // fake game's own read does not replace it.
-function writeRecord(f: Foreman, players: { name: string; hours: number }[]) {
+function writeRecord(f: Foreman, players: { name: string; hours: number }[], staleAsOf?: string, inexact = false) {
   const dir = join(f.dataDir, "worlds", "base");
   const st = statSync(join(dir, "saves", "base.zip"), { bigint: true });
   const ms = Number(st.mtimeNs / 1_000_000n);
   const frac = String(st.mtimeNs % 1_000_000_000n).padStart(9, "0").replace(/0+$/, "");
   const modified = new Date(ms).toISOString().replace(/\.\d+Z$/, frac ? `.${frac}Z` : "Z");
-  const now = new Date().toISOString();
+  // A stale record was made for an older save: another size, true as of staleAsOf.
+  const now = staleAsOf ?? new Date().toISOString();
   writeFileSync(
     join(dir, "players.json"),
     JSON.stringify({
       format_version: 1,
-      basis: { save: "base.zip", size: Number(st.size), modified },
+      basis: { save: "base.zip", size: Number(st.size) + (staleAsOf ? 1 : 0), modified },
       as_of: now,
       seed: { at: now, save: "base.zip", game_version: "2.1.24", result: "ok" },
       tracked_since: now,
-      inexact: false,
+      inexact,
       game_ticks: players.reduce((n, p) => n + p.hours * hour, 0),
       players: players.map((p) => ({ name: p.name, seeded_ticks: p.hours * hour, tracked_ms: 0, last_seen: "2026-11-21T12:00:00Z" })),
     }),
@@ -145,4 +146,82 @@ test("when a player leaves while focus is in their actions menu, focus goes to t
   await expect(rows(page).nth(0)).toContainText("carol");
   await expect(page.locator("#players-heading")).toBeFocused();
   await checkPage(page);
+});
+
+// Decision 2026-11-29: a list made for an older save still shows on the Server page, with a short
+// note of the moment it is true for; while a read of the newer save runs, the list stays and says so.
+test.describe("a list from an older save", () => {
+  const asOf = "2026-11-22T09:15:00Z";
+
+  test("shows with an As of note", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await createAdmin(page);
+    seedWorld(foreman, {});
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Start server" }).click();
+    await expect(page.locator("main h1 .state")).toHaveText("Running", live);
+    // The game runs, so no read starts by itself and the stale list stays as it is.
+    writeRecord(foreman, [{ name: "bob", hours: 5 }, { name: "carol", hours: 2 }], asOf);
+    await page.reload();
+    await expect(rows(page)).toHaveCount(2, live);
+    await expect(rows(page).nth(0)).toContainText("bob");
+    const note = panel(page).locator("#server-players-stale");
+    await expect(note).toContainText(/^As of .+, from an older save\.$/);
+    await expect(note.locator("time")).toHaveAttribute("datetime", asOf);
+    await expect(page.locator("main").getByRole("link", { name: /2 players in this save/i })).toBeVisible();
+    await checkPage(page);
+  });
+
+  test("a read keeps the list and says it is reading", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await createAdmin(page);
+    seedWorld(foreman, {});
+    writeRecord(foreman, [{ name: "bob", hours: 5 }], asOf);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    // The stopped world's view reads the newer save by itself; the read hangs, so it stays reading.
+    await fakeGame!.call("/preview-mode", { mode: "hang" });
+    await page.goto("/");
+    await expect(panel(page).locator("#server-players-reading")).toHaveText("Reading the newest save. Until it is done, these are the last figures read.", live);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).nth(0)).toContainText("bob");
+    await expect(panel(page).locator("#server-players-stale")).toHaveCount(0);
+    await checkPage(page);
+  });
+
+  // The older-save note and the reading note share one slot of one height, so the "all players"
+  // link under them does not move when one gives way to the other, and the note that the list may
+  // be a little off stays while the read runs.
+  test("a read that starts moves nothing, and the inexact note stays", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await createAdmin(page);
+    seedWorld(foreman, {});
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Start server" }).click();
+    await expect(page.locator("main h1 .state")).toHaveText("Running", live);
+    // Eleven players, so the card lists ten and links to all of them. The game runs, so no read
+    // starts by itself; the admin's click on the Overview page starts one.
+    const players = Array.from({ length: 11 }, (_, i) => ({ name: `p${String(i).padStart(2, "0")}`, hours: 11 - i }));
+    writeRecord(foreman, players, asOf, true);
+    await page.reload();
+    const link = page.locator("#act-all-players");
+    const inexact = panel(page).getByText(/a little off/i);
+    await expect(link).toBeVisible(live);
+    await expect(panel(page).locator("#server-players-stale")).toBeVisible();
+    await expect(inexact).toBeVisible();
+    const box = () => link.evaluate((e) => {
+      const b = e.getBoundingClientRect();
+      return [b.x + window.scrollX, b.y + window.scrollY, b.width, b.height].map((n) => Math.round(n));
+    });
+    const before = await box();
+
+    await fakeGame!.call("/preview-mode", { mode: "hang" });
+    const overview = await page.context().newPage();
+    await overview.goto("/worlds/base");
+    await overview.getByRole("button", { name: /read again/i }).click();
+    await expect(panel(page).locator("#server-players-reading")).toBeVisible(live);
+    await expect(panel(page).locator("#server-players-stale")).toHaveCount(0);
+    await expect(inexact).toBeVisible();
+    expect(await box()).toEqual(before);
+    await overview.close();
+    await checkPage(page);
+  });
 });

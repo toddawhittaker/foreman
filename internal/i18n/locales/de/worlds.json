@@ -259,6 +259,7 @@
   "worlds.snapshots.restore": "Wiederherstellen",
   "worlds.snapshots.restore_named": "{label} wiederherstellen, erstellt am {when}",
   "worlds.snapshots.select_automatic": "Alle automatischen auswählen",
+  "worlds.snapshots.select_all": "Alle Snapshots auswählen",
   "worlds.snapshots.select_hint": "Hake Snapshots an und wähle dann „Ausgewählte löschen“. Gelöscht wird erst nach deiner Bestätigung.",
   "worlds.snapshots.size_label": "Größe:",
   "worlds.snapshots.take.heading": "Snapshot erstellen",
@@ -504,6 +505,9 @@
   "worlds.world.archived.text": "Diese Welt ist in der Hauptliste ausgeblendet und kann weder starten noch als Ziel eines Wechsels dienen. Ihre Dateien und Snapshots bleiben unverändert.",
   "worlds.world.unarchive.button": "Archivierung der Welt aufheben",
   "worlds.world.unarchive.done": "{name} ist nicht mehr archiviert.",
+  "worlds.restore.returned": "{world} wurde aus dem Snapshot „{label}“ wiederhergestellt. {link}",
+  "worlds.restore.returned.link": "Snapshots öffnen",
+  "worlds.list.unarchived": "{name} ist nicht mehr archiviert. {link}",
   "worlds.list.all_archived": "Alle deine Welten sind archiviert.",
   "worlds.area.all": "Alle Welten",
   "worlds.area.label": "Welten-Seiten",
@@ -520,6 +524,50 @@
   "worlds.deleted.gone": "Die Welt wurde endgültig gelöscht.",
   "worlds.deleted.purge_at": "Wird am {date} endgültig entfernt.",
   "worlds.deleted.purge_unknown": "Das Datum, an dem diese Welt endgültig gelöscht wird, wird innerhalb einer Stunde festgelegt.",
+  "worlds.deleted.select_hint": "Hake Welten an und wähle dann „Ausgewählte wiederherstellen“ oder „Ausgewählte endgültig löschen“. Geändert wird erst nach deiner Bestätigung.",
+  "worlds.deleted.select_all": "Alle Welten auswählen",
+  "worlds.deleted.restore_selected": "Ausgewählte wiederherstellen",
+  "worlds.deleted.forgood_selected": "Ausgewählte endgültig löschen",
+  "worlds.deleted.restored.link": "{world} öffnen",
+  "worlds.deleted.restored_many": {
+    "one": "{count} Welt wurde wiederhergestellt. {link}",
+    "other": "{count} Welten wurden wiederhergestellt. {link}"
+  },
+  "worlds.deleted.restored_many.link": "Weltenliste öffnen",
+  "worlds.deleted.gone_many": {
+    "one": "{count} Welt wurde endgültig gelöscht.",
+    "other": "{count} Welten wurden endgültig gelöscht."
+  },
+  "worlds.deleted.bulk.nothing_ticked": "Nichts ist angehakt. Geh zurück, hake die Welten an und wähle dann „Ausgewählte wiederherstellen“ oder „Ausgewählte endgültig löschen“.",
+  "worlds.deleted.bulk.back": "Zurück zu „Gelöschte Welten“",
+  "worlds.deleted.bulk.not_deleted": "Sie steht nicht mehr unter „Gelöschte Welten“, oder ihr Snapshot ist weg.",
+  "worlds.deleted.bulk.fault": "Foreman konnte es nicht tun. Der Grund steht im Protokoll von Foreman.",
+  "worlds.deleted.bulk.restore_failed": "{world} wurde nicht wiederhergestellt. {reason}",
+  "worlds.deleted.bulk.forgood_failed": "{world} wurde nicht endgültig gelöscht. {reason}",
+  "worlds.deleted.bulk.restore.question": {
+    "one": "{count} gelöschte Welt wiederherstellen?",
+    "other": "{count} gelöschte Welten wiederherstellen?"
+  },
+  "worlds.deleted.bulk.restore.button": {
+    "one": "{count} Welt wiederherstellen",
+    "other": "{count} Welten wiederherstellen"
+  },
+  "worlds.deleted.bulk.restore.item": "{world}, aus dem Snapshot „{label}“ vom {when}",
+  "worlds.deleted.bulk.restore.recreate": "Jede Welt genau so neu anlegen, wie ihr Snapshot sie festgehalten hat, mit den ursprünglichen Änderungszeiten der Dateien.",
+  "worlds.deleted.bulk.restore.each": "Jeden Snapshot behalten.",
+  "worlds.deleted.bulk.restore.cancel": "Abbrechen, gelöscht lassen",
+  "worlds.deleted.bulk.forgood.question": {
+    "one": "{count} Welt endgültig löschen?",
+    "other": "{count} Welten endgültig löschen?"
+  },
+  "worlds.deleted.bulk.forgood.item": {
+    "one": "{world}: ihr {count} Snapshot ({size}) im Ordner {folder}",
+    "other": "{world}: ihre {count} Snapshots ({size} insgesamt) im Ordner {folder}"
+  },
+  "worlds.deleted.bulk.forgood.undo": "Das lässt sich nicht rückgängig machen. Diese Welten können danach nicht mehr wiederhergestellt werden.",
+  "worlds.deleted.bulk.forgood.count_label": "Zur Bestätigung die Anzahl der Welten eingeben",
+  "worlds.deleted.bulk.forgood.count_hint": "Gib {count} ein, um diese Welten endgültig zu löschen.",
+  "worlds.deleted.bulk.forgood.wrong_count": "Gib {count} genau so ein oder brich ab",
   "worlds.import.space_age.as_made": "Wie im Speicherstand",
   "worlds.import.space_age.turn_on": "Space Age aktivieren",
   "worlds.import.space_age.turn_on_hint": "Ein ohne Space Age erstellter Speicherstand wird beim ersten Start der Welt in Space Age umgewandelt, und das lässt sich nicht rückgängig machen.",

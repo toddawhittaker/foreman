@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, image21, live, openModTools } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, image21, live, openModTools, motionDone } from "./foreman.js";
 import { newMapPath } from "./newmap.js";
 import type { Locator, Page } from "@playwright/test";
 
@@ -58,6 +58,110 @@ test("the Mods tab of an Unfinished world has the step bar and skips to step 3",
   await expect(page.locator("#generate-form")).toBeVisible({ timeout: 60_000 });
 });
 
+// DESIGN 8.11: before a search, with nothing in the plan, "Mods matching" and
+// "Plan" are a pair on a wide screen: one height, their blueprint drawings
+// level. A search's hits and then a pick move neither the plan's top nor its
+// drawing; the plan is its own height again once hits come.
+test("with the plan empty, step 2's Mods matching and Plan are one height with their drawings level", { tag: "@looks" }, async ({ page, foreman, fakeGame, fakePortal }) => {
+  test.skip(test.info().project.name.startsWith("phone"), "on a phone the plan follows the results");
+  await fakePortal!.add("fp-pair", "1.0.0", ["base >= 2.0"], "2.1");
+  await setUp(page, foreman, fakeGame!);
+  const id = await generate(page, "Pair world");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/worlds/${id}/mods`);
+  await expect(page.locator("#mods-view-find")).toBeChecked();
+  const where = () =>
+    page.evaluate(() => {
+      const box = (sel: string) => document.querySelector(sel)?.getBoundingClientRect();
+      // How tall the plan's own parts make it: its last part, then its padding and border.
+      const plan = document.querySelector("#plan-panel")!;
+      const cs = getComputedStyle(plan);
+      const own = plan.lastElementChild!.getBoundingClientRect().bottom - plan.getBoundingClientRect().top + parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth);
+      return { results: box("#results")!, plan: box("#plan-panel")!, resultsArt: box("#results > .empty--art"), planArt: box("#plan-panel > .empty--art"), own };
+    });
+  const before = await where();
+  expect(Math.abs(before.results.top - before.plan.top)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(before.results.height - before.plan.height)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(before.resultsArt!.top - before.planArt!.top)).toBeLessThanOrEqual(0.5);
+  await page.screenshot({ path: `../screenshots/step2-empty-pair-${test.info().project.name}.png` });
+
+  await page.getByLabel("Mod name").fill("fp-pair");
+  await expect(page.locator("#results .hits")).toBeVisible();
+  const hits = await where();
+  expect(Math.abs(hits.plan.top - before.plan.top)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(hits.planArt!.top - before.planArt!.top)).toBeLessThanOrEqual(0.5);
+  // Its own height again, not the hits' column.
+  expect(Math.abs(hits.plan.height - hits.own)).toBeLessThanOrEqual(0.5);
+
+  await page.getByRole("button", { name: "Add fp-pair to the plan" }).click();
+  await expect(page.locator("#plan-panel")).not.toHaveClass(/plan-panel--empty/);
+  expect(Math.abs((await where()).plan.top - before.plan.top)).toBeLessThanOrEqual(0.5);
+  await checkPage(page);
+});
+
+// DESIGN 8.11, "nothing moves": "Mods matching" leads with what the search
+// looks in and the Browse the portal link in every state, so the notes and
+// the link keep their box as the results change under them: before a
+// search, with hits, with none, a refused search, a pasted link to no mod
+// and the portal out of reach. Beside them the empty plan's top and drawing
+// stay put too.
+test("Mods matching's notes and Browse link keep their place in every state of the results", { tag: "@looks" }, async ({ page, foreman, fakeGame, fakePortal }) => {
+  const phone = test.info().project.name.startsWith("phone");
+  await fakePortal!.add("fp-notes", "1.0.0", ["base >= 2.0"], "2.1");
+  await setUp(page, foreman, fakeGame!);
+  const id = await generate(page, "Notes world");
+  if (!phone) await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/worlds/${id}/mods`);
+  await expect(page.locator("#mods-view-find")).toBeChecked();
+  const where = () =>
+    page.evaluate(() => {
+      const box = (sel: string) => {
+        const r = document.querySelector(sel)!.getBoundingClientRect();
+        // On the page, not the window: typing on a phone may scroll it.
+        return { top: r.top + scrollY, left: r.left + scrollX, width: r.width, height: r.height };
+      };
+      return {
+        notes: box("#results > .mods-find__notes"),
+        link: box("#mod-paste-hint > a"),
+        plan: box("#plan-panel"),
+        planArt: document.querySelector("#plan-panel > .empty--art") ? box("#plan-panel > .empty--art") : null,
+      };
+    });
+  const before = await where();
+  const box = page.getByLabel("Mod name");
+  // The portal out of reach first, before a search fills Foreman's cache.
+  const states: [string, string, () => Promise<void>][] = [
+    ["unreachable", "fp-down", () => expect(page.locator("#results .message--error")).toBeVisible()],
+    ["hits", "fp-notes", () => expect(page.locator("#results .hits")).toBeVisible()],
+    ["no hits", "zz-nothing", () => expect(page.locator("#results > .empty")).toContainText("No mod for Factorio")],
+    ["refused", "a".repeat(150), () => expect(page.locator("#mod-search-error")).toBeVisible()],
+    ["missed link", "https://mods.factorio.com/mod/fp-not-there", () => expect(page.locator("#results > .empty")).toContainText("fp-not-there")],
+  ];
+  for (const [state, query, shown] of states) {
+    // At phone width the heading quotes the pasted link over more lines,
+    // which moves what follows it; that is the heading's own words.
+    if (phone && state === "missed link") continue;
+    await fakePortal!.failApi(state === "unreachable" ? 500 : 0);
+    await box.fill(query);
+    await shown();
+    await motionDone(page);
+    const now = await where();
+    expect(now.notes, `${state}: the notes`).toEqual(before.notes);
+    expect(now.link, `${state}: Browse the portal`).toEqual(before.link);
+    if (phone) continue;
+    expect(Math.abs(now.plan.top - before.plan.top), `${state}: the plan's top`).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(now.planArt!.top - before.planArt!.top), `${state}: the plan's drawing`).toBeLessThanOrEqual(0.5);
+  }
+  // A pick ends the pair; the notes stay where they were.
+  await box.fill("fp-notes");
+  await page.getByRole("button", { name: "Add fp-notes to the plan" }).click();
+  await expect(page.locator("#plan-panel")).not.toHaveClass(/plan-panel--empty/);
+  await motionDone(page);
+  const picked = await where();
+  expect(picked.notes, "a pick: the notes").toEqual(before.notes);
+  expect(picked.link, "a pick: Browse the portal").toEqual(before.link);
+});
+
 // SPEC 5.6: with a plan, step 2's main button is "Next: Review N mods". The
 // review keeps step 2 current and ends with the step's footer; its Next
 // installs the plan with the same checks and snapshot as Install, shows the
@@ -74,6 +178,7 @@ test("step 2's Next reviews the plan, and the review's Next installs it and goes
   const next = foot.getByRole("link", { name: "Next: Review 1 mod" });
   await expect(next).toHaveClass(/button--primary/);
   await expect(page.getByRole("link", { name: /Review and install/ })).toHaveCount(0);
+  await motionDone(page);
   // At the top of the page nothing covers it; on a phone the plan bar does not hold to the foot over it.
   await page.evaluate(() => window.scrollTo(0, 0));
   expect(await next.evaluate((el) => {
@@ -203,3 +308,30 @@ test("a Ready world's Mods tab and review have its tabs, not the step bar", asyn
   await expect(steps(page)).toHaveCount(0);
   await expect(page.locator("#flow-back, #plan-skip, #plan-next")).toHaveCount(0);
 });
+
+// DESIGN 8.11: step 2 shares the Mods tab's split, so from 63rem to 63.99rem
+// it is the phone layout (the plan folded into the page, one column), not the
+// column the 60rem container query alone would give; from 64rem it is two
+// columns, and the page never scrolls sideways (WCAG 1.4.10).
+for (const width of [1010, 1024]) {
+  test(`step 2 at ${width} px is one layout, the phone's or the two columns`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    const id = await generate(page, "Width world");
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto(`/worlds/${id}/mods`);
+    await expect(steps(page).getByRole("link", { name: "2. Mods" })).toHaveAttribute("aria-current", "step");
+    await motionDone(page);
+    const r = await page.evaluate(() => {
+      const split = document.querySelector<HTMLElement>(".split--mods")!;
+      const side = split.querySelector<HTMLElement>(".mod-side")!;
+      return {
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        columns: getComputedStyle(split).gridTemplateColumns.split(" ").length,
+        side: getComputedStyle(side).display,
+      };
+    });
+    expect(r.sideways, "the page scrolls sideways").toBeLessThanOrEqual(0);
+    if (width < 1024) expect([r.columns, r.side], "the phone layout").toEqual([1, "contents"]);
+    else expect([r.columns, r.side !== "contents"], "the two columns").toEqual([2, true]);
+  });
+}

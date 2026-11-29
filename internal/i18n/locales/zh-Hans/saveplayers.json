@@ -1,11 +1,13 @@
 {
   "saveplayers.heading": "此存档中的玩家",
   "saveplayers.reading": "正在读取最新存档以找出其中的玩家，大约需要一分钟。完成后列表会显示在这里。",
+  "saveplayers.reading_kept": "正在读取最新存档。完成前显示的是上次读取的数据。",
   "saveplayers.unavailable": "目前无法显示此存档的玩家。",
   "saveplayers.no_save": "此世界还没有存档，因此没有可列出的玩家。",
   "saveplayers.never": "Foreman 尚未读取最新存档中的玩家。只有在没有游戏运行时，才会自动读取。",
   "saveplayers.unsupported": "无法从此游戏版本的存档中读取玩家，因此只统计 Foreman 亲自看到的时间。",
   "saveplayers.tracked_since": "Foreman 自 {when} 起开始记录此世界。此前的时间未知。",
+  "saveplayers.stale": "截至 {when}，来自较早的存档。",
   "saveplayers.inexact": "这些游玩时间可能略有偏差。崩溃或 Foreman 未在监视的时段可能漏掉了部分游玩时间。再次读取存档即可修正。",
   "saveplayers.total": "此存档的总游玩时间：{time}",
   "saveplayers.caption": {

@@ -259,6 +259,7 @@
   "worlds.snapshots.restore": "Restaurer",
   "worlds.snapshots.restore_named": "Restaurer {label}, créé le {when}",
   "worlds.snapshots.select_automatic": "Sélectionner tous les instantanés automatiques",
+  "worlds.snapshots.select_all": "Sélectionner tous les instantanés",
   "worlds.snapshots.select_hint": "Cochez des instantanés, puis choisissez Supprimer la sélection. Rien n'est supprimé avant votre confirmation.",
   "worlds.snapshots.size_label": "Taille :",
   "worlds.snapshots.take.heading": "Prendre un instantané",
@@ -504,6 +505,9 @@
   "worlds.world.archived.text": "Ce monde est masqué de la liste principale ; il ne peut ni démarrer ni être la cible d’un basculement. Ses fichiers et ses instantanés restent tels quels.",
   "worlds.world.unarchive.button": "Désarchiver le monde",
   "worlds.world.unarchive.done": "{name} n’est plus archivé.",
+  "worlds.restore.returned": "{world} a été restauré à partir de l’instantané « {label} ». {link}",
+  "worlds.restore.returned.link": "Ouvrir ses instantanés",
+  "worlds.list.unarchived": "{name} n’est plus archivé. {link}",
   "worlds.list.all_archived": "Tous vos mondes sont archivés.",
   "worlds.area.all": "Tous les mondes",
   "worlds.area.label": "Pages des mondes",
@@ -520,6 +524,50 @@
   "worlds.deleted.gone": "Le monde a été supprimé définitivement.",
   "worlds.deleted.purge_at": "Supprimé définitivement le {date}.",
   "worlds.deleted.purge_unknown": "La date de suppression définitive de ce monde sera fixée dans l’heure.",
+  "worlds.deleted.select_hint": "Cochez des mondes, puis choisissez Restaurer la sélection ou Supprimer définitivement la sélection. Rien ne change avant votre confirmation.",
+  "worlds.deleted.select_all": "Sélectionner tous les mondes",
+  "worlds.deleted.restore_selected": "Restaurer la sélection",
+  "worlds.deleted.forgood_selected": "Supprimer définitivement la sélection",
+  "worlds.deleted.restored.link": "Ouvrir {world}",
+  "worlds.deleted.restored_many": {
+    "one": "{count} monde a été restauré. {link}",
+    "other": "{count} mondes ont été restaurés. {link}"
+  },
+  "worlds.deleted.restored_many.link": "Ouvrir la liste des mondes",
+  "worlds.deleted.gone_many": {
+    "one": "{count} monde a été supprimé définitivement.",
+    "other": "{count} mondes ont été supprimés définitivement."
+  },
+  "worlds.deleted.bulk.nothing_ticked": "Rien n’est coché. Revenez en arrière, cochez les mondes, puis choisissez « Restaurer la sélection » ou « Supprimer définitivement la sélection ».",
+  "worlds.deleted.bulk.back": "Retour aux mondes supprimés",
+  "worlds.deleted.bulk.not_deleted": "Il ne figure plus dans Mondes supprimés, ou son instantané n’existe plus.",
+  "worlds.deleted.bulk.fault": "Foreman n’a pas pu le faire. Le journal en donne la raison.",
+  "worlds.deleted.bulk.restore_failed": "{world} n’a pas été restauré. {reason}",
+  "worlds.deleted.bulk.forgood_failed": "{world} n’a pas été supprimé définitivement. {reason}",
+  "worlds.deleted.bulk.restore.question": {
+    "one": "Restaurer {count} monde supprimé ?",
+    "other": "Restaurer {count} mondes supprimés ?"
+  },
+  "worlds.deleted.bulk.restore.button": {
+    "one": "Restaurer {count} monde",
+    "other": "Restaurer {count} mondes"
+  },
+  "worlds.deleted.bulk.restore.item": "{world}, à partir de l’instantané « {label} » pris le {when}",
+  "worlds.deleted.bulk.restore.recreate": "Recréer chaque monde exactement comme son instantané l’a enregistré, avec les dates de modification d’origine des fichiers.",
+  "worlds.deleted.bulk.restore.each": "Conserver chaque instantané.",
+  "worlds.deleted.bulk.restore.cancel": "Annuler, les laisser supprimés",
+  "worlds.deleted.bulk.forgood.question": {
+    "one": "Supprimer définitivement {count} monde ?",
+    "other": "Supprimer définitivement {count} mondes ?"
+  },
+  "worlds.deleted.bulk.forgood.item": {
+    "one": "{world} : son {count} instantané ({size}), dans le dossier {folder}",
+    "other": "{world} : ses {count} instantanés ({size} au total), dans le dossier {folder}"
+  },
+  "worlds.deleted.bulk.forgood.undo": "Cette action est irréversible. Ces mondes ne pourront plus être restaurés.",
+  "worlds.deleted.bulk.forgood.count_label": "Saisissez le nombre de mondes pour confirmer",
+  "worlds.deleted.bulk.forgood.count_hint": "Saisissez {count} pour supprimer définitivement ces mondes.",
+  "worlds.deleted.bulk.forgood.wrong_count": "Saisissez exactement {count}, ou annulez",
   "worlds.import.space_age.as_made": "Comme la sauvegarde a été créée",
   "worlds.import.space_age.turn_on": "Activer l’Ère spatiale",
   "worlds.import.space_age.turn_on_hint": "Une sauvegarde créée sans l’Ère spatiale est convertie au premier démarrage du monde, et cela est irréversible.",

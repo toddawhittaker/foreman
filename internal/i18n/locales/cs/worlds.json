@@ -269,6 +269,7 @@
   "worlds.snapshots.restore": "Obnovit",
   "worlds.snapshots.restore_named": "Obnovit {label}, pořízeno {when}",
   "worlds.snapshots.select_automatic": "Vybrat všechny automatické",
+  "worlds.snapshots.select_all": "Vybrat všechny snímky",
   "worlds.snapshots.select_hint": "Je třeba zaškrtnout snímky a zvolit Smazat vybrané. Nic se nesmaže bez potvrzení.",
   "worlds.snapshots.size_label": "Velikost:",
   "worlds.snapshots.take.heading": "Pořízení snímku",
@@ -524,6 +525,9 @@
   "worlds.world.archived.text": "Tento svět je skrytý v hlavním seznamu a nelze ho spustit ani na něj přepnout. Jeho soubory a snímky zůstanou beze změny.",
   "worlds.world.unarchive.button": "Vyjmout svět z archivu",
   "worlds.world.unarchive.done": "Svět {name} byl vyjmut z archivu.",
+  "worlds.restore.returned": "Svět {world} byl obnoven ze snímku „{label}“. {link}",
+  "worlds.restore.returned.link": "Otevřít snímky světa",
+  "worlds.list.unarchived": "Svět {name} byl vyjmut z archivu. {link}",
   "worlds.list.all_archived": "Všechny světy jsou archivované.",
   "worlds.area.all": "Všechny světy",
   "worlds.area.label": "Stránky světů",
@@ -541,6 +545,56 @@
   "worlds.deleted.gone": "Svět byl natrvalo smazán.",
   "worlds.deleted.purge_at": "Natrvalo se odstraní {date}.",
   "worlds.deleted.purge_unknown": "Datum, kdy bude tento svět natrvalo smazán, se určí do hodiny.",
+  "worlds.deleted.select_hint": "Je třeba zaškrtnout světy a zvolit Obnovit vybrané nebo Smazat vybrané natrvalo. Nic se nezmění bez potvrzení.",
+  "worlds.deleted.select_all": "Vybrat všechny světy",
+  "worlds.deleted.restore_selected": "Obnovit vybrané",
+  "worlds.deleted.forgood_selected": "Smazat vybrané natrvalo",
+  "worlds.deleted.restored.link": "Otevřít svět {world}",
+  "worlds.deleted.restored_many": {
+    "one": "Byl obnoven {count} svět. {link}",
+    "few": "Byly obnoveny {count} světy. {link}",
+    "other": "Bylo obnoveno {count} světů. {link}"
+  },
+  "worlds.deleted.restored_many.link": "Otevřít seznam světů",
+  "worlds.deleted.gone_many": {
+    "one": "Byl natrvalo smazán {count} svět.",
+    "few": "Byly natrvalo smazány {count} světy.",
+    "other": "Bylo natrvalo smazáno {count} světů."
+  },
+  "worlds.deleted.bulk.nothing_ticked": "Nic není zaškrtnuto. Je třeba se vrátit, zaškrtnout světy a poté zvolit „Obnovit vybrané“ nebo „Smazat vybrané natrvalo“.",
+  "worlds.deleted.bulk.back": "Zpět na Smazané světy",
+  "worlds.deleted.bulk.not_deleted": "Už není mezi smazanými světy, nebo jeho snímek už neexistuje.",
+  "worlds.deleted.bulk.fault": "Foreman to nemohl provést. Důvod je v protokolu Foremanu.",
+  "worlds.deleted.bulk.restore_failed": "Svět {world} nebyl obnoven. {reason}",
+  "worlds.deleted.bulk.forgood_failed": "Svět {world} nebyl natrvalo smazán. {reason}",
+  "worlds.deleted.bulk.restore.question": {
+    "one": "Obnovit {count} smazaný svět?",
+    "few": "Obnovit {count} smazané světy?",
+    "other": "Obnovit {count} smazaných světů?"
+  },
+  "worlds.deleted.bulk.restore.button": {
+    "one": "Obnovit {count} svět",
+    "few": "Obnovit {count} světy",
+    "other": "Obnovit {count} světů"
+  },
+  "worlds.deleted.bulk.restore.item": "{world}, ze snímku „{label}“ pořízeného {when}",
+  "worlds.deleted.bulk.restore.recreate": "Každý svět se znovu vytvoří přesně podle svého snímku, s původními časy změn souborů.",
+  "worlds.deleted.bulk.restore.each": "Každý snímek zůstane zachován.",
+  "worlds.deleted.bulk.restore.cancel": "Zrušit, nechat je smazané",
+  "worlds.deleted.bulk.forgood.question": {
+    "one": "Smazat {count} svět natrvalo?",
+    "few": "Smazat {count} světy natrvalo?",
+    "other": "Smazat {count} světů natrvalo?"
+  },
+  "worlds.deleted.bulk.forgood.item": {
+    "one": "{world}: jeho {count} snímek ({size}) ve složce {folder}",
+    "few": "{world}: jeho {count} snímky ({size} celkem) ve složce {folder}",
+    "other": "{world}: jeho {count} snímků ({size} celkem) ve složce {folder}"
+  },
+  "worlds.deleted.bulk.forgood.undo": "Toto nelze vrátit zpět. Tyto světy pak už nepůjde obnovit.",
+  "worlds.deleted.bulk.forgood.count_label": "Pro potvrzení zadat počet světů",
+  "worlds.deleted.bulk.forgood.count_hint": "Pro trvalé smazání těchto světů je třeba zadat {count}.",
+  "worlds.deleted.bulk.forgood.wrong_count": "Je třeba zadat přesně {count}, nebo zrušit",
   "worlds.import.space_age.as_made": "Jak byla uložená hra vytvořena",
   "worlds.import.space_age.turn_on": "Zapnout Space Age",
   "worlds.import.space_age.turn_on_hint": "Uložená hra vytvořená bez Space Age se při prvním spuštění světa převede na Space Age a to nelze vrátit zpět.",

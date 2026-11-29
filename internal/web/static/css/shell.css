@@ -1896,6 +1896,12 @@ main > .crumb {
   padding-block: var(--space-2);
 }
 
+/* A link in a toast's words makes the 24 px target floor (SPEC 17.2) on a
+   phone too, as a hint's link does; inline padding moves no line. */
+.toast__text a {
+  padding-block: 0.3em;
+}
+
 /* Hidden unless script runs, so a browser that cannot tell never shows a
    button that does nothing. */
 .toast__close {

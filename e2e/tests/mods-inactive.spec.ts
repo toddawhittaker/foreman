@@ -30,12 +30,20 @@ test("a change to the other world ends on its Mods tab, with an undo that restor
   await expect(page.getByRole("table", { name: /Mods of Second/ }).getByRole("row", { name: /fp-other/ })).not.toContainText("Disabled");
   await checkPage(page);
 
-  // Undo is two clicks: the link, then Restore snapshot.
+  // Undo is two clicks: the link, then Restore snapshot. It comes back to the
+  // Mods tab, whose toast links to the snapshots for the details.
   await page.getByRole("link", { name: "Undo this mod change" }).click();
   await page.getByRole("button", { name: "Restore snapshot" }).click();
-  await expect.poll(() => existsSync(installed), live).toBe(false);
-  await page.goto("/worlds/second/mods");
+  await expect(page).toHaveURL(/\/worlds\/second\/mods(\?restored-.*)?$/);
+  expect(existsSync(installed)).toBe(false);
+  const toast = page.locator("#toasts .toast--success");
+  await expect(toast).toContainText('Second is restored from the snapshot "Before mod change".');
+  await expect(page.locator("#world-result")).toHaveCount(0);
   await expect(page.getByRole("table", { name: /Mods of Second/ }).getByRole("row", { name: /fp-other/ })).toHaveCount(0);
+  await checkPage(page);
+  await toast.getByRole("link", { name: "Open its snapshots" }).click();
+  await expect(page).toHaveURL(/\/worlds\/second\/snapshots(\?undo=.*)?$/);
+  await expect(page.locator("#toasts .toast--success")).toContainText('Foreman took the snapshot "Before restore" first');
 });
 
 test("the active world's change still reports on the Server page", { tag: "@looks" }, async ({ page, foreman, fakeGame, fakePortal }) => {

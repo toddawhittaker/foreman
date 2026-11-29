@@ -35,6 +35,7 @@ const (
 	KindSaveStarted       // an autosave began writing
 	KindServerSaveStarted // a /server-save began writing
 	KindSaveFailed        // the process writing a forked save died or failed
+	KindGameExited        // the game quit; the save it writes as it quits is whole
 )
 
 // Event is one classified log line.
@@ -81,6 +82,12 @@ func ParseLine(line string) Event {
 
 	if strings.HasPrefix(rest, "Loading map ") && strings.HasSuffix(rest, " bytes.") {
 		ev.Kind = KindLoadStarted
+		return ev
+	}
+	// A mod's bare print("Goodbye") matches too, and is harmless: it only
+	// rebases the players record onto the save file as it is now.
+	if rest == "Goodbye" {
+		ev.Kind = KindGameExited
 		return ev
 	}
 	m := levelLine.FindStringSubmatch(rest)

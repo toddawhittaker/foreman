@@ -1,6 +1,6 @@
 import { test, expect, checkPage, createAdmin, seedWorld, makeZip, image21, live, type FakeGame, type Foreman } from "./foreman.js";
 import type { Locator, Page } from "@playwright/test";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The players of a save, and the total play time (SPEC 8.14, 8.15, 8.16): the list on the
@@ -40,19 +40,20 @@ interface SeededPlayer {
 // time to the nanosecond, as the game folder has it.
 function writeRecord(
   f: Foreman,
-  opts: { players: SeededPlayer[]; gameTicks?: number; result?: string; inexact?: boolean; trackedSince?: string } ,
+  opts: { players: SeededPlayer[]; gameTicks?: number; result?: string; inexact?: boolean; trackedSince?: string; staleAsOf?: string } ,
 ) {
   const save = join(worldDir(f), "saves", "base.zip");
   const st = statSync(save, { bigint: true });
   const ms = Number(st.mtimeNs / 1_000_000n);
   const frac = String(st.mtimeNs % 1_000_000_000n).padStart(9, "0").replace(/0+$/, "");
   const modified = new Date(ms).toISOString().replace(/\.\d+Z$/, frac ? `.${frac}Z` : "Z");
-  const now = new Date().toISOString();
+  // A stale record was made for an older save: another size, true as of staleAsOf.
+  const now = opts.staleAsOf ?? new Date().toISOString();
   const result = opts.result ?? "ok";
   const seeded = result === "ok";
   const record = {
     format_version: 1,
-    basis: { save: "base.zip", size: Number(st.size), modified },
+    basis: { save: "base.zip", size: Number(st.size) + (opts.staleAsOf ? 1 : 0), modified },
     as_of: now,
     seed: { at: opts.trackedSince ?? now, save: "base.zip", game_version: "2.1.24", result },
     tracked_since: opts.trackedSince ?? now,
@@ -263,7 +264,9 @@ test.describe("the list on the world's Overview page", () => {
 test.describe("accessibility of the players panel", () => {
   // The note is not itself a live region: a poll swaps it every few seconds, and a live region
   // there would say it again each time. Its start and end are said in #save-players-live.
-  const readingNote = (section: Locator) => section.getByText(/reading the newest save to find its players/i);
+  // With a list from before, the note says the list stays until the read is done (Decision
+  // 2026-11-29); without one, that the list appears when it is done. Both are the same element.
+  const readingNote = (section: Locator) => section.locator("#save-players-status").getByText(/reading the newest save/i);
   const worldTab = (page: Page) => page.getByRole("navigation", { name: "World pages" }).getByRole("link", { name: "Saves" });
   const liveRegion = (page: Page) => page.locator("#save-players-live");
   const focusedId = (page: Page) => page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName || "");
@@ -278,12 +281,10 @@ test.describe("accessibility of the players panel", () => {
 
   test("the ready state with a note that it may be inexact passes axe", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!);
-    writeRecord(foreman, { inexact: true, gameTicks: 12 * hour, players: [{ name: "alice", hours: 5 }, { name: "bob", hours: 1, trackedSeconds: 600, lastSeen: "2026-11-20T18:30:00Z" }] });
-    // The Server page's view before Start sees a stopped world with an inexact record, so it reads
-    // again by itself (8.14). That read hangs and the start cancels it, so the record stays.
-    await fakeGame!.call("/preview-mode", { mode: "hang" });
-    // The game runs, so the inexact record is shown as it is and no read starts (D2).
+    // The start reads the save first (Decision 2026-11-29); the inexact record is written once the
+    // game runs, so it is shown as it is and no read starts (D2).
     await start(page);
+    writeRecord(foreman, { inexact: true, gameTicks: 12 * hour, players: [{ name: "alice", hours: 5 }, { name: "bob", hours: 1, trackedSeconds: 600, lastSeen: "2026-11-20T18:30:00Z" }] });
     const section = await overview(page);
     await expect(entries(section)).toHaveCount(2);
     await expect(section).toContainText(/inexact|exact|may/i);
@@ -357,6 +358,10 @@ test.describe("accessibility of the players panel", () => {
       new MutationObserver(() => w.said.push(el.textContent ?? "")).observe(el, { childList: true, characterData: true, subtree: true });
     });
     await readAgain(page).click();
+    // The click's answer drops the button, so focus goes to the panel's heading (DESIGN 8.12); the
+    // person moves on, and the read's end takes focus from nowhere.
+    await expect(page.locator("#save-players-heading")).toBeFocused();
+    await worldTab(page).focus();
     await expect.poll(async () => (existsSync(recordPath(foreman)) ? readRecord(foreman).seed.result : ""), live).toBe("ok");
     await expect(section).not.toContainText(/tracked this world since/i, live);
     await expect(readingNote(section)).toHaveCount(0, live);
@@ -365,8 +370,141 @@ test.describe("accessibility of the players panel", () => {
     await page.waitForTimeout(7_000);
     const said = await page.evaluate(() => (window as unknown as { said: string[] }).said.filter((t) => t !== ""));
     expect(said.filter((t) => /were read/.test(t))).toHaveLength(1);
-    expect(["save-players-heading", "save-players-status"]).not.toContain(await focusedId(page));
+    await expect(worldTab(page)).toBeFocused();
     await expect(section.locator("#save-players-status")).toHaveCount(0);
+  });
+
+  // DESIGN 8.12: Enter on "Read again" replaces the button with the reading note; focus goes to the
+  // panel's heading, not to the top of the page.
+  test("Enter on Read again moves focus to the panel's heading", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    writeRecord(foreman, { gameTicks: 12 * hour, players: [{ name: "alice", hours: 5 }] });
+    await fakeGame!.call("/preview-mode", { mode: "hang" });
+    const section = await overview(page);
+    await readAgain(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(readingNote(section)).toBeVisible(live);
+    await expect(readAgain(page)).toHaveCount(0);
+    await expect(page.locator("#save-players-heading")).toBeFocused();
+    await checkPage(page);
+    await start(page);
+  });
+});
+
+// Decision 2026-11-29: while a read runs, the list, its notes and its total stay, and the reading
+// note takes the read button's place in one slot of one height, so nothing on the panel moves when
+// a read starts or when it ends, with or without a game running (its memory note keeps its room).
+test.describe("nothing moves during a read", () => {
+  const readingNote = (section: Locator) => section.locator("#save-players-status").getByText(/reading the newest save/i);
+  // The table's box, the box of the element after it, and the panel's, on the page (focus that
+  // moves to the heading may scroll the window), rounded to whole pixels.
+  const boxes = (section: Locator) =>
+    section.evaluate((s) => {
+      const r = (e: Element | null) => {
+        const b = e!.getBoundingClientRect();
+        return [b.x + window.scrollX, b.y + window.scrollY, b.width, b.height].map((n) => Math.round(n));
+      };
+      const table = s.querySelector("#save-players-table");
+      return { table: r(table), next: r(table!.nextElementSibling), panel: r(s) };
+    });
+
+  for (const running of [false, true]) {
+    test(`a read that starts and ends moves nothing${running ? ", while a game runs" : ""}`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+      await setUp(page, foreman, fakeGame!);
+      // The fake's read gives the same players each time, so the read's end leaves the same rows:
+      // the start's own read when the game runs, else the stopped world's view's read.
+      if (running) await start(page);
+      const section = await overview(page);
+      await expect(entries(section)).toHaveCount(2, live);
+      await expect(readAgain(page)).toBeVisible(live);
+      if (running) await expect(section.locator("#save-players-memory")).toBeVisible();
+      const before = await boxes(section);
+
+      await fakeGame!.call("/preview-mode", { mode: "slow" });
+      await readAgain(page).click();
+      await expect(readingNote(section)).toBeVisible();
+      expect(await boxes(section)).toEqual(before);
+      await checkPage(page);
+
+      await expect(readingNote(section)).toHaveCount(0, live);
+      await expect(readAgain(page)).toBeVisible();
+      await expect(entries(section)).toHaveCount(2);
+      expect(await boxes(section)).toEqual(before);
+    });
+  }
+
+  // The notes the kept list showed stay while the read runs: that it may be a little off, and the
+  // failed read's note with the "tracked since" line.
+  for (const kind of ["inexact", "failed"] as const) {
+    test(`a read keeps the ${kind} list's notes and moves nothing as it starts`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+      await setUp(page, foreman, fakeGame!);
+      // The game runs, so no read starts by itself: only the click reads.
+      await start(page);
+      writeRecord(foreman, {
+        inexact: kind === "inexact",
+        result: kind === "failed" ? "timeout" : "ok",
+        trackedSince: "2026-11-10T08:00:00Z",
+        gameTicks: 12 * hour,
+        players: [{ name: "alice", hours: 5, trackedSeconds: 600, lastSeen: "2026-11-20T18:30:00Z" }],
+      });
+      const section = await overview(page);
+      await expect(entries(section)).toHaveCount(1);
+      const notes = kind === "inexact" ? [section.locator("#save-players-inexact")] : [section.locator("#save-players-tracked"), section.getByText(/tracked this world since/i)];
+      for (const n of notes) await expect(n).toBeVisible();
+      const before = await boxes(section);
+
+      await fakeGame!.call("/preview-mode", { mode: "hang" });
+      await readAgain(page).click();
+      await expect(readingNote(section)).toBeVisible();
+      for (const n of notes) await expect(n).toBeVisible();
+      expect(await boxes(section)).toEqual(before);
+      // A poll later the notes are still there.
+      await page.waitForTimeout(3_500);
+      for (const n of notes) await expect(n).toBeVisible();
+      expect(await boxes(section)).toEqual(before);
+      await checkPage(page);
+    });
+  }
+});
+
+// Decision 2026-11-29: a list made for an older save still shows, saying the moment it is true for
+// beside the read button; while a read runs the list stays, with a note in the button's place.
+test.describe("a list from an older save", () => {
+  const asOf = "2026-11-22T09:15:00Z";
+
+  test("shows with its total and an As of note beside Read again", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    // The game runs, so no read starts by itself and the stale list stays as it is.
+    await start(page);
+    writeRecord(foreman, { staleAsOf: asOf, gameTicks: 12 * hour, players: [{ name: "alice", hours: 5 }, { name: "bob", hours: 1 }] });
+    const section = await overview(page);
+    await expect(entries(section)).toHaveCount(2);
+    await expect(section).toContainText("alice");
+    await expect(section).toContainText("5 h 0 min");
+    const note = section.locator("#save-players-stale");
+    await expect(note).toContainText(/^As of .+, from an older save\.$/);
+    await expect(note.locator("time")).toHaveAttribute("datetime", asOf);
+    // Beside the button, in its row, and it describes the button.
+    await expect(section.locator(".actions")).toContainText(/from an older save/);
+    await expect(readAgain(page)).toHaveAttribute("aria-describedby", /save-players-stale/);
+    await checkPage(page);
+  });
+
+  test("a read keeps the list, with a Reading note in the button's place", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    writeRecord(foreman, { staleAsOf: asOf, gameTicks: 12 * hour, players: [{ name: "alice", hours: 5 }] });
+    // The stopped world's view reads the newer save by itself; the read hangs, so it stays reading.
+    await fakeGame!.call("/preview-mode", { mode: "hang" });
+    const section = await overview(page);
+    await expect(section.locator("#save-players-status")).toContainText("Until it is done, these are the last figures read.", live);
+    await expect(entries(section)).toHaveCount(1);
+    await expect(section).toContainText("alice");
+    await expect(readAgain(page)).toHaveCount(0);
+    await expect(section.locator("#save-players-stale")).toHaveCount(0);
+    // A poll later the list is still there, not swapped for an empty card.
+    await page.waitForTimeout(3_500);
+    await expect(entries(section)).toHaveCount(1);
+    await checkPage(page);
   });
 });
 
@@ -375,11 +513,11 @@ test.describe("while the game runs", () => {
   // button says what it costs in memory.
   test("a view does not read, and the button does, after saying what it needs", async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!);
-    // The Server page's view before Start is a view of a stopped world, so it starts a read by
-    // itself (8.14). That read hangs, and the start cancels it, which leaves no record (8.16).
-    await fakeGame!.call("/preview-mode", { mode: "hang" });
+    // The start reads the save first (Decision 2026-11-29); its record is removed once the game
+    // runs, so the world has none and a view must not read.
     await start(page);
-    await fakeGame!.call("/preview-mode", { mode: "ok" });
+    await expect.poll(() => existsSync(recordPath(foreman)), live).toBe(true);
+    rmSync(recordPath(foreman));
     const before = await creates(fakeGame!);
 
     const section = await overview(page);
@@ -450,10 +588,11 @@ test.describe("the Server page", () => {
   // SPEC 8.15: with no read yet the page does not invent a time or a count.
   test("shows no invented figures without a record", async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!);
-    // The view before Start reads by itself while the world is stopped (8.14). That read hangs,
-    // and the start cancels it, so no record is written (8.16).
-    await fakeGame!.call("/preview-mode", { mode: "hang" });
+    // The start reads the save first (Decision 2026-11-29); its record is removed once the game
+    // runs, so there is none.
     await start(page);
+    await expect.poll(() => existsSync(recordPath(foreman)), live).toBe(true);
+    rmSync(recordPath(foreman));
     await page.goto("/");
     // The game runs, so nothing reads the save by itself.
     expect(existsSync(recordPath(foreman))).toBe(false);

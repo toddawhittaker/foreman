@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/toddawhittaker/foreman/internal/game"
@@ -31,6 +32,8 @@ type WorldsPage struct {
 	// worlds.
 	Deleted     string
 	DeletedKept bool
+	// Unarchived is the world an Unarchive on the list just unarchived.
+	Unarchived *world.Summary
 	// Busy says what runs on a world, by world id, for the worlds a running
 	// operation is busy on. Switchable marks the worlds that get a Switch
 	// button. SwitchWait is set when a world has no button only because an
@@ -73,8 +76,11 @@ func (p WorldsPage) StateWord() i18n.Msg { return stateWord(p.ActiveState) }
 func (WorldsPage) SwitchPath(id string) string { return switchPath(id) }
 
 // SavesPath and UnarchivePath are an archived row's two actions (SPEC 5.9).
-func (WorldsPage) SavesPath(id string) string     { return savesPath(id) }
-func (WorldsPage) UnarchivePath(id string) string { return unarchivePath(id) }
+// Unarchive comes back to the list.
+func (WorldsPage) SavesPath(id string) string { return savesPath(id) }
+func (WorldsPage) UnarchivePath(id string) string {
+	return withReturn(unarchivePath(id), PathWorlds)
+}
 
 // LiveState is the server's state beside the active world's name on each
 // of its pages (DESIGN 7.5). Have is false for any other world, or without
@@ -149,7 +155,9 @@ func (s *server) worldRoutes() {
 
 // WorldPage is one world's page (SPEC 5.4, 5.8; DESIGN 8.2).
 type WorldPage struct {
-	World world.Summary
+	// Restored says a restore begun here was done (restoredToast).
+	Restored []Toast
+	World    world.Summary
 	// ContinuePath is where an Unfinished world's set-up goes on (SPEC 5.6).
 	ContinuePath string
 	// Ready says the world's map settings are saved, so its set-up is done
@@ -354,6 +362,11 @@ func (s *server) handleWorlds(w http.ResponseWriter, r *http.Request, u store.Us
 		}
 		p.Continue[w.ID] = s.continuePath(r.Context(), w)
 	}
+	if id := r.URL.Query().Get(unarchivedQuery); id != "" {
+		if i := slices.IndexFunc(p.Worlds, func(w world.Summary) bool { return w.ID == id }); i >= 0 {
+			p.Unarchived = &p.Worlds[i]
+		}
+	}
 	if id := r.URL.Query().Get("deleted"); world.ValidID(id) {
 		p.Deleted, p.DeletedKept, err = s.deletedWorld(id, list)
 		if err != nil {
@@ -476,6 +489,7 @@ func (s *server) handleWorld(w http.ResponseWriter, r *http.Request, u store.Use
 	s.importFacts(&p, r)
 	s.clonedFacts(&p, r)
 	s.favoriteFacts(&p, r)
+	p.Restored = s.restoredToast(r)
 	s.page(w, r, http.StatusOK, u.Username, p)
 }
 
@@ -534,7 +548,7 @@ func (s *server) worldPage(ctx context.Context, sum world.Summary, name string, 
 	}
 	if s.game != nil && !sum.Unreadable && !sum.Newer {
 		p.ReleasesPath = releasesPath(sum.ID)
-		p.Rollback = s.rollbackOffer(sum.ID)
+		p.Rollback = s.rollbackOffer(sum.ID, worldPath(sum.ID))
 	}
 	switch {
 	case s.game == nil || sum.Unreadable || sum.Newer || sum.Active || sum.Archived:
@@ -582,6 +596,8 @@ const (
 	AuditWorldUnarchive = "world-unarchive"
 	archiveOn           = "on"
 	archiveOff          = "off"
+	// unarchivedQuery names the world an Unarchive on another page unarchived.
+	unarchivedQuery = "unarchived"
 )
 
 // archiveWorld archives or unarchives a world and records it under by
@@ -621,6 +637,10 @@ func (s *server) changeArchive(w http.ResponseWriter, r *http.Request, u store.U
 		return
 	}
 	err := s.archiveWorld(r.Context(), actor(u), sum.ID, on)
+	if ret := returnOf(r); err == nil && !on && ret != "" {
+		http.Redirect(w, r, withResult(ret, []string{unarchivedQuery}, url.Values{unarchivedQuery: {sum.ID}}), http.StatusSeeOther)
+		return
+	}
 	if err == nil {
 		change := archiveOff
 		if on {
@@ -772,9 +792,9 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 	return nil
 }
 
-// rollbackOffer returns the rollback the world page offers, or nil when
-// there is none (SPEC 10.4).
-func (s *server) rollbackOffer(id string) *RollbackOffer {
+// rollbackOffer returns the rollback a page offers, or nil when there is
+// none (SPEC 10.4); ret is the page, which the rollback returns to.
+func (s *server) rollbackOffer(id, ret string) *RollbackOffer {
 	snap, version, err := s.worlds.RollbackTarget(id)
 	if err != nil {
 		if !errors.Is(err, world.ErrNoRollback) {
@@ -782,5 +802,5 @@ func (s *server) rollbackOffer(id string) *RollbackOffer {
 		}
 		return nil
 	}
-	return &RollbackOffer{Snapshot: snap, Version: version, Path: rollbackPath(id)}
+	return &RollbackOffer{Snapshot: snap, Version: version, Path: withReturn(rollbackPath(id), ret)}
 }

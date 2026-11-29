@@ -756,6 +756,8 @@ func (r *Renderer) Render(w http.ResponseWriter, req *http.Request, status int, 
 		return err
 	}
 	v := view{User: user, Page: p, Return: menuReturn(req), Theme: themeOf(req), Lamp: lamp, Banner: banner, Renewed: renewedName(req, user), Newer: newer}
+	// The menu's forms go back here, never with a toast's result (DESIGN 6, "Toasts").
+	v.Return = withoutToastResults(v.Return, v.Toasts())
 	layout := "layout"
 	_, public := p.(publicPage)
 	if public {

@@ -396,6 +396,12 @@
     "few": "Plán aktualizován: přidán {mod}. Mění se {count} mody.",
     "other": "Plán aktualizován: přidán {mod}. Mění se {count} modů."
   },
+  "mods.plan.version_chosen": "Pro {mod} je zvolena verze {version}.",
+  "mods.plan.offers_in": "Nově nabízené: {mods}.",
+  "mods.plan.offers_out": "Už nenabízené: {mods}.",
+  "mods.plan.offer.recommended_ticked": "{mod} (doporučený, zaškrtnutý)",
+  "mods.plan.offer.recommended": "{mod} (doporučený)",
+  "mods.plan.offer.ticked": "{mod} (zaškrtnutý)",
   "mods.plan.redrawn_conflicts": {
     "one": "Plán aktualizován: má konflikt, a proto ho nelze použít.",
     "few": "Plán aktualizován: má {count} konflikty, a proto ho nelze použít.",

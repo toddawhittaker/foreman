@@ -1253,8 +1253,9 @@ started until unarchived. Its files stay where they are. (P1)
   list and shows them in a closed "Archived worlds (n)" foldout at its foot.
   Each archived row ends with two buttons: Saves, which opens the world's
   Saves tab, and Unarchive world, which unarchives it in one click (left
-  out for a world newer than this Foreman reads), so an archived world's
-  saves and its way back are found from the list. Switch pickers leave
+  out for a world newer than this Foreman reads) and stays on the list,
+  whose toast links to the world, so an archived world's saves and its way
+  back are found from the list. Switch pickers leave
   them out. An archived world's page shows an "Archived" badge and an
   Unarchive button, and the other worlds' pages have an Archive row in
   their Danger zone. On the active world that row says why it cannot be
@@ -1305,6 +1306,25 @@ and Restore from its snapshot (6.5). (Todd's ruling, 2026-11-28.) (P0)
   `world-delete-for-good` and then deletes every remaining snapshot. It is
   refused while an operation holds the world. It takes two clicks and the
   typed name from the Deleted worlds page.
+- **Several at once.** Each deleted world's panel has a tick box named by
+  the world. With worlds ticked, Restore brings each back from its newest
+  remaining snapshot (normally "Before delete"), and Delete for good
+  removes each. One confirmation page lists them all: each world with the
+  snapshot it comes back from, or with its snapshots, size and folder and
+  that it cannot be undone. Decision (2026-11-28): bulk Delete for good
+  asks for the world's typed name when one world is ticked, as above, and
+  for the number of worlds when two or more are; the server checks it
+  against the worlds it lists, and a wrong value deletes nothing and shows
+  the page again with the field's error. Each world is done in turn, each
+  recorded as a single action records it (`restore`,
+  `world-delete-for-good`), and one failure does not stop the others.
+  Only deleted worlds are acted on: a live or archived world's id in the
+  form is refused. Afterwards Deleted worlds shows a toast for each result:
+  a restored world's toast names its snapshot and links the world (past
+  three, one toast counts them and links the world list), one toast counts
+  the worlds deleted for good, and an error toast names each world that
+  failed and why. A restore begun on Deleted worlds, one world or several,
+  returns to Deleted worlds (6.5).
 - **Nothing piles up.** Once a deleted world's last snapshot is gone,
   through the 30 days, Delete for good or deleting snapshots by hand
   (6.12), the world leaves the list and its `deleted.json` goes too. Only
@@ -1573,7 +1593,15 @@ file still matches the snapshot (6.7). A restore of a live world keeps
 that world's current archive state (5.9), whatever the snapshot's
 `world.json` says. A deleted world has no current state, so one restored
 from its final snapshot comes back unarchived, and an archived world can
-never become active through a restore. (P0)
+never become active through a restore. A restore that ends at once comes
+back to the page it was begun on (the world's Snapshots page, the
+Snapshots tab, or the Mods tab's Undo), and a toast there says it was done,
+with a link to the world's Snapshots page, which names the snapshot that
+undoes it. A restore of the active world, or of a world whose game may be
+running, runs in the background and shows on the Server page (17.7). The
+page to come back to travels in the confirmation's address and must be one
+of Foreman's own paths (14.17); any other comes back to the world's
+Snapshots page. (P0)
 
 6.6. **Retention** is an app setting, set on the General tab (13.1): keep
 the newest *n* automatic snapshots per world, from 1 to 100 (default 10).
@@ -2279,19 +2307,47 @@ they were last seen. (P1)
 - **When a read runs.** A read starts only from a page view, never from a
   scheduler, and the result arrives live. It runs by itself when the
   record is missing, does not match, or is inexact, while the world is
-  stopped and no game runs on this Foreman. While the world runs, it runs
-  only when an admin clicks "Read players from the newest save". The
+  stopped and no game runs on this Foreman, and before a start (below).
+  While the world runs, it runs only when an admin clicks "Read players
+  from the newest save". The
   button says the read needs about as much memory as the running game
   uses now, and shows that figure. A read that failed for one save is not
   tried again until the save changes or an admin clicks "Read again".
 - **Drift.** A crash, or Foreman being down during a run, marks the record
   inexact. It is read again at the next view while the world is stopped.
   A "Read again" button is always there.
+- **Decision (2026-11-29): something to show for every played world.**
+  - An inexact record follows the saves the game finishes, and the save it
+    writes as it quits, as an exact one does, and stays inexact. A game
+    Foreman takes on after its own restart goes on from the save that loads
+    next when the record still matches it, so the record follows that run's
+    saves too.
+  - Showing the list no longer needs a match. A record made for another
+    save than the one that loads next still shows its players and totals,
+    with the note "As of <date>, from an older save." beside the read
+    button on the Overview page, and as a short note under the Server
+    page's Players panel. The date is the moment the record's totals are
+    true for.
+  - While a read runs, the list it will replace stays, with a "Reading"
+    note in the read button's place on the Overview page and under the
+    Server page's Players panel.
+  - **Read before a start.** A Start, a Restart (once its stop is done), a
+    Switch that starts, or a restore that starts a world whose record is
+    due (missing, unreadable, made for another save, or inexact) reads the
+    save first, while no game runs on this Foreman, then starts the game.
+    The read has its usual limits (8.16) and its result arrives live; the
+    start takes its time, within the "Check the world" step, and the
+    Server page's play time and Players panel say the save is being read.
+    A read that fails is recorded as any other and does not stop the
+    start. The read is the start's own: it runs under the start's lock and
+    is not cancelled by it.
+  - A world whose save cannot be read still shows the players and sessions
+    Foreman tracked itself, and their count.
 - **Where it shows.** The full list is on the world's Overview page. The
   Server page shows total play time (8.15), an "N players in this save"
   link to that list, and the top of the list in its Players panel (8.1),
-  with the inexact and "tracked since" notes in short. The read button
-  stays on the Overview page.
+  with the inexact, "tracked since", older-save and reading notes in short.
+  The read button stays on the Overview page.
 - A read changes no file the game uses, so it is not audited and takes no
   snapshot. Not in MCP or the REST API (21.7); `list_players` stays "online
   now" (21.4).
@@ -2331,7 +2387,9 @@ and its factory map (5.16) by running the save in a one-off container
 - **Every start cancels a read.** A start of the world, a switch, an
   update, a rollback, a mod change or a restart cancels any read of it and
   waits until its container is removed before the game's container is
-  made; a read asked for meanwhile is refused.
+  made; a read asked for meanwhile is refused. The read that a Start, a
+  Restart, a Switch that starts, or a restore that starts runs itself
+  before its container (8.14, read before a start) is the one exception.
 - **A world's lock cancels a read.** Any operation that takes a world's
   lock, a person's or Foreman's own (a snapshot, a restore, the mod
   settings run), first cancels that world's players read or factory map
@@ -2857,7 +2915,9 @@ current one, and takes the usual "Before restore" snapshot first as the undo.
 Pruning (6.6) never removes a world's newest "Before update" snapshot.
 When the local Docker no longer holds the previous version's image, the
 start is refused as in 3.7. A world that is not active can be rolled
-back too, and nothing starts. (P0)
+back too, and nothing starts. A rollback that ends at once comes back to
+the page it was begun on, the world's page or the Server page, with the
+toast a restore shows (6.5). (P0)
 
 10.5. Foreman never updates a game version, a mod, or itself on its own.
 (P0)
@@ -4117,7 +4177,10 @@ row (a close button that works without script); closing it drops the
 offer and forgets that result on the server. A failure's box stays in
 the page and has no close button. A result that carries a button, such as
 Undo or Next, keeps it in the page, because a toast has no place for
-one. (P1)
+one. An Undo, or any action begun from a result, comes back to the page
+it was pressed on: Undo of a mod change on the Mods tab of a world that is
+not active ends on that Mods tab, with a toast that links to the world's
+snapshots (6.5). (P1)
 
 17.10. **Click budgets for common tasks.** Starting on the Server page,
 with the defaults accepted, these take at most:

@@ -259,6 +259,7 @@
   "worlds.snapshots.restore": "Restaurar",
   "worlds.snapshots.restore_named": "Restaurar {label}, tomada el {when}",
   "worlds.snapshots.select_automatic": "Seleccionar todas las automáticas",
+  "worlds.snapshots.select_all": "Seleccionar todas las instantáneas",
   "worlds.snapshots.select_hint": "Marca instantáneas y elige Borrar seleccionadas. No se borra nada hasta que confirmes.",
   "worlds.snapshots.size_label": "Tamaño:",
   "worlds.snapshots.take.heading": "Tomar una instantánea",
@@ -504,6 +505,9 @@
   "worlds.world.archived.text": "Este mundo está oculto de la lista principal y no puede iniciarse ni ser el destino de un cambio. Sus archivos y sus instantáneas se quedan como están.",
   "worlds.world.unarchive.button": "Desarchivar mundo",
   "worlds.world.unarchive.done": "{name} ya no está archivado.",
+  "worlds.restore.returned": "{world} se restauró a partir de la instantánea «{label}». {link}",
+  "worlds.restore.returned.link": "Abrir sus instantáneas",
+  "worlds.list.unarchived": "{name} ya no está archivado. {link}",
   "worlds.list.all_archived": "Todos tus mundos están archivados.",
   "worlds.area.all": "Todos los mundos",
   "worlds.area.label": "Páginas de mundos",
@@ -520,6 +524,50 @@
   "worlds.deleted.gone": "Se borró el mundo para siempre.",
   "worlds.deleted.purge_at": "Se borra para siempre el {date}.",
   "worlds.deleted.purge_unknown": "La fecha en que este mundo se borra para siempre se fija dentro de una hora.",
+  "worlds.deleted.select_hint": "Marca mundos y elige Restaurar seleccionados o Borrar seleccionados para siempre. No cambia nada hasta que confirmes.",
+  "worlds.deleted.select_all": "Seleccionar todos los mundos",
+  "worlds.deleted.restore_selected": "Restaurar seleccionados",
+  "worlds.deleted.forgood_selected": "Borrar seleccionados para siempre",
+  "worlds.deleted.restored.link": "Abrir {world}",
+  "worlds.deleted.restored_many": {
+    "one": "Se restauró {count} mundo. {link}",
+    "other": "Se restauraron {count} mundos. {link}"
+  },
+  "worlds.deleted.restored_many.link": "Abrir la lista de mundos",
+  "worlds.deleted.gone_many": {
+    "one": "Se borró {count} mundo para siempre.",
+    "other": "Se borraron {count} mundos para siempre."
+  },
+  "worlds.deleted.bulk.nothing_ticked": "No hay nada marcado. Vuelve atrás, marca los mundos y luego elige «Restaurar seleccionados» o «Borrar seleccionados para siempre».",
+  "worlds.deleted.bulk.back": "Volver a Mundos borrados",
+  "worlds.deleted.bulk.not_deleted": "Ya no está en Mundos borrados, o su instantánea ya no existe.",
+  "worlds.deleted.bulk.fault": "Foreman no pudo hacerlo. El registro dice por qué.",
+  "worlds.deleted.bulk.restore_failed": "{world} no se restauró. {reason}",
+  "worlds.deleted.bulk.forgood_failed": "{world} no se borró para siempre. {reason}",
+  "worlds.deleted.bulk.restore.question": {
+    "one": "¿Restaurar {count} mundo borrado?",
+    "other": "¿Restaurar {count} mundos borrados?"
+  },
+  "worlds.deleted.bulk.restore.button": {
+    "one": "Restaurar {count} mundo",
+    "other": "Restaurar {count} mundos"
+  },
+  "worlds.deleted.bulk.restore.item": "{world}, a partir de la instantánea «{label}» tomada el {when}",
+  "worlds.deleted.bulk.restore.recreate": "Volver a crear cada mundo tal como lo guardó su instantánea, con las fechas de modificación originales de los archivos.",
+  "worlds.deleted.bulk.restore.each": "Conservar cada instantánea.",
+  "worlds.deleted.bulk.restore.cancel": "Cancelar, dejarlos borrados",
+  "worlds.deleted.bulk.forgood.question": {
+    "one": "¿Borrar {count} mundo para siempre?",
+    "other": "¿Borrar {count} mundos para siempre?"
+  },
+  "worlds.deleted.bulk.forgood.item": {
+    "one": "{world}: su {count} instantánea ({size}), en la carpeta {folder}",
+    "other": "{world}: sus {count} instantáneas ({size} en total), en la carpeta {folder}"
+  },
+  "worlds.deleted.bulk.forgood.undo": "No se puede deshacer. Estos mundos ya no se podrán restaurar.",
+  "worlds.deleted.bulk.forgood.count_label": "Escribe el número de mundos para confirmar",
+  "worlds.deleted.bulk.forgood.count_hint": "Escribe {count} para borrar estos mundos para siempre.",
+  "worlds.deleted.bulk.forgood.wrong_count": "Escribe {count} exactamente, o cancela",
   "worlds.import.space_age.as_made": "Como se creó la partida guardada",
   "worlds.import.space_age.turn_on": "Activar Space Age",
   "worlds.import.space_age.turn_on_hint": "Una partida guardada creada sin Space Age se convierte a Space Age la primera vez que se inicia el mundo, y no se puede deshacer.",

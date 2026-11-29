@@ -104,8 +104,16 @@ type PlanNode struct {
 	parent string
 	// Note says what changes for a mod already installed.
 	Note     i18n.Msg
-	Warnings []i18n.Msg
+	Warnings []PlanWarning
 	Children []PlanNode
+}
+
+// PlanWarning is one problem with a mod in the plan. Key names it by its
+// code and what it is about, never its place in the list, so the warning
+// is known across a redraw (listmotion.js) when one before it goes.
+type PlanWarning struct {
+	Key string
+	Msg i18n.Msg
 }
 
 // Linked says the mod's name links to its portal page.
@@ -348,15 +356,15 @@ func (t *planTree) titleOf(name string) string {
 
 // warnings word, shortly, each conflict that names the mod (SPEC 9.2); the
 // review page shows them in full with their fixes.
-func (t *planTree) warnings(name string) []i18n.Msg {
-	var out []i18n.Msg
+func (t *planTree) warnings(name string) []PlanWarning {
+	var out []PlanWarning
 	said := map[string]bool{}
 	for _, c := range t.plan.Conflicts {
 		var m i18n.Msg
-		key := string(c.Code) + "\x00" + c.Version
+		key := string(c.Code) + "-" + c.Version
 		switch {
 		case c.Code == mods.ConflictIncompatible && c.Other == name:
-			m, key = i18n.M("mods.plan_panel.warn.incompatible", "mod", modArg(c.Mod, t.titleOf(c.Mod))), key+c.Mod
+			m, key = i18n.M("mods.plan_panel.warn.incompatible", "mod", modArg(c.Mod, t.titleOf(c.Mod))), key+"-"+c.Mod
 		case c.Mod != name:
 			continue
 		case c.Code == mods.ConflictNotOnPortal:
@@ -364,7 +372,7 @@ func (t *planTree) warnings(name string) []i18n.Msg {
 		case c.Code == mods.ConflictNoRelease:
 			m = i18n.M("mods.plan_panel.warn.no_release", "line", t.line)
 		case c.Code == mods.ConflictIncompatible:
-			m, key = i18n.M("mods.plan_panel.warn.incompatible", "mod", modArg(c.Other, t.titleOf(c.Other))), key+c.Other
+			m, key = i18n.M("mods.plan_panel.warn.incompatible", "mod", modArg(c.Other, t.titleOf(c.Other))), key+"-"+c.Other
 		case c.Code == mods.ConflictVersion:
 			m = i18n.M("mods.plan_panel.warn.version", "version", c.Version)
 		case c.Code == mods.ConflictSpaceAgeOff:
@@ -374,7 +382,7 @@ func (t *planTree) warnings(name string) []i18n.Msg {
 		}
 		if !said[key] {
 			said[key] = true
-			out = append(out, m)
+			out = append(out, PlanWarning{Key: key, Msg: m})
 		}
 	}
 	return out
@@ -431,6 +439,19 @@ func (s *server) handlePlanMods(w http.ResponseWriter, r *http.Request, u store.
 	}
 	full := false
 	var err error
+	// The picks as the panel shows them, newest first, before the change:
+	// focus goes to the one that takes a removed pick's place.
+	var shown []string
+	if op == "remove" {
+		picked, perr := s.store.ModPlan(r.Context(), sum.ID)
+		if perr != nil {
+			s.fail(w, r, "read the mod plan", perr)
+			return
+		}
+		for i := len(picked) - 1; i >= 0; i-- {
+			shown = append(shown, picked[i].Name)
+		}
+	}
 	if op == "add" {
 		err = s.store.AddModPlanName(r.Context(), sum.ID, name, u.Username, s.now())
 		if errors.Is(err, store.ErrModPlanFull) {
@@ -443,7 +464,7 @@ func (s *server) handlePlanMods(w http.ResponseWriter, r *http.Request, u store.
 		s.fail(w, r, "change the mod plan", err)
 		return
 	}
-	s.planChanged(w, r, u, sum, planChange{name: name, op: op, full: full, fromPanel: r.PostFormValue("from") == "panel"})
+	s.planChanged(w, r, u, sum, planChange{name: name, op: op, full: full, fromPanel: r.PostFormValue("from") == "panel", shown: shown})
 }
 
 // badPlanName refuses a "+" whose name is not one a mod can have: without
@@ -481,6 +502,29 @@ func (s *server) handlePlanClear(w http.ResponseWriter, r *http.Request, u store
 type planChange struct {
 	name, op        string
 	full, fromPanel bool
+	// shown is the panel's picks, newest first, before a removal.
+	shown []string
+}
+
+// focusAfterRemove is the pick that took the removed one's place in the
+// panel (the next one down), else the one above it, else "".
+func focusAfterRemove(c planChange, now []PlanNode) string {
+	at := slices.Index(c.shown, c.name)
+	if at < 0 {
+		return ""
+	}
+	has := func(n string) bool { return slices.ContainsFunc(now, func(p PlanNode) bool { return p.Name == n }) }
+	for _, n := range c.shown[at+1:] {
+		if has(n) {
+			return n
+		}
+	}
+	for i := at - 1; i >= 0; i-- {
+		if has(c.shown[i]) {
+			return c.shown[i]
+		}
+	}
+	return ""
 }
 
 // planChanged answers a change: without script it goes back where the
@@ -532,7 +576,11 @@ func (s *server) planChanged(w http.ResponseWriter, r *http.Request, u store.Use
 	case c.full || c.op == "clear" || count == 0:
 		up.Search.Plan.Focus = "plan-heading"
 	case c.fromPanel:
-		up.Search.Plan.Focus = panel.RemoveID(panel.Roots[0].Name)
+		n := focusAfterRemove(c, panel.Roots)
+		if n == "" {
+			n = panel.Roots[0].Name
+		}
+		up.Search.Plan.Focus = panel.RemoveID(n)
 	default:
 		up.Search.Plan.Focus = modID(c.name, "plan")
 	}

@@ -114,6 +114,18 @@ func pageCases() []pageCase {
 			Bytes: 2_100_000_000, Frees: 1_900_000_000}},
 		{"delete for good name error", "todd", 400, DeleteForGoodPage{World: world.DeletedWorld{ID: "base", Name: "Base", Snapshots: snapshotsCase().Snapshots[:1]},
 			ConfirmName: "base", NameError: i18n.M("worlds.delete.wrong_name", "name", "Base")}},
+		{"deleted bulk restore", "todd", 200, DeletedBulkPage{Items: []DeletedBulkItem{
+			{World: world.DeletedWorld{ID: "base", Name: longName, Snapshots: snapshotsCase().Snapshots}, Snapshot: snapshotsCase().Snapshots[0]},
+			{World: world.DeletedWorld{ID: "other", Name: "Other", Snapshots: snapshotsCase().Snapshots[1:]}, Snapshot: snapshotsCase().Snapshots[1]}}}},
+		{"deleted bulk delete for good", "todd", 200, DeletedBulkPage{ForGood: true, Frees: 1_900_000_000, Items: []DeletedBulkItem{
+			{World: world.DeletedWorld{ID: "base", Name: longName, Snapshots: snapshotsCase().Snapshots}, Bytes: 2_100_000_000},
+			{World: world.DeletedWorld{ID: "other", Name: "Other", Snapshots: snapshotsCase().Snapshots[1:]}, Bytes: 1_000}}}},
+		{"deleted bulk name error", "todd", 400, DeletedBulkPage{ForGood: true, ConfirmName: "base", ConfirmError: i18n.M("worlds.delete.wrong_name", "name", "Base"),
+			Items: []DeletedBulkItem{{World: world.DeletedWorld{ID: "base", Name: "Base", Snapshots: snapshotsCase().Snapshots[:1]}}}}},
+		{"deleted bulk count error", "todd", 400, DeletedBulkPage{ForGood: true, ConfirmCount: "3", ConfirmError: i18n.M("worlds.deleted.bulk.forgood.wrong_count", "count", 2),
+			Items: []DeletedBulkItem{{World: world.DeletedWorld{ID: "base", Name: "Base", Snapshots: snapshotsCase().Snapshots[:1]}},
+				{World: world.DeletedWorld{ID: "other", Name: "Other", Snapshots: snapshotsCase().Snapshots[1:]}}}}},
+		{"deleted bulk none ticked", "todd", 400, DeletedBulkPage{Error: i18n.M("worlds.deleted.bulk.nothing_ticked")}},
 		{"restore deleted", "todd", 200, RestorePage{WorldID: "base", WorldName: longName, Snapshot: snapshotsCase().Snapshots[0], Deleted: true}},
 		{"import empty", "todd", 200, ImportPage{InboxDir: "/data/import", Folder: ImportForm{IDPrefix: "folder"}, Upload: ImportForm{IDPrefix: "upload"}}},
 		{"import errors", "todd", 400, ImportPage{InboxDir: "/data/import",
@@ -950,8 +962,8 @@ func TestPageAssetsResolve(t *testing.T) {
 	_, body := render(t, r, pageCase{status: 200, page: WorldsPage{}, user: "todd"})
 	re := regexp.MustCompile(`(?:href|src|srcset)="(` + regexp.QuoteMeta(PathStatic) + `[^" ]+)`)
 	found := re.FindAllStringSubmatch(body, -1)
-	if len(found) != 23 {
-		t.Fatalf("want three icons, the stylesheet, htmx, its SSE extension, text.js, time.js, menu.js, subnav.js, toast.js, about.js, live.js, the wordmark in the bar, the wordmark again in the About dialog and eight flags, found %v", found)
+	if len(found) != 24 {
+		t.Fatalf("want three icons, the stylesheet, htmx, its SSE extension, text.js, time.js, menu.js, subnav.js, toast.js, labelfocus.js, about.js, live.js, the wordmark in the bar, the wordmark again in the About dialog and eight flags, found %v", found)
 	}
 	for _, m := range found {
 		u := strings.ReplaceAll(m[1], "&amp;", "&")

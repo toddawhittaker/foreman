@@ -1,6 +1,6 @@
 {{define "title"}}{{msg .Page.Heading}}{{end}}
 
-{{define "scripts"}}<script src="{{static "dropzone.js"}}" defer></script><script src="{{static "modsearch.js"}}" defer></script>{{end}}
+{{define "scripts"}}<script src="{{static "dropzone.js"}}" defer></script><script src="{{static "modsearch.js"}}" defer></script><script src="{{static "listmotion.js"}}" defer></script>{{end}}
 
 {{define "head-crumb"}}{{with .Page}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .Tabs.Path .World.Name (printf "%s/mods" .Tabs.Path) (t "mods.tab"))}}{{end}}{{end}}
 {{- /* A redraw swaps in the heading's words too, as adding or taking out a mod changes them. */}}
@@ -57,26 +57,26 @@
 </div>
 {{- end}}
 {{- if not .Busy.IsZero}}
-<div class="message message--note">
+<div class="message message--note" data-flip="plan-busy">
   <p><strong>{{t "common.label.note"}}</strong> {{msg .Busy}} {{t "mods.plan.busy"}}</p>
 </div>
 {{- end}}
 {{- if and .NoAccount .Downloads}}
-<div class="message message--note">
+<div class="message message--note" data-flip="plan-no-account">
   <p><strong>{{t "common.label.note"}}</strong> {{t "mods.plan.no_account" "count" .Downloads}} <a href="{{.AccountPath}}" id="act-account">{{t "mods.no_account.link"}}</a></p>
 </div>
 {{- end}}
 {{- $versions := .Versions}}
 {{- if and .Nothing (not $versions)}}
-<p>{{t "mods.plan.nothing"}}</p>
+<p data-flip="plan-nothing">{{t "mods.plan.nothing"}}</p>
 {{- if .StepFoot}}
 {{- /* Step 2's footer: nothing to install, so Next goes straight on (SPEC 5.6). */}}
-<div class="actions form-foot">
+<div class="actions form-foot" data-flip="plan-nothing-foot">
   {{template "genflow-back" .Back}}
   <a href="{{.NextPath}}" class="button button--primary" id="plan-next">{{msg .NextLabel}}</a>
 </div>
 {{- else}}
-<div class="actions">
+<div class="actions" data-flip="plan-nothing-actions">
   {{- if .InFlow}}<a href="{{.NextPath}}" class="button button--primary" id="plan-next">{{t "newmap.next.mod_settings"}}</a>{{end}}
   <a href="{{.ModsPath}}">{{t "mods.plan.back"}}</a>
 </div>
@@ -99,7 +99,7 @@
     {{- end}}
     <input type="hidden" name="hash" value="{{.Hash}}">
     <input type="hidden" name="fingerprint" value="{{.Fingerprint}}">
-    {{- /* The choices, then the steps, the buttons and last the changes: the order a phone reads. A tick grows the changes, which sit below every control, so no box, step or button moves. On a wide screen the choices hold the first column and the rest stacks beside them in the same order (DESIGN 8.11). */}}
+    {{- /* The choices, then the steps, the buttons and last the changes: the order a phone reads. A version's redraw eases each part to its new place (data-flip keys it, listmotion.js). A tick grows the changes, which sit below every control, so no box, step or button moves. On a wide screen the choices hold the first column and the rest stacks beside them in the same order (DESIGN 8.11). */}}
     {{- if or .AsksRequired .Drops $.Page.RecommendedRows $.Page.OptionalRows .Plan.Orphans .Plan.Unavailable .Plan.Unresolved}}
     <div class="confirm__main">
     {{- if .AsksRequired}}
@@ -118,8 +118,8 @@
     {{- with $.Page.RecommendedRows}}
     {{- /* Each box also sends its name as offered, so an unticked one reads as declined (SPEC 9.2). */}}
     <fieldset id="plan-recommended">
-      <legend>{{t "mods.recommended.legend"}}</legend>
-      <p class="hint">{{t "mods.recommended.hint"}}</p>
+      <legend data-flip="recommended-legend">{{t "mods.recommended.legend"}}</legend>
+      <p class="hint" data-flip="recommended-hint">{{t "mods.recommended.hint"}}</p>
       {{- range .}}
       <input type="hidden" name="offered" value="{{.Offer.Name}}">
       <input type="hidden" name="shown" value="{{.Offer.Name}}">
@@ -130,8 +130,8 @@
     {{- with $.Page.OptionalRows}}
     {{- /* Each box also sends its name as shown, so a redraw keeps the rows in the order the page showed them and adds new offers at the end. */}}
     <fieldset>
-      <legend>{{t "mods.optional.legend"}}</legend>
-      <p class="hint">{{t "mods.optional.hint"}}</p>
+      <legend data-flip="optional-legend">{{t "mods.optional.legend"}}</legend>
+      <p class="hint" data-flip="optional-hint">{{t "mods.optional.hint"}}</p>
       {{- range .}}
       <input type="hidden" name="shown" value="{{.Offer.Name}}">
       {{template "plan-offer" .}}
@@ -141,8 +141,8 @@
     {{- with .Plan.Orphans}}
     {{- /* Each box also sends its name as offered, so an unticked one reads as kept (SPEC 9.4). */}}
     <fieldset id="plan-orphans">
-      <legend>{{t "mods.orphans.legend"}}</legend>
-      <p class="hint">{{t "mods.orphans.hint"}}</p>
+      <legend data-flip="orphans-legend">{{t "mods.orphans.legend"}}</legend>
+      <p class="hint" data-flip="orphans-hint">{{t "mods.orphans.hint"}}</p>
       {{- range $.Page.OrphanRows}}
       <input type="hidden" name="orphan-offered" value="{{.Offer.Name}}">
       {{template "plan-offer" .}}
@@ -159,17 +159,17 @@
     {{- range .Plan.Unresolved}}
     {{- $choice := $.Page.Choice .Name}}
     <fieldset>
-      <legend>{{tHTML "mods.unresolved.legend" "mod" (ident .Name) "version" .Version}}</legend>
-      <p class="hint">{{t "mods.unresolved.hint"}}{{if .Nearest}} {{t "mods.unresolved.nearest_hint" "line" $.Page.Line}}{{end}}</p>
-      <label class="check"><input type="radio" name="choice-{{.Name}}" value="upload" id="{{$.Page.ModID .Name "upload"}}" hx-post="{{$.Page.RedrawPath}}"{{if eq $choice "upload"}} checked{{end}}> <span>{{if $.Page.UploadedFor .Name}}{{tHTML "mods.unresolved.uploaded" "mod" (ident .Name) "version" $.Page.Uploaded.Version}}{{else}}{{tHTML "mods.unresolved.upload" "mod" (ident .Name) "version" .Version}}{{end}}</span></label>
+      <legend data-flip="{{$.Page.ModID .Name "legend"}}">{{tHTML "mods.unresolved.legend" "mod" (ident .Name) "version" .Version}}</legend>
+      <p class="hint" data-flip="{{$.Page.ModID .Name "hint"}}">{{t "mods.unresolved.hint"}}{{if .Nearest}} {{t "mods.unresolved.nearest_hint" "line" $.Page.Line}}{{end}}</p>
+      <label class="check" data-flip="{{$.Page.ModID .Name "upload"}}-label"><input type="radio" name="choice-{{.Name}}" value="upload" id="{{$.Page.ModID .Name "upload"}}" hx-post="{{$.Page.RedrawPath}}"{{if eq $choice "upload"}} checked{{end}}> <span>{{if $.Page.UploadedFor .Name}}{{tHTML "mods.unresolved.uploaded" "mod" (ident .Name) "version" $.Page.Uploaded.Version}}{{else}}{{tHTML "mods.unresolved.upload" "mod" (ident .Name) "version" .Version}}{{end}}</span></label>
       {{- if .Nearest}}
-      <label class="check"><input type="radio" name="choice-{{.Name}}" value="nearest" id="{{$.Page.ModID .Name "nearest"}}" hx-post="{{$.Page.RedrawPath}}"{{if eq $choice "nearest"}} checked{{end}}> <span>{{tHTML "mods.unresolved.nearest" "mod" (ident .Name) "version" .Nearest "line" $.Page.Line}}</span></label>
+      <label class="check" data-flip="{{$.Page.ModID .Name "nearest"}}-label"><input type="radio" name="choice-{{.Name}}" value="nearest" id="{{$.Page.ModID .Name "nearest"}}" hx-post="{{$.Page.RedrawPath}}"{{if eq $choice "nearest"}} checked{{end}}> <span>{{tHTML "mods.unresolved.nearest" "mod" (ident .Name) "version" .Nearest "line" $.Page.Line}}</span></label>
       {{- end}}
-      <label class="check"><input type="radio" name="choice-{{.Name}}" value="without" id="{{$.Page.ModID .Name "without"}}" hx-post="{{$.Page.RedrawPath}}"{{if eq $choice "without"}} checked{{end}}> <span>{{tHTML "mods.unresolved.without" "mod" (ident .Name)}}</span></label>
+      <label class="check" data-flip="{{$.Page.ModID .Name "without"}}-label"><input type="radio" name="choice-{{.Name}}" value="without" id="{{$.Page.ModID .Name "without"}}" hx-post="{{$.Page.RedrawPath}}"{{if eq $choice "without"}} checked{{end}}> <span>{{tHTML "mods.unresolved.without" "mod" (ident .Name)}}</span></label>
       {{- if eq $choice "without"}}
       {{- $id := $.Page.ModID .Name "confirm"}}
       {{- $err := index $.Page.ConfirmErrors .Name}}
-      <label class="check confirm-without required" for="{{$id}}"><input type="checkbox" name="confirm-{{.Name}}" value="1" id="{{$id}}" required hx-post="{{$.Page.RedrawPath}}"{{if and .Choice .Choice.Confirmed}} checked{{end}}{{if not $err.IsZero}} aria-invalid="true" aria-describedby="{{$id}}-error"{{end}}> <span>{{tHTML "mods.unresolved.confirm" "mod" (ident .Name) "label" (m "worlds.snapshot.label.before_mods")}}</span></label>
+      <label class="check confirm-without required" for="{{$id}}" data-flip="{{$id}}-label"><input type="checkbox" name="confirm-{{.Name}}" value="1" id="{{$id}}" required hx-post="{{$.Page.RedrawPath}}"{{if and .Choice .Choice.Confirmed}} checked{{end}}{{if not $err.IsZero}} aria-invalid="true" aria-describedby="{{$id}}-error"{{end}}> <span>{{tHTML "mods.unresolved.confirm" "mod" (ident .Name) "label" (m "worlds.snapshot.label.before_mods")}}</span></label>
       {{- if not $err.IsZero}}
       <p class="error" id="{{$id}}-error"><strong>{{t "common.error.label"}}</strong> {{msg $err}}</p>
       {{- end}}
@@ -177,7 +177,7 @@
       {{- /* The zip belongs to its own form (after this one), so choosing a file never redraws the plan; one zip per change (SPEC 9.10). */}}
       {{- $id := $.Page.ModID .Name "zip"}}
       {{template "dropzone" ($.Page.UploadZone .Name .Version)}}
-      <div class="actions"><button type="submit" class="button" form="{{$id}}-form">{{t "mods.unresolved.upload_button"}}</button></div>
+      <div class="actions" data-flip="{{$id}}-actions"><button type="submit" class="button" form="{{$id}}-form">{{t "mods.unresolved.upload_button"}}</button></div>
       {{- end}}
     </fieldset>
     {{- end}}
@@ -189,20 +189,20 @@
     <p id="plan-steps">{{t "common.confirm.will"}}</p>
     <ol class="plan-steps">
       {{- with .Downloads}}
-      <li>{{t "mods.plan.step.download" "count" .}}</li>
+      <li data-flip="step-download">{{t "mods.plan.step.download" "count" .}}</li>
       {{- end}}
       {{- if .Running}}
-      <li>{{t "mods.plan.step.stop" "world" .World.Name}}</li>
+      <li data-flip="step-stop">{{t "mods.plan.step.stop" "world" .World.Name}}</li>
       {{- end}}
       {{- if .RunSnapshot.IsZero}}
-      <li>{{t "mods.plan.step.snapshot" "label" (m "worlds.snapshot.label.before_mods")}}</li>
+      <li data-flip="step-snapshot">{{t "mods.plan.step.snapshot" "label" (m "worlds.snapshot.label.before_mods")}}</li>
       {{- else}}
-      <li>{{tHTML "mods.plan.step.snapshot_kept" "time" (momentUTC .RunSnapshot)}}</li>
+      <li data-flip="step-snapshot">{{tHTML "mods.plan.step.snapshot_kept" "time" (momentUTC .RunSnapshot)}}</li>
       {{- end}}
-      <li>{{if .Running}}{{t "mods.plan.step.change_start" "world" .World.Name}}{{else}}{{t "mods.plan.step.change_stopped" "world" .World.Name}}{{end}}</li>
+      <li data-flip="step-change">{{if .Running}}{{t "mods.plan.step.change_start" "world" .World.Name}}{{else}}{{t "mods.plan.step.change_stopped" "world" .World.Name}}{{end}}</li>
     </ol>
     {{- /* In step 2 the install goes on to step 3, so no Undo is offered with a result. */}}
-    <p>{{t "mods.plan.step.fails"}}{{if not .StepFoot}} {{t "mods.plan.undo"}}{{end}}</p>
+    <p data-flip="steps-fails">{{t "mods.plan.step.fails"}}{{if not .StepFoot}} {{t "mods.plan.undo"}}{{end}}</p>
     </div>
     {{- end}}
     {{- if or (and .Running .CanApply) (not .StepFoot)}}
@@ -212,7 +212,7 @@
     {{- end}}
     {{- if not .StepFoot}}
     <div class="actions">
-      <a href="{{.ModsPath}}">{{t "mods.plan.cancel"}}</a>
+      <a href="{{.ModsPath}}" data-flip="plan-cancel">{{t "mods.plan.cancel"}}</a>
       {{- if .CanApply}}
       {{- /* data-room, the label's longest words while an offer may change it, holds the button's box, so Cancel before it never moves (DESIGN 6). */}}
       <button type="submit" class="button {{if .Danger}}button--danger{{else}}button--primary{{end}}" id="act-apply"{{with .ButtonRoom}} data-room="{{range $i, $m := .}}{{if $i}} {{end}}{{msg $m}}{{end}}"{{end}}><span data-label>{{msg .Button}}{{if not .ButtonRecommended.IsZero}} {{msg .ButtonRecommended}}{{end}}</span></button>
@@ -238,13 +238,13 @@
     {{- with $groups}}
     <dl class="plan-groups">
       {{- range .}}
-      <div><dt>{{msg .Title}}</dt><dd><ul class="plan-items" role="list">{{range .Items}}{{template "plan-item" ($.Page.Row .)}}{{end}}</ul></dd></div>
+      <div><dt data-flip="group-{{.Title.Key}}">{{msg .Title}}</dt><dd><ul class="plan-items" role="list">{{range .Items}}{{template "plan-item" ($.Page.Row .)}}{{end}}</ul></dd></div>
       {{- end}}
     </dl>
     {{- end}}
     {{- with $kept}}
     <details class="disclosure">
-      <summary>{{t "mods.plan.kept" "count" (len .)}}</summary>
+      <summary data-flip="kept">{{t "mods.plan.kept" "count" (len .)}}</summary>
       <ul class="plan-items" role="list">{{range .}}{{template "plan-item" ($.Page.Row .)}}{{end}}</ul>
     </details>
     {{- end}}
@@ -287,7 +287,7 @@
 {{/* One mod's line in the plan: its title, linked to the portal, the change, its version list and, for an install's asked mod with two or more, a way out of the plan (SPEC 9.2, 9.15). Takes a PlanRow. */}}
 {{define "plan-item" -}}
 {{- $p := .Page}}{{with .Item}}
-<li class="plan-row">
+<li class="plan-row" data-flip="row-{{.Name}}">
   <span class="plan-row__text"><span class="plan-row__name">{{template "mod-name" ($p.Mod .Name)}}</span>{{if not .Text.IsZero}} {{msgHTML .Text}}{{end}}</span>
   {{- with .Version}}
   {{- /* Labelled for a screen reader by the mod's title; the select sits in the row so a phone keeps it with its mod. */}}
@@ -311,7 +311,7 @@
 {{/* One offered mod: the tick box, named for a screen reader by the mod's title, then the title link and a details foldout beside it, outside the labels, so following the link or opening the foldout never ticks the box; the "offered by" words are a second label, so a click on them does (SPEC 9.2, 9.4). Takes an OfferRow. */}}
 {{define "plan-offer" -}}
 {{- $r := .}}
-<div class="plan-offer">
+<div class="plan-offer" data-flip="offer-{{$r.ID}}">
   <label class="check plan-offer__box" for="{{$r.ID}}"><input type="checkbox" name="{{$r.Field}}" value="{{$r.Offer.Name}}" id="{{$r.ID}}" hx-post="{{$r.Path}}"{{if $r.Offer.Chosen}} checked{{end}}{{if $r.HasDetail}} aria-describedby="{{$r.DetailID}}"{{end}}> <span class="visually-hidden" translate="no">{{$r.Name.Title}}</span></label>
   <div class="plan-offer__body">
     <p class="plan-offer__name">{{template "mod-name" $r.Name}} <label class="plan-offer__of" for="{{$r.ID}}">{{msgHTML $r.Of}}</label></p>

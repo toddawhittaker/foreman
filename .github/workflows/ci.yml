@@ -37,12 +37,12 @@ jobs:
       code: ${{ steps.decide.outputs.code }}
       tree: ${{ steps.decide.outputs.tree }}
     steps:
-      # Depth 2 holds the pull request's merge commit, or the pushed commit,
-      # and its first parent: the base it is merged onto, or the branch's
-      # previous head.
+      # Depth 2 holds the pull request's merge commit and the base it is
+      # merged onto. A push needs more: the last tested commit behind it can
+      # lie several pushes back.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: 50
 
       - name: Decide
         id: decide
@@ -53,9 +53,15 @@ jobs:
           tree=$(git rev-parse 'HEAD^{tree}')
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
 
-          # A marker uploaded by a run for a fork's pull request is not trusted.
-          if found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-tree-$tree&per_page=100" \
-              --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id != null and .workflow_run.head_repository_id == .workflow_run.repository_id)] | length'); then
+          # How many trusted markers say a green run tested tree $1. A marker
+          # uploaded by a run for a fork's pull request is not trusted. Fails
+          # when the lookup fails.
+          markers() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-tree-$1&per_page=100" \
+              --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id != null and .workflow_run.head_repository_id == .workflow_run.repository_id)] | length'
+          }
+
+          if found=$(markers "$tree"); then
             if [ "$found" -gt 0 ]; then
               echo "A green run already tested tree $tree; skipping the build and tests."
               echo "code=false" >> "$GITHUB_OUTPUT"
@@ -87,7 +93,29 @@ jobs:
             exit 0
           fi
 
-          files=$(git diff --name-only --no-renames 'HEAD^1' HEAD)
+          # A pull request is compared with the base it merges onto. A push is
+          # compared with the nearest commit behind it that a green run
+          # tested, not with the previous push: that push's run may have been
+          # cancelled by this one, and its code would then go untested. With
+          # no such commit in reach, everything runs.
+          base='HEAD^1'
+          if [ "$EVENT" = push ]; then
+            base=
+            for sha in $(git rev-list --first-parent --max-count=40 'HEAD^1' 2>/dev/null); do
+              if n=$(markers "$(git rev-parse "$sha^{tree}")") && [ "$n" -gt 0 ]; then
+                base=$sha
+                break
+              fi
+            done
+            if [ -z "$base" ]; then
+              echo "No tested commit found behind this push; running everything."
+              echo "code=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Comparing with $base, the nearest commit a green run tested."
+          fi
+
+          files=$(git diff --name-only --no-renames "$base" HEAD)
           code=false
           while IFS= read -r f; do
             case "$f" in

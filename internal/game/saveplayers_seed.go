@@ -20,9 +20,9 @@ import (
 // The states of a SavePlayersView.
 const (
 	SavePlayersReady        = "ready"         // a record matches the save that loads
-	SavePlayersReading      = "reading"       // a read is running
+	SavePlayersReading      = "reading"       // a read is running; Players is the record's list so far
 	SavePlayersTrackedOnly  = "tracked-only"  // a read failed; see Failure
-	SavePlayersNone         = "none"          // no save to read
+	SavePlayersNone         = "none"          // no save to read, or no record yet
 	SavePlayersNotSupported = "not-supported" // the world's game cannot be read
 )
 
@@ -65,8 +65,10 @@ func savePlayersActiveMods(base *os.Root, dir string) ([]saveplayers.Mod, error)
 // that failed is remembered in the record itself, so it is not tried again
 // until the save changes or an admin asks.
 type seedState struct {
-	mu      sync.Mutex
-	running map[string]bool
+	mu sync.Mutex
+	// running counts the reads of each world: one a view started, and the
+	// one a start runs before its container (readPlayersBeforeStart).
+	running map[string]int
 	// read runs the save and returns the save it read and the helper's
 	// output. Nil means readSavePlayers; tests replace it.
 	read func(ctx context.Context, id string) (saveplayers.Basis, []byte, error)
@@ -91,6 +93,11 @@ type SavePlayersView struct {
 	// Inexact is true when Foreman may have missed play time (a crash, or
 	// Foreman down during a run) since the record was read.
 	Inexact bool
+	// Stale is true when the record was made for an older save than the
+	// one that loads next: its players and totals are those of AsOf, the
+	// moment the record's totals are true for (Decision 2026-11-29).
+	Stale   bool
+	AsOf    time.Time
 	Players []SavePlayer
 }
 
@@ -111,7 +118,10 @@ type SavePlayer struct {
 //
 // A read is due when the record is missing, unreadable, made for another
 // save than the one that loads next, or inexact. It starts by itself only
-// while no game runs on this Foreman.
+// while no game runs on this Foreman, and before a start (SPEC 8.14).
+//
+// A record made for another save still gives its players and totals, marked
+// Stale, and a read that runs keeps showing them (Decision 2026-11-29).
 func (c *Controller) SavePlayers(ctx context.Context, id string) (SavePlayersView, error) {
 	target, found, err := c.worlds.LoadTarget(id)
 	if err != nil {
@@ -130,8 +140,9 @@ func (c *Controller) SavePlayers(ctx context.Context, id string) (SavePlayersVie
 		reading = c.startSeed(id)
 	}
 	v := SavePlayersView{State: SavePlayersNone, Save: target.Name}
-	if matches {
+	if have {
 		v = c.savePlayersView(id, rec)
+		v.Stale = !matches
 	}
 	if reading {
 		v.State = SavePlayersReading
@@ -184,7 +195,7 @@ func (c *Controller) readPlayersRecord(id string) (rec saveplayers.Record, ok, n
 	return rec, true, false
 }
 
-// savePlayersView turns a record that matches the save into the page's view.
+// savePlayersView turns a record into the page's view.
 func (c *Controller) savePlayersView(id string, rec saveplayers.Record) SavePlayersView {
 	v := SavePlayersView{
 		State: SavePlayersReady, Save: rec.Basis.Save, TrackedSince: rec.TrackedSince,
@@ -192,6 +203,7 @@ func (c *Controller) savePlayersView(id string, rec saveplayers.Record) SavePlay
 		// A good read of a save at tick 0 is a known zero (SPEC 8.15).
 		GameTimeKnown: rec.GameTicks > 0 || rec.Seeded(),
 		Inexact:       rec.Inexact,
+		AsOf:          rec.AsOf,
 	}
 	if rec.Seed.Result != saveplayers.ResultOK {
 		v.State, v.Failure = SavePlayersTrackedOnly, rec.Seed.Result
@@ -235,24 +247,93 @@ func (c *Controller) noGameRuns() bool {
 func (c *Controller) seedRunning(id string) bool {
 	c.seeds.mu.Lock()
 	defer c.seeds.mu.Unlock()
-	return c.seeds.running[id]
+	return c.seeds.running[id] > 0
+}
+
+// beginSeed counts a read of the world as running and tells the world's
+// pages, unless alone is set and a read of the world runs already. It
+// reports whether it counted one; seedEnded ends it.
+func (c *Controller) beginSeed(id string, alone bool) bool {
+	s := &c.seeds
+	s.mu.Lock()
+	if alone && s.running[id] > 0 {
+		s.mu.Unlock()
+		return false
+	}
+	if s.running == nil {
+		s.running = map[string]int{}
+	}
+	s.running[id]++
+	s.mu.Unlock()
+	c.world(id).hub.Publish(Update{Kind: UpdateSavePlayers})
+	return true
+}
+
+// seedEnded ends a read beginSeed counted and tells the world's pages.
+func (c *Controller) seedEnded(id string) {
+	c.seeds.mu.Lock()
+	if c.seeds.running[id]--; c.seeds.running[id] <= 0 {
+		delete(c.seeds.running, id)
+	}
+	c.seeds.mu.Unlock()
+	c.world(id).hub.Publish(Update{Kind: UpdateSavePlayers})
+}
+
+// playersReadDue reports whether the world's record is missing, unreadable,
+// made for another save than the one that loads next, or inexact. A record
+// from a newer Foreman is replaced only on a click, so it is never due.
+func (c *Controller) playersReadDue(id string) bool {
+	target, found, err := c.worlds.LoadTarget(id)
+	if err != nil || !found {
+		return false
+	}
+	rec, have, newer := c.readPlayersRecord(id)
+	return !newer && (!have || !sameSave(rec.Basis, target) || rec.Inexact)
+}
+
+// readPlayersBeforeStart reads the world's players before its game starts,
+// when the record is due and no game runs on this Foreman, so a world that
+// always runs is still read: at a start, a switch that starts, and a restart
+// or a restore that starts once its stop is done (SPEC 8.14, Decision
+// 2026-11-29). The caller holds the world's lock,
+// and its start has not made the container yet, so the read neither takes
+// the lock nor is refused as the world is starting. The read has its usual
+// memory limit and time (SPEC 8.16), and its result reaches the pages as it
+// lands. A read that fails is recorded as any other; one that fails or is
+// cancelled never stops the start.
+func (c *Controller) readPlayersBeforeStart(ctx context.Context, id string) {
+	if c.seeds.noAuto || !c.playersReadDue(id) || !c.noGameRunsNow() {
+		return
+	}
+	c.beginSeed(id, false)
+	defer c.seedEnded(id)
+	c.log.Info("reading the players of the save before the game starts", "world", id)
+	c.keepSeed(withWorldLockHeld(ctx, id), id)
+}
+
+// noGameRunsNow is noGameRuns for a start under way: a world in an
+// operation counts by its game, not by what the operation shows, so a
+// restart whose stop is done counts as stopped.
+func (c *Controller) noGameRunsNow() bool {
+	for _, w := range c.allRuns() {
+		w.mu.Lock()
+		s, _ := c.gameStateLocked(w, w.opDone == nil)
+		w.mu.Unlock()
+		if s != StateStopped {
+			return false
+		}
+	}
+	return true
 }
 
 // startSeed starts a read of the world's save unless one runs. It reports
 // whether a read is running; false only after shutdown.
 func (c *Controller) startSeed(id string) bool {
-	s := &c.seeds
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.running[id] {
+	if !c.beginSeed(id, true) {
 		return true
 	}
-	if s.running == nil {
-		s.running = map[string]bool{}
-	}
-	s.running[id] = true
 	if !c.spawn(func() { c.runSeed(id) }) {
-		delete(s.running, id)
+		c.seedEnded(id)
 		return false
 	}
 	return true
@@ -263,13 +344,14 @@ func (c *Controller) startSeed(id string) bool {
 // controller's context, so a page that goes away does not stop it; a start
 // of the world does (cancelSaveCopies).
 func (c *Controller) runSeed(id string) {
-	defer func() {
-		c.seeds.mu.Lock()
-		delete(c.seeds.running, id)
-		c.seeds.mu.Unlock()
-		c.world(id).hub.Publish(Update{Kind: UpdateSavePlayers})
-	}()
-	rec, ok := c.seedRecord(c.ctx, id)
+	defer c.seedEnded(id)
+	c.keepSeed(c.ctx, id)
+}
+
+// keepSeed reads the save in ctx and writes the record when the save that
+// loads next is still the one read.
+func (c *Controller) keepSeed(ctx context.Context, id string) {
+	rec, ok := c.seedRecord(ctx, id)
 	if !ok {
 		return
 	}
