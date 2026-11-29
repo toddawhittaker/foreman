@@ -162,17 +162,11 @@ func (p ServerPage) PlayTime() i18n.Msg {
 	return i18n.M("server.playtime.value", "hours", m/60, "minutes", m%60)
 }
 
-// ShowSavePlayers is true when there are players to count. A save that is
-// not read, or cannot be, has none, and the page never counts a guess.
+// ShowSavePlayers is true when there are players to count: a save not read
+// yet has none, and the page never counts a guess. A save that cannot be
+// read counts the players Foreman tracked itself (Decision 2026-11-29).
 func (p ServerPage) ShowSavePlayers() bool {
-	if !p.HaveSavePlayers {
-		return false
-	}
-	switch p.SavePlayers.State {
-	case game.SavePlayersNone, game.SavePlayersNotSupported:
-		return false
-	}
-	return len(p.SavePlayers.Players) > 0
+	return p.HaveSavePlayers && p.SavePlayers.State != game.SavePlayersNone && len(p.SavePlayers.Players) > 0
 }
 
 // SavePlayersText says how many players the save has, counted as the Players

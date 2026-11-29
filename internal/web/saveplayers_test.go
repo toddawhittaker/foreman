@@ -58,6 +58,18 @@ func mustNotHave(t *testing.T, body string, no ...string) {
 	}
 }
 
+// onlyTheHeadingTakesFocus fails unless the one focusable target that is not
+// a control is the panel's heading, which focus is moved to by script when
+// the read button goes (DESIGN 8.12); nothing takes focus by itself.
+func onlyTheHeadingTakesFocus(t *testing.T, body string) {
+	t.Helper()
+	mustHave(t, body, `<h2 id="save-players-heading" tabindex="-1">`)
+	mustNotHave(t, body, "autofocus")
+	if n := strings.Count(body, "tabindex"); n != 1 {
+		t.Errorf("%d tabindex attributes, want only the heading's:\n%s", n, body)
+	}
+}
+
 // SPEC 8.14: a read that worked lists every player with play time and last
 // seen; time from before Foreman tracked the world says so; a player in the
 // game now says online; "Read again" is always there.
@@ -92,12 +104,84 @@ func TestSavePlayersNobodyAndOne(t *testing.T) {
 func TestSavePlayersInexact(t *testing.T) {
 	body := panelHTML(t, i18n.English, panelFor(testWorld, viewOf(game.SavePlayersReady, game.SavePlayer{Name: "A", PlayTime: time.Hour}), true, true, false, 0))
 	mustHave(t, body, `id="save-players-inexact"`, "may be a little off", "Read again")
-	for _, st := range []string{game.SavePlayersReading, game.SavePlayersTrackedOnly, game.SavePlayersNone} {
+	for _, st := range []string{game.SavePlayersTrackedOnly, game.SavePlayersNone} {
 		p := panelFor(testWorld, viewOf(st), true, true, false, 0)
-		if p.Inexact {
+		if p.ShowsInexact() {
 			t.Errorf("state %q shows inexact", st)
 		}
 	}
+}
+
+// Decision 2026-11-29: a read that runs keeps the list it will replace, and
+// with it the notes that list showed: inexact, the failed read's note and
+// the "tracked since" line. Nothing above the list or under it goes.
+func TestSavePlayersReadingKeepsTheListsNotes(t *testing.T) {
+	since := time.Date(2026, 11, 20, 18, 30, 0, 0, time.UTC)
+	inexact := viewOf(game.SavePlayersReading, game.SavePlayer{Name: "alice", PlayTime: time.Hour})
+	inexact.GameTime, inexact.GameTimeKnown = 2*time.Hour, true
+	body := panelHTML(t, i18n.English, panelFor(testWorld, inexact, true, true, false, 0))
+	mustHave(t, body, `id="save-players-inexact"`, "may be a little off", `id="save-players-table"`, "Total play time of this save: 2 h 0 min", `id="save-players-status"`)
+
+	failed := viewOf(game.SavePlayersReading, game.SavePlayer{Name: "alice", PlayTime: time.Hour})
+	failed.Failure, failed.TrackedSince = saveplayers.ResultTimeout, since
+	body = panelHTML(t, i18n.English, panelFor(testWorld, failed, false, true, false, 0))
+	mustHave(t, body, `id="save-players-tracked"`, "the read took too long", "Foreman has tracked this world since", `datetime="2026-11-20T18:30:00Z"`, `id="save-players-status"`)
+	mustNotHave(t, body, `id="save-players-inexact"`)
+
+	// A failed read's list with nobody in it stays the same empty list.
+	empty := viewOf(game.SavePlayersReading)
+	empty.Failure, empty.TrackedSince = saveplayers.ResultTimeout, since
+	body = panelHTML(t, i18n.English, panelFor(testWorld, empty, false, true, false, 0))
+	mustHave(t, body, `id="save-players-tracked"`, "No one has joined this save.", "Until it is done, these are the last figures read.")
+	mustNotHave(t, body, "to find its players")
+}
+
+// Decision 2026-11-29: the read button's row and the reading note that takes
+// its place share one slot, the one not showing kept as hidden room, so the
+// slot keeps one height and the list's next element does not move. The room
+// has no ids and no controls; a running game's memory note keeps its room
+// while a read runs. A first read has no list to keep, so no room.
+func TestSavePlayersReadingNoteAndButtonShareOneSlot(t *testing.T) {
+	asOf := time.Date(2026, 11, 22, 9, 15, 0, 0, time.UTC)
+	ready := viewOf(game.SavePlayersReady, game.SavePlayer{Name: "alice", PlayTime: time.Hour})
+	ready.Stale, ready.AsOf = true, asOf
+	body := panelHTML(t, i18n.English, panelFor(testWorld, ready, false, true, true, 2<<30))
+	mustHave(t, body, `<div class="slot">`, `id="save-players-read"`,
+		`<div class="slot__room" aria-hidden="true"><span class="working">`, "Until it is done, these are the last figures read.",
+		`<p class="hint" id="save-players-memory">`)
+
+	reading := ready
+	reading.State = game.SavePlayersReading
+	body = panelHTML(t, i18n.English, panelFor(testWorld, reading, false, true, true, 2<<30))
+	room := body[strings.Index(body, `<div class="actions slot__room" aria-hidden="true">`):]
+	mustHave(t, body, `<div class="slot">`, `id="save-players-status"`, `<div class="actions slot__room" aria-hidden="true">`,
+		`<p class="hint slot__room" aria-hidden="true">While a game runs`)
+	mustHave(t, room, `<span class="button">Read again</span>`, ", from an older save.")
+	mustNotHave(t, body, "<button", `id="save-players-read"`, `id="save-players-stale"`, `id="save-players-memory"`)
+
+	first := panelHTML(t, i18n.English, panelFor(testWorld, viewOf(game.SavePlayersNone), false, true, false, 0))
+	mustHave(t, first, `id="save-players-read"`)
+	mustNotHave(t, first, "slot__room")
+}
+
+// The read button is described by the notes beside and under it, by id.
+func TestSavePlayersReadDescribedBy(t *testing.T) {
+	for _, tc := range []struct {
+		stale, running bool
+		want           string
+	}{
+		{false, false, ""},
+		{true, false, "save-players-stale"},
+		{false, true, "save-players-memory"},
+		{true, true, "save-players-stale save-players-memory"},
+	} {
+		p := SavePlayersPanel{Stale: tc.stale, Running: tc.running}
+		if got := p.ReadDescribedBy(); got != tc.want {
+			t.Errorf("stale %v, running %v: %q, want %q", tc.stale, tc.running, got, tc.want)
+		}
+	}
+	body := panelHTML(t, i18n.English, panelFor(testWorld, viewOf(game.SavePlayersReady), false, true, false, 0))
+	mustNotHave(t, body, "aria-describedby")
 }
 
 // SPEC 8.14, 8.16: while a read runs there is no button and the panel asks
@@ -108,7 +192,8 @@ func TestSavePlayersReading(t *testing.T) {
 	p := panelFor(testWorld, viewOf(game.SavePlayersReading), false, true, false, 0)
 	body := panelHTML(t, i18n.English, p)
 	mustHave(t, body, "Reading the newest save", `hx-get="/worlds/base/players"`, `hx-trigger="every 3s"`, `hx-target="#save-players"`)
-	mustNotHave(t, body, "<button", "<table", "autofocus", "tabindex", `role="status"`, "hx-swap-oob", "?started=1")
+	mustNotHave(t, body, "<button", "<table", `role="status"`, "hx-swap-oob", "?started=1")
+	onlyTheHeadingTakesFocus(t, body)
 }
 
 // A read the admin started is said once at its start and once at its end, in
@@ -119,12 +204,13 @@ func TestSavePlayersStartAndEndAreSaidInTheLiveRegion(t *testing.T) {
 	p.Started, p.Announce = true, i18n.M("saveplayers.announce.started")
 	body := panelHTML(t, i18n.English, p)
 	mustHave(t, body, `id="save-players-live" hx-swap-oob="innerHTML">Reading the newest save.</div>`, `hx-get="/worlds/base/players?started=1"`)
-	mustNotHave(t, body, "autofocus", "tabindex")
+	onlyTheHeadingTakesFocus(t, body)
 
 	ready := panelFor(testWorld, viewOf(game.SavePlayersReady, game.SavePlayer{Name: "A", PlayTime: time.Hour}), false, true, false, 0)
 	ready.Announce = ready.endOfRead()
 	mustHave(t, panelHTML(t, i18n.English, ready), `hx-swap-oob="innerHTML">The players of this save were read.</div>`)
-	mustNotHave(t, panelHTML(t, i18n.English, ready), "?started=1", "autofocus", "tabindex")
+	mustNotHave(t, panelHTML(t, i18n.English, ready), "?started=1")
+	onlyTheHeadingTakesFocus(t, panelHTML(t, i18n.English, ready))
 
 	failed := viewOf(game.SavePlayersTrackedOnly)
 	failed.Failure = saveplayers.ResultTimeout
@@ -349,5 +435,45 @@ func TestSavePlayersUnchangedSince(t *testing.T) {
 	}
 	if p := panelFor(testWorld, viewOf(game.SavePlayersReading), false, true, true, 0); p.unchangedSince(p.Version()) {
 		t.Error("a read in progress was called unchanged")
+	}
+}
+
+// Decision 2026-11-29: a list from an older save than the one that loads
+// still shows, with its total, and says beside the read button the moment it
+// is true for; the button is described by that note. A list that matches
+// says nothing of the kind.
+func TestSavePlayersStaleListShowsWithItsNote(t *testing.T) {
+	asOf := time.Date(2026, 11, 22, 9, 15, 0, 0, time.UTC)
+	v := viewOf(game.SavePlayersReady, game.SavePlayer{Name: "alice", PlayTime: 5 * time.Hour})
+	v.Stale, v.AsOf, v.GameTime, v.GameTimeKnown = true, asOf, 12*time.Hour, true
+	body := panelHTML(t, i18n.English, panelFor(testWorld, v, false, true, false, 0))
+	mustHave(t, body, `id="save-players-table"`, "alice", "5 h 0 min", "Total play time of this save: 12 h 0 min",
+		`id="save-players-read"`, `aria-describedby="save-players-stale"`, `<span class="hint" id="save-players-stale">As of `,
+		`datetime="2026-11-22T09:15:00Z"`, ", from an older save.")
+	// Beside the button: in the same actions row, after it.
+	if i, j := strings.Index(body, `id="save-players-read"`), strings.Index(body, `id="save-players-stale"`); j < i || strings.Contains(body[i:j], "</div>") {
+		t.Errorf("the stale note is not beside the read button:\n%s", body)
+	}
+	running := panelHTML(t, i18n.English, panelFor(testWorld, v, false, true, true, 2<<30))
+	mustHave(t, running, `aria-describedby="save-players-stale save-players-memory"`)
+	v.Stale = false
+	mustNotHave(t, panelHTML(t, i18n.English, panelFor(testWorld, v, false, true, false, 0)), "save-players-stale", "older save")
+}
+
+// Decision 2026-11-29: while a read runs, the list it will replace stays,
+// and the reading note takes the read button's place; the panel still polls.
+func TestSavePlayersReadingKeepsTheList(t *testing.T) {
+	v := viewOf(game.SavePlayersReading, game.SavePlayer{Name: "alice", PlayTime: 5 * time.Hour})
+	v.Stale, v.AsOf = true, time.Date(2026, 11, 22, 9, 15, 0, 0, time.UTC)
+	body := panelHTML(t, i18n.English, panelFor(testWorld, v, false, true, false, 0))
+	mustHave(t, body, `id="save-players-table"`, "alice", `id="save-players-status"`,
+		"Reading the newest save. Until it is done, these are the last figures read.", `hx-trigger="every 3s"`)
+	mustNotHave(t, body, "<button", `id="save-players-stale"`, "to find its players")
+	// The older-save note is only the hidden room of the row the note replaced.
+	if i := strings.Index(body, "older save"); i < strings.Index(body, `class="actions slot__room" aria-hidden="true"`) {
+		t.Errorf("the older-save note shows while the read runs:\n%s", body)
+	}
+	if strings.Index(body, `id="save-players-status"`) < strings.Index(body, `id="save-players-table"`) {
+		t.Errorf("the reading note moved the list down:\n%s", body)
 	}
 }

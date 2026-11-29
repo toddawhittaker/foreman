@@ -487,8 +487,10 @@ main > .panel.danger-zone {
 
 /* Helper text and a card's description under its heading share one style
    (DESIGN 2): 13 px at a 1.5 line height in the faint ink, held to about 66
-   characters, so it reads as help and never competes with content. */
-.panel > :is(h2, .section-head) + :is(p.hint, p:not([class])) {
+   characters, so it reads as help and never competes with content. A
+   paragraph htmx swapped in carries class="htmx-added", then class="", and
+   still counts as one with no class, so a swap restyles nothing. */
+.panel > :is(h2, .section-head) + :is(p.hint, p:not([class]), p[class=""], p[class="htmx-added"]) {
   max-inline-size: 64ch;
   color: var(--color-text-faint);
   font-size: var(--text-xs);

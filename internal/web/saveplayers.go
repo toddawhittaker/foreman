@@ -58,6 +58,11 @@ type SavePlayersPanel struct {
 	// Inexact says a crash or a gap may have hidden time (SPEC 8.14, drift).
 	Inexact      bool
 	TrackedSince time.Time
+	// Stale says the list is from an older save than the one that loads,
+	// true as of AsOf; the note sits beside the read button (Decision
+	// 2026-11-29).
+	Stale bool
+	AsOf  time.Time
 	// Total is the save's play time, when Known (SPEC 8.15).
 	Total      i18n.Msg
 	TotalKnown bool
@@ -111,7 +116,7 @@ func (p SavePlayersPanel) Polls() bool { return p.Kind == playersReading }
 // the same answer can be told nothing changed.
 func (p SavePlayersPanel) Version() string {
 	var b strings.Builder
-	fmt.Fprint(&b, p.Kind, p.Total, p.TotalKnown, p.Inexact)
+	fmt.Fprint(&b, p.Kind, p.Total, p.TotalKnown, p.Inexact, p.Stale, p.AsOf.UnixNano())
 	for _, r := range p.Rows {
 		fmt.Fprint(&b, "|", r.Name, r.PlayTime, r.Online, r.LastSeen.UnixNano(), r.BeforeForeman)
 	}
@@ -152,8 +157,59 @@ func (p SavePlayersPanel) endOfRead() i18n.Msg {
 }
 
 // ShowTable says the players are listed: a read worked, or only tracked time
-// counts.
+// counts. A read that runs keeps the list it will replace (Decision
+// 2026-11-29).
 func (p SavePlayersPanel) ShowTable() bool { return len(p.Rows) > 0 }
+
+// Kept says a read runs beside a list from before: its rows, its total, or
+// its notes stay until the read ends (Decision 2026-11-29).
+func (p SavePlayersPanel) Kept() bool {
+	return p.Kind == playersReading && (p.ShowTable() || p.TotalKnown || p.Inexact || !p.Failure.IsZero())
+}
+
+// ShowsFailure says the note of a read that failed shows: on its list, and
+// on that list while a read runs.
+func (p SavePlayersPanel) ShowsFailure() bool {
+	return p.Kind == playersTracked || (p.Kept() && !p.Failure.IsZero())
+}
+
+// ShowsTrackedSince says the "tracked since" line shows: for a list only
+// Foreman tracked, while a read runs too.
+func (p SavePlayersPanel) ShowsTrackedSince() bool {
+	return !p.TrackedSince.IsZero() && (p.ShowsFailure() || p.Kind == playersUnsupported)
+}
+
+// ShowsInexact says the note that the list may be a little off shows.
+func (p SavePlayersPanel) ShowsInexact() bool {
+	return p.Inexact && (p.Kind == playersReady || p.Kept())
+}
+
+// ShowsNobody says the list is shown and has nobody in it.
+func (p SavePlayersPanel) ShowsNobody() bool {
+	switch p.Kind {
+	case playersReady, playersTracked, playersUnsupported:
+		return true
+	}
+	return p.Kept()
+}
+
+// ReadDescribedBy is the ids of the notes that describe the read button, or
+// "" for none: the older-save note beside it, the memory note under it.
+func (p SavePlayersPanel) ReadDescribedBy() string {
+	var ids []string
+	if p.Stale {
+		ids = append(ids, "save-players-stale")
+	}
+	if p.Running {
+		ids = append(ids, "save-players-memory")
+	}
+	return strings.Join(ids, " ")
+}
+
+// KeepsReadingRoom says the button row keeps the room of the reading note
+// that takes its place when a read of a list from before starts, so nothing
+// moves then (Decision 2026-11-29). A first read has no list to keep.
+func (p SavePlayersPanel) KeepsReadingRoom() bool { return p.CanRead && !p.First }
 
 // playTime says d as hours and minutes (SPEC 8.15).
 func playTime(d time.Duration) i18n.Msg {
@@ -208,7 +264,8 @@ func readError(err error) (i18n.Msg, bool) {
 // is tested without a game. hasSave comes from the world's files
 // (the view does not say it); running and memory from the game.
 func panelOf(sum world.Summary, v game.SavePlayersView, hasSave, running bool, memory uint64) SavePlayersPanel {
-	p := SavePlayersPanel{World: sum, TrackedSince: v.TrackedSince, Running: running, Memory: memory, HaveMemory: running && memory > 0}
+	p := SavePlayersPanel{World: sum, TrackedSince: v.TrackedSince, Running: running, Memory: memory, HaveMemory: running && memory > 0,
+		AsOf: v.AsOf}
 	if v.GameTimeKnown {
 		p.Total, p.TotalKnown = playTime(v.GameTime), true
 	}
@@ -218,11 +275,16 @@ func panelOf(sum world.Summary, v game.SavePlayersView, hasSave, running bool, m
 	}
 	switch v.State {
 	case game.SavePlayersReading:
-		p.Kind = playersReading
+		// The notes of the list it keeps stay with it, so nothing moves
+		// while it runs (Decision 2026-11-29).
+		p.Kind, p.Inexact, p.Stale = playersReading, v.Inexact, v.Stale
+		if v.Failure != "" {
+			p.Failure = failureWords(v.Failure)
+		}
 	case game.SavePlayersReady:
-		p.Kind, p.CanRead, p.Inexact = playersReady, true, v.Inexact
+		p.Kind, p.CanRead, p.Inexact, p.Stale = playersReady, true, v.Inexact, v.Stale
 	case game.SavePlayersTrackedOnly:
-		p.Kind, p.CanRead, p.Failure = playersTracked, true, failureWords(v.Failure)
+		p.Kind, p.CanRead, p.Failure, p.Stale = playersTracked, true, failureWords(v.Failure), v.Stale
 	case game.SavePlayersNotSupported:
 		p.Kind = playersUnsupported
 	case game.SavePlayersNone:
