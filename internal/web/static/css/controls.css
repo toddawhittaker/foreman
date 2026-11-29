@@ -45,6 +45,24 @@ fieldset > .check + a {
   accent-color: var(--color-selected);
 }
 
+/* Select all heads a list of ticked boxes: the same label as a row's, drawn
+   only once script can tick them all. Where the list's panels are their own
+   plates (Deleted worlds), its box lines up with theirs. */
+.select-all[hidden] {
+  display: none;
+}
+
+.panels > .select-all {
+  padding-inline: calc(var(--card-pad) + var(--border-width));
+}
+
+/* Below 360 px the plates lie flat, with no frame or side padding. */
+@media (max-width: 22.4rem) {
+  .panels > .select-all {
+    padding-inline: 0;
+  }
+}
+
 /* 7.6 Long-running operations */
 .steps {
   display: grid;

@@ -97,5 +97,6 @@
   "common.dropzone.cleared": "Файл не выбран.",
   "common.dropzone.wrong_type": "{file} — не файл {types}. Выберите файл с окончанием {types}.",
   "common.dropzone.too_big": "{file} больше {limit}. Выберите файл поменьше.",
-  "common.dropzone.one_file": "Выбирайте по одному файлу."
+  "common.dropzone.one_file": "Выбирайте по одному файлу.",
+  "common.select_all": "Выбрать все"
 }

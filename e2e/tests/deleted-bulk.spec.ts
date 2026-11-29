@@ -203,11 +203,106 @@ test("at phone width the title row and the bar fit", { tag: "@looks" }, async ({
   await checkPage(page);
 });
 
+// Select all (decision 2026-11-29): one box above the first panel ticks every
+// world's box, shows mixed when some are ticked, and ticking moves nothing.
+const selectAll = (page: Page) => page.getByRole("checkbox", { name: "Select all", exact: true });
+const pageBoxes = (page: Page) =>
+  // On the page, not the window (ticking may scroll); the bar floats, so its room is shown by what lies below it.
+  page.locator("main .select-all, main section.deleted-world").evaluateAll((els) => els.map((el) => {
+    const r = el.getBoundingClientRect();
+    return [r.x + scrollX, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10);
+  }));
+
+test("Select all ticks every world, shows mixed, and moves nothing", { tag: "@looks" }, async ({ page, foreman }) => {
+  await seedDeleted(page, foreman);
+  const all = selectAll(page);
+  const bar = page.locator("[data-select-bar]");
+  const count = page.locator(".select-bar__count");
+  await expect(all).toBeVisible();
+  await expect(all).not.toBeChecked();
+  await expect(bar).toBeHidden();
+  // It is a real 24 px target or more, and sits before the first panel.
+  const label = await page.locator(".select-all").boundingBox();
+  expect(label!.width).toBeGreaterThanOrEqual(24);
+  expect(label!.height).toBeGreaterThanOrEqual(24);
+  const first = await page.locator("section.deleted-world").first().boundingBox();
+  expect(label!.y + label!.height).toBeLessThanOrEqual(first!.y);
+  // Its box lines up with the worlds' boxes.
+  const [mine, theirs] = await Promise.all([all.boundingBox(), page.getByRole("checkbox", { name: "Alpha", exact: true }).boundingBox()]);
+  expect(Math.abs(mine!.x - theirs!.x)).toBeLessThan(1);
+  const before = await pageBoxes(page);
+
+  await all.check();
+  await expect(bar).toBeVisible();
+  await expect(count).toHaveText("2");
+  await expect(page.locator('input[name="world"]:checked')).toHaveCount(2);
+  expect(await all.evaluate((el: HTMLInputElement) => el.indeterminate)).toBe(false);
+  expect(await pageBoxes(page)).toEqual(before);
+  await checkPage(page);
+
+  // One unticked: mixed, and the count follows.
+  await page.getByRole("checkbox", { name: "Bravo", exact: true }).uncheck();
+  await expect(count).toHaveText("1");
+  await expect(all).not.toBeChecked();
+  expect(await all.evaluate((el: HTMLInputElement) => el.indeterminate)).toBe(true);
+  await expect(all).toHaveJSProperty("indeterminate", true);
+  expect(await pageBoxes(page)).toEqual(before);
+  await checkPage(page);
+
+  // Ticking the last one by hand makes it whole again; unticking all hides the bar.
+  await page.getByRole("checkbox", { name: "Bravo", exact: true }).check();
+  await expect(all).toBeChecked();
+  await all.uncheck();
+  await expect(page.locator('input[name="world"]:checked')).toHaveCount(0);
+  await expect(bar).toBeHidden();
+  await expect(all).toHaveJSProperty("indeterminate", false);
+  expect(await pageBoxes(page)).toEqual(before);
+});
+
+test("Select all by keyboard: Space toggles it and the focus ring shows", { tag: "@looks" }, async ({ page, foreman }) => {
+  await seedDeleted(page, foreman);
+  const all = selectAll(page);
+  await all.focus();
+  await page.keyboard.press("Space");
+  await expect(all).toBeChecked();
+  await expect(page.locator('input[name="world"]:checked')).toHaveCount(2);
+  expect(await all.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  const ring = await all.evaluate((el) => { const s = getComputedStyle(el); return [s.outlineStyle, parseFloat(s.outlineWidth)]; });
+  expect(ring[0]).not.toBe("none");
+  expect(ring[1]).toBeGreaterThan(0);
+  await page.keyboard.press("Space");
+  await expect(page.locator('input[name="world"]:checked')).toHaveCount(0);
+});
+
+test("Select all, then Restore selected restores every world", async ({ page, foreman }) => {
+  await seedDeleted(page, foreman);
+  await selectAll(page).check();
+  await page.getByRole("button", { name: "Restore selected" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Restore 2 deleted worlds?");
+  await page.getByRole("button", { name: "Restore 2 worlds" }).click();
+  await expect(page.getByText(/No deleted worlds/)).toBeVisible();
+  expect(live(foreman, "alpha") && live(foreman, "bravo")).toBe(true);
+});
+
+test("Select all, then Delete selected for good asks for the count", async ({ page, foreman }) => {
+  await seedDeleted(page, foreman);
+  await selectAll(page).check();
+  await page.getByRole("button", { name: "Delete selected for good" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 worlds for good?");
+  await expect(page.getByLabel("Type the number of worlds to confirm")).toBeVisible();
+  // Nothing is gone until the count is typed.
+  expect(snapshotsOf(foreman, "alpha")).toHaveLength(1);
+  expect(snapshotsOf(foreman, "bravo")).toHaveLength(1);
+});
+
 test.describe("without script", () => {
   test.use({ javaScriptEnabled: false });
 
   test("the boxes and both buttons work as a plain form", async ({ page, foreman }) => {
     await seedDeleted(page, foreman);
+    // Select all needs script, so it is not on the page.
+    await expect(page.locator(".select-all")).toBeHidden();
+    await expect(selectAll(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Restore selected" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete selected for good" })).toBeVisible();
     // Nothing ticked: the server says so.

@@ -18,6 +18,8 @@
      with script it shows once a box is ticked, keeping its room. */}}
 <form method="post" action="{{.RestoreReviewPath}}" class="panels" novalidate>
   <p class="visually-hidden">{{t "worlds.deleted.select_hint"}}</p>
+  {{- /* Select all ticks every world; it shows only with script, above the first panel (DESIGN 8.3). */}}
+  <label class="check select-all" data-select-all hidden><input type="checkbox"><span>{{t "common.select_all"}}</span></label>
   <div class="actions select-bar" data-select-bar>
     <span class="select-bar__count" data-tick-count aria-hidden="true"></span>
     <button type="submit" class="button" data-needs-tick="world">{{t "worlds.deleted.restore_selected"}}</button>

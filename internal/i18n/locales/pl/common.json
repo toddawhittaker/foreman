@@ -97,5 +97,6 @@
   "common.dropzone.cleared": "Nie wybrano pliku.",
   "common.dropzone.wrong_type": "{file} nie jest plikiem {types}. Należy wybrać plik z końcówką {types}.",
   "common.dropzone.too_big": "{file} przekracza {limit}. Należy wybrać mniejszy plik.",
-  "common.dropzone.one_file": "Można wybrać tylko jeden plik naraz."
+  "common.dropzone.one_file": "Można wybrać tylko jeden plik naraz.",
+  "common.select_all": "Zaznacz wszystko"
 }
