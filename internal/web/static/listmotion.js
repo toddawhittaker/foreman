@@ -174,8 +174,8 @@
     const b = box.getBoundingClientRect();
     const g = v.el.cloneNode(true);
     // What was ticked or typed in it shows as it was.
-    const from = [v.el, ...v.el.querySelectorAll("input, select, textarea")];
-    const to = [g, ...g.querySelectorAll("input, select, textarea")];
+    const from = [v.el, ...v.el.querySelectorAll("input,select,textarea")];
+    const to = [g, ...g.querySelectorAll("input,select,textarea")];
     from.forEach((f, i) => {
       if ("checked" in f) to[i].checked = f.checked;
       if ("value" in f && f.tagName !== "BUTTON" && f.type !== "file") to[i].value = f.value;

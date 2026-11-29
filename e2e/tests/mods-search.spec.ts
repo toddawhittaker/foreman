@@ -154,6 +154,8 @@ test("two picks share a dependency: it shows once naming both, counted once, wit
     await expect(hit(page, n)).toContainText("In plan");
   }
   const plan = panel(page);
+  // The panel's own redraw can land after the hit's; wait for it before the motion settles.
+  await expect(plan.locator(".plan-panel__sum")).toHaveText("4 mods in the plan");
   await motionDone(page);
   if (phone(page)) {
     // The bar holds to the bottom of the screen with the count, the names and Review.
