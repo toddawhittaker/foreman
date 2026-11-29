@@ -523,6 +523,49 @@
   "worlds.deleted.gone": "Deleted the world for good.",
   "worlds.deleted.purge_at": "Removed for good on {date}.",
   "worlds.deleted.purge_unknown": "The date this world is removed for good is set within the hour.",
+  "worlds.deleted.select_hint": "Tick worlds, then choose Restore selected or Delete selected for good. Nothing changes until you confirm.",
+  "worlds.deleted.restore_selected": "Restore selected",
+  "worlds.deleted.forgood_selected": "Delete selected for good",
+  "worlds.deleted.restored.link": "Open {world}",
+  "worlds.deleted.restored_many": {
+    "one": "{count} world is restored. {link}",
+    "other": "{count} worlds are restored. {link}"
+  },
+  "worlds.deleted.restored_many.link": "Open the world list",
+  "worlds.deleted.gone_many": {
+    "one": "Deleted {count} world for good.",
+    "other": "Deleted {count} worlds for good."
+  },
+  "worlds.deleted.bulk.nothing_ticked": "Nothing is ticked. Go back, tick the worlds, then choose Restore selected or Delete selected for good.",
+  "worlds.deleted.bulk.back": "Back to Deleted worlds",
+  "worlds.deleted.bulk.not_deleted": "It is no longer under Deleted worlds, or its snapshot is gone.",
+  "worlds.deleted.bulk.fault": "Foreman could not do it. The log says why.",
+  "worlds.deleted.bulk.restore_failed": "{world} was not restored. {reason}",
+  "worlds.deleted.bulk.forgood_failed": "{world} was not deleted for good. {reason}",
+  "worlds.deleted.bulk.restore.question": {
+    "one": "Restore {count} deleted world?",
+    "other": "Restore {count} deleted worlds?"
+  },
+  "worlds.deleted.bulk.restore.button": {
+    "one": "Restore {count} world",
+    "other": "Restore {count} worlds"
+  },
+  "worlds.deleted.bulk.restore.item": "{world}, from the snapshot \"{label}\" taken {when}",
+  "worlds.deleted.bulk.restore.recreate": "Recreate each world exactly as its snapshot recorded it, with the files' original modification times.",
+  "worlds.deleted.bulk.restore.each": "Keep each snapshot.",
+  "worlds.deleted.bulk.restore.cancel": "Cancel, keep them deleted",
+  "worlds.deleted.bulk.forgood.question": {
+    "one": "Delete {count} world for good?",
+    "other": "Delete {count} worlds for good?"
+  },
+  "worlds.deleted.bulk.forgood.item": {
+    "one": "{world}: its {count} snapshot ({size}), the folder {folder}",
+    "other": "{world}: its {count} snapshots ({size} in all), the folder {folder}"
+  },
+  "worlds.deleted.bulk.forgood.undo": "You cannot undo this. These worlds can no longer be restored.",
+  "worlds.deleted.bulk.forgood.count_label": "Type the number of worlds to confirm",
+  "worlds.deleted.bulk.forgood.count_hint": "Type {count} to delete these worlds for good.",
+  "worlds.deleted.bulk.forgood.wrong_count": "Type {count} exactly, or cancel",
   "worlds.import.space_age.as_made": "As the save was made",
   "worlds.import.space_age.turn_on": "Turn Space Age on",
   "worlds.import.space_age.turn_on_hint": "A save made without Space Age is converted to it when the world first starts, and that cannot be undone.",

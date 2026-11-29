@@ -117,14 +117,23 @@ test("delete with a final snapshot, then restore the world", async ({ page, fore
   await expect(page.getByRole("link", { name: /^Back to/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Cancel, keep the world as it is" })).toBeVisible();
   await checkPage(page);
+  await expect(page.getByRole("link", { name: "Cancel, keep the world as it is" })).toHaveAttribute("href", "/deleted");
   await page.getByRole("button", { name: "Restore snapshot" }).click();
 
-  await expect(page).toHaveURL(/\/worlds\/family-base\/snapshots(\?restored=.*)?$/);
-  await expect(page.locator("#toasts").getByText(/The world is restored from the snapshot "Before delete"/)).toBeVisible();
+  // Back where it began, with the way onward in the toast (decisions 3, 4).
+  await expect(page).toHaveURL(/\/deleted(\?.*)?$/);
+  const toast = page.locator("#toasts .toast--success");
+  await expect(toast.locator("p")).toHaveText('Done: Family base is restored from the snapshot "Before delete". Open Family base');
+  await expect(toast.getByRole("link", { name: "Open Family base" })).toHaveAttribute("href", "/worlds/family-base");
+  await expect(page.getByText(/No deleted worlds/)).toBeVisible();
+  await checkPage(page);
   const save = join(dir, "saves", "base.zip");
   expect(readFileSync(save, "utf8")).toBe("the save of Family base");
   expect(statSync(save).mtime.getTime()).toBe(savedAt.getTime());
   // The snapshot it came from is kept, and no "Before restore" was taken.
+  await toast.getByRole("link", { name: "Open Family base" }).click();
+  await expect(page).toHaveURL("/worlds/family-base");
+  await page.goto("/worlds/family-base/snapshots");
   await expect(page.locator("tbody tr")).toHaveCount(1);
   await checkPage(page);
 
@@ -196,9 +205,9 @@ test("delete a deleted world for good", async ({ page, foreman }) => {
   await expect(page).toHaveURL(/\/worlds(\?deleted=family-base)?$/);
 
   await page.goto("/deleted");
-  // Grey: it only opens the confirmation (DESIGN 7.1).
+  // Red, at the end of the world's title row: it acts on the whole world (DESIGN 8.3).
   const open = page.getByRole("link", { name: "Delete for good Family base" });
-  await expect(open).not.toHaveClass(/button--danger/);
+  await expect(open).toHaveClass(/button--danger/);
   await open.click();
   await expect(page).toHaveURL("/deleted/family-base/delete");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText('Delete the world "Family base" for good?');

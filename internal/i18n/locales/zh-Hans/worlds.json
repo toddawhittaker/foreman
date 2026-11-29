@@ -502,6 +502,43 @@
   "worlds.deleted.gone": "已永久删除该世界。",
   "worlds.deleted.purge_at": "将于 {date} 永久删除。",
   "worlds.deleted.purge_unknown": "此世界的永久删除日期将在一小时内确定。",
+  "worlds.deleted.select_hint": "勾选世界，然后选择“恢复所选”或“永久删除所选”。确认之前不会有任何更改。",
+  "worlds.deleted.restore_selected": "恢复所选",
+  "worlds.deleted.forgood_selected": "永久删除所选",
+  "worlds.deleted.restored.link": "打开 {world}",
+  "worlds.deleted.restored_many": {
+    "other": "已恢复 {count} 个世界。{link}"
+  },
+  "worlds.deleted.restored_many.link": "打开世界列表",
+  "worlds.deleted.gone_many": {
+    "other": "已永久删除 {count} 个世界。"
+  },
+  "worlds.deleted.bulk.nothing_ticked": "没有勾选任何世界。请返回，勾选世界，然后选择“恢复所选”或“永久删除所选”。",
+  "worlds.deleted.bulk.back": "返回已删除的世界",
+  "worlds.deleted.bulk.not_deleted": "它已不在“已删除的世界”中，或其快照已不存在。",
+  "worlds.deleted.bulk.fault": "Foreman 无法完成此操作。原因见日志。",
+  "worlds.deleted.bulk.restore_failed": "{world} 未恢复。{reason}",
+  "worlds.deleted.bulk.forgood_failed": "{world} 未永久删除。{reason}",
+  "worlds.deleted.bulk.restore.question": {
+    "other": "恢复 {count} 个已删除的世界？"
+  },
+  "worlds.deleted.bulk.restore.button": {
+    "other": "恢复 {count} 个世界"
+  },
+  "worlds.deleted.bulk.restore.item": "{world}，从 {when} 拍摄的快照“{label}”恢复",
+  "worlds.deleted.bulk.restore.recreate": "按快照记录的原样重新创建每个世界，并保留文件原来的修改时间。",
+  "worlds.deleted.bulk.restore.each": "保留每个快照。",
+  "worlds.deleted.bulk.restore.cancel": "取消，保持删除状态",
+  "worlds.deleted.bulk.forgood.question": {
+    "other": "永久删除 {count} 个世界？"
+  },
+  "worlds.deleted.bulk.forgood.item": {
+    "other": "{world}：其 {count} 个快照（共 {size}），即文件夹 {folder}"
+  },
+  "worlds.deleted.bulk.forgood.undo": "此操作无法撤销。之后将无法再恢复这些世界。",
+  "worlds.deleted.bulk.forgood.count_label": "输入世界数量以确认",
+  "worlds.deleted.bulk.forgood.count_hint": "输入 {count} 以永久删除这些世界。",
+  "worlds.deleted.bulk.forgood.wrong_count": "请准确输入 {count}，或取消",
   "worlds.import.space_age.as_made": "与存档创建时相同",
   "worlds.import.space_age.turn_on": "启用太空时代",
   "worlds.import.space_age.turn_on_hint": "未使用太空时代创建的存档会在世界首次启动时转换为太空时代，且无法撤销。",

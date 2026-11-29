@@ -767,6 +767,61 @@ time[data-age-only] .time-short {
   display: none;
 }
 
+/* Deleted worlds: each panel's title row holds the world's tick box and
+   name, then Delete for good at its end, red with a trash icon, since it
+   acts on the whole world (DESIGN 8.3). The box's label is a 44 px target
+   that names the world for a screen reader; the box itself lines up with
+   the panel's text. */
+.deleted-world__head {
+  margin-block-end: calc(var(--space-4) - var(--space-3));
+}
+
+.deleted-world__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.deleted-world__tick {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--target-min);
+  block-size: var(--target-min);
+  margin-inline-start: calc((1.25rem - var(--target-min)) / 2);
+  cursor: pointer;
+}
+
+.deleted-world__tick input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-selected);
+}
+
+.deleted-world__title h2 {
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.deleted-world__forget::before {
+  content: "";
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  background: currentColor;
+  mask: var(--i-trash) center / contain no-repeat;
+}
+
+@media (forced-colors: active) {
+  .deleted-world__forget::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
+
 /* The world list on a wide screen is one table: the first row's fact names
    head the columns, so later rows keep theirs for screen readers only. */
 @media (min-width: 64rem) {

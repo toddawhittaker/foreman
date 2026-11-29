@@ -1306,6 +1306,25 @@ and Restore from its snapshot (6.5). (Todd's ruling, 2026-11-28.) (P0)
   `world-delete-for-good` and then deletes every remaining snapshot. It is
   refused while an operation holds the world. It takes two clicks and the
   typed name from the Deleted worlds page.
+- **Several at once.** Each deleted world's panel has a tick box named by
+  the world. With worlds ticked, Restore brings each back from its newest
+  remaining snapshot (normally "Before delete"), and Delete for good
+  removes each. One confirmation page lists them all: each world with the
+  snapshot it comes back from, or with its snapshots, size and folder and
+  that it cannot be undone. Decision (2026-11-28): bulk Delete for good
+  asks for the world's typed name when one world is ticked, as above, and
+  for the number of worlds when two or more are; the server checks it
+  against the worlds it lists, and a wrong value deletes nothing and shows
+  the page again with the field's error. Each world is done in turn, each
+  recorded as a single action records it (`restore`,
+  `world-delete-for-good`), and one failure does not stop the others.
+  Only deleted worlds are acted on: a live or archived world's id in the
+  form is refused. Afterwards Deleted worlds shows a toast for each result:
+  a restored world's toast names its snapshot and links the world (past
+  three, one toast counts them and links the world list), one toast counts
+  the worlds deleted for good, and an error toast names each world that
+  failed and why. A restore begun on Deleted worlds, one world or several,
+  returns to Deleted worlds (6.5).
 - **Nothing piles up.** Once a deleted world's last snapshot is gone,
   through the 30 days, Delete for good or deleting snapshots by hand
   (6.12), the world leaves the list and its `deleted.json` goes too. Only

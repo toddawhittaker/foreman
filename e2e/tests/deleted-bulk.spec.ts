@@ -1,0 +1,227 @@
+import { test, expect, checkPage, createAdmin, type Foreman } from "./foreman.js";
+import type { Page } from "@playwright/test";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+// Deleted worlds: the red Delete for good in each world's title row, and
+// ticking worlds to restore them or delete them for good together
+// (decisions 1-4, 2026-11-28; SPEC 5.10, DESIGN 8.3). Restores ask Docker
+// whether the game is running first (SPEC 6.5), so these use the fake game.
+test.use({ fakeGameOn: true });
+
+function seedWorld(f: Foreman, id: string, name: string) {
+  const dir = join(f.dataDir, "worlds", id);
+  for (const sub of ["saves", "mods", "config"]) mkdirSync(join(dir, sub), { recursive: true });
+  writeFileSync(join(dir, "world.json"), JSON.stringify({ format_version: 1, name, game_version: "2.0.72", space_age: true, created_at: "2026-11-01T10:00:00Z" }));
+  writeFileSync(join(dir, "saves", "base.zip"), `the save of ${name}`);
+}
+
+// Base stays active; Alpha and Bravo are deleted through the app, so each
+// has its "Before delete" snapshot.
+async function seedDeleted(page: Page, f: Foreman) {
+  await createAdmin(page);
+  seedWorld(f, "base", "Base");
+  const db = new DatabaseSync(join(f.dataDir, "foreman.db"));
+  try {
+    db.prepare("INSERT INTO active_worlds (world_id, since) VALUES (?, ?)").run("base", 0);
+  } finally {
+    db.close();
+  }
+  for (const [id, name] of [["alpha", "Alpha"], ["bravo", "Bravo"]]) {
+    seedWorld(f, id, name);
+    const res = await page.request.post(`/worlds/${id}/delete`, { form: { confirm_name: name } });
+    expect(res.status(), `delete ${name}`).toBeLessThan(400);
+  }
+  await page.goto("/deleted");
+}
+
+const panel = (page: Page, name: string) => page.locator("section.deleted-world", { has: page.getByRole("heading", { name, exact: true }) });
+const live = (f: Foreman, id: string) => existsSync(join(f.dataDir, "worlds", id));
+const snapshotsOf = (f: Foreman, id: string) => readdirSync(join(f.dataDir, "snapshots", id)).filter((n) => /^\d{8}T\d{6}Z/.test(n));
+
+// The boxes of every world panel, to show that ticking moves none of them.
+const panelBoxes = (page: Page) =>
+  page.locator("section.deleted-world").evaluateAll((els) => els.map((el) => {
+    const r = el.getBoundingClientRect();
+    return [r.x, r.y, r.width, r.height].map(Math.round);
+  }));
+
+for (const theme of ["light", "dark"] as const) {
+  test(`Delete for good is red, at the end of the title row (${theme})`, { tag: "@looks" }, async ({ page, foreman }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await seedDeleted(page, foreman);
+    const p = panel(page, "Alpha");
+    const open = p.getByRole("link", { name: "Delete for good Alpha" });
+    await expect(open).toHaveClass(/button--danger/);
+    // The same red as the danger button on a confirmation.
+    const colours = await open.evaluate((el) => {
+      const probe = document.createElement("button");
+      probe.className = "button button--danger";
+      document.body.append(probe);
+      const want = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { got: getComputedStyle(el).backgroundColor, want };
+    });
+    expect(colours.got).toBe(colours.want);
+    // It ends the row the name starts, above the snapshots.
+    const [box, name, table, inner] = await Promise.all([
+      open.boundingBox(), p.getByRole("heading", { name: "Alpha" }).boundingBox(), p.locator("table").boundingBox(),
+      p.evaluate((el) => { const r = el.getBoundingClientRect(); return r.right - parseFloat(getComputedStyle(el).paddingRight); }),
+    ]);
+    expect(Math.abs(box!.y + box!.height / 2 - (name!.y + name!.height / 2))).toBeLessThan(4);
+    expect(Math.abs(box!.x + box!.width - inner)).toBeLessThan(2);
+    expect(box!.y + box!.height).toBeLessThan(table!.y);
+    await expect(p.locator(".actions")).toHaveCount(0);
+    await checkPage(page);
+  });
+}
+
+test("tick two worlds and restore them; back on Deleted worlds with a link to each", async ({ page, foreman }) => {
+  await seedDeleted(page, foreman);
+  const bar = page.locator("[data-select-bar]");
+  await expect(bar).toBeHidden();
+  const before = await panelBoxes(page);
+  // The box's label names the world.
+  await page.getByRole("checkbox", { name: "Alpha", exact: true }).check();
+  await expect(bar).toBeVisible();
+  await expect(page.locator(".select-bar__count")).toHaveText("1");
+  expect(await panelBoxes(page)).toEqual(before);
+  // The whole 44 px label ticks, not only the box.
+  const label = await panel(page, "Bravo").locator(".deleted-world__tick").boundingBox();
+  await page.mouse.click(label!.x + 3, label!.y + 3);
+  await expect(page.getByRole("checkbox", { name: "Bravo", exact: true })).toBeChecked();
+  await expect(page.locator(".select-bar__count")).toHaveText("2");
+  expect(await panelBoxes(page)).toEqual(before);
+  await checkPage(page);
+
+  await page.getByRole("button", { name: "Restore selected" }).click();
+  await expect(page).toHaveURL("/deleted/restore/review");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Restore 2 deleted worlds?");
+  const items = page.locator(".confirm > ul").first().locator("li");
+  await expect(items).toHaveText([/^Alpha, from the snapshot "Before delete" taken /, /^Bravo, from the snapshot "Before delete" taken /]);
+  await expect(page.getByRole("link", { name: "Cancel, keep them deleted" })).toHaveAttribute("href", "/deleted");
+  await checkPage(page);
+  await page.getByRole("button", { name: "Restore 2 worlds" }).click();
+
+  await expect(page).toHaveURL(/\/deleted(\?.*)?$/);
+  const toasts = page.locator("#toasts .toast--success");
+  await expect(toasts.locator("p")).toHaveText([
+    'Done: Alpha is restored from the snapshot "Before delete". Open Alpha',
+    'Done: Bravo is restored from the snapshot "Before delete". Open Bravo',
+  ]);
+  await expect(toasts.getByRole("link", { name: "Open Bravo" })).toHaveAttribute("href", "/worlds/bravo");
+  await expect(page.getByText(/No deleted worlds/)).toBeVisible();
+  expect(live(foreman, "alpha") && live(foreman, "bravo")).toBe(true);
+  await checkPage(page);
+  await toasts.getByRole("link", { name: "Open Alpha" }).click();
+  await expect(page).toHaveURL("/worlds/alpha");
+});
+
+test("tick two worlds and delete them for good", async ({ page, foreman }) => {
+  await seedDeleted(page, foreman);
+  await page.getByRole("checkbox", { name: "Alpha", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Bravo", exact: true }).check();
+  await page.getByRole("button", { name: "Delete selected for good" }).click();
+  await expect(page).toHaveURL("/deleted/delete/review");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 worlds for good?");
+  const confirm = page.locator(".confirm");
+  await expect(confirm.locator("ul").first().locator("li")).toHaveText([
+    /^Alpha: its 1 snapshot \(.*\), the folder snapshots\/alpha$/, /^Bravo: its 1 snapshot \(.*\), the folder snapshots\/bravo$/]);
+  await expect(confirm).toContainText("You cannot undo this. These worlds can no longer be restored.");
+  await expect(page.getByRole("button", { name: "Delete for good" })).toHaveClass(/button--danger/);
+  await checkPage(page);
+
+  await page.getByLabel("Type the number of worlds to confirm").fill("3");
+  await page.getByRole("button", { name: "Delete for good" }).click();
+  await expect(page.locator("#confirm-count-error")).toHaveText("Error: Type 2 exactly, or cancel");
+  expect(snapshotsOf(foreman, "alpha")).toHaveLength(1);
+  await checkPage(page);
+
+  await page.getByLabel("Type the number of worlds to confirm").fill("2");
+  await page.getByRole("button", { name: "Delete for good" }).click();
+  await expect(page).toHaveURL(/\/deleted(\?.*)?$/);
+  await expect(page.locator("#toasts .toast--success p")).toHaveText("Done: Deleted 2 worlds for good.");
+  await expect(page.getByText(/No deleted worlds/)).toBeVisible();
+  expect(snapshotsOf(foreman, "alpha")).toEqual([]);
+  expect(snapshotsOf(foreman, "bravo")).toEqual([]);
+  await checkPage(page);
+});
+
+test("one world that cannot be restored does not stop the other", async ({ page, foreman }) => {
+  await seedDeleted(page, foreman);
+  // Alpha's snapshot loses its save, so its restore fails.
+  const snap = join(foreman.dataDir, "snapshots", "alpha", snapshotsOf(foreman, "alpha")[0]);
+  const zips = readdirSync(snap, { recursive: true, encoding: "utf8" }).filter((p) => p.endsWith(".zip"));
+  expect(zips.length).toBeGreaterThan(0);
+  for (const z of zips) rmSync(join(snap, z));
+
+  await page.getByRole("checkbox", { name: "Alpha", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Bravo", exact: true }).check();
+  await page.getByRole("button", { name: "Restore selected" }).click();
+  await page.getByRole("button", { name: "Restore 2 worlds" }).click();
+
+  await expect(page.locator("#toasts .toast--error")).toContainText("Alpha was not restored.");
+  await expect(page.locator("#toasts .toast--success p")).toHaveText('Done: Bravo is restored from the snapshot "Before delete". Open Bravo');
+  expect(live(foreman, "alpha")).toBe(false);
+  expect(live(foreman, "bravo")).toBe(true);
+  // Alpha is still listed, to try again or delete for good.
+  await expect(panel(page, "Alpha")).toBeVisible();
+  await expect(panel(page, "Bravo")).toHaveCount(0);
+  await checkPage(page);
+});
+
+test("keyboard only: tick, reach the bar, confirm", async ({ page, foreman }) => {
+  await seedDeleted(page, foreman);
+  await page.getByRole("checkbox", { name: "Alpha", exact: true }).focus();
+  await page.keyboard.press("Space");
+  // One Shift+Tab from the first box reaches the bar's last button.
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Delete selected for good" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Restore selected" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/deleted/restore/review");
+  const submit = page.getByRole("button", { name: "Restore 1 world" });
+  for (let i = 0; i < 40 && !(await submit.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(submit).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#toasts .toast--success p")).toHaveText('Done: Alpha is restored from the snapshot "Before delete". Open Alpha');
+  expect(live(foreman, "alpha")).toBe(true);
+});
+
+test("at phone width the title row and the bar fit", { tag: "@looks" }, async ({ page, foreman }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await seedDeleted(page, foreman);
+  await page.getByRole("checkbox", { name: "Alpha", exact: true }).check();
+  const bar = await page.locator("[data-select-bar]").boundingBox();
+  expect(bar!.x).toBeGreaterThanOrEqual(0);
+  expect(bar!.x + bar!.width).toBeLessThanOrEqual(320);
+  const open = await panel(page, "Alpha").getByRole("link", { name: "Delete for good Alpha" }).boundingBox();
+  expect(open!.x + open!.width).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await checkPage(page);
+});
+
+test.describe("without script", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the boxes and both buttons work as a plain form", async ({ page, foreman }) => {
+    await seedDeleted(page, foreman);
+    await expect(page.getByRole("button", { name: "Restore selected" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete selected for good" })).toBeVisible();
+    // Nothing ticked: the server says so.
+    await page.getByRole("button", { name: "Restore selected" }).click();
+    await expect(page.getByText(/Nothing is ticked\./).first()).toBeVisible();
+    await page.goto("/deleted");
+    await page.getByRole("checkbox", { name: "Bravo", exact: true }).check();
+    await page.getByRole("button", { name: "Delete selected for good" }).click();
+    // One world asks for its name, as the single page does (SPEC 5.10).
+    await expect(page.getByLabel("Type the number of worlds to confirm")).toHaveCount(0);
+    await page.getByLabel("Type the world's name to confirm").fill("Bravo");
+    await page.getByRole("button", { name: "Delete for good" }).click();
+    await expect(page.locator("#toasts .toast--success p")).toHaveText("Done: Deleted the world for good.");
+    expect(snapshotsOf(foreman, "bravo")).toEqual([]);
+    expect(snapshotsOf(foreman, "alpha")).toHaveLength(1);
+  });
+});

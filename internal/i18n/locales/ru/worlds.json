@@ -544,6 +544,55 @@
   "worlds.deleted.gone": "Мир удалён навсегда.",
   "worlds.deleted.purge_at": "Будет удалён навсегда {date}.",
   "worlds.deleted.purge_unknown": "Дата, когда этот мир будет удалён навсегда, будет назначена в течение часа.",
+  "worlds.deleted.select_hint": "Отметьте миры и выберите «Восстановить выбранные» или «Удалить выбранные навсегда». Ничего не изменится до подтверждения.",
+  "worlds.deleted.restore_selected": "Восстановить выбранные",
+  "worlds.deleted.forgood_selected": "Удалить выбранные навсегда",
+  "worlds.deleted.restored.link": "Открыть мир {world}",
+  "worlds.deleted.restored_many": {
+    "one": "Восстановлен {count} мир. {link}",
+    "few": "Восстановлено {count} мира. {link}",
+    "many": "Восстановлено {count} миров. {link}"
+  },
+  "worlds.deleted.restored_many.link": "Открыть список миров",
+  "worlds.deleted.gone_many": {
+    "one": "Навсегда удалён {count} мир.",
+    "few": "Навсегда удалено {count} мира.",
+    "many": "Навсегда удалено {count} миров."
+  },
+  "worlds.deleted.bulk.nothing_ticked": "Ничего не отмечено. Вернитесь, отметьте миры и выберите «Восстановить выбранные» или «Удалить выбранные навсегда».",
+  "worlds.deleted.bulk.back": "Назад к удалённым мирам",
+  "worlds.deleted.bulk.not_deleted": "Его больше нет среди удалённых миров, или его снимок пропал.",
+  "worlds.deleted.bulk.fault": "Foreman не смог это сделать. Причина указана в журнале.",
+  "worlds.deleted.bulk.restore_failed": "Мир {world} не восстановлен. {reason}",
+  "worlds.deleted.bulk.forgood_failed": "Мир {world} не удалён навсегда. {reason}",
+  "worlds.deleted.bulk.restore.question": {
+    "one": "Восстановить {count} удалённый мир?",
+    "few": "Восстановить {count} удалённых мира?",
+    "many": "Восстановить {count} удалённых миров?"
+  },
+  "worlds.deleted.bulk.restore.button": {
+    "one": "Восстановить {count} мир",
+    "few": "Восстановить {count} мира",
+    "many": "Восстановить {count} миров"
+  },
+  "worlds.deleted.bulk.restore.item": "{world}, из снимка «{label}», сделанного {when}",
+  "worlds.deleted.bulk.restore.recreate": "Каждый мир будет создан заново точно таким, каким его записал снимок, с исходным временем изменения файлов.",
+  "worlds.deleted.bulk.restore.each": "Каждый снимок будет сохранён.",
+  "worlds.deleted.bulk.restore.cancel": "Отмена, оставить их удалёнными",
+  "worlds.deleted.bulk.forgood.question": {
+    "one": "Удалить навсегда {count} мир?",
+    "few": "Удалить навсегда {count} мира?",
+    "many": "Удалить навсегда {count} миров?"
+  },
+  "worlds.deleted.bulk.forgood.item": {
+    "one": "{world}: его {count} снимок ({size}) — папка {folder}",
+    "few": "{world}: его {count} снимка ({size} всего) — папка {folder}",
+    "many": "{world}: его {count} снимков ({size} всего) — папка {folder}"
+  },
+  "worlds.deleted.bulk.forgood.undo": "Отменить это нельзя. Эти миры больше не удастся восстановить.",
+  "worlds.deleted.bulk.forgood.count_label": "Введите число миров для подтверждения",
+  "worlds.deleted.bulk.forgood.count_hint": "Введите {count}, чтобы удалить эти миры навсегда.",
+  "worlds.deleted.bulk.forgood.wrong_count": "Введите {count} точно так же или отмените",
   "worlds.import.space_age.as_made": "Как в сохранении",
   "worlds.import.space_age.turn_on": "Включить Space Age",
   "worlds.import.space_age.turn_on_hint": "Сохранение, созданное без Space Age, будет преобразовано при первом запуске мира, и отменить это нельзя.",
