@@ -14,7 +14,7 @@ import (
 func renderComponent(t *testing.T, name string, data any) (string, error) {
 	t.Helper()
 	var b bytes.Buffer
-	err := newTestRenderer(t).pages[i18n.English]["server"].ExecuteTemplate(&b, name, data)
+	err := pageTemplate(t, newTestRenderer(t), i18n.English, "server").ExecuteTemplate(&b, name, data)
 	return b.String(), err
 }
 
