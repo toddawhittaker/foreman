@@ -297,7 +297,9 @@ func spTail(b []byte, n int) string {
 // aSaveWithTicks makes the world's save one the game has played for a few
 // seconds: it starts the world with auto-pause off and stops it, which saves.
 // A save made by --create has tick 0, which would prove nothing about
-// game.tick. It returns the save's name.
+// game.tick. The start reads no players first (SPEC 8.14, read before a
+// start), so the played save is left with no record, as callers expect. It
+// returns the save's name.
 func (e *gameEnv) aSaveWithTicks(t *testing.T, c *Controller, id string) string {
 	t.Helper()
 	ctx := context.Background()
@@ -311,7 +313,11 @@ func (e *gameEnv) aSaveWithTicks(t *testing.T, c *Controller, id string) string 
 	if err := os.WriteFile(p, settings, 0o600); err != nil { //nolint:gosec // the test's own world folder
 		t.Fatal(err)
 	}
-	if err := c.Start(ctx, id, admin, StartOptions{}); err != nil {
+	auto := c.seeds.noAuto
+	c.seeds.noAuto = true
+	err = c.Start(ctx, id, admin, StartOptions{})
+	c.seeds.noAuto = auto
+	if err != nil {
 		t.Fatalf("start: %v\nlog:\n%s", err, strings.Join(logLines(c, id), "\n"))
 	}
 	save := c.Status(id).Save
