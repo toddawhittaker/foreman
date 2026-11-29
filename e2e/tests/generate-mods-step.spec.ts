@@ -73,7 +73,11 @@ test("with the plan empty, step 2's Mods matching and Plan are one height with t
   const where = () =>
     page.evaluate(() => {
       const box = (sel: string) => document.querySelector(sel)?.getBoundingClientRect();
-      return { results: box("#results")!, plan: box("#plan-panel")!, resultsArt: box("#results > .empty--art"), planArt: box("#plan-panel > .empty--art") };
+      // How tall the plan's own parts make it: its last part, then its padding and border.
+      const plan = document.querySelector("#plan-panel")!;
+      const cs = getComputedStyle(plan);
+      const own = plan.lastElementChild!.getBoundingClientRect().bottom - plan.getBoundingClientRect().top + parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth);
+      return { results: box("#results")!, plan: box("#plan-panel")!, resultsArt: box("#results > .empty--art"), planArt: box("#plan-panel > .empty--art"), own };
     });
   const before = await where();
   expect(Math.abs(before.results.top - before.plan.top)).toBeLessThanOrEqual(0.5);
@@ -87,12 +91,73 @@ test("with the plan empty, step 2's Mods matching and Plan are one height with t
   expect(Math.abs(hits.plan.top - before.plan.top)).toBeLessThanOrEqual(0.5);
   expect(Math.abs(hits.planArt!.top - before.planArt!.top)).toBeLessThanOrEqual(0.5);
   // Its own height again, not the hits' column.
-  expect(hits.plan.height).toBeLessThan(hits.results.height);
+  expect(Math.abs(hits.plan.height - hits.own)).toBeLessThanOrEqual(0.5);
 
   await page.getByRole("button", { name: "Add fp-pair to the plan" }).click();
   await expect(page.locator("#plan-panel")).not.toHaveClass(/plan-panel--empty/);
   expect(Math.abs((await where()).plan.top - before.plan.top)).toBeLessThanOrEqual(0.5);
   await checkPage(page);
+});
+
+// DESIGN 8.11, "nothing moves": "Mods matching" leads with what the search
+// looks in and the Browse the portal link in every state, so the notes and
+// the link keep their box as the results change under them: before a
+// search, with hits, with none, a refused search, a pasted link to no mod
+// and the portal out of reach. Beside them the empty plan's top and drawing
+// stay put too.
+test("Mods matching's notes and Browse link keep their place in every state of the results", { tag: "@looks" }, async ({ page, foreman, fakeGame, fakePortal }) => {
+  const phone = test.info().project.name.startsWith("phone");
+  await fakePortal!.add("fp-notes", "1.0.0", ["base >= 2.0"], "2.1");
+  await setUp(page, foreman, fakeGame!);
+  const id = await generate(page, "Notes world");
+  if (!phone) await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/worlds/${id}/mods`);
+  await expect(page.locator("#mods-view-find")).toBeChecked();
+  const where = () =>
+    page.evaluate(() => {
+      const box = (sel: string) => {
+        const r = document.querySelector(sel)!.getBoundingClientRect();
+        // On the page, not the window: typing on a phone may scroll it.
+        return { top: r.top + scrollY, left: r.left + scrollX, width: r.width, height: r.height };
+      };
+      return {
+        notes: box("#results > .mods-find__notes"),
+        link: box("#mod-paste-hint > a"),
+        plan: box("#plan-panel"),
+        planArt: document.querySelector("#plan-panel > .empty--art") ? box("#plan-panel > .empty--art") : null,
+      };
+    });
+  const before = await where();
+  const box = page.getByLabel("Mod name");
+  // The portal out of reach first, before a search fills Foreman's cache.
+  const states: [string, string, () => Promise<void>][] = [
+    ["unreachable", "fp-down", () => expect(page.locator("#results .message--error")).toBeVisible()],
+    ["hits", "fp-notes", () => expect(page.locator("#results .hits")).toBeVisible()],
+    ["no hits", "zz-nothing", () => expect(page.locator("#results > .empty")).toContainText("No mod for Factorio")],
+    ["refused", "a".repeat(150), () => expect(page.locator("#mod-search-error")).toBeVisible()],
+    ["missed link", "https://mods.factorio.com/mod/fp-not-there", () => expect(page.locator("#results > .empty")).toContainText("fp-not-there")],
+  ];
+  for (const [state, query, shown] of states) {
+    // At phone width the heading quotes the pasted link over more lines,
+    // which moves what follows it; that is the heading's own words.
+    if (phone && state === "missed link") continue;
+    await fakePortal!.failApi(state === "unreachable" ? 500 : 0);
+    await box.fill(query);
+    await shown();
+    const now = await where();
+    expect(now.notes, `${state}: the notes`).toEqual(before.notes);
+    expect(now.link, `${state}: Browse the portal`).toEqual(before.link);
+    if (phone) continue;
+    expect(Math.abs(now.plan.top - before.plan.top), `${state}: the plan's top`).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(now.planArt!.top - before.planArt!.top), `${state}: the plan's drawing`).toBeLessThanOrEqual(0.5);
+  }
+  // A pick ends the pair; the notes stay where they were.
+  await box.fill("fp-notes");
+  await page.getByRole("button", { name: "Add fp-notes to the plan" }).click();
+  await expect(page.locator("#plan-panel")).not.toHaveClass(/plan-panel--empty/);
+  const picked = await where();
+  expect(picked.notes, "a pick: the notes").toEqual(before.notes);
+  expect(picked.link, "a pick: Browse the portal").toEqual(before.link);
 });
 
 // SPEC 5.6: with a plan, step 2's main button is "Next: Review N mods". The

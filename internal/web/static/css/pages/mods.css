@@ -1577,24 +1577,77 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* Before any hit, "Mods matching" leads with its sentence and drawing and
-   its notes follow, so its drawing sits right under the title band, where
-   an empty plan draws its own: the two blueprint ghosts line up and keep
-   their place when hits come. The notes are hints on the box, so either
-   order reads (DESIGN 8.11). */
-#results:has(> .empty) > .mods-find__notes {
-  order: 1;
+/* The hits are one part of "Mods matching", as an error or the empty state
+   is, so its body is one item of the row below. They are their own
+   container, as wide as the panel's inside, so their layout does not
+   depend on the panel being one. */
+.mod-found__list {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
 }
 
-/* Side by side in the Find a mod view, an empty plan beside results with no
-   hits is a pair with them: one height, the row's. Once hits come the plan
-   is its own height again and sticks as before; its top and its drawing
-   stay where they were. Without script both views show, so there is no
-   pair. */
+/* Side by side in the Find a mod view, an empty plan and "Mods matching"
+   share their rows: the title band, the notes, the body. "Mods matching"
+   keeps its notes at the top in every state, so the Browse link never
+   moves, and the empty plan leaves the notes' row blank above its drawing,
+   so the two blueprint drawings are level however the notes wrap. Before
+   any hit the plan runs to the last row too, so the pair is one height;
+   once hits come it ends with its drawing, its own height, and sticks as
+   before, its top and drawing where they were. A plan with mods in it, or
+   with an error, is not part of the pair. The pair is known by the plan's
+   empty state, not its class: htmx keeps the old class on a redrawn plan
+   until the settle, a frame after its mods show. Without script both views
+   show, so there is no pair (DESIGN 8.11). */
 @media (scripting: enabled) {
   @container (min-width: 60rem) {
-    .split--mods:has(#mods-view-find:checked):not(:has(#results .hits)) > .mod-side:has(> .plan-panel--empty) {
-      align-content: stretch;
+    /* The bar, then the title bands, the notes, the bodies, and what the
+       longer body runs past the other. The shared rows have no gaps of
+       their own, so a short list of hits ends with the plan beside it; the
+       panels keep their own gaps, and the bar its 16 px. */
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) {
+      grid-template-rows: auto auto auto auto minmax(0, 1fr);
+      row-gap: 0;
+    }
+
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) > .mods-bar {
+      margin-block-end: var(--space-4);
+    }
+
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) > :is(.mods-main, .mod-side) {
+      grid-row: 2 / -1;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+
+    /* A container is laid out on its own and cannot share its parent's
+       rows, so the two panels are not containers here; nothing in an empty
+       plan or in the results' notes, error or empty state asks their width. */
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #results,
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #plan-panel {
+      container-type: normal;
+      display: grid;
+      grid-row: 1 / -1;
+      grid-template-rows: subgrid;
+    }
+
+    /* Each part keeps its own height at the top of its rows, so nothing in
+       it moves when the pair ends; the title bands fill their shared row. */
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) :is(#results, #plan-panel) > :not(h2, .plan-panel__head) {
+      align-self: start;
+    }
+
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #results > :not(h2, .mods-find__notes) {
+      grid-row: 3 / -1;
+    }
+
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #plan-panel > .empty {
+      grid-row: 3;
+    }
+
+    .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)):has(#results .hits) #plan-panel {
+      grid-row: 1 / 4;
     }
   }
 }

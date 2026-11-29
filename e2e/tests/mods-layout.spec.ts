@@ -261,24 +261,42 @@ test("on a wide screen the Plan card's top lines up with the first panel under t
 
 // DESIGN 8.11: a finished world's Find a mod view draws the pair as step 2
 // does: before a search, with nothing in the plan, "Mods matching" and "Plan"
-// are one height and their blueprint drawings are level.
+// are one height and their blueprint drawings are level. The notes stay at
+// the top of "Mods matching"; the empty plan keeps the same room above its
+// drawing, so the drawings stay level at every wide width and at large text,
+// where the notes wrap.
 test("with the plan empty, Find a mod's Mods matching and Plan are one height with their drawings level", { tag: "@looks" }, async ({ page, foreman }, info) => {
   test.skip(info.project.name.startsWith("phone"), "on a phone the plan follows the results");
   await createAdmin(page);
   seedWorld(foreman, { mods: {} });
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/worlds/base/mods");
-  await showModsView(page, "find");
-  const [results, plan, resultsArt, planArt] = await page.evaluate(() =>
-    ["#results", "#plan-panel", "#results > .empty--art", "#plan-panel > .empty--art"].map((sel) => {
-      const r = document.querySelector(sel)!.getBoundingClientRect();
-      return { top: r.top, height: r.height };
-    }),
-  );
-  expect(Math.abs(results.top - plan.top)).toBeLessThanOrEqual(0.5);
-  expect(Math.abs(results.height - plan.height)).toBeLessThanOrEqual(0.5);
-  expect(Math.abs(resultsArt.top - planArt.top)).toBeLessThanOrEqual(0.5);
+  const sizes = [
+    { width: 1280, font: "" },
+    { width: 1600, font: "" },
+    { width: 2200, font: "" },
+    { width: 2600, font: "200%" },
+  ];
+  for (const { width, font } of sizes) {
+    const at = `${width} px${font ? `, text at ${font}` : ""}`;
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/worlds/base/mods");
+    if (font) await page.evaluate((font) => (document.documentElement.style.fontSize = font), font);
+    await showModsView(page, "find");
+    const [results, plan, resultsArt, planArt, notes, hint] = await page.evaluate(() =>
+      ["#results", "#plan-panel", "#results > .empty--art", "#plan-panel > .empty--art", "#results > .mods-find__notes", "#mod-search-hint"].map((sel) => {
+        const r = document.querySelector(sel)!.getBoundingClientRect();
+        return { top: r.top, height: r.height };
+      }),
+    );
+    expect(Math.abs(results.top - plan.top), `${at}: side by side`).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(results.height - plan.height), `${at}: one height`).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(resultsArt.top - planArt.top), `${at}: the drawings level`).toBeLessThanOrEqual(0.5);
+    // The notes lead the card, above its drawing.
+    expect(notes.top + notes.height, `${at}: the notes above the drawing`).toBeLessThanOrEqual(resultsArt.top);
+    // At large text the notes take more than one line.
+    if (font) expect(notes.height, `${at}: the notes wrap`).toBeGreaterThan(hint.height * 1.5);
+  }
   // The Installed mods view is taller; the plan keeps its own height there.
+  await page.evaluate(() => (document.documentElement.style.fontSize = ""));
   await showModsView(page, "installed");
   const [main, side] = await page.evaluate(() => [".mods-main", "#plan-panel"].map((sel) => document.querySelector(sel)!.getBoundingClientRect().height));
   expect(side).toBeLessThan(main);

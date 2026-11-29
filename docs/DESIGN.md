@@ -3958,13 +3958,16 @@ bar keeps its frame while the other cards lie flat.
 
 - "Mods matching" is always there. Before a search it says "Type at
   least 2 characters of a mod's name in Find a mod. Matching mods show
-  here." with the blueprint drawing (7.6), right under its title band, and
-  the notes on what the search looks in follow it. On a wide screen,
-  beside an empty plan, the two plates are a pair: one height, the row's,
-  and their drawings level, as each sits right under a title band of the
-  same height. Once hits come the plan is its own height again and sticks;
-  its top and its drawing stay where they were, so neither a search nor a
-  pick moves them. The finished world's Find a mod view and Generate's
+  here." with the blueprint drawing (7.6). The notes on what the search
+  looks in, with "Browse the portal", lead the panel under its title band
+  in every state (before a search, hits, none, an error, the portal out of
+  reach), so the link never moves. Decision (2026-11-28): on a wide screen,
+  beside an empty plan, the two plates are a pair that share their rows,
+  the title band, the notes and the body: one height, the row's, and their
+  drawings level, as the plan leaves the notes' row blank above its
+  drawing however the notes wrap (CSS subgrid, no script). Once hits come
+  the plan is its own height again and sticks; its top and its drawing
+  stay where they were, so neither a search nor a pick moves them. The finished world's Find a mod view and Generate's
   step 2 draw the pair the same way. With script, typing replaces only this panel 300 ms after the
   last key (htmx); under 2 characters the server sends that sentence back
   and asks the portal nothing. A reply that no longer matches the box is
