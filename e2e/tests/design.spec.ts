@@ -346,6 +346,8 @@ test("the error toast specimen matches the sign-in page's toast, in both themes"
     await page.getByLabel("Password", { exact: true }).fill(adminPassword + " not");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.locator("#toasts > .toast--error")).toBeVisible();
+    // Read once it has slid in (DESIGN 6, "Toasts"), not mid-fade.
+    await page.locator("#toasts > .toast--error").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => {}));
     for (const [sel, box] of parts) {
       expect.soft(await look(page.locator("#toasts").locator(sel), box), `${theme}: ${sel}`).toEqual(specimen[`${theme} ${sel}`]);
     }

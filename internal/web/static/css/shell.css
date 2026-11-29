@@ -1864,7 +1864,21 @@ main > .crumb {
        (WCAG 1.4.10). */
     max-block-size: calc(100dvh - var(--site-room, 3.5rem) - 2 * var(--space-4));
     overflow-y: auto;
+    /* A toast sliding in from the side never shows a scroll bar. */
+    overflow-x: hidden;
     pointer-events: none;
+  }
+
+  /* A new toast slides in from the window's edge at the foot of the stack
+     and fades in, over the same 330 ms as every other motion (DESIGN 6,
+     Motion). A CSS animation starts with the first paint, so a toast drawn
+     with the page never shows still first. One carried from the last page
+     (toast.js marks it) shows in place, so the toasts already shown never
+     move when a new one comes. */
+  @media (prefers-reduced-motion: no-preference) {
+    .toasts > .toast:not([data-carried]) {
+      animation: toast-in 330ms ease-out;
+    }
   }
 
   /* A control scrolled into view clears the stack (WCAG 2.4.11). The page
@@ -1877,6 +1891,18 @@ main > .crumb {
   .toast {
     pointer-events: auto;
     box-shadow: var(--shadow-pop);
+  }
+
+  /* A toast fading out takes no pointer; the ones sliding up pass over it. */
+  .toast[data-closing] {
+    pointer-events: none;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: calc(100% + var(--space-4)) 0;
   }
 }
 
