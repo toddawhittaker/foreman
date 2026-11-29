@@ -231,8 +231,9 @@ func TestPlanPanelTree(t *testing.T) {
 	_, body := g.getStatus(modsPath(id))
 	panel := squash(plain(between(body, `id="plan-panel"`, "</section>")))
 	// beta, picked last, is listed first.
-	beta := panel[strings.Index(panel, `<li class="plan-tree__pick">`):strings.LastIndex(panel, `<li class="plan-tree__pick">`)]
-	alpha := panel[strings.LastIndex(panel, `<li class="plan-tree__pick">`):]
+	// Each mod is keyed for the list's motion (DESIGN 6, Motion).
+	beta := panel[strings.Index(panel, `<li class="plan-tree__pick" data-flip="pick-beta">`):strings.Index(panel, `<li class="plan-tree__pick" data-flip="pick-alpha">`)]
+	alpha := panel[strings.Index(panel, `<li class="plan-tree__pick" data-flip="pick-alpha">`):]
 
 	dep := func(name, version, of string) string {
 		return `<span class="plan-tree__name">` + portalName(name) + `</span><span class="mod-ver" translate="no">` + version +
@@ -244,10 +245,10 @@ func TestPlanPanelTree(t *testing.T) {
 		t.Errorf("alpha repeats the shared lib:\n%s", alpha)
 	}
 	wantIn(t, "beta", beta,
-		dep("old", "1.0.0", "beta")+`<p class="plan-tree__note">Will update to 2.0.0</p>`,
-		`<span class="plan-tree__name"><span class="mod-title ident" translate="no">gone</span></span></div><p class="plan-tree__why">Needed by beta</p><p class="plan-tree__warn"><strong class="visually-hidden">Warning:</strong> Not on the mod portal</p>`)
+		dep("old", "1.0.0", "beta")+`<p class="plan-tree__note" data-flip="note">Will update to 2.0.0</p>`,
+		`<span class="plan-tree__name"><span class="mod-title ident" translate="no">gone</span></span></div><p class="plan-tree__why">Needed by beta</p><p class="plan-tree__warn" data-flip="warn-0"><strong class="visually-hidden">Warning:</strong> Not on the mod portal</p>`)
 	// core hangs under lib, not beside it.
-	if !strings.Contains(beta, `<p class="plan-tree__why">Needed by beta and alpha</p><ul class="plan-tree__deps" role="list"><li class="plan-tree__dep"><div class="plan-tree__row">`+
+	if !strings.Contains(beta, `<p class="plan-tree__why">Needed by beta and alpha</p><ul class="plan-tree__deps" role="list"><li class="plan-tree__dep" data-flip="dep-core"><div class="plan-tree__row">`+
 		`<span class="plan-tree__name">`+portalName("core")+`</span>`) {
 		t.Error("core is not nested under lib")
 	}
@@ -268,7 +269,7 @@ func TestPlanPanelInstalledPick(t *testing.T) {
 	g.pick(id, "alpha")
 	_, body := g.getStatus(modsPath(id))
 	wantIn(t, "installed pick", plain(between(body, `id="plan-panel"`, "</section>")),
-		`<p class="plan-tree__note">Already installed</p>`, ">Review the plan</a>")
+		`<p class="plan-tree__note" data-flip="note">Already installed</p>`, ">Review the plan</a>")
 }
 
 // SPEC 9.2: a portal that cannot be reached still lists the picks by name,
@@ -426,11 +427,11 @@ func TestPlanPanelNewestFirst(t *testing.T) {
 	g.pick(id, "alpha", "beta", "gamma")
 	_, body := g.getStatus(modsPath(id))
 	panel := squash(plain(between(body, `id="plan-panel"`, "</section>")))
-	picks := strings.Split(panel, `<li class="plan-tree__pick">`)[1:]
+	picks := strings.Split(panel, `<li class="plan-tree__pick" data-flip="pick-`)[1:]
 	var order []string
 	for _, p := range picks {
 		for _, n := range []string{"alpha", "beta", "gamma"} {
-			if strings.HasPrefix(p, `<div class="plan-tree__row"><span class="plan-tree__name">`+portalName(n)) {
+			if strings.HasPrefix(p, n+`"><div class="plan-tree__row"><span class="plan-tree__name">`+portalName(n)) {
 				order = append(order, n)
 			}
 		}

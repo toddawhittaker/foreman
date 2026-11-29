@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, openModTools, setUpModsWorld, showModsView, version20 } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, openModTools, setUpModsWorld, showModsView, version20, motionDone } from "./foreman.js";
 import type { Page } from "@playwright/test";
 
 // On a wide screen the Plan card sticks in view while the page scrolls,
@@ -114,6 +114,7 @@ test.describe("a long plan on a wide screen", () => {
     await page.locator(`#mod-${n}-hit`).getByRole("button", { name: `Add ${n} to the plan`, exact: true }).click();
     await expect(page.locator(`#mod-${n}-hit`)).toContainText("In plan");
     await expect(plan(page).locator(".plan-tree__pick")).toHaveCount(caps.indexOf(n) + 1);
+    await motionDone(page);
   };
   // The element is inside the window and is what a click at its centre hits.
   const seen = (page: Page, sel: string) =>

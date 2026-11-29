@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, image21, live, openModTools } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, image21, live, openModTools, motionDone } from "./foreman.js";
 import { newMapPath } from "./newmap.js";
 import type { Locator, Page } from "@playwright/test";
 
@@ -144,6 +144,7 @@ test("Mods matching's notes and Browse link keep their place in every state of t
     await fakePortal!.failApi(state === "unreachable" ? 500 : 0);
     await box.fill(query);
     await shown();
+    await motionDone(page);
     const now = await where();
     expect(now.notes, `${state}: the notes`).toEqual(before.notes);
     expect(now.link, `${state}: Browse the portal`).toEqual(before.link);
@@ -155,6 +156,7 @@ test("Mods matching's notes and Browse link keep their place in every state of t
   await box.fill("fp-notes");
   await page.getByRole("button", { name: "Add fp-notes to the plan" }).click();
   await expect(page.locator("#plan-panel")).not.toHaveClass(/plan-panel--empty/);
+  await motionDone(page);
   const picked = await where();
   expect(picked.notes, "a pick: the notes").toEqual(before.notes);
   expect(picked.link, "a pick: Browse the portal").toEqual(before.link);
@@ -176,6 +178,7 @@ test("step 2's Next reviews the plan, and the review's Next installs it and goes
   const next = foot.getByRole("link", { name: "Next: Review 1 mod" });
   await expect(next).toHaveClass(/button--primary/);
   await expect(page.getByRole("link", { name: /Review and install/ })).toHaveCount(0);
+  await motionDone(page);
   // At the top of the page nothing covers it; on a phone the plan bar does not hold to the foot over it.
   await page.evaluate(() => window.scrollTo(0, 0));
   expect(await next.evaluate((el) => {

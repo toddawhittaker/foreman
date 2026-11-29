@@ -17,7 +17,7 @@
   <h2 id="results-heading" tabindex="-1"{{if and .Paged (not .Problems)}} autofocus{{end}}>{{if .Searched}}{{t "mods.search.results_heading" "query" .Query}}{{else}}{{t "mods.search.results_heading_empty"}}{{end}}</h2>
   {{- if .Tab}}
   {{- /* On the tab the search box sits in the view switch's row, so what it looks in leads its results. */}}
-  <div class="mods-find__notes">
+  <div class="mods-find__notes" data-flip="results-notes">
     <p class="hint" id="mod-search-hint">{{t "mods.search.hint" "line" .Line}}</p>
     {{template "portal-browse" .Line}}
   </div>
@@ -26,11 +26,11 @@
   {{- /* Inside the panel so a typed search shows it too; modsearch.js ties it to the box after a swap. */}}
   <p class="error" id="mod-search-error"><strong>{{t "common.error.label"}}</strong> {{msg .QueryError}}</p>
   {{- else if .Unreachable}}
-  <div class="message message--error">
+  <div class="message message--error" data-flip="results-unreachable">
     <p><strong>{{t "common.error.label"}}</strong> {{t "mods.search.unreachable"}}</p>
   </div>
   {{- else if not .Query}}
-  {{template "empty" (empty "mods" (t "mods.search.start"))}}
+  {{template "empty" (empty "mods" (t "mods.search.start") "results-start")}}
   {{- else if .Results.Rows}}
   {{- $p := .}}
   {{- /* One part of the panel, as the error and the empty state are, so the results' body takes one row of the row the empty plan shares (DESIGN 8.11). */}}
@@ -64,9 +64,9 @@
   {{template "result-pager" (.Pager "bottom")}}
   </div>
   {{- else if not .LinkMiss.IsZero}}
-  {{template "empty" (empty "mods" (msg .LinkMiss))}}
+  {{template "empty" (empty "mods" (msg .LinkMiss) "results-miss")}}
   {{- else}}
-  {{template "empty" (empty "mods" (t "mods.search.none" "line" .Line))}}
+  {{template "empty" (empty "mods" (t "mods.search.none" "line" .Line) "results-none")}}
   {{- end}}
 </section>
 {{- end}}
@@ -114,7 +114,7 @@
 {{- $where := .Where}}
 {{- with .Search.Results}}
 {{- if gt .Pages 1}}
-<nav class="pager result-pager" aria-label="{{if eq $where "top"}}{{t "mods.hits.pages_top"}}{{else}}{{t "mods.hits.pages_bottom"}}{{end}}" hx-target="#results" hx-select="#results" hx-swap="outerHTML"{{if not $p.Tab}} hx-push-url="true"{{end}}>
+<nav class="pager result-pager" data-flip="pager-{{$where}}" aria-label="{{if eq $where "top"}}{{t "mods.hits.pages_top"}}{{else}}{{t "mods.hits.pages_bottom"}}{{end}}" hx-target="#results" hx-select="#results" hx-swap="outerHTML"{{if not $p.Tab}} hx-push-url="true"{{end}}>
   {{- if gt .Page 1}}
   <a href="{{$p.PagePath .Prev}}" class="button button--quiet result-pager__step" rel="prev" hx-get="{{$p.PagePath .Prev}}">{{t "mods.hits.prev"}}</a>
   {{- else}}
@@ -141,7 +141,7 @@
 {{/* The world's unfinished plan beside the results: each picked mod with what it needs under it (SPEC 9.2). On a phone it follows the results and holds to the bottom of the screen once it has a mod. Takes PlanPanel. */}}
 {{define "plan-panel" -}}
 <section class="panel plan-panel{{if not .Picks}} plan-panel--empty{{end}}{{if .Step}} plan-panel--step{{end}}" id="plan-panel" aria-labelledby="plan-heading">
-  <div class="group__head plan-panel__head">
+  <div class="group__head plan-panel__head" data-flip="plan-head">
     <h2 id="plan-heading" tabindex="-1">{{t "mods.plan_panel.heading"}}</h2>
     {{- with .Picks}}<span class="count" aria-hidden="true">{{if and $.Count (not $.Unreachable)}}{{$.Count}}{{else}}{{len .}}{{end}}</span>{{end}}
   </div>
@@ -152,20 +152,20 @@
   <p class="error" id="plan-error"><strong>{{t "common.error.label"}}</strong> {{msg .Error}}</p>
   {{- end}}
   {{- if not .Picks}}
-  {{template "empty" (empty "mods" (t "mods.plan_panel.empty"))}}
+  {{template "empty" (empty "mods" (t "mods.plan_panel.empty") "plan-empty")}}
   {{- else}}
   {{- /* Open beside the results on a wide screen; on a phone a one-line bar that opens to the list. */}}
   <details class="plan-panel__list" id="plan-list" data-open-wide="64rem">
-    <summary><span class="plan-panel__sum">{{t "mods.plan_panel.summary" "count" (or (and (not .Unreachable) .Count) (len .Picks))}}</span> <span class="plan-panel__names" translate="no">{{.Names}}</span></summary>
+    <summary data-flip="plan-summary"><span class="plan-panel__sum">{{t "mods.plan_panel.summary" "count" (or (and (not .Unreachable) .Count) (len .Picks))}}</span> <span class="plan-panel__names" translate="no">{{.Names}}</span></summary>
     {{- if .Unreachable}}
-    <div class="message message--warning">
+    <div class="message message--warning" data-flip="plan-unreachable">
       <p><strong>{{t "common.label.warning"}}</strong> {{t "mods.plan_panel.unreachable"}}</p>
       <div class="actions"><a href="{{.Return}}" class="button">{{t "mods.status.retry"}}</a></div>
     </div>
     {{- end}}
     <ul class="plan-tree" role="list">
       {{- range .Roots}}
-      <li class="plan-tree__pick">
+      <li class="plan-tree__pick" data-flip="pick-{{.Name}}">
         <div class="plan-tree__row">
           <span class="plan-tree__name">{{template "mod-name" (modName .Name .Title .Linked)}}</span>
           {{- with .Version}} <span class="mod-ver" translate="no">{{.}}</span>{{end}}
@@ -183,13 +183,13 @@
       </li>
       {{- end}}
     </ul>
-    <p class="hint">{{tHTML "mods.plan_panel.started" "when" (momentUTC .Started)}} {{t "mods.plan_panel.review_hint"}}</p>
-    <form method="post" action="{{.ClearPath}}" class="plan-panel__clear" hx-post="{{.ClearPath}}" hx-target="#plan-panel" hx-swap="outerHTML" hx-include="[data-row]" hx-disabled-elt="find button">
+    <p class="hint" data-flip="plan-started">{{tHTML "mods.plan_panel.started" "when" (momentUTC .Started)}} {{t "mods.plan_panel.review_hint"}}</p>
+    <form method="post" action="{{.ClearPath}}" class="plan-panel__clear" data-flip="plan-clear" hx-post="{{.ClearPath}}" hx-target="#plan-panel" hx-swap="outerHTML" hx-include="[data-row]" hx-disabled-elt="find button">
       <input type="hidden" name="return" value="{{.Return}}">
       <button type="submit" class="button button--quiet">{{t "mods.plan_panel.clear"}}</button>
     </form>
   </details>
-  <div class="actions plan-panel__go">
+  <div class="actions plan-panel__go" data-flip="plan-go">
     {{- /* In the guided Generate the step's footer reviews the plan (SPEC 5.6). */}}
     {{- if not .Step}}
     <a href="{{.ReviewPath}}" class="button button--primary" id="act-review-plan">{{if or .Unreachable (not .Count)}}{{t "mods.plan_panel.review_plain"}}{{else}}{{t "mods.plan_panel.review" "count" .Count}}{{end}}</a>
@@ -206,7 +206,7 @@
 {{- with .}}
 <ul class="plan-tree__deps" role="list">
   {{- range .}}
-  <li class="plan-tree__dep">
+  <li class="plan-tree__dep" data-flip="dep-{{.Name}}">
     <div class="plan-tree__row">
       <span class="plan-tree__name">{{template "mod-name" (modName .Name .Title .Linked)}}</span>
       {{- with .Version}} <span class="mod-ver" translate="no">{{.}}</span>{{end}}
@@ -223,10 +223,10 @@
 {{/* What changes for a mod in the plan, and its problems, each with its shape and word (SPEC 9.2). Takes PlanNode. */}}
 {{define "plan-notes" -}}
 {{- if not .Note.IsZero}}
-<p class="plan-tree__note">{{msg .Note}}</p>
+<p class="plan-tree__note" data-flip="note">{{msg .Note}}</p>
 {{- end}}
-{{- range .Warnings}}
-<p class="plan-tree__warn"><strong class="visually-hidden">{{t "common.label.warning"}}</strong> {{msg .}}</p>
+{{- range $i, $w := .Warnings}}
+<p class="plan-tree__warn" data-flip="warn-{{$i}}"><strong class="visually-hidden">{{t "common.label.warning"}}</strong> {{msg .}}</p>
 {{- end}}
 {{- end}}
 
