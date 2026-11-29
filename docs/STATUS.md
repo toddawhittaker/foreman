@@ -5601,13 +5601,14 @@ Serves SPEC 5.10, 6.5, 8.14, 8.15, 10.4, 14.17, 17.2 and 17.9, with DESIGN
 6 ("Toasts", "Motion"), 7.4, 8.3 and 8.11. It covers the findings from the
 hand test of fixes batch 20 and issues #1024, #1040, #1043 and #1063. The
 plan was #1065. The task pull requests were #1066 to #1068, #1070 to #1073
-and #1075 to #1081.
+and #1075 to #1081. A patch round from hand testing the batch on the
+trial followed, #1087 to #1093.
 
 ### Delivered
 
 - **Toasts (A, #1066, #1075).** When a toast closes, those under it slide
-  up into its place (150 ms, `transform` only, at once under reduced
-  motion). A success stays 15 s and waits while hovered or focused. A
+  up into its place (330 ms since the patch round below, `transform` only,
+  at once under reduced motion). A success stays 15 s and waits while hovered or focused. A
   toast's words may hold a link to one of Foreman's own pages, and such a
   toast stays until closed, since a keyboard user reaches it only after the
   page's controls (decision, 2026-11-28; WCAG 2.2.1). A link in a toast
@@ -5633,8 +5634,8 @@ and #1075 to #1081.
   notes and the Browse link stay at the top in every state.
 - **A version change moves things smoothly (G, #1076; G2, #1078; #1024).**
   When a version change brings a dependency offer in or takes one out, the
-  rows, steps and buttons it moves ease to their new place (150 ms) and new
-  parts fade in (decision, 2026-11-28). The version list's own row never
+  rows, steps and buttons it moves ease to their new place (330 ms since
+  the patch round below) and new parts fade in (decision, 2026-11-28). The version list's own row never
   slides; when the columns flip it lands at once. The redraw's announcement
   names the offers that came or went.
 - **Label clicks keep the page still (E, #1070, #1079).** Choosing a
@@ -5652,6 +5653,42 @@ and #1075 to #1081.
   the nearest tested commit, so it cannot skip untested code (WORKFLOW
   "Checks").
 
+- **Patch round: toasts (P1, #1089).** A toast still showing when a form
+  redirects back to the same page comes back under the new one, with its
+  time left and not read out again, so turning off MCP and then REST
+  access leaves both toasts. Nothing is carried on a reload, Back or
+  Forward, across a language change, or after 10 s. The theme and language
+  menus no longer replay the last toast. Closing a toast leaves the page
+  where it is, and focus that returns to a control out of view scrolls it
+  in (DESIGN 6, "Toasts").
+- **Patch round: lists ease what they shift (P2, #1090; P2b, #1092; P2c, #1093).** Any
+  in-place insertion or removal in a list that shifts other content slides
+  over 330 ms, a new part fades in and a gone one fades out; under reduced
+  motion it lands at once, and a page load is not animated (decision,
+  2026-11-29; DESIGN 6, "Motion"). One script, `listmotion.js`, covers the
+  mod plan review, the Plan panel on the Mods tab and Generate step 2, the
+  mod search results, the Server page's players and snapshots, and the
+  Overview's players. After a mod is taken out of the Plan, focus goes to
+  the next pick. On a phone the Plan bar holds to the screen's foot again.
+  A live update of a list that starts above the window's top keeps the
+  first row in view still, so the page no longer jumps. From 1008 to
+  1023 px the Mods tab and Generate step 2 use the phone layout alone; the
+  two columns start at 1024 px.
+- **Patch round: Select all (P3, #1087).** Deleted worlds, a world's
+  Snapshots tab and the all-snapshots page have a "Select all worlds" or
+  "Select all snapshots" box above the list, shown with script only. It
+  shows ticked, mixed or unticked to match the boxes, and showing it moves
+  nothing (DESIGN 8.3).
+- **Patch round: the players card shows what is known (P4, #1088).** An
+  inexact players record now follows later saves. A record from an older
+  save still shows its players with "As of <date>, from an older save." A
+  read keeps the list shown, and nothing moves while it runs. A due record
+  is read before Start, Restart, a Switch that starts, or a restore that
+  starts, when no game runs (decision, 2026-11-29; SPEC 8.14, 8.16). After
+  "Read again", focus goes to the card's heading. A real-game test on
+  2.1.24 checks that an inexact record follows a restart and that a
+  current one is not read again.
+
 ### Gaps left
 
 - A bulk Restore asks for no typed confirmation, so a hand-edited form can
@@ -5666,3 +5703,15 @@ and #1075 to #1081.
 - The selection bar's count is not announced to a screen reader (#1082).
 - The Console redraws every line on each batch, about 6 s at 1,000 lines
   (#1069).
+- Tracked play time moves only when the game answers `/time`, so up to the
+  last minute of a run can be lost when it quits.
+- A brand-new world is read once before its first start, which costs a
+  short helper container.
+- No test reaches a removed table row's fade on the Server page, since a
+  player who leaves stays listed as offline.
+- On the two-column Server page, a player who joins above a players row in
+  view still moves the snapshots column beside it, since the players row
+  is the one held still.
+- Two e2e checks failed once in CI and passed 8 of 8 runs since: the
+  Console's crash announcement and Download all's withdrawn counting
+  sentence.
