@@ -376,9 +376,11 @@ func (s *server) handleDeletedForget(w http.ResponseWriter, r *http.Request, u s
 // form with a world added after the page listed them, or with one no longer
 // deleted, is refused whole and nothing goes. msg says what to type.
 func (p DeletedBulkPage) confirmed(posted int) (msg i18n.Msg, ok bool) {
-	if posted == 1 && p.AsksName() {
+	if p.AsksName() {
+		// The page asks one world's name, even when the form posted more
+		// ids than it still lists; that form is refused whole.
 		name := p.Items[0].World.Name
-		return i18n.M("worlds.delete.wrong_name", "name", name), p.ConfirmName == name
+		return i18n.M("worlds.delete.wrong_name", "name", name), posted == 1 && p.ConfirmName == name
 	}
 	n, err := strconv.Atoi(p.ConfirmCount)
 	return i18n.M("worlds.deleted.bulk.forgood.wrong_count", "count", len(p.Items)),

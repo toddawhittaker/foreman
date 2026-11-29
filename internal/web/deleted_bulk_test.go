@@ -421,3 +421,17 @@ func TestDeletedBulkDeleteForGoodOneWorldAsksItsName(t *testing.T) {
 		t.Errorf("not deleted for good: %v", list)
 	}
 }
+
+// A form that posts two ids when only one is still a deleted world asks for
+// that world's name, so its error is the name's, and nothing goes.
+func TestDeletedBulkDeleteForGoodExtraIDAsksTheName(t *testing.T) {
+	r := newDeletedRig(t)
+	rep := r.post(PathDeletedForget, url.Values{fieldTicked: {r.second, r.base}, fieldConfirmName: {"Second"}})
+	body := html.UnescapeString(rep.body)
+	if rep.StatusCode != http.StatusBadRequest || !strings.Contains(body, "Type Second exactly, or cancel") || strings.Contains(body, "type the count") {
+		t.Errorf("extra id: %d\n%s", rep.StatusCode, body)
+	}
+	if list, _ := r.worlds.Snapshots(r.second); len(list) != 1 || len(r.auditsOf(AuditWorldDeleteForGood)) != 0 {
+		t.Fatal("a form with an extra id removed or recorded something")
+	}
+}
