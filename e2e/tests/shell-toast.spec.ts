@@ -153,6 +153,9 @@ test("a success toast is announced politely, stays 15 s, and waits while hovered
   await expect(toast).toHaveCount(0);
 });
 
+// Until every toast has slid in (DESIGN 6, "Toasts", Place).
+const landed = (page: Page) => toasts(page).evaluateAll((els) => Promise.all(els.flatMap((el) => el.getAnimations().map((a) => a.finished))).then(() => {}));
+
 test("toasts stack in one fixed place that stays put while the page scrolls", async ({ page }) => {
   await page.clock.install();
   await createAdmin(page);
@@ -162,12 +165,16 @@ test("toasts stack in one fixed place that stays put while the page scrolls", as
     // Through htmx, as the toast-oob partial lands.
     await ask(page, 200, toastOOB("success", "First."));
     await expect(toasts(page)).toHaveCount(1);
+    await landed(page);
     const a = await toasts(page).first().evaluate((el) => el.getBoundingClientRect().toJSON());
     await ask(page, 200, toastOOB("error", "Second."));
     await expect(toasts(page)).toHaveCount(2);
-    // The toast already shown keeps its exact box; the newest goes under it.
-    const [b, a2] = await toasts(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+    // The toast already shown keeps its exact box while the newest slides
+    // in under it.
+    const a2 = await toasts(page).nth(1).evaluate((el) => el.getBoundingClientRect().toJSON());
     expect(a2, `${size.width}: the first toast moved`).toEqual(a);
+    await landed(page);
+    const b = await toasts(page).first().evaluate((el) => el.getBoundingClientRect().toJSON());
     expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
     // Just under the top bar, at the window's end side.
     const bar = (await page.locator("body > header.site").boundingBox())!;
@@ -251,20 +258,23 @@ test("toasts on page load are drawn in reading order, and a later one lands unde
   seedWorld(foreman);
   await page.goto("/worlds/base/saves?uploaded=base.zip&chosen=1");
   await expect(toasts(page)).toHaveCount(2);
+  await landed(page);
   // Newest first in the region, drawn newest last: the first in the region
   // sits under the second.
   const [first, second] = await toasts(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
   expect(first.y).toBeGreaterThanOrEqual(second.y + second.height);
   await ask(page, 200, toastOOB("success", "Later."));
   await expect(toasts(page)).toHaveCount(3);
-  const [later, first2, second2] = await toasts(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+  const [, first2, second2] = await toasts(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
   await expect(toasts(page).first()).toContainText("Later.");
   expect(first2, "the page's toasts keep their place").toEqual(first);
   expect(second2).toEqual(second);
+  await landed(page);
+  const later = await toasts(page).first().evaluate((el) => el.getBoundingClientRect().toJSON());
   expect(later.y).toBeGreaterThanOrEqual(first.y + first.height);
 });
 
-test("when a toast closes, those under it slide up into its place, and at once with reduced motion", async ({ page }) => {
+test("when a toast closes, it fades out and those under it slide up together into its place, and at once with reduced motion", async ({ page }) => {
   await createAdmin(page);
   await page.goto("/worlds");
   const before = await layout(page);
@@ -278,20 +288,48 @@ test("when a toast closes, those under it slide up into its place, and at once w
     const [bottom, middle, top] = await tops();
     expect(top).toBeLessThan(middle);
     expect(middle).toBeLessThan(bottom);
-    // Closed and read in one step: each slide runs 330 ms, and a finished
-    // animation leaves getAnimations().
-    const sliding = await page.evaluate(() => {
-      const region = document.getElementById("toasts")!;
-      region.querySelector<HTMLButtonElement>(".toast:last-child [data-toast-close]")!.click();
-      return [...region.children].map((el) => el.getAnimations().map((a) => a.effect!.getTiming().duration));
-    });
+    await landed(page);
+    // Closed by the page, then each frame for 700 ms: what the closed one
+    // plays, and the tops of the two under it.
+    const run = await page.evaluate(
+      () =>
+        new Promise<{ plays: { prop: string; ms: number }[]; others: string[][]; frames: number[][] }>((done) => {
+          const region = document.getElementById("toasts")!;
+          const closed = region.querySelector<HTMLElement>(".toast:last-child")!;
+          const rest = [...region.children].filter((el) => el !== closed);
+          closed.querySelector<HTMLButtonElement>("[data-toast-close]")!.click();
+          const plays: { prop: string; ms: number }[] = [];
+          const frames: number[][] = [];
+          const t0 = performance.now();
+          const frame = () => {
+            for (const a of closed.getAnimations()) {
+              const kf = (a.effect as KeyframeEffect).getKeyframes()[0];
+              const prop = Object.keys(kf).find((k) => !["offset", "easing", "composite", "computedOffset"].includes(k))!;
+              if (!plays.some((p) => p.prop === prop)) plays.push({ prop, ms: Number(a.effect!.getTiming().duration) });
+            }
+            frames.push(rest.map((el) => el.getBoundingClientRect().top));
+            if (performance.now() - t0 < 700) requestAnimationFrame(frame);
+            else done({ plays, others: rest.map((el) => el.getAnimations().map((a) => a.constructor.name)), frames });
+          };
+          frame();
+        }),
+    );
     await expect(toasts(page)).toHaveCount(2);
+    expect(await tops()).toEqual([middle, top]);
+    expect(run.others, "the toasts under it play nothing of their own").toEqual([[], []]);
     if (motion === "reduce") {
-      expect(sliding, "no slide under reduced motion").toEqual([[], []]);
-      expect(await tops()).toEqual([middle, top]);
+      expect(run.plays, "it goes at once").toEqual([]);
     } else {
-      expect(sliding, "each toast below slides for 330 ms").toEqual([[330], [330]]);
-      await expect.poll(tops).toEqual([middle, top]);
+      // A 200 ms fade, then a 330 ms fold, and the two under it move as one
+      // block: the same distance in every frame, only ever up.
+      expect(run.plays).toEqual([
+        { prop: "opacity", ms: 200 },
+        { prop: "marginBlockEnd", ms: 330 },
+      ]);
+      const moved = run.frames.map(([b, m]) => [b - run.frames[0][0], m - run.frames[0][1]]);
+      for (const [b, m] of moved) expect(Math.abs(b - m), "they move together").toBeLessThan(0.5);
+      for (let k = 1; k < moved.length; k++) expect(moved[k][0]).toBeLessThanOrEqual(moved[k - 1][0] + 0.01);
+      expect(moved.at(-1)![0]).toBeLessThan(-10);
     }
     // Nothing else on the page moved.
     expect(await layout(page)).toEqual(before);
