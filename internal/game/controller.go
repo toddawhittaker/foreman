@@ -37,6 +37,13 @@ const (
 	StateUnknown      State = "unknown" // Docker cannot be asked; Status.Reason says why
 )
 
+// States lists every state of a world's game, in the order the component
+// page shows them (DESIGN 7.5). It is read, never changed.
+var States = []State{
+	StateStopped, StateStarting, StateRunning, StateStopping,
+	StateCrashed, StateCrashLooping, StateUnknown,
+}
+
 // Limits from the spec.
 const (
 	// StartTimeout is how long a start may take to reach InGame and answer

@@ -40,13 +40,6 @@ var designGroups = []designGroup{
 	{"spacing", i18n.M("common.design.spacing"), "Spacing"},
 }
 
-// designStates are the server states a badge and the status card can show
-// (DESIGN 7.5).
-var designStates = []game.State{
-	game.StateStopped, game.StateStarting, game.StateRunning, game.StateStopping,
-	game.StateCrashed, game.StateCrashLooping, game.StateUnknown,
-}
-
 // DesignPage is the component page's view model. Its tokens and icons are
 // read from foreman.css, so the page never lists one the stylesheet lacks.
 type DesignPage struct {
@@ -79,8 +72,8 @@ func (p DesignPage) TokensWith(prefix string) []designToken {
 
 // States are every server state, for the badges and the status cards.
 func (DesignPage) States() []LiveState {
-	out := make([]LiveState, len(designStates))
-	for i, st := range designStates {
+	out := make([]LiveState, len(game.States))
+	for i, st := range game.States {
 		out[i] = LiveState{State: st, Have: true}
 	}
 	return out
@@ -112,7 +105,7 @@ func (DesignPage) FlowSteps() []FlowStep {
 // Loads are sample CPU figures, one per state, so the plates show the
 // meter at rest, above 80% and above 95%.
 func (DesignPage) Loads() []float64 {
-	out := make([]float64, len(designStates))
+	out := make([]float64, len(game.States))
 	for i := range out {
 		out[i] = 24.5
 	}

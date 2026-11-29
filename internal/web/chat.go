@@ -84,7 +84,7 @@ func (p ChatPage) liveURL() string {
 	if !p.HasWorld {
 		return ""
 	}
-	return gamePath(p.World.ID, "events")
+	return gameEventsURL(p.World.ID, p.Status.State, nil)
 }
 
 func (s *server) chatRoutes() {
