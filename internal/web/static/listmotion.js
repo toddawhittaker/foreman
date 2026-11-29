@@ -9,7 +9,8 @@
 // it slide into its place. All of it takes 330 ms, ease-out. The control in
 // use keeps its place in the window, so the page scrolls by what it moved
 // and focus never leaves view, and the part that holds it never slides.
-// A live update has no control in use: it never moves focus nor scrolls.
+// A live update has no control in use: it never moves focus nor scrolls, and
+// the part that holds focus slides with the rest.
 // Under reduced motion it all lands at once. A page load is not eased.
 (() => {
   "use strict";
@@ -182,6 +183,8 @@
     const root = document.getElementById(v.zone);
     if (!root) return;
     const table = v.table ? root.querySelector(v.table) : null;
+    // A row whose table is gone (the last one left) goes with it, never loose.
+    if (v.table && !table) return;
     const box = table || (v.box && root.querySelector(v.box)) || root;
     if (getComputedStyle(box).position === "static") box.style.position = "relative";
     const b = box.getBoundingClientRect();
@@ -214,7 +217,9 @@
     g.setAttribute("data-ghost", "");
     g.setAttribute("aria-hidden", "true");
     g.inert = true;
-    box.append(g);
+    // A table's row fades out in its tbody, so the table's styles for its
+    // cells (which name the tbody) still reach it.
+    (table ? table.querySelector("tbody") || table : box).append(g);
     const from0 = Number.isFinite(v.opacity) ? v.opacity : 1;
     run(g, [{ opacity: from0 }, { opacity: 0 }]).finished.then(
       () => g.remove(),
@@ -276,6 +281,8 @@
     before = {
       xhr: e.detail.xhr,
       target: target.id,
+      // A poll the list makes of itself has no control in use either.
+      live: Boolean(asked) && !use,
       use: use && use.id,
       top: use ? use.getBoundingClientRect().top : 0,
       focus: said ? said.dataset.focus : "",
@@ -313,6 +320,7 @@
     coming = {
       el: target,
       target: target.id,
+      live: true,
       use: "",
       top: 0,
       focus: "",
@@ -387,9 +395,11 @@
     if (!was.m) return;
     const shift = window.scrollY - scrolled + focused;
     const then = (r) => ({ left: r.left, top: r.top - shift, width: r.width, height: r.height });
-    const held = [use, next || document.activeElement].filter(
-      (el) => el && el !== document.body && el.isConnected,
-    );
+    // A live update has no control in use: the row that holds focus slides
+    // with its neighbours, or those next to it would be drawn over it.
+    const held = was.live
+      ? []
+      : [use, next || document.activeElement].filter((el) => el && el !== document.body && el.isConnected);
     const now = measure(was.target);
     // Each element once: a list's root may also be what is around another.
     const all = [...now.parts.entries()].map(([k, v]) => ({ k, ...v }));

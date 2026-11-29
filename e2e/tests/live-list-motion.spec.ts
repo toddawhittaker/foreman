@@ -1,6 +1,6 @@
 import { test, expect, checkPage, createAdmin, seedWorld, image21, live, type Foreman } from "./foreman.js";
 import type { Page } from "@playwright/test";
-import { statSync, writeFileSync } from "node:fs";
+import { rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // DESIGN 6, Motion; decision (2026-11-29): a list that changes in place eases
@@ -282,3 +282,159 @@ for (const reduced of [false, true]) {
     await checkPage(page);
   });
 }
+
+// A live update (no control in use) with focus inside a list: the row that
+// holds focus slides with its neighbours instead of jumping, so no row is
+// drawn over it while they slide; focus itself never moves.
+//
+// Online players sort by how long they have been on, so a later joiner always
+// lands below an earlier one, and a row never arrives above one that is on.
+// The row above leaves instead: carol, on first, goes off and sorts last
+// (she has the least play time), so bob's row under her moves up.
+async function twoOnline(page: Page, f: Foreman, fakeGame: { call(path: string, body: object): Promise<unknown> }, others: { name: string; hours: number }[]) {
+  await setUp(page, f, [...others, { name: "carol", hours: 0.1 }]);
+  await fakeGame.call("/image", { ref: image21, on: true });
+  await startServer(page);
+  await fakeGame.call("/join", { name: container, player: "carol" });
+  await fakeGame.call("/join", { name: container, player: "bob" });
+  const rows = page.locator("#server-players-table tbody tr");
+  await expect(rows.nth(0).locator(".badge--online")).toBeVisible(live);
+  await expect(rows.nth(1).locator(".badge--online")).toBeVisible(live);
+  await expect(rows.nth(0)).toContainText("carol");
+  await expect(rows.nth(1)).toContainText("bob");
+  const bob = page.locator("#ps-bob");
+  await bob.focus();
+  await expect(bob).toBeFocused();
+  // Both joins have settled, so the rows are where they will stay.
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+  return { rows, bob };
+}
+
+test("the Server page's players: a live update with focus in a row slides that row with its neighbours", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+  const { rows, bob } = await twoOnline(page, foreman, fakeGame!, [
+    { name: "dave", hours: 5 },
+    { name: "erin", hours: 4 },
+  ]);
+  await page.evaluate(() => {
+    const w = window as unknown as { slide: Promise<{ eased: string[]; worst: number; frames: number }> };
+    w.slide = new Promise((resolve) => {
+      const rowEls = () => [...document.querySelectorAll<HTMLElement>("#server-players-table tbody tr[data-flip]")];
+      window.addEventListener("htmx:sseMessage", function seen(e) {
+        if ((e.target as Element).getAttribute("sse-swap") !== "players" || document.querySelector("#ps-carol")) return;
+        window.removeEventListener("htmx:sseMessage", seen);
+        const eased = document
+          .getAnimations()
+          .map((a) => (a.effect as KeyframeEffect).target as HTMLElement)
+          .filter((el) => el.matches("tr[data-flip]") && !el.closest("[data-ghost]"))
+          .map((el) => el.dataset.flip!);
+        // The rows that stay (all but carol, whose row changes place) keep their order and never meet.
+        const t0 = performance.now();
+        let worst = 0;
+        let frames = 0;
+        const sample = () => {
+          const all = rowEls().filter((r) => r.dataset.flip !== "carol" && !r.closest("[data-ghost]"));
+          for (const [i, r] of all.entries()) {
+            const a = r.getBoundingClientRect();
+            for (const o of all.slice(i + 1)) {
+              const b = o.getBoundingClientRect();
+              const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+              const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+              if (w > 1 && h > 1) worst = Math.max(worst, h);
+            }
+          }
+          frames++;
+          if (performance.now() - t0 < 450) requestAnimationFrame(sample);
+          else resolve({ eased, worst, frames });
+        };
+        sample();
+      });
+    });
+  });
+  await fakeGame!.call("/leave", { name: container, player: "carol" });
+  const r = await page.evaluate(() => (window as unknown as { slide: Promise<{ eased: string[]; worst: number; frames: number }> }).slide);
+  await expect(rows.nth(0)).toContainText("bob");
+  expect(r.frames, "the slide was watched").toBeGreaterThan(5);
+  expect(r.eased, "bob's row, which holds focus, slides with the rest").toEqual(expect.arrayContaining(["bob", "dave", "erin"]));
+  expect(r.worst, "a row is drawn over another that stays").toBe(0);
+  await expect(bob).toBeFocused();
+  await checkPage(page);
+});
+
+// A row of a table fades out in its table's tbody, so the table's own cell
+// styles reach it; when the table itself goes, its rows leave no ghost.
+async function watchGhosts(page: Page, gone: string) {
+  await page.evaluate((gone) => {
+    const w = window as unknown as { ghosts: Promise<{ rows: string[]; stray: number }> };
+    w.ghosts = new Promise((resolve) => {
+      window.addEventListener("htmx:sseMessage", function seen(e) {
+        if ((e.target as Element).getAttribute("sse-swap") !== "players" || document.querySelector(gone)) return;
+        window.removeEventListener("htmx:sseMessage", seen);
+        const ghosts = [...document.querySelectorAll<HTMLElement>("[data-ghost]")].filter((g) => g.tagName === "TR");
+        resolve({ rows: ghosts.map((g) => g.parentElement!.tagName), stray: ghosts.filter((g) => !g.closest("table")).length });
+      });
+    });
+  }, gone);
+}
+const ghosts = (page: Page) => page.evaluate(() => (window as unknown as { ghosts: Promise<{ rows: string[]; stray: number }> }).ghosts);
+
+test("the Server page's players: a row pushed off the list fades out inside the table's tbody", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+  // Ten players are listed at most: when one comes online, the last one is pushed off.
+  await setUp(page, foreman, Array.from({ length: 10 }, (_, i) => ({ name: `p${i}`, hours: 10 - i })));
+  await fakeGame!.call("/image", { ref: image21, on: true });
+  await startServer(page);
+  await expect(page.locator("#server-players-table tbody tr")).toHaveCount(10, live);
+  await watchGhosts(page, "#nothing");
+  await fakeGame!.call("/join", { name: container, player: "newcomer" });
+  const r = await ghosts(page);
+  expect(r.stray, "a row's ghost is drawn outside a table").toBe(0);
+  expect(r.rows, "the row's ghost sits in the table's tbody").toEqual(["TBODY"]);
+  await checkPage(page);
+});
+
+// Scroll anchoring: with the list's top above the window's, a live swap must
+// not make rows that stay where they showed slide. (Chrome moves the window by
+// the height of the list itself while htmx has both the old and the new rows
+// in; the rows then are not where they showed, and listmotion.js counts that
+// scroll as the page's own, so nothing slides for it.)
+test("the Server page's players: a live update with the list above the window top eases only what moves", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+  test.skip((page.viewportSize()?.width ?? 0) > 400, "the list starts above the window top only at phone width");
+  const { bob } = await twoOnline(page, foreman, fakeGame!, Array.from({ length: 7 }, (_, i) => ({ name: `p${i}`, hours: i + 1 })));
+  // The table's top goes above the window's, bob's row still shows.
+  await page.evaluate(() => {
+    const t = document.querySelector("#server-players-table tbody")!.getBoundingClientRect();
+    scrollBy({ top: t.top + 40, behavior: "instant" });
+  });
+  await page.evaluate(() => {
+    const w = window as unknown as { still: Promise<{ slid: string[]; scrolled: number }> };
+    w.still = new Promise((resolve) => {
+      let top = new Map<string, number>();
+      let y = 0;
+      const rowEls = () => [...document.querySelectorAll<HTMLElement>("#server-players-table tbody tr[data-flip]")];
+      document.addEventListener("htmx:sseBeforeMessage", (e) => {
+        if ((e.target as Element).getAttribute("sse-swap") !== "players") return;
+        top = new Map(rowEls().map((r) => [r.dataset.flip!, r.getBoundingClientRect().top]));
+        y = scrollY;
+      });
+      window.addEventListener("htmx:sseMessage", function seen(e) {
+        if ((e.target as Element).getAttribute("sse-swap") !== "players" || !top.size || document.querySelector("#ps-carol")) return;
+        window.removeEventListener("htmx:sseMessage", seen);
+        const slid: string[] = [];
+        for (const r of rowEls()) {
+          const old = top.get(r.dataset.flip!);
+          const a = r.getAnimations()[0];
+          if (old === undefined || !a) continue;
+          // Where the row is laid out: where it is drawn less the start of its slide.
+          const from = String((a.effect as KeyframeEffect).getKeyframes()[0].transform);
+          const dy = Number(/translate\([^,]+,\s*(-?[\d.]+)px/.exec(from)?.[1] ?? 0);
+          if (Math.abs(r.getBoundingClientRect().top - dy - old) < 0.5) slid.push(r.dataset.flip!);
+        }
+        resolve({ slid, scrolled: scrollY - y });
+      });
+    });
+  });
+  await fakeGame!.call("/leave", { name: container, player: "carol" });
+  const r = await page.evaluate(() => (window as unknown as { still: Promise<{ slid: string[]; scrolled: number }> }).still);
+  expect(r.slid, `rows that stayed where they showed slid (the window scrolled ${r.scrolled}px)`).toEqual([]);
+  await expect(bob).toBeFocused();
+  await checkPage(page);
+});
