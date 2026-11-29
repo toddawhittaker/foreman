@@ -27,14 +27,18 @@
       }
     };
     form.addEventListener("change", sync);
-    if (allBox && !allBox.dataset.ready) {
-      allBox.dataset.ready = "true";
-      all.hidden = false;
-      allBox.addEventListener("change", () => {
-        for (const box of boxes()) box.checked = allBox.checked;
-        sync();
-      });
-    }
     sync();
+  }
+  // Select all is bound once per form, whatever the number of buttons. Its
+  // own change bubbles to the form, so each button's sync follows.
+  for (const form of new Set([...document.querySelectorAll("[data-needs-tick]")].map((b) => b.form))) {
+    const all = form && form.querySelector("[data-select-all]");
+    const allBox = all && all.querySelector("input");
+    if (!allBox) continue;
+    const name = form.querySelector("[data-needs-tick]").dataset.needsTick || "snap";
+    all.hidden = false;
+    allBox.addEventListener("change", () => {
+      for (const box of form.querySelectorAll(`input[name="${name}"]`)) box.checked = allBox.checked;
+    });
   }
 })();

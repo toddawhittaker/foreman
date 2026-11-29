@@ -1,5 +1,5 @@
 import { test, expect, checkPage, createAdmin, type Foreman } from "./foreman.js";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -205,13 +205,42 @@ test("at phone width the title row and the bar fit", { tag: "@looks" }, async ({
 
 // Select all (decision 2026-11-29): one box above the first panel ticks every
 // world's box, shows mixed when some are ticked, and ticking moves nothing.
-const selectAll = (page: Page) => page.getByRole("checkbox", { name: "Select all", exact: true });
+const selectAll = (page: Page) => page.getByRole("checkbox", { name: "Select all worlds", exact: true });
 const pageBoxes = (page: Page) =>
   // On the page, not the window (ticking may scroll); the bar floats, so its room is shown by what lies below it.
   page.locator("main .select-all, main section.deleted-world").evaluateAll((els) => els.map((el) => {
     const r = el.getBoundingClientRect();
     return [r.x + scrollX, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10);
   }));
+
+// Shift+Tab from the first row box reaches the bar's last button (the nearest
+// one going backwards), then its first, then Select all, which comes before
+// the bar in the code. `direct` is false where a link to the world lies
+// between the first box and the bar (the all-snapshots page).
+async function expectTabOrder(page: Page, firstRowBox: Locator, name: string, direct = true) {
+  const buttons = page.locator("[data-select-bar]").locator("button, a");
+  await firstRowBox.focus();
+  await page.keyboard.press("Shift+Tab");
+  if (direct) await expect(buttons.last()).toBeFocused();
+  let sawLast = false;
+  let sawFirst = false;
+  let reached = false;
+  for (let i = 0; i < 6 && !reached; i++) {
+    if (i > 0) await page.keyboard.press("Shift+Tab");
+    if (await buttons.last().evaluate((el) => el === document.activeElement)) sawLast = true;
+    if (await buttons.first().evaluate((el) => el === document.activeElement)) sawFirst = true;
+    reached = await page.evaluate((n) => {
+      const el = document.activeElement as HTMLInputElement | null;
+      return !!el && el.type === "checkbox" && el.closest(".select-all")?.textContent?.trim() === n;
+    }, name);
+  }
+  expect(sawLast).toBe(true);
+  expect(sawFirst).toBe(true);
+  expect(reached).toBe(true);
+  expect(await selectAllBefore(page)).toBe(true);
+}
+const selectAllBefore = (page: Page) =>
+  page.evaluate(() => !!(document.querySelector(".select-all")!.compareDocumentPosition(document.querySelector("[data-select-bar]")!) & Node.DOCUMENT_POSITION_FOLLOWING));
 
 test("Select all ticks every world, shows mixed, and moves nothing", { tag: "@looks" }, async ({ page, foreman }) => {
   await seedDeleted(page, foreman);
@@ -221,10 +250,10 @@ test("Select all ticks every world, shows mixed, and moves nothing", { tag: "@lo
   await expect(all).toBeVisible();
   await expect(all).not.toBeChecked();
   await expect(bar).toBeHidden();
-  // It is a real 24 px target or more, and sits before the first panel.
+  // It is a real 44 px target, and sits before the first panel.
   const label = await page.locator(".select-all").boundingBox();
   expect(label!.width).toBeGreaterThanOrEqual(24);
-  expect(label!.height).toBeGreaterThanOrEqual(24);
+  expect(label!.height).toBeGreaterThanOrEqual(44);
   const first = await page.locator("section.deleted-world").first().boundingBox();
   expect(label!.y + label!.height).toBeLessThanOrEqual(first!.y);
   // Its box lines up with the worlds' boxes.
@@ -236,7 +265,7 @@ test("Select all ticks every world, shows mixed, and moves nothing", { tag: "@lo
   await expect(bar).toBeVisible();
   await expect(count).toHaveText("2");
   await expect(page.locator('input[name="world"]:checked')).toHaveCount(2);
-  expect(await all.evaluate((el: HTMLInputElement) => el.indeterminate)).toBe(false);
+  await expect(all).toHaveJSProperty("indeterminate", false);
   expect(await pageBoxes(page)).toEqual(before);
   await checkPage(page);
 
@@ -244,7 +273,6 @@ test("Select all ticks every world, shows mixed, and moves nothing", { tag: "@lo
   await page.getByRole("checkbox", { name: "Bravo", exact: true }).uncheck();
   await expect(count).toHaveText("1");
   await expect(all).not.toBeChecked();
-  expect(await all.evaluate((el: HTMLInputElement) => el.indeterminate)).toBe(true);
   await expect(all).toHaveJSProperty("indeterminate", true);
   expect(await pageBoxes(page)).toEqual(before);
   await checkPage(page);
@@ -259,20 +287,34 @@ test("Select all ticks every world, shows mixed, and moves nothing", { tag: "@lo
   expect(await pageBoxes(page)).toEqual(before);
 });
 
-test("Select all by keyboard: Space toggles it and the focus ring shows", { tag: "@looks" }, async ({ page, foreman }) => {
-  await seedDeleted(page, foreman);
-  const all = selectAll(page);
-  await all.focus();
-  await page.keyboard.press("Space");
-  await expect(all).toBeChecked();
-  await expect(page.locator('input[name="world"]:checked')).toHaveCount(2);
-  expect(await all.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
-  const ring = await all.evaluate((el) => { const s = getComputedStyle(el); return [s.outlineStyle, parseFloat(s.outlineWidth)]; });
-  expect(ring[0]).not.toBe("none");
-  expect(ring[1]).toBeGreaterThan(0);
-  await page.keyboard.press("Space");
-  await expect(page.locator('input[name="world"]:checked')).toHaveCount(0);
-});
+for (const theme of ["light", "dark"] as const) {
+  test(`Select all by keyboard: Space toggles it and the focus ring shows (${theme})`, { tag: "@looks" }, async ({ page, foreman }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await seedDeleted(page, foreman);
+    const all = selectAll(page);
+    await all.focus();
+    await page.keyboard.press("Space");
+    await expect(all).toBeChecked();
+    await expect(page.locator('input[name="world"]:checked')).toHaveCount(2);
+    expect(await all.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+    const ring = await all.evaluate((el) => { const s = getComputedStyle(el); return [s.outlineStyle, parseFloat(s.outlineWidth)]; });
+    expect(ring[0]).not.toBe("none");
+    expect(ring[1]).toBeGreaterThan(0);
+    await page.keyboard.press("Space");
+    await expect(page.locator('input[name="world"]:checked')).toHaveCount(0);
+  });
+
+  test(`Shift+Tab from the first world reaches the bar, then Select all, with a focus ring (${theme})`, { tag: "@looks" }, async ({ page, foreman }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await seedDeleted(page, foreman);
+    await page.getByRole("checkbox", { name: "Alpha", exact: true }).check();
+    await expectTabOrder(page, page.getByRole("checkbox", { name: "Alpha", exact: true }), "Select all worlds");
+    const ring = await selectAll(page).evaluate((el) => { const s = getComputedStyle(el); return [el.matches(":focus-visible"), s.outlineStyle, parseFloat(s.outlineWidth)]; });
+    expect(ring[0]).toBe(true);
+    expect(ring[1]).not.toBe("none");
+    expect(ring[2]).toBeGreaterThan(0);
+  });
+}
 
 test("Select all, then Restore selected restores every world", async ({ page, foreman }) => {
   await seedDeleted(page, foreman);

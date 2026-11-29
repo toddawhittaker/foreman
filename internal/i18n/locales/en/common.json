@@ -93,6 +93,5 @@
   "common.dropzone.cleared": "No file chosen.",
   "common.dropzone.wrong_type": "{file} is not a {types} file. Choose a file that ends in {types}.",
   "common.dropzone.too_big": "{file} is larger than {limit}. Choose a smaller file.",
-  "common.dropzone.one_file": "Choose one file at a time.",
-  "common.select_all": "Select all"
+  "common.dropzone.one_file": "Choose one file at a time."
 }

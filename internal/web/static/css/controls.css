@@ -47,9 +47,15 @@ fieldset > .check + a {
 
 /* Select all heads a list of ticked boxes: the same label as a row's, drawn
    only once script can tick them all. Where the list's panels are their own
-   plates (Deleted worlds), its box lines up with theirs. */
+   plates (Deleted worlds), its box lines up with theirs. It is only as wide as
+   its words, so a click on the blank part of its row ticks nothing, and it
+   keeps its room while hidden, so showing it on load moves nothing. */
+.select-all {
+  inline-size: fit-content;
+}
+
 .select-all[hidden] {
-  display: none;
+  visibility: hidden;
 }
 
 .panels > .select-all {
