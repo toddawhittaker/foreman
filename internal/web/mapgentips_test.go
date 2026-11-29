@@ -19,7 +19,7 @@ func tipsPage(t *testing.T, loc i18n.Locale, version, line string, spaceAge bool
 	r := newTestRenderer(t)
 	var b bytes.Buffer
 	f := NewMapForm{MapForm: MapForm{MapGen: NewMapGenFormForPreset(line, spaceAge, "default"), MapSettings: ms, Preset: "default", Presets: []string{"default"}}}
-	if err := r.pages[loc]["newmap"].ExecuteTemplate(&b, "newmap-settings", f); err != nil {
+	if err := pageTemplate(t, r, loc, "newmap").ExecuteTemplate(&b, "newmap-settings", f); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	return b.String()
