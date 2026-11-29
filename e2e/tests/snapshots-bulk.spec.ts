@@ -1,5 +1,5 @@
 import { test, expect, checkPage, createAdmin, pickLanguage, postFrom, type Foreman } from "./foreman.js";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -31,7 +31,7 @@ async function restore(page: Page, label: string) {
   await page.goto(`${world}/snapshots`);
   await page.getByRole("link", { name: new RegExp(`^Restore ${label}`) }).click();
   await page.getByRole("button", { name: "Restore snapshot" }).click();
-  await expect(page).toHaveURL(/\/worlds\/family-base\/snapshots$/);
+  await expect(page).toHaveURL(/\/worlds\/family-base\/snapshots(\?.*)?$/);
 }
 
 // Each table sits inside its panel's border, at any width; on a phone it may use the panel's padding.
@@ -195,6 +195,154 @@ test("the confirmation says which snapshots are already deleted", async ({ page,
   await expect(page.locator("#toasts").getByText("Nothing is ticked.")).toBeVisible();
   await checkPage(page);
 });
+
+// Select all (decision 2026-11-29): the same box above the list on a world's
+// Snapshots tab and on the all-snapshots page.
+const selectAll = (page: Page) => page.getByRole("checkbox", { name: "Select all snapshots", exact: true });
+const pageBoxes = (page: Page) =>
+  // On the page, not the window (ticking may scroll); the bar floats, so its room is shown by what lies below it.
+  page.locator("main .select-all, main table, main .disk-use").evaluateAll((els) => els.map((el) => {
+    const r = el.getBoundingClientRect();
+    return [r.x + scrollX, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10);
+  }));
+
+// Shift+Tab from the first row box reaches the bar's last button (the nearest
+// one going backwards), then its first, then Select all, which comes before
+// the bar in the code. `direct` is false where a link to the world lies
+// between the first box and the bar (the all-snapshots page).
+async function expectTabOrder(page: Page, firstRowBox: Locator, name: string, direct = true) {
+  const buttons = page.locator("[data-select-bar]").locator("button, a");
+  await firstRowBox.focus();
+  await page.keyboard.press("Shift+Tab");
+  if (direct) await expect(buttons.last()).toBeFocused();
+  let sawLast = false;
+  let sawFirst = false;
+  let reached = false;
+  for (let i = 0; i < 6 && !reached; i++) {
+    if (i > 0) await page.keyboard.press("Shift+Tab");
+    if (await buttons.last().evaluate((el) => el === document.activeElement)) sawLast = true;
+    if (await buttons.first().evaluate((el) => el === document.activeElement)) sawFirst = true;
+    reached = await page.evaluate((n) => {
+      const el = document.activeElement as HTMLInputElement | null;
+      return !!el && el.type === "checkbox" && el.closest(".select-all")?.textContent?.trim() === n;
+    }, name);
+  }
+  expect(sawLast).toBe(true);
+  expect(sawFirst).toBe(true);
+  expect(reached).toBe(true);
+  expect(await selectAllBefore(page)).toBe(true);
+}
+const selectAllBefore = (page: Page) =>
+  page.evaluate(() => !!(document.querySelector(".select-all")!.compareDocumentPosition(document.querySelector("[data-select-bar]")!) & Node.DOCUMENT_POSITION_FOLLOWING));
+
+// Two snapshots: one taken by hand and one "Before restore".
+async function seedTwo(page: Page, foreman: Foreman) {
+  await createAdmin(page);
+  seedWorld(foreman);
+  await takeSnapshot(page, "Keep me");
+  await restore(page, "Keep me");
+}
+
+for (const [where, path] of [["a world's Snapshots tab", `${world}/snapshots`], ["the all-snapshots page", "/snapshots"]]) {
+  test(`Select all ticks every snapshot, shows mixed, and moves nothing (${where})`, { tag: "@looks" }, async ({ page, foreman }) => {
+    await seedTwo(page, foreman);
+    await page.goto(path);
+    const all = selectAll(page);
+    const bar = page.locator("[data-select-bar]");
+    const count = page.locator(".select-bar__count");
+    await expect(rowsOf(page)).toHaveCount(2);
+    await expect(all).toBeVisible();
+    await expect(all).not.toBeChecked();
+    await expect(bar).toBeHidden();
+    // A 44 px target, above the list.
+    const label = await page.locator(".select-all").boundingBox();
+    expect(label!.width).toBeGreaterThanOrEqual(24);
+    expect(label!.height).toBeGreaterThanOrEqual(44);
+    const table = await page.locator("table").first().boundingBox();
+    expect(label!.y + label!.height).toBeLessThanOrEqual(table!.y);
+    const before = await pageBoxes(page);
+
+    await all.check();
+    await expect(ticked(page)).toHaveCount(2);
+    await expect(bar).toBeVisible();
+    await expect(count).toHaveText("2");
+    await expect(all).toHaveJSProperty("indeterminate", false);
+    expect(await pageBoxes(page)).toEqual(before);
+    await checkPage(page);
+
+    // One unticked: mixed.
+    await page.locator('input[name="snap"]').first().uncheck();
+    await expect(count).toHaveText("1");
+    await expect(all).not.toBeChecked();
+    await expect(all).toHaveJSProperty("indeterminate", true);
+    expect(await pageBoxes(page)).toEqual(before);
+    await checkPage(page);
+
+    // Ticking the last by hand makes it whole; unticking all hides the bar.
+    await page.locator('input[name="snap"]').first().check();
+    await expect(all).toBeChecked();
+    await all.uncheck();
+    await expect(ticked(page)).toHaveCount(0);
+    await expect(bar).toBeHidden();
+    await expect(all).toHaveJSProperty("indeterminate", false);
+    expect(await pageBoxes(page)).toEqual(before);
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`Select all by keyboard: Space toggles it and the focus ring shows (${where}, ${theme})`, { tag: "@looks" }, async ({ page, foreman }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await seedTwo(page, foreman);
+      await page.goto(path);
+      const all = selectAll(page);
+      await all.focus();
+      await page.keyboard.press("Space");
+      await expect(all).toBeChecked();
+      await expect(ticked(page)).toHaveCount(2);
+      expect(await all.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+      const ring = await all.evaluate((el) => { const s = getComputedStyle(el); return [s.outlineStyle, parseFloat(s.outlineWidth)]; });
+      expect(ring[0]).not.toBe("none");
+      expect(ring[1]).toBeGreaterThan(0);
+      await page.keyboard.press("Space");
+      await expect(ticked(page)).toHaveCount(0);
+    });
+
+    test(`Shift+Tab from the first snapshot reaches the bar, then Select all, with a focus ring (${where}, ${theme})`, { tag: "@looks" }, async ({ page, foreman }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await seedTwo(page, foreman);
+      await page.goto(path);
+      const first = page.locator('input[name="snap"]').first();
+      await first.check();
+      await expectTabOrder(page, first, "Select all snapshots", path === world + "/snapshots");
+      const ring = await selectAll(page).evaluate((el) => { const s = getComputedStyle(el); return [el.matches(":focus-visible"), s.outlineStyle, parseFloat(s.outlineWidth)]; });
+      expect(ring[0]).toBe(true);
+      expect(ring[1]).not.toBe("none");
+      expect(ring[2]).toBeGreaterThan(0);
+    });
+  }
+
+  test(`Select all, then Delete selected acts on every snapshot (${where})`, async ({ page, foreman }) => {
+    await seedTwo(page, foreman);
+    await page.goto(path);
+    await selectAll(page).check();
+    await page.getByRole("button", { name: "Delete selected" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 snapshots?");
+    await page.getByRole("button", { name: "Delete 2 snapshots" }).click();
+    await expect(page.locator("#toasts").getByText("Done: Foreman deleted 2 snapshots.")).toBeVisible();
+    await expect(page.getByText(/No snapshots yet/)).toBeVisible();
+  });
+
+  test.describe(`without script (${where})`, () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("there is no Select all, and the boxes still work", async ({ page, foreman }) => {
+      await seedTwo(page, foreman);
+      await page.goto(path);
+      await expect(page.locator(".select-all")).toBeHidden();
+      await expect(selectAll(page)).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Delete selected" })).toBeVisible();
+    });
+  });
+}
 
 // A zone name like "GMT+5:30" is among the widest clock text time.js writes.
 test.describe("in a wide time zone", () => {

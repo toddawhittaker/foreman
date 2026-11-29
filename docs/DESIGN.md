@@ -2546,7 +2546,20 @@ Ticked worlds use the snapshot list's selection bar: the count, "Restore
 selected" (secondary) and "Delete selected for good" (risky), before the
 first panel in the code, floating at the window's foot once a box is
 ticked and keeping its room while hidden, so ticking moves nothing. Each
-opens one confirmation for all the ticked worlds (SPEC 5.10). A snapshot table also stacks each cell (snapshot,
+opens one confirmation for all the ticked worlds (SPEC 5.10). **Select all** (decision 2026-11-29) heads each of the three lists that
+have this bar (Deleted worlds, a world's Snapshots tab, the all-snapshots
+page): a label with a real checkbox, in a row above the first
+panel or table and before the bar in the code, so the bar stays one
+Shift+Tab from the first box. The label names the list: "Select all worlds"
+on Deleted worlds, "Select all snapshots" on both snapshot lists. It is only
+as wide as its words, so a click on the blank part of its row ticks nothing.
+It is drawn only with script (it has `hidden` until `ticks.js` runs), since
+the plain form already works; while hidden it keeps its room, like the
+selection bar, so showing it on load moves nothing. It
+ticks or unticks every box the bar counts; it shows ticked when all are,
+mixed (`indeterminate`) when some are and unticked when none are, and
+ticking a single box updates it. It is a 44 px target like the row boxes,
+and ticking moves nothing. A snapshot table also stacks each cell (snapshot,
 then "Taken:", then "Size:") when its panel is narrower than 14rem, which is
 200% text on a 320 px phone. Changing `display` can drop table semantics in some browsers, so
 these tables carry explicit `table`, `rowgroup`, `row`, `columnheader` and
