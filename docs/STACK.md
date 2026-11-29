@@ -279,7 +279,7 @@ Cheap to change.
   and a Playwright scenario runs against the real 2.1 image (`make
   e2e-game`). They run on demand and before every epic pull request that
   touches server control, world switching, snapshots, mods or game versions
-  (CLAUDE.md, "Testing rules"), not on every task, because the images are
+  (docs/WORKFLOW.md, "Real-game check"), not on every task, because the images are
   large and each start takes tens of seconds.
 - **In CI**: parallel jobs that together are `make ci`, with `make
   verify` split into `vet`, `lint` and `test` so its slow parts do not
