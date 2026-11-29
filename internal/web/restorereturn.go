@@ -71,8 +71,10 @@ func withResult(ret string, drop []string, result url.Values) string {
 }
 
 // restoredFacts reads the world and snapshot r's address says were just
-// restored. ok is false unless both exist, so a crafted link shows no
-// made-up text.
+// restored. ok is false unless both exist, so a crafted link names only real
+// ones; it can still claim a restore that was not done, which misleads only
+// whoever opens that link (the text is escaped and the link is Foreman's
+// own).
 func (s *server) restoredFacts(r *http.Request) (sum world.Summary, snap world.Snapshot, ok bool) {
 	q := r.URL.Query()
 	id, name := q.Get(restoredWorldQuery), q.Get(restoredSnapQuery)
