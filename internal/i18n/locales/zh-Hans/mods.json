@@ -338,6 +338,12 @@
   "mods.plan.added": {
     "other": "计划已更新：已加入 {mod}。将更改 {count} 个模组。"
   },
+  "mods.plan.version_chosen": "已为 {mod} 选择版本 {version}。",
+  "mods.plan.offers_in": "现在提供：{mods}。",
+  "mods.plan.offers_out": "不再提供：{mods}。",
+  "mods.plan.offer.recommended_ticked": "{mod}（推荐，已勾选）",
+  "mods.plan.offer.recommended": "{mod}（推荐）",
+  "mods.plan.offer.ticked": "{mod}（已勾选）",
   "mods.plan.redrawn_conflicts": {
     "other": "计划已更新：存在 {count} 个冲突，因此无法应用。"
   },

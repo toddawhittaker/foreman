@@ -367,6 +367,12 @@
     "one": "Plan actualizado: se añade {mod}. Cambia {count} mod.",
     "other": "Plan actualizado: se añade {mod}. Cambian {count} mods."
   },
+  "mods.plan.version_chosen": "Versión {version} elegida para {mod}.",
+  "mods.plan.offers_in": "Ahora se ofrecen: {mods}.",
+  "mods.plan.offers_out": "Ya no se ofrecen: {mods}.",
+  "mods.plan.offer.recommended_ticked": "{mod} (recomendado, marcado)",
+  "mods.plan.offer.recommended": "{mod} (recomendado)",
+  "mods.plan.offer.ticked": "{mod} (marcado)",
   "mods.plan.redrawn_conflicts": {
     "one": "Plan actualizado: tiene un conflicto, así que no se puede aplicar.",
     "other": "Plan actualizado: tiene {count} conflictos, así que no se puede aplicar."

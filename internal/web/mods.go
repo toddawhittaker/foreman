@@ -1083,6 +1083,10 @@ type planForm struct {
 	// sentence. It comes from the box htmx names as the trigger, never
 	// from the form.
 	Added string
+	// Versioned names the mod whose version list a change just redrew the
+	// plan for, so the sentence names the offers that came or went. It
+	// comes from the list htmx names as the trigger (DESIGN 8.11).
+	Versioned string
 	// AlsoDisable and AlsoRemove are installed mods a conflict's fix turns
 	// off in the same plan; Fixed names the one a click just added, for
 	// the sentence the redraw announces (SPEC 9.2, 17.9).
@@ -1418,8 +1422,56 @@ func (p ModPlanPage) Announce() i18n.Msg {
 		return i18n.M("mods.plan.removed", "mod", p.Form.Removed, "count", p.Count())
 	case p.Form.Added != "":
 		return i18n.M("mods.plan.added", "mod", p.Form.Added, "count", p.Count())
+	case p.Form.Versioned != "":
+		return p.versionAnnounce()
 	}
 	return i18n.M("mods.plan.redrawn", "count", p.Count())
+}
+
+// versionAnnounce is the sentence after a release is chosen: the release,
+// the offers it brought in (a recommended one arrives ticked, so the
+// install grows) and those it took out, then the count (DESIGN 8.11).
+func (p ModPlanPage) versionAnnounce() i18n.Msg {
+	var parts []i18n.Msg
+	n := p.Form.Versioned
+	ver := p.Form.Versions[n]
+	if i := slices.IndexFunc(p.Plan.Changes, func(c mods.Change) bool { return c.Name == n }); i >= 0 && p.Plan.Changes[i].To != "" {
+		ver = p.Plan.Changes[i].To
+	}
+	if ver != "" {
+		parts = append(parts, i18n.M("mods.plan.version_chosen", "version", ver, "mod", p.ident(n)))
+	}
+	var in, out []i18n.Msg
+	offered := map[string]bool{}
+	for _, o := range p.Plan.Optional {
+		offered[o.Name] = true
+		if slices.Contains(p.Form.Shown, o.Name) {
+			continue
+		}
+		item := i18n.M("server.list.names", "names", p.ident(o.Name))
+		switch {
+		case o.Recommended && o.Chosen:
+			item = i18n.M("mods.plan.offer.recommended_ticked", "mod", p.ident(o.Name))
+		case o.Recommended:
+			item = i18n.M("mods.plan.offer.recommended", "mod", p.ident(o.Name))
+		case o.Chosen:
+			item = i18n.M("mods.plan.offer.ticked", "mod", p.ident(o.Name))
+		}
+		in = append(in, item)
+	}
+	for _, s := range p.Form.Shown {
+		if !offered[s] {
+			out = append(out, i18n.M("server.list.names", "names", p.ident(s)))
+		}
+	}
+	if len(in) > 0 {
+		parts = append(parts, i18n.M("mods.plan.offers_in", "mods", andNames(in)))
+	}
+	if len(out) > 0 {
+		parts = append(parts, i18n.M("mods.plan.offers_out", "mods", andNames(out)))
+	}
+	parts = append(parts, i18n.M("mods.plan.redrawn", "count", p.Count()))
+	return join(parts[0], parts[1:]...)
 }
 
 func (p ModPlanPage) Path() string       { return modsPath(p.World.ID) + "/plan" }
@@ -1946,6 +1998,7 @@ func (s *server) handlePlanRedraw(w http.ResponseWriter, r *http.Request, u stor
 		return
 	}
 	f.Added = tickedOffer(r.Header.Get("HX-Trigger"), f.Optional)
+	f.Versioned = versionedMod(r.Header.Get("HX-Trigger"), f.Names)
 	token := r.PostForm.Get(draftField)
 	if !isHTMX(r) {
 		token = s.drafts.keep(token, u.ID, sum.ID, f)
@@ -1966,6 +2019,16 @@ func (s *server) handlePlanRedraw(w http.ResponseWriter, r *http.Request, u stor
 func tickedOffer(trigger string, optional []string) string {
 	for _, n := range optional {
 		if trigger != "" && modID(n, "optional") == trigger {
+			return n
+		}
+	}
+	return ""
+}
+
+// versionedMod is the asked mod whose version list is the trigger, or "".
+func versionedMod(trigger string, names []string) string {
+	for _, n := range names {
+		if trigger != "" && modID(n, "version") == trigger {
 			return n
 		}
 	}

@@ -396,6 +396,12 @@
     "few": "План обновлён: добавлен {mod}. Меняются {count} мода.",
     "many": "План обновлён: добавлен {mod}. Меняются {count} модов."
   },
+  "mods.plan.version_chosen": "Для {mod} выбрана версия {version}.",
+  "mods.plan.offers_in": "Теперь предлагаются: {mods}.",
+  "mods.plan.offers_out": "Больше не предлагаются: {mods}.",
+  "mods.plan.offer.recommended_ticked": "{mod} (рекомендуется, отмечен)",
+  "mods.plan.offer.recommended": "{mod} (рекомендуется)",
+  "mods.plan.offer.ticked": "{mod} (отмечен)",
   "mods.plan.redrawn_conflicts": {
     "one": "План обновлён: в нём {count} конфликт, поэтому его нельзя применить.",
     "few": "План обновлён: в нём {count} конфликта, поэтому его нельзя применить.",
