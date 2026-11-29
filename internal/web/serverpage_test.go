@@ -346,6 +346,11 @@ func TestLiveFirstSendSaysAStateThePageDoesNotShow(t *testing.T) {
 		{"?op=3&shown=stopped", "", game.StateStopped},
 		{"", "", ""},
 		{"?shown=nonsense", "", ""},
+		// A Last-Event-ID that is not a state is not this stream's own, such
+		// as one a proxy or another stream set: the address's state stands.
+		{"?shown=running", "42", game.StateRunning},
+		{"?shown=running", "nonsense", game.StateRunning},
+		{"", "42", ""},
 	} {
 		req := httptest.NewRequest(http.MethodGet, gamePath("base", "events")+c.query, nil)
 		if c.lastID != "" {
@@ -354,6 +359,14 @@ func TestLiveFirstSendSaysAStateThePageDoesNotShow(t *testing.T) {
 		if got := shownState(req); got != c.want {
 			t.Errorf("address %q, Last-Event-ID %q: shown %q, want %q", c.query, c.lastID, got, c.want)
 		}
+	}
+
+	// With such a Last-Event-ID, a crash before the stream opened is still
+	// read out.
+	req := httptest.NewRequest(http.MethodGet, gamePath("base", "events")+"?shown=running", nil)
+	req.Header.Set("Last-Event-ID", "42")
+	if said, _ := first(shownState(req), game.StateCrashed); said != "Server is now crashed" {
+		t.Errorf("drawn running, a Last-Event-ID of 42, crashed when the stream opened: said %q", said)
 	}
 
 	// Each page that opens the stream names the state it was drawn with.

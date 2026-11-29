@@ -4,6 +4,7 @@ import (
 	"html"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -241,15 +242,14 @@ func gameEventsURL(id string, shown game.State, q url.Values) string {
 
 // shownState is the state the page shows as its stream opens: after a
 // reconnect, the last one its stream sent, which the browser names in
-// Last-Event-ID; before that, the one it was drawn with. It is "" when
-// neither names a state.
+// Last-Event-ID; before that, the one it was drawn with. A Last-Event-ID
+// that names no state is not the stream's own, so the address's is used.
+// It is "" when neither names a state.
 func shownState(r *http.Request) game.State {
-	v := r.URL.Query().Get(shownStateParam)
-	if id := r.Header.Get("Last-Event-ID"); id != "" {
-		v = id
+	if s := game.State(r.Header.Get("Last-Event-ID")); slices.Contains(game.States, s) {
+		return s
 	}
-	switch s := game.State(v); s {
-	case game.StateStopped, game.StateStarting, game.StateRunning, game.StateStopping, game.StateCrashed, game.StateCrashLooping, game.StateUnknown:
+	if s := game.State(r.URL.Query().Get(shownStateParam)); slices.Contains(game.States, s) {
 		return s
 	}
 	return ""
