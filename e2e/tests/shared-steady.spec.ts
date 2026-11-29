@@ -224,3 +224,36 @@ test("choosing a checkbox by its words near the window's foot does not scroll th
   await expect(box).toBeFocused();
   expect(await page.evaluate(() => window.scrollY)).toBe(y);
 });
+
+// Choosing a checkbox by its words leaves the label's text selectable and
+// shows no keyboard focus ring, even after the keyboard was used
+// (labelfocus.js lets the browser focus it its own way).
+test("a checkbox label's words can still be selected by a drag, and a mouse choice shows no focus ring", async ({ page, foreman, fakeGame }) => {
+  await setUp(page, foreman, fakeGame!);
+  await page.goto("/settings/general");
+  const box = page.locator("#general-update-check");
+  const label = page.locator("label.check:has(#general-update-check)");
+  // A tall window, so the foot bar covers none of the form.
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  // The keyboard first, so a script's focus would inherit its ring.
+  await page.keyboard.press("Tab");
+  // The middle of the label's first line of words.
+  const words = await label.evaluate((el) => {
+    const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())!;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const r = [...range.getClientRects()].find((q) => q.width > 0)!;
+    return { x: r.left + Math.min(r.width / 2, 40), y: r.top + r.height / 2, start: r.left + 2, end: r.right - 2 };
+  });
+  expect(await label.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), words), "the press lands on the label").toBe(true);
+  await page.mouse.click(words.x, words.y);
+  await expect(box).toBeFocused();
+  expect(await box.evaluate((el) => el.matches(":focus-visible")), "no ring after a mouse choice").toBe(false);
+  // A drag across its words selects them.
+  await page.evaluate(() => getSelection()!.removeAllRanges());
+  await page.mouse.move(words.start, words.y);
+  await page.mouse.down();
+  await page.mouse.move(words.end, words.y, { steps: 5 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => getSelection()!.toString().trim().length), "the drag selected the words").toBeGreaterThan(3);
+});

@@ -1253,8 +1253,9 @@ started until unarchived. Its files stay where they are. (P1)
   list and shows them in a closed "Archived worlds (n)" foldout at its foot.
   Each archived row ends with two buttons: Saves, which opens the world's
   Saves tab, and Unarchive world, which unarchives it in one click (left
-  out for a world newer than this Foreman reads), so an archived world's
-  saves and its way back are found from the list. Switch pickers leave
+  out for a world newer than this Foreman reads) and stays on the list,
+  whose toast links to the world, so an archived world's saves and its way
+  back are found from the list. Switch pickers leave
   them out. An archived world's page shows an "Archived" badge and an
   Unarchive button, and the other worlds' pages have an Archive row in
   their Danger zone. On the active world that row says why it cannot be
@@ -1573,7 +1574,15 @@ file still matches the snapshot (6.7). A restore of a live world keeps
 that world's current archive state (5.9), whatever the snapshot's
 `world.json` says. A deleted world has no current state, so one restored
 from its final snapshot comes back unarchived, and an archived world can
-never become active through a restore. (P0)
+never become active through a restore. A restore that ends at once comes
+back to the page it was begun on (the world's Snapshots page, the
+Snapshots tab, or the Mods tab's Undo), and a toast there says it was done,
+with a link to the world's Snapshots page, which names the snapshot that
+undoes it. A restore of the active world, or of a world whose game may be
+running, runs in the background and shows on the Server page (17.7). The
+page to come back to travels in the confirmation's address and must be one
+of Foreman's own paths (14.17); any other comes back to the world's
+Snapshots page. (P0)
 
 6.6. **Retention** is an app setting, set on the General tab (13.1): keep
 the newest *n* automatic snapshots per world, from 1 to 100 (default 10).
@@ -2857,7 +2866,9 @@ current one, and takes the usual "Before restore" snapshot first as the undo.
 Pruning (6.6) never removes a world's newest "Before update" snapshot.
 When the local Docker no longer holds the previous version's image, the
 start is refused as in 3.7. A world that is not active can be rolled
-back too, and nothing starts. (P0)
+back too, and nothing starts. A rollback that ends at once comes back to
+the page it was begun on, the world's page or the Server page, with the
+toast a restore shows (6.5). (P0)
 
 10.5. Foreman never updates a game version, a mod, or itself on its own.
 (P0)
@@ -4117,7 +4128,10 @@ row (a close button that works without script); closing it drops the
 offer and forgets that result on the server. A failure's box stays in
 the page and has no close button. A result that carries a button, such as
 Undo or Next, keeps it in the page, because a toast has no place for
-one. (P1)
+one. An Undo, or any action begun from a result, comes back to the page
+it was pressed on: Undo of a mod change on the Mods tab of a world that is
+not active ends on that Mods tab, with a toast that links to the world's
+snapshots (6.5). (P1)
 
 17.10. **Click budgets for common tasks.** Starting on the Server page,
 with the defaults accepted, these take at most:
