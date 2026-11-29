@@ -9,8 +9,10 @@
 // it slide into its place. All of it takes 330 ms, ease-out. The control in
 // use keeps its place in the window, so the page scrolls by what it moved
 // and focus never leaves view, and the part that holds it never slides.
-// A live update has no control in use: it never moves focus nor scrolls, and
-// the part that holds focus slides with the rest.
+// A live update has no control in use: it never moves focus, and the part
+// that holds focus slides with the rest. When the list's top is above the
+// window's, the window scrolls by what the list grew or shrank, so what it
+// shows stays still, with motion or without.
 // Under reduced motion it all lands at once. A page load is not eased.
 (() => {
   "use strict";
@@ -292,6 +294,7 @@
       m,
       cls,
       y: window.scrollY,
+      box: target.getBoundingClientRect(),
       active: document.activeElement,
     };
   });
@@ -330,6 +333,7 @@
       m,
       cls: m ? settled(target.id, e.detail.data) : new Map(),
       y: window.scrollY,
+      box: target.getBoundingClientRect(),
       active: document.activeElement,
     };
   });
@@ -345,7 +349,7 @@
     if (!root) return;
     // Focus a page's own script moved in the swap (live.js) may have
     // scrolled the page to show it: that scroll is the page's too.
-    const focused = document.activeElement !== was.active ? window.scrollY - was.y : 0;
+    let focused = document.activeElement !== was.active ? window.scrollY - was.y : 0;
     for (const [id, attrs] of was.cls) {
       const el = document.getElementById(id);
       if (!el) continue;
@@ -374,6 +378,14 @@
       });
     }
     for (const a of [...mine]) if (!a.effect.target.hasAttribute("data-ghost")) a.cancel();
+    // A live list whose top was above the window's grew or shrank above what
+    // the window shows: the window scrolls by as much, from where it was, so
+    // what it shows stays still. Measured with no slide running.
+    if (was.live && was.box.top < 0) {
+      const dh = root.getBoundingClientRect().height - was.box.height;
+      window.scrollTo({ top: was.y + dh, behavior: "instant" });
+      focused = 0;
+    }
     // The control in use stays where it showed in the window.
     const use = was.use ? document.getElementById(was.use) : null;
     if (use) {
