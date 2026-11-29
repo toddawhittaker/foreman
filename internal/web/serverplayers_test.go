@@ -300,12 +300,12 @@ func TestServerPlayersStaleAndReadingShareOneSlot(t *testing.T) {
 	asOf := time.Date(2026, 11, 22, 9, 15, 0, 0, time.UTC)
 	players := []game.SavePlayer{{Name: "alice", PlayTime: 5 * time.Hour}}
 	stale := playersHTML(t, serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReady, Stale: true, AsOf: asOf, Players: players})))
-	mustHave(t, stale, `<div class="slot server-players__note">`, `<p class="hint" id="server-players-stale">`,
+	mustHave(t, stale, `<div class="slot server-players__note" data-flip="note">`, `<p class="hint" id="server-players-stale">`,
 		`<p class="hint slot__room" aria-hidden="true">Reading the newest save.`)
 	mustNotHave(t, stale, `id="server-players-reading"`)
 
 	reading := playersHTML(t, serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading, Stale: true, AsOf: asOf, Players: players})))
-	mustHave(t, reading, `<div class="slot server-players__note">`, `<p class="hint" id="server-players-reading">`,
+	mustHave(t, reading, `<div class="slot server-players__note" data-flip="note">`, `<p class="hint" id="server-players-reading">`,
 		`<p class="hint slot__room" aria-hidden="true">As of <time datetime="2026-11-22T09:15:00Z">`)
 	mustNotHave(t, reading, `id="server-players-stale"`)
 

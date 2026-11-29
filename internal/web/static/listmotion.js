@@ -1,13 +1,16 @@
 // A list that changes in place moves what it shifts rather than jump
 // (DESIGN 6, Motion; decision 2026-11-29). When htmx swaps in one of the
-// lists below (the mod plan's review, the Plan panel, the search results),
-// each part on the page is measured where it shows, htmx swaps the new list
-// in, and each part starts from where it was and eases to its new place
+// lists below (the mod plan's review, the Plan panel, the search results,
+// the Overview's players), or a live update swaps one in by server-sent
+// events (the Server page's players and newest snapshots), each part on the
+// page is measured where it shows, htmx swaps the new list in, and each part starts from where it was and eases to its new place
 // with a transform only (FLIP, as toast.js does). A part that is new fades
 // and slides in; one that is gone fades out where it was while those after
 // it slide into its place. All of it takes 330 ms, ease-out. The control in
 // use keeps its place in the window, so the page scrolls by what it moved
 // and focus never leaves view, and the part that holds it never slides.
+// A live update has no control in use: it never moves focus nor scrolls, and
+// the part that holds focus slides with the rest.
 // Under reduced motion it all lands at once. A page load is not eased.
 (() => {
   "use strict";
@@ -50,6 +53,11 @@
     results: {
       parts: ["#results > :not(.mod-found__list)", ".mod-found__list > :not(ul)", ".hit"],
     },
+    // The live lists: each reply is the list's content (inner), not the list.
+    // A row is keyed by its player's name or its snapshot's.
+    "server-players": { parts: ["#server-players > *", "#server-players-table>tbody>tr"], inner: true },
+    "server-snaps": { parts: ["#server-snaps > *", ".recent-snaps__list > li"], inner: true },
+    "save-players": { parts: ["#save-players > *", "#save-players-table>tbody>tr"], inner: true },
   };
   // The look a part keeps when it fades out from outside its list.
   const kept = [
@@ -109,6 +117,11 @@
         v.look = Object.fromEntries(kept.map((p) => [p, cs[p]]));
         // A part still fading in fades out from where it had got to.
         v.opacity = parseFloat(cs.opacity);
+        // A table's row fades out in its table, its cells as wide as they were.
+        if (el.tagName === "TR" && el.closest("table")) {
+          v.table = sel(el.closest("table"));
+          v.cells = [...el.children].map((c) => c.getBoundingClientRect().width);
+        }
       }
       out.set(k, v);
     }
@@ -169,7 +182,10 @@
   function ghost(v, r) {
     const root = document.getElementById(v.zone);
     if (!root) return;
-    const box = (v.box && root.querySelector(v.box)) || root;
+    const table = v.table ? root.querySelector(v.table) : null;
+    // A row whose table is gone (the last one left) goes with it, never loose.
+    if (v.table && !table) return;
+    const box = table || (v.box && root.querySelector(v.box)) || root;
     if (getComputedStyle(box).position === "static") box.style.position = "relative";
     const b = box.getBoundingClientRect();
     const g = v.el.cloneNode(true);
@@ -193,10 +209,17 @@
       pointerEvents: "none",
       backgroundColor: "transparent",
     });
+    if (table) {
+      // Out of the table's flow, its cells sit side by side as they showed.
+      if (v.look.display === "table-row") g.style.display = "flex";
+      [...g.children].forEach((c, i) => Object.assign(c.style, { flex: "none", boxSizing: "border-box", width: `${v.cells[i] || 0}px` }));
+    }
     g.setAttribute("data-ghost", "");
     g.setAttribute("aria-hidden", "true");
     g.inert = true;
-    box.append(g);
+    // A table's row fades out in its tbody, so the table's styles for its
+    // cells (which name the tbody) still reach it.
+    (table ? table.querySelector("tbody") || table : box).append(g);
     const from0 = Number.isFinite(v.opacity) ? v.opacity : 1;
     run(g, [{ opacity: from0 }, { opacity: 0 }]).finished.then(
       () => g.remove(),
@@ -215,8 +238,12 @@
     if (typeof reply !== "string") return out;
     const attrs = (window.htmx && window.htmx.config.attributesToSettle) || ["class", "style", "width", "height"];
     const doc = new DOMParser().parseFromString(reply, "text/html");
-    const root = doc.getElementById(target);
+    // A reply that is the list's content holds its parts at the top.
+    const root = zones[target].inner ? doc.body : doc.getElementById(target);
     for (const el of [root, ...(root ? root.querySelectorAll("[id]") : []), ...doc.querySelectorAll("[hx-swap-oob][id], [hx-swap-oob] [id]")]) {
+      // An out-of-band part that swaps only its content keeps its own look.
+      const oob = el && el.getAttribute("hx-swap-oob");
+      if (oob && oob !== "true" && !oob.startsWith("outerHTML")) continue;
       if (el && el.id) out.set(el.id, attrs.map((a) => [a, el.getAttribute(a)]));
     }
     return out;
@@ -254,6 +281,8 @@
     before = {
       xhr: e.detail.xhr,
       target: target.id,
+      // A poll the list makes of itself has no control in use either.
+      live: Boolean(asked) && !use,
       use: use && use.id,
       top: use ? use.getBoundingClientRect().top : 0,
       focus: said ? said.dataset.focus : "",
@@ -262,6 +291,8 @@
       had,
       m,
       cls,
+      y: window.scrollY,
+      active: document.activeElement,
     };
   });
 
@@ -271,8 +302,50 @@
     const was = before;
     if (!was || e.detail.xhr !== was.xhr) return;
     before = null;
+    land(was);
+  });
+
+  // A live update (server-sent events, which fire no htmx:beforeSwap) is
+  // measured the same way just before its swap. It has no control in use
+  // and names no focus, and live.js has given focus back by the time it
+  // lands. On the window, so live.js has had its say: it takes the
+  // announcer's and the toasts' messages itself.
+  let coming = null;
+  window.addEventListener("htmx:sseBeforeMessage", (e) => {
+    coming = null;
+    const target = e.target;
+    if (e.defaultPrevented || !(target instanceof Element) || !(target.id in zones)) return;
+    clearGhosts();
+    const m = still.matches ? null : measure(target.id, true);
+    coming = {
+      el: target,
+      target: target.id,
+      live: true,
+      use: "",
+      top: 0,
+      focus: "",
+      open: [],
+      scrolls: [],
+      had: null,
+      m,
+      cls: m ? settled(target.id, e.detail.data) : new Map(),
+      y: window.scrollY,
+      active: document.activeElement,
+    };
+  });
+  window.addEventListener("htmx:sseMessage", (e) => {
+    const was = coming;
+    coming = null;
+    if (was && e.target === was.el) land(was);
+  });
+
+  // The new list is in: each part eases from where it showed to its place.
+  function land(was) {
     const root = document.getElementById(was.target);
     if (!root) return;
+    // Focus a page's own script moved in the swap (live.js) may have
+    // scrolled the page to show it: that scroll is the page's too.
+    const focused = document.activeElement !== was.active ? window.scrollY - was.y : 0;
     for (const [id, attrs] of was.cls) {
       const el = document.getElementById(id);
       if (!el) continue;
@@ -320,11 +393,13 @@
     const scrolled = window.scrollY;
     if (next && next !== document.activeElement) next.focus();
     if (!was.m) return;
-    const shift = window.scrollY - scrolled;
+    const shift = window.scrollY - scrolled + focused;
     const then = (r) => ({ left: r.left, top: r.top - shift, width: r.width, height: r.height });
-    const held = [use, next || document.activeElement].filter(
-      (el) => el && el !== document.body && el.isConnected,
-    );
+    // A live update has no control in use: the row that holds focus slides
+    // with its neighbours, or those next to it would be drawn over it.
+    const held = was.live
+      ? []
+      : [use, next || document.activeElement].filter((el) => el && el !== document.body && el.isConnected);
     const now = measure(was.target);
     // Each element once: a list's root may also be what is around another.
     const all = [...now.parts.entries()].map(([k, v]) => ({ k, ...v }));
@@ -372,5 +447,5 @@
       if (v.el.isConnected || gone.some(([, w]) => w.el !== v.el && w.el.contains(v.el))) continue;
       ghost(v, then(v.r));
     }
-  });
+  }
 })();

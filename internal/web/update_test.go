@@ -787,7 +787,7 @@ func TestUpdateRunningWorldRestarts(t *testing.T) {
 	if err := g.fake.Join(game.ContainerName(id), "bob"); err != nil {
 		t.Fatal(err)
 	}
-	g.waitPage(`<tr role="row" id="pr-bob">`)
+	g.waitPage(`<tr role="row" id="pr-bob" data-flip="bob">`)
 
 	g.wantRedirectTo(PathServer, g.post(updateURL(id), url.Values{"game_version": {newVersion}, "countdown": {"1"}}))
 	if err := g.waitResult(id, game.AuditUpdate); err != nil {
