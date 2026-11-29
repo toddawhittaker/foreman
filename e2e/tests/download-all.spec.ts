@@ -449,6 +449,10 @@ test("a count that fails at once withdraws its counting sentence but still says 
   // Added last, so it answers before the hold does.
   await page.route(resourceURL, (r) => r.fulfill({ status: 500, body: "" }));
   const heard = await listen(page, "#large-status");
+  // "At once" is before the sentence's 50 ms wait ends, and the reply's real
+  // time varies, so the page's clock stays stopped until the reply has landed.
+  await page.clock.install();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
   // Cancel, then a new count in the same moment: its sentence carries "Download canceled.".
   await page.evaluate(() => {
     (document.querySelector("#large-view [data-prep-cancel]") as HTMLElement).click();
@@ -457,7 +461,8 @@ test("a count that fails at once withdraws its counting sentence but still says 
     tick.click();
   });
   await expect(page.locator("#large-amounts-toast")).toContainText("The request for the resource amounts failed.");
-  await page.waitForTimeout(300);
+  // A sentence still waiting would be said now.
+  await page.clock.runFor(300);
   await expect(page.locator("#large-status")).toHaveText("Download canceled.");
   expect(await heard()).toMatch(/Download canceled\./);
   expect(await heard()).not.toMatch(/Counting/);
