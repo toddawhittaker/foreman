@@ -5721,7 +5721,7 @@ trial followed, #1087 to #1093.
 Serves STACK 13, docs/WORKFLOW.md "Checks", DESIGN 7.5 and SPEC 17. It
 makes the end-to-end (e2e) CI run finish sooner and fail less often by
 chance. It changes how the checks run, never what they check. The plan was
-#1103. The task pull requests were #1104 to #1108.
+#1103. The task pull requests were #1104 to #1108, #1110, #1112 and #1113.
 
 ### Delivered
 
@@ -5753,10 +5753,20 @@ chance. It changes how the checks run, never what they check. The plan was
 - **Where the extra time went (T2, no pull request).** The time a slice
   spent beyond its tests was the per-test Foreman start, most of it the
   template copies T4 removed.
-- **Measured.** On the epic branch, run 46316910257 (everything but T3):
-  the whole run took 12.4 min against 15.5 to 18.7 before, the slowest e2e
-  slice 10.8 min against a median of 16.6, and the slices 7.6 to 10.8 min
-  against 9 to 17. The epic pull request reports three runs.
+- **Keeping the split honest (T5, #1112; #1113).** The CI timing report
+  warns, never fails, when a spec file has no measured time, or when one
+  slice runs more than 20% above the mean once each runner's own speed is
+  divided out (a slice's speed is the median of its files' measured over
+  stored times). Without that adjustment a single slow runner, up to 1.45
+  times slower in the runs measured, would warn on most runs. An epic's
+  closing task refreshes the timings when it added, split or grew spec
+  files (docs/WORKFLOW.md, "Epic plans"). The timings were refreshed after
+  the faster start and the test splits: 23,034 s stored before, 17,512 s
+  after.
+- **Measured.** Three runs of the final head (46319635835, attempts 1 to
+  3), all green: the whole run took 13.5, 12.1 and 12.8 min against 15.5 to
+  18.7 before (median about 18), and the slowest e2e slice 11.8, 10.9 and
+  11.6 min against a median of 16.6.
 
 ### Gaps left
 
@@ -5772,3 +5782,7 @@ chance. It changes how the checks run, never what they check. The plan was
 - `ci.yml` itself was not changed, because the agent token lacks the
   workflow scope, so the slice check runs inside the Makefile's `e2e`
   target.
+- GitHub keeps blob reports only for a run's latest attempt, and for 7
+  days, so `make e2e-times` needs separate green full runs, not reruns of
+  one.
+- Tests that wait on the real clock cost about 10 test-minutes (#1111).
