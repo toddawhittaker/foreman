@@ -1173,15 +1173,35 @@ order and the picture agree.
 
 ### Motion
 
-Only `opacity` and `transform` may animate, for at most 150 ms. Under
+Only `opacity` and `transform` may animate. A list's slides and fades
+take 330 ms, ease-out; any other motion takes at most 150 ms. Under
 `prefers-reduced-motion: reduce`, nothing animates: the working bar
 (7.6) stands still and fills its track in a muted tone, and its words
-carry the meaning. A toast (6, "Toasts") appears and goes at once, with
-no slide or fade, at every setting; when one goes, the toasts below it
-slide up into its place, at once under reduced motion. On the mod plan
-review (8.11), a version's redraw eases what it moves (a `transform`
-slide, an entering part's fade, 150 ms), and lands at once under reduced
-motion. Nothing on these screens needs motion to be understood.
+carry the meaning. Nothing on these screens needs motion to be
+understood.
+
+**A list that changes in place eases what it shifts.** Decision
+(2026-11-29): when an htmx swap or a script inserts into or removes from
+a list, with no page load, and that would move other content, the parts
+after the change slide to their new place with a `transform` (FLIP:
+measured where they showed, swapped, eased from there), an entering part
+fades in and slides 8 px down into place, and a leaving one fades out
+where it was while those after it slide into its place, all over 330 ms,
+ease-out. One shared script, `listmotion.js`, does it for every such
+list: the mod plan review (8.11, a tick or a version), the Plan panel on
+the Mods tab and Generate's step 2 (a pick, "+", or a mod taken out),
+and the search results (typing or a page control). Each part that moves
+has a stable key (`data-flip` or its id, never its words, which a redraw
+may change), and a part inside another moves by what is left of its
+holder's move. The control in use keeps its place in the window (the
+page scrolls by what it moved, unless it is at an end), the part that
+holds focus never slides, and a scroll that focus makes is the page's,
+not a slide. A page load is not eased, and under reduced motion the new
+list lands at once. A list that only grows at its end, with nothing
+after it (the Console and Chat logs), has nothing to ease. A toast (6,
+"Toasts") appears and goes at once, with no slide or fade, at every
+setting; when one goes, the toasts below it follow the same 330 ms slide
+up into its place, at once under reduced motion.
 
 ## 7. Components
 
@@ -4221,23 +4241,25 @@ take on the page is told under the confirm button:
   steps, the button's words and, for the first or last offer, the choices
   column). Decision (2026-11-28): the offers stay in their usual lists
   with their usual ticks (a recommended one ticked), and the move is eased,
-  not held back. `planmotion.js` measures each part of the plan (an offer,
+  not held back. `listmotion.js` (6, Motion) measures each part of the plan (an offer,
   a row, a step, a button, a legend or hint, a group's title, the kept
   mods' summary), each keyed by its `data-flip` or its id and never by its
   words, which a redraw may change; lets htmx swap the new plan in, and
   slides each from
-  where it showed to its new place over 150 ms with a `transform` only,
+  where it showed to its new place over 330 ms with a `transform` only,
   cancelling any slide still running so quick changes still end in place.
-  A new part fades and slides in from 8 px above; a part that is gone goes
-  at once and those after it slide into its place. The chosen list keeps
+  A new part fades and slides in from 8 px above; a part that is gone fades
+  out where it was and those after it slide into its place. The chosen list keeps
   its place in the window (the page scrolls by what it moved, unless it is
   at an end) and keeps focus, and its row never slides: the control in use
   never moves under the hand. On a wide screen, the first or last offer
   brings in or takes out the choices column, and the changes swap columns
   with it (the layout above); the row with the list then lands in its new
   column at once rather than slide there. Under `prefers-reduced-motion:
-  reduce` the new plan lands at once. A tick never runs this: it moves
-  nothing. The redraw's sentence for a screen reader names the release
+  reduce` the new plan lands at once. A tick moves no box, step or
+  button; when it brings an offer in or takes one out, or grows the
+  changes, the same 330 ms motion eases the offers and rows after it, and
+  the box in use keeps its place and focus. The redraw's sentence for a screen reader names the release
   chosen, each offer that came in (a recommended one "(recommended,
   ticked)", as it arrives ticked and the install grows) and each that went,
   then the count, e.g. "Version 2.1.0 chosen for Foo. Now offered: Bar

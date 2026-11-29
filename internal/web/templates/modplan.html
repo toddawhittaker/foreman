@@ -1,6 +1,6 @@
 {{define "title"}}{{msg .Page.Heading}}{{end}}
 
-{{define "scripts"}}<script src="{{static "dropzone.js"}}" defer></script><script src="{{static "modsearch.js"}}" defer></script><script src="{{static "planmotion.js"}}" defer></script>{{end}}
+{{define "scripts"}}<script src="{{static "dropzone.js"}}" defer></script><script src="{{static "modsearch.js"}}" defer></script><script src="{{static "listmotion.js"}}" defer></script>{{end}}
 
 {{define "head-crumb"}}{{with .Page}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .Tabs.Path .World.Name (printf "%s/mods" .Tabs.Path) (t "mods.tab"))}}{{end}}{{end}}
 {{- /* A redraw swaps in the heading's words too, as adding or taking out a mod changes them. */}}
@@ -99,7 +99,7 @@
     {{- end}}
     <input type="hidden" name="hash" value="{{.Hash}}">
     <input type="hidden" name="fingerprint" value="{{.Fingerprint}}">
-    {{- /* The choices, then the steps, the buttons and last the changes: the order a phone reads. A version's redraw eases each part to its new place (data-flip keys it, planmotion.js). A tick grows the changes, which sit below every control, so no box, step or button moves. On a wide screen the choices hold the first column and the rest stacks beside them in the same order (DESIGN 8.11). */}}
+    {{- /* The choices, then the steps, the buttons and last the changes: the order a phone reads. A version's redraw eases each part to its new place (data-flip keys it, listmotion.js). A tick grows the changes, which sit below every control, so no box, step or button moves. On a wide screen the choices hold the first column and the rest stacks beside them in the same order (DESIGN 8.11). */}}
     {{- if or .AsksRequired .Drops $.Page.RecommendedRows $.Page.OptionalRows .Plan.Orphans .Plan.Unavailable .Plan.Unresolved}}
     <div class="confirm__main">
     {{- if .AsksRequired}}

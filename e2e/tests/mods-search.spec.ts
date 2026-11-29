@@ -1,4 +1,4 @@
-import { test, expect, checkPage, setUpModsWorld, showModsView, version20 } from "./foreman.js";
+import { test, expect, checkPage, setUpModsWorld, showModsView, version20, motionDone } from "./foreman.js";
 import type { Page } from "@playwright/test";
 
 // SPEC 9.1, 9.2, 9.14, 17.10: the search results are a list shown ten at a
@@ -154,6 +154,9 @@ test("two picks share a dependency: it shows once naming both, counted once, wit
     await expect(hit(page, n)).toContainText("In plan");
   }
   const plan = panel(page);
+  // The panel's own redraw can land after the hit's; wait for it before the motion settles.
+  await expect(plan.locator(".plan-panel__sum")).toHaveText("4 mods in the plan");
+  await motionDone(page);
   if (phone(page)) {
     // The bar holds to the bottom of the screen with the count, the names and Review.
     const bar = (await plan.boundingBox())!;
@@ -607,14 +610,18 @@ test("adding and removing a result moves nothing in its row", async ({ page }) =
       await page.goto("/worlds/base/mods");
       await page.getByLabel("Mod name").fill("fp-pg-01");
       await expect(hit(page, "fp-pg-01")).toBeVisible();
+      // Where each part settles, once the results have eased in.
+      await motionDone(page);
       const before = await boxes();
       await hit(page, "fp-pg-01").getByRole("button", { name: "Add fp-pg-01 to the plan" }).click();
       await expect(hit(page, "fp-pg-01")).toContainText("In plan");
+      await motionDone(page);
       const added = await boxes();
       // The title keeps its box; the row's end changes from + to In plan with −.
       expect(added[2], `${size.width} ${theme}: title after +`).toEqual(before[2]);
       await hit(page, "fp-pg-01").getByRole("button", { name: "Remove fp-pg-01 from the plan" }).click();
       await expect(hit(page, "fp-pg-01").getByRole("button", { name: "Add fp-pg-01 to the plan" })).toBeVisible();
+      await motionDone(page);
       const after = await boxes();
       expect(after.slice(1), `${size.width} ${theme}: after −`).toEqual(before.slice(1));
       if (size.width > 1024) expect(after[0], `${size.width} ${theme}: scrollY`).toBe(before[0]);

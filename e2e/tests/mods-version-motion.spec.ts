@@ -4,10 +4,11 @@ import type { Page } from "@playwright/test";
 // DESIGN 8.11, Motion; decision (2026-11-28), issue #1024: on the mod plan
 // review, choosing another release can bring a dependency offer in or take
 // one out, which moves the rows, steps and buttons after it. They ease to
-// their new place over 150 ms with a transform only; a new row fades and
-// slides in. The chosen list keeps its place in the window and its focus.
+// their new place over 330 ms with a transform only (decision 2026-11-29);
+// a new row fades and slides in, and one that goes fades out. The chosen list keeps its place in the window and its focus.
 // Under reduced motion all of it lands at once. A tick still moves nothing
-// (mods-review-layout.spec.ts).
+// (mods-review-layout.spec.ts); one that brings an offer in eases it
+// (list-motion.spec.ts).
 test.use({ fakeGameOn: true, fakePortalOn: true, portalAccountOn: true });
 
 const world = { version: version20, fixture: "2.0.77-no-space-age.zip" };
@@ -31,6 +32,7 @@ type Result = {
   final: Box[];
   moving: string[];
   scripted: number;
+  durations: number[];
   focused: string;
   topBefore: number;
   topAfter: number;
@@ -53,7 +55,7 @@ type Result = {
 function choose(page: Page, id: string, value: string): Promise<Result> {
   return page.evaluate(
     async ({ id, value }) => {
-      // The parts planmotion.js measures, as it lists them.
+      // The parts listmotion.js measures on this page, as it lists them.
       const parts = [
         "#mod-plan > :not(section)",
         ".confirm__main > :not(fieldset)",
@@ -101,10 +103,11 @@ function choose(page: Page, id: string, value: string): Promise<Result> {
       const leftAfter = list.getBoundingClientRect().left;
       const doubled = keys().filter((k, i, all) => k && all.indexOf(k) !== i);
       const count = running.length;
+      const durations = scripted().map((a) => (a.effect as KeyframeEffect).getTiming().duration as number);
       const focused = document.activeElement?.id ?? "";
       const topAfter = document.getElementById(id)!.getBoundingClientRect().top;
       const settled = boxes();
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((r) => setTimeout(r, 500));
       const now = document.getElementById(id)!.getBoundingClientRect();
       const doc = document.documentElement;
       return {
@@ -112,6 +115,7 @@ function choose(page: Page, id: string, value: string): Promise<Result> {
         final: boxes(),
         moving,
         scripted: count,
+        durations,
         focused,
         topBefore,
         topAfter,
@@ -150,6 +154,8 @@ function expectEased(r: Result, label: string) {
     }
   }
   expect(moved, `${label}: something moved`).toBeGreaterThan(0);
+  // Each slide and fade takes 330 ms (decision 2026-11-29).
+  for (const d of r.durations) expect(d, `${label}: duration`).toBe(330);
   // Every slide has ended, each part at its final box with no transform left.
   expect(r.left, label).toBe(0);
   for (const t of r.transforms) expect(t, label).toBe("none");
@@ -252,7 +258,7 @@ test("quick version changes still end in place", async ({ page }) => {
     await expect(rec).toBeChecked();
     await settled(page);
   }
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(500);
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.constructor === Animation).length)).toBe(0);
   const transforms = await page.locator("#mod-plan [data-flip], #mod-plan [id]").evaluateAll((els) => els.map((el) => getComputedStyle(el).transform));
   for (const t of transforms) expect(t).toBe("none");
