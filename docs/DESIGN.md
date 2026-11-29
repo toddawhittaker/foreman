@@ -1185,7 +1185,9 @@ understood.
 a list, with no page load, and that would move other content, the parts
 after the change slide to their new place with a `transform` (FLIP:
 measured where they showed, swapped, eased from there), an entering part
-fades in and slides 8 px down into place, and a leaving one fades out
+stays unseen while the slides open its room and, once they are 85% of the
+way there (about 220 ms in), fades in and drops 8 px into place, so it is
+never drawn over a neighbour still moving out of its way; a leaving one fades out
 where it was while those after it slide into its place, all over 330 ms,
 ease-out. One shared script, `listmotion.js`, does it for every such
 list: the mod plan review (8.11, a tick or a version), the Plan panel on
@@ -4263,7 +4265,8 @@ take on the page is told under the confirm button:
   slides each from
   where it showed to its new place over 330 ms with a `transform` only,
   cancelling any slide still running so quick changes still end in place.
-  A new part fades and slides in from 8 px above; a part that is gone fades
+  A new part waits unseen while the slides open its room, then fades and drops in
+  from 8 px above in the last 110 ms; a part that is gone fades
   out where it was and those after it slide into its place. The chosen list keeps
   its place in the window (the page scrolls by what it moved, unless it is
   at an end) and keeps focus, and its row never slides: the control in use
