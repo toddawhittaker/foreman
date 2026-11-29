@@ -891,7 +891,7 @@ one place across its states and its sibling pages.
     toasts newest first, for reading, and draws them newest last
     (`column-reverse`), so a new toast lands under the ones already shown
     and they keep their exact place. When one closes (its timer, its close
-    button or Escape), those below it slide up into its place over 150 ms
+    button or Escape), those below it slide up into its place over 330 ms
     rather than jump: `toast.js` measures each, removes the closed one and
     eases each from where it showed to its new place with a `transform`
     only, so several closing at once still end in place. Under
@@ -923,7 +923,9 @@ one place across its states and its sibling pages.
     An error is read out through `#alerts`, the layout's one empty
     `role="alert"` region beside `#announcer`, and stays until closed; the
     toast itself is not an alert, so it is read once. A toast never takes focus; closing the one that holds focus
-    returns it to where it was before, else to `main`. Escape closes the
+    returns it to where it was before, else to `main`, with
+    `preventScroll`, so the page does not move: its top scroll padding
+    holds the stack's room, which a plain `focus()` would scroll to clear. Escape closes the
     newest toast, unless focus is in a text field, a menu or a dialog, or a
     menu or dialog is open.
   - **Shown once.** A page that builds a toast from a result parameter in
@@ -938,7 +940,27 @@ one place across its states and its sibling pages.
     come with no parameter: the server keeps a key for each result toast a
     page has shown (`Toasted`), so a page drawn later, a live update or a
     reconnect leaves it out, while its Undo row stays (SPEC 17.9). A toast from
-    a POST answer is not in the address and never comes back.
+    a POST answer is not in the address and never comes back. The account
+    menu's theme and language forms go back to the page's address without
+    those parameters: `Render` takes each toast's `Drop` out of the view's
+    `Return`, so switching the theme or the language never shows a toast
+    again.
+  - **Carried.** A toast still showing when the page goes comes back on the
+    next load of the same path, such as a form's redirect back to the page
+    ("Turn off MCP access", then "Turn off REST API access"). On `pagehide`
+    `toast.js` keeps each one, success or error, in this tab's
+    `sessionStorage` with the page's path and the time a timed success has
+    left; one that stays until closed (an error, a success with a link)
+    keeps staying. The next load of the same path shows them again, in
+    their order, after the page's own new ones in the region, so they draw
+    above them, and does not read them out again; their timers run from the
+    time left. Another path, a reload or Back drops them (Shown once). The
+    entry is read once and removed, so a toast that closes or runs out
+    after it came back is gone. One the new page drew itself, by its key or
+    by the same kind and words, is not shown twice, and a carried keyed
+    toast is in the page before `live.js` reads the keys it has shown, so
+    the Server page's stream never sends it again. Without storage the page
+    works and the toasts go with it.
   - **Errors stay.** An error toast has no timer: it stays until it is
     closed, or until the page changes, so a failure is not missed.
   - **Words.** The text is printed with `msgHTML`, which escapes the

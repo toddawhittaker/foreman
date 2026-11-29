@@ -182,6 +182,8 @@ test("toasts stack in one fixed place that stays put while the page scrolls", as
     await page.mouse.wheel(0, 600);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
     expect(await page.locator("#toasts").boundingBox()).toEqual(at);
+    // Closed, so the next size's load of the page carries none.
+    await page.evaluate(() => document.getElementById("toasts")!.replaceChildren());
   }
 });
 
@@ -276,19 +278,19 @@ test("when a toast closes, those under it slide up into its place, and at once w
     const [bottom, middle, top] = await tops();
     expect(top).toBeLessThan(middle);
     expect(middle).toBeLessThan(bottom);
-    // Closed and read in one step: a slide is over after 150 ms, and a
-    // finished animation leaves getAnimations().
+    // Closed and read in one step: each slide runs 330 ms, and a finished
+    // animation leaves getAnimations().
     const sliding = await page.evaluate(() => {
       const region = document.getElementById("toasts")!;
       region.querySelector<HTMLButtonElement>(".toast:last-child [data-toast-close]")!.click();
-      return [...region.children].map((el) => el.getAnimations().length);
+      return [...region.children].map((el) => el.getAnimations().map((a) => a.effect!.getTiming().duration));
     });
     await expect(toasts(page)).toHaveCount(2);
     if (motion === "reduce") {
-      expect(sliding, "no slide under reduced motion").toEqual([0, 0]);
+      expect(sliding, "no slide under reduced motion").toEqual([[], []]);
       expect(await tops()).toEqual([middle, top]);
     } else {
-      expect(sliding, "each toast below slides").toEqual([1, 1]);
+      expect(sliding, "each toast below slides for 330 ms").toEqual([[330], [330]]);
       await expect.poll(tops).toEqual([middle, top]);
     }
     // Nothing else on the page moved.
@@ -356,6 +358,47 @@ test("Escape closes the newest toast, unless a menu or a text field has the key"
   await page.keyboard.press("Escape");
   await expect(toasts(page)).toHaveCount(1);
   await expect(toasts(page)).toContainText("Older.");
+});
+
+// Closing a toast never scrolls the page (DESIGN 6, "Toasts"): focus goes
+// back where it was, but the page's top scroll padding holds the stack's
+// room, so a control near the top would otherwise be scrolled clear of it.
+test("closing a toast by mouse or by Escape leaves the page where it is", { tag: "@looks" }, async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/settings/general");
+  // A page tall enough to scroll, so the scroll can be seen.
+  await page.evaluate(() => {
+    const tall = document.createElement("div");
+    tall.style.blockSize = "3000px";
+    document.querySelector("main")!.append(tall);
+  });
+  const target = page.locator("main button, main a[href]").first();
+  const where = () => page.evaluate(() => ({
+    y: Math.round(window.scrollY),
+    boxes: [...document.querySelectorAll("main > :not(.toasts)")].map((el) => JSON.stringify(el.getBoundingClientRect())),
+  }));
+  for (const how of ["mouse", "Escape"] as const) {
+    await show(page, "error", `Closed by ${how}.`);
+    await expect(toasts(page)).toHaveCount(1);
+    // The control sits just under the bar, inside the stack's scroll room.
+    await target.evaluate((el) => {
+      (el as HTMLElement).focus({ preventScroll: true });
+      const bar = document.querySelector("header.site")!.getBoundingClientRect().bottom;
+      window.scrollBy(0, el.getBoundingClientRect().top - bar - 4);
+    });
+    const before = await where();
+    expect(before.y, "the page is scrolled").toBeGreaterThan(0);
+    // Focus moves into the toast, then the toast closes.
+    if (how === "mouse") await toasts(page).locator("[data-toast-close]").click();
+    else {
+      await toasts(page).locator("[data-toast-close]").focus();
+      await page.keyboard.press("Escape");
+    }
+    await expect(toasts(page)).toHaveCount(0);
+    expect(await target.evaluate((el) => el === document.activeElement), "focus goes back to the control").toBe(true);
+    expect(await where(), "nothing moved").toEqual(before);
+  }
+  await checkThemes(page);
 });
 
 test("on a phone the toast stays clear of the foot bar and never covers the focused control", async ({ page, foreman }) => {

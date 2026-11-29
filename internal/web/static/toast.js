@@ -7,12 +7,14 @@
 // it slide up into its place. A toast that comes after the
 // page is the "toast-oob" partial in an htmx answer, newest first in #toasts;
 // one in an error answer, which htmx does not swap, is taken from it here.
+// A toast still showing when the page goes comes back on the next load of
+// the same page, such as a form's redirect back to it, with its time left.
 (() => {
   "use strict";
   const inRegion = "#toasts > [data-toast]";
   // 15 s, counted again each time the pointer or focus leaves it.
   const successMs = 15000;
-  const slideMs = 150;
+  const slideMs = 330;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   // Where focus goes back to when the toast that held it closes.
   let lastOutside = null;
@@ -47,7 +49,9 @@
     slideUp(toast.parentElement, () => toast.remove());
     if (!held) return;
     const back = lastOutside && lastOutside.isConnected ? lastOutside : document.getElementById("main");
-    if (back) back.focus();
+    // The page stays where it is: its top scroll padding holds the stack's
+    // room, which focus would otherwise scroll to clear.
+    if (back) back.focus({ preventScroll: true });
   }
 
   // Emptied first and filled on the next frame, so the same words twice are
@@ -84,6 +88,12 @@
     if (changed) history.replaceState(history.state, "", url.pathname + url.search + url.hash);
   }
 
+  // A carried toast was read out on the page it came from; carried holds
+  // the time it has left, null when it stays until closed. timeLeft gives a
+  // timed toast's time left while it shows.
+  const carried = new WeakMap();
+  const timeLeft = new WeakMap();
+
   function arm(toast) {
     if (toast.hasAttribute("data-armed")) return;
     toast.setAttribute("data-armed", "");
@@ -92,22 +102,29 @@
     if (button) button.addEventListener("click", () => close(toast));
     const words = toast.querySelector(".toast__text");
     const text = words ? words.textContent.replace(/\s+/g, " ").trim() : "";
+    const again = carried.has(toast);
     if (toast.classList.contains("toast--error")) {
-      if (text) announce("alerts", text);
+      if (text && !again) announce("alerts", text);
       return;
     }
-    if (text) announce("announcer", text);
+    if (text && !again) announce("announcer", text);
     if (words && words.querySelector("a[href]")) return;
     let timer = 0;
+    let due = 0;
     let hovered = false;
     let focused = false;
+    // The first count is a carried toast's time left; each later one is whole.
+    let first = again ? carried.get(toast) : successMs;
+    timeLeft.set(toast, () => (timer ? Math.max(0, due - Date.now()) : first));
     const wait = () => {
       clearTimeout(timer);
       timer = 0;
+      first = successMs;
     };
     const run = () => {
       if (timer || hovered || focused) return;
-      timer = setTimeout(() => close(toast), successMs);
+      due = Date.now() + first;
+      timer = setTimeout(() => close(toast), first);
     };
     toast.addEventListener("mouseenter", () => {
       hovered = true;
@@ -154,6 +171,76 @@
     if (root.matches && root.matches(inRegion)) arm(root);
     if (root.querySelectorAll) for (const t of root.querySelectorAll(inRegion)) arm(t);
   }
+  // Carrying (DESIGN 6, "Toasts"): when the page goes, every toast still
+  // showing is kept in this tab's storage with the page's path and the time
+  // each has left. The next load of the same path, such as a form's
+  // redirect back to the page, shows them again, under
+  // the page's own new ones in the region's order, so they draw above them;
+  // any other path drops them. Read once and removed, so a toast closed or
+  // run out after it came back is gone, and a reload or Back, which shows
+  // no toast again (Shown once), drops them too. One the new page drew itself, the
+  // same key or the same kind and words, is not shown twice. The page works
+  // without storage.
+  const carryKey = "foreman.toasts";
+  window.addEventListener("pagehide", () => {
+    const kept = [];
+    for (const t of document.querySelectorAll(inRegion)) {
+      const left = timeLeft.get(t);
+      const ms = left ? left() : null;
+      if (ms !== null && ms <= 0) continue;
+      const copy = t.cloneNode(true);
+      copy.removeAttribute("data-armed");
+      kept.push({ html: copy.outerHTML, ms });
+    }
+    try {
+      if (kept.length) sessionStorage.setItem(carryKey, JSON.stringify({ path: location.pathname, at: Date.now(), kept }));
+      else sessionStorage.removeItem(carryKey);
+    } catch (_) {
+      // Without storage the toasts go with the page.
+    }
+  });
+  // A page shown again from the back-forward cache still has its toasts.
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    try {
+      sessionStorage.removeItem(carryKey);
+    } catch (_) {
+      // Nothing was kept.
+    }
+  });
+  const said = (t) => `${t.classList.contains("toast--error")}|${t.textContent.replace(/\s+/g, " ").trim()}`;
+  (() => {
+    let saved = null;
+    try {
+      saved = JSON.parse(sessionStorage.getItem(carryKey) || "null");
+      sessionStorage.removeItem(carryKey);
+    } catch (_) {
+      return;
+    }
+    const how = performance.getEntriesByType("navigation")[0];
+    if (how && (how.type === "reload" || how.type === "back_forward")) return;
+    const region = document.getElementById("toasts");
+    if (!region || !saved || saved.path !== location.pathname || !Array.isArray(saved.kept)) return;
+    const gone = Math.max(0, Date.now() - (Number(saved.at) || 0));
+    const drawn = Array.from(region.querySelectorAll("[data-toast]"));
+    const keys = new Set(drawn.map((t) => t.getAttribute("data-toast-key")).filter(Boolean));
+    const words = new Set(drawn.map(said));
+    for (const k of saved.kept) {
+      const ms = typeof k.ms === "number" ? k.ms - gone : null;
+      if (ms !== null && ms <= 0) continue;
+      const box = document.createElement("template");
+      box.innerHTML = String(k.html || "");
+      const t = box.content.firstElementChild;
+      if (!t || !t.matches(".toast[data-toast]")) continue;
+      const key = t.getAttribute("data-toast-key");
+      if ((key && keys.has(key)) || words.has(said(t))) continue;
+      if (key) keys.add(key);
+      words.add(said(t));
+      carried.set(t, ms);
+      region.append(t);
+    }
+  })();
+
   new MutationObserver((changes) => {
     for (const c of changes) for (const n of c.addedNodes) if (n.nodeType === 1) armAll(n);
     watch();

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"net/url"
 	"strings"
 
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -54,4 +55,33 @@ func (p SignInPage) toasts() []Toast {
 		return []Toast{{Error: true, Text: i18n.M("accounts.signin.busy")}}
 	}
 	return nil
+}
+
+// withoutToastResults is addr, a page's own address, without the result
+// parameters its toasts came from, so the account menu's forms, which go
+// back to addr, never show a toast again (DESIGN 6, "Toasts"). Every other
+// parameter stays; an address with nothing to drop is returned as it is.
+func withoutToastResults(addr string, toasts []Toast) string {
+	if addr == "" {
+		return addr
+	}
+	u, err := url.Parse(addr)
+	if err != nil {
+		return addr
+	}
+	q := u.Query()
+	changed := false
+	for _, t := range toasts {
+		for _, n := range t.Drop {
+			if q.Has(n) {
+				q.Del(n)
+				changed = true
+			}
+		}
+	}
+	if !changed {
+		return addr
+	}
+	u.RawQuery = q.Encode()
+	return u.String()
 }

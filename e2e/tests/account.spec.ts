@@ -72,9 +72,10 @@ test.describe("with a secret key", () => {
 
     await page.getByRole("button", { name: "Remove account" }).click();
     // The toast came from the address, which drops its parameter (SPEC 17.21).
-    await expect(page.locator("#toasts .toast--success")).toBeVisible();
+    // The saved toast, still showing, comes back above it (DESIGN 6, "Toasts").
+    await expect(page.locator("#toasts .toast--success").first()).toBeVisible();
     await expect(page).toHaveURL("/settings/factorio-account");
-    await expect(page.locator("#toasts .toast--success")).toHaveText("Done: The account is removed.");
+    await expect(page.locator("#toasts .toast--success")).toHaveText(["Done: The account is removed.", "Done: The account is saved."]);
     await expect(page.locator("#account-none")).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove account" })).toHaveCount(0);
     await checkPage(page);
@@ -129,7 +130,7 @@ test.describe("with a secret key", () => {
 
     await tabTo(page, page.getByRole("button", { name: "Remove account" }));
     await page.keyboard.press("Enter");
-    await expect(page.locator("#toasts .toast--success")).toHaveText("Done: The account is removed.");
+    await expect(page.locator("#toasts .toast--success")).toHaveText(["Done: The account is removed.", "Done: The account is saved."]);
   });
 
   test("a refused replace opens the form again and asks for both fields", async ({ page }) => {
