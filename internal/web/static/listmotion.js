@@ -238,7 +238,9 @@
     // A row whose table is gone (the last one left) goes with it, never loose.
     if (v.table && !table) return;
     const box = table || (v.box && root.querySelector(v.box)) || root;
-    if (getComputedStyle(box).position === "static") box.style.position = "relative";
+    // htmx rewrites a swapped box's style as the swap settles, so the box is
+    // marked, and base.css makes it hold the ghost.
+    if (getComputedStyle(box).position === "static") box.setAttribute("data-ghost-box", "");
     const b = box.getBoundingClientRect();
     const g = v.el.cloneNode(true);
     // What was ticked or typed in it shows as it was.

@@ -463,3 +463,43 @@ test("a change made while ghosts still fade clears them first", { tag: "@looks" 
   expect(left.left, "ghosts of the last change still show").toBe(0);
   await motionDone(page);
 });
+
+// A part that goes fades out where it showed, the whole fade. htmx rewrites
+// a swapped box's style when the swap settles (some 20 ms in), so a ghost
+// placed by an inline style on its box jumped up and left mid-fade.
+test("a part that goes stays where it showed through the swap's settle", { tag: "@looks" }, async ({ page }) => {
+  await page.goto("/worlds/base/mods/plan?kind=install&name=fp-main");
+  const id = (await page.getByRole("checkbox", { name: "fp-opt offered by fp-main" }).getAttribute("id"))!;
+  await page.locator(`#${id}`).click();
+  await expect(page.getByRole("checkbox", { name: "fp-lane recommended by fp-opt" })).toBeChecked();
+  await motionDone(page);
+  const drift = await page.evaluate(async (id) => {
+    const swapped = new Promise((r) =>
+      window.addEventListener("htmx:afterSwap", function seen(e) {
+        if ((e as CustomEvent).detail.target?.id !== "mod-plan") return;
+        window.removeEventListener("htmx:afterSwap", seen);
+        r(null);
+      }),
+    );
+    document.getElementById(id)!.click();
+    await swapped;
+    const ghosts = [...document.querySelectorAll<HTMLElement>("[data-ghost]")];
+    const at = new Map(ghosts.map((g) => [g, g.getBoundingClientRect()]));
+    // Past the settle, still in the fade.
+    await new Promise((r) => setTimeout(r, 150));
+    return {
+      count: ghosts.length,
+      moved: ghosts
+        .filter((g) => g.isConnected)
+        .map((g) => {
+          const a = at.get(g)!;
+          const b = g.getBoundingClientRect();
+          return Math.abs(a.left - b.left) > 0.5 || Math.abs(a.top - b.top) > 0.5 ? `"${g.textContent!.trim().slice(0, 30)}" moved by (${b.left - a.left}, ${b.top - a.top})` : "";
+        })
+        .filter(Boolean),
+    };
+  }, id);
+  expect(drift.count, "the untick left parts fading out").toBeGreaterThan(0);
+  expect(drift.moved).toEqual([]);
+  await motionDone(page);
+});

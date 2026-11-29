@@ -598,6 +598,13 @@ details > summary::after {
   overflow-anchor: none;
 }
 
+/* The box a part that is gone fades out in (listmotion.js) places it. An
+   attribute, not an inline style: htmx rewrites a swapped box's style when
+   the swap settles, which would drop the ghost out of place mid-fade. */
+[data-ghost-box] {
+  position: relative;
+}
+
 /* Times and durations read as words in the interface face with tabular
    figures; mono stays for what a machine wrote (versions, files, logs). */
 main td time {
