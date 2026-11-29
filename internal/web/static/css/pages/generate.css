@@ -1693,7 +1693,7 @@ html:has(.large-view[open]) {
      one picture shrinks to the height its controls leave, so the whole pane
      is seen without a scrollbar of its own (DESIGN 8.6). */
   .gen-preview {
-    --gen-top: var(--space-4);
+    --gen-top: calc(var(--pinned-room, 0px) + var(--space-4));
     --gen-foot: calc(var(--target-min) + 2 * var(--space-3) + var(--border-width) + var(--space-4));
     position: sticky;
     inset-block-start: var(--gen-top);

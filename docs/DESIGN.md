@@ -541,10 +541,13 @@ frame (7.4).
   not a fill, it is not read as the primary face or the selected underline.
 - A 3 px ring around a control at least 44 px tall meets WCAG 2.2 focus
   appearance (2.4.13, AAA) as well as focus visible (2.4.7, AA).
-- Nothing sticky may cover the focused element (2.4.11). The top bar
-  scrolls with the page at every width: held at the top it lay over the
-  controls scrolled up under it, so it is not sticky, and the page sets
-  `scroll-padding-block` to `--space-3` only. The Audit log's column names
+- Nothing sticky may cover the focused element (2.4.11). The top bar is
+  pinned to the window's top only where it is one row with room to spare
+  (7, "The top bar"); there the page's top scroll padding is the bar's height
+  plus `--space-3` (`--pinned-room`), so Tab, a jump to an anchor and a
+  script's focus all stop below it, and every part that sticks to the top
+  sticks below it. Elsewhere the bar scrolls with the page and the padding is
+  `--space-3` only. The Audit log's column names
   stick to the top of the window. The open user menu covers the top of the
   page, but it closes on Escape and on a click outside, and focus stays
   inside it while open. Generate's preview column, the Mods plan and the
@@ -630,9 +633,15 @@ one place across its states and its sibling pages.
 - **The top bar** (`header.site`) is the control desk. Its face is `desk`
   with a 1 px `desk-line` under it and a 2 px `primary` line across its top.
   It follows the theme like the rest of the page: white with a `line` rule
-  in the light theme, near black in the dark one. It scrolls with the page at
-  every width: held at the top it lay over controls scrolled up under it
-  and overflowed at 200% text (WCAG 1.4.10, 2.4.11), so it is not sticky.
+  in the light theme, near black in the dark one. It is pinned to the
+  window's top (sticky) only when all of these hold: the window is at least
+  64rem wide (narrower, its menu wraps to a second row), it is at least 40rem
+  tall, and the bar is still one row (no taller than 5rem, measured by
+  `toast.js`; a long language or large text can wrap it). Zoom shrinks the
+  window in CSS pixels, so at 200% on a common screen the bar scrolls with
+  the page (WCAG 1.4.10). Pinned, it keeps the page's place in view when a
+  list keeps the control in use still and scrolls the page (6, Motion), and
+  it never covers focus (4, 2.4.11). Otherwise it scrolls with the page.
   From 40rem it is at least 56 px tall. Its side padding follows `main`'s,
   so its parts line up with the page column. Four parts, in this order:
   1. **The wordmark** is the home link: the rusty Foreman wordmark (a gear
@@ -1043,15 +1052,15 @@ These hold for every page (SPEC 17.2), checked in end-to-end tests at a
 6. Tables follow 8.3. The log and console wrap their lines (8.5); they
    scroll vertically inside their own box, never horizontally.
 7. Nothing is fixed to the viewport but the toasts, which overlay the page
-   and never cover a bar stuck to its foot, and the top bar scrolls with the
-   page. A few one-row bars are sticky at the foot of their own plate or
+   and never cover a bar stuck to its foot, and the top bar where it is
+   pinned (7, "The top bar"); otherwise it scrolls with the page. A few one-row bars are sticky at the foot of their own plate or
    form, so an action stays in reach: the
    Console's command bar on a phone (8.5; the field is in the bar), the
    save bars of long forms (Game settings, Mod settings, General settings,
    the webhook form, Import, Restart schedule and Generate) and the
    Snapshots selection bar. (Generate's preview column, the Mods plan and
    the Game settings side column are sticky too, but only on wide screens,
-   beside the form.)
+   beside the form, and below the top bar where it is pinned.)
    On a phone (30rem and narrower) Generate's stacked action bar stops
    sticking when the window is also 30rem tall or less, such as a phone on
    its side, so it never covers most of the page (WCAG 1.4.10).

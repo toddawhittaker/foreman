@@ -404,7 +404,7 @@
 /* The Audit log's column names stay in view while its rows scroll. */
 .audit-table thead th {
   position: sticky;
-  inset-block-start: 0;
+  inset-block-start: var(--pinned-room, 0px);
   z-index: 1;
   background: var(--color-surface);
 }
@@ -1517,7 +1517,7 @@ form.settings[hidden] {
     grid-column: 2;
     grid-row: 2;
     position: sticky;
-    inset-block-start: var(--space-4);
+    inset-block-start: calc(var(--pinned-room, 0px) + var(--space-4));
   }
 
   .settings-layout:not(:has(> .settings-note)) > .settings-aside {
