@@ -36,6 +36,7 @@ func newSeedRig(t *testing.T) *seedRig {
 	t.Helper()
 	r := &seedRig{rig: newRig(t, rigOptions{})}
 	r.id = r.newSeedWorld("Players")
+	r.c.seeds.noAuto = false
 	r.c.seeds.read = func(ctx context.Context, id string) (saveplayers.Basis, []byte, error) {
 		r.mu.Lock()
 		r.calls++
@@ -269,33 +270,44 @@ func TestSavePlayersCallersShareOneRead(t *testing.T) {
 }
 
 // A read starts by itself only while no game runs on this Foreman (SPEC
-// 8.16); an admin's click reads beside a running game.
+// 8.16); an admin's click reads beside a running game. The start itself read
+// the world it started (Decision 2026-11-29), so this world's record was
+// read before its game ran, and another world's was not.
 func TestSavePlayersNoReadByItselfWhileAGameRuns(t *testing.T) {
 	for _, which := range []string{"this world", "another world"} {
 		t.Run(which, func(t *testing.T) {
 			r := newSeedRig(t)
-			runs := r.id
+			runs, want := r.id, SavePlayersReady
 			if which == "another world" {
-				runs = r.newWorld("Other")
+				runs, want = r.newWorld("Other"), SavePlayersNone
 				r.startAsActive(runs)
 			} else {
 				r.start(runs)
 			}
 			r.waitState(runs, StateRunning)
+			if r.count() != 1 {
+				t.Fatalf("%d reads by the start, want 1", r.count())
+			}
+			if which == "this world" {
+				// Due again, so only the running game keeps a view from reading.
+				rec, _ := r.record()
+				rec.Inexact = true
+				r.writePlayersRecord(r.id, rec)
+			}
 			v, err := r.c.SavePlayers(context.Background(), r.id)
 			if err != nil {
 				t.Fatal(err)
 			}
 			r.waitIdle()
-			if r.count() != 0 || v.State != SavePlayersNone {
-				t.Fatalf("%d reads, state %q; want no read and none", r.count(), v.State)
+			if r.count() != 1 || v.State != want {
+				t.Fatalf("%d reads, state %q; want no read by the view and %q", r.count(), v.State, want)
 			}
 			if err := r.c.ReadSavePlayersAgain(context.Background(), r.id, admin); err != nil {
 				t.Fatal(err)
 			}
 			r.waitIdle()
-			if r.count() != 1 {
-				t.Fatalf("%d reads after the click, want 1", r.count())
+			if r.count() != 2 {
+				t.Fatalf("%d reads after the click, want 2", r.count())
 			}
 			if which != "this world" {
 				return
@@ -459,6 +471,7 @@ func worldFileFacts(t *testing.T, dir string) map[string]fileFacts {
 // runs the real save read against the fake game.
 func TestSavePlayersReadLeavesTheWorldsFilesAlone(t *testing.T) {
 	r := &seedRig{rig: newRig(t, rigOptions{})}
+	r.c.seeds.noAuto = false
 	r.id = r.newSeedWorld("Untouched")
 	before := worldFileFacts(t, r.worldDir(r.id))
 	if _, err := r.c.SavePlayers(context.Background(), r.id); err != nil {
@@ -480,9 +493,10 @@ func TestSavePlayersReadLeavesTheWorldsFilesAlone(t *testing.T) {
 	}
 }
 
-// A record is valid only for the save that loads: same name, size and
-// modified time to the nanosecond. A record left for another save, as a read
-// that ends after an upload can leave, is read again, never shown.
+// A record matches only the save that loads: same name, size and modified
+// time to the nanosecond. A record left for another save is read again, and
+// while it is read its players and totals still show, marked stale with the
+// moment they are true for (Decision 2026-11-29).
 func TestSavePlayersRecordForAnotherSaveIsReadAgain(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -497,11 +511,12 @@ func TestSavePlayersRecordForAnotherSaveIsReadAgain(t *testing.T) {
 			r.hold = make(chan struct{})
 			b := r.basis(r.id)
 			tc.change(&b)
+			asOf := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
 			rec, err := json.Marshal(map[string]any{
-				"format_version": 1, "basis": b, "as_of": time.Now(),
-				"seed":          map[string]any{"at": time.Now(), "save": b.Save, "game_version": "2.1.24", "result": "ok"},
-				"tracked_since": time.Now(), "inexact": false, "game_ticks": 60,
-				"players": []map[string]any{{"name": "Stale", "seeded_ticks": 60, "tracked_seconds": 0, "last_seen": nil}},
+				"format_version": 1, "basis": b, "as_of": asOf,
+				"seed":          map[string]any{"at": asOf, "save": b.Save, "game_version": "2.1.24", "result": "ok"},
+				"tracked_since": asOf, "inexact": false, "game_ticks": 60,
+				"players": []map[string]any{{"name": "Stale", "seeded_ticks": 60, "tracked_ms": 0, "last_seen": nil}},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -515,8 +530,9 @@ func TestSavePlayersRecordForAnotherSaveIsReadAgain(t *testing.T) {
 			}
 			close(r.hold)
 			r.waitIdle()
-			if v.State != SavePlayersReading || len(v.Players) != 0 || v.GameTimeKnown {
-				t.Fatalf("view %+v, want reading with nothing from the stale record", v)
+			if v.State != SavePlayersReading || !v.Stale || !v.AsOf.Equal(asOf) || len(v.Players) != 1 ||
+				v.Players[0].Name != "Stale" || !v.GameTimeKnown || v.GameTime != time.Second {
+				t.Fatalf("view %+v, want reading with the stale record's player and total as of %v", v, asOf)
 			}
 			if r.count() != 1 {
 				t.Fatalf("%d reads, want 1", r.count())
@@ -529,6 +545,7 @@ func TestSavePlayersRecordForAnotherSaveIsReadAgain(t *testing.T) {
 // against the list EnsureModList would write, and no file is written for it.
 func TestSavePlayersWorldWithNoModList(t *testing.T) {
 	r := &seedRig{rig: newRig(t, rigOptions{})}
+	r.c.seeds.noAuto = false
 	r.id = r.newWorld("Fresh")
 	list := filepath.Join(r.worldDir(r.id), world.ModsDir, world.ModListFile)
 	if _, err := os.Lstat(list); !errors.Is(err, fs.ErrNotExist) {
@@ -630,4 +647,123 @@ func TestSavePlayersOfASaveAtTickZeroIsZero(t *testing.T) {
 	if v.State != SavePlayersReady || !v.GameTimeKnown || v.GameTime != 0 {
 		t.Fatalf("view %+v, want ready with a known zero", v)
 	}
+}
+
+// Decision 2026-11-29: a record made for an older save than the one that
+// loads still shows its players and totals, marked stale, when no read runs
+// (a game runs, or reads by themselves are off); a matching one is not stale.
+func TestSavePlayersStaleRecordShowsItsPlayers(t *testing.T) {
+	r := newSeedRig(t)
+	v := r.view()
+	if v.Stale || v.State != SavePlayersReady {
+		t.Fatalf("view %+v, want ready and not stale", v)
+	}
+	rec, _ := r.record()
+	r.c.seeds.noAuto = true
+	r.putSave(r.id, "2.1.24-no-space-age.zip", "newer.zip", time.Now())
+	v, err := r.c.SavePlayers(context.Background(), r.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.State != SavePlayersReady || !v.Stale || !v.AsOf.Equal(rec.AsOf) || v.Save != "base.zip" {
+		t.Fatalf("view %+v, want ready, stale as of %v, from base.zip", v, rec.AsOf)
+	}
+	if len(v.Players) != 2 || v.Players[0].PlayTime != time.Hour || !v.GameTimeKnown || v.GameTime != 3*time.Hour {
+		t.Fatalf("view %+v, want the record's two players and its 3h total", v)
+	}
+}
+
+// containerRunning reports whether the world's game container is running.
+func (r *seedRig) containerRunning(id string) bool {
+	cont, err := r.docker.InspectContainer(context.Background(), ContainerName(id))
+	return err == nil && cont.State.Status == "running"
+}
+
+// Decision 2026-11-29: a start, a restart and a switch read a due record
+// before the game's container starts, while no game runs on this Foreman; a
+// read that fails is recorded and does not stop the start.
+func TestStartReadsADueRecordFirst(t *testing.T) {
+	type probe struct {
+		reads   int
+		running bool
+	}
+	newProbe := func(t *testing.T, fail bool) (*seedRig, *probe) {
+		r := newSeedRig(t)
+		p := &probe{}
+		r.out = func(id string) (saveplayers.Basis, []byte, error) {
+			p.reads++
+			p.running = p.running || r.containerRunning(id) || !r.c.noGameRunsNow()
+			if fail {
+				return r.basis(id), nil, ErrSaveCopyTimeout
+			}
+			return r.basis(id), r.seedOutput(id, nil), nil
+		}
+		return r, p
+	}
+	check := func(t *testing.T, r *seedRig, p *probe, wantReads int, wantResult string) {
+		t.Helper()
+		r.waitState(r.id, StateRunning)
+		if p.reads != wantReads || p.running {
+			t.Fatalf("%d reads (a game ran during one: %v), want %d before the start", p.reads, p.running, wantReads)
+		}
+		rec, ok := r.record()
+		if !ok || rec.Seed.Result != wantResult || !sameBasis(rec.Basis, r.basis(r.id)) {
+			t.Fatalf("record %+v (present %v), want %q for the save", rec, ok, wantResult)
+		}
+	}
+	t.Run("start", func(t *testing.T) {
+		r, p := newProbe(t, false)
+		r.start(r.id)
+		check(t, r, p, 1, saveplayers.ResultOK)
+	})
+	t.Run("start with a failing read", func(t *testing.T) {
+		r, p := newProbe(t, true)
+		r.start(r.id)
+		check(t, r, p, 1, saveplayers.ResultTimeout)
+	})
+	t.Run("start with a matching record", func(t *testing.T) {
+		r, p := newProbe(t, false)
+		r.view()
+		p.reads = 0
+		r.start(r.id)
+		check(t, r, p, 0, saveplayers.ResultOK)
+	})
+	t.Run("restart", func(t *testing.T) {
+		r, p := newProbe(t, false)
+		r.start(r.id)
+		r.waitState(r.id, StateRunning)
+		rec, _ := r.record()
+		rec.Inexact = true
+		r.writePlayersRecord(r.id, rec)
+		if err := r.c.Restart(context.Background(), r.id, admin, StopOptions{}, StartOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		check(t, r, p, 2, saveplayers.ResultOK)
+		if rec, _ := r.record(); rec.Inexact {
+			t.Error("the read before the restart's start left the record inexact")
+		}
+	})
+	t.Run("switch", func(t *testing.T) {
+		r, p := newProbe(t, false)
+		from := r.newSeedWorld("From")
+		r.startAsActive(from)
+		r.waitState(from, StateRunning)
+		p.reads = 0 // From's own read before its start
+		if err := r.store.SetActiveWorld(context.Background(), from, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.switchWorlds(from, r.id); err != nil {
+			t.Fatal(err)
+		}
+		check(t, r, p, 1, saveplayers.ResultOK)
+	})
+	t.Run("off with reads by themselves", func(t *testing.T) {
+		r, p := newProbe(t, false)
+		r.c.seeds.noAuto = true
+		r.start(r.id)
+		r.waitState(r.id, StateRunning)
+		if p.reads != 0 {
+			t.Fatalf("%d reads, want none", p.reads)
+		}
+	})
 }

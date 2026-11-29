@@ -160,11 +160,14 @@ func (p ServerPage) NobodyYet() bool {
 	return p.HaveSavePlayers && p.savePlayersKnown() && len(p.SavePlayers.Players) == 0 && p.PlayerTable() == nil
 }
 
-// savePlayersKnown says the view lists the save's players, even if none.
+// savePlayersKnown says the view lists the save's players, even if none. A
+// read that runs keeps the list it will replace (Decision 2026-11-29).
 func (p ServerPage) savePlayersKnown() bool {
 	switch p.SavePlayers.State {
 	case game.SavePlayersReady, game.SavePlayersTrackedOnly, game.SavePlayersNotSupported:
 		return true
+	case game.SavePlayersReading:
+		return len(p.SavePlayers.Players) > 0
 	}
 	return false
 }
@@ -173,6 +176,20 @@ func (p ServerPage) savePlayersKnown() bool {
 // the panel, compactly; the read button stays on the world's page.
 func (p ServerPage) PlayersInexact() bool {
 	return p.HaveSavePlayers && p.SavePlayers.State == game.SavePlayersReady && p.SavePlayers.Inexact
+}
+
+// PlayersStale is the moment a list from an older save than the one that
+// loads is true for, or zero; PlayersReading says a read runs beside the
+// list shown (Decision 2026-11-29).
+func (p ServerPage) PlayersStale() time.Time {
+	if !p.HaveSavePlayers || !p.SavePlayers.Stale || p.SavePlayers.State == game.SavePlayersReading || !p.savePlayersKnown() {
+		return time.Time{}
+	}
+	return p.SavePlayers.AsOf
+}
+
+func (p ServerPage) PlayersReading() bool {
+	return p.HaveSavePlayers && p.SavePlayers.State == game.SavePlayersReading && p.savePlayersKnown()
 }
 
 func (p ServerPage) PlayersTrackedSince() time.Time {

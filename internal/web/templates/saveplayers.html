@@ -29,7 +29,7 @@
   <p><strong>{{t "common.label.warning"}}</strong> {{t "saveplayers.refused"}} {{msg .Refused}}</p>
 </div>
 {{- end}}
-{{- if eq .Kind "reading"}}
+{{- if and (eq .Kind "reading") (not .ShowTable)}}
 <div id="save-players-status">{{template "working" (t "saveplayers.reading")}}</div>
 {{- else if eq .Kind "unavailable"}}
 {{template "empty" (empty "players" (t "saveplayers.unavailable"))}}
@@ -72,11 +72,17 @@
 {{- else if or (eq .Kind "ready") (eq .Kind "tracked") (eq .Kind "unsupported")}}
 {{template "empty" (empty "players" (t "saveplayers.nobody"))}}
 {{- end}}
-{{- if .CanRead}}
+{{- if eq .Kind "reading"}}
+{{- /* A read of a newer save runs: the last list stays, and the note takes the button's place, so nothing moves (Decision 2026-11-29). */}}
+<div id="save-players-status">{{template "working" (t "saveplayers.reading_kept")}}</div>
+{{- else if .CanRead}}
 <div class="actions">
   <form method="post" action="{{.PlayersReadPath}}" hx-post="{{.PlayersReadPath}}" hx-target="#save-players" hx-swap="innerHTML">
-    <button type="submit" class="button" id="save-players-read"{{if .Running}} aria-describedby="save-players-memory"{{end}}>{{if .First}}{{t "saveplayers.read.first"}}{{else}}{{t "saveplayers.read.again"}}{{end}}</button>
+    <button type="submit" class="button" id="save-players-read"{{if or .Running .Stale}} aria-describedby="{{if .Stale}}save-players-stale{{end}}{{if and .Stale .Running}} {{end}}{{if .Running}}save-players-memory{{end}}"{{end}}>{{if .First}}{{t "saveplayers.read.first"}}{{else}}{{t "saveplayers.read.again"}}{{end}}</button>
   </form>
+  {{- if .Stale}}
+  <span class="hint" id="save-players-stale">{{tHTML "saveplayers.stale" "when" (momentUTC .AsOf)}}</span>
+  {{- end}}
 </div>
 {{- if .Running}}
 <p class="hint" id="save-players-memory">{{if .HaveMemory}}{{t "saveplayers.read.memory" "memory" (bytes .Memory)}}{{else}}{{t "saveplayers.read.memory_unknown"}}{{end}}</p>

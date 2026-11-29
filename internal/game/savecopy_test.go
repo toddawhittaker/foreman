@@ -721,7 +721,7 @@ func TestUserOperationCancelsAReadInsteadOfBeingBusy(t *testing.T) {
 			t.Fatal(err)
 		}
 		run := &saveCopyRun{done: make(chan struct{})}
-		remove, err := r.c.saveCopies.add(r.id, run)
+		remove, err := r.c.saveCopies.add(r.id, run, false)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,11 +1,13 @@
 {
   "saveplayers.heading": "Hráči v této uložené hře",
   "saveplayers.reading": "Čte se nejnovější uložená hra, aby se zjistili její hráči. Trvá to asi minutu. Seznam se zde objeví, až bude hotovo.",
+  "saveplayers.reading_kept": "Čte se nejnovější uložená hra. Než to skončí, jsou zde naposledy přečtené údaje.",
   "saveplayers.unavailable": "Hráče z této uložené hry nelze teď zobrazit.",
   "saveplayers.no_save": "Tento svět zatím nemá žádnou uloženou hru, takže není koho vypsat.",
   "saveplayers.never": "Foreman zatím nečetl hráče z nejnovější uložené hry. Sám je čte jen tehdy, když neběží žádná hra.",
   "saveplayers.unsupported": "Hráče z uložené hry této verze hry nelze přečíst, proto se počítá jen čas, který Foreman sám vidí.",
   "saveplayers.tracked_since": "Foreman sleduje tento svět od {when}. Čas před tím není znám.",
+  "saveplayers.stale": "Stav k {when}, ze starší uložené hry.",
   "saveplayers.inexact": "Tyto herní časy mohou být mírně nepřesné. Pád nebo doba, kdy Foreman nesledoval, mohly část herního času skrýt. Opětovné přečtení uložené hry je opraví.",
   "saveplayers.total": "Celkový herní čas této uložené hry: {time}",
   "saveplayers.caption": {

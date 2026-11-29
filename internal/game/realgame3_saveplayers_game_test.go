@@ -564,7 +564,7 @@ func (e *gameEnv) runSavePlayersHostile(t *testing.T, tag, fixture, version stri
 	plan := previewPlan{
 		gameVersion: version, kind: gameenv.KindSavePlayers, limit: 2 * time.Minute,
 		fill: func(base *os.Root) (string, error) {
-			name, _, _, err := c.makeSaveCopyDir(base, id, version, spHostileMod)
+			name, _, _, err := c.makeSaveCopyDir(base, id, version, spHostileMod, false)
 			return name, err
 		},
 	}

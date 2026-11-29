@@ -1,11 +1,13 @@
 {
   "saveplayers.heading": "Jugadores de esta partida guardada",
   "saveplayers.reading": "Leyendo la partida guardada más reciente para encontrar a sus jugadores. Tarda cerca de un minuto. La lista aparecerá aquí cuando termine.",
+  "saveplayers.reading_kept": "Leyendo la partida guardada más reciente. Hasta que termine, estas son las últimas cifras leídas.",
   "saveplayers.unavailable": "Ahora mismo no se pueden mostrar los jugadores de esta partida guardada.",
   "saveplayers.no_save": "Este mundo aún no tiene ninguna partida guardada, así que no hay jugadores que mostrar.",
   "saveplayers.never": "Foreman todavía no ha leído los jugadores de la partida guardada más reciente. Solo los lee por sí mismo cuando no hay ningún juego en marcha.",
   "saveplayers.unsupported": "No se pueden leer los jugadores de una partida guardada de esta versión del juego, así que solo cuenta el tiempo que Foreman ve por sí mismo.",
   "saveplayers.tracked_since": "Foreman sigue este mundo desde el {when}. El tiempo anterior no se conoce.",
+  "saveplayers.stale": "Al {when}, de una partida guardada más antigua.",
   "saveplayers.inexact": "Estos tiempos de juego pueden ser algo inexactos. Un fallo, o un momento en que Foreman no vigilaba, puede haber ocultado tiempo de juego. Volver a leer la partida guardada los corrige.",
   "saveplayers.total": "Tiempo de juego total de esta partida guardada: {time}",
   "saveplayers.caption": {

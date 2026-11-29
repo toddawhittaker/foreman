@@ -238,3 +238,56 @@ func TestOnlineChipComesBeforeTheActions(t *testing.T) {
 		t.Errorf("chip at %d, actions at %d:\n%s", chip, menu, html)
 	}
 }
+
+// Decision 2026-11-29: the Server page's Players card shows a list from an
+// older save, with its count link and a short note of the moment it is true
+// for; while a read runs it keeps the list and says it is being read.
+func TestServerPlayersStaleAndReadingKeepTheList(t *testing.T) {
+	asOf := time.Date(2026, 11, 22, 9, 15, 0, 0, time.UTC)
+	players := []game.SavePlayer{{Name: "alice", PlayTime: 5 * time.Hour}, {Name: "bob", PlayTime: time.Hour}}
+	p := serverCase(game.StateRunning, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReady, Stale: true, AsOf: asOf, Players: players}))
+	html := playersHTML(t, p)
+	for _, want := range []string{"alice", "bob", `id="server-players-stale"`, `datetime="2026-11-22T09:15:00Z"`, ", from an older save."} {
+		if !strings.Contains(html, want) {
+			t.Errorf("stale card lacks %q: %s", want, html)
+		}
+	}
+	if !p.ShowSavePlayers() || p.PlayersPanel().Total != 2 {
+		t.Errorf("stale card: count shown %v, total %d", p.ShowSavePlayers(), p.PlayersPanel().Total)
+	}
+	p = serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading, Stale: true, AsOf: asOf, Players: players}))
+	html = playersHTML(t, p)
+	for _, want := range []string{"alice", "bob", `id="server-players-reading"`, "Reading the newest save."} {
+		if !strings.Contains(html, want) {
+			t.Errorf("reading card lacks %q: %s", want, html)
+		}
+	}
+	if strings.Contains(html, "server-players-stale") || strings.Contains(html, "No one has played") {
+		t.Errorf("reading card: %s", html)
+	}
+	if !p.ShowSavePlayers() || p.PlayersPanel().Total != 2 {
+		t.Errorf("reading card: count shown %v, total %d", p.ShowSavePlayers(), p.PlayersPanel().Total)
+	}
+	// A read with no list yet shows no rows and claims nobody played.
+	p = serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersReading}))
+	if html := playersHTML(t, p); strings.Contains(html, "server-players-reading") || strings.Contains(html, "No one has played") {
+		t.Errorf("first read: %s", html)
+	}
+}
+
+// Decision 2026-11-29: a world whose save cannot be read still shows the
+// players Foreman tracked itself, with their count.
+func TestServerPlayersNotSupportedShowsTracked(t *testing.T) {
+	seen := time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)
+	p := serverCase(game.StateStopped, withSavePlayers(game.SavePlayersView{State: game.SavePlayersNotSupported, TrackedSince: seen,
+		Players: []game.SavePlayer{{Name: "carol", PlayTime: 90 * time.Minute, LastSeen: seen}}}))
+	html := playersHTML(t, p)
+	for _, want := range []string{"carol", "1 h 30 min", "Last seen", "Tracked since"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("not-supported card lacks %q: %s", want, html)
+		}
+	}
+	if !p.ShowSavePlayers() {
+		t.Error("the count link is hidden for tracked players")
+	}
+}

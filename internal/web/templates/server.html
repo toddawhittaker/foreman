@@ -314,6 +314,12 @@
 {{- with .PlayersTrackedSince}}{{if not .IsZero}}
 <p class="hint server-players__note">{{tHTML "server.players.tracked_since" "when" (momentUTC .)}}</p>
 {{- end}}{{end}}
+{{- with .PlayersStale}}{{if not .IsZero}}
+<p class="hint server-players__note" id="server-players-stale">{{tHTML "saveplayers.stale" "when" (momentUTC .)}}</p>
+{{- end}}{{end}}
+{{- if .PlayersReading}}
+<p class="hint server-players__note" id="server-players-reading">{{t "saveplayers.reading_kept"}}</p>
+{{- end}}
 {{- if $v.More}}
 <p class="server-players__note"><a href="{{.SavePlayersLink}}" id="act-all-players">{{t "server.players.all" "count" $v.Total}}</a></p>
 {{- end}}

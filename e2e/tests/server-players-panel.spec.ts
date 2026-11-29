@@ -13,18 +13,19 @@ const hour = 3600 * 60; // game ticks in an hour
 
 // Writes a players.json that counts as current for the save base loads (SPEC 8.14), so the
 // fake game's own read does not replace it.
-function writeRecord(f: Foreman, players: { name: string; hours: number }[]) {
+function writeRecord(f: Foreman, players: { name: string; hours: number }[], staleAsOf?: string) {
   const dir = join(f.dataDir, "worlds", "base");
   const st = statSync(join(dir, "saves", "base.zip"), { bigint: true });
   const ms = Number(st.mtimeNs / 1_000_000n);
   const frac = String(st.mtimeNs % 1_000_000_000n).padStart(9, "0").replace(/0+$/, "");
   const modified = new Date(ms).toISOString().replace(/\.\d+Z$/, frac ? `.${frac}Z` : "Z");
-  const now = new Date().toISOString();
+  // A stale record was made for an older save: another size, true as of staleAsOf.
+  const now = staleAsOf ?? new Date().toISOString();
   writeFileSync(
     join(dir, "players.json"),
     JSON.stringify({
       format_version: 1,
-      basis: { save: "base.zip", size: Number(st.size), modified },
+      basis: { save: "base.zip", size: Number(st.size) + (staleAsOf ? 1 : 0), modified },
       as_of: now,
       seed: { at: now, save: "base.zip", game_version: "2.1.24", result: "ok" },
       tracked_since: now,
@@ -145,4 +146,44 @@ test("when a player leaves while focus is in their actions menu, focus goes to t
   await expect(rows(page).nth(0)).toContainText("carol");
   await expect(page.locator("#players-heading")).toBeFocused();
   await checkPage(page);
+});
+
+// Decision 2026-11-29: a list made for an older save still shows on the Server page, with a short
+// note of the moment it is true for; while a read of the newer save runs, the list stays and says so.
+test.describe("a list from an older save", () => {
+  const asOf = "2026-11-22T09:15:00Z";
+
+  test("shows with an As of note", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await createAdmin(page);
+    seedWorld(foreman, {});
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Start server" }).click();
+    await expect(page.locator("main h1 .state")).toHaveText("Running", live);
+    // The game runs, so no read starts by itself and the stale list stays as it is.
+    writeRecord(foreman, [{ name: "bob", hours: 5 }, { name: "carol", hours: 2 }], asOf);
+    await page.reload();
+    await expect(rows(page)).toHaveCount(2, live);
+    await expect(rows(page).nth(0)).toContainText("bob");
+    const note = panel(page).locator("#server-players-stale");
+    await expect(note).toContainText(/^As of .+, from an older save\.$/);
+    await expect(note.locator("time")).toHaveAttribute("datetime", asOf);
+    await expect(page.locator("main").getByRole("link", { name: /2 players in this save/i })).toBeVisible();
+    await checkPage(page);
+  });
+
+  test("a read keeps the list and says it is reading", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await createAdmin(page);
+    seedWorld(foreman, {});
+    writeRecord(foreman, [{ name: "bob", hours: 5 }], asOf);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    // The stopped world's view reads the newer save by itself; the read hangs, so it stays reading.
+    await fakeGame!.call("/preview-mode", { mode: "hang" });
+    await page.goto("/");
+    await expect(panel(page).locator("#server-players-reading")).toHaveText("Reading the newest save. Until it is done, these are the last figures read.", live);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).nth(0)).toContainText("bob");
+    await expect(panel(page).locator("#server-players-stale")).toHaveCount(0);
+    await checkPage(page);
+  });
 });

@@ -351,3 +351,39 @@ func TestSavePlayersUnchangedSince(t *testing.T) {
 		t.Error("a read in progress was called unchanged")
 	}
 }
+
+// Decision 2026-11-29: a list from an older save than the one that loads
+// still shows, with its total, and says beside the read button the moment it
+// is true for; the button is described by that note. A list that matches
+// says nothing of the kind.
+func TestSavePlayersStaleListShowsWithItsNote(t *testing.T) {
+	asOf := time.Date(2026, 11, 22, 9, 15, 0, 0, time.UTC)
+	v := viewOf(game.SavePlayersReady, game.SavePlayer{Name: "alice", PlayTime: 5 * time.Hour})
+	v.Stale, v.AsOf, v.GameTime, v.GameTimeKnown = true, asOf, 12*time.Hour, true
+	body := panelHTML(t, i18n.English, panelFor(testWorld, v, false, true, false, 0))
+	mustHave(t, body, `id="save-players-table"`, "alice", "5 h 0 min", "Total play time of this save: 12 h 0 min",
+		`id="save-players-read"`, `aria-describedby="save-players-stale"`, `<span class="hint" id="save-players-stale">As of `,
+		`datetime="2026-11-22T09:15:00Z"`, ", from an older save.")
+	// Beside the button: in the same actions row, after it.
+	if i, j := strings.Index(body, `id="save-players-read"`), strings.Index(body, `id="save-players-stale"`); j < i || strings.Contains(body[i:j], "</div>") {
+		t.Errorf("the stale note is not beside the read button:\n%s", body)
+	}
+	running := panelHTML(t, i18n.English, panelFor(testWorld, v, false, true, true, 2<<30))
+	mustHave(t, running, `aria-describedby="save-players-stale save-players-memory"`)
+	v.Stale = false
+	mustNotHave(t, panelHTML(t, i18n.English, panelFor(testWorld, v, false, true, false, 0)), "save-players-stale", "older save")
+}
+
+// Decision 2026-11-29: while a read runs, the list it will replace stays,
+// and the reading note takes the read button's place; the panel still polls.
+func TestSavePlayersReadingKeepsTheList(t *testing.T) {
+	v := viewOf(game.SavePlayersReading, game.SavePlayer{Name: "alice", PlayTime: 5 * time.Hour})
+	v.Stale, v.AsOf = true, time.Date(2026, 11, 22, 9, 15, 0, 0, time.UTC)
+	body := panelHTML(t, i18n.English, panelFor(testWorld, v, false, true, false, 0))
+	mustHave(t, body, `id="save-players-table"`, "alice", `id="save-players-status"`,
+		"Reading the newest save. Until it is done, these are the last figures read.", `hx-trigger="every 3s"`)
+	mustNotHave(t, body, "<button", "older save", "to find its players")
+	if strings.Index(body, `id="save-players-status"`) < strings.Index(body, `id="save-players-table"`) {
+		t.Errorf("the reading note moved the list down:\n%s", body)
+	}
+}

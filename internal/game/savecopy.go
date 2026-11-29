@@ -83,11 +83,12 @@ type saveCopyRun struct {
 var errSaveCopyStarting = fmt.Errorf("%w: the world is starting", world.ErrBusy)
 
 // add records a run of the world, or refuses it while the world is
-// starting. The returned function removes it and marks it done.
-func (s *saveCopyState) add(id string, run *saveCopyRun) (remove func(), err error) {
+// starting, unless held says the run is the start's own (worldLockHeld). The
+// returned function removes it and marks it done.
+func (s *saveCopyState) add(id string, run *saveCopyRun, held bool) (remove func(), err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.starting[id] > 0 {
+	if s.starting[id] > 0 && !held {
 		return nil, errSaveCopyStarting
 	}
 	if s.runs == nil {
@@ -127,6 +128,23 @@ func (s *saveCopyState) beginStart(id string) (end func()) {
 			}
 		})
 	}
+}
+
+// heldLockKey marks a context whose caller holds the named world's lock.
+type heldLockKey struct{}
+
+// withWorldLockHeld marks ctx as run by the holder of world id's lock: the
+// read a start runs before its container is made (SPEC 8.14, Decision
+// 2026-11-29). A save read under it takes no lock of its own and is not
+// refused because the world is starting.
+func withWorldLockHeld(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, heldLockKey{}, id)
+}
+
+// worldLockHeld reports whether ctx is marked by withWorldLockHeld for id.
+func worldLockHeld(ctx context.Context, id string) bool {
+	v, _ := ctx.Value(heldLockKey{}).(string)
+	return v != "" && v == id
 }
 
 // saveCopyMod is a control mod that runs against a copy of the world's save.
@@ -187,7 +205,8 @@ func (c *Controller) runSaveCopy(ctx context.Context, id string, m saveCopyMod,
 	read func(base *os.Root, dir string) error) (saveplayers.Basis, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	remove, err := c.saveCopies.add(id, &saveCopyRun{cancel: cancel, done: make(chan struct{})})
+	held := worldLockHeld(ctx, id)
+	remove, err := c.saveCopies.add(id, &saveCopyRun{cancel: cancel, done: make(chan struct{})}, held)
 	if err != nil {
 		return saveplayers.Basis{}, err
 	}
@@ -210,7 +229,7 @@ func (c *Controller) runSaveCopy(ctx context.Context, id string, m saveCopyMod,
 		fill: func(base *os.Root) (string, error) {
 			var name string
 			var err error
-			name, basis, want, err = c.makeSaveCopyDir(base, id, meta.GameVersion, m)
+			name, basis, want, err = c.makeSaveCopyDir(base, id, meta.GameVersion, m, held)
 			return name, err
 		},
 	}
@@ -301,9 +320,10 @@ func (c *Controller) saveCopySpec(base *os.Root, image, dir string, m saveCopyMo
 
 // makeSaveCopyDir makes the run's work folder: config.ini, the save the world
 // would load as a link, the world's mods with a copy of mod-settings.dat.
-// It holds the world's lock while it reads the world, and returns the save's
-// basis and the enabled mods the game is given. The helper is added after.
-func (c *Controller) makeSaveCopyDir(base *os.Root, id, gameVersion string, m saveCopyMod) (name string, basis saveplayers.Basis, want []saveplayers.Mod, err error) {
+// It holds the world's lock while it reads the world, unless held says the
+// caller holds it already, and returns the save's basis and the enabled mods
+// the game is given. The helper is added after.
+func (c *Controller) makeSaveCopyDir(base *os.Root, id, gameVersion string, m saveCopyMod, held bool) (name string, basis saveplayers.Basis, want []saveplayers.Mod, err error) {
 	name, err = newWorkDir(base)
 	if err != nil {
 		return "", basis, nil, err
@@ -320,12 +340,14 @@ func (c *Controller) makeSaveCopyDir(base *os.Root, id, gameVersion string, m sa
 	if err := dir.WriteFile("config.ini", []byte(saveCopyConfig), world.FileMode); err != nil {
 		return fail(err)
 	}
-	// LockBackground, since Lock would cancel this read and wait for it.
-	unlock, err := c.worlds.LockBackground(id)
-	if err != nil {
-		return fail(err)
+	if !held {
+		// LockBackground, since Lock would cancel this read and wait for it.
+		unlock, err := c.worlds.LockBackground(id)
+		if err != nil {
+			return fail(err)
+		}
+		defer unlock()
 	}
-	defer unlock()
 	meta, err := c.readMeta(id)
 	if err != nil {
 		return fail(err)

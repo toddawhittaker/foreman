@@ -149,6 +149,7 @@ func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartO
 	if err := c.audit(ctx, by, AuditStart, id, opts.auditDetail()); err != nil {
 		return o.end(err)
 	}
+	c.readPlayersBeforeStart(ctx, id)
 	o.done(StepCheck)
 	if err := c.anywaySnapshot(o, by, check); err != nil {
 		return o.end(err)
@@ -223,8 +224,9 @@ func (c *Controller) startLocked(ctx context.Context, o *opRun, by Actor, opts S
 	return c.launchLocked(ctx, o)
 }
 
-// checkLocked runs the pre-start check and takes the snapshot a start
-// anyway needs (SPEC 7.4). The caller holds the world's lock.
+// checkLocked runs the pre-start check, reads the save's players when they
+// are due, and takes the snapshot a start anyway needs (SPEC 7.4, 8.14).
+// The caller holds the world's lock.
 func (c *Controller) checkLocked(ctx context.Context, o *opRun, by Actor, opts StartOptions) error {
 	id := o.w.id
 	o.begin(StepCheck)
@@ -233,6 +235,9 @@ func (c *Controller) checkLocked(ctx context.Context, o *opRun, by Actor, opts S
 	if err != nil {
 		return err
 	}
+	// A restart reads here, once its stop is done, and a switch for the
+	// world it starts (SPEC 8.14).
+	c.readPlayersBeforeStart(ctx, id)
 	o.done(StepCheck)
 	return c.anywaySnapshot(o, by, check)
 }
