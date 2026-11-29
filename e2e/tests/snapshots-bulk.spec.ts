@@ -250,7 +250,12 @@ for (const [where, path] of [["a world's Snapshots tab", `${world}/snapshots`], 
     const all = selectAll(page);
     const bar = page.locator("[data-select-bar]");
     const count = page.locator(".select-bar__count");
+    // The visible number is aria-hidden; the count is said through #announcer
+    // after a change the user made, never on load (WCAG 4.1.3, DESIGN 7.5).
+    const said = page.locator("#announcer");
+    await expect(count).toHaveAttribute("aria-hidden", "true");
     await expect(rowsOf(page)).toHaveCount(2);
+    await expect(said).toHaveText("");
     await expect(all).toBeVisible();
     await expect(all).not.toBeChecked();
     await expect(bar).toBeHidden();
@@ -266,6 +271,7 @@ for (const [where, path] of [["a world's Snapshots tab", `${world}/snapshots`], 
     await expect(ticked(page)).toHaveCount(2);
     await expect(bar).toBeVisible();
     await expect(count).toHaveText("2");
+    await expect(said).toHaveText("2 snapshots ticked");
     await expect(all).toHaveJSProperty("indeterminate", false);
     expect(await pageBoxes(page)).toEqual(before);
     await checkPage(page);
@@ -273,6 +279,7 @@ for (const [where, path] of [["a world's Snapshots tab", `${world}/snapshots`], 
     // One unticked: mixed.
     await page.locator('input[name="snap"]').first().uncheck();
     await expect(count).toHaveText("1");
+    await expect(said).toHaveText("1 snapshot ticked");
     await expect(all).not.toBeChecked();
     await expect(all).toHaveJSProperty("indeterminate", true);
     expect(await pageBoxes(page)).toEqual(before);
@@ -283,6 +290,7 @@ for (const [where, path] of [["a world's Snapshots tab", `${world}/snapshots`], 
     await expect(all).toBeChecked();
     await all.uncheck();
     await expect(ticked(page)).toHaveCount(0);
+    await expect(said).toHaveText("0 snapshots ticked");
     await expect(bar).toBeHidden();
     await expect(all).toHaveJSProperty("indeterminate", false);
     expect(await pageBoxes(page)).toEqual(before);

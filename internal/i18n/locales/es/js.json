@@ -44,5 +44,13 @@
   "js.console.shown": {
     "one": "{shown} de {count} línea mostrada",
     "other": "{shown} de {count} líneas mostradas"
+  },
+  "js.ticks.snapshots": {
+    "one": "{count} instantánea marcada",
+    "other": "{count} instantáneas marcadas"
+  },
+  "js.ticks.worlds": {
+    "one": "{count} mundo marcado",
+    "other": "{count} mundos marcados"
   }
 }

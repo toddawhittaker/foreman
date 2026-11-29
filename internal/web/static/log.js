@@ -10,8 +10,13 @@
 
   function followLog(frame) {
     const box = frame.querySelector(".log");
-    // The game log's lines are spans in a pre; chat's are list items.
-    const pre = (box.querySelector("pre") || box.querySelector("ol"));
+    // The lines are in the box's shadow root, which the page declares, so a
+    // new line restyles only the log (DESIGN 8.5). The game log's lines are
+    // spans in a pre; chat's are list items.
+    const shadow = box.shadowRoot;
+    const pre = (shadow.querySelector("pre") || shadow.querySelector("ol"));
+    // time.js looks only through the page, not into a shadow root.
+    window.foremanTimes?.run(shadow);
     const jump = frame.querySelector("button");
     const max = Number(frame.dataset.maxLines);
 
@@ -82,10 +87,15 @@
     };
     // The first shown line of each day carries data-day, which shows its
     // date, so a filter that hides a day's first line keeps the date.
-    const markDays = () => {
+    const dateOf = (line) => (line.hidden ? "" : line.querySelector(":scope > .log-time > .log-date")?.textContent.trim() || "");
+    // Marks the lines from the given one to the end. The day they continue
+    // is that of the nearest shown, dated line before it, so a batch costs
+    // what it adds, not what the log holds (DESIGN 8.5).
+    const markDays = (from) => {
       let day = "";
-      for (const line of pre.children) {
-        const date = line.hidden ? "" : line.querySelector(":scope > .log-time > .log-date")?.textContent.trim();
+      for (let prev = from?.previousElementSibling; prev && !day; prev = prev.previousElementSibling) day = dateOf(prev);
+      for (let line = from; line; line = line.nextElementSibling) {
+        const date = dateOf(line);
         if (date && date !== day) {
           line.dataset.day = "";
           day = date;
@@ -94,7 +104,7 @@
     };
     if (pre.tagName === "PRE") {
       for (const line of pre.children) dress(line);
-      markDays();
+      markDays(pre.firstElementChild);
     }
 
     // The game's own Error and Warning lines, and players joining or
@@ -138,12 +148,15 @@
       if (line.classList.contains("log-warning")) return "warning";
       return / \[CHAT\] /.test(line.textContent) ? "chat" : "";
     };
-    const sift = (line) => {
-      if (!tools) return line;
+    // The chosen kind and words are read once for all the lines sifted.
+    const sift = (lines) => {
+      if (!tools) return lines;
       const kind = tools.querySelector("input[name=log-filter]:checked")?.value || "";
       const words = tools.querySelector("#log-find").value.trim().toLowerCase();
-      line.hidden = (kind !== "" && kindOf(line) !== kind) || (words !== "" && !line.textContent.toLowerCase().includes(words));
-      return line;
+      for (const line of lines) {
+        line.hidden = (kind !== "" && kindOf(line) !== kind) || (words !== "" && !line.textContent.toLowerCase().includes(words));
+      }
+      return lines;
     };
     // With a filter or words to find, the log says how many lines show, in
     // a polite status line, and in the log itself when none do.
@@ -151,8 +164,10 @@
     const noMatch = document.getElementById("log-no-match");
     const filtering = () => tools.querySelector("input[name=log-filter]:checked")?.value !== "" || tools.querySelector("#log-find").value.trim() !== "";
     const shownCount = () => [...pre.children].filter((line) => !line.hidden).length;
+    // Stops at the first shown line rather than counting the whole log.
+    const noneShown = () => pre.querySelector(":scope > :not([hidden])") === null;
     const showNoMatch = () => {
-      if (noMatch) noMatch.hidden = !(filtering() && pre.childElementCount > 0 && shownCount() === 0);
+      if (noMatch) noMatch.hidden = !(filtering() && pre.childElementCount > 0 && noneShown());
     };
     const sayCount = () => {
       if (!status) return;
@@ -165,8 +180,8 @@
     if (tools) {
       tools.hidden = false;
       const siftAll = () => {
-        for (const line of pre.children) sift(line);
-        if (pre.tagName === "PRE") markDays();
+        sift([...pre.children]);
+        if (pre.tagName === "PRE") markDays(pre.firstElementChild);
         showNoMatch();
         keepEnd();
       };
@@ -195,9 +210,26 @@
     // bottom follows them. Focus is never touched.
     const add = (lines) => {
       readScroll();
-      pre.append(...lines.map((l) => sift(row(l))));
-      while (pre.childElementCount > max) pre.firstElementChild.remove();
-      if (row === span) markDays();
+      const added = sift(lines.map(row));
+      pre.append(...added);
+      let trimmed = false;
+      while (pre.childElementCount > max) {
+        pre.firstElementChild.remove();
+        trimmed = true;
+      }
+      if (row === span) {
+        // With the oldest lines gone, the first shown, dated line opens its
+        // day; every other older line keeps the mark it had.
+        if (trimmed) {
+          for (const line of pre.children) {
+            if (dateOf(line)) {
+              line.dataset.day = "";
+              break;
+            }
+          }
+        }
+        markDays(added.find((line) => line.isConnected) ?? null);
+      }
       noEmptyNote(lines);
       if (tools) showNoMatch();
       if (following) toEnd();
@@ -208,8 +240,8 @@
     const reset = (lines) => {
       readScroll();
       const top = box.scrollTop;
-      pre.replaceChildren(...lines.slice(-max).map((l) => sift(row(l))));
-      if (row === span) markDays();
+      pre.replaceChildren(...sift(lines.slice(-max).map(row)));
+      if (row === span) markDays(pre.firstElementChild);
       noEmptyNote(lines);
       if (tools) showNoMatch();
       if (following) toEnd();

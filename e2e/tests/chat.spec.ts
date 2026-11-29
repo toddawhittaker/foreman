@@ -74,6 +74,9 @@ test.describe("with the fake game", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Base\s+Running$/);
     await expect(page.getByRole("navigation", { name: "Server pages" }).getByRole("link", { name: "Chat" })).toHaveAttribute("aria-current", "page");
     await expect(rows(page)).toHaveCount(1);
+    // The list sits in the box's shadow root (DESIGN 8.5); its items still
+    // reach screen readers as list items inside the polite log.
+    await expect(log(page).getByRole("list").getByRole("listitem")).toHaveCount(1);
     await expectRow(rows(page).first(), "alice", "is anyone near the oil field?");
     await expect(page.getByText("No chat since the server started.")).toHaveCount(0);
     await checkPage(page);
@@ -83,7 +86,7 @@ test.describe("with the fake game", () => {
     // the polite log never reads the history out again (DESIGN 8.14).
     await page.evaluate(() => {
       (window as unknown as { marker: number }).marker = 1;
-      (document.querySelector(".chat-lines > li") as unknown as { marker: number }).marker = 1;
+      (document.querySelector(".log")!.shadowRoot!.querySelector(".chat-lines > li") as unknown as { marker: number }).marker = 1;
     });
     await fakeGame!.call("/chat", { name: container, player: "alice", text: "<b>on my way</b>" });
     await expect(log(page)).toContainText("<b>on my way</b>", live);

@@ -327,31 +327,14 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   line-height: 1.55;
 }
 
-/* A log line's time is quieter than its words; players joining or leaving
-   take the running colour. Each keeps its own words (SPEC 17.4). */
-.log .log-time {
-  color: var(--color-text-faint);
-}
-
-.log .log-join {
-  color: var(--color-ok);
-}
-
+/* The console's past commands; the game log's and Chat's lines are styled
+   inside the box's shadow root, by static/log.css (DESIGN 8.5). */
 .log :is(pre, ol) {
   margin: 0;
   padding: 0;
   font: inherit;
   list-style: none;
   overflow-wrap: anywhere;
-}
-
-/* The game's own Error and Warning lines; each keeps its word (SPEC 17.4). */
-.log .log-error {
-  color: var(--color-danger-text);
-}
-
-.log .log-warning {
-  color: var(--color-warn);
 }
 
 /* Only the text itself keeps its line breaks; the list's markup whitespace must not show. */
@@ -541,13 +524,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   padding-block-start: var(--space-5);
   mask-image: linear-gradient(to bottom, transparent 0, black var(--space-5));
   font-size: var(--text-sm);
-}
-
-.terminal .log-frame > .log pre {
-  inline-size: max-content;
-  min-inline-size: 100%;
-  white-space: pre;
-  overflow-wrap: normal;
 }
 
 .terminal .log-frame > .button {
@@ -934,36 +910,12 @@ tr:has(> td > .player-actions[open]) > td.num {
 }
 
 /* 8.14 Chat: the log box in the body face, a little shorter than the game
-   log so the message field is on a phone's first screen. A message wraps
-   anywhere, and a line Foreman sent reads as one by its name's colour. */
-.log:has(> .chat-lines) {
+   log so the message field is on a phone's first screen. Its lines are
+   styled by static/log.css. */
+.chat-plate .log {
   block-size: min(50vh, 24rem);
   font-family: var(--font-sans);
   font-size: var(--text-md);
-}
-
-.chat-lines li {
-  display: block;
-  padding-inline-start: 2ch;
-  text-indent: -2ch;
-}
-
-.chat-lines time {
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.chat-name {
-  color: var(--color-heading);
-  font-weight: 600;
-}
-
-.chat-line--server .chat-name {
-  color: var(--color-text);
-}
-
-.chat-text {
-  overflow-wrap: anywhere;
 }
 
 /* "Not running" follows the heading's live badge, so it goes when the game
@@ -1300,11 +1252,6 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* A log line's time is quieter than its words, but above 7:1. */
-.terminal .log-frame > .log .log-time {
-  color: var(--color-text-muted);
-}
-
 /* The Server page's Emergency actions. On a phone Force stop folds
    under a 44 px disclosure below the routine controls, in the danger
    colour; on a wide screen subnav.js opens it and the summary goes, so
@@ -1420,125 +1367,7 @@ tr:has(> td > .player-actions) > td.num {
   line-height: 1.54;
 }
 
-/* The game log: a player leaving is quiet, joining takes the running
-   colour; each keeps its [JOIN] or [LEAVE] word. */
-.log .log-join.log-leave {
-  color: var(--color-text-muted);
-}
-
-/* The game log on one grid at every width: the date once, as a divider over
-   the day's first line; then each line's clock or elapsed seconds in one
-   column, right-aligned, and its words beside it. A line with no time
-   starts in the words' column, so nothing is indented on its own. */
-.terminal .log-frame > .log pre > span:has(> .log-msg) {
-  display: grid;
-  grid-template-columns: 9ch minmax(0, 1fr);
-  column-gap: 2ch;
-  padding-inline-start: 0;
-}
-
-.terminal .log-frame > .log pre > span > .log-time {
-  display: contents;
-  color: var(--color-text-faint);
-}
-
-.terminal .log-frame > .log pre > span > .log-msg {
-  grid-column: 2;
-  min-inline-size: 0;
-}
-
-.terminal .log-frame > .log .log-clock {
-  grid-column: 1;
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-  white-space: nowrap;
-}
-
-.terminal .log-frame > .log .log-date {
-  display: none;
-}
-
-.terminal .log-frame > .log pre > [data-day] > .log-time > .log-date {
-  display: flex;
-  grid-column: 1 / -1;
-  align-items: center;
-  gap: var(--space-2);
-  margin-block: var(--space-2) var(--space-1);
-  color: var(--color-text-muted);
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.terminal .log-frame > .log pre > [data-day] > .log-time > .log-date::after {
-  content: "";
-  flex: 1;
-  border-block-start: var(--border-width) solid var(--color-line);
-}
-
-.terminal .log-frame > .log pre > [data-day]:first-child > .log-time > .log-date {
-  margin-block-start: 0;
-}
-
-/* On a phone the game log wraps, and each line's time sits above its words
-   in 12 px quiet type, the words taking the full width: small mono on
-   20 px lines, 8 px between entries. Before the log script splits a line,
-   its time and words share a 10ch and a 1fr column. */
 @media (max-width: 39.99rem) {
-  .terminal .log-frame > .log pre {
-    inline-size: auto;
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
-  }
-
-  .terminal .log-frame > .log pre > span {
-    display: block;
-    padding-inline-start: 11ch;
-  }
-
-  .terminal .log-frame > .log pre > span:has(> .log-time),
-  .terminal .log-frame > .log pre > span.log-join:has(> .log-time) {
-    display: grid;
-    grid-template-columns: 10ch minmax(0, 1fr);
-    column-gap: 1ch;
-    padding-inline-start: 0;
-  }
-
-  .terminal .log-frame > .log pre > span > .log-time,
-  .terminal .log-frame > .log pre > .log-join > .log-time {
-    font-size: inherit;
-    white-space: normal;
-    overflow-wrap: normal;
-  }
-
-  .terminal .log-frame > .log pre > span:has(> .log-msg),
-  .terminal .log-frame > .log pre > span.log-join:has(> .log-msg) {
-    display: block;
-    padding-inline-start: 0;
-  }
-
-  .terminal .log-frame > .log pre > span + span {
-    margin-block-start: var(--space-2);
-  }
-
-  .terminal .log-frame > .log pre > span > .log-msg {
-    display: block;
-    overflow-wrap: break-word;
-  }
-
-  .terminal .log-frame > .log .log-clock {
-    display: block;
-    font-size: 0.75rem;
-    line-height: 1rem;
-    text-align: start;
-  }
-
-  .terminal .log-frame > .log pre > [data-day] > .log-time > .log-date {
-    margin-block: var(--space-3) var(--space-2);
-  }
-
   #act-update-all {
     gap: var(--space-1);
     padding-inline: var(--space-3);
@@ -1669,11 +1498,6 @@ tr:has(> td > .player-actions) > td.num {
   font-weight: 400;
 }
 
-.log :is(.log-warning, .log-error) {
-  box-shadow: inset 2px 0 0 currentColor;
-  background: color-mix(in srgb, currentColor 8%, transparent);
-}
-
 /* ---- The Server plate: while the game runs Take snapshot is the one
    filled action; Stop server stands apart, 32 px off, in its danger
    outline (DESIGN 7.1). */
@@ -1741,17 +1565,6 @@ tr:has(> td > .player-actions) > td.num {
     min-inline-size: 0;
   }
 
-}
-
-.terminal .log-frame > .log pre > span[hidden][hidden] {
-  display: none;
-}
-
-/* Warnings and errors carry a 3 px leading edge in their own colour. */
-.terminal .log-frame > .log pre > :is(.log-warning, .log-error) {
-  margin-inline: calc(-1 * var(--card-pad)) 0;
-  padding-inline-start: calc(var(--card-pad) - 3px);
-  box-shadow: inset 3px 0 0 currentColor;
 }
 
 /* Emergency actions is a quiet framed button with a chevron, red once open. */

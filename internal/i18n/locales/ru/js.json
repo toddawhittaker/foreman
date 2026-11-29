@@ -47,5 +47,15 @@
     "one": "Показано {shown} из {count} строки",
     "few": "Показано {shown} из {count} строк",
     "many": "Показано {shown} из {count} строк"
+  },
+  "js.ticks.snapshots": {
+    "one": "Отмечен {count} снимок",
+    "few": "Отмечено {count} снимка",
+    "many": "Отмечено {count} снимков"
+  },
+  "js.ticks.worlds": {
+    "one": "Отмечен {count} мир",
+    "few": "Отмечено {count} мира",
+    "many": "Отмечено {count} миров"
   }
 }

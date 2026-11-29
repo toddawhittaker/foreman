@@ -183,8 +183,27 @@ func TestSnapshotDiskBarAndSelectionBar(t *testing.T) {
 		`<span class="meter disk-bar" aria-hidden="true"><span style="inline-size: 1%"></span></span>`,
 		"<dt>Snapshots add</dt><dd>", "<dt>Free space</dt><dd>",
 		`<div class="actions select-bar" data-select-bar>`,
-		`<span class="select-bar__count" data-tick-count aria-hidden="true"></span>`,
+		`<span class="select-bar__count" data-tick-count data-tick-text="js.ticks.snapshots" aria-hidden="true"></span>`,
 		`<button type="submit" class="button button--risky" data-needs-tick>Delete selected</button>`)
+}
+
+// WCAG 4.1.3: the number is aria-hidden, so each list names the sentence the
+// script reads out when the count changes, and the page carries it in the
+// language's own words.
+func TestSelectionBarNamesItsAnnouncement(t *testing.T) {
+	r := newTestRenderer(t)
+	for _, c := range []struct {
+		name string
+		page Page
+		key  string
+	}{
+		{"snapshots page", snapshotsCase(), "js.ticks.snapshots"},
+		{"all snapshots page", allSnapshotsCase(), "js.ticks.snapshots"},
+		{"deleted page", DeletedPage{Worlds: []world.DeletedWorld{{ID: "base", Name: "Base"}}}, "js.ticks.worlds"},
+	} {
+		_, body := render(t, r, pageCase{status: 200, user: "todd", page: c.page})
+		wantIn(t, c.name, body, `data-tick-count data-tick-text="`+c.key+`"`, `"`+c.key+`":{"one":`)
+	}
 }
 
 // DESIGN 7.2: an error on the load choice says what to do in a full

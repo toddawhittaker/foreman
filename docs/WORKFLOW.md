@@ -461,6 +461,9 @@ under `pages/` are page parts.
   one-line comment saying why the page needs it.
 - No page rule restyles a shared component: a rule in a page part whose
   selector ends on a shared class and sets a property is a restyle.
+- The Console's and Chat's log lines sit in a shadow root, which
+  `foreman.css` does not reach, so their rules go in `static/log.css`
+  (DESIGN 8.5, 11).
 - This holds in a UI hill climb too. The climb may change what the spec
   asks for, but not this structure, and its brief cites this section.
 

@@ -1,0 +1,208 @@
+/* The lines of the Console's game log and of Chat (DESIGN 8.5, 8.14). They
+   sit in the log box's shadow root, linked from there and nowhere else, so a
+   new line restyles only the log and never the page's :has() rules (DESIGN 6,
+   "Motion"). The box itself is styled by foreman.css; its colours, face and
+   size reach the lines by inheritance, and the tokens are custom properties,
+   which inherit too. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+pre,
+ol {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  list-style: none;
+}
+
+/* The game log: a line keeps its length and the box scrolls sideways when
+   one is long. */
+pre {
+  inline-size: max-content;
+  min-inline-size: 100%;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+/* Players joining take the running colour and leaving is quiet; the game's
+   own Error and Warning lines take theirs. Each keeps its word (SPEC 17.4). */
+.log-join {
+  color: var(--color-ok);
+}
+
+.log-join.log-leave {
+  color: var(--color-text-muted);
+}
+
+.log-error {
+  color: var(--color-danger-text);
+}
+
+.log-warning {
+  color: var(--color-warn);
+}
+
+/* The game log on one grid at every width: the date once, as a divider over
+   the day's first line; then each line's clock or elapsed seconds in one
+   column, right-aligned, and its words beside it. A line with no time
+   starts in the words' column, so nothing is indented on its own. */
+pre > span:has(> .log-msg) {
+  display: grid;
+  grid-template-columns: 9ch minmax(0, 1fr);
+  column-gap: 2ch;
+  padding-inline-start: 0;
+}
+
+pre > span > .log-time {
+  display: contents;
+  color: var(--color-text-faint);
+}
+
+pre > span > .log-msg {
+  grid-column: 2;
+  min-inline-size: 0;
+}
+
+.log-clock {
+  grid-column: 1;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.log-date {
+  display: none;
+}
+
+pre > [data-day] > .log-time > .log-date {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block: var(--space-2) var(--space-1);
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+pre > [data-day] > .log-time > .log-date::after {
+  content: "";
+  flex: 1;
+  border-block-start: var(--border-width) solid var(--color-line);
+}
+
+pre > [data-day]:first-child > .log-time > .log-date {
+  margin-block-start: 0;
+}
+
+/* Warnings and errors carry a 3 px leading edge in their own colour, run to
+   the box's edge, on a faint wash of it. */
+pre > :is(.log-warning, .log-error) {
+  margin-inline: calc(-1 * var(--card-pad)) 0;
+  padding-inline-start: calc(var(--card-pad) - 3px);
+  box-shadow: inset 3px 0 0 currentColor;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+/* On a phone the game log wraps, and each line's time sits above its words
+   in 12 px quiet type, the words taking the full width: small mono on
+   20 px lines, 8 px between entries. Before the log script splits a line,
+   its time and words share a 10ch and a 1fr column. */
+@media (max-width: 39.99rem) {
+  pre {
+    inline-size: auto;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+
+  pre > span {
+    display: block;
+    padding-inline-start: 11ch;
+  }
+
+  pre > span:has(> .log-time),
+  pre > span.log-join:has(> .log-time) {
+    display: grid;
+    grid-template-columns: 10ch minmax(0, 1fr);
+    column-gap: 1ch;
+    padding-inline-start: 0;
+  }
+
+  pre > span > .log-time,
+  pre > .log-join > .log-time {
+    font-size: inherit;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+
+  pre > span:has(> .log-msg),
+  pre > span.log-join:has(> .log-msg) {
+    display: block;
+    padding-inline-start: 0;
+  }
+
+  pre > span + span {
+    margin-block-start: var(--space-2);
+  }
+
+  pre > span > .log-msg {
+    display: block;
+    overflow-wrap: break-word;
+  }
+
+  .log-clock {
+    display: block;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    text-align: start;
+  }
+
+  pre > [data-day] > .log-time > .log-date {
+    margin-block: var(--space-3) var(--space-2);
+  }
+}
+
+/* A line the find or filter leaves out. The doubled attribute and its place
+   last outweigh the join lines' grids above, which would show it. */
+pre > span[hidden][hidden] {
+  display: none;
+}
+
+/* Chat: the time, the name in weight 600, and the message as written. A
+   message wraps anywhere, at syllables in the page's language when a word
+   does not fit, and a line Foreman sent reads as one by its name's colour. */
+.chat-lines {
+  overflow-wrap: anywhere;
+}
+
+.chat-lines li {
+  display: block;
+  padding-inline-start: 2ch;
+  text-indent: -2ch;
+  hyphens: auto;
+  hyphenate-limit-chars: 10 4 4;
+}
+
+.chat-lines time {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-name {
+  color: var(--color-heading);
+  font-weight: 600;
+}
+
+.chat-line--server .chat-name {
+  color: var(--color-text);
+}
+
+.chat-text {
+  overflow-wrap: anywhere;
+}

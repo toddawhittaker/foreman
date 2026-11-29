@@ -50,5 +50,7 @@ func init() {
 		"js.live.stopped",
 		"js.settings.unsaved",
 		"js.console.shown",
+		"js.ticks.snapshots",
+		"js.ticks.worlds",
 	}
 }

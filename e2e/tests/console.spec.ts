@@ -116,6 +116,135 @@ test.describe("with the fake game", () => {
     expect(await page.locator(".log pre > span").count()).toBeLessThanOrEqual(1000);
   });
 
+  // The lines sit in the box's shadow root (DESIGN 8.5) and still read as the
+  // page's text: find in page reaches them, and a selection copies their words.
+  test("the log's lines can be found, selected and copied", async ({ page, context, foreman, fakeGame }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await setUp(page, foreman, fakeGame!);
+    for (const player of ["alice", "bob"]) await fakeGame!.call("/join", { name: container, player });
+    const log = logBox(page);
+    await expect(log).toContainText("bob joined the game", live);
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+
+    // window.find is the search behind the browser's own find bar.
+    expect(await page.evaluate(() => (window as unknown as { find: (text: string) => boolean }).find("bob joined the game"))).toBe(true);
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe("bob joined the game");
+
+    // A drag from one line into the next selects across lines, and copies.
+    const from = (await log.locator("pre > span", { hasText: "alice joined the game" }).locator(".log-msg").boundingBox())!;
+    const to = (await log.locator("pre > span", { hasText: "bob joined the game" }).locator(".log-msg").boundingBox())!;
+    await page.mouse.move(from.x + 1, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width - 1, to.y + to.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.press("Control+C");
+    expect(await clipboard()).toMatch(/alice joined the game\n(.|\n)*bob joined the game/);
+
+    // Select all on the focused log, then copy, takes every line.
+    await log.focus();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.press("Control+C");
+    const all = await clipboard();
+    expect(all).toContain("Hosting game at");
+    expect(all).toContain("bob joined the game");
+  });
+
+  // A batch of new lines costs what it adds, not what the page already holds
+  // (DESIGN 8.5; SPEC 8.6, 16): its day marks touch only its own lines
+  // and the log's first line, and the marks stay right across batches.
+  test("a batch on a full log marks only its own days, and quickly", async ({ page, foreman, fakeGame }) => {
+    // Each "lines" batch is timed with the layout it causes, and the log's
+    // stream is kept so the test can send dated lines of its own.
+    await page.addInitScript(() => {
+      const w = window as unknown as { logStream: EventSource; batchMs: number[] };
+      w.batchMs = [];
+      const listen = EventTarget.prototype.addEventListener;
+      EventSource.prototype.addEventListener = function (this: EventSource, type: string, fn: EventListenerOrEventListenerObject, opts?: boolean | AddEventListenerOptions) {
+        if (type !== "lines" || typeof fn !== "function") return listen.call(this, type, fn, opts);
+        w.logStream = this;
+        listen.call(this, type, (e: Event) => {
+          const start = performance.now();
+          fn.call(this, e);
+          void document.querySelector(".log")!.scrollHeight;
+          w.batchMs.push(performance.now() - start);
+        }, opts);
+      } as typeof EventSource.prototype.addEventListener;
+    });
+    await setUp(page, foreman, fakeGame!);
+    const lines = page.locator(".log pre > span");
+    await fakeGame!.call("/join", { name: container, player: "alice" });
+    await fakeGame!.call("/chat-many", { name: container, player: "alice", text: "q", count: 1050 });
+    await expect(logBox(page)).toContainText("alice: q1049", live);
+    await expect.poll(() => lines.count(), live).toBe(1000);
+
+    // One real batch on the full log.
+    await page.evaluate(() => ((window as unknown as { batchMs: number[] }).batchMs = []));
+    await fakeGame!.call("/chat", { name: container, player: "alice", text: "one more" });
+    await expect(logBox(page)).toContainText("alice: one more", live);
+    const real = await page.evaluate(() => (window as unknown as { batchMs: number[] }).batchMs);
+    expect(real.length).toBeGreaterThan(0);
+    // The lines sit in the box's shadow root, so a batch restyles only the
+    // log: about 1 ms on an idle machine. Among the page's own elements the
+    // site's :has() rules restyle the whole page, about 35 ms (DESIGN 8.5).
+    // 100 ms leaves a loaded runner a wide margin and still catches a batch
+    // that redoes the log line by line.
+    expect(await logBox(page).evaluate((box) => box.shadowRoot?.querySelector("pre")?.childElementCount)).toBe(1000);
+    expect(Math.max(...real)).toBeLessThan(100);
+
+    // Dated lines sent as the server sends them: a new day, the same day in
+    // the next batch, then a day that starts inside a batch. Each batch's
+    // day-mark changes are recorded.
+    const send = (batch: string[]) => page.evaluate((batch) => {
+      const w = window as unknown as { logStream: EventSource; batchMs: number[] };
+      const pre = document.querySelector(".log")!.shadowRoot!.querySelector("pre")!;
+      const seen = new MutationObserver(() => {});
+      seen.observe(pre, { subtree: true, attributeFilter: ["data-day"] });
+      w.batchMs = [];
+      w.logStream.dispatchEvent(new MessageEvent("lines", { data: JSON.stringify(batch) }));
+      const touched = seen.takeRecords().map((r) => r.target as Element);
+      seen.disconnect();
+      const own = [...pre.children].slice(-batch.length);
+      return {
+        ms: w.batchMs[0],
+        others: touched.filter((el) => !own.includes(el) && el !== pre.firstElementChild).map((el) => el.textContent),
+      };
+    }, batch);
+    const said = (day: string, n: number) => `${day} 10:00:0${n} [CHAT] bob: ${day} line ${n}`;
+    const batches = [
+      await send([said("2099-01-01", 1), said("2099-01-01", 2)]),
+      await send([said("2099-01-01", 3)]),
+      await send([said("2099-01-01", 4), said("2099-01-02", 1), said("2099-01-02", 2)]),
+    ];
+    for (const b of batches) {
+      expect(b.others).toEqual([]);
+      expect(b.ms).toBeLessThan(100);
+    }
+    const line = (text: string) => lines.filter({ hasText: text });
+    await expect(line("2099-01-01 line 1")).toHaveAttribute("data-day", "");
+    for (const text of ["2099-01-01 line 2", "2099-01-01 line 3", "2099-01-01 line 4", "2099-01-02 line 2"]) {
+      await expect(line(text)).not.toHaveAttribute("data-day");
+    }
+    await expect(line("2099-01-02 line 1")).toHaveAttribute("data-day", "");
+
+    // Over the whole log the first shown line of each day, and only it, is
+    // marked; the oldest line too, now that the ones before it were dropped.
+    const wrong = await page.locator(".log pre").evaluate((pre) => {
+      let day = "";
+      const out: string[] = [];
+      for (const el of pre.children as HTMLCollectionOf<HTMLElement>) {
+        const date = el.hidden ? "" : el.querySelector(":scope > .log-time > .log-date")?.textContent?.trim() ?? "";
+        const opens = date !== "" && date !== day;
+        if (opens) day = date;
+        if (opens !== el.hasAttribute("data-day")) out.push(el.textContent ?? "");
+      }
+      return out;
+    });
+    expect(wrong).toEqual([]);
+    await expect(lines.first()).toHaveAttribute("data-day", "");
+    await expect(lines).toHaveCount(1000);
+    await expect.poll(() => atBottom(logBox(page))).toBe(true);
+  });
+
   test("a command gets its reply, is announced, and is audited", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!);
     await page.evaluate(() => ((window as unknown as { marker: number }).marker = 1));

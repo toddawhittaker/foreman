@@ -52,9 +52,9 @@
   </div>
   <div class="log-frame" data-log-events="{{.EventsPath}}" data-max-lines="{{.MaxLines}}">
     <div class="log" tabindex="0" role="region" aria-label="{{t "server.console.log_label"}}">
-      {{- /* The game's own words stay English (SPEC 22.3). */}}
-      <pre lang="en">{{range .Lines}}<span{{with $.Page.LineClass .}} class="{{.}}"{{end}}>{{with $.Page.LineStamp .}}<span class="log-time">{{.}}</span>{{end}}{{$.Page.LineText .}}
-</span>{{end}}</pre>
+      {{- /* The lines sit in the box's shadow root with their own style sheet, so a new line restyles only the log, not the page (DESIGN 8.5). The game's own words stay English (SPEC 22.3). */}}
+      <template shadowrootmode="open"><link rel="stylesheet" href="{{static "log.css"}}"><pre lang="en">{{range .Lines}}<span{{with $.Page.LineClass .}} class="{{.}}"{{end}}>{{with $.Page.LineStamp .}}<span class="log-time">{{.}}</span>{{end}}{{$.Page.LineText .}}
+</span>{{end}}</pre></template>
     </div>
     {{- /* An empty log, or a find that matches nothing, says so over the log's box, so the log never moves when lines come (DESIGN 8.5). */}}
     {{- if not .Lines}}

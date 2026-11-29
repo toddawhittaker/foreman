@@ -47,5 +47,15 @@
     "one": "Zobrazeno {shown} z {count} řádku",
     "few": "Zobrazeno {shown} z {count} řádků",
     "other": "Zobrazeno {shown} z {count} řádků"
+  },
+  "js.ticks.snapshots": {
+    "one": "Zaškrtnut {count} snímek",
+    "few": "Zaškrtnuty {count} snímky",
+    "other": "Zaškrtnuto {count} snímků"
+  },
+  "js.ticks.worlds": {
+    "one": "Zaškrtnut {count} svět",
+    "few": "Zaškrtnuty {count} světy",
+    "other": "Zaškrtnuto {count} světů"
   }
 }

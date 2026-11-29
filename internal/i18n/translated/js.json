@@ -35,5 +35,7 @@
   "js.preview.prepare_without": "a2372efe",
   "js.preview.previous": "ebf5cb46",
   "js.preview.zoom": "4b516611",
-  "js.settings.unsaved": "f6acc005"
+  "js.settings.unsaved": "f6acc005",
+  "js.ticks.snapshots": "2ccd84d5",
+  "js.ticks.worlds": "31609dad"
 }
