@@ -525,7 +525,7 @@
   "worlds.deleted.bulk.restore.button": {
     "other": "恢复 {count} 个世界"
   },
-  "worlds.deleted.bulk.restore.item": "{world}，从 {when} 拍摄的快照“{label}”恢复",
+  "worlds.deleted.bulk.restore.item": "{world}，来自 {when} 创建的快照“{label}”",
   "worlds.deleted.bulk.restore.recreate": "按快照记录的原样重新创建每个世界，并保留文件原来的修改时间。",
   "worlds.deleted.bulk.restore.each": "保留每个快照。",
   "worlds.deleted.bulk.restore.cancel": "取消，保持删除状态",
@@ -533,7 +533,7 @@
     "other": "永久删除 {count} 个世界？"
   },
   "worlds.deleted.bulk.forgood.item": {
-    "other": "{world}：其 {count} 个快照（共 {size}），即文件夹 {folder}"
+    "other": "{world}：其 {count} 个快照（共 {size}），位于文件夹 {folder}"
   },
   "worlds.deleted.bulk.forgood.undo": "此操作无法撤销。之后将无法再恢复这些世界。",
   "worlds.deleted.bulk.forgood.count_label": "输入世界数量以确认",

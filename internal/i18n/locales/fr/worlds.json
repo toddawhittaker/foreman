@@ -550,7 +550,7 @@
     "one": "Restaurer {count} monde",
     "other": "Restaurer {count} mondes"
   },
-  "worlds.deleted.bulk.restore.item": "{world}, à partir de l’instantané « {label} » pris {when}",
+  "worlds.deleted.bulk.restore.item": "{world}, à partir de l’instantané « {label} » pris le {when}",
   "worlds.deleted.bulk.restore.recreate": "Recréer chaque monde exactement comme son instantané l’a enregistré, avec les dates de modification d’origine des fichiers.",
   "worlds.deleted.bulk.restore.each": "Conserver chaque instantané.",
   "worlds.deleted.bulk.restore.cancel": "Annuler, les laisser supprimés",
@@ -559,8 +559,8 @@
     "other": "Supprimer définitivement {count} mondes ?"
   },
   "worlds.deleted.bulk.forgood.item": {
-    "one": "{world} : son {count} instantané ({size}), le dossier {folder}",
-    "other": "{world} : ses {count} instantanés ({size} au total), le dossier {folder}"
+    "one": "{world} : son {count} instantané ({size}), dans le dossier {folder}",
+    "other": "{world} : ses {count} instantanés ({size} au total), dans le dossier {folder}"
   },
   "worlds.deleted.bulk.forgood.undo": "Cette action est irréversible. Ces mondes ne pourront plus être restaurés.",
   "worlds.deleted.bulk.forgood.count_label": "Saisissez le nombre de mondes pour confirmer",

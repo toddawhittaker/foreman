@@ -559,8 +559,8 @@
     "other": "Delete {count} worlds for good?"
   },
   "worlds.deleted.bulk.forgood.item": {
-    "one": "{world}: its {count} snapshot ({size}), the folder {folder}",
-    "other": "{world}: its {count} snapshots ({size} in all), the folder {folder}"
+    "one": "{world}: its {count} snapshot ({size}), in the folder {folder}",
+    "other": "{world}: its {count} snapshots ({size} in all), in the folder {folder}"
   },
   "worlds.deleted.bulk.forgood.undo": "You cannot undo this. These worlds can no longer be restored.",
   "worlds.deleted.bulk.forgood.count_label": "Type the number of worlds to confirm",

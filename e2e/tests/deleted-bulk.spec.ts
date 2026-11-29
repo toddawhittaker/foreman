@@ -127,7 +127,7 @@ test("tick two worlds and delete them for good", async ({ page, foreman }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 worlds for good?");
   const confirm = page.locator(".confirm");
   await expect(confirm.locator("ul").first().locator("li")).toHaveText([
-    /^Alpha: its 1 snapshot \(.*\), the folder snapshots\/alpha$/, /^Bravo: its 1 snapshot \(.*\), the folder snapshots\/bravo$/]);
+    /^Alpha: its 1 snapshot \(.*\), in the folder snapshots\/alpha$/, /^Bravo: its 1 snapshot \(.*\), in the folder snapshots\/bravo$/]);
   await expect(confirm).toContainText("You cannot undo this. These worlds can no longer be restored.");
   await expect(page.getByRole("button", { name: "Delete for good" })).toHaveClass(/button--danger/);
   await checkPage(page);

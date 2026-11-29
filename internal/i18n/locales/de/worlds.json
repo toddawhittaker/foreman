@@ -559,8 +559,8 @@
     "other": "{count} Welten endgültig löschen?"
   },
   "worlds.deleted.bulk.forgood.item": {
-    "one": "{world}: ihr {count} Snapshot ({size}), der Ordner {folder}",
-    "other": "{world}: ihre {count} Snapshots ({size} insgesamt), der Ordner {folder}"
+    "one": "{world}: ihr {count} Snapshot ({size}) im Ordner {folder}",
+    "other": "{world}: ihre {count} Snapshots ({size} insgesamt) im Ordner {folder}"
   },
   "worlds.deleted.bulk.forgood.undo": "Das lässt sich nicht rückgängig machen. Diese Welten können danach nicht mehr wiederhergestellt werden.",
   "worlds.deleted.bulk.forgood.count_label": "Zur Bestätigung die Anzahl der Welten eingeben",
