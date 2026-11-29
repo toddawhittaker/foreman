@@ -308,3 +308,30 @@ test("a Ready world's Mods tab and review have its tabs, not the step bar", asyn
   await expect(steps(page)).toHaveCount(0);
   await expect(page.locator("#flow-back, #plan-skip, #plan-next")).toHaveCount(0);
 });
+
+// DESIGN 8.11: step 2 shares the Mods tab's split, so from 63rem to 63.99rem
+// it is the phone layout (the plan folded into the page, one column), not the
+// column the 60rem container query alone would give; from 64rem it is two
+// columns, and the page never scrolls sideways (WCAG 1.4.10).
+for (const width of [1010, 1024]) {
+  test(`step 2 at ${width} px is one layout, the phone's or the two columns`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    const id = await generate(page, "Width world");
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto(`/worlds/${id}/mods`);
+    await expect(steps(page).getByRole("link", { name: "2. Mods" })).toHaveAttribute("aria-current", "step");
+    await motionDone(page);
+    const r = await page.evaluate(() => {
+      const split = document.querySelector<HTMLElement>(".split--mods")!;
+      const side = split.querySelector<HTMLElement>(".mod-side")!;
+      return {
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        columns: getComputedStyle(split).gridTemplateColumns.split(" ").length,
+        side: getComputedStyle(side).display,
+      };
+    });
+    expect(r.sideways, "the page scrolls sideways").toBeLessThanOrEqual(0);
+    if (width < 1024) expect([r.columns, r.side], "the phone layout").toEqual([1, "contents"]);
+    else expect([r.columns, r.side !== "contents"], "the two columns").toEqual([2, true]);
+  });
+}

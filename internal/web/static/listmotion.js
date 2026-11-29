@@ -9,8 +9,13 @@
 // it slide into its place. All of it takes 330 ms, ease-out. The control in
 // use keeps its place in the window, so the page scrolls by what it moved
 // and focus never leaves view, and the part that holds it never slides.
-// A live update has no control in use: it never moves focus nor scrolls, and
-// the part that holds focus slides with the rest.
+// A live update has no control in use: it never moves focus, and the part
+// that holds focus slides with the rest. When the list's top is above the
+// window's, the first of its rows that shows in the window and is still
+// there after the swap keeps its place in the window (else the first thing
+// after the list that shows): the window scrolls by what that one moved, so
+// what it shows stays still, with motion or without. Not when the swap moved
+// focus (live.js sends it to a heading), whose own scroll stands.
 // Under reduced motion it all lands at once. A page load is not eased.
 (() => {
   "use strict";
@@ -126,6 +131,53 @@
       out.set(k, v);
     }
     return out;
+  }
+
+  // A box shows in the window.
+  const inView = (r) => shown(r) && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+
+  // The first element after the list, in the page's order, that shows in
+  // the window; never one fixed or stuck in place, which a scroll leaves.
+  function following(root) {
+    const first = (el) => {
+      if (el.tagName === "SCRIPT" || el.hasAttribute("data-ghost")) return null;
+      const pos = getComputedStyle(el).position;
+      if (pos === "fixed" || pos === "sticky") return null;
+      const r = el.getBoundingClientRect();
+      if (shown(r)) return inView(r) ? el : null;
+      for (const c of el.children) {
+        const f = first(c);
+        if (f) return f;
+      }
+      return null;
+    };
+    for (let el = root; el && el !== document.body; el = el.parentElement) {
+      for (let s = el.nextElementSibling; s; s = s.nextElementSibling) {
+        const f = first(s);
+        if (f) return f;
+      }
+    }
+    return null;
+  }
+
+  // What holds a live list's place in the window across its swap: its rows
+  // that show in the window, by key and in order (a row, not a part that
+  // holds rows), and the first thing after the list that shows.
+  function anchors(root, zone) {
+    const vis = [...keyed(root, zone, false)].filter(([, v]) => inView(v.r));
+    const rows = vis.filter(([, v]) => !vis.some(([, w]) => w.el !== v.el && v.el.contains(w.el))).map(([k, v]) => [k, v.r.top]);
+    const next = following(root);
+    return { rows, next: next && { el: next, top: next.getBoundingClientRect().top } };
+  }
+
+  // How far the first of those still there moved in the window.
+  function drift(root, zone, hold) {
+    const now = keyed(root, zone, false);
+    for (const [k, top] of hold.rows) {
+      const v = now.get(k);
+      if (v) return v.r.top - top;
+    }
+    return hold.next && hold.next.el.isConnected ? hold.next.el.getBoundingClientRect().top - hold.next.top : 0;
   }
 
   // What is around the list, up to the body: it moves when the list grows.
@@ -278,11 +330,13 @@
     const had = zone.newest ? new Set([...target.querySelectorAll(zone.newest)].map(own)) : null;
     const m = still.matches ? null : measure(target.id, true);
     const cls = m ? settled(target.id, e.detail.serverResponse) : new Map();
+    const live = Boolean(asked) && !use;
+    const box = target.getBoundingClientRect();
     before = {
       xhr: e.detail.xhr,
       target: target.id,
       // A poll the list makes of itself has no control in use either.
-      live: Boolean(asked) && !use,
+      live,
       use: use && use.id,
       top: use ? use.getBoundingClientRect().top : 0,
       focus: said ? said.dataset.focus : "",
@@ -292,6 +346,7 @@
       m,
       cls,
       y: window.scrollY,
+      hold: live && box.top < 0 ? anchors(target, zone) : null,
       active: document.activeElement,
     };
   });
@@ -330,6 +385,7 @@
       m,
       cls: m ? settled(target.id, e.detail.data) : new Map(),
       y: window.scrollY,
+      hold: target.getBoundingClientRect().top < 0 ? anchors(target, zones[target.id]) : null,
       active: document.activeElement,
     };
   });
@@ -344,8 +400,12 @@
     const root = document.getElementById(was.target);
     if (!root) return;
     // Focus a page's own script moved in the swap (live.js) may have
-    // scrolled the page to show it: that scroll is the page's too.
-    const focused = document.activeElement !== was.active ? window.scrollY - was.y : 0;
+    // scrolled the page to show it: that scroll is the page's too. Focus
+    // given back to the control with the same id in the new list has not
+    // moved.
+    const act = document.activeElement;
+    const refocused = act !== was.active && !(was.active && was.active.id && act && act.id === was.active.id);
+    const focused = refocused ? window.scrollY - was.y : 0;
     for (const [id, attrs] of was.cls) {
       const el = document.getElementById(id);
       if (!el) continue;
@@ -374,6 +434,15 @@
       });
     }
     for (const a of [...mine]) if (!a.effect.target.hasAttribute("data-ghost")) a.cancel();
+    // A live list whose top was above the window's: the first of its rows
+    // that showed and is still there (else what follows the list) stays where
+    // it showed in the window, so what the window shows stays still, however
+    // the browser moved it in the swap. Measured with no slide running. Focus
+    // the swap moved keeps the scroll that showed it.
+    if (was.hold && !refocused) {
+      const dy = drift(root, zone, was.hold);
+      if (Math.abs(dy) >= 0.5) window.scrollTo({ top: window.scrollY + dy, behavior: "instant" });
+    }
     // The control in use stays where it showed in the window.
     const use = was.use ? document.getElementById(was.use) : null;
     if (use) {

@@ -302,3 +302,48 @@ test("with the plan empty, Find a mod's Mods matching and Plan are one height wi
   const [main, side] = await page.evaluate(() => [".mods-main", "#plan-panel"].map((sel) => document.querySelector(sel)!.getBoundingClientRect().height));
   expect(side).toBeLessThan(main);
 });
+
+// Between 63rem and 64rem the window is wide enough for main's content box
+// (1.5rem side padding from 48rem) to meet the split's 60rem container query,
+// though it is under 64rem: the Plan card is then either the side column or
+// the bar at the foot, never a mix of the two, and the page never scrolls
+// sideways (DESIGN 8.11, WCAG 1.4.10).
+test.describe("a plan at the width where main meets 60rem", () => {
+  test.use({ fakePortalOn: true, portalAccountOn: true });
+  for (const width of [1008, 1010, 1020, 1024]) {
+    test(`at ${width} px the Plan card is one layout, the column or the bar`, { tag: "@looks" }, async ({ page, foreman, fakeGame, fakePortal }) => {
+      await fakePortal!.add("fp-one", "1.0.0", ["base >= 2.0"]);
+      await setUpModsWorld(page, foreman, fakeGame!, { version: version20, fixture: "2.0.77-no-space-age.zip", mods: { other: "2.0" } });
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto("/worlds/base/mods");
+      await page.getByLabel("Mod name").fill("fp-one");
+      await page.locator("#mod-fp-one-hit").getByRole("button", { name: "Add fp-one to the plan", exact: true }).click();
+      await expect(page.locator("#mod-fp-one-hit")).toContainText("In plan");
+      await motionDone(page);
+      for (const by of [0, 300]) {
+        await page.evaluate((by) => window.scrollTo(0, by), by);
+        const r = await page.evaluate(() => {
+          const plan = document.querySelector<HTMLElement>("#plan-panel")!;
+          const side = document.querySelector<HTMLElement>(".mod-side")!;
+          const main = document.querySelector<HTMLElement>(".mods-main")!;
+          const split = document.querySelector<HTMLElement>(".split--mods")!;
+          const p = plan.getBoundingClientRect();
+          const m = main.getBoundingClientRect();
+          const s = split.getBoundingClientRect();
+          const cs = getComputedStyle(plan);
+          return {
+            sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            column: p.left >= m.right && getComputedStyle(side).display !== "contents" && cs.insetBlockEnd !== "0px",
+            bar: p.right <= m.right + 1 && Math.abs(p.width - s.width) < 1 && getComputedStyle(side).display === "contents" && cs.position === "sticky" && cs.insetBlockEnd === "0px",
+            overlaps: p.left < m.right && m.left < p.right && p.top < m.bottom && m.top < p.bottom && !(p.bottom <= innerHeight + 1 && cs.position === "sticky" && cs.insetBlockEnd === "0px"),
+            at: `${p.left},${p.top} ${p.width}x${p.height}; main ${m.left},${m.top} ${m.width}x${m.height}; side ${getComputedStyle(side).display}; ${cs.position} ${cs.insetBlockStart}/${cs.insetBlockEnd}`,
+          };
+        });
+        expect(r.sideways, `scrolled ${by}: the page scrolls sideways`).toBeLessThanOrEqual(0);
+        expect(r.column !== r.bar, `scrolled ${by}: one layout (${r.at})`).toBe(true);
+        expect(r.overlaps, `scrolled ${by}: the plan overlaps the main column (${r.at})`).toBe(false);
+      }
+      await checkPage(page);
+    });
+  }
+});

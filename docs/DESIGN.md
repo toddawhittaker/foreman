@@ -1195,8 +1195,17 @@ update swaps: the Server page's players (a join or a leave, by
 server-sent events, rows keyed by the player's name), its newest
 snapshots (keyed by the snapshot), and the players on a world's Overview
 (its poll or a read, keyed by name). A live update has no control in use:
-it never moves focus nor scrolls the window, and the row that holds focus
-does not slide. Each part that moves
+it never moves focus, and the row that holds focus slides with its
+neighbours. It scrolls the window only when the list's top is above the
+window's: then the first of the list's rows that shows in the window and is
+still there after the swap keeps its place in the window (when none is, the
+first thing after the list that shows does), so nothing in view moves for a
+change elsewhere: a row that comes in below the window moves nothing, and
+one that comes in within the view slides only the rows under it. This holds
+with motion and under reduced motion alike. When the swap moved focus
+(live.js sends it to a list's heading), the scroll that shows it stands; those
+lists opt out of scroll anchoring (`overflow-anchor: none`), which would
+hold an old row while htmx has both in and then jump the window. Each part that moves
 has a stable key (`data-flip` or its id, never its words, which a redraw
 may change), and a part inside another moves by what is left of its
 holder's move. The control in use keeps its place in the window (the

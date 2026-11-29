@@ -438,3 +438,245 @@ test("the Server page's players: a live update with the list above the window to
   await expect(bob).toBeFocused();
   await checkPage(page);
 });
+
+// A live update to a list whose top is above the window's keeps what the
+// window shows where it was: the browser's scroll anchoring would hold an old
+// row while htmx has the old and new rows in, then jump when they go
+// (DESIGN 6, Motion). listmotion.js scrolls the window by what the list grew
+// or shrank instead, so the row at the window's top stays, with motion and
+// without, at desktop and at 320 px; focus stays where it was.
+type Kept = { key: string; moved: number; scrolled: number };
+
+// Arms a watch on the next swap of the live list root (sse names its event)
+// that leaves ready showing: the part of the list at the window's top is
+// found by its key before the swap and measured again once all has settled.
+async function watchTop(page: Page, root: string, sse: string, ready: string) {
+  await page.evaluate(
+    ({ root, sse, ready }) => {
+      const w = window as unknown as { kept: Promise<Kept> };
+      w.kept = new Promise((resolve) => {
+        let key = "";
+        let top = 0;
+        let y = 0;
+        const find = () => document.querySelector<HTMLElement>(`${root} [data-flip="${CSS.escape(key)}"]:not([data-ghost])`);
+        document.addEventListener("htmx:sseBeforeMessage", (e) => {
+          if ((e.target as Element).getAttribute("sse-swap") !== sse || document.querySelector(ready)) return;
+          const list = document.querySelector(root)!.getBoundingClientRect();
+          const at = document.elementFromPoint(list.left + list.width / 2, 2)?.closest<HTMLElement>(`${root} [data-flip]`);
+          key = at?.dataset.flip ?? "";
+          top = at ? at.getBoundingClientRect().top : 0;
+          y = scrollY;
+        });
+        window.addEventListener("htmx:sseMessage", async function seen(e) {
+          if ((e.target as Element).getAttribute("sse-swap") !== sse || !key || !document.querySelector(ready)) return;
+          window.removeEventListener("htmx:sseMessage", seen);
+          await new Promise((r) => setTimeout(r, 600));
+          const el = find();
+          resolve({ key, moved: el ? el.getBoundingClientRect().top - top : NaN, scrolled: scrollY - y });
+        });
+      });
+    },
+    { root, sse, ready },
+  );
+}
+const kept = (page: Page) => page.evaluate(() => (window as unknown as { kept: Promise<Kept> }).kept);
+
+// Scrolls the window so its top falls 2 px into the part of the list the
+// selector names, so the list's top is above the window's.
+async function topAt(page: Page, part: string) {
+  await page.locator(part).evaluate((el) => scrollBy({ top: el.getBoundingClientRect().top + 2, behavior: "instant" }));
+  const r = await page.locator(part).evaluate((el) => el.getBoundingClientRect().top);
+  expect(Math.abs(r + 2), `the window cannot scroll ${part} to its top`).toBeLessThan(1);
+}
+
+for (const reduced of [false, true]) {
+  const how = reduced ? " under reduced motion" : "";
+
+  test(`the Server page's players${how}: a join with the list above the window top keeps the window still`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 200 });
+    await setUp(page, foreman, [{ name: "bob", hours: 20 }, ...Array.from({ length: 7 }, (_, i) => ({ name: `p${i}`, hours: 10 - i }))]);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await startServer(page);
+    await fakeGame!.call("/join", { name: container, player: "bob" });
+    const rows = page.locator("#server-players-table tbody tr");
+    await expect(rows.nth(0).locator(".badge--online")).toBeVisible(live);
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const bob = page.locator("#ps-bob");
+    await bob.focus();
+    // bob, p0, p1, then p2 at the window's top; the newcomer comes in under bob.
+    await topAt(page, '#server-players-table tbody tr[data-flip="p2"]');
+    await watchTop(page, "#server-players", "players", '#server-players [data-flip="newcomer"]');
+    await fakeGame!.call("/join", { name: container, player: "newcomer" });
+    const r = await kept(page);
+    expect(r.key).toBe("p2");
+    expect(Math.abs(r.moved), `p2 moved ${r.moved}px in the window (it scrolled ${r.scrolled}px)`).toBeLessThan(1);
+    await expect(bob).toBeFocused();
+    await checkPage(page);
+  });
+
+  test(`the Server page's snapshots${how}: a delete with the list above the window top keeps the window still`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 200 });
+    await setUp(page, foreman, []);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    const other = await page.context().newPage();
+    await other.goto("/worlds/base/snapshots");
+    for (const label of ["First", "Second", "Third"]) {
+      await other.getByLabel("Label (optional)").fill(label);
+      await other.getByRole("button", { name: "Take snapshot" }).click();
+      await expect(other.locator("#toasts").getByText(`Done: Foreman took the snapshot "${label}".`)).toBeVisible(live);
+    }
+    await page.goto("/");
+    const items = page.locator(".recent-snaps__list > li");
+    await expect(items).toHaveCount(3);
+    const focused = page.locator("#act-recent-snapshots");
+    await focused.focus();
+    // Third is the newest, at the list's top and above the window's; Second is at the window's top.
+    await topAt(page, ".recent-snaps__list > li:nth-child(2)");
+    await watchTop(page, "#server-snaps", "snaps", ".recent-snaps__list:not(:has(> li:nth-child(3)))");
+    await other.getByRole("link", { name: /^Delete Third/ }).click();
+    await other.getByRole("button", { name: "Delete snapshot" }).click();
+    const r = await kept(page);
+    expect(r.moved, `${r.key} moved in the window (it scrolled ${r.scrolled}px)`).toBeGreaterThan(-1);
+    expect(r.moved, `${r.key} moved in the window (it scrolled ${r.scrolled}px)`).toBeLessThan(1);
+    await expect(focused).toBeFocused();
+    await other.close();
+    await checkPage(page);
+  });
+}
+
+// What the window shows stays still under a live update elsewhere: the first
+// row of the list in the window that is still there holds its place, else
+// the first thing after the list that shows (DESIGN 6, Motion). Each probe is
+// measured just before the swap and again once all has settled.
+type Still = { moved: Record<string, number>; scrolled: number };
+
+async function watchStill(page: Page, sse: string, ready: string, probes: string[]) {
+  await page.evaluate(
+    ({ sse, ready, probes }) => {
+      const w = window as unknown as { held: Promise<Still> };
+      w.held = new Promise((resolve) => {
+        let tops: (number | null)[] = [];
+        let y = 0;
+        const top = (s: string) => {
+          const el = document.querySelector(`${s}:not([data-ghost])`);
+          return el ? el.getBoundingClientRect().top : null;
+        };
+        document.addEventListener("htmx:sseBeforeMessage", (e) => {
+          if ((e.target as Element).getAttribute("sse-swap") !== sse || document.querySelector(ready)) return;
+          tops = probes.map(top);
+          y = scrollY;
+        });
+        window.addEventListener("htmx:sseMessage", async function seen(e) {
+          if ((e.target as Element).getAttribute("sse-swap") !== sse || !tops.length || !document.querySelector(ready)) return;
+          window.removeEventListener("htmx:sseMessage", seen);
+          await new Promise((r) => setTimeout(r, 600));
+          const moved: Record<string, number> = {};
+          probes.forEach((s, i) => {
+            const now = top(s);
+            moved[s] = now === null || tops[i] === null ? NaN : now - tops[i]!;
+          });
+          resolve({ moved, scrolled: scrollY - y });
+        });
+      });
+    },
+    { sse, ready, probes },
+  );
+}
+const held = (page: Page) => page.evaluate(() => (window as unknown as { held: Promise<Still> }).held);
+const row = (name: string) => `#server-players-table tbody tr[data-flip="${name}"]`;
+
+// Each player in turn comes online and the list shows it.
+async function online(page: Page, fakeGame: { call(path: string, body: object): Promise<unknown> }, names: string[]) {
+  for (const name of names) {
+    await fakeGame.call("/join", { name: container, player: name });
+    await expect(page.locator(`${row(name)} .badge--online`)).toBeVisible(live);
+  }
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+}
+
+for (const reduced of [false, true]) {
+  const how = reduced ? " under reduced motion" : "";
+
+  test(`the Server page's players${how}: a join below the window, with the list above its top, moves nothing in view`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 160 });
+    const on = ["o0", "o1", "o2", "o3", "o4", "o5"];
+    await setUp(page, foreman, on.map((name, i) => ({ name, hours: 10 - i })));
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await startServer(page);
+    await online(page, fakeGame!, on);
+    await topAt(page, row("o0"));
+    // The newcomer comes in after the last one on, below the window.
+    const last = await page.locator(row("o5")).evaluate((el) => el.getBoundingClientRect().top);
+    expect(last, "the last row on is below the window").toBeGreaterThan(160);
+    await watchStill(page, "players", row("newcomer"), [row("o0"), row("o1"), "#players-heading"]);
+    await fakeGame!.call("/join", { name: container, player: "newcomer" });
+    const r = await held(page);
+    for (const [k, d] of Object.entries(r.moved)) expect(Math.abs(d), `${k} moved ${d}px in the window`).toBeLessThan(1);
+    expect(Math.abs(r.scrolled), "the window scrolled").toBeLessThan(1);
+    await checkPage(page);
+  });
+
+  test(`the Server page's players${how}: a join in view, with the list above the window top, slides only the rows under it`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 240 });
+    await setUp(page, foreman, [{ name: "bob", hours: 20 }, ...Array.from({ length: 7 }, (_, i) => ({ name: `p${i}`, hours: 10 - i }))]);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await startServer(page);
+    await online(page, fakeGame!, ["bob"]);
+    // bob's row is at the window's top; the newcomer comes in under it, in view.
+    await topAt(page, row("bob"));
+    await watchStill(page, "players", row("newcomer"), [row("bob"), row("p0")]);
+    await fakeGame!.call("/join", { name: container, player: "newcomer" });
+    const r = await held(page);
+    expect(Math.abs(r.moved[row("bob")]), `bob moved ${r.moved[row("bob")]}px in the window`).toBeLessThan(1);
+    expect(r.moved[row("p0")], "p0 makes room under the newcomer").toBeGreaterThan(10);
+    expect(Math.abs(r.scrolled), "the window scrolled").toBeLessThan(1);
+    await checkPage(page);
+  });
+
+  test(`the Server page in two columns${how}: a join with the players above the window leaves the snapshots still`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    test.skip((page.viewportSize()?.width ?? 0) < 1024, "two columns only from 64rem");
+    if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 200 });
+    await setUp(page, foreman, [{ name: "alice", hours: 5 }]);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await startServer(page);
+    await expect(page.locator(row("alice"))).toBeVisible(live);
+    // The whole players list is above the window; the snapshots beside it show.
+    await page.locator("#server-players").evaluate((el) => scrollBy({ top: el.getBoundingClientRect().bottom + 4, behavior: "instant" }));
+    const snaps = await page.locator(".recent-snaps").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, list: document.querySelector("#server-players")!.getBoundingClientRect().bottom };
+    });
+    expect(snaps.list, "the players list is above the window").toBeLessThan(0);
+    expect(snaps.bottom > 0 && snaps.top < 200, "the snapshots show").toBe(true);
+    await watchStill(page, "players", row("newcomer"), [".recent-snaps", "#recent-snaps-heading"]);
+    await fakeGame!.call("/join", { name: container, player: "newcomer" });
+    const r = await held(page);
+    for (const [k, d] of Object.entries(r.moved)) expect(Math.abs(d), `${k} moved ${d}px in the window`).toBeLessThan(1);
+    await checkPage(page);
+  });
+
+  test(`the Server page's players${how}: when the player whose row has focus leaves, the heading that takes focus shows`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 200 });
+    await setUp(page, foreman, [...Array.from({ length: 7 }, (_, i) => ({ name: `p${i}`, hours: i + 1 })), { name: "carol", hours: 0.1 }]);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await startServer(page);
+    await online(page, fakeGame!, ["carol"]);
+    await page.locator("#ps-carol").focus();
+    // The list's top and its heading are above the window; carol's row shows.
+    await topAt(page, row("carol"));
+    await fakeGame!.call("/leave", { name: container, player: "carol" });
+    const heading = page.locator("#players-heading");
+    await expect(heading).toBeFocused(live);
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    await page.waitForTimeout(100);
+    const r = await heading.evaluate((el) => el.getBoundingClientRect());
+    expect(r.top >= 0 && r.bottom <= 200, `the heading is out of the window (top ${r.top})`).toBe(true);
+    await checkPage(page);
+  });
+}

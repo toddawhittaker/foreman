@@ -588,6 +588,16 @@ details > summary::after {
   animation-duration: 150ms;
 }
 
+/* The lists a live update swaps (listmotion.js): htmx puts the new rows in
+   before it takes the old ones out, and scroll anchoring would hold an old
+   row in view and then jump the window when it goes. listmotion.js keeps
+   the window still itself (DESIGN 6, Motion). */
+#server-players,
+#server-snaps,
+#save-players {
+  overflow-anchor: none;
+}
+
 /* Times and durations read as words in the interface face with tabular
    figures; mono stays for what a machine wrote (versions, files, logs). */
 main td time {

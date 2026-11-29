@@ -742,9 +742,11 @@ ol.plan-steps > li:not(:last-child)::after {
    (base.css, min-width 64rem; the header, .site in shell.css, lines up with
    it): there main's content box is 64rem - 2 x 2rem = 60rem, the width the
    split's `@container (min-width: 60rem)` asks for, since a container query
-   reads main's content box, not the window. The phone rules (here and at
-   `.split--mods > .mod-side` below) and that container query move together:
-   change main's padding, the 60rem or this breakpoint, and check all three. */
+   reads main's content box, not the window. From 63rem to 63.99rem that
+   query is met too (main's padding is 1.5rem), so the split's two-column
+   rules also wait for `@media (min-width: 64rem)`: the phone rules (here and
+   at `.split--mods > .mod-side` below) and the split's rules move together.
+   Change main's padding, the 60rem or this breakpoint, and check all three. */
 @media (max-width: 63.99rem) {
   .plan-panel:not(.plan-panel--empty) {
     position: sticky;
@@ -1564,28 +1566,36 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-@container (min-width: 60rem) {
-  .split.split--mods {
-    grid-template-columns: minmax(0, 1fr) 24rem;
-    align-items: stretch;
-  }
+/* The split goes two-column from 64rem of window, the width where the phone
+   rules above (the foot bar, `.split--mods > .mod-side { display: contents }`)
+   end and subnav.js's data-open-wide and the sticky-top rules begin. The
+   60rem container query alone met from 63rem, where main's padding is 1.5rem,
+   so 1008 to 1023 px had the column and the bar at once. Change this 64rem
+   with the 63.99rem phone rules. */
+@media (min-width: 64rem) {
+  @container (min-width: 60rem) {
+    .split.split--mods {
+      grid-template-columns: minmax(0, 1fr) 24rem;
+      align-items: stretch;
+    }
 
-  .split--mods > .mod-side {
-    grid-column: 2;
-    grid-row: 1;
-  }
+    .split--mods > .mod-side {
+      grid-column: 2;
+      grid-row: 1;
+    }
 
-  .split--mods > .mods-bar {
-    grid-column: 1;
-    grid-row: 1;
-  }
+    .split--mods > .mods-bar {
+      grid-column: 1;
+      grid-row: 1;
+    }
 
-  .split--mods:has(> .mods-bar) > :is(.mods-main, .mod-side) {
-    grid-row: 2;
-  }
+    .split--mods:has(> .mods-bar) > :is(.mods-main, .mod-side) {
+      grid-row: 2;
+    }
 
-  .mods-bar {
-    flex-wrap: nowrap;
+    .mods-bar {
+      flex-wrap: nowrap;
+    }
   }
 }
 
@@ -1618,7 +1628,7 @@ ol.plan-steps > li:not(:last-child)::after {
    empty state, not its class: htmx keeps the old class on a redrawn plan
    until the settle, a frame after its mods show. Without script both views
    show, so there is no pair (DESIGN 8.11). */
-@media (scripting: enabled) {
+@media (scripting: enabled) and (min-width: 64rem) {
   @container (min-width: 60rem) {
     /* The bar, then the title bands, the notes, the bodies, and what the
        longer body runs past the other. The shared rows have no gaps of
@@ -1752,9 +1762,11 @@ a.mod-title:hover {
   }
 }
 
-@container (min-width: 60rem) {
-  .split--mods:has(> .panel + .panel) > .mod-side {
-    grid-row: 1 / span 2;
+@media (min-width: 64rem) {
+  @container (min-width: 60rem) {
+    .split--mods:has(> .panel + .panel) > .mod-side {
+      grid-row: 1 / span 2;
+    }
   }
 }
 
