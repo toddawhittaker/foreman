@@ -2307,19 +2307,47 @@ they were last seen. (P1)
 - **When a read runs.** A read starts only from a page view, never from a
   scheduler, and the result arrives live. It runs by itself when the
   record is missing, does not match, or is inexact, while the world is
-  stopped and no game runs on this Foreman. While the world runs, it runs
-  only when an admin clicks "Read players from the newest save". The
+  stopped and no game runs on this Foreman, and before a start (below).
+  While the world runs, it runs only when an admin clicks "Read players
+  from the newest save". The
   button says the read needs about as much memory as the running game
   uses now, and shows that figure. A read that failed for one save is not
   tried again until the save changes or an admin clicks "Read again".
 - **Drift.** A crash, or Foreman being down during a run, marks the record
   inexact. It is read again at the next view while the world is stopped.
   A "Read again" button is always there.
+- **Decision (2026-11-29): something to show for every played world.**
+  - An inexact record follows the saves the game finishes, and the save it
+    writes as it quits, as an exact one does, and stays inexact. A game
+    Foreman takes on after its own restart goes on from the save that loads
+    next when the record still matches it, so the record follows that run's
+    saves too.
+  - Showing the list no longer needs a match. A record made for another
+    save than the one that loads next still shows its players and totals,
+    with the note "As of <date>, from an older save." beside the read
+    button on the Overview page, and as a short note under the Server
+    page's Players panel. The date is the moment the record's totals are
+    true for.
+  - While a read runs, the list it will replace stays, with a "Reading"
+    note in the read button's place on the Overview page and under the
+    Server page's Players panel.
+  - **Read before a start.** A Start, a Restart (once its stop is done), a
+    Switch that starts, or a restore that starts a world whose record is
+    due (missing, unreadable, made for another save, or inexact) reads the
+    save first, while no game runs on this Foreman, then starts the game.
+    The read has its usual limits (8.16) and its result arrives live; the
+    start takes its time, within the "Check the world" step, and the
+    Server page's play time and Players panel say the save is being read.
+    A read that fails is recorded as any other and does not stop the
+    start. The read is the start's own: it runs under the start's lock and
+    is not cancelled by it.
+  - A world whose save cannot be read still shows the players and sessions
+    Foreman tracked itself, and their count.
 - **Where it shows.** The full list is on the world's Overview page. The
   Server page shows total play time (8.15), an "N players in this save"
   link to that list, and the top of the list in its Players panel (8.1),
-  with the inexact and "tracked since" notes in short. The read button
-  stays on the Overview page.
+  with the inexact, "tracked since", older-save and reading notes in short.
+  The read button stays on the Overview page.
 - A read changes no file the game uses, so it is not audited and takes no
   snapshot. Not in MCP or the REST API (21.7); `list_players` stays "online
   now" (21.4).
@@ -2359,7 +2387,9 @@ and its factory map (5.16) by running the save in a one-off container
 - **Every start cancels a read.** A start of the world, a switch, an
   update, a rollback, a mod change or a restart cancels any read of it and
   waits until its container is removed before the game's container is
-  made; a read asked for meanwhile is refused.
+  made; a read asked for meanwhile is refused. The read that a Start, a
+  Restart, a Switch that starts, or a restore that starts runs itself
+  before its container (8.14, read before a start) is the one exception.
 - **A world's lock cancels a read.** Any operation that takes a world's
   lock, a person's or Foreman's own (a snapshot, a restore, the mod
   settings run), first cancels that world's players read or factory map

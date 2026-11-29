@@ -531,6 +531,35 @@ func TestSaveCopyRefusedWhileStarting(t *testing.T) {
 	}
 }
 
+// The read a start runs before its container (SPEC 8.14, Decision
+// 2026-11-29) is run by the holder of the world's lock, while the world is
+// marked starting: it is not refused, and asks for no lock of its own. The
+// mark names one world, so another world's read is still refused.
+func TestSaveCopyOfTheStartItselfRunsUnderItsLock(t *testing.T) {
+	r := newSaveCopyRig(t)
+	unlock, err := r.worlds.Lock(r.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	end := r.c.beginStartSaveCopies(r.id)
+	defer end()
+
+	other := r.outcome(r.ask(withWorldLockHeld(context.Background(), "another-world"), testSaveCopyMod))
+	if !errors.Is(other.err, errSaveCopyStarting) {
+		t.Errorf("err = %v with another world's mark, want the starting refusal", other.err)
+	}
+	if n := len(r.game.Daemon().Containers()); n != 0 {
+		t.Fatalf("%d containers were made for a refused read", n)
+	}
+
+	ch := r.ask(withWorldLockHeld(context.Background(), r.id), testSaveCopyMod)
+	r.finish(r.waitRunning(), worldMods)
+	if o := r.outcome(ch); o.err != nil {
+		t.Fatalf("the start's own read: %v", o.err)
+	}
+}
+
 // When the save cannot be hard-linked it is copied, after the disk check
 // (SPEC 6.11): a copy with the save's bytes and time, not the save itself.
 func TestSaveCopyCopiesTheSaveWhenLinkingFails(t *testing.T) {
@@ -721,7 +750,7 @@ func TestUserOperationCancelsAReadInsteadOfBeingBusy(t *testing.T) {
 			t.Fatal(err)
 		}
 		run := &saveCopyRun{done: make(chan struct{})}
-		remove, err := r.c.saveCopies.add(r.id, run)
+		remove, err := r.c.saveCopies.add(r.id, run, false)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -631,10 +631,13 @@ func (c *Controller) followLocked(w *worldRun, cid string, since time.Time) {
 	gen := w.followGen
 	w.following, w.followCancel = true, cancel
 	w.followedRun = w.startedAt
+	done := make(chan struct{})
+	w.followDone = done
 	started := c.spawn(func() {
 		defer cancel()
 		began := time.Now()
 		err := c.follow(ctx, w, cid, since)
+		close(done)
 		w.mu.Lock()
 		if w.followGen == gen {
 			w.following, w.followCancel = false, nil
@@ -652,7 +655,33 @@ func (c *Controller) followLocked(w *worldRun, cid string, since time.Time) {
 	})
 	if !started {
 		cancel()
+		close(done)
 		w.following, w.followCancel = false, nil
+	}
+}
+
+// followEndLocked returns what closes when the follower of container cid has
+// handled its last line, or nil when none follows it. w.mu is held.
+func (w *worldRun) followEndLocked(cid string) <-chan struct{} {
+	if !w.following || w.containerID != cid {
+		return nil
+	}
+	return w.followDone
+}
+
+// waitFollowEnd waits until done closes, for no longer than a save may
+// take: a game that quits logs its last save, and the players record takes
+// it in after the line is relayed (SPEC 8.14). A nil done does not wait.
+func (c *Controller) waitFollowEnd(ctx context.Context, done <-chan struct{}) {
+	if done == nil {
+		return
+	}
+	deadline := time.NewTimer(c.saveTimeout)
+	defer deadline.Stop()
+	select {
+	case <-done:
+	case <-deadline.C:
+	case <-ctx.Done():
 	}
 }
 

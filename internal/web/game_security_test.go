@@ -20,6 +20,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/docker/dockertest"
 	"github.com/toddawhittaker/foreman/internal/fakegame"
 	"github.com/toddawhittaker/foreman/internal/game"
+	"github.com/toddawhittaker/foreman/internal/gameenv"
 	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
@@ -757,8 +758,10 @@ func TestInactiveWorldStartAnywayRefused(t *testing.T) {
 	}
 }
 
-// Concurrent starts on one world do not interleave: one container is made
-// and started once.
+// Concurrent starts on one world do not interleave: one game container is
+// made and started once. The first start reads the new world's save before
+// its game (SPEC 8.14, Decision 2026-11-29); that read's helper container is
+// asked for and removed before the game's is, and none is asked for after.
 func TestConcurrentStartsMakeOneContainer(t *testing.T) {
 	g := newSecRig(t)
 	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
@@ -769,20 +772,59 @@ func TestConcurrentStartsMakeOneContainer(t *testing.T) {
 	wg.Wait()
 	g.waitPage(running)
 	time.Sleep(500 * time.Millisecond)
-	count := func(call string) int {
-		n := 0
-		for _, c := range g.mutations() {
-			if c == call {
-				n++
-			}
+
+	calls := g.mutations()
+	creates := g.fake.Daemon().Creates() // every create asked for, made or refused
+	var createAt []int                   // the index in calls of each
+	for i, c := range calls {
+		if c == "POST /containers/create" {
+			createAt = append(createAt, i)
 		}
-		return n
 	}
-	if n := count("POST /containers/create"); n != 1 {
-		t.Errorf("%d containers created, want 1", n)
+	if len(createAt) != len(creates) {
+		t.Fatalf("%d create calls, %d creates: %q", len(createAt), len(creates), calls)
 	}
-	if n := count("POST /containers/" + game.ContainerName(id) + "/start"); n > 1 {
-		t.Errorf("%d container starts by name", n)
+	gameAt, helpers := -1, 0
+	for i, c := range creates {
+		if _, helper := c.Spec.Labels[gameenv.LabelPreview]; helper {
+			helpers++
+			if gameAt >= 0 {
+				t.Errorf("save read helper %s asked for after the game container: %q", c.Name, calls)
+			}
+			if _, left := g.fake.Daemon().Container(c.Name); left {
+				t.Errorf("save read helper %s was not removed", c.Name)
+			}
+			continue
+		}
+		if gameAt >= 0 || c.Name != game.ContainerName(id) {
+			t.Fatalf("game container creates: a second one, %q, want one %q: %q", c.Name, game.ContainerName(id), calls)
+		}
+		gameAt = createAt[i]
+	}
+	if gameAt < 0 {
+		t.Fatalf("no game container was made: %q", calls)
+	}
+	removed := 0
+	for _, c := range calls[:gameAt] {
+		if strings.HasPrefix(c, "DELETE /containers/") {
+			removed++
+		}
+	}
+	if removed < helpers {
+		t.Errorf("%d removals before the game container's create, want the %d save read helpers gone: %q", removed, helpers, calls)
+	}
+	gameCont, ok := g.fake.Daemon().Container(game.ContainerName(id))
+	if !ok {
+		t.Fatalf("no game container %s", game.ContainerName(id))
+	}
+	starts := 0
+	for _, c := range calls {
+		if c == "POST /containers/"+game.ContainerName(id)+"/start" || c == "POST /containers/"+gameCont.ID+"/start" {
+			starts++
+		}
+	}
+	if starts != 1 {
+		t.Errorf("%d starts of the game container, want 1: %q", starts, calls)
 	}
 	if s := g.containerStatus(id); s != "running" {
 		t.Errorf("game %s", s)

@@ -1,11 +1,13 @@
 {
   "saveplayers.heading": "Gracze w tym zapisie",
   "saveplayers.reading": "Trwa odczyt najnowszego zapisu w celu znalezienia graczy. Zajmuje to około minuty. Lista pojawi się tutaj po zakończeniu.",
+  "saveplayers.reading_kept": "Trwa odczyt najnowszego zapisu. Do jego końca widać ostatnio odczytane dane.",
   "saveplayers.unavailable": "Nie można teraz wyświetlić graczy z tego zapisu.",
   "saveplayers.no_save": "Ten świat nie ma jeszcze zapisu, więc nie ma graczy do wyświetlenia.",
   "saveplayers.never": "Foreman nie odczytał jeszcze graczy z najnowszego zapisu. Odczytuje ich samodzielnie tylko wtedy, gdy nie działa żadna gra.",
   "saveplayers.unsupported": "Nie można odczytać graczy z zapisu tej wersji gry, więc liczy się tylko czas widziany przez samego Foremana.",
   "saveplayers.tracked_since": "Foreman śledzi ten świat od {when}. Wcześniejszy czas jest nieznany.",
+  "saveplayers.stale": "Stan na {when}, ze starszego zapisu.",
   "saveplayers.inexact": "Te czasy gry mogą być nieco niedokładne. Awaria lub czas, gdy Foreman nie obserwował, mogły ukryć część czasu gry. Ponowny odczyt zapisu je poprawi.",
   "saveplayers.total": "Łączny czas gry w tym zapisie: {time}",
   "saveplayers.caption": {

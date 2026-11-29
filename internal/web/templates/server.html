@@ -314,6 +314,21 @@
 {{- with .PlayersTrackedSince}}{{if not .IsZero}}
 <p class="hint server-players__note">{{tHTML "server.players.tracked_since" "when" (momentUTC .)}}</p>
 {{- end}}{{end}}
+{{- /* The older-save note and the reading note that replaces it share one slot, the other kept
+     as hidden room, so the link under them does not move when one gives way (Decision 2026-11-29). */}}
+{{- if .PlayersReading}}
+<div class="slot server-players__note">
+  <p class="hint" id="server-players-reading">{{t "saveplayers.reading_kept"}}</p>
+  {{- with .PlayersStaleRoom}}{{if not .IsZero}}
+  <p class="hint slot__room" aria-hidden="true">{{tHTML "saveplayers.stale" "when" (momentUTC .)}}</p>
+  {{- end}}{{end}}
+</div>
+{{- else}}{{with .PlayersStale}}{{if not .IsZero}}
+<div class="slot server-players__note">
+  <p class="hint" id="server-players-stale">{{tHTML "saveplayers.stale" "when" (momentUTC .)}}</p>
+  <p class="hint slot__room" aria-hidden="true">{{t "saveplayers.reading_kept"}}</p>
+</div>
+{{- end}}{{end}}{{end}}
 {{- if $v.More}}
 <p class="server-players__note"><a href="{{.SavePlayersLink}}" id="act-all-players">{{t "server.players.all" "count" $v.Total}}</a></p>
 {{- end}}
