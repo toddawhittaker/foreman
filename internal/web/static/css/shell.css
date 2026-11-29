@@ -240,6 +240,26 @@ a:hover {
   border-block-end-color: var(--color-desk-line);
 }
 
+/* The top bar is pinned to the window's top only where it is one row with
+   room to spare: at least 64rem wide (narrower, its menu wraps to a second
+   row) and 40rem tall. Zoom shrinks the window in CSS pixels, so at 200% on
+   a common screen it scrolls with the page again (WCAG 1.4.10). A bar that
+   wraps anyway, at large text or in a long language, is marked data-bar-tall
+   by toast.js, which measures it, and scrolls too. --pinned-room is what the
+   bar covers at the window's top: the page's scroll padding and every part
+   that sticks to the top keep below it (WCAG 2.4.11); every use falls back
+   to 0px where the bar is not pinned. DESIGN 4 and 7. */
+@media (min-width: 64rem) and (min-height: 40rem) {
+  :root:not([data-bar-tall]) {
+    --pinned-room: var(--site-room, 3.5rem);
+  }
+
+  :root:not([data-bar-tall]) body > .site {
+    position: sticky;
+    inset-block-start: 0;
+  }
+}
+
 .product {
   display: inline-flex;
   align-items: center;

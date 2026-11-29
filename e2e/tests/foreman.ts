@@ -793,12 +793,25 @@ export async function checkPage(page: Page) {
   // animations, such as the starting lamp's sweep, are left running.
   // Chromium can report a transition inside closed details as finished while
   // leaving its finished promise pending. Wait on state before running axe.
+  // A swap still settling is waited for too: a page's script may scroll the
+  // window when it settles (log.js puts the scroll back after a command).
   await page.waitForFunction(() =>
     document.getAnimations()
       .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-      .every((a) => a.playState !== "running"),
+      .every((a) => a.playState !== "running") &&
+    !document.querySelector(".htmx-swapping, .htmx-settling"),
   );
+  // axe runs with the window at the page's top, where nothing has scrolled
+  // under the top bar that is pinned on a wide screen (DESIGN 7, "The top
+  // bar"): a control scrolled under it is not too small, only out of view,
+  // and axe still checks every control on the page. The scroll goes back.
+  const at = await page.evaluate(() => {
+    const was = { x: window.scrollX, y: window.scrollY };
+    window.scrollTo({ left: 0, top: 0, behavior: "instant" });
+    return was;
+  });
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  await page.evaluate((at) => window.scrollTo({ left: at.x, top: at.y, behavior: "instant" }), at);
   const violations = await withoutTargetsUnderStickyBars(page, results.violations);
   expect(violations, `axe on ${page.url()}`).toEqual([]);
   if ((page.viewportSize()?.width ?? 1000) > 320) return;

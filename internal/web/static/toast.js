@@ -180,7 +180,13 @@
   const sizes = new ResizeObserver((entries) => {
     for (const entry of entries) {
       const name = entry.target.id === "toasts" ? "--toast-room" : "--site-room";
-      root.setProperty(name, `${Math.ceil(entry.borderBoxSize[0].blockSize)}px`);
+      const h = entry.borderBoxSize[0].blockSize;
+      root.setProperty(name, `${Math.ceil(h)}px`);
+      // A bar taller than one row (one is 3.5rem) is not pinned (shell.css).
+      if (name === "--site-room") {
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        document.documentElement.toggleAttribute("data-bar-tall", h > 5 * rem);
+      }
     }
   });
   const bar = document.querySelector("body > header.site");

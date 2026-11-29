@@ -130,9 +130,9 @@ test("the phone Console command bar never covers the focused control", { tag: "@
   await tabsClearOf(page, await markBar(page.locator(".terminal .console-form")), true);
 });
 
-// The top bar scrolls with the page, so it can never lie over a control
-// reached with Shift+Tab: scrolled away, a focused field is fully in view
-// (WCAG 2.4.11, DESIGN 6, Shell).
+// In a short window the top bar scrolls with the page, so it can never lie
+// over a control reached with Shift+Tab: scrolled away, a focused field is
+// fully in view (WCAG 2.4.11, DESIGN 4 and 7, "The top bar").
 test("the top bar never covers a control reached with Shift+Tab", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 640, "a phone's foot bar is checked by the tests above");
   // Step 1 of Generate is short, so a low window gives it room to scroll.
@@ -165,4 +165,74 @@ test("the top bar never covers a control reached with Shift+Tab", { tag: "@looks
     });
   });
   expect(covered, "the focused field's top edge is not covered").toEqual([]);
+});
+
+// Where the top bar is pinned (at least 64rem wide and 40rem tall, and one
+// row), a control reached with Shift+Tab stops below it, and every part that
+// sticks to the window's top sticks below it (WCAG 2.4.11; DESIGN 4 and 7,
+// "The top bar").
+test("where the top bar is pinned, focus and the sticky parts stay below it", async ({ page, foreman, fakeGame }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await createAdmin(page);
+  seedWorld(foreman);
+  await fakeGame!.call("/image", { ref: image21, on: true });
+  await page.goto("/generate");
+  const bar = page.locator("header.site");
+  await expect.poll(() => bar.evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
+  // Room below the form to scroll it well up under the bar.
+  await page.evaluate(() => document.querySelector("main")!.insertAdjacentHTML("beforeend", '<div style="block-size: 200vh"></div>'));
+  const field = page.getByLabel("World name");
+  await field.focus();
+  await page.keyboard.press("Tab");
+  await expect(field).not.toBeFocused();
+  const fieldTop = (await field.boundingBox())!.y;
+  await page.evaluate((by) => window.scrollBy(0, by), fieldTop - 10);
+  const barBottom = (await bar.boundingBox())!;
+  expect(barBottom.y, "the bar stays at the window's top").toBe(0);
+  expect((await field.boundingBox())!.y, "the field is under the bar").toBeLessThan(barBottom.height);
+
+  await page.keyboard.press("Shift+Tab");
+  await expect(field).toBeFocused();
+  expect((await field.boundingBox())!.y, "the focused field starts below the bar").toBeGreaterThanOrEqual(barBottom.height);
+  const covered = await field.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return [r.left + 4, r.left + r.width / 2, r.right - 4].flatMap((x) => {
+      const hit = document.elementFromPoint(x, r.top + 2);
+      return hit === el || el.contains(hit) ? [] : [`${Math.round(x)}: ${hit?.tagName}.${hit?.className}`];
+    });
+  });
+  expect(covered, "the focused field's top edge is not covered").toEqual([]);
+
+  // Each part that sticks to the top keeps below the bar.
+  const under = await page.evaluate((h) => {
+    return [...document.querySelectorAll<HTMLElement>("main *")]
+      .filter((el) => getComputedStyle(el).position === "sticky" && getComputedStyle(el).top !== "auto")
+      .filter((el) => parseFloat(getComputedStyle(el).top) < h)
+      .map((el) => `${el.tagName}.${el.className}: top ${getComputedStyle(el).top}`);
+  }, barBottom.height);
+  expect(under).toEqual([]);
+});
+
+// The bar is pinned only where it fits with room to spare: a narrow window
+// (its menu wraps), a short one, or a bar that wraps anyway (a long language,
+// large text) has it scroll with the page (WCAG 1.4.10; DESIGN 7, "The top bar").
+test("the top bar scrolls with the page when the window is narrow or short, or the bar wraps", async ({ page }) => {
+  await createAdmin(page);
+  const bar = page.locator("header.site");
+  const position = () => bar.evaluate((el) => getComputedStyle(el).position);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  await expect.poll(position).toBe("sticky");
+  await page.setViewportSize({ width: 1023, height: 720 });
+  await expect.poll(position, "narrower than 64rem").not.toMatch(/sticky|fixed/);
+  await page.setViewportSize({ width: 1280, height: 639 });
+  await expect.poll(position, "shorter than 40rem").not.toMatch(/sticky|fixed/);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(position).toBe("sticky");
+  // A bar grown past one row, as a wrap would make it.
+  await bar.evaluate((el) => (el.style.minBlockSize = "7rem"));
+  await expect.poll(position, "taller than one row").not.toMatch(/sticky|fixed/);
+  await expect(page.locator("html")).toHaveAttribute("data-bar-tall", "");
+  // And the page's top scroll padding drops back to the small gap.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingTop)).toBe("12px");
 });

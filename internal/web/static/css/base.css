@@ -537,11 +537,12 @@ table > caption {
   white-space: nowrap;
 }
 
-/* From 40rem the desk scrolls away with the page, so a jump to an anchor
-   keeps only a small gap above it. */
+/* From 40rem a jump to an anchor, Tab, or a script's focus keeps a small gap
+   above what it shows, below the top bar where the bar is pinned
+   (--pinned-room, shell.css), so the bar never covers it (WCAG 2.4.11). */
 @media (min-width: 40rem) {
   html {
-    scroll-padding-block: var(--space-3);
+    scroll-padding-block: calc(var(--pinned-room, 0px) + var(--space-3)) var(--space-3);
   }
 }
 

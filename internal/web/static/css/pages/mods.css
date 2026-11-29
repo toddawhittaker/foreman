@@ -697,14 +697,14 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* The plan stays in view while the results scroll past it; the top bar
-   scrolls away, so it sticks near the window's top. It is never taller than the window: the
+/* The plan stays in view while the results scroll past it; it sticks near
+   the window's top, below the top bar where the bar is pinned (shell.css). It is never taller than the window: the
    heading and Review stay put and only the list of mods scrolls, newest at
    its top. In a window too short for even its fixed parts the whole card
    scrolls; below 30rem it does not stick at all (DESIGN 8.11). */
 @media (min-width: 64rem) and (min-height: 30rem) {
   .mod-side > .plan-panel {
-    --plan-top: var(--space-4);
+    --plan-top: calc(var(--pinned-room, 0px) + var(--space-4));
     position: sticky;
     inset-block-start: var(--plan-top);
     z-index: 1;

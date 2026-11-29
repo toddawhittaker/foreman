@@ -541,10 +541,13 @@ frame (7.4).
   not a fill, it is not read as the primary face or the selected underline.
 - A 3 px ring around a control at least 44 px tall meets WCAG 2.2 focus
   appearance (2.4.13, AAA) as well as focus visible (2.4.7, AA).
-- Nothing sticky may cover the focused element (2.4.11). The top bar
-  scrolls with the page at every width: held at the top it lay over the
-  controls scrolled up under it, so it is not sticky, and the page sets
-  `scroll-padding-block` to `--space-3` only. The Audit log's column names
+- Nothing sticky may cover the focused element (2.4.11). The top bar is
+  pinned to the window's top only where it is one row with room to spare
+  (7, "The top bar"); there the page's top scroll padding is the bar's height
+  plus `--space-3` (`--pinned-room`), so Tab, a jump to an anchor and a
+  script's focus all stop below it, and every part that sticks to the top
+  sticks below it. Elsewhere the bar scrolls with the page and the padding is
+  `--space-3` only. The Audit log's column names
   stick to the top of the window. The open user menu covers the top of the
   page, but it closes on Escape and on a click outside, and focus stays
   inside it while open. Generate's preview column, the Mods plan and the
@@ -630,9 +633,14 @@ one place across its states and its sibling pages.
 - **The top bar** (`header.site`) is the control desk. Its face is `desk`
   with a 1 px `desk-line` under it and a 2 px `primary` line across its top.
   It follows the theme like the rest of the page: white with a `line` rule
-  in the light theme, near black in the dark one. It scrolls with the page at
-  every width: held at the top it lay over controls scrolled up under it
-  and overflowed at 200% text (WCAG 1.4.10, 2.4.11), so it is not sticky.
+  in the light theme, near black in the dark one. It is pinned to the
+  window's top (sticky) only when all of these hold: the window is at least
+  64rem wide (narrower, its menu wraps to a second row), it is at least 40rem
+  tall, and the bar is still one row (no taller than 5rem, measured by
+  `toast.js`; a long language or large text can wrap it). Zoom shrinks the
+  window in CSS pixels, so at 200% on a common screen the bar scrolls with
+  the page (WCAG 1.4.10). Pinned, it stays in view
+  while the page scrolls, and it never covers focus (4, 2.4.11). Otherwise it scrolls with the page.
   From 40rem it is at least 56 px tall. Its side padding follows `main`'s,
   so its parts line up with the page column. Four parts, in this order:
   1. **The wordmark** is the home link: the rusty Foreman wordmark (a gear
@@ -1043,15 +1051,15 @@ These hold for every page (SPEC 17.2), checked in end-to-end tests at a
 6. Tables follow 8.3. The log and console wrap their lines (8.5); they
    scroll vertically inside their own box, never horizontally.
 7. Nothing is fixed to the viewport but the toasts, which overlay the page
-   and never cover a bar stuck to its foot, and the top bar scrolls with the
-   page. A few one-row bars are sticky at the foot of their own plate or
+   and never cover a bar stuck to its foot, and the top bar where it is
+   pinned (7, "The top bar"); otherwise it scrolls with the page. A few one-row bars are sticky at the foot of their own plate or
    form, so an action stays in reach: the
    Console's command bar on a phone (8.5; the field is in the bar), the
    save bars of long forms (Game settings, Mod settings, General settings,
    the webhook form, Import, Restart schedule and Generate) and the
    Snapshots selection bar. (Generate's preview column, the Mods plan and
    the Game settings side column are sticky too, but only on wide screens,
-   beside the form.)
+   beside the form, and below the top bar where it is pinned.)
    On a phone (30rem and narrower) Generate's stacked action bar stops
    sticking when the window is also 30rem tall or less, such as a phone on
    its side, so it never covers most of the page (WCAG 1.4.10).
@@ -1196,9 +1204,8 @@ the search results (typing or a page control), and the lists a live
 update swaps: the Server page's players (a join or a leave, by
 server-sent events, rows keyed by the player's name), its newest
 snapshots (keyed by the snapshot), and the players on a world's Overview
-(its poll or a read, keyed by name). A live update has no control in use:
-it never moves focus, and the row that holds focus slides with its
-neighbours. It scrolls the window only when the list's top is above the
+(its poll or a read, keyed by name). A live update has no control in use and
+never moves focus. It scrolls the window only when the list's top is above the
 window's: then the first of the list's rows that shows in the window and is
 still there after the swap keeps its place in the window (when none is, the
 first thing after the list that shows does), so nothing in view moves for a
@@ -1210,10 +1217,16 @@ lists opt out of scroll anchoring (`overflow-anchor: none`), which would
 hold an old row while htmx has both in and then jump the window. Each part that moves
 has a stable key (`data-flip` or its id, never its words, which a redraw
 may change), and a part inside another moves by what is left of its
-holder's move. The control in use keeps its place in the window (the
-page scrolls by what it moved, unless it is at an end), the part that
-holds focus never slides, and a scroll that focus makes is the page's,
-not a slide. A page load is not eased, and under reduced motion the new
+holder's move. Decision (2026-11-29): when a part that comes in or
+goes shows in the window, the window stays where it is and the control in
+use moves with its row, which slides with its neighbours like any other;
+the page scrolls only when that control would otherwise leave the window or
+go under the pinned top bar or a bar stuck to the foot (the page's scroll
+padding), and then only by enough to keep it in view. When every part that
+comes in or goes is out of the window (far up the page), nothing in view
+moves: the control in use keeps its place and the page scrolls by what it
+moved. The row that holds focus always slides with its neighbours. A scroll that focus
+makes is the page's, not a slide. A page load is not eased, and under reduced motion the new
 list lands at once. A list that only grows at its end, with nothing
 after it (the Console and Chat logs), has nothing to ease. A toast (6,
 "Toasts") appears and goes at once, with no slide or fade, at every
@@ -4268,16 +4281,17 @@ take on the page is told under the confirm button:
   A new part waits unseen while the slides open its room, then fades and drops in
   from 8 px above in the last 110 ms; a part that is gone fades
   out where it was and those after it slide into its place. The chosen list keeps
-  its place in the window (the page scrolls by what it moved, unless it is
-  at an end) and keeps focus, and its row never slides: the control in use
-  never moves under the hand. On a wide screen, the first or last offer
+  focus. When what comes in or goes shows in the window, it moves with its
+  row, which slides with the rest, and the window stays where it is; when
+  that is all out of the window, it keeps its place (6, Motion). On a wide screen, the first or last offer
   brings in or takes out the choices column, and the changes swap columns
   with it (the layout above); the row with the list then lands in its new
   column at once rather than slide there. Under `prefers-reduced-motion:
   reduce` the new plan lands at once. A tick moves no box, step or
   button; when it brings an offer in or takes one out, or grows the
   changes, the same 330 ms motion eases the offers and rows after it, and
-  the box in use keeps its place and focus. The redraw's sentence for a screen reader names the release
+  the box in use keeps focus and, when the change shows in the window, moves
+  with its row (6, Motion). The redraw's sentence for a screen reader names the release
   chosen, each offer that came in (a recommended one "(recommended,
   ticked)", as it arrives ticked and the install grows) and each that went,
   then the count, e.g. "Version 2.1.0 chosen for Foo. Now offered: Bar

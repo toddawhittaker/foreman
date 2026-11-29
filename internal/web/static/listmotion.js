@@ -6,11 +6,12 @@
 // page is measured where it shows, htmx swaps the new list in, and each part starts from where it was and eases to its new place
 // with a transform only (FLIP, as toast.js does). A part that is new waits
 // while the slides open its room, then fades and slides in; one that is gone fades out where it was while those after
-// it slide into its place. All of it takes 330 ms, ease-out. The control in
-// use keeps its place in the window, so the page scrolls by what it moved
-// and focus never leaves view, and the part that holds it never slides.
-// A live update has no control in use: it never moves focus, and the part
-// that holds focus slides with the rest. When the list's top is above the
+// it slide into its place. All of it takes 330 ms, ease-out. When what comes
+// or goes shows in the window, the window stays where it is and the control
+// in use moves with its part, which slides with the rest (the page scrolls
+// only to keep that control in view); when it is all out of the window, the
+// control keeps its place and the page scrolls by what it moved.
+// A live update has no control in use and never moves focus. When the list's top is above the
 // window's, the first of its rows that shows in the window and is still
 // there after the swap keeps its place in the window (else the first thing
 // after the list that shows): the window scrolls by what that one moved, so
@@ -333,8 +334,11 @@
     const open = zone.keepOpen ? [...target.querySelectorAll(zone.keepOpen)].filter((d) => d.open).map((d) => d.id) : [];
     const scrolls = zone.scrolls ? [...target.querySelectorAll(zone.scrolls)].map((b) => [b.scrollTop, b.scrollLeft]) : [];
     const had = zone.newest ? new Set([...target.querySelectorAll(zone.newest)].map(own)) : null;
-    const m = still.matches ? null : measure(target.id, true);
-    const cls = m ? settled(target.id, e.detail.serverResponse) : new Map();
+    // Measured under reduced motion too: whether the change shows decides
+    // whether the control in use keeps its place.
+    const ease = !still.matches;
+    const m = measure(target.id, ease);
+    const cls = settled(target.id, e.detail.serverResponse);
     const live = Boolean(asked) && !use;
     const box = target.getBoundingClientRect();
     before = {
@@ -345,6 +349,7 @@
       use: use && use.id,
       top: use ? use.getBoundingClientRect().top : 0,
       focus: said ? said.dataset.focus : "",
+      ease,
       open,
       scrolls,
       had,
@@ -376,7 +381,8 @@
     const target = e.target;
     if (e.defaultPrevented || !(target instanceof Element) || !(target.id in zones)) return;
     clearGhosts();
-    const m = still.matches ? null : measure(target.id, true);
+    const ease = !still.matches;
+    const m = measure(target.id, ease);
     coming = {
       el: target,
       target: target.id,
@@ -384,11 +390,12 @@
       use: "",
       top: 0,
       focus: "",
+      ease,
       open: [],
       scrolls: [],
       had: null,
       m,
-      cls: m ? settled(target.id, e.detail.data) : new Map(),
+      cls: settled(target.id, e.detail.data),
       y: window.scrollY,
       hold: target.getBoundingClientRect().top < 0 ? anchors(target, zones[target.id]) : null,
       active: document.activeElement,
@@ -448,10 +455,26 @@
       const dy = drift(root, zone, was.hold);
       if (Math.abs(dy) >= 0.5) window.scrollTo({ top: window.scrollY + dy, behavior: "instant" });
     }
-    // The control in use stays where it showed in the window.
+    // The control in use. When a part that comes in or goes shows in the
+    // window, the window stays and the control moves with its part, which
+    // slides with the rest; only if that would take it out of the window, or
+    // under the pinned top bar or a bar stuck to the foot (the page's scroll
+    // padding), does the page scroll, by just enough to keep it in view.
+    // When every part that comes or goes is out of the window (above it, far
+    // up the page), nothing the window shows should move: the control keeps
+    // its place and the page scrolls by what it moved.
     const use = was.use ? document.getElementById(was.use) : null;
     if (use) {
-      const dy = use.getBoundingClientRect().top - was.top;
+      const cs = getComputedStyle(document.documentElement);
+      const top = parseFloat(cs.scrollPaddingTop) || 0;
+      const bottom = innerHeight - (parseFloat(cs.scrollPaddingBottom) || 0);
+      const shows = (r) => shown(r) && r.bottom > top && r.top < bottom;
+      const fresh = measure(was.target).parts;
+      const seen =
+        [...fresh].some(([k, v]) => !was.m.parts.has(k) && shows(v.r)) ||
+        [...was.m.parts].some(([k, v]) => !fresh.has(k) && shows(v.r));
+      const r = use.getBoundingClientRect();
+      const dy = !seen ? r.top - was.top : r.top < top ? r.top - top : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : 0;
       if (Math.abs(dy) >= 0.5) window.scrollTo({ top: window.scrollY + dy, behavior: "instant" });
     }
     // What will hold focus: the control in use, else the one the reply
@@ -466,14 +489,9 @@
     // That scroll is the page's, not the list's: nothing slides for it.
     const scrolled = window.scrollY;
     if (next && next !== document.activeElement) next.focus();
-    if (!was.m) return;
+    if (!was.ease) return;
     const shift = window.scrollY - scrolled + focused;
     const then = (r) => ({ left: r.left, top: r.top - shift, width: r.width, height: r.height });
-    // A live update has no control in use: the row that holds focus slides
-    // with its neighbours, or those next to it would be drawn over it.
-    const held = was.live
-      ? []
-      : [use, next || document.activeElement].filter((el) => el && el !== document.body && el.isConnected);
     const now = measure(was.target);
     // Each element once: a list's root may also be what is around another.
     const all = [...now.parts.entries()].map(([k, v]) => ({ k, ...v }));
@@ -511,10 +529,12 @@
         moved.set(p.el, { dx: 0, dy: 0, entering: true });
         continue;
       }
-      // The part that holds the control in use never moves under the hand,
-      // and what is around a list leaves the moving to the list's parts in it.
-      const stay = held.some((h) => p.el.contains(h)) || (p.near && all.some((q) => !q.near && p.el.contains(q.el)));
-      const own = stay ? { dx: 0, dy: 0 } : offset(then(old.r), p.r);
+      // What is around a list leaves the moving to the list's parts in it.
+      // The part that holds the control in use lands in a new column at once
+      // rather than slide across the page under the hand (DESIGN 8.11).
+      const slide = offset(then(old.r), p.r);
+      const stay = (p.near && all.some((q) => !q.near && p.el.contains(q.el))) || (use && p.el.contains(use) && Math.abs(slide.dx) >= 0.5);
+      const own = stay ? { dx: 0, dy: 0 } : slide;
       moved.set(p.el, own);
       const dx = own.dx - up.dx;
       const dy = own.dy - up.dy;

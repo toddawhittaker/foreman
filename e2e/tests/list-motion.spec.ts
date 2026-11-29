@@ -43,7 +43,7 @@ type Result = {
   ghosts: number;
   ghostTexts: string[];
   held: string[];
-  heldMoves: boolean;
+  scrolled: number;
   focused: string;
   left: number;
   ghostsLeft: number;
@@ -85,11 +85,14 @@ function change(page: Page, zone: string, parts: string, act: Act): Promise<Resu
       // Where each part shows as the reply is swapped in: a change can show
       // it is working first (modsearch.js), which is not the list's move.
       let before = boxes();
+      // Where the window was: a change in view leaves it there.
+      let y0 = scrollY;
       const isZone = (e: Event) => (e as CustomEvent).detail.target?.id === zone;
       document.addEventListener("htmx:beforeSwap", function seen(e) {
         if (!isZone(e)) return;
         document.removeEventListener("htmx:beforeSwap", seen);
         before = boxes();
+        y0 = scrollY;
       });
       const scripted = () => document.getAnimations().filter((a) => a.constructor === Animation);
       const swapped = new Promise((r) =>
@@ -149,7 +152,7 @@ function change(page: Page, zone: string, parts: string, act: Act): Promise<Resu
         ghosts,
         ghostTexts,
         held: holders.map((el) => nowKeys.get(el)!),
-        heldMoves: holders.some((el) => targets.includes(el)),
+        scrolled: scrollY - y0,
         focused: focus?.id ?? "",
         left: scripted().length,
         ghostsLeft: document.querySelectorAll("[data-ghost]").length,
@@ -164,14 +167,11 @@ function expectEased(r: Result, label: string) {
   expect(r.unkeyed, `${label}: parts with no key`).toEqual([]);
   expect(r.moved.length + r.came.length + r.gone.length, `${label}: something moved`).toBeGreaterThan(0);
   // Each part that moved or came in is itself an animation's target.
-  for (const k of [...r.moved, ...r.came]) {
-    if (r.held.includes(k)) continue;
-    expect(r.eased, `${label}: ${k} jumped`).toContain(k);
-  }
+  // The part that holds focus too: it slides with its neighbours.
+  for (const k of [...r.moved, ...r.came]) expect(r.eased, `${label}: ${k} jumped`).toContain(k);
   // A part that went fades out where it was.
   if (r.gone.length) expect(r.ghosts, `${label}: ${r.gone.join(", ")} went at once`).toBeGreaterThan(0);
   for (const d of r.durations) expect(d, label).toBe(330);
-  expect(r.heldMoves, `${label}: the part holding focus (${r.held}) slides`).toBe(false);
   // Every slide has ended, each part at its final box with no transform left.
   expect(r.left, label).toBe(0);
   expect(r.ghostsLeft, label).toBe(0);
@@ -271,12 +271,15 @@ for (const reduced of [false, true]) {
     await expect(page.getByRole("checkbox", { name: "fp-lane recommended by fp-opt" })).toBeChecked();
     check(ticked, "ticked");
     if (!reduced) expect(ticked.came.join(" "), "the new offer fades in").toMatch(/offer-/);
-    // The box in use keeps focus and its row never slides.
+    // The new offer shows in the window, so the window stays and the box in
+    // use moves with its row; it keeps focus.
+    expect(ticked.scrolled, "the window stayed").toBe(0);
     expect(ticked.focused).toBe(id);
     await expect(page.locator(`#${id}`)).toBeFocused();
     const unticked = await change(page, "mod-plan", parts, { click: `#${id}` });
     await expect(page.getByRole("checkbox", { name: "fp-lane recommended by fp-opt" })).toHaveCount(0);
     check(unticked, "unticked");
+    expect(unticked.scrolled, "the window stayed").toBe(0);
     expect(unticked.focused).toBe(id);
     await checkPage(page);
   });
@@ -370,7 +373,7 @@ test("a warning that goes fades out, and the one after it slides into its place"
   await checkPage(page);
 });
 
-test("taking a pick out from the middle puts focus on the next one, which does not slide", { tag: "@looks" }, async ({ page }) => {
+test("taking a pick out from the middle puts focus on the next one, which slides into the gap", { tag: "@looks" }, async ({ page }) => {
   // Shown newest first: c, b, a.
   await seed(page, ["fp-rail-a", "fp-rail-b", "fp-rail-c"]);
   await findView(page, "fp-rail");
