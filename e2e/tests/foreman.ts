@@ -799,7 +799,7 @@ export async function checkPage(page: Page) {
     document.getAnimations()
       .filter((a) => a.effect?.getTiming().iterations !== Infinity)
       .every((a) => a.playState !== "running") &&
-    !document.querySelector(".htmx-request, .htmx-swapping, .htmx-settling"),
+    !document.querySelector(".htmx-swapping, .htmx-settling"),
   );
   // axe runs with the window at the page's top, where nothing has scrolled
   // under the top bar that is pinned on a wide screen (DESIGN 7, "The top
