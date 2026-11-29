@@ -54,7 +54,7 @@ test("change the time, zone and limit, then turn it off", async ({ page }) => {
   // Turning it off keeps the fields, so turning it on again is one tick.
   await page.getByLabel("Restart the active world every day").uncheck();
   await page.getByRole("button", { name: "Save schedule" }).click();
-  await expect(page.locator("#toasts .toast--success")).toContainText("Saved. No restart is scheduled.");
+  await expect(page.locator("#toasts .toast--success").first()).toContainText("Saved. No restart is scheduled.");
   await expect(page.locator("#schedule-state")).toHaveText("No restart is scheduled.");
   await expect(page.getByLabel("Restart the active world every day")).not.toBeChecked();
   await expect(page.getByLabel("Time", { exact: true })).toHaveValue("02:30");
