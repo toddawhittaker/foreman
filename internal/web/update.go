@@ -265,7 +265,7 @@ func updateDownloadFailure(de *game.ImageDownloadError, id, version string) (msg
 		return noImageLead(de), &Offer{Path: updatePath(id), Label: i18n.M("server.update.choose_other")}, nil
 	}
 	again := updatePath(id) + "?" + url.Values{"game_version": {version}}.Encode()
-	return i18n.M("server.download.failed_update", "image", de.Image), nil, &Offer{Path: again, Label: i18n.M("server.update.retry")}
+	return i18n.M("server.download.failed_update", "image", de.Image), nil, &Offer{Path: again, Label: i18n.M("server.update.retry", "version", version)}
 }
 
 // rollbackPageFor builds the rollback confirmation for the world in the

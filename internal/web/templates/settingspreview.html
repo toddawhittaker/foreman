@@ -88,19 +88,9 @@
   </ul>
 </section>
 {{- end}}
-{{- if .Restart}}
-<div class="message message--note">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "settings.preview.restart"}}</p>
-</div>
-{{- end}}
-{{- if .TidyKept}}
-<div class="message message--note" id="autosave-tidy">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "settings.preview.autosave_keep" "count" .TidyKept}}{{if .TidyRemoved}} {{t "settings.preview.autosave_remove" "count" .TidyRemoved}}{{end}} {{t "settings.preview.autosave_snapshot"}}</p>
-</div>
-{{- end}}
-{{- if .AdminsLive}}
-<div class="message message--note">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "settings.preview.admins_live"}}</p>
+{{- range .Notes}}
+<div class="message message--note"{{with .ID}} id="{{.}}"{{end}}>
+  <p><strong>{{t "common.label.note"}}</strong> {{msg .Text}}</p>
 </div>
 {{- end}}
 <form method="post" action="{{.ConfirmPath}}" class="panel" aria-labelledby="steps-heading">

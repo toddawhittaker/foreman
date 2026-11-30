@@ -743,8 +743,15 @@ func TestSettingsNewerWorldIsReadOnly(t *testing.T) {
 	}
 	body := r.getAs(r.cookie, r.path("")).Body.String()
 	if !strings.Contains(body, "A newer version of Foreman wrote this world, so this version cannot change it.") ||
-		strings.Contains(body, "Preview changes") || !strings.Contains(body, `<fieldset id="settings-listing" data-section="listing" disabled>`) {
+		strings.Contains(body, "Preview changes") || !strings.Contains(body, `<fieldset id="settings-listing" data-section="listing" disabled aria-describedby="settings-readonly">`) {
 		t.Errorf("read-only form:\n%s", body)
+	}
+	// SPEC 17: a disabled fieldset leaves the Tab order, so each is tied to
+	// the note that says why.
+	if !strings.Contains(body, `<div class="message message--note" id="settings-readonly">`) ||
+		strings.Count(body, ` disabled aria-describedby="settings-readonly">`) != 5 ||
+		regexp.MustCompile(`<fieldset[^>]* disabled>`).MatchString(body) {
+		t.Errorf("the disabled fieldsets are not tied to the note:\n%s", body)
 	}
 	raw := r.getAs(r.cookie, r.path("/raw/server-settings.json")).Body.String()
 	if !strings.Contains(raw, "readonly") || strings.Contains(raw, "Preview changes") {

@@ -701,7 +701,10 @@ test.describe("with script", () => {
     const box = page.locator("#preview-chart .message--error");
     await expect(box).toHaveText("Error: Foreman could not draw this planet from a real game.");
     await expect(box.locator("strong")).toHaveText("Error:");
-    await expect(box).toHaveAttribute("role", "alert");
+    // An alert added after load is often missed (VoiceOver on iOS), so the
+    // announcer says the box once and the box has no role to say it twice.
+    await expect(box).not.toHaveAttribute("role", "alert");
+    await expect(page.locator("#announcer")).toHaveText("Error: Foreman could not draw this planet from a real game.");
     await checkPage(page);
   });
 
