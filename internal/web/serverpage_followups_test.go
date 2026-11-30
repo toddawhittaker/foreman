@@ -109,6 +109,7 @@ func TestEveryRefusalListsWhatRan(t *testing.T) {
 			p.WorldNames = map[string]string{"base": "Base", "second": "Second"}
 		}},
 		{game.AuditUpdate, "Update refused", func(p *ServerPage) { p.Result.Version = "2.1.25" }},
+		{game.AuditMods, "The mod change failed", func(*ServerPage) {}},
 	} {
 		p := serverCase(game.StateRunning, func(p *ServerPage) {
 			p.Result, p.HaveResult = actionResult{Action: c.action, Err: refusal, At: scheduleNow}, true

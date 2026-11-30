@@ -631,7 +631,7 @@ func (p ServerPage) ShowOperation() bool {
 }
 
 // shownOp is the operation the step list shows: the controller's, or, for a
-// start, restart, switch or update the checks refused before the controller
+// start, restart, switch, update or mod change the checks refused before the controller
 // began one, the check that refused it. Every refusal then lists what ran,
 // with the refusal in it, through the same list (SPEC 7.3, 17.9).
 func (p ServerPage) shownOp() *game.Operation {
@@ -647,7 +647,7 @@ func (p ServerPage) shownOp() *game.Operation {
 }
 
 // refusedBeforeOp reports whether the last result is a start, restart,
-// switch or update the checks refused before the controller began an
+// switch, update or mod change the checks refused before the controller began an
 // operation for it, so the status holds none. An operation running now
 // shows instead.
 func (p ServerPage) refusedBeforeOp() bool {
@@ -655,7 +655,7 @@ func (p ServerPage) refusedBeforeOp() bool {
 		return false
 	}
 	switch p.Result.Action {
-	case game.AuditStart, game.AuditRestart, game.AuditSwitch, game.AuditUpdate:
+	case game.AuditStart, game.AuditRestart, game.AuditSwitch, game.AuditUpdate, game.AuditMods:
 	default:
 		return false
 	}
