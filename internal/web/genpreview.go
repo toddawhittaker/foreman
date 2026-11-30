@@ -715,37 +715,19 @@ func (s *server) drawPreview(w http.ResponseWriter, r *http.Request, u store.Use
 // errPreviewNotKept means the pictures were drawn but could not be held.
 var errPreviewNotKept = errors.New("the map preview could not be kept")
 
+// previewMsgs is how a failed map preview is worded.
+var previewMsgs = failureMsgs{
+	busy:    i18n.M("worlds.generate.preview.busy"),
+	timeout: i18n.M("worlds.generate.preview.timeout"),
+	oom:     i18n.M("worlds.generate.preview.oom"),
+	failed:  i18n.M("worlds.generate.preview.failed"),
+}
+
 // previewFailure words why a preview made no pictures, and logs what is
 // Foreman's fault.
 func (s *server) previewFailure(r *http.Request, version string, err error) i18n.Msg {
-	pf, failure := errors.AsType[*game.PreviewError](err)
-	switch {
-	case errors.Is(err, game.ErrPreviewImageMissing):
-		return i18n.M("worlds.generate.preview.no_image", "version", version)
-	case errors.Is(err, game.ErrPreviewBusy):
-		return i18n.M("worlds.generate.preview.busy")
-	case errors.Is(err, game.ErrPreviewTimeout):
-		return i18n.M("worlds.generate.preview.timeout")
-	case failure:
-		s.log.Warn("map preview failed", "version", version, "oom", pf.OOM)
-		if pf.OOM {
-			return i18n.M("worlds.generate.preview.oom")
-		}
-	case errors.Is(err, errPreviewNotKept):
-	case errors.Is(err, game.ErrControlModTaken):
-		// A world mod named like Foreman's helper: the same on every try
-		// until that mod goes (SPEC 5.6, ADR 0033).
-		s.log.Warn("map preview refused", "version", version, "error", err)
-		return i18n.M("mapgen.preview.control_mod_taken")
-	case errors.Is(err, game.ErrPreviewInvalid):
-		// A request the world's game does not take (SPEC 5.6, ADR 0033).
-		s.log.Warn("map preview refused", "version", version, "error", err)
-	default:
-		if r.Context().Err() == nil {
-			s.log.Error("map preview", "version", version, "error", err)
-		}
-	}
-	return i18n.M("worlds.generate.preview.failed")
+	msg, _ := s.runFailure(r, version, err, "map preview", previewMsgs)
+	return msg
 }
 
 // pictureURL is where a planet's picture is served.

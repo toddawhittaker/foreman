@@ -53,7 +53,7 @@ func TestPlanVersionList(t *testing.T) {
 	_, full := g.getStatus(plan + "?kind=install&name=ver-a&version-ver-a=1.0.0")
 	v := planValues(t, full)
 	v.Set("version-ver-a", "1.0.0")
-	g.wantRedirectTo(PathServer, g.post(plan, v))
+	g.wantRedirectTo(PathServerResult, g.post(plan, v))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestChangeVersionGoesBack(t *testing.T) {
 	}
 	wantIn(t, "back rows", planRows(body), "ver-b 1.1.0 to 1.0.0")
 	wantIn(t, "back", plain(body), `">Downgrade</dt>`, `id="act-apply"><span data-label>Change 1 mod</span></button>`, "Take a snapshot")
-	g.wantRedirectTo(PathServer, g.post(plan, withVersions(planValues(t, body), body)))
+	g.wantRedirectTo(PathServerResult, g.post(plan, withVersions(planValues(t, body), body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}

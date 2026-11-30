@@ -235,10 +235,7 @@ func (s *server) handleFlowModSettingsSave(w http.ResponseWriter, r *http.Reques
 		s.page(w, r, http.StatusServiceUnavailable, "", ErrorPage{Status: http.StatusServiceUnavailable, Detail: i18n.M("server.shutting_down")})
 		return
 	}
-	progress := modsPath(p.World.ID) + ownResultQuery
-	if p.World.Active {
-		progress = PathServerResult
-	}
+	progress := modResultPath(p.World)
 	timer := time.NewTimer(flowSaveWait)
 	defer timer.Stop()
 	select {

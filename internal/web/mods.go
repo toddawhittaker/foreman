@@ -2497,11 +2497,18 @@ func (s *server) applyMods(w http.ResponseWriter, r *http.Request, u store.User,
 // applyModsThen is applyMods that runs done when the change ended without
 // an error, so a failed install keeps the picks it did not install (SPEC 9.14).
 func (s *server) applyModsThen(w http.ResponseWriter, r *http.Request, u store.User, sum world.Summary, op game.ModOp, stop game.StopOptions, unused string, shown modResult, done func(context.Context)) bool {
-	to := PathServer
-	if !sum.Active {
-		to = modsPath(sum.ID) + ownResultQuery
+	return s.beginTo(w, r, modResultPath(sum), []string{sum.ID}, true, s.modActionThen(sum.ID, actor(u), op, stop, unused, shown, done))
+}
+
+// modResultPath is where a mod change of sum shows its result: the Server
+// page for the active world, the Mods tab for any other. Both say they follow
+// the asking page's action, so a result the page's stream took is shown
+// again (SPEC 9.13, 17.9).
+func modResultPath(sum world.Summary) string {
+	if sum.Active {
+		return PathServerResult
 	}
-	return s.beginTo(w, r, to, []string{sum.ID}, true, s.modActionThen(sum.ID, actor(u), op, stop, unused, shown, done))
+	return modsPath(sum.ID) + ownResultQuery
 }
 
 // modAction is a mod change's background work, for the Mods pages and the

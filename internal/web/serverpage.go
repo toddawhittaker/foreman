@@ -847,18 +847,14 @@ func (p ServerPage) Failure() *Failure {
 		if switching {
 			name = p.WorldNames[p.Result.Target]
 		}
-		f.Message = precheckLeadFor(pe.Check, switching, name)
+		lead := precheckLeadFor(pe.Check, switching, name)
 		if p.Result.Action == game.AuditUpdate {
-			f.Message = updatePrecheckLead(pe.Check, p.World.Name, p.Result.Version)
+			lead = updatePrecheckLead(pe.Check, p.World.Name, p.Result.Version)
 		}
-		if pe.Changed {
-			f.Message = join(changedLead, f.Message)
-		}
-		f.Problems = problemMsgs(pe.Check.Problems)
+		f.setPrecheck(pe, lead, p.resultWorldID())
 		if pe.Check.CanStartAnyway() {
 			f.Anyway = p.anyway(pe.Check)
 		}
-		f.Fix = precheckFix(pe.Check, p.resultWorldID())
 	case errors.Is(err, world.ErrModsChanged):
 		f.Message, f.Next = failureText(err), &Offer{Path: modsPath(p.World.ID), Label: i18n.M("mods.changed.next")}
 	case errors.As(err, &de):
