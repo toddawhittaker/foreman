@@ -336,7 +336,7 @@ func pageCases() []pageCase {
 			p.Status.Reason = "Foreman cannot reach Docker: " + longName
 		})},
 		{"server restored", "todd", 200, serverCase(game.StateRunning, func(p *ServerPage) {
-			p.Result, p.HaveResult = actionResult{Action: game.ActionRestore, Restored: "a", Undo: "b"}, true
+			p.Result, p.HaveResult = actionResult{Action: game.AuditRestore, Restored: "a", Undo: "b"}, true
 		})},
 		{"server players with actions", "todd", 200, liveOpsCase(func(p *ServerPage) {
 			p.PlayerResult = &PlayerResult{WorldID: "base", WorldName: longName, Action: game.PlayerPromote, Name: "alice", Return: PathServer}

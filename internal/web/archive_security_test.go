@@ -222,10 +222,10 @@ func TestRunningArchivedWorldIsNotRelaunched(t *testing.T) {
 	}{
 		{"restore page", restoreRig, func(t *testing.T, r relaunchRig) {
 			r.g.wantRedirectHome(r.g.post(restorePath(r.id, r.snap), url.Values{"countdown": {"0"}}))
-		}, game.ActionRestore},
+		}, game.AuditRestore},
 		{"restore_snapshot", restoreRig, func(t *testing.T, r relaunchRig) {
 			mcpTwoStep(t, r.cs, "restore_snapshot", map[string]any{"world_id": r.id, "snapshot": r.snap, "countdown_seconds": 0})
-		}, game.ActionRestore},
+		}, game.AuditRestore},
 		{"mods page", modRig, func(t *testing.T, r relaunchRig) {
 			v := planValues(t, r.g.get(kindPlanPath(r.id, mods.KindDisable, "alpha")))
 			v.Set("countdown", "0")

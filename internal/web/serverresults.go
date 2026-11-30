@@ -134,7 +134,7 @@ func otherError(action string, why i18n.Msg) i18n.Msg {
 		return i18n.M("server.other.force_stop", "why", why)
 	case game.AuditImageDownload:
 		return i18n.M("server.other.download", "why", why)
-	case game.ActionRestore:
+	case game.AuditRestore:
 		return i18n.M("server.other.restore", "why", why)
 	case game.AuditSwitch:
 		return i18n.M("server.other.switch", "why", why)
@@ -158,7 +158,7 @@ func cancelledMsg(action string) (msg, short i18n.Msg) {
 		return i18n.M("server.cancelled.stop"), i18n.M("server.cancelled.stop_short")
 	case game.AuditRestart:
 		return i18n.M("server.cancelled.restart"), i18n.M("server.cancelled.restart_short")
-	case game.ActionRestore:
+	case game.AuditRestore:
 		return i18n.M("server.cancelled.restore"), i18n.M("server.cancelled.restore_short")
 	case game.AuditUpdate:
 		return i18n.M("server.cancelled.update"), i18n.M("server.cancelled.update_short")
@@ -201,7 +201,7 @@ func (p ServerPage) Done() i18n.Msg {
 		return i18n.Msg{}
 	}
 	switch p.Result.Action {
-	case game.ActionRestore:
+	case game.AuditRestore:
 		return i18n.M("server.done.restore", "label", i18n.M("worlds.snapshot.label.before_restore"))
 	case game.AuditUpdate:
 		return i18n.M("server.done.update", "label", i18n.M("worlds.snapshot.label.before_update"))
@@ -453,7 +453,7 @@ func (p ServerPage) Undo() *Offer {
 		return nil
 	}
 	switch p.Result.Action {
-	case game.ActionRestore:
+	case game.AuditRestore:
 		if p.Result.Undo != "" {
 			return &Offer{Path: withReturn(restorePath(p.World.ID, p.Result.Undo), PathServer), Label: i18n.M("server.undo.restore")}
 		}
@@ -479,7 +479,7 @@ func (p ServerPage) Undo() *Offer {
 // doneAnnouncement is what a live page reads out when an action that
 // shows a "Done" message finishes.
 var doneAnnouncement = map[string]i18n.Msg{
-	game.ActionRestore: i18n.M("server.done.restore_short"),
+	game.AuditRestore:  i18n.M("server.done.restore_short"),
 	game.AuditSwitch:   i18n.M("server.done.switch_short"),
 	game.AuditUpdate:   i18n.M("server.done.update_short"),
 	game.AuditRollback: i18n.M("server.done.rollback_short"),

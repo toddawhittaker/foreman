@@ -283,7 +283,7 @@ func deleteRefusal(w world.Summary, busy i18n.Msg) i18n.Msg {
 var busyActions = map[string]i18n.Msg{
 	game.AuditStart: i18n.M("worlds.busy.action.start"), game.AuditStop: i18n.M("worlds.busy.action.stop"),
 	game.AuditRestart: i18n.M("worlds.busy.action.restart"), game.AuditForceStop: i18n.M("worlds.busy.action.force_stop"),
-	game.AuditImageDownload: i18n.M("worlds.busy.action.image_download"), game.ActionRestore: i18n.M("worlds.busy.action.restore"),
+	game.AuditImageDownload: i18n.M("worlds.busy.action.image_download"), game.AuditRestore: i18n.M("worlds.busy.action.restore"),
 	game.AuditSwitch: i18n.M("worlds.busy.action.switch"), game.AuditUpdate: i18n.M("worlds.busy.action.update"),
 	game.AuditRollback: i18n.M("worlds.busy.action.rollback"), actionSnapshot: i18n.M("worlds.busy.action.snapshot"),
 	game.AuditMods: i18n.M("worlds.busy.action.mods"),
