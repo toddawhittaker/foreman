@@ -232,9 +232,14 @@ func (p ServerPage) StateWord() i18n.Msg { return stateWord(p.Status.State) }
 // Reason says why the state is not known, or is zero.
 func (p ServerPage) Reason() i18n.Msg { return unknownMsg(p.Status.Unknown) }
 
-// GameVersion is the version the running game reports, else the world's.
+// GameVersion is the version the running game reports, else the world's,
+// or "" when the run's facts are not known, as the page and server_status
+// then show none (SPEC 7.1, 21.4).
 func (p ServerPage) GameVersion() string {
-	if p.Status.GameVersion != "" && p.FactsKnown() {
+	if !p.FactsKnown() {
+		return ""
+	}
+	if p.Status.GameVersion != "" {
 		return p.Status.GameVersion
 	}
 	return p.World.GameVersion
