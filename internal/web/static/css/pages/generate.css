@@ -1,19 +1,16 @@
-/* Generate, the map settings and preview, the large view, and a world's
-   game settings and mod settings. */
 @layer pages {
-/* Step 3's save status takes no room until the script fills it. */
 #flow-modsettings-saving:empty {
   margin: 0;
 }
 
-/* Going ahead anyway opens below its choice, spaced like the box (DESIGN 7.4). */
+/* DESIGN 7.4 */
 .anyway-body {
   display: grid;
   gap: var(--space-2);
   padding-block-end: var(--space-1);
 }
 
-/* 8.7 The map settings: tabs, then groups that size themselves from the room they have. */
+/* 8.7 The map settings. */
 .map-section {
   container: map-section / inline-size;
   display: grid;
@@ -31,8 +28,7 @@
   min-inline-size: 0;
 }
 
-/* The tab radios mean something only once the script shows one panel at a
-   time; without it the panels stack, each under its own heading. */
+/* Without script the panels stack, each under its own heading. */
 .tabset {
   display: none;
 }
@@ -64,7 +60,7 @@
   display: grid;
 }
 
-/* The tab names the panel, so its own heading is for screen readers only. */
+/* The tab names the panel. */
 .js-on .tab-panel > legend {
   position: absolute;
   inline-size: 1px;
@@ -79,7 +75,6 @@
   border-block-start: 0;
 }
 
-/* One control: its name, then its settings side by side while they fit. */
 .autoplace {
   align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -89,20 +84,16 @@
   padding-block: var(--space-4) 0;
 }
 
-/* A heading's own rule is the line above its first row, so that row drops
-   its divider; the rows after it keep theirs (DESIGN 8.7). */
+/* A heading's rule is the line above its first row (DESIGN 8.7). */
 :is(h2, h3) + .mapgen-body > .autoplace:first-child {
   border-block-start: 0;
 }
 
-/* The All resources row's rule under it is the next row's divider too. */
 .js-on .autoplace--all + .autoplace {
   border-block-start: 0;
 }
 
-/* A control's name is quieter than the tab's, so the groups read as one list
-   (DESIGN 8.7). Each resource is a clean group, its box and name on a header
-   row above its sliders; the name is content, so no rule runs through it. */
+/* Quieter than the tab's name, so the groups read as one list (DESIGN 8.7). */
 .autoplace > legend {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
@@ -116,21 +107,20 @@
   padding: 0;
 }
 
-/* A resource's or cliffs' on/off box is a control, so its name keeps full
-   strength, on or off; while off, only the settings it turns off grey. */
+/* While off, only the settings it turns off grey. */
 .autoplace > legend .check {
   color: var(--color-heading);
   font-weight: 600;
 }
 
-/* A legend that holds the resource's box gives it the body text back, so
-   its label is the shared check label, as every other box's is (DESIGN 7.2). */
+/* The legend gives the body text back, so the label is the shared check label
+   (DESIGN 7.2). */
 .autoplace > legend:has(> .check) {
   font-size: var(--text-md);
   letter-spacing: normal;
 }
 
-/* "Also changes ..." under a shared control's name spans its row (SPEC 5.6). */
+/* SPEC 5.6 */
 .autoplace__also {
   grid-column: 1 / -1;
   margin: 0;
@@ -146,34 +136,29 @@
   gap: var(--space-3);
 }
 
-/* A checkbox row with its tip under it, not a labelled field. */
 .mapgen-check {
   position: relative;
   display: grid;
   gap: var(--space-1);
 }
 
-/* A setting of steps: its name, then the select or, with script on a wide
-   panel, a slider with the step in words at the end of the name's row (DESIGN 7.2). */
+/* DESIGN 7.2 */
 .step__value {
   display: none;
 }
 
-/* A setting's name never breaks inside a word; a long one wraps between words. */
 .step label {
   overflow-wrap: normal;
   hyphens: manual;
 }
 
 @container map-section (min-width: 34rem) {
-  /* As many to a row as fit at 13rem each. */
   .js-on .autoplace {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   }
 
-  /* Fixed rows: the name and the step in words, then the slider, then the
-     warning and the tip. Nothing in them depends on the words' length, so
-     the slider never moves while it is dragged. */
+  /* Nothing depends on the words' length, so the slider never moves while
+     dragged. */
   .js-on .step {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
@@ -185,7 +170,6 @@
     grid-column: 1 / -1;
   }
 
-  /* A name with no tip button holds the first column, the words the second. */
   .js-on .step > label {
     grid-column: 1;
   }
@@ -199,10 +183,8 @@
     display: none;
   }
 
-  /* The words keep room for the longest step in every language, "100 %
-     (по умолчанию)", so the name's line never reflows as they change. Beside
-     a tip button they end the line, or take a line of their own when the
-     name leaves no room, and keep it. */
+  /* Room for the longest step in every language, so the name's line never
+     reflows. */
   .js-on .step__value {
     display: block;
     flex: none;
@@ -247,8 +229,7 @@
   }
 }
 
-/* Generate on a wide screen: the basics pair up, name beside version and
-   preset beside seed, so the map's settings start a screen sooner. */
+/* Basics pair up on a wide screen, so the settings start a screen sooner. */
 @container map-section (min-width: 40rem) {
   :has(> #preset-box + .field) {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -260,8 +241,7 @@
     grid-column: 1 / -1;
   }
 
-  /* Preset and seed share message, label, hint, control, line and error rows,
-     so the select and the input line up (DESIGN 8.6). */
+  /* Shared rows line up the select and the input (DESIGN 8.6). */
   :has(> #preset-box + .field) > :is(#preset-box, #preset-box + .field) {
     grid-column: auto;
     display: grid;
@@ -307,7 +287,6 @@
     grid-row: 4;
   }
 
-  /* A shared row is as tall as the taller control; each starts at its top. */
   :is(#preset-box > .field, #preset-box + .field) > * {
     align-self: start;
   }
@@ -322,11 +301,8 @@
   outline-offset: 2px;
 }
 
-/* A slider is drawn in neutrals, so orange stays the primary action's and
-   the focus ring's: a 4 px track in the control-border tone, filled to the
-   value (--fill, set by generate.js) in the text colour, and an 18 px knob
-   in the heading colour ringed with the surface. Turned off, the fill and
-   knob take the border tone. */
+/* Neutrals, so orange stays the primary action's and focus's; --fill is set by
+   generate.js. */
 .step__range {
   --track: var(--color-border);
   --done: var(--color-text);
@@ -384,7 +360,6 @@
   cursor: not-allowed;
 }
 
-/* A short warning beside a setting that turns achievements off; the words carry it. */
 .ach {
   color: var(--color-warn);
   font-size: var(--text-sm);
@@ -396,12 +371,10 @@
   display: none;
 }
 
-/* A group's on and off switch heads it, on a row of its own. */
 .ms-group > .mapgen-check {
   grid-column: 1 / -1;
 }
 
-/* The unit stays beside its number. */
 .ms-group .inline-row {
   flex-wrap: nowrap;
 }
@@ -441,9 +414,8 @@
   padding-block: var(--space-3);
 }
 
-/* "[modified]" and Reset or Undo share the line under the preset's select,
-   which fills its column like every field; the line is one target tall
-   whether or not they show, so nothing below moves (DESIGN 6, 8.6). */
+/* The line is one target tall whether or not they show, so nothing below moves
+   (DESIGN 6, 8.6). */
 .preset-row {
   min-block-size: var(--target-min);
 }
@@ -452,8 +424,7 @@
   color: var(--color-text-muted);
 }
 
-/* "[modified]" and the reset keep their room while unseen, so the row wraps
-   the same either way and nothing below moves when they appear (DESIGN 8.6). */
+/* They keep their room while unseen (DESIGN 8.6). */
 .modified:empty::before {
   content: attr(data-word);
   visibility: hidden;
@@ -464,7 +435,6 @@
   visibility: hidden;
 }
 
-/* Random seed needs script, so it shows only once the script has run. */
 .seed-random {
   display: none;
 }
@@ -479,8 +449,7 @@
   gap: var(--space-3);
 }
 
-/* A picture is as wide as its column, but no taller than the window less its
-   caption and download line, so it is seen whole; never under 16rem. */
+/* No taller than the window less its caption, so it is seen whole. */
 .preview {
   --picture-most: max(16rem, calc(100dvh - 2 * var(--target-min) - var(--space-4)));
   display: grid;
@@ -524,8 +493,7 @@
   border-radius: var(--radius);
 }
 
-/* Centred when the window's height caps it; the caption and download line up with its edge.
-   A picture is not text, so the reading measure on list items does not apply. */
+/* A picture is not text, so the reading measure does not apply. */
 .pictures li,
 .preview-placeholder__picture {
   inline-size: min(100%, var(--picture-most));
@@ -548,9 +516,7 @@
   inline-size: 100%;
 }
 
-/* All planets: each card is three rows of the list's grid (the framed
-   picture, the territories in words, the download), so cards side by side
-   share their heights and their links line up (DESIGN 8.8). */
+/* Cards side by side share row heights, so their links line up (DESIGN 8.8). */
 .pictures:has(> li + li) {
   row-gap: var(--space-2);
 }
@@ -575,24 +541,21 @@
   align-self: start;
 }
 
-/* A download link is a full-height target of its own. */
 .preview .download {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--target-min);
 }
 
-/* An older picture stays in place, faded, while the next one is drawn. */
 .preview[aria-busy="true"] .pictures img {
   opacity: 0.6;
 }
 
-/* Preview size's place above the picture takes no row until the script moves it in. */
 .preview-size-slot:empty {
   display: none;
 }
 
-/* Before the first picture, its box is held (script only: without it nothing draws by itself). */
+/* Script only: without it nothing draws by itself. */
 .preview > .preview-placeholder {
   display: none;
 }
@@ -601,7 +564,6 @@
   display: grid;
 }
 
-/* The unseen lines take the room the preview's own text will. */
 .preview-placeholder__hold {
   visibility: hidden;
 }
@@ -616,7 +578,7 @@
   min-block-size: var(--target-min);
 }
 
-/* A faint line in the box says what will fill it, so the held space does not read as empty. */
+/* So the held space does not read as empty. */
 .preview-placeholder__map {
   display: grid;
   place-items: center;
@@ -634,16 +596,12 @@
   border-radius: var(--radius);
 }
 
-/* A picture the server no longer has shows an empty frame while it is drawn again. */
 .large-view__frame[data-missing] .map {
   visibility: hidden;
 }
 
-/* The redraw's working bar keeps its room, idle or not, so a redraw never
-   moves what sits under the preview (DESIGN 8.8). Under the preview its
-   words wrap beside the bar, so a narrow pane or large text shows them
-   whole; idle, the spot keeps the same lines unseen. On the large view's
-   held line they are cut, and the faded picture says the rest. */
+/* The redraw's bar keeps its room, idle or not, so a redraw never moves what is
+   under the preview (DESIGN 8.8). */
 :is(.preview-status, .large-view__wait) > .working {
   flex-wrap: nowrap;
 }
@@ -669,9 +627,7 @@
   text-overflow: ellipsis;
 }
 
-/* 8.8 The large view: the whole screen, the picture fitted, zoomed and
-   panned in a scrolling frame with sharp pixels (one tile is one pixel on
-   2.x). The controls sit over the picture. */
+/* 8.8 The large view: the picture fitted, zoomed and panned with sharp pixels. */
 .large-view {
   container: large-view / inline-size;
   inline-size: 100%;
@@ -686,7 +642,7 @@
   color: var(--color-text);
 }
 
-/* The picture keeps a usable height on a short screen (400% zoom, a phone on its side); the dialog scrolls instead. */
+/* A short screen keeps the picture usable; the dialog scrolls instead. */
 .large-view[open] {
   display: grid;
   grid-template-rows: auto minmax(16rem, 1fr);
@@ -697,8 +653,7 @@
   background: var(--color-bg);
 }
 
-/* The page behind the open large view does not scroll, so its scroll bar does
-   not show at the window's edge beside the view (DESIGN 8.8). */
+/* No page scroll bar beside the open view (DESIGN 8.8). */
 html:has(.large-view[open]) {
   overflow: hidden;
 }
@@ -711,7 +666,6 @@ html:has(.large-view[open]) {
   border-block-end: var(--border-width) solid var(--color-line);
 }
 
-/* The key help shares the planet's line, at its end, while it fits. */
 .large-view__head {
   display: flex;
   flex-wrap: wrap;
@@ -720,10 +674,8 @@ html:has(.large-view[open]) {
   min-inline-size: 0;
 }
 
-/* The title holds its line while paging empties and refills it, and takes
-   the room its words leave, so the buttons after it never follow its width
-   from planet to planet (DESIGN 8.8). The download and Star map buttons keep their
-   places, unseen, while hidden. */
+/* The title holds its line and room, so the buttons never follow its width from
+   planet to planet (DESIGN 8.8). */
 .large-view__head h2 {
   flex: 1 1 12rem;
   min-inline-size: 0;
@@ -738,7 +690,7 @@ html:has(.large-view[open]) {
   visibility: hidden;
 }
 
-/* Its line is held, so news does not shrink the picture. */
+/* A held line, so news does not shrink the picture. */
 .large-view__status {
   min-block-size: 1lh;
   margin: 0;
@@ -750,7 +702,7 @@ html:has(.large-view[open]) {
   min-block-size: 0;
 }
 
-/* The page's own gestures are off inside it: one finger drags, two pinch. */
+/* One finger drags, two pinch. */
 .large-view__frame {
   container-type: size;
   display: grid;
@@ -773,9 +725,9 @@ html:has(.large-view[open]) {
   cursor: grabbing;
 }
 
-/* Auto margins centre a fitted picture. Zoomed, half the frame's room on each side lets
-   any edge of the picture pan to the frame's middle (DESIGN 8.8); the frame is a grid, as
-   a flex row does not count the bottom margin as room to scroll. */
+/* Zoomed, half the frame's room each side lets any edge pan to the middle
+   (DESIGN 8.8); a grid, since a flex row ignores the bottom margin when
+   scrolling. */
 .large-view__map {
   margin: auto;
   inline-size: calc(min(100cqi, 100cqb) * var(--zoom));
@@ -792,8 +744,7 @@ html:has(.large-view[open]) {
   image-rendering: pixelated;
 }
 
-/* The star map is square like a planet picture and framed the same; its own colours are the
-   game's dark map, and its circles take the theme's primary colour (DESIGN 8.8). */
+/* The game's dark map colours; circles take the theme's primary (DESIGN 8.8). */
 .starmap {
   display: block;
   inline-size: 100%;
@@ -805,9 +756,8 @@ html:has(.large-view[open]) {
   border: var(--border-width) solid var(--color-border);
 }
 
-/* In the large view the square picture sits in a wider or taller frame: what is drawn past the
-   picture's own box (the sun's rings, the dark ground) carries on to the frame's edge, which clips
-   it, so no ring stops at a straight line inside the view (SPEC 5.6). */
+/* What is drawn past the picture's box runs to the frame's edge, so no ring
+   stops at a straight line (SPEC 5.6). */
 .large-view .starmap {
   overflow: visible;
 }
@@ -816,14 +766,13 @@ html:has(.large-view[open]) {
   stroke: var(--color-primary);
 }
 
-/* A planet's picture shows once it has loaded; until then, or if it never does, the plain
-   circle (DESIGN 8.23). */
+/* The plain circle until the planet's picture loads (DESIGN 8.23). */
 .starmap image:not([data-loaded]) {
   visibility: hidden;
 }
 
-/* A planet in the large view's star map leads to its own step; its whole box, label included,
-   takes the click, which gives a finger more than the circle (SPEC 5.6, 17.2). */
+/* The whole box takes the click, more than the circle for a finger (SPEC 5.6,
+   17.2). */
 .large-view .starmap [data-step] {
   cursor: pointer;
   pointer-events: bounding-box;
@@ -834,8 +783,8 @@ html:has(.large-view[open]) {
   stroke-width: 3;
 }
 
-/* The star map in the large view: no planet picture or pin. The planet's boxes and its settings
-   keep their places unseen, so the stage and its arrows stay where they are for every picture (DESIGN 8.8). */
+/* The planet's boxes keep their places unseen, so the stage and arrows stay put
+   (DESIGN 8.8). */
 .large-view[data-starmap] :is(#large-img, .pin) {
   display: none;
 }
@@ -844,7 +793,6 @@ html:has(.large-view[open]) {
   visibility: hidden;
 }
 
-/* The large view's "Star map": the header's round control, stretched to its word. */
 .icon-button.large-view__to-starmap {
   inline-size: auto;
   padding-inline: var(--space-2);
@@ -853,7 +801,7 @@ html:has(.large-view[open]) {
   white-space: nowrap;
 }
 
-/* Shown while the pointer is over the picture or focus is on a control; always where there is no hover. */
+/* Shown on hover or focus; always where there is no hover. */
 .large-view__edge,
 .large-view__close,
 .large-view__zoom {
@@ -884,11 +832,8 @@ html:has(.large-view[open]) {
   }
 }
 
-/* Clear of the frame's scroll bars at the end edges. Measured from the stage's foot, which never
-   moves, by a length that only the window sets, so a bar that grows (a count's note or error,
-   Vulcanus's box) never moves them and clicks in one spot keep stepping (DESIGN 8.8). On a small
-   window they sit a gap below Close on the smallest stage (16rem), so always clear of it; on a window
-   wide and tall enough that the bar can never reach its middle, at the window's middle. */
+/* Measured from the stage's foot by a window-only length, so a growing bar
+   never moves them and repeat clicks keep stepping (DESIGN 8.8). */
 .large-view__edge {
   inset-block-end: calc(16rem - 2 * var(--space-2) - 1.5 * var(--target-min));
   transform: translateY(50%);
@@ -900,7 +845,7 @@ html:has(.large-view[open]) {
   }
 }
 
-/* The mirror of Next, clear of the same edge, on a planet and on the star map (DESIGN 8.23). */
+/* DESIGN 8.23 */
 .large-view__edge--prev {
   inset-inline-start: var(--space-5);
 }
@@ -927,7 +872,6 @@ html:has(.large-view[open]) {
   box-shadow: var(--shadow-pop);
 }
 
-/* A picture with the start marked: the pin's tip on the centre. */
 .map {
   position: relative;
   display: block;
@@ -957,8 +901,8 @@ html:has(.large-view[open]) {
   fill: var(--color-pin-edge);
 }
 
-/* Vulcanus's demolisher territories over its picture (DESIGN 8.8): in picture
-   pixels, so they scale and pan with it; the labels keep one size, like the pin. */
+/* In picture pixels, so they scale and pan with it; labels keep one size
+   (DESIGN 8.8). */
 .territories,
 .resources {
   position: absolute;
@@ -967,7 +911,7 @@ html:has(.large-view[open]) {
   overflow: clip;
 }
 
-/* The thumbnail's picture has a border; the overlays cover only the map. */
+/* The thumbnail has a border; overlays cover only the map. */
 .pictures .territories,
 .pictures .resources {
   inset: var(--border-width);
@@ -989,9 +933,8 @@ html:has(.large-view[open]) {
   stroke-width: 2;
 }
 
-/* White on a dark ring reads on every part of the map, as the pin does. A
-   label is pulled in by as much of its width as its spot is across the
-   picture, so one at an edge stays inside it. */
+/* A label is pulled in by its spot's share of its width, so one at an edge
+   stays inside. */
 .territories__label,
 .resources__label {
   position: absolute;
@@ -1011,7 +954,7 @@ html:has(.large-view[open]) {
   opacity: 0.6;
 }
 
-/* While the box is ticked, a line is held for the list, so nothing moves when it arrives. */
+/* A held line, so nothing moves when the list arrives. */
 .preview:has(#preview-territories:checked) .territory-result {
   min-block-size: 1lh;
 }
@@ -1024,19 +967,14 @@ html:has(.large-view[open]) {
   display: block;
 }
 
-/* Once found, the counts are for screen readers only, so the held line
-   goes and no empty band sits under the picture (DESIGN 8.8). */
+/* Once found the counts are for screen readers, so no empty band is left
+   (DESIGN 8.8). */
 .preview:has(#preview-territories:checked) .territory-result:has(> .territory-counts:only-child) {
   min-block-size: 0;
 }
 
-/* Below the two columns the preview stands above the map's settings, so a
-   line it gains would push them down. There the territories' line and the
-   amounts' line under the picture keep their room from the start, whether
-   or not their box is ticked, so ticking moves nothing below (DESIGN 6,
-   "Controls stay put"; 8.8). The amounts' room is their closed list's one
-   line, as tall as a disclosure's summary. Beside the settings the pane
-   holds them itself. */
+/* Stacked over the settings, the preview holds its lines from the start, so
+   ticking moves nothing below (DESIGN 6, "Controls stay put"; 8.8). */
 @container generate (max-width: 61.99rem) {
   .preview:has(#preview-territories) .territory-result,
   .preview:has(#preview-territories:checked) .territory-result:is(:empty, :has(> .territory-counts:only-child)) {
@@ -1060,10 +998,8 @@ html:has(.large-view[open]) {
   display: grid;
 }
 
-/* A planet's resource amounts, in the large view and under the One planet
-   picture (SPEC 5.6, 17): the box, then the counting line or, in its place,
-   the amounts as text or the error, on the same line while they fit, so the
-   map keeps its size as the count lands. */
+/* SPEC 5.6, 17: the amounts share the box's line while they fit, so the map
+   keeps its size as the count lands. */
 .resource-amounts {
   display: flex;
   flex-wrap: wrap;
@@ -1072,15 +1008,12 @@ html:has(.large-view[open]) {
   min-inline-size: 0;
 }
 
-/* A working bar's spot under the box whose work it shows (DESIGN 8.8): the bar
-   and its words, held unseen while idle, so its room never comes and goes
-   and ticking one box never moves another. The working partial
-   takes no idle flag, so the spot carries it. */
+/* Held unseen while idle, so ticking one box never moves another (DESIGN 8.8);
+   the partial has no idle flag, so the spot carries it. */
 .work-slot[data-idle] {
   visibility: hidden;
 }
 
-/* A spot that is htmx's indicator shows while its request runs. */
 .work-slot.htmx-request {
   visibility: visible;
 }
@@ -1094,14 +1027,12 @@ html:has(.large-view[open]) {
   display: none;
 }
 
-/* The amounts list's place in the settings column takes no row while empty. */
 .large-view__amounts-text:empty {
   display: none;
 }
 
-/* In the large view each box is one target tall with its working spot
-   under it; what the count shows takes the room beside them and never
-   widens their column, so the territories box keeps its place (DESIGN 8.8). */
+/* What the count shows never widens the boxes' column, so the territories box
+   stays put (DESIGN 8.8). */
 #large-amounts-bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1133,34 +1064,30 @@ html:has(.large-view[open]) {
   padding-inline-start: var(--space-5);
 }
 
-/* Generate's Undo reset takes Reset to defaults' place once it has run (DESIGN 8.6). */
+/* DESIGN 8.6 */
 .preset-row:has(> #preset-undo:not([hidden])) > #preset-reset {
   display: none;
 }
 
-/* Generate's tighter preview (DESIGN 8.8): the thumbnail's territory
-   labels, the territory counts and the large view's key line. */
-/* The thumbnail shows short labels in small plain type; the large view keeps the words. */
+/* Generate's tighter preview (DESIGN 8.8). */
 .pictures .territories__long,
 .large-view .territories__short {
   display: none;
 }
 
-/* 0.75rem: the type scale has nothing smaller than --text-sm, which crowds a small picture. */
+/* The type scale has nothing under --text-sm, which crowds a small picture. */
 .pictures .territories__label,
 .pictures .resources__label {
   font-size: 0.75rem;
   font-weight: 400;
 }
 
-/* The key help is one line on a desktop (DESIGN 8.8), so the hint's 60ch
-   measure does not apply; it still wraps rather than widen a phone. */
+/* One line on a desktop (DESIGN 8.8), so the 60ch measure does not apply. */
 .large-view__head > .hint.large-view__keys {
   max-inline-size: 100%;
 }
 
-/* The large view's "Show demolisher territories" box, Try again beside it after a failure, and
-   its working spot under them (DESIGN 8.8). */
+/* DESIGN 8.8 */
 .large-view__territories {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -1178,9 +1105,7 @@ html:has(.large-view[open]) {
   display: none;
 }
 
-/* Wide, Show resource amounts and Vulcanus's Show demolisher territories
-   share one line, amounts first, so on another planet the territories'
-   place is only empty space at the line's end and no row comes or goes. */
+/* Wide, the boxes share one line, so on another planet no row comes or goes. */
 @container large-view (min-width: 48rem) {
   .large-view__bar {
     grid-template-columns: auto auto minmax(0, 1fr);
@@ -1188,8 +1113,6 @@ html:has(.large-view[open]) {
     column-gap: var(--space-6);
   }
 
-  /* The amounts' parts are the bar's own cells: the box over its spot, and
-     what the count shows at the line's end. */
   .large-view__bar > #large-amounts-bar {
     display: contents;
   }
@@ -1221,12 +1144,11 @@ html:has(.large-view[open]) {
   }
 }
 
-/* Narrower they cannot share a line, so on a map with Vulcanus its row is
-   held, unseen, on every planet, and paging never moves the controls. */
+/* Narrower, Vulcanus's row is held on every planet, so paging never moves the
+   controls. */
 @container large-view (max-width: 47.99rem) {
-  /* A count's note or error, or the opened list, can make the bar taller than a phone leaves it;
-     past that the bar scrolls on its own, so the stage keeps its 16rem and its foot, and the
-     arrows measured from it, never move (DESIGN 8.8). The padding keeps focus rings unclipped. */
+  /* Past a phone's room the bar scrolls, so the stage and the arrows never move
+     (DESIGN 8.8); padding keeps focus rings unclipped. */
   .large-view__bar {
     max-block-size: max(6rem, calc(100dvh - 3 * var(--space-3) - 16rem));
     overflow-y: auto;
@@ -1240,9 +1162,7 @@ html:has(.large-view[open]) {
     visibility: hidden;
   }
 
-  /* The box and what the count shows cannot share a line either, so a line
-     is always held under the spot for the list or nothing, and ticking moves
-     nothing. */
+  /* A line is always held under the spot, so ticking moves nothing. */
   #large-amounts-bar {
     grid-template-rows: var(--target-min) auto minmax(var(--target-min), auto);
   }
@@ -1252,7 +1172,6 @@ html:has(.large-view[open]) {
   }
 }
 
-/* The One planet box, and under it its working spot. */
 .resource-box,
 .territory-box {
   display: grid;
@@ -1260,7 +1179,7 @@ html:has(.large-view[open]) {
   gap: 0;
 }
 
-/* Close sits in the body, before the settings in Tab order, at the stage's top corner. */
+/* Before the settings in Tab order. */
 .large-view__body {
   position: relative;
   display: grid;
@@ -1270,10 +1189,8 @@ html:has(.large-view[open]) {
   min-block-size: 0;
 }
 
-/* Generate's large view with the planet's settings beside the map (DESIGN
-   8.8). The settings column is 38rem, so its fields stay sliders (a
-   map-section of 34rem) after its padding and scroll bar; it shows once the
-   map beside it can be as wide again, 77rem in all. Narrower, map only. */
+/* DESIGN 8.8: 38rem keeps the fields sliders; it shows from 77rem, where the
+   map can be as wide again. */
 .large-view__settings {
   display: none;
 }
@@ -1283,8 +1200,8 @@ html:has(.large-view[open]) {
     grid-template-columns: 38rem minmax(0, 1fr);
   }
 
-  /* It scrolls on its own; the padding keeps focus rings inside it. Positioned,
-     so its visually hidden headings scroll with it rather than stretch the view. */
+  /* Positioned, so its visually hidden headings scroll with it rather than
+     stretch the view. */
   .large-view__settings:not([hidden]) {
     position: relative;
     container: map-section / inline-size;
@@ -1308,8 +1225,7 @@ html:has(.large-view[open]) {
   display: none;
 }
 
-/* "Resources" and "Terrain" are set as the map settings' panel names are
-   without script (8.7), a step above the groups' names, over a rule. */
+/* Set as the map settings' panel names are without script (8.7). */
 .large-view__settings > section > h3 {
   padding-block-end: var(--space-1);
   border-block-end: var(--border-width) solid var(--color-line);
@@ -1318,9 +1234,8 @@ html:has(.large-view[open]) {
   line-height: 1.3;
 }
 
-/* The status line and the drawing line share the held line. Paging the
-   large view changes only what its lines say, never their height (DESIGN
-   8.8), so the line is cut rather than wrapped. */
+/* Paging never changes the line's height (DESIGN 8.8), so it is cut, not
+   wrapped. */
 .large-view__news {
   display: flex;
   flex-wrap: nowrap;
@@ -1331,15 +1246,14 @@ html:has(.large-view[open]) {
   white-space: nowrap;
 }
 
-/* While the next picture is drawn the shown one fades, as on the page. */
 .large-view__frame[aria-busy="true"] .large-view__map > img,
 .large-view__frame[aria-busy="true"] .territories {
   opacity: 0.6;
 }
 
-/* Windows high contrast drops fills, so selected states need a drawn edge (DESIGN 3, "Forced colours"). */
+/* Forced colours drop fills, so selected states need a drawn edge (DESIGN 3). */
 @media (forced-colors: active) {
-  /* A label's ring is a shadow, which forced colours drop; it sits on the map, not the page. */
+  /* A shadow ring, which forced colours drop. */
   .territories__label,
   .resources__label {
     forced-color-adjust: none;
@@ -1390,21 +1304,19 @@ html:has(.large-view[open]) {
   gap: var(--space-2);
 }
 
-/* Quiet links that are still full-size targets, in a row or in a sentence. */
 .portal-link {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--target-min);
 }
 
-/* Foreman's own question when leaving Generate with settings that are not
-   saved (DESIGN 7.4, 12) has the shared dialog look (plates.css); its row of
-   buttons stacks by the dialog's width, so the dialog is their container. */
+/* DESIGN 7.4, 12: the shared dialog look; its button row stacks by the dialog's
+   width. */
 #leave-dialog {
   container-type: inline-size;
 }
 
-/* A download's preparation: which planet of how many, and the choices on a failure (SPEC 5.6). */
+/* SPEC 5.6 */
 .download-prep {
   display: grid;
   gap: var(--space-2);
@@ -1425,8 +1337,8 @@ html:has(.large-view[open]) {
   gap: var(--space-2);
 }
 
-/* In the large view it lies over the top of the stage, so the picture keeps its place (DESIGN 8.8),
-   between the Previous and Next arrows and above zoom, so no control or its focus ring is hidden. */
+/* Over the stage's top, between the arrows and above zoom, so the picture and
+   controls stay put (DESIGN 8.8). */
 .large-view__stage > .download-prep {
   position: absolute;
   z-index: 1;
@@ -1442,9 +1354,8 @@ html:has(.large-view[open]) {
   background: var(--color-bg);
 }
 
-/* A count's note or error in the large view lies where the preparation's block does: over the
-   stage's top, between the arrows and clear of Close and zoom, so the header keeps one line and
-   the picture never moves (DESIGN 8.8). Its own close sits in the message's top corner. */
+/* Over the stage's top like the preparation block, so the header keeps one line
+   and the picture never moves (DESIGN 8.8). */
 .large-view__toast {
   position: absolute;
   z-index: 1;
@@ -1465,7 +1376,6 @@ html:has(.large-view[open]) {
   inset-inline-end: var(--space-2);
 }
 
-/* The words flow round the close button rather than give it a whole column. */
 .large-view__toast .message > :first-child::before {
   content: "";
   float: inline-end;
@@ -1474,8 +1384,7 @@ html:has(.large-view[open]) {
   margin-inline-start: var(--space-2);
 }
 
-/* On a phone the message has only the room between the arrows, so it drops its icon; the
-   tone's edge still marks it, and an error keeps its label. */
+/* Only the room between the arrows: no icon; the edge still marks the tone. */
 @container large-view (max-width: 47.99rem) {
   .large-view__toast .message {
     padding-inline-start: var(--space-3);
@@ -1486,8 +1395,7 @@ html:has(.large-view[open]) {
   }
 }
 
-/* The mod settings editor (SPEC 9.6): one column, a fieldset per mod,
-   each setting's label, then its description, then its control. */
+/* SPEC 9.6 */
 .mod-settings {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1495,16 +1403,13 @@ html:has(.large-view[open]) {
   min-block-size: 8rem;
 }
 
-/* The loading words show only while the script's request runs (htmx adds
-   the class), so a browser without script is not told a load is under way
-   (SPEC 9.6). */
+/* Only while the script's request runs, so a browser without script is not told
+   a load is under way (SPEC 9.6). */
 .mod-settings:not(.htmx-request) .mod-settings-loading {
   display: none;
 }
 
-/* Parent names in an origin line wrap on a phone: a line pitch of 26 px
-   with 25 px link boxes keeps each tap target apart from the next line's
-   (SPEC 17.2). */
+/* A 26 px line pitch keeps 25 px links apart from the next line's (SPEC 17.2). */
 .hint.mod-origin {
   line-height: 2;
 }
@@ -1539,10 +1444,8 @@ html:has(.large-view[open]) {
   overflow-wrap: anywhere;
 }
 
-/* Generate: the settings beside a preview that stays in view while they
-   change (DESIGN 8.6). Two columns only where the form leaves the settings
-   34rem, so their steps stay sliders (8.7) beside the shell's rail; one
-   column otherwise. The preview sizes its controls from its own column. */
+/* DESIGN 8.6: two columns only where the settings keep 34rem, so steps stay
+   sliders (8.7). */
 .generate {
   container-name: generate;
 }
@@ -1574,10 +1477,8 @@ html:has(.large-view[open]) {
   gap: var(--space-4);
 }
 
-/* Under One planet's picture: the download link and the real-game button with its info
-   icon share a line while they fit, and when they do not the button and its icon wrap
-   together, so the icon never drops off the button's row (DESIGN 8.8). The button gives
-   way before the icon does. */
+/* The button and its info icon wrap together; the button gives way first
+   (DESIGN 8.8). */
 .picture-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1586,18 +1487,13 @@ html:has(.large-view[open]) {
   row-gap: var(--space-1);
 }
 
-/* A Download link whose words change keeps the box of its longest words
-   (data-room), drawn unseen in the same cell, so a longer label never moves
-   the button after it or wraps the line again (DESIGN 8.8). It takes the
-   line's room the button leaves and wraps its words there; a pane too narrow
-   for both puts the button on the next line in every state. The room's words
-   are no part of the link's name. */
+/* data-room holds the longest words' box unseen, so a longer label never moves
+   the button after it (DESIGN 8.8). */
 .picture-actions > a.download[data-room] {
   display: inline-grid;
   flex: 1 1 12rem;
 }
 
-/* Download all planets keeps its longer words' box the same way. */
 .preview p > a.download[data-room] {
   display: inline-grid;
   align-items: center;
@@ -1636,9 +1532,7 @@ html:has(.large-view[open]) {
     align-items: start;
   }
 
-  /* The pane fills the window between the top strip and the action bar, and
-     one picture shrinks to the height its controls leave, so the whole pane
-     is seen without a scrollbar of its own (DESIGN 8.6). */
+  /* The pane fits the window, so it needs no scrollbar of its own (DESIGN 8.6). */
   .gen-preview {
     --gen-top: calc(var(--pinned-room, 0px) + var(--space-4));
     --gen-foot: calc(var(--target-min) + 2 * var(--space-3) + var(--border-width) + var(--space-4));
@@ -1655,7 +1549,6 @@ html:has(.large-view[open]) {
     border-radius: var(--radius-lg);
   }
 
-  /* Once a picture is drawn, the section's parts are the pane's own rows. */
   .gen-preview > .preview:has(> section > .pictures),
   .gen-preview > .preview > section:has(> .pictures),
   .js-on .gen-preview > .preview:has(> .preview-placeholder),
@@ -1663,8 +1556,7 @@ html:has(.large-view[open]) {
     display: contents;
   }
 
-  /* The held box before the first picture is the picture's own: the
-     column's width, so the picture lands in it (DESIGN 8.8). */
+  /* The held box is the picture's own, so the picture lands in it (DESIGN 8.8). */
   .gen-preview .preview-placeholder__picture {
     align-content: start;
   }
@@ -1683,16 +1575,13 @@ html:has(.large-view[open]) {
     flex: none;
   }
 
-  /* One picture is a square as wide as the column. Its size follows the
-     column only, never what shows under it, so ticking Show resource
-     amounts or opening its list adds below it and the pane scrolls, while
-     the picture keeps its box (DESIGN 8.8). */
+  /* Sized by the column only, so what opens under it never resizes the picture
+     (DESIGN 8.8). */
   .gen-preview .pictures:not(:has(> li + li)) > li {
     inline-size: 100%;
   }
 
-  /* The download links and the kept note read as one tight group under the
-     picture: text links of 24px or more (WCAG 2.5.8), not 44px boxes. */
+  /* Text links of 24px or more (WCAG 2.5.8), not 44px boxes. */
   .gen-preview .preview .download {
     min-block-size: calc(1lh + 2 * var(--space-1));
   }
@@ -1706,14 +1595,13 @@ html:has(.large-view[open]) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* All planets are thumbnails, three to a row, so they read as small beside One planet's picture (DESIGN 8.8). */
+  /* DESIGN 8.8 */
   .gen-preview .pictures:has(> li + li) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-/* On a very wide screen Generate's basics pair up too: name beside
-   version, so the input and the select line up (DESIGN 8.6). */
+/* DESIGN 8.6 */
 @media (min-width: 90rem) {
   .gen-settings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1724,9 +1612,7 @@ html:has(.large-view[open]) {
     grid-column: 1 / -1;
   }
 
-  /* Name and version share label, control and help rows, so the input and
-     the select line up; the name's help sits under its input, as on any
-     plain field, and what follows the control flows below (DESIGN 8.6). */
+  /* Shared rows line up the input and the select (DESIGN 8.6). */
   .gen-settings > .field:has(#generate-name),
   .gen-settings > .version-fields {
     grid-column: auto;
@@ -1766,8 +1652,7 @@ html:has(.large-view[open]) {
   }
 }
 
-/* On a very wide screen the map preview gets about two fifths of the page,
-   so the picture that decides the world is large (DESIGN 8.6). */
+/* The picture that decides the world is large (DESIGN 8.6). */
 @media (min-width: 100rem) {
   .gen-grid {
     grid-template-columns: minmax(0, 1.4fr) minmax(26rem, 1fr);
@@ -1782,17 +1667,15 @@ html:has(.large-view[open]) {
   mask: var(--i-map) center / contain no-repeat;
 }
 
-/* Step 4's foot bar holds Back, Preview map and the save; on a phone they
-   wrap onto three rows at large text, so its room grows with them, up to
-   half the window (the form foot's own room is one row). */
+/* At large text the three buttons wrap to three rows, so the room grows, up to
+   half the window. */
 @media (max-width: 30rem) {
   html:has(.generate > .form-foot) {
     --foot-bar-room: min(11rem, 50dvh);
   }
 
-  /* Generate's foot bar is the one with three actions, so on a phone they
-     stack full width in source order rather than wrap two to a row, and no
-     language's long label is squeezed (DESIGN 8.6). */
+  /* Three actions stack full width in source order, so no language's label is
+     squeezed (DESIGN 8.6). */
   .generate > .form-foot {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -1804,7 +1687,7 @@ html:has(.large-view[open]) {
     margin-inline-end: 0;
   }
 
-  /* In a window this short the stacked bar would cover the page it serves. */
+  /* The stacked bar would cover the page it serves. */
   @media (max-height: 30rem) {
     .generate > .form-foot {
       position: static;
@@ -1813,7 +1696,6 @@ html:has(.large-view[open]) {
 }
 
 @media (max-width: 30rem) {
-  /* On a phone the preview comes straight after the preset and seed. */
   .gen-grid {
     display: flex;
     flex-direction: column;
@@ -1847,18 +1729,15 @@ html:has(.large-view[open]) {
   .gen-settings > .field:has(#generate-download),
   .gen-settings .achievements {
     order: 2;
-    /* They come first in the document but show under the preview, so the
-       browser's scroll anchoring would hold them still and scroll the page
-       as the preview grows above them (DESIGN 8.6). */
+    /* First in the document but shown under the preview, so anchoring would
+       scroll the page as it grows (DESIGN 8.6). */
     overflow-anchor: none;
   }
 }
 
-/* Every slider's first row is the same: its name at the start, the step in
-   words at the end, on one line; the slider takes the row under it. */
 @container map-section (min-width: 34rem) {
-  /* Unseen, the longest step's words hold the box's width, so the name
-     beside it never changes width while the slider moves (DESIGN 8.7). */
+  /* The longest step's words hold the width, so the name never shifts while
+     sliding (DESIGN 8.7). */
   .js-on .step__value::after {
     content: attr(data-longest);
     display: block;
@@ -1872,8 +1751,7 @@ html:has(.large-view[open]) {
     justify-content: space-between;
   }
 
-  /* The name wraps between words rather than lose letters; a single word
-     such as "Reichhaltigkeit" is never cut. */
+  /* A single long word is never cut. */
   .js-on .step > .field__head > label {
     min-inline-size: min-content;
     overflow-wrap: normal;
@@ -1881,9 +1759,8 @@ html:has(.large-view[open]) {
   }
 }
 
-/* A map picture sits in a framed slot, its name under it inside the frame,
-   so even a one-colour picture reads as a map. The held box before the first
-   picture wears the same frame, so the picture lands in its place (DESIGN 8.8). */
+/* The held box wears the same frame, so the picture lands in its place (DESIGN
+   8.8). */
 .preview-placeholder__frame {
   display: grid;
   gap: var(--space-2);
@@ -1909,8 +1786,7 @@ html:has(.large-view[open]) {
   font-size: var(--text-xs);
 }
 
-/* A planet's "All resources" row sets the rows under it, so it needs script
-   and a rule under it sets it apart (DESIGN 8.7). */
+/* It sets the rows under it, so it needs script (DESIGN 8.7). */
 .autoplace--all {
   display: none;
 }
@@ -1939,13 +1815,10 @@ html:has(.large-view[open]) {
   line-height: 1.33;
 }
 
-/* Mod settings: a card's heading and description, then one row per mod. */
 .mod-settings-values.setting-row__body {
   gap: var(--space-4);
 }
 
-/* Generate and Mod settings on a phone: 24 px between field groups, 8 px
-   between a label, its hint and its control. */
 @media (max-width: 39.99rem) {
   .gen-settings,
   .version-fields,
@@ -1966,16 +1839,12 @@ html:has(.large-view[open]) {
     margin-block: 0;
   }
 
-  /* A box's label is a 44 px row; its hint sits 8 px under the words. */
   :is(.generate, .mod-settings-group) .field > label.check + .hint {
     margin-block-start: calc(-1 * var(--space-2));
   }
 }
 
-/* The guided Generate's step bar (SPEC 5.6, DESIGN 8.6): four numbered
-   marks joined by a line, finished steps ticked, the current one filled.
-   On a narrow bar only the marks show, with the current step's name under
-   them. */
+/* SPEC 5.6, DESIGN 8.6: a narrow bar shows only the marks and the current name. */
 .flow-steps {
   --flow-mark: 1.75rem;
   container-type: inline-size;
@@ -1996,7 +1865,6 @@ html:has(.large-view[open]) {
   max-inline-size: none;
 }
 
-/* The line from the step before runs between the two marks' edges. */
 .flow-step + .flow-step::before {
   content: "";
   position: absolute;
@@ -2083,8 +1951,7 @@ html:has(.large-view[open]) {
   color: var(--color-on-primary);
 }
 
-/* A step with nothing to do: a dashed mark and italics, told apart from one
-   that cannot be opened yet. */
+/* Told apart from a step that cannot be opened yet. */
 .flow-step--skipped .flow-step__mark {
   border-style: dashed;
 }
@@ -2120,9 +1987,8 @@ html:has(.large-view[open]) {
   }
 }
 
-/* The tick is painted through a mask and the current mark is filled, so in
-   forced colours the tick takes the text colour and the current mark a
-   highlight border. */
+/* The tick is a mask and the current mark a fill, both dropped in forced
+   colours. */
 @media (forced-colors: active) {
   .flow-step--done .flow-step__mark::before {
     background: CanvasText;
@@ -2133,19 +1999,18 @@ html:has(.large-view[open]) {
   }
 }
 
-/* Each step's footer: Back leads it, the step's action ends it (SPEC 5.6). */
+/* SPEC 5.6 */
 .form-foot > .flow-back {
   margin-inline-end: auto;
 }
 
-/* A planet without controls says so once in the large view: under Resources, not again under Terrain (SPEC 5.6). */
+/* SPEC 5.6 */
 #large-terrain:has(.mapgen-none) {
   display: none;
 }
 
-/* ---- Mod settings on a wide screen: the mod's name in the start column,
-   its fields in two columns of at most 26rem, so a short list of fields
-   does not run down one narrow line beside a wide empty plate. */
+/* Mod settings on a wide screen: fields in two columns, so a short list does
+   not run down one narrow line. */
 @media (min-width: 80rem) {
   .mod-settings-group > .setting-row__body {
     display: grid;
@@ -2163,8 +2028,7 @@ html:has(.large-view[open]) {
   }
 }
 
-/* ---- The large view holds the window. While it is open the page behind
-   takes no height, so nothing of it shows past the view's foot. */
+/* While the large view is open the page behind takes no height. */
 html:has(.large-view[open]) > body {
   block-size: 100dvh;
   overflow: clip;
@@ -2183,30 +2047,24 @@ html:has(.large-view[open]) > body {
   }
 }
 
-/* Map type is chosen before the large view opens; the view's Terrain
-   leaves it out, and it is back in its row when the view closes (DESIGN 8.8). */
+/* Map type is chosen before the view opens (DESIGN 8.8). */
 #large-settings #mg-map-type-group {
   display: none;
 }
 
-/* The star map has no settings, so it takes the whole width and sits in
-   the middle of the window rather than beside an empty column. */
 .large-view[data-starmap] #large-settings {
   display: none;
 }
 
-/* Previous and Next sit at the frame's two edges there too, mirror images;
-   the arrow keys still step through every picture without moving (DESIGN 8.23). */
+/* DESIGN 8.23 */
 @container large-view (min-width: 77rem) {
   .large-view[data-starmap] .large-view__body:has(> .large-view__settings) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-/* ==== Map settings: Preset and Seed on one row, Fill from a map exchange
-   string on its own line under them, so opening it grows below its summary
-   and moves nothing (DESIGN 8.6); each resource one row, its name in a start
-   column and its three sliders beside it. */
+/* Map settings (DESIGN 8.6): Fill from a string grows below its summary and
+   moves nothing. */
 @container generate (min-width: 62rem) {
   #map-section > #line-box {
     display: contents;
@@ -2226,10 +2084,8 @@ html:has(.large-view[open]) > body {
 
 }
 
-/* The same rows on the Map settings page and in the large view's settings
-   column, one design (DESIGN 8.6): the name in a start column of at
-   most 11rem, the three sliders beside it, and each step's words under its
-   slider rather than beside its name, so three fit a 34rem column. */
+/* One design on the Map settings page and in the large view (DESIGN 8.6): three
+   sliders fit 34rem. */
 @container map-section (min-width: 34rem) {
   .js-on :is(#map-settings, #large-settings) .autoplace {
     grid-template-columns: min(11rem, 25%) repeat(3, minmax(0, 1fr));
@@ -2260,7 +2116,6 @@ html:has(.large-view[open]) > body {
     row-gap: 0;
   }
 
-  /* The name and its tip on the first line, the slider, then its words. */
   .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head {
     display: contents;
   }
@@ -2288,8 +2143,7 @@ html:has(.large-view[open]) > body {
   }
 }
 
-/* ==== Generate a world: the world's form leads at a working width; starting
-   from a favorite is a side plate beside it. */
+/* Generate a world: starting from a favorite is a side plate. */
 @media (min-width: 80rem) {
   .gen-start {
     display: grid;
@@ -2337,7 +2191,6 @@ html:has(.large-view[open]) > body {
     flex-wrap: wrap;
   }
 
-  /* Name beside version, as the form has the room. */
   .gen-start .gen-settings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2353,9 +2206,7 @@ html:has(.large-view[open]) > body {
 }
 
 
-/* ==== Map settings: a step off its preset shows its words in the accent
-   ink with a dot in the selected colour before them, so edits stand out in
-   a long list. */
+/* An edited step stands out in a long list. */
 .js-on .step[data-changed] .step__value {
   color: var(--color-link);
   font-weight: 600;

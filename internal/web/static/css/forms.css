@@ -1,15 +1,10 @@
-/* Forms (DESIGN 7.2): fields, labels, hints, the required mark, radio
-   cards, setting rows, copy fields, confirmations and the form footer. */
 @layer components {
-/* Single-column grids use minmax(0, 1fr), so a long word or a wide child
-   cannot push the track past its box (DESIGN 7, 320 px rules). */
 .confirm,
 .confirm form,
 .field {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* 7.2 Form fields */
 .field {
   display: grid;
   gap: var(--space-2);
@@ -19,9 +14,8 @@
   padding-block: 0.3em;
 }
 
-/* Checkboxes and radios keep their own 1.25rem look; the .check label is the
-   target. A slider is no box either: padding would stop its knob short of the
-   track's ends. */
+/* Checks keep their own look; a slider's padding would stop its knob short of
+   the track's ends. */
 .field input:not([type="checkbox"], [type="radio"], [type="range"]) {
   inline-size: 100%;
   min-block-size: var(--target-min);
@@ -35,8 +29,6 @@
   box-shadow: inset 0 1px 2px light-dark(rgb(60 45 25 / 8%), rgb(0 0 0 / 50%));
 }
 
-/* Selects are drawn: the browser's arrow goes, and the one chevron of the
-   icon set takes its place, 12 px from the end. */
 .field select {
   inline-size: 100%;
   min-block-size: var(--target-min);
@@ -50,7 +42,6 @@
   appearance: none;
 }
 
-/* The file picker button is drawn as a secondary button (DESIGN 7.2). */
 .field input[type="file"] {
   padding-inline: 0 var(--space-3);
 }
@@ -85,9 +76,7 @@
   border: 2px solid var(--color-danger-text);
 }
 
-/* A short fixed-format field is sized to its content, not its column
-   (DESIGN 7.2): a number about 10 characters plus its padding and edges,
-   a time the browser's own width for hours and minutes. */
+/* A short fixed-format field is sized to its content (DESIGN 7.2). */
 .field :is(input[inputmode="numeric"], input[type="number"]),
 .field--short input {
   max-inline-size: calc(10ch + 2 * var(--space-3) + 2 * var(--border-width));
@@ -97,7 +86,6 @@
   inline-size: auto;
 }
 
-/* A field and the button that acts on it share a row while they fit. */
 .inline-row {
   display: flex;
   flex-wrap: wrap;
@@ -114,9 +102,8 @@
   flex: 0 1 auto;
 }
 
-/* A required field's mark: an asterisk, explained once per form (DESIGN 7.2).
-   It is drawn by the style sheet with empty alt text, so the label's name stays
-   the label's words and screen readers hear "required" from the field instead. */
+/* Drawn with empty alt text, so screen readers hear "required" from the field,
+   not the label (DESIGN 7.2). */
 .req,
 .required::after {
   color: var(--color-danger-text);
@@ -127,10 +114,7 @@
   content: " *" / "";
 }
 
-/* 7.2 Radio cards: a framed choice whose whole face picks it, the radio at
-   the card's top start, its description under the name. Chosen, it takes the
-   accent face and a heavier bottom edge. The webhook Service, the API token
-   Scope and Import's three ways in use it. */
+/* 7.2 Radio cards: the whole face picks the choice. */
 .choice-card {
   position: relative;
   display: grid;
@@ -142,7 +126,6 @@
   border-radius: var(--radius);
 }
 
-/* The whole card picks the choice; the label alone stays the radio's name. */
 .choice-card > label::after {
   content: "";
   position: absolute;
@@ -154,8 +137,7 @@
   font-weight: 600;
 }
 
-/* The radio itself sits above the card-wide target, so a press on it lands
-   on it. */
+/* The radio sits above the card-wide target, so a press on it lands on it. */
 .choice-card > label > input {
   position: relative;
   z-index: 1;
@@ -171,14 +153,13 @@
   box-shadow: inset 0 -2px 0 var(--color-selected);
 }
 
-/* The description lines up with the name, past the radio. */
 .choice-card__hint {
   margin: 0;
   padding-inline-start: calc(1.25rem + var(--space-3));
 }
 
-/* The large card opens a page with its main choice (Import's three ways in):
-   more room, and a name set a step larger, as it stands for the form below. */
+/* The large card (Import's ways in) stands for the form below, so it is a step
+   larger. */
 .choice-card--large {
   padding: var(--space-4) var(--space-5);
 }
@@ -187,7 +168,7 @@
   font-size: var(--text-lg);
 }
 
-/* 7.4 Confirming risky actions: a flat danger box, no bevel. */
+/* 7.4 Confirming risky actions. */
 .confirm {
   container-type: inline-size;
   display: grid;
@@ -213,12 +194,8 @@
   gap: var(--space-4);
 }
 
-/* The mod review (DESIGN 8.11). One column reads choices, steps, buttons,
-   changes: a tick grows the changes, which sit below every control, so no
-   box, step or button moves. On a wide screen the choices hold the first
-   column and the steps, the buttons and the changes stack in the second in
-   that same order. The last row takes the first column's spare height, so
-   the second column's blocks stay packed at its top. */
+/* The mod review (DESIGN 8.11): a tick grows the changes below every control,
+   so nothing moves; on a wide screen the choices take the first column. */
 .confirm__main,
 .confirm__changes,
 .confirm__side,
@@ -245,12 +222,10 @@
     border-inline-end: var(--border-width) solid var(--color-line);
   }
 
-  /* Placed in markup order down the second column, skipping a block a plan lacks. */
   .confirm form:has(> .confirm__main) > :is(.confirm__side, .confirm__changes, .confirm__act) {
     grid-column: 2;
   }
 
-  /* With nothing to choose, the changes lead and the steps sit beside them. */
   .confirm form:has(> :is(.confirm__changes, .confirm__side)):not(:has(> .confirm__main)) {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -275,8 +250,7 @@ td > .hint {
   margin-block-start: var(--space-1);
 }
 
-/* A setting's name and its tip button share a line; with a slider, the step
-   in words sits at the line's end (DESIGN 7.7, 8.7). */
+/* DESIGN 7.7, 8.7. */
 .field__head {
   display: flex;
   flex-wrap: wrap;
@@ -289,14 +263,14 @@ td > .hint {
   min-inline-size: 0;
 }
 
-/* Windows high contrast drops fills, so selected states need a drawn edge (DESIGN 3, "Forced colours"). */
+/* Forced colours drop fills, so selected states need a drawn edge (DESIGN 3). */
 @media (forced-colors: active) {
   .field input[type="file"]::file-selector-button {
     border-inline-end-color: ButtonText;
   }
 }
 
-/* 8.10 Game settings: text areas, the raw editor and the list of changes. */
+/* 8.10 Game settings. */
 .field textarea {
   inline-size: 100%;
   min-block-size: var(--target-min);
@@ -311,7 +285,6 @@ td > .hint {
   resize: vertical;
 }
 
-/* The JSON editor keeps its lines; a long one scrolls inside the box. */
 .field textarea.code {
   max-inline-size: none;
   font-family: var(--font-mono);
@@ -320,13 +293,13 @@ td > .hint {
   tab-size: 2;
 }
 
-/* A mod plan that destroys nothing is not a danger box (DESIGN 7.1, 8.11). */
+/* A plan that destroys nothing is not a danger box (DESIGN 7.1, 8.11). */
 .confirm--plain {
   border-color: var(--color-line);
 }
 
-/* An unresolved mod's zip form is empty; its field and button sit in the
-   plan's form and name it with form="". */
+/* An unresolved mod's zip fields sit in the plan's form and name it with
+   form="". */
 .confirm form[hidden] {
   display: none;
 }
@@ -338,8 +311,7 @@ td > .hint {
   padding: var(--space-1);
 }
 
-/* A long form's actions stay in reach: the bar sticks to the window's foot
-   while the form is in view, and settles at the form's end. */
+/* A long form's actions stay in reach while it is in view. */
 .form-foot {
   position: sticky;
   inset-block-end: 0;
@@ -347,12 +319,8 @@ td > .hint {
   box-shadow: 0 -6px 16px light-dark(rgb(60 45 25 / 8%), rgb(0 0 0 / 35%));
 }
 
-/* A form's foot bar: what is pending leads it; Cancel sits just before the
-   primary action at the end. It wraps rather than squeeze a button's words
-   out of its box at large text (320 px rule 5). On its own it is a framed
-   bar; as a plate's last part it runs to the plate's edges. Either way its
-   side padding is a plate's, so Back, Cancel and the primary action stand
-   at the same x on every page and every step (DESIGN 7.1). */
+/* The foot bar's side padding is a plate's, so Back, Cancel and the primary
+   action stand at the same x everywhere (DESIGN 7.1). */
 .form-foot {
   min-block-size: 4rem;
   margin: 0;
@@ -373,9 +341,8 @@ td > .hint {
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
-/* A form of several plates ends in its foot bar under its last plate: the
-   bar closes that plate, edge to edge, and still sticks to the window's foot
-   while any of the form is in view (DESIGN 7.1). */
+/* The bar closes the form's last plate and still sticks while any of the form
+   is in view (DESIGN 7.1). */
 .panels > .panel:has(+ .form-foot) {
   border-block-end-width: 0;
   border-end-start-radius: 0;
@@ -388,8 +355,6 @@ td > .hint {
   border-start-end-radius: 0;
 }
 
-/* In a confirmation (the mod plan's review in the guided Generate) the bar
-   ends the confirmation's box: across its columns and out to its edges. */
 .confirm form > .form-foot {
   grid-column: 1 / -1;
   margin: 0 calc(-1 * max(var(--space-4), var(--card-pad))) calc(-1 * max(var(--space-4), var(--card-pad)));
@@ -398,13 +363,12 @@ td > .hint {
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
-/* Cancel comes just before the primary action, in code order too, so the
-   keyboard meets them as the eye does. */
+/* Cancel just before the primary action, in code order too, so the keyboard
+   meets them as the eye does. */
 .form-foot > a {
   margin-inline-end: 0;
 }
 
-/* A save bar's note leads it, the action ends it. */
 .form-foot > .form-foot__note {
   margin-block: 0;
   margin-inline: 0 auto;
@@ -442,9 +406,8 @@ select.select {
   border-start-end-radius: var(--radius-lg);
 }
 
-/* A plan that destroys nothing keeps the review frame but is drawn in
-   blueprint blue: planned, not yet built; the hazard stripe stays for
-   destructive ones (DESIGN 7.1). */
+/* Blueprint blue: planned, not yet built; the hazard stripe is for destructive
+   plans (DESIGN 7.1). */
 .confirm--plain::before {
   block-size: 4px;
   background: var(--color-info);
@@ -460,16 +423,12 @@ select.select {
   }
 }
 
-/* The settings layout (DESIGN 4): a section's title and its helper text in
-   the first column, its fields beside them, 24 px between fields and a
-   hairline between sections; one column on a phone. A world's settings,
-   mod settings, a world's overview, the factorio.com account and the
-   one-field forms over a list all use it. */
+/* The settings layout (DESIGN 4): titles and help in the first column, fields
+   beside them; one column on a phone. */
 .panel.setting-rows {
   gap: 0;
 }
 
-/* The source hint is a note above the first section, so it gets the gap a hint has before a section. */
 .setting-rows > #general-source {
   margin-block-end: var(--space-4);
 }
@@ -491,14 +450,12 @@ select.select {
   margin-block-start: var(--space-5);
 }
 
-/* General settings: the pairs keep a clear gap above the save bar, so the
-   last field never sits under it (DESIGN 8.15). */
+/* The last field never sits under the save bar (DESIGN 8.15). */
 form.setting-rows > .form-foot {
   margin-block-start: var(--space-5);
 }
 
-/* Wide settings forms put their groups two to a row, so a page of short
-   fields fills the card instead of one long column (DESIGN 8.15). */
+/* Wide settings forms put groups two to a row (DESIGN 8.15). */
 @container (min-width: 92rem) {
   form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.general-grid) {
     display: grid;
@@ -511,7 +468,6 @@ form.setting-rows > .form-foot {
     grid-column: 1 / -1;
   }
 
-  /* Each pair of groups shares one rule above it. */
   form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.general-grid) > .setting-row {
     margin-block-start: var(--space-5);
     padding-block-start: var(--space-5);
@@ -537,15 +493,14 @@ form.setting-rows > .form-foot {
   margin: 0;
 }
 
-/* A fieldset's floated legend is laid out as its first item, so it takes
-   the title's column. */
+/* A floated legend is laid out as the first item, so it takes the title's
+   column. */
 .setting-row > legend {
   float: inline-start;
   inline-size: auto;
   margin: 0;
 }
 
-/* A list in the title's column reads as helper text. */
 .setting-row__head > :is(ol, ul) {
   display: grid;
   gap: var(--space-2);
@@ -556,7 +511,7 @@ form.setting-rows > .form-foot {
   line-height: 1.43;
 }
 
-/* Stacked fields have one gap everywhere, the form's own (DESIGN 7.2). */
+/* DESIGN 7.2 */
 .setting-row__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -569,8 +524,7 @@ form.setting-rows > .form-foot {
   flex: 1 1 12rem;
 }
 
-/* The title's column is a third of the card and at least 240 px; the
-   fields' column is the rest, its fields capped at 480 px. */
+/* The title column is a third and at least 240 px; fields capped at 480 px. */
 @container (min-width: 46rem) {
   :is(.setting-row, .settings > fieldset) {
     grid-template-columns: 13.75rem minmax(0, 1fr);
@@ -581,7 +535,6 @@ form.setting-rows > .form-foot {
   margin-inline-end: auto;
 }
 
-/* A page's description sits 8 px under its title, whatever the page's gap. */
 main > h1 + p.hint {
   margin-block-start: calc(var(--space-2) - var(--space-4));
   max-inline-size: 64ch;
@@ -597,15 +550,13 @@ main > h1 + p.hint {
   }
 }
 
-/* The required note is one quiet hint line at the start of its form, right
-   under the form's intro, before the first field (DESIGN 7.2). */
+/* DESIGN 7.2 */
 .required-note {
   justify-self: start;
   text-align: start;
 }
 
-/* Settings: a narrow column for each section's name, the fields filling
-   the column beside it, and short figures paired two to a row (DESIGN 4). */
+/* DESIGN 4 */
 @container (min-width: 46rem) {
   .setting-row__body:has(> .field--short + .field--short) {
     grid-template-columns: repeat(2, minmax(0, 19rem));
@@ -616,12 +567,9 @@ main > h1 + p.hint {
   }
 }
 
-/* Two short figures, one stacked on the other on a narrow card. Beside each
-   other, each field's label, hint, box and error take one of four shared
-   rows, so the pair starts its labels, hints and boxes level however many
-   lines a hint wraps to (DESIGN 8.10). The rows keep no gap of their own:
-   the field's 8 px goes before each part instead, so an empty error row
-   adds no space. */
+/* Beside each other the pair shares label, hint, box and error rows, so they
+   line up however a hint wraps; the gap goes before each part, so an empty
+   error adds none (DESIGN 8.10). */
 .field-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -647,8 +595,6 @@ main > h1 + p.hint {
   }
 }
 
-/* A group's hint sits under its legend as a field's hint sits under its
-   label, and the field after the hint starts a field's gap below it. */
 .setting-row__body fieldset > legend + .hint {
   margin-block-start: var(--space-2);
 }
@@ -657,12 +603,8 @@ main > h1 + p.hint {
   margin-block-start: var(--space-2);
 }
 
-/* Game settings on a wide card: a section's fields flow two to a row, so
-   the long form uses the width beside its titles instead of one narrow
-   column. A pair takes the section's own two columns; lists, notes and
-   anything else that is not a field run across both. A checkbox and a box
-   never share a row: their labels sit at different heights, so a field
-   after a checkbox starts a new row. */
+/* A wide card's game settings flow two to a row; a checkbox and a box never
+   share one, since their labels sit at different heights. */
 @container (min-width: 72rem) {
   .settings > fieldset > .setting-row__body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -683,8 +625,7 @@ main > h1 + p.hint {
   }
 }
 
-/* Settings rows: a 240 px title column from a wide card, so the controls
-   start sooner and the long forms use the width beside their titles. */
+/* From a wide card a 240 px title column. */
 @container (min-width: 60rem) {
   :is(.setting-row, .settings > fieldset) {
     grid-template-columns: 15rem minmax(0, 1fr);
@@ -696,8 +637,7 @@ main > h1 + p.hint {
   color: var(--color-danger-text);
 }
 
-/* ---- X2 map exchange string (SPEC 5.6): a read-only field to select and
-   copy, on a world's page and in each favorite. ---- */
+/* X2 map exchange string (SPEC 5.6). */
 .exchange {
   display: grid;
   gap: var(--space-3);
@@ -714,7 +654,6 @@ main > h1 + p.hint {
   resize: vertical;
 }
 
-/* A read-only value with its copy button joined to the field's end edge. */
 .copy-field {
   display: flex;
   align-items: stretch;
@@ -734,7 +673,6 @@ main > h1 + p.hint {
   text-overflow: clip;
 }
 
-/* A long string: the text box and a foot bar holding Copy, drawn as one field. */
 .copy-field--block {
   display: grid;
   background: var(--color-deep);
@@ -742,8 +680,7 @@ main > h1 + p.hint {
   border-radius: var(--radius);
 }
 
-/* The map exchange string shows five whole lines and scrolls; Copy sits in
-   the foot below it, never over the text. */
+/* Copy sits in the foot, never over the text. */
 .exchange .copy-field--block > textarea.exchange__value {
   block-size: calc(5lh + 2 * var(--space-2));
   min-block-size: 0;
@@ -772,8 +709,6 @@ main > h1 + p.hint {
   border-radius: 0 0 var(--radius) var(--radius);
 }
 
-/* A setting row names itself in its own start column, so its heading is
-   not a band. */
 #main .setting-row > :is(h2, .section-head, .group__head) {
   min-block-size: 0;
   margin: 0;
@@ -783,8 +718,7 @@ main > h1 + p.hint {
   border-radius: 0;
 }
 
-/* The hazard stripe is the game's yellow and black in both themes, 8 px
-   tall, so a destructive step reads as one at a glance. */
+/* The game's yellow and black in both themes. */
 .confirm:not(.confirm--plain)::before {
   block-size: 8px;
   background: repeating-linear-gradient(-45deg, var(--color-hazard) 0 8px, var(--color-hazard-ink) 8px 16px);
@@ -796,22 +730,18 @@ main > h1 + p.hint {
   max-inline-size: 64ch;
 }
 
-/* ---- A settings group's title carries its (i) toggletip; the head keeps
-   one short line of help and the full text opens from the button. */
+/* The head keeps one line of help; the full text opens from the (i). */
 .setting-row__title {
   display: flex;
   align-items: center;
   gap: var(--space-1);
 }
 
-/* A settings row form (Restart schedule) ends in the same foot bar as
-   General, across both its columns. */
 .setting-row > .form-foot {
   grid-column: 1 / -1;
 }
 
-/* One quiet-text style: hints, a plate's description, the foot bar's note
-   and the required note share it (DESIGN 7.2). */
+/* DESIGN 7.2 */
 .hint,
 .form-foot__note,
 .panel > :is(h2, .section-head) + .hint {
@@ -821,8 +751,7 @@ main > h1 + p.hint {
   line-height: 1.5;
 }
 
-/* ==== Restart schedule: the settings at a working width, how a restart
-   works beside them as a side plate that runs to the plate's edge. */
+/* Restart schedule: how a restart works sits beside as a side plate. */
 @media (min-width: 72rem) {
   form.panel.setting-row:has(#schedule-how-heading) {
     grid-template-columns: minmax(0, 36rem) minmax(0, 1fr);

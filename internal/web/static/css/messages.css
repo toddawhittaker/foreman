@@ -1,8 +1,4 @@
-/* Messages (DESIGN 7.3), notes, empty states, the working bar,
-   toggletips, badges and the server-state badge (DESIGN 7.5). */
 @layer components {
-/* Single-column grids use minmax(0, 1fr), so a long word or a wide child
-   cannot push the track past its box (DESIGN 7, 320 px rules). */
 .message {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -11,9 +7,8 @@
   color: var(--color-text-muted);
 }
 
-/* A list with nothing in it yet, centred in the panel, so it reads as
-   designed rather than missing: a blueprint ghost, the missing thing drawn as
-   a planned outline on a drafting grid, then a sentence (DESIGN 7.6). */
+/* DESIGN 7.6: a blueprint ghost of the missing thing, then a sentence, so it
+   reads as designed. */
 .empty--art {
   display: grid;
   justify-self: stretch;
@@ -29,7 +24,7 @@
   padding-block-start: var(--space-5);
 }
 
-/* The ghost shrinks with a narrow card at large text (320 px rule 1). */
+/* 320 px rule 1. */
 .empty--art::before {
   content: "";
   inline-size: 10rem;
@@ -93,9 +88,7 @@
   line-height: 1.45;
 }
 
-/* 7.3 Messages. One notice everywhere: a tinted face, a hairline, a 4 px
-   edge and an icon in the notice's own colour; the bold first word says the
-   kind. */
+/* 7.3 Messages: the bold first word says the kind. */
 .message {
   --notice-tone: var(--color-info);
   --notice-face: var(--color-info-bg);
@@ -126,8 +119,7 @@
   color: var(--notice-tone);
 }
 
-/* A message fills the column it sits in, so its edges line up with the
-   plate's other blocks; its words keep their reading measure (DESIGN 7.3). */
+/* DESIGN 7.3 */
 .message :is(p, li) {
   max-inline-size: var(--measure);
 }
@@ -139,8 +131,7 @@
   padding-inline-start: var(--space-5);
 }
 
-/* A link standing alone in a list, or beside an imported folder's
-   checkbox, is a full-size target (DESIGN 6, "The 320 px rules", rule 3). */
+/* DESIGN 6, 320 px rule 3. */
 .message ul a {
   display: inline-flex;
   align-items: center;
@@ -184,11 +175,8 @@
   --notice-icon: var(--i-alert);
 }
 
-/* In a narrow box, such as a phone at 200% text, the icon sits over the
-   words instead of taking a column of its own, so the words keep the width
-   (320 px rule 2). The query's rem follows the reader's text size. The
-   list's narrow indent follows the expiry banner's list rule, which it
-   must beat. */
+/* In a narrow box the icon sits over the words (320 px rule 2); must beat the
+   expiry banner's list rule. */
 @container (max-width: 13rem) {
   .message {
     padding-inline-start: var(--space-4);
@@ -211,7 +199,7 @@
   }
 }
 
-/* 7.5 Server-state badge: the word plus a drawn shape, never colour alone. */
+/* 7.5 Server state: a word and a shape, never colour alone. */
 .state {
   display: inline-flex;
   align-items: center;
@@ -232,7 +220,7 @@
   white-space: nowrap;
 }
 
-/* Fills are background-image so forced-colours mode keeps them. */
+/* Background-image so forced colours keep it. */
 .state::before {
   content: "";
   flex: none;
@@ -243,7 +231,6 @@
   border-radius: 2px;
 }
 
-/* Starting is blue with a turning ring: work under way, not a warning. */
 .state--starting {
   color: var(--color-info);
 }
@@ -258,8 +245,6 @@
   color: var(--color-ok);
 }
 
-/* A running server's square glows faintly, the one bit of motion-free light
-   on the page. */
 .state--running::before {
   background-image: linear-gradient(currentColor, currentColor);
   box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent);
@@ -286,7 +271,6 @@
   background-image: linear-gradient(currentColor, currentColor);
 }
 
-/* "Unknown" is a hollow circle and a dashed edge: Foreman cannot tell. */
 .state--unknown {
   border-style: dashed;
 }
@@ -295,14 +279,11 @@
   border-radius: 50%;
 }
 
-/* A failed step's message sits on its own line under the word, at any width. */
 .steps > li > .message {
   grid-column: 1 / -1;
 }
 
-/* The "Active" badge: the state badge's shape, without the drawn square.
-   It is one line: a long "Needed by" name stays a pill, never a two-line
-   lozenge. */
+/* One line: a long name stays a pill, never a two-line lozenge. */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -320,8 +301,7 @@
   background-color: color-mix(in srgb, currentColor 14%, var(--color-surface));
 }
 
-/* A neutral outline with a pin: it marks the live world without taking
-   the orange the primary button and the current tab use. */
+/* Neutral, so orange stays for the primary action and the current tab. */
 .badge--active {
   gap: 0.3125rem;
   background: var(--color-accent-bg);
@@ -338,8 +318,7 @@
   mask: var(--i-pin) center / contain no-repeat;
 }
 
-/* 7.7 Toggletip: an (i) button after a setting's name, and its text. Without
-   script the button is hidden and the text is a hint under the field. */
+/* 7.7 Toggletip: without script the text is a hint under the field. */
 .tip {
   display: none;
 }
@@ -371,7 +350,6 @@
   color: var(--color-text);
 }
 
-/* A caution: the same tip, its button a triangle in the warning colour. */
 .js-on .tip--warn,
 .js-on .tip--warn:hover,
 .js-on .tip--warn[aria-expanded="true"] {
@@ -394,7 +372,7 @@
   fill: currentColor;
 }
 
-/* A touch screen gets a 44 px target (SPEC 17.2). */
+/* SPEC 17.2 */
 @media (pointer: coarse) {
   .js-on .tip {
     inline-size: var(--target-min);
@@ -402,7 +380,7 @@
   }
 }
 
-/* The field holds its tip; the script places it under the button and keeps it on screen. */
+/* The script places the tip under its button and keeps it on screen. */
 .field:has(> .tip__text) {
   position: relative;
 }
@@ -425,8 +403,7 @@
   display: block;
 }
 
-/* Open in the top layer: fixed to the window where the script places it,
-   not the browser's centred popover (DESIGN 7.7). */
+/* In the top layer where the script places it (DESIGN 7.7). */
 .js-on .tip__text:popover-open {
   position: fixed;
   inset: auto;
@@ -449,9 +426,8 @@
   overflow-wrap: anywhere;
 }
 
-/* The working bar (DESIGN 7.6): a track and an orange segment that slides
-   back and forth, drawn here so every browser shows the same bar. Its box is
-   fixed; working--idle hides it and keeps its room, so nothing moves. */
+/* The working bar (DESIGN 7.6): drawn so every browser shows the same; --idle
+   keeps its room, so nothing moves. */
 .working {
   display: flex;
   flex-wrap: wrap;
@@ -476,9 +452,8 @@
   border-radius: var(--radius);
 }
 
-/* The segment is 30% of the track, so moving it by 7/3 of its own width
-   takes it from one end to the other. Physical left keeps that the same in
-   both directions of text. */
+/* The segment is 30% of the track, so 7/3 of its width spans it; physical left
+   is the same in both text directions. */
 .working__bar::before {
   content: "";
   position: absolute;
@@ -512,9 +487,7 @@
   }
 }
 
-/* Under reduced motion the bar stands still. A still segment part way along
-   would read as a share done, so it fills the track in a muted tone; the
-   words say what is happening. */
+/* A still segment would read as a share done, so it fills the track muted. */
 @media (prefers-reduced-motion: reduce) {
   .working__bar::before {
     inline-size: 100%;
@@ -529,7 +502,6 @@
   }
 }
 
-/* Shown only while the preview request runs (htmx adds the class). */
 .wait {
   display: none;
   grid-template-columns: minmax(0, 1fr);
@@ -540,9 +512,8 @@
   display: grid;
 }
 
-/* Windows high contrast drops fills, so selected states need a drawn edge (DESIGN 3, "Forced colours"). */
+/* Forced colours drop fills, so selected states need a drawn edge (DESIGN 3). */
 @media (forced-colors: active) {
-  /* The shape's fill must survive: draw it in the system text colour. */
   .state::before {
     forced-color-adjust: none;
     border-color: CanvasText;
@@ -560,7 +531,6 @@
     background-image: linear-gradient(CanvasText, CanvasText);
   }
 
-  /* The solid crash-looping badge loses its fill, so it keeps a heavy edge. */
   .state--crash-looping {
     border-width: 3px;
   }
@@ -571,15 +541,13 @@ td > .badge {
   white-space: nowrap;
 }
 
-/* The Server page's Players panel (SPEC 8.1): an online player's chip says
-   so in words, in the success tone, and a player who is away reads quieter
-   by their hint line, never by colour alone. */
+/* SPEC 8.1: online in words; away reads quieter by its hint, never by colour
+   alone. */
 .badge--online {
   color: var(--color-ok);
 }
 
-/* A link inside an error or an empty state's sentence is at least a 24 px
-   target (WCAG 2.5.8). */
+/* WCAG 2.5.8 */
 .error a,
 .empty a {
   display: inline-block;
@@ -597,7 +565,7 @@ td > .badge {
   mask: var(--icon, var(--i-file)) center / contain no-repeat;
 }
 
-/* The words keep the text colour for contrast on the tint; the edge and tick carry the orange. */
+/* The words keep the text colour for contrast on the tint. */
 .badge--chosen {
   gap: var(--space-1);
   color: var(--color-info);
@@ -617,8 +585,7 @@ td > .badge {
   font-weight: 600;
 }
 
-/* The token states reuse the server states' colours and shapes: working is
-   the running square, expired the stopping half, revoked the crashed cross. */
+/* Token states reuse the server states' shapes. */
 .state--token-working {
   background-color: color-mix(in srgb, var(--color-text-muted) 14%, var(--color-surface));
   color: var(--color-text);
@@ -675,8 +642,7 @@ td > .badge {
   color: var(--color-heading);
 }
 
-/* A crash loop is the one solid tag: on-danger ink on the danger fill, so
-   the wash above must not reach it. */
+/* The one solid tag, so the wash above must not reach it. */
 .state.state--crash-looping {
   background-color: var(--color-danger);
   color: var(--color-on-danger);

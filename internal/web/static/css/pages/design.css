@@ -1,11 +1,8 @@
-/* The component page's own frame (DESIGN 7). */
 @layer pages {
-/* The component page (DESIGN 7): each section drawn once in each theme. A
-   pane's colour and background are set again because the inherited ones were
+/* The component page (DESIGN 7): colours set again, since inherited ones
    resolved in the page's theme, not the pane's. */
-/* One theme above the other, each pane as wide as the page. The components
-   change their layout at widths of the window, not of their box, so a pane
-   narrower than a page would draw them as no page does. */
+/* Components change layout at window widths, so each pane is as wide as the
+   page. */
 .design-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -76,8 +73,7 @@
   overflow-wrap: normal;
 }
 
-/* A token's value can be long (a min() or a font stack), so it breaks
-   anywhere rather than widen a 320 px page; the name beside it stays whole. */
+/* A long token value breaks anywhere rather than widen a 320 px page. */
 .design-scale > li > code + code {
   overflow-wrap: anywhere;
 }
@@ -93,15 +89,13 @@
   background: var(--color-selected);
 }
 
-/* On the component page the bar is a specimen, so it stays in its place. */
 .design-pane .select-bar {
   order: 0;
   position: static;
 }
 
-/* The Server page places the players card by the id of its heading
-   (pages/server.css); a specimen cannot repeat the id, so the card is found
-   by its section head. */
+/* The Server page places the players card by its heading's id, which a specimen
+   cannot repeat. */
 @media (min-width: 64rem) {
   .design-pane .server-grid > .panel:has(.section-head) {
     grid-row: 1 / span 2;
@@ -111,14 +105,12 @@
   }
 }
 
-/* The account menu's panel floats under the bar, so the specimen keeps room
-   for it instead of covering the next one. */
+/* The account menu's panel floats, so the specimen keeps room for it. */
 .design-menu-bar {
   padding-block-end: 17.5rem;
 }
 
-/* On the component page the open menu's panel sits in the flow, so the
-   row shows it without covering the next specimen. */
+/* The panel sits in the flow, so it covers no specimen. */
 .design-menu-open .row-menu__panel {
   position: static;
   margin-block-start: var(--space-1);

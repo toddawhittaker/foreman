@@ -1,21 +1,17 @@
-/* Mods, the mod plan and the portal search. */
 @layer pages {
-/* Machine-written figures in mono with tabular digits. */
 .mod-ver {
   font-family: var(--font-mono);
   font-size: 0.9375em;
   font-variant-numeric: tabular-nums;
 }
 
-/* A label that is a bare word keeps its name for screen readers but takes no room. */
 .mod-actions .button--icon.mod-remove {
   gap: 0;
   padding: 0;
   font-size: 0;
 }
 
-/* What an action will do, as an assembly line: each step a numbered
-   square station joined to the next by a rail (DESIGN 7.1). */
+/* An assembly line of numbered stations (DESIGN 7.1). */
 ol.plan-steps {
   counter-reset: station;
   display: grid;
@@ -25,9 +21,7 @@ ol.plan-steps {
   list-style: none;
 }
 
-/* The text starts half a box less half a line down, so the first line's
-   middle is the number box's middle however many lines the sentence takes
-   and whatever the text size. */
+/* The first line's middle meets the number box's at any size. */
 ol.plan-steps > li {
   position: relative;
   counter-increment: station;
@@ -65,8 +59,8 @@ ol.plan-steps > li:not(:last-child)::after {
   background: var(--color-line);
 }
 
-/* Mods (SPEC 9). The portal's status keeps one line's room while it loads,
-   so the table below moves only when there is something to say. */
+/* SPEC 9: the status keeps a line's room while loading, so the table moves only
+   when there is news. */
 .mod-status {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -74,8 +68,6 @@ ol.plan-steps > li:not(:last-child)::after {
   min-block-size: var(--target-min);
 }
 
-/* The summary's sentences, with Update all beside them while they fit, at
-   the table's width so the tab is one column. */
 .mod-status__line {
   max-inline-size: none;
   display: flex;
@@ -84,10 +76,7 @@ ol.plan-steps > li:not(:last-child)::after {
   gap: var(--space-2) var(--space-4);
 }
 
-/* The portal's summary: one quiet line of counts, each led by its shape,
-   that wraps to a second line on a phone; Update all sits beside the
-   Installed mods heading. The line is not held to the reading measure, so
-   Update all ends the summary's row. */
+/* Not held to the reading measure, so Update all ends the row. */
 .mod-status__line > p {
   flex: 1 1 20rem;
   min-inline-size: 0;
@@ -104,9 +93,8 @@ ol.plan-steps > li:not(:last-child)::after {
   color: var(--color-text-muted);
 }
 
-/* Two columns (DESIGN 8.11): a mod, and its actions in one fixed order,
-   lined up on the end so Disable and Remove sit in the same place in every
-   row whether or not Update or Change version come before them. */
+/* DESIGN 8.11: actions end-aligned, so Disable and Remove sit in the same place
+   in every row. */
 .mod-list {
   max-inline-size: none;
 }
@@ -129,9 +117,7 @@ ol.plan-steps > li:not(:last-child)::after {
   min-inline-size: 0;
 }
 
-/* The name is the portal link, a full-size target (DESIGN 8.3). A name
-   shown as plain text keeps the same box, so every row's name lines up with
-   its Disable button. */
+/* DESIGN 8.3: plain-text names keep the same box, so names line up. */
 .mod-name {
   display: inline-flex;
   align-items: center;
@@ -141,9 +127,7 @@ ol.plan-steps > li:not(:last-child)::after {
   overflow-wrap: anywhere;
 }
 
-/* A mod's actions keep one order (DESIGN 8.11): what the portal offers,
-   Update as the one bordered button and the version as a quiet chip, then
-   Disable and the Remove icon, which sit in the same place in every row. */
+/* DESIGN 8.11: one order, Disable and Remove in the same place. */
 .mod-actions {
   display: flex;
   flex-wrap: wrap;
@@ -157,8 +141,7 @@ ol.plan-steps > li:not(:last-child)::after {
   padding-inline: var(--space-3);
 }
 
-/* On a wide panel a mod's actions keep one line; narrower, a label may wrap
-   at large text rather than run past the panel (SPEC 17.2). */
+/* SPEC 17.2 */
 @container (min-width: 44rem) {
   .mod-actions {
     flex-wrap: nowrap;
@@ -169,8 +152,7 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* Update, Change version and Disable are the one secondary button; Change
-   version ends in a chevron, as a control that opens a choice does. */
+/* Change version ends in a chevron, as a control that opens a choice does. */
 .mod-list :is(.mod-toggle, .mod-version) {
   padding-inline: var(--space-3);
   background: var(--color-raised);
@@ -198,15 +180,14 @@ ol.plan-steps > li:not(:last-child)::after {
   transform: rotate(90deg);
 }
 
-/* Remove is the one red control: it is the change that destroys something. */
+/* The one red control: the change that destroys something. */
 .mod-list .mod-remove,
 .mod-list .mod-remove:hover {
   color: var(--color-danger-text);
   text-decoration: none;
 }
 
-/* What the portal says about one mod, under its name; the leading word
-   says the kind, so colour is never the only sign (SPEC 17.4). */
+/* The leading word says the kind, so colour is never the only sign (SPEC 17.4). */
 .mod-flags {
   display: grid;
   gap: var(--space-1);
@@ -226,8 +207,7 @@ ol.plan-steps > li:not(:last-child)::after {
   color: var(--color-info);
 }
 
-/* A mod's portal news is one quiet 13 px line with an icon for its kind;
-   the leading word stays for screen readers (SPEC 17.4). */
+/* The leading word stays for screen readers (SPEC 17.4). */
 .mod-flags > p {
   display: flex;
   align-items: baseline;
@@ -279,10 +259,8 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* On a phone the actions drop under the name in the same row, so the name
-   keeps the panel's width (SPEC 17.12: the table roles stay). Above this
-   the actions sit beside the name, their groups one above the other when
-   the column is too narrow for both. */
+/* On a phone the actions drop under the name, keeping the table roles (SPEC
+   17.12). */
 @container (max-width: 36rem) {
   .mod-list td {
     display: block;
@@ -312,9 +290,7 @@ ol.plan-steps > li:not(:last-child)::after {
     text-align: start;
   }
 
-  /* Name and version, then Update and Change version, then Disable and
-     Remove: three lines on one start edge, so each action has one place
-     and a long name keeps the panel's width. */
+  /* Three lines on one start edge, so each action has one place. */
   .mod-actions {
     display: grid;
     justify-content: start;
@@ -324,10 +300,7 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* On a phone with room for it, a mod is two lines: the name and version
-   with Disable and Remove at the line's end, then what the portal offers,
-   Update and Change version, side by side. The cells lend their boxes to
-   the row, which lays the parts out. */
+/* The cells lend their boxes to the row, which lays the parts out. */
 @container (min-width: 18rem) and (max-width: 36rem) {
   .mod-list tr {
     display: grid;
@@ -352,7 +325,6 @@ ol.plan-steps > li:not(:last-child)::after {
   padding-inline-start: var(--space-5);
 }
 
-/* Quiet links that are still full-size targets, in a row or in a sentence. */
 .mods-built-in a {
   display: inline-flex;
   align-items: center;
@@ -363,7 +335,6 @@ ol.plan-steps > li:not(:last-child)::after {
   font-weight: 600;
 }
 
-/* The plan's changes, one mod a line. */
 .confirm .plan-items {
   padding-inline-start: 0;
   list-style: none;
@@ -381,14 +352,13 @@ ol.plan-steps > li:not(:last-child)::after {
   max-inline-size: none;
 }
 
-/* A mod's short badge stays whole. Badges elsewhere, such as a save's
-   "loads next", are long in some languages and must wrap at 320 px. */
+/* Badges elsewhere (a save's "loads next") are long in some languages and must
+   wrap. */
 .mod-list .badge {
   white-space: nowrap;
 }
 
-/* A redraw puts the new plan in before taking the old one out; scroll
-   anchoring would hold the old one in view and leave the page at its end. */
+/* A redraw inserts before removing; anchoring would leave the page at its end. */
 .mod-plan {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -413,12 +383,10 @@ ol.plan-steps > li:not(:last-child)::after {
   overflow-wrap: anywhere;
 }
 
-/* A long confirmation sentence starts beside the top of its box. */
 .confirm-without {
   align-items: start;
 }
 
-/* A mod's version sits after its name as a quiet mono tag. */
 .mod-line > code {
   padding: 0 var(--space-2);
   background: var(--color-raised);
@@ -466,7 +434,6 @@ ol.plan-steps > li:not(:last-child)::after {
   background: var(--color-ok);
 }
 
-/* The built-in mods close the list as one quiet line. */
 .mods-built-in {
   max-inline-size: none;
   padding-block-start: var(--space-3);
@@ -476,8 +443,7 @@ ol.plan-steps > li:not(:last-child)::after {
   line-height: 1.43;
 }
 
-/* Mods on a wide panel: each mod is two lines, its name and actions on the
-   first and what the portal says about it under them at the full width. */
+/* Wide: name and actions on one line, the portal's notes under them. */
 @container (min-width: 36.01rem) {
   .mod-list tr {
     display: grid;
@@ -495,8 +461,7 @@ ol.plan-steps > li:not(:last-child)::after {
     border-block-end: 0;
   }
 
-  /* The first cell lends its parts to the row, so the row gives them the
-     start padding the cell would have had. */
+  /* The cell lends its parts to the row, so the row takes its start padding. */
   .mod-list tbody td:first-child {
     display: contents;
   }
@@ -565,8 +530,6 @@ ol.plan-steps > li:not(:last-child)::after {
   background: var(--color-danger-bg);
 }
 
-/* A row's actions: its one visible button, then the menu, on one line at
-   the row's end at every width. */
 .mod-list .mod-actions {
   display: flex;
   flex-wrap: nowrap;
@@ -585,8 +548,6 @@ ol.plan-steps > li:not(:last-child)::after {
   white-space: nowrap;
 }
 
-/* On a phone the menu keeps the name's line, at its end, and the one
-   visible button takes a line of its own under the name and notes. */
 @container (min-width: 18rem) and (max-width: 36rem) {
   .mod-list td,
   .mod-list .mod-actions {
@@ -608,9 +569,8 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* Narrower still (320 px at 200% text), the actions are a line of their own
-   under the name: they start at its edge and wrap, so a long Update to x.y.z
-   never runs off the page's start. */
+/* At 320 px and 200% text the actions wrap from the name's edge, so a long
+   label never runs off. */
 @container (max-width: 36rem) {
   .mod-list td .mod-actions {
     flex-wrap: wrap;
@@ -622,8 +582,7 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* There More may wrap to the start of the line, so its menu hangs from the
-   whole actions block instead, as wide as the row, and never leaves it. */
+/* More may wrap to the line's start, so its menu hangs from the whole block. */
 @container (max-width: 17.99rem) {
   .mod-list td .mod-actions {
     position: relative;
@@ -641,11 +600,8 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* Mods: search, the results, the plan, Match mods to the save, the list,
-   then the tools, in that order at every width. On a wide screen the plan
-   is alone in a rail beside the rest, so nothing passes under it while it
-   sticks; on a phone it follows the results and the tools fold under one
-   44 px Mod tools disclosure (DESIGN 8.11). */
+/* DESIGN 8.11: one order at every width; wide, the plan has its own rail so
+   nothing passes under it. */
 .split.split--mods {
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: none;
@@ -676,11 +632,8 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* The plan stays in view while the results scroll past it; it sticks near
-   the window's top, below the top bar where the bar is pinned (shell.css). It is never taller than the window: the
-   heading and Review stay put and only the list of mods scrolls, newest at
-   its top. In a window too short for even its fixed parts the whole card
-   scrolls; below 30rem it does not stick at all (DESIGN 8.11). */
+/* The plan sticks below the pinned top bar and never outgrows the window; only
+   its list scrolls; below 30rem it does not stick (DESIGN 8.11). */
 @media (min-width: 64rem) and (min-height: 30rem) {
   .mod-side > .plan-panel {
     --plan-top: calc(var(--pinned-room, 0px) + var(--space-4));
@@ -715,17 +668,9 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* Phone: once the plan has a mod it holds to the bottom of the screen as a
-   bar with the count, the names and Review; it opens to the full list.
-   63.99rem is the width just under the one where main's side padding is 2rem
-   (base.css, min-width 64rem; the header, .site in shell.css, lines up with
-   it): there main's content box is 64rem - 2 x 2rem = 60rem, the width the
-   split's `@container (min-width: 60rem)` asks for, since a container query
-   reads main's content box, not the window. From 63rem to 63.99rem that
-   query is met too (main's padding is 1.5rem), so the split's two-column
-   rules also wait for `@media (min-width: 64rem)`: the phone rules (here and
-   at `.split--mods > .mod-side` below) and the split's rules move together.
-   Change main's padding, the 60rem or this breakpoint, and check all three. */
+/* 63.99rem: from 63rem main's content box already meets the split's 60rem
+   query, so the split waits for 64rem too (mods.css 64rem rules). Move all
+   three together. */
 @media (max-width: 63.99rem) {
   .plan-panel:not(.plan-panel--empty) {
     position: sticky;
@@ -733,7 +678,7 @@ ol.plan-steps > li:not(:last-child)::after {
     z-index: 5;
   }
 
-  /* The bar's own line names it; the heading stays for screen readers and focus. */
+  /* The bar's line names it; the heading stays for screen readers and focus. */
   .plan-panel:not(.plan-panel--empty) > .plan-panel__head {
     position: absolute;
     inline-size: 1px;
@@ -748,22 +693,19 @@ ol.plan-steps > li:not(:last-child)::after {
     overflow-y: auto;
   }
 
-  /* In the guided Generate the step's footer holds the way on, named with
-     the plan's count, at the same foot; a held plan bar would cover it. */
+  /* A held plan bar would cover the step's footer. */
   .plan-panel--step:not(.plan-panel--empty) {
     position: static;
   }
 
-  /* Keyboard focus scrolled into view stays clear of the folded bar: its
-     44 px line, the 44 px Review button, the gap and padding (WCAG 2.4.11).
-     The bar's own rule beside the other foot bars would reach wide screens,
-     where the plan is not at the foot. */
+  /* Focus stays clear of the folded bar (WCAG 2.4.11); not with the other foot
+     bars, which reach wide screens. */
   html:has(.plan-panel:not(.plan-panel--empty)) {
     --foot-bar-room: 9rem;
   }
 }
 
-/* Below 360 px cards lie flat; the held bar keeps its frame so it reads as one. */
+/* The held bar keeps its frame so it reads as one. */
 @media (max-width: 22.4rem) {
   .mod-side > .plan-panel:not(.plan-panel--empty) {
     padding: var(--space-3);
@@ -772,7 +714,7 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* Results: a list of rows divided by rules, not cards (DESIGN 1). */
+/* DESIGN 1 */
 .mod-found {
   container-type: inline-size;
 }
@@ -804,11 +746,8 @@ ol.plan-steps > li:not(:last-child)::after {
   border-block-end: var(--border-width) solid var(--color-line);
 }
 
-/* A mod in the plan is drawn in blueprint blue, planned but not yet built,
-   as the game draws a ghost before it is placed (DESIGN 3): a 3 px blue
-   edge, the same width as the plain row's clear one so the title stays put,
-   and the In plan pill say it. The row keeps the card's face, so the plan's
-   button stays the one orange area. */
+/* Blueprint blue, planned not built (DESIGN 3); the edge matches the plain
+   row's so the title stays put. */
 .hit:has(.badge--chosen) {
   background: none;
   border-inline-start-color: var(--color-info);
@@ -822,9 +761,7 @@ ol.plan-steps > li:not(:last-child)::after {
   overflow-wrap: anywhere;
 }
 
-/* The title is a link of its own, so it gets a 24 px tall target (WCAG
-   2.5.8). It is the row's title: semibold, underlined only when pointed at;
-   links inside sentences keep their underline. */
+/* WCAG 2.5.8; links in sentences keep their underline. */
 .hit__title a {
   display: inline-block;
   padding-block: 0.125rem;
@@ -894,14 +831,11 @@ ol.plan-steps > li:not(:last-child)::after {
   white-space: nowrap;
 }
 
-/* A row's caution: a toggletip whose button is a warning triangle
-   (DESIGN 7.7, 8.11). The words say what is wrong, not the colour alone. */
+/* DESIGN 7.7, 8.11 */
 .hit__act {
   position: relative;
 }
 
-/* The caution widens the controls, so on a narrow row they take a line of
-   their own at its end rather than push the facts off the screen. */
 .hit__line:has(.hit__clash-text) {
   flex-wrap: wrap;
 }
@@ -922,7 +856,6 @@ ol.plan-steps > li:not(:last-child)::after {
   margin-block-start: var(--space-2);
 }
 
-/* Without script the words show under the row's controls. */
 .hit__act:not(.js-on):has(> .hit__clash-text) {
   flex: 0 1 auto;
   flex-wrap: wrap;
@@ -949,7 +882,6 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* While the plan is worked out the row says so beside its button. */
 .hit__busy {
   display: none;
   color: var(--color-text-muted);
@@ -960,7 +892,7 @@ ol.plan-steps > li:not(:last-child)::after {
   display: inline;
 }
 
-/* The row's + (or −): a row button, 44 px on touch screens and 36 px with a mouse (DESIGN 7.1). */
+/* DESIGN 7.1 */
 .plan-toggle {
   inline-size: var(--target-min);
   min-inline-size: var(--target-min);
@@ -989,8 +921,7 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* Paging: the same bar above and below the list, in three columns so
-   Previous and Next keep their places on every page. */
+/* Three columns, so Previous and Next keep their places. */
 .result-pager {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -1015,7 +946,7 @@ ol.plan-steps > li:not(:last-child)::after {
   font-variant-numeric: tabular-nums;
 }
 
-/* At 320 px the word "Page" stays for screen readers only; the box and "of N" still read as a page number. */
+/* At 320 px "Page" is for screen readers only. */
 @container (max-width: 22rem) {
   .result-pager__jump > label {
     position: absolute;
@@ -1031,7 +962,6 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* The plan panel: the picks, each with what it needs indented under it. */
 .plan-panel {
   display: grid;
   gap: var(--space-3);
@@ -1071,9 +1001,8 @@ ol.plan-steps > li:not(:last-child)::after {
   display: none;
 }
 
-/* The list scrolls inside the held card, so it holds its own visually
-   hidden text: placed in the card, that text stretched the card's scroll
-   area past the list's end and gave the card a second, dead scrollbar. */
+/* The list holds its own hidden text: placed in the card it gave the card a
+   dead second scrollbar. */
 .plan-tree {
   position: relative;
 }
@@ -1110,7 +1039,6 @@ ol.plan-steps > li:not(:last-child)::after {
   font-variant-numeric: tabular-nums;
 }
 
-/* A dependency hangs off its parent by a rule, one step in per level. */
 .plan-tree__deps {
   max-inline-size: none;
   margin-block: var(--space-1) 0;
@@ -1137,7 +1065,7 @@ ol.plan-steps > li:not(:last-child)::after {
   color: var(--color-text-muted);
 }
 
-/* A problem is a triangle and words, never colour alone. */
+/* Never colour alone. */
 .plan-tree__warn {
   display: flex;
   align-items: baseline;
@@ -1155,7 +1083,7 @@ ol.plan-steps > li:not(:last-child)::after {
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
-/* Taking a mod out of the plan destroys nothing, so the cross is quiet, not red. */
+/* Taking a mod out destroys nothing, so the cross is quiet. */
 .button--icon.plan-panel__remove,
 .button--icon.plan-panel__remove:hover {
   --icon: var(--i-close);
@@ -1167,9 +1095,8 @@ ol.plan-steps > li:not(:last-child)::after {
   border-color: transparent;
 }
 
-/* Clearing the plan throws work away, so it reads as a quiet danger
-   action, not a plain link (DESIGN 7.1). It lines up with the card's text
-   edge: the negative margin takes back its padding. */
+/* Throws work away, so a quiet danger action (DESIGN 7.1); the margin lines it
+   up with the text edge. */
 .plan-panel__clear .button--quiet {
   padding-inline: var(--space-3);
   margin-inline-start: calc(-1 * var(--space-3));
@@ -1211,7 +1138,6 @@ ol.plan-steps > li:not(:last-child)::after {
   display: none;
 }
 
-/* On a phone the count is a sentence that wraps, never wider than the page. */
 @media (max-width: 39.99rem) {
   .mod-count {
     max-inline-size: 100%;
@@ -1219,7 +1145,6 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* A mod's version: 13 px muted figures after its name, not a chip. */
 .mod-line > .mod-ver {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
@@ -1234,9 +1159,7 @@ ol.plan-steps > li:not(:last-child)::after {
 }
 
 
-/* Mods on a phone: Update all keeps its place on the Installed mods
-   heading's row, drawn tighter (12 px sides, 14 px words, 8 px gaps) so the
-   heading, its count and the button share one line at 390 px. */
+/* Drawn tighter so heading, count and button share a line at 390 px. */
 @media (max-width: 39.99rem) {
   .group__head:has(> #mod-update-all) {
     flex-wrap: nowrap;
@@ -1248,17 +1171,13 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* With large text (a panel under 17rem, as 320 px at 200%) the three no
-   longer fit one line, so Update all wraps under the heading. */
 @container (max-width: 17rem) {
   .group__head:has(> #mod-update-all) {
     flex-wrap: wrap;
   }
 }
 
-/* ---- Mod titles (SPEC 9.15): the mod-name partial, a title that links to
-   the mod portal. ---- */
-/* On the Installed list the title fills the row's full-size target. */
+/* Mod titles (SPEC 9.15). */
 .mod-name > .mod-title {
   display: inline-flex;
   align-items: center;
@@ -1267,7 +1186,6 @@ ol.plan-steps > li:not(:last-child)::after {
   overflow-wrap: anywhere;
 }
 
-/* In the plan panel the title is its own target, apart from the cross. */
 .plan-tree__name > a.mod-title {
   display: inline-block;
   padding-block: 0.125rem;
@@ -1281,9 +1199,7 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* ---- Mods review page rows and offers (M2, SPEC 9.2, 9.15): a change's
-   title link, its version list and its remove cross share one row, which
-   wraps on a phone with the version kept beside its mod. ---- */
+/* Review rows (SPEC 9.2, 9.15): the version stays beside its mod when wrapping. */
 .plan-row__text {
   flex: 1 1 12rem;
   min-inline-size: 0;
@@ -1303,7 +1219,7 @@ ol.plan-steps > li:not(:last-child)::after {
   max-inline-size: 100%;
 }
 
-/* One width whatever release is chosen, so picking one moves nothing. */
+/* One width, so picking a release moves nothing. */
 .plan-row__version select {
   inline-size: 15rem;
   min-inline-size: 0;
@@ -1311,8 +1227,7 @@ ol.plan-steps > li:not(:last-child)::after {
 }
 
 
-/* An offered mod: the tick box is its own target, apart from the title
-   link, so following the link never ticks it. */
+/* The box is its own target, so following the link never ticks it. */
 .plan-offer {
   display: flex;
   align-items: flex-start;
@@ -1350,9 +1265,7 @@ ol.plan-steps > li:not(:last-child)::after {
   color: var(--color-text-muted);
 }
 
-/* Mods: Match mods to the save is a one-line notice above the installed
-   list, its words then its button, amber-edged only while the mods differ,
-   so the list people come for starts higher (DESIGN 8.11). */
+/* A one-line notice, so the list starts higher (DESIGN 8.11). */
 .mods-main > section:has(> #sync-heading) {
   display: grid;
   flex-wrap: wrap;
@@ -1385,8 +1298,7 @@ ol.plan-steps > li:not(:last-child)::after {
   margin-block-start: var(--space-1);
 }
 
-/* A plan with picks in it is a plain plate marked by a 3 px edge in the
-   selected colour at its start (DESIGN 8.11). */
+/* DESIGN 8.11 */
 .plan-panel:not(.plan-panel--empty) {
   border: var(--border-width) solid var(--color-line);
   background: var(--color-surface);
@@ -1401,8 +1313,7 @@ ol.plan-steps > li:not(:last-child)::after {
   color: var(--color-heading);
 }
 
-/* The plan's remove crosses are drawn as 28 px icon buttons in the text ink,
-   so they never weigh as much as Review, inside a full 44 px target. */
+/* Never as heavy as Review, inside a 44 px target. */
 .button--icon.plan-panel__remove {
   position: relative;
   isolation: isolate;
@@ -1458,19 +1369,15 @@ ol.plan-steps > li:not(:last-child)::after {
   align-self: stretch;
 }
 
-/* Phone: a sticky box holds only within its parent's, and the plan's column
-   is just as tall as the plan, so the held bar (above) would end wherever
-   the page happens to be scrolled. Here the column gives way, and the bar
-   holds to the screen's foot within the whole split (DESIGN 8.11). The same
-   63.99rem as the phone bar above: see the note there. */
+/* A sticky box holds only within its parent, so the column gives way and the
+   bar holds within the split (DESIGN 8.11). Same 63.99rem as above. */
 @media (max-width: 63.99rem) {
   .split--mods > .mod-side {
     display: contents;
   }
 }
 
-/* Without script both views show and the switch hides, so searching and
-   the plan work as plain links and forms (SPEC 9.1). */
+/* Without script both views show (SPEC 9.1). */
 @media (scripting: enabled) {
   .split--mods:has(#mods-view-installed:checked) .mods-main > :is([data-view="find"], #results),
   .split--mods:has(#mods-view-find:checked) .mods-main > [data-view="installed"] {
@@ -1536,21 +1443,15 @@ ol.plan-steps > li:not(:last-child)::after {
   margin: 0;
 }
 
-/* The search bar is the split's first row, over the main column only, so
-   the plan's top lines up with the first panel under the bar. The bar keeps
-   its 16 px to that panel at every width. */
+/* The plan's top lines up with the first panel under the bar. */
 @media (min-width: 40rem) {
   .split--mods > .mods-bar {
     margin-block-end: calc(var(--space-4) - var(--space-5));
   }
 }
 
-/* The split goes two-column from 64rem of window, the width where the phone
-   rules above (the foot bar, `.split--mods > .mod-side { display: contents }`)
-   end and subnav.js's data-open-wide and the sticky-top rules begin. The
-   60rem container query alone met from 63rem, where main's padding is 1.5rem,
-   so 1008 to 1023 px had the column and the bar at once. Change this 64rem
-   with the 63.99rem phone rules. */
+/* Two columns from 64rem, with the 63.99rem phone rules: the 60rem query alone
+   met from 63rem. */
 @media (min-width: 64rem) {
   @container (min-width: 60rem) {
     .split.split--mods {
@@ -1584,10 +1485,7 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* The hits are one part of "Mods matching", as an error or the empty state
-   is, so its body is one item of the row below. They are their own
-   container, as wide as the panel's inside, so their layout does not
-   depend on the panel being one. */
+/* Their own container, so their layout does not depend on the panel's. */
 .mod-found__list {
   container-type: inline-size;
   display: grid;
@@ -1595,24 +1493,13 @@ ol.plan-steps > li:not(:last-child)::after {
   gap: var(--space-3);
 }
 
-/* Side by side in the Find a mod view, an empty plan and "Mods matching"
-   share their rows: the title band, the notes, the body. "Mods matching"
-   keeps its notes at the top in every state, so the Browse link never
-   moves, and the empty plan leaves the notes' row blank above its drawing,
-   so the two blueprint drawings are level however the notes wrap. Before
-   any hit the plan runs to the last row too, so the pair is one height;
-   once hits come it ends with its drawing, its own height, and sticks as
-   before, its top and drawing where they were. A plan with mods in it, or
-   with an error, is not part of the pair. The pair is known by the plan's
-   empty state, not its class: htmx keeps the old class on a redrawn plan
-   until the settle, a frame after its mods show. Without script both views
-   show, so there is no pair (DESIGN 8.11). */
+/* An empty plan and the results share rows, so the drawings are level and
+   Browse never moves; known by the empty state since htmx keeps the old class
+   until settle (DESIGN 8.11). */
 @media (scripting: enabled) and (min-width: 64rem) {
   @container (min-width: 60rem) {
-    /* The bar, then the title bands, the notes, the bodies, and what the
-       longer body runs past the other. The shared rows have no gaps of
-       their own, so a short list of hits ends with the plan beside it; the
-       panels keep their own gaps, and the bar its 16 px. */
+    /* The shared rows have no gaps, so a short list ends with the plan beside
+       it. */
     .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) {
       grid-template-rows: auto auto auto auto minmax(0, 1fr);
       row-gap: 0;
@@ -1628,9 +1515,8 @@ ol.plan-steps > li:not(:last-child)::after {
       row-gap: 0;
     }
 
-    /* A container is laid out on its own and cannot share its parent's
-       rows, so the two panels are not containers here; nothing in an empty
-       plan or in the results' notes, error or empty state asks their width. */
+    /* A container cannot share its parent's rows; nothing here asks their
+       width. */
     .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #results,
     .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #plan-panel {
       container-type: normal;
@@ -1639,8 +1525,7 @@ ol.plan-steps > li:not(:last-child)::after {
       grid-template-rows: subgrid;
     }
 
-    /* Each part keeps its own height at the top of its rows, so nothing in
-       it moves when the pair ends; the title bands fill their shared row. */
+    /* Each part keeps its height, so nothing moves when the pair ends. */
     .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) :is(#results, #plan-panel) > :not(h2, .plan-panel__head) {
       align-self: start;
     }
@@ -1649,8 +1534,6 @@ ol.plan-steps > li:not(:last-child)::after {
       grid-row: 3 / -1;
     }
 
-    /* The empty plan's body: everything under its title band, as the
-       results' body above; the shared .empty keeps its own look. */
     .split--mods:has(#mods-view-find:checked):has(> .mod-side > #plan-panel > .empty):not(:has(#plan-error)) #plan-panel > :not(h2, .plan-panel__head) {
       grid-row: 3;
     }
@@ -1677,8 +1560,7 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* A row's title is the row's name: 16/600 in the heading ink, a link only
-   by its place, underlined under the pointer. */
+/* A link only by its place, underlined under the pointer. */
 .mod-name .mod-title {
   color: var(--color-heading);
   font-size: var(--text-lg);
@@ -1695,9 +1577,8 @@ a.mod-title:hover {
   text-decoration-color: currentColor;
 }
 
-/* ==== Mods: the switch already names the installed list and its count, so
-   the plate drops its own title (kept for screen readers) and opens with
-   the portal's summary, Update all at that line's end. */
+/* The switch names the list and its count, so the plate's title is for screen
+   readers only. */
 #main section[data-view="installed"].panel {
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 0;
@@ -1728,8 +1609,6 @@ a.mod-title:hover {
   margin-inline-start: var(--space-4);
 }
 
-/* At large text the summary and Update all cannot share a line, so each
-   takes the panel's width on its own row, Update all without its gap. */
 @container (max-width: 17rem) {
   #main section[data-view="installed"].panel > :is(.group__head, #mod-status) {
     grid-column: 1 / -1;
@@ -1777,8 +1656,6 @@ a.mod-title:hover {
   font-weight: 600;
 }
 
-/* Installed mods on a wide panel: one compact row each, the name, version
-   and actions on one line, one short note line under them. */
 @container (min-width: 36.01rem) {
   .mod-list tbody tr {
     padding-block: var(--space-2);
@@ -1786,8 +1663,6 @@ a.mod-title:hover {
   }
 }
 
-/* Match mods to the save: the title band spans the plate, and each line
-   under it has its own row, beside the button. */
 .mods-main > section:has(> #sync-heading) > #sync-heading {
   grid-column: 1 / -1;
   grid-row: 1;
@@ -1808,8 +1683,7 @@ a.mod-title:hover {
   align-self: center;
 }
 
-/* On a phone the button takes its own row under the text, so it never
-   covers the reason. */
+/* So it never covers the reason. */
 @media (max-width: 39.99rem) {
   .mods-main > section:has(> #sync-heading) {
     grid-template-columns: minmax(0, 1fr);
@@ -1821,10 +1695,8 @@ a.mod-title:hover {
   }
 }
 
-/* The plan's confirming button keeps the box of its longest words
-   (data-room), drawn unseen in the same cell, so ticking an offer that
-   changes its count never moves Cancel just before it (DESIGN 6, 7.1). The
-   room's words are no part of the button's name. */
+/* data-room holds the longest words' box, so a count change never moves Cancel
+   (DESIGN 6, 7.1). */
 #act-apply[data-room] {
   display: inline-grid;
   justify-items: center;
@@ -1841,7 +1713,6 @@ a.mod-title:hover {
   visibility: hidden;
 }
 
-/* While it posts, the busy ring takes a column before the words. */
 #act-apply[data-room][aria-busy="true"] {
   grid-template-columns: auto auto;
 }

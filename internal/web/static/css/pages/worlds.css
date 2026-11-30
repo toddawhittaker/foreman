@@ -1,17 +1,14 @@
-/* Worlds, saves, snapshots, import, favorites and a world's own page. */
 @layer pages {
-/* The way to the snapshot a result named, which outlasts its toast. */
+/* It outlasts the toast. */
 .snapshot-jump {
   margin: 0;
 }
 
-/* Single-column grids use minmax(0, 1fr), so a long word or a wide child
-   cannot push the track past its box (DESIGN 7, 320 px rules). */
 .worlds {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* 8.2 The world list: rows divided by a rule, not boxed. */
+/* 8.2 The world list. */
 .worlds {
   display: grid;
   margin: 0;
@@ -19,7 +16,7 @@
   list-style: none;
 }
 
-/* A world's Switch sits beside its name, saving a row on a phone (DESIGN 6). */
+/* DESIGN 6 */
 .worlds > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -52,7 +49,6 @@
   border-block-end: 0;
 }
 
-/* A world's name is a full-size target, level with its Switch button. */
 .worlds :is(h2, h3) a {
   display: inline-flex;
   align-items: center;
@@ -69,9 +65,8 @@
   line-height: 1.5;
 }
 
-/* A time that carries data-age-only shows its date, clock and age on a wide
-   panel and only the age on a narrow one, so a fact fits its half of the
-   row in every language (SPEC 22.7). time.js writes the two spans. */
+/* So a fact fits its half of the row in every language (SPEC 22.7); time.js
+   writes the spans. */
 time[data-age-only] .time-short {
   display: none;
 }
@@ -86,8 +81,6 @@ time[data-age-only] .time-short {
   }
 }
 
-/* The second figure under a fact's value is metadata: 13 px, regular,
-   muted, on its own line and small enough to stay on it at 320 px. */
 .facts .fact-note {
   display: block;
   font-size: var(--text-xs);
@@ -95,22 +88,18 @@ time[data-age-only] .time-short {
   font-weight: 400;
 }
 
-/* The live world leads the list with an accent edge (DESIGN 8.2). */
+/* DESIGN 8.2 */
 .worlds > li:has(.badge--active) {
   margin-inline: calc(-1 * var(--card-pad));
   padding-inline: calc(var(--card-pad) - 3px) var(--card-pad);
   border-inline-start: 3px solid var(--color-selected);
 }
 
-/* Figures in table cells take the mono face with tabular digits. */
 .worlds > li .facts dd {
   font-variant-numeric: tabular-nums;
 }
 
-/* Local times with a zone and "(now)" are wider than the old UTC text, and
-   the date and clock never split (DESIGN 8.3). On a narrow panel the
-   snapshot tables take smaller dates and sizes and a tighter checkbox gap,
-   so three columns still fit inside it at 320 px. */
+/* So three columns still fit at 320 px (DESIGN 8.3). */
 @container (max-width: 24rem) {
   .snapshot-list td:not(:first-child) {
     font-size: var(--text-sm);
@@ -126,18 +115,13 @@ time[data-age-only] .time-short {
   }
 }
 
-/* The phone's own lines for a snapshot; a wide table has columns for them. */
 .snap-meta,
 .snap-details {
   display: none;
 }
 
-/* On a phone a snapshot is a stacked row rather than three squeezed
-   columns: its name at 16/600, one muted 14 px line with its age and size,
-   a 44 px Details disclosure with the exact time, who took it and what
-   deleting it frees, then Restore and Delete together. The table's other
-   cells give way to those lines. Lists without row actions, such as
-   deleted worlds, keep their columns. */
+/* On a phone a snapshot stacks instead of three squeezed columns; lists without
+   row actions keep columns. */
 @container (max-width: 30rem) {
   .snapshot-list:has(.row-actions) thead {
     position: absolute;
@@ -153,8 +137,7 @@ time[data-age-only] .time-short {
     display: block;
   }
 
-  /* A stacked row lends its cells' side padding to the row, so its
-     content keeps clear of the highlight's edges (DESIGN 8.3). */
+  /* DESIGN 8.3 */
   .snapshot-list:has(.row-actions) :is(caption, tr) {
     padding-inline: var(--cell-pad);
   }
@@ -252,8 +235,7 @@ time[data-age-only] .time-short {
   }
 }
 
-/* Saves tab (SPEC 7.11, DESIGN 8.3): a save's name, its "Loads next" badge
-   and its Load next button share a line when they fit, and wrap when not. */
+/* SPEC 7.11, DESIGN 8.3 */
 .save-name {
   display: flex;
   flex-wrap: wrap;
@@ -261,7 +243,6 @@ time[data-age-only] .time-short {
   gap: var(--space-1) var(--space-3);
 }
 
-/* A long "Loads next" in a narrow row wraps inside its pill rather than widen the page. */
 .save-name > .badge {
   max-inline-size: 100%;
   white-space: normal;
@@ -279,11 +260,8 @@ time[data-age-only] .time-short {
   text-decoration-color: transparent;
 }
 
-/* On a phone the Load next button takes a line under its row, because four
-   columns do not fit 320 px in the longer languages. Every row, the header
-   included, shares fixed column widths so the size and time still line up; a
-   long time wraps in its column. Below 14rem the general rule that stacks
-   every cell takes over. */
+/* Four columns do not fit 320 px in the longer languages; fixed widths keep
+   size and time aligned. */
 @container (min-width: 14rem) and (max-width: 24rem) {
   .save-list tr {
     display: grid;
@@ -295,14 +273,11 @@ time[data-age-only] .time-short {
     grid-column: 1 / -1;
   }
 
-  /* A row with no button takes no line. */
   .save-list .save-load:empty {
     display: none;
   }
 }
 
-/* On a phone the size and time take smaller text, as in the snapshot tables,
-   so the name column keeps room. */
 @container (max-width: 24rem) {
   .save-list td:not(:first-child) {
     font-size: var(--text-sm);
@@ -313,20 +288,16 @@ time[data-age-only] .time-short {
   }
 }
 
-/* At large text a panel is too narrow for a button label or a header word
-   to stay whole, so they may wrap rather than push the page sideways (SPEC 17.2). */
+/* At large text labels may wrap rather than push the page sideways (SPEC 17.2). */
 @container (max-width: 14rem) {
-  /* A world's actions drop under its name instead of sharing its row. */
   .worlds > li > .facts ~ .actions {
     grid-row: auto;
     grid-column: 1 / -1;
   }
 }
 
-/* Links (DESIGN 7.1). A link to another tab ends in a chevron (class
-   link-tab); a link that leaves Foreman ends in a diagonal arrow. Both marks
-   are drawn here, not written in the text, so a screen reader does not read
-   them as part of the link's name. */
+/* Links (DESIGN 7.1): drawn marks, so a screen reader does not read them in the
+   name. */
 .link-tab {
   display: inline-flex;
   align-items: center;
@@ -349,8 +320,6 @@ time[data-age-only] .time-short {
   }
 }
 
-/* Generate: starting from a favorite is one row on a wide card, the heading,
-   the choice and the link to the list side by side. */
 @container (min-width: 64rem) {
   form#favorite-chooser {
     grid-template-columns: auto minmax(0, 34rem) 1fr;
@@ -372,9 +341,7 @@ time[data-age-only] .time-short {
   }
 }
 
-/* A snapshot on a wide panel is one row: its box and label, when it was
-   taken, its size, then Restore and Delete at the row's end. Every row shares
-   the table's columns through a subgrid, so the times and sizes line up. */
+/* A subgrid, so the times and sizes line up. */
 @container (min-width: 30.0625rem) {
   .snapshot-list:has(.row-actions) {
     display: grid;
@@ -410,7 +377,7 @@ time[data-age-only] .time-short {
     border-block-end: 0;
   }
 
-  /* A column head keeps the shared head's padding below it (tables.css). */
+  /* tables.css */
   .snapshot-list:has(.row-actions) :is(th:not([scope="col"]), td) {
     padding: 0;
     border: 0;
@@ -461,8 +428,7 @@ time[data-age-only] .time-short {
   }
 }
 
-/* On a wide panel every world's snapshot table shares one set of columns,
-   so times, sizes and actions line up from one world to the next. */
+/* So times and sizes line up from world to world. */
 @container (min-width: 48rem) {
   .snapshot-list:has(.row-actions) {
     grid-template-columns: minmax(0, 1fr) 15rem 6rem minmax(9.5rem, auto);
@@ -473,8 +439,7 @@ time[data-age-only] .time-short {
   }
 }
 
-/* The live world's edge takes the server's state colour, as the Server
-   page's state card does, so both read the same way. */
+/* As the Server page's state card does. */
 .worlds > li:has(.state--running) {
   border-inline-start-color: var(--color-ok);
 }
@@ -487,7 +452,6 @@ time[data-age-only] .time-short {
   border-inline-start-color: var(--color-danger);
 }
 
-/* A world's name is the row's title: text colour, underlined under the pointer. */
 .worlds > li > h2 > a {
   color: var(--color-heading);
   text-decoration: none;
@@ -501,8 +465,6 @@ time[data-age-only] .time-short {
   text-underline-offset: 0.2em;
 }
 
-/* The world list on a wide screen: name, the four facts in aligned columns,
-   then Switch, centred on the row. */
 @media (min-width: 64rem) {
   .worlds > li {
     grid-template-columns: minmax(5rem, 1fr) minmax(23.5rem, 2.6fr) minmax(10rem, 13rem);
@@ -523,9 +485,7 @@ time[data-age-only] .time-short {
     grid-column: 1;
   }
 
-  /* Last played takes the widest share and wraps between its date, clock
-     and age when the page beside the rail is narrow, 24 px clear of Disk use.
-     Each column keeps a floor, so a value never spills into the next. */
+  /* Each column keeps a floor, so a value never spills into the next. */
   .worlds > li > .facts {
     grid-row: 1;
     grid-column: 2;
@@ -533,16 +493,12 @@ time[data-age-only] .time-short {
     column-gap: var(--space-5);
   }
 
-  /* Its cell is a container, so a narrow column shows the age alone, as a
-     narrow panel does (DESIGN 8.2); from 9rem the full text fits in every
-     language. The age stays on one line, as the date and the clock do. */
+  /* A container, so a narrow column shows the age alone (DESIGN 8.2). */
   .worlds > li > .facts > div:nth-child(3) {
     container: last-played / inline-size;
   }
 
-  /* Each piece is a box as wide as its words: it stays whole while it
-     fits and wraps inside only when it cannot, as with wide text spacing
-     (WCAG 1.4.12), so it never spills into Disk use. */
+  /* WCAG 1.4.12: each piece wraps inside only when it cannot fit. */
   .worlds time[data-age-only] .time-full > * {
     display: inline-block;
     max-inline-size: 100%;
@@ -566,16 +522,13 @@ time[data-age-only] .time-short {
     justify-content: flex-end;
   }
 
-  /* Row buttons on a desktop are 40 px tall and as wide as their words, at
-     least 88 px, ending the row; a phone keeps the 44 px target. */
+  /* A phone keeps the 44 px target. */
   .worlds > li > .facts ~ .actions .button {
     inline-size: auto;
     min-inline-size: 5.5rem;
     white-space: nowrap;
   }
 
-  /* An archived world's row holds two actions on one line, Saves then
-     Unarchive world, at the end of the row as Switch is above. */
   #archived-worlds .worlds > li > .facts ~ .actions {
     flex-wrap: nowrap;
     justify-content: flex-end;
@@ -588,8 +541,7 @@ time[data-age-only] .time-short {
   }
 }
 
-/* Below 64rem an archived world's two actions take a line under its facts,
-   so its name keeps the row's width (DESIGN 8.2). */
+/* DESIGN 8.2 */
 @media (max-width: 63.99rem) {
   #archived-worlds .worlds > li > .facts ~ .actions {
     grid-row: auto;
@@ -597,13 +549,10 @@ time[data-age-only] .time-short {
   }
 }
 
-/* The activity region holds nothing until an action runs; empty, it takes
-   no gap of the page. */
 #world-activity:not(:has(*)) {
   display: none;
 }
 
-/* A snapshot's label is the row's title; its kind is a quiet tag under it. */
 .snap-name {
   display: inline-flex;
   flex-direction: column;
@@ -636,10 +585,8 @@ time[data-age-only] .time-short {
   border-radius: 50%;
 }
 
-/* The title's column is a third of the card and at least 240 px; the
-   fields' column is the rest, its fields capped at 480 px. */
+/* The title column is a third and at least 240 px; fields capped at 480 px. */
 @container (min-width: 46rem) {
-  /* A bar is not a field: it runs the column's width. */
   .setting-row__body > .disk-bar {
     max-inline-size: none;
   }
@@ -686,17 +633,14 @@ time[data-age-only] .time-short {
   font-variant-numeric: tabular-nums;
 }
 
-/* The selection bar: the number ticked and Delete selected float over the
-   list's foot, at its end, once a box is ticked, so the next step is always
-   in view. It comes before the list in the code, so the keyboard reaches it
-   from the first box; `order` draws it last in its form, where it sticks. */
+/* Before the list in code, so the keyboard reaches it first; order draws it
+   last, where it sticks. */
 .select-bar {
   order: 1;
   position: sticky;
   inset-block-end: var(--space-4);
   z-index: 2;
-  /* At large text on a phone the button takes its own line rather than
-     splitting a word (WCAG 1.4.4). */
+  /* WCAG 1.4.4 */
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
@@ -711,25 +655,20 @@ time[data-age-only] .time-short {
   box-shadow: var(--shadow-pop);
 }
 
-/* The bar floats, so its button stays beside the count rather than taking
-   the column's width as a narrow panel's buttons do; it wraps under the
-   count only when the two do not fit. */
+/* It floats, so it does not take the column's width. */
 .select-bar > .button {
   flex: 0 1 auto;
 }
 
-/* Hidden, it keeps its room, so ticking the first box moves nothing below
-   the list (DESIGN 8.3). */
+/* It keeps its room, so ticking moves nothing below (DESIGN 8.3). */
 .select-bar[hidden] {
   visibility: hidden;
 }
 
-/* The link to older snapshots after the list stays after the bar too. */
 .select-bar ~ .actions {
   order: 2;
 }
 
-/* The number ticked is a round tag before the button it counts for. */
 .select-bar__count {
   display: inline-grid;
   place-items: center;
@@ -749,11 +688,7 @@ time[data-age-only] .time-short {
   display: none;
 }
 
-/* Deleted worlds: each panel's title row holds the world's tick box and
-   name, then Delete for good at its end, red with a trash icon, since it
-   acts on the whole world (DESIGN 8.3). The box's label is a 44 px target
-   that names the world for a screen reader; the box itself lines up with
-   the panel's text. */
+/* DESIGN 8.3: the box's label is a 44 px target naming the world. */
 .deleted-world__head {
   margin-block-end: calc(var(--space-4) - var(--space-3));
 }
@@ -804,8 +739,7 @@ time[data-age-only] .time-short {
   }
 }
 
-/* The world list on a wide screen is one table: the first row's fact names
-   head the columns, so later rows keep theirs for screen readers only. */
+/* The first row's fact names head the columns. */
 @media (min-width: 64rem) {
   .worlds > li + li > .facts > div {
     align-self: center;
@@ -821,8 +755,7 @@ time[data-age-only] .time-short {
   }
 }
 
-/* The live world's mark and the server's state as one chip: the pin and
-   Active, a hairline, then the state's shape and word in its colour. */
+/* The live world's mark and the server's state as one chip. */
 .live-chip {
   display: inline-flex;
   align-items: stretch;
@@ -888,9 +821,7 @@ time[data-age-only] .time-short {
   color: var(--color-danger-text);
 }
 
-/* The world list on a wide screen is a table: one row of column names over
-   rows of equal height, every value centred on its row with the name. The
-   column names are set as a table's are. */
+/* A table: column names over equal rows, values centred. */
 .worlds-head {
   display: none;
   color: var(--color-text-muted);
@@ -936,9 +867,7 @@ time[data-age-only] .time-short {
   }
 }
 
-/* The favorites list (SPEC 5.12, DESIGN 7.11): one row per favorite, a
-   foldout named by the favorite with Generate beside it, outside the
-   summary. Rows are split by the line stacked foldouts get. */
+/* SPEC 5.12, DESIGN 7.11: a foldout per favorite, Generate outside its summary. */
 .favorite-list {
   display: grid;
   margin: 0;
@@ -954,8 +883,7 @@ time[data-age-only] .time-short {
   align-items: start;
 }
 
-/* Details shares the row's grid, so its summary takes the first column
-   beside Generate and its body spans the whole row once open. */
+/* The body spans the whole row once open. */
 .favorite__details {
   display: grid;
   grid-column: 1 / -1;
@@ -974,9 +902,7 @@ time[data-age-only] .time-short {
   grid-row: 2;
 }
 
-/* Without ::details-content (Firefox before 143, older Safari) the body is
-   a grid item of Details itself, so it is placed on the second row, across
-   the whole row, below the summary and Generate. */
+/* Without ::details-content the body is a grid item of Details itself. */
 @supports not selector(::details-content) {
   .favorite__details > :not(summary) {
     grid-column: 1 / -1;
@@ -995,8 +921,6 @@ time[data-age-only] .time-short {
   border-block-start: var(--border-width) solid var(--color-line);
 }
 
-/* Favorites: each row gets the 12 px rhythm of the other lists, so the
-   rows read apart and Generate sits centred in its own band. */
 .favorite-list > .favorite {
   padding-block: var(--space-3);
 }
@@ -1020,7 +944,6 @@ time[data-age-only] .time-short {
   font-weight: 400;
 }
 
-/* The Worlds tab's globe with a small plus at its lower right. */
 .favorite__generate::before {
   content: "";
   flex: none;
@@ -1052,7 +975,6 @@ time[data-age-only] .time-short {
   margin: 0;
 }
 
-/* Export and the red bin stay on one line, even on a narrow panel. */
 .favorite__body > .actions {
   flex-wrap: nowrap;
 }
@@ -1061,7 +983,6 @@ time[data-age-only] .time-short {
   flex: none;
 }
 
-/* Each mod's title may wrap; two columns once the row has room. */
 .favorite-mods {
   display: grid;
   gap: 0 var(--space-4);
@@ -1083,11 +1004,9 @@ time[data-age-only] .time-short {
   column-gap: var(--space-2);
 }
 
-/* U1 drop zone (DESIGN 7.10). Without script .dropzone is a plain .field.
-   With script the native input is stretched, transparent, over a dashed
-   area, so a click, Enter or Space anywhere on it opens the picker. A drag
-   is shown by a solid, thicker border and new words, not colour alone.
-   The area is 160 px tall; the limits are in the hint above it. */
+/* U1 drop zone (DESIGN 7.10): without script a plain .field; with it the input
+   lies transparent over the area, and a drag shows by border and words, not
+   colour alone. */
 .dropzone--on .dropzone__area {
   position: relative;
   display: grid;
@@ -1160,7 +1079,7 @@ time[data-age-only] .time-short {
   display: none;
 }
 
-/* Clear keeps a 44 px target on a phone (SPEC 17.2). */
+/* SPEC 17.2 */
 .dropzone__clear {
   min-block-size: var(--target-min);
   min-inline-size: var(--target-min);
@@ -1177,8 +1096,7 @@ time[data-age-only] .time-short {
   }
 }
 
-/* Import: the save upload's fields on the start side and the drop zone
-   beside them at its own height; the order stays the form's. */
+/* The order stays the form's. */
 @container (min-width: 56rem) {
   form.import-upload {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1216,7 +1134,6 @@ time[data-age-only] .time-short {
   }
 }
 
-/* The drop zone's words: an upload mark over one line. */
 .dropzone__prompt:not([hidden]) {
   display: grid;
   justify-items: center;
@@ -1231,10 +1148,8 @@ time[data-age-only] .time-short {
   mask: var(--i-upload) center / contain no-repeat;
 }
 
-/* Saves tab: an autosave reads as the world's name and time, and its file
-   name sits on its own line under them as smaller, quieter text, so every
-   file name starts at the same left edge. The label's digits are tabular, as
-   in the other time cells. */
+/* Every file name starts at the same edge; digits are tabular, as in other time
+   cells. */
 .save-label {
   font-variant-numeric: tabular-nums;
 }
@@ -1247,26 +1162,20 @@ time[data-age-only] .time-short {
   font-size: var(--text-sm);
 }
 
-/* Rows are as wide as their list, not the reading measure. */
 .favorite-list > li {
   max-inline-size: none;
 }
 
-/* Times and durations read as words in the interface face with tabular
-   figures; mono stays for what a machine wrote (versions, files, logs). */
+/* Times read in the interface face; mono stays for what a machine wrote. */
 .worlds > li .facts dd {
   font-family: var(--font-sans);
 }
 
-/* A player's row is one line: name and chip, then the time level with
-   them; the total sits quietly under the name. */
 #save-players-table td.num {
   vertical-align: top;
   padding-block-start: calc(var(--space-2) + (var(--target-min) - 1lh) / 2);
 }
 
-/* An archived world's Saves and Unarchive sit side by side at the row's end,
-   as one row action pair, rather than stacked. */
 @media (min-width: 64rem) {
   #main :is(.worlds-head, .worlds > li) {
     grid-template-columns: minmax(5rem, 1fr) minmax(23.5rem, 2.6fr) 16rem;
@@ -1277,9 +1186,7 @@ time[data-age-only] .time-short {
   }
 }
 
-/* ---- A heading that is a row's label, not a plate's title, takes no
-   raised band: the favourite chooser on Generate and the results line
-   before a search. */
+/* A heading that labels a row, not a plate, takes no band. */
 #main #favorite-chooser > h2 {
   min-block-size: 0;
   margin: 0;
@@ -1291,9 +1198,7 @@ time[data-age-only] .time-short {
   font-weight: 600;
 }
 
-/* ==== A world's Overview: the facts across the top; the save's players
-   and the rows that manage the world in the main column; sharing it (map
-   string, favorite, world file) stacked in a side column (DESIGN 8). */
+/* A world's Overview (DESIGN 8). */
 .world-layout,
 .world-layout__main,
 .world-layout__side {
@@ -1337,9 +1242,7 @@ time[data-age-only] .time-short {
   position: relative;
 }
 
-/* The map string is a three-line preview; clicking into it opens the
-   whole string to select, and the corner handle drags it taller. Its height
-   is three whole lines plus its top padding and its bottom edge. */
+/* Three whole lines plus padding and edge; the handle drags it taller. */
 .world-layout__side .exchange .copy-field--block > textarea.exchange__value {
   block-size: calc(3lh + 2 * var(--space-2));
   resize: vertical;
@@ -1365,9 +1268,7 @@ time[data-age-only] .time-short {
   margin-block-start: var(--space-2);
 }
 
-/* ==== The world list on a wide screen: facts in columns sized to their
-   values, the name taking the rest, actions at the row's end, so a short
-   list does not spread a few words across the whole width (DESIGN 8.2). */
+/* So a short list does not spread across the whole width (DESIGN 8.2). */
 @media (min-width: 90rem) {
   .worlds > li,
   .worlds-head {
@@ -1398,9 +1299,7 @@ time[data-age-only] .time-short {
   max-inline-size: none;
 }
 
-/* ==== Saves on a phone: each save is one record, its name (an autosave's
-   world and time) then one line of size and time, then Load next. An
-   autosave's time is in its name, so the line gives only its size. */
+/* Saves on a phone: one record each; an autosave's time is in its name. */
 @media (max-width: 39.99rem) {
   #main .save-list,
   #main .save-list > tbody {
@@ -1416,8 +1315,8 @@ time[data-age-only] .time-short {
     white-space: nowrap;
   }
 
-  /* The record lends its cells' side padding to the row, so its text
-     keeps clear of the highlight's edges and lines up with the title. */
+  /* The record lends its cells' padding to the row, so text clears the
+     highlight's edges. */
   #main .save-list > caption,
   #main .save-list > tbody > tr {
     padding-inline: var(--cell-pad);
@@ -1467,8 +1366,7 @@ time[data-age-only] .time-short {
   }
 }
 
-/* A row's title is the row's name: 16/600 in the heading ink, a link only
-   by its place, underlined under the pointer. */
+/* A link only by its place, underlined under the pointer. */
 .worlds > li h2 {
   color: var(--color-heading);
   font-size: var(--text-lg);
@@ -1491,8 +1389,8 @@ time[data-age-only] .time-short {
   font-size: var(--text-xs);
 }
 
-/* The Load next column's name is for screen readers, but its cell is
-   drawn, so the header's rule runs under every column. */
+/* For screen readers, but the cell is drawn, so the header's rule runs under
+   every column. */
 @media (min-width: 40rem) {
   .save-list th.visually-hidden {
     position: static;
@@ -1504,15 +1402,13 @@ time[data-age-only] .time-short {
   }
 }
 
-/* An autosave's time is part of its title, so it takes the title's type. */
 .save-name .save-label time {
   font-size: inherit;
   font-weight: inherit;
   color: inherit;
 }
 
-/* ==== Import: three ways in as choice cards, then only the chosen way's
-   form. Each card names the way and what it brings. */
+/* Import: three ways in as choice cards, then the chosen way's form. */
 .import-pick {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1535,24 +1431,20 @@ main:has(#import-pick-file:not(:checked)) form.import-world-file {
   display: none;
 }
 
-/* The chosen card already says what its form does. */
 main:has(.import-pick) form:is(.import-upload, .import-world-file) > p:not([class]):first-of-type {
   display: none;
 }
 
-/* Every cell of the players table closes on the same rule, the last row too. */
 #save-players-table :is(thead, tbody) :is(th, td) {
   border-block-end: var(--border-width) solid var(--color-line);
 }
 
-/* A world's facts in its row are values: body size, regular weight. */
 .worlds > li .facts dd {
   font-size: var(--text-md);
   font-weight: 400;
 }
 
-/* A world a newer Foreman wrote has no Load next, so on a phone a save's
-   time keeps its place beside the name, its size under the name. */
+/* A save from a newer Foreman has no Load next. */
 @media (max-width: 39.99rem) {
   #main .save-list > tbody > tr:not(:has(> td.save-load)) {
     display: grid;
@@ -1581,8 +1473,7 @@ main:has(.import-pick) form:is(.import-upload, .import-world-file) > p:not([clas
   }
 }
 
-/* The world list inside the page measure: the name column keeps room for
-   the name and its live chip on one line. */
+/* Room for the name and its live chip on one line. */
 @media (min-width: 90rem) {
   #main :is(.worlds-head, .worlds > li) {
     grid-template-columns: minmax(19rem, 1fr) auto 16rem;
@@ -1593,16 +1484,13 @@ main:has(.import-pick) form:is(.import-upload, .import-world-file) > p:not([clas
   }
 }
 
-/* Import: the other-version opener stays in the fields' column, beside the
-   drop zone. */
 @container (min-width: 56rem) {
   :is(.import-upload, .import-folder) > details.disclosure {
     grid-column: 1;
   }
 }
 
-/* Favorites with none yet: the way to the worlds stands centred under the
-   empty state's drawing and sentence, as one block (DESIGN 7.3). */
+/* DESIGN 7.3 */
 #favorites-empty-link {
   justify-content: center;
 }

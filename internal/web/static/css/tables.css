@@ -1,13 +1,12 @@
-/* Tables and their stacked form on a narrow card (DESIGN 8.3). */
 @layer components {
-/* Only the name column breaks inside words, so dates and sizes stay whole (DESIGN 8.3). */
+/* So dates and sizes stay whole (DESIGN 8.3). */
 th:first-child,
 td:first-child {
   overflow-wrap: anywhere;
 }
 
-/* A size never splits before its unit, and a template wraps each half of a
-   timestamp in .nowrap so it breaks only between date and time (DESIGN 8.3). */
+/* A size never splits before its unit; templates wrap each half of a timestamp
+   in .nowrap (DESIGN 8.3). */
 td.num {
   white-space: nowrap;
 }
@@ -20,10 +19,8 @@ tbody tr:last-child > td {
   border-block-end: 0;
 }
 
-/* Every table's column names share one style: 13 px sentence case in the
-   interface face, in the quiet colour, over a hairline, the same as the
-   token and user lists (DESIGN 2). This is the one rule for a column
-   head's padding and line; no page sets its own. */
+/* The one rule for a column head's padding and line (DESIGN 2); no page sets
+   its own. */
 main table th[scope="col"] {
   padding-block: 0 var(--space-3);
   color: var(--color-text-muted);
@@ -35,13 +32,11 @@ main table th[scope="col"] {
   vertical-align: bottom;
 }
 
-/* The token and user lists draw their column heads as a grid of words, not
-   a table; they take a table head's line, so every head reads alike. */
+/* The token lists' grid heads take a table head's line. */
 .token-head > span {
   line-height: 1.3;
 }
 
-/* Figures in table cells take the mono face with tabular digits. */
 main td.num {
   font-variant-numeric: tabular-nums;
 }
@@ -57,10 +52,8 @@ main td .ver {
   font-variant-numeric: tabular-nums;
 }
 
-/* At about 200% text on a phone the columns cannot share the panel (a panel
-   under 14rem wide is 224 px at 100% text), so each row of a table stacks: a
-   snapshot, when it was taken, its size. A row's header cell stacks with it. The header row stays for screen
-   readers; a cell with a data-label says what it is. */
+/* At about 200% text on a phone each table row stacks; the header row stays for
+   screen readers and data-label names each cell. */
 @container (max-width: 14rem) {
   table th[scope="row"] {
     display: block;
@@ -77,22 +70,19 @@ main td .ver {
     content: attr(data-label) " ";
   }
 
-  /* A figure never breaks inside itself (DESIGN 8.3), so its label takes
-     its own line, as "Online for" above "3 minutes" does. */
+  /* A figure never breaks (DESIGN 8.3), so its label takes its own line. */
   table td.num[data-label]::before {
     display: block;
     white-space: normal;
   }
 }
 
-/* Times and durations read as words in the interface face with tabular
-   figures; mono stays for what a machine wrote (versions, files, logs). */
+/* Times read in the interface face; mono stays for what a machine wrote. */
 main td.num {
   font-family: var(--font-sans);
   font-size: var(--text-sm);
 }
 
-/* A table's row header is that row's title. */
 main tbody th[scope="row"] {
   color: var(--color-heading);
   font-size: var(--text-lg);

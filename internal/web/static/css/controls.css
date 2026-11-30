@@ -1,14 +1,9 @@
-/* Controls: the segmented control, step bar, tabs, checkboxes and radios,
-   disclosures, row menus, and the focus ring's gap. */
 @layer components {
-/* Single-column grids use minmax(0, 1fr), so a long word or a wide child
-   cannot push the track past its box (DESIGN 7, 320 px rules). */
 .steps {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* A link standing alone in a list, or beside an imported folder's
-   checkbox, is a full-size target (DESIGN 6, "The 320 px rules", rule 3). */
+/* A lone link is a full-size target (DESIGN 6, 320 px rule 3). */
 fieldset > .check + a {
   display: inline-flex;
   align-items: center;
@@ -19,9 +14,8 @@ fieldset > .check + a {
   justify-self: start;
 }
 
-/* The box sits on the words' first line, and the first line sits where a
-   one-line label's does: centred in the 44 px row. So a label that wraps
-   starts level with its one-line neighbours. */
+/* The box sits on the first line, centred in the 44 px row, so a wrapped label
+   starts level with its neighbours. */
 .check {
   display: flex;
   align-items: flex-start;
@@ -38,18 +32,14 @@ fieldset > .check + a {
   inline-size: 1.25rem;
   block-size: 1.25rem;
   margin: 0;
-  /* The label's line, so 1lh below is the first line's height. */
   font: inherit;
   line-height: inherit;
   margin-block-start: calc((1lh - 1.25rem) / 2);
   accent-color: var(--color-selected);
 }
 
-/* Select all heads a list of ticked boxes: the same label as a row's, drawn
-   only once script can tick them all. Where the list's panels are their own
-   plates (Deleted worlds), its box lines up with theirs. It is only as wide as
-   its words, so a click on the blank part of its row ticks nothing, and it
-   keeps its room while hidden, so showing it on load moves nothing. */
+/* Select all shows only with script; as wide as its words, and keeps its room
+   while hidden so nothing moves on load. */
 .select-all {
   inline-size: fit-content;
 }
@@ -62,7 +52,6 @@ fieldset > .check + a {
   padding-inline: calc(var(--card-pad) + var(--border-width));
 }
 
-/* Below 360 px the plates lie flat, with no frame or side padding. */
 @media (max-width: 22.4rem) {
   .panels > .select-all {
     padding-inline: 0;
@@ -78,7 +67,6 @@ fieldset > .check + a {
   list-style: none;
 }
 
-/* The word and the step side by side, so each step is one row even on a phone. */
 .steps > li {
   display: grid;
   grid-template-columns: 6rem minmax(0, 1fr);
@@ -91,8 +79,7 @@ fieldset > .check + a {
   font-weight: 600;
 }
 
-/* A narrow panel, such as a phone at large text, puts the word above the
-   step, so the step's name keeps the full width (DESIGN 3). */
+/* A narrow panel puts the word above the step (DESIGN 3). */
 @container (max-width: 14rem) {
   .steps > li {
     grid-template-columns: minmax(0, 1fr);
@@ -114,8 +101,8 @@ fieldset > .check + a {
   border-radius: var(--radius-lg);
 }
 
-/* A tab is a radio drawn as the sub-navigation's tab (DESIGN 6): the arrow
-   keys move between them, and the group is one tab stop. */
+/* A tab is a radio drawn as a sub-navigation tab: arrow keys move, one tab stop
+   (DESIGN 6). */
 .tab {
   position: relative;
   display: flex;
@@ -144,12 +131,8 @@ fieldset > .check + a {
   outline-offset: -3px;
 }
 
-/* A foldout (DESIGN 7.8): a bold label with the disclosure chevron after
-   it, no face at rest. Hover fills the row; the side padding and its
-   negative margin keep the words still. 44 px on touch, compact with a
-   fine pointer. Only a foldout directly after another gets a line above
-   it, so stacked rows (Generate's planets) read as a list. The player
-   name in the players table keeps its own look (8.12). */
+/* A foldout (DESIGN 7.8): bold label and chevron, no face at rest; only a
+   foldout after another gets a line above. */
 .disclosure:not(.player-actions) > summary {
   display: block;
   min-block-size: var(--target-min);
@@ -163,16 +146,13 @@ fieldset > .check + a {
   overflow-wrap: anywhere;
 }
 
-/* Disclosure triangles are quiet too, where a details still shows one. */
 details > summary::marker,
 summary::-webkit-details-marker {
   color: var(--color-text-muted);
 }
 
-/* The disclosure chevron (DESIGN 7.8): one mark for every foldout, menu
-   and disclosure button, drawn from --i-chevron in the muted colour, so
-   orange stays for the primary action, the current place and focus. It
-   points down while closed and up while open. A page may place it, never
+/* One chevron for every foldout, menu and disclosure, in muted colour so orange
+   stays for action, place and focus (DESIGN 7.8). A page may place it, never
    redraw it. */
 :is(.disclosure, .menu, .menu__langs, .plan-panel__list) > summary {
   list-style: none;
@@ -199,12 +179,11 @@ summary::-webkit-details-marker {
   transform: rotate(-90deg);
 }
 
-/* In a foldout's line of words the chevron keeps a gap from the label. */
 .disclosure:not(.player-actions, .emergency) > summary::after {
   margin-inline-start: var(--space-2);
 }
 
-/* The chevron is painted through a mask, which forced colours would drop. */
+/* A mask is dropped in forced colours. */
 @media (forced-colors: active) {
   :is(.disclosure, .menu, .menu__langs, .plan-panel__list) > summary::after {
     forced-color-adjust: none;
@@ -240,8 +219,7 @@ summary::-webkit-details-marker {
   gap: var(--space-3);
 }
 
-/* On a phone the tabs scroll as one strip rather than wrap a tab onto a
-   second line. */
+/* On a phone the tabs scroll as one strip rather than wrap. */
 @media (max-width: 40rem) {
   .js-on .tablist {
     overflow-x: auto;
@@ -254,11 +232,8 @@ summary::-webkit-details-marker {
   }
 }
 
-/* Every checkbox and radio is drawn, so an empty one never reads as
-   disabled in dark: a sunk 20 px box with a 12 px gap to its words (.check);
-   chosen, the heading colour fills it under a tick. The fill is neutral, so
-   orange stays the primary action's. A segment's or tab's radio is hidden
-   by its own rule. */
+/* Every box is drawn, so an empty one never reads as disabled in dark; the fill
+   is neutral so orange stays the primary action's. */
 input:is([type="checkbox"], [type="radio"]) {
   appearance: none;
   display: inline-grid;
@@ -313,9 +288,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
   cursor: not-allowed;
 }
 
-/* A checkbox for "some of these" (a select-all over a part-ticked list) is
-   filled like a ticked one, under a dash. In forced colours it is the
-   system's own control, which draws the mixed state itself. */
+/* "Some of these": filled under a dash; forced colours use the system control. */
 input[type="checkbox"]:indeterminate {
   background: var(--color-heading);
   border-color: var(--color-heading);
@@ -326,8 +299,7 @@ input[type="checkbox"]:indeterminate::before {
   transform: scale(1);
 }
 
-/* A tab's radio is hidden but stays focusable; the whole label is its
-   target. It comes after the drawn box, whose rule has the same weight. */
+/* Hidden but focusable; after the drawn box, whose rule has the same weight. */
 .tab input {
   position: absolute;
   inline-size: 1px;
@@ -348,13 +320,10 @@ input[type="checkbox"]:indeterminate::before {
   }
 }
 
-/* A ticked row takes the raised face, so a selection reads at a glance. */
 tbody tr:has(> td > .check > input:checked) {
   background: var(--color-raised);
 }
 
-/* A mod row's More actions menu: a 44 px button with three dots, opening a
-   small panel of the row's rarer actions under it, at the row's end. */
 .row-menu {
   position: relative;
   flex: none;
@@ -425,10 +394,7 @@ tbody tr:has(> td > .check > input:checked) {
   text-decoration: none;
 }
 
-/* A mod row's menu button says "More" beside its dots, so the way to
-   Change version, Disable and Remove reads at a glance. It is a bordered
-   secondary button, the height, radius and border of the row's Update
-   button beside it. */
+/* "More" beside the dots reads at a glance; drawn like the row's Update button. */
 .row-menu > summary.row-menu__toggle {
   inline-size: auto;
   min-inline-size: var(--target-min);
@@ -499,9 +465,8 @@ tbody tr:has(> td > .check > input:checked) {
   pointer-events: none;
 }
 
-/* Focus: a gap in the colour behind the control, then the ring, so it reads
-   on orange as on grey. A plate sets --focus-gap to its own face, so the gap
-   never draws a band of the page inside a plate. */
+/* A gap in the colour behind, then the ring, so focus reads on any face; a
+   plate sets --focus-gap to its own face. */
 :focus-visible {
   box-shadow: 0 0 0 2px var(--focus-gap, var(--color-bg));
 }
@@ -551,8 +516,6 @@ tbody tr:has(> td > .check > input:checked) {
   }
 }
 
-/* A segment that holds a radio is a full 44 px target, as every other
-   label of a radio is. */
 .js-on .tablist > .tab {
   min-block-size: var(--target-min);
 }
