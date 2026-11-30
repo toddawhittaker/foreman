@@ -288,6 +288,7 @@
   "worlds.upload.no_length": "Tu navegador no indicó el tamaño del archivo. Vuelve a intentarlo desde el formulario de subida.",
   "worlds.upload.not_zip": "Este archivo no es un archivo zip.",
   "worlds.upload.too_large": "El archivo supera el límite de {limit}.",
+  "worlds.upload.too_many_entries": "Este archivo zip contiene demasiadas entradas, así que se rechazó.",
   "worlds.upload.unpack_limit": "Este archivo zip ocuparía más de {limit} al descomprimirse, así que se rechazó.",
   "worlds.upload.unreadable": "Foreman no pudo leer la subida. Recarga la página y vuelve a intentarlo.",
   "worlds.upload.unsafe_entry": "Este archivo zip contiene una entrada con un nombre no seguro, así que se rechazó.",

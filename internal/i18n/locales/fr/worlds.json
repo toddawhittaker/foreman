@@ -288,6 +288,7 @@
   "worlds.upload.no_length": "Votre navigateur n’a pas indiqué la taille du fichier. Réessayez depuis le formulaire d’envoi.",
   "worlds.upload.not_zip": "Ce fichier n’est pas un fichier zip.",
   "worlds.upload.too_large": "Le fichier dépasse la limite de {limit}.",
+  "worlds.upload.too_many_entries": "Ce fichier zip contient trop d’entrées ; il a donc été refusé.",
   "worlds.upload.unpack_limit": "Ce fichier zip dépasserait {limit} une fois décompressé ; il a donc été refusé.",
   "worlds.upload.unreadable": "Foreman n’a pas pu lire l’envoi. Rechargez la page et réessayez.",
   "worlds.upload.unsafe_entry": "Ce fichier zip contient une entrée dont le nom n’est pas sûr ; il a donc été refusé.",
