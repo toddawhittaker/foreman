@@ -404,8 +404,9 @@ type worldRun struct {
 	inspectErr    error // the last inspect failed
 	expectRunning bool  // the game should be running: an exit nobody asked for is a crash
 	stopping      bool  // Foreman asked the container to stop: its exit is never a crash (SPEC 7.6)
-	// crashFacts is the crash history since a container was last started
-	// or taken on; it outlives the container (SPEC 8.7, 8.9).
+	// crashFacts is the crash history since a container was last started;
+	// taking one on keeps lastCrash. It outlives the container (SPEC 8.7,
+	// 8.9).
 	crashFacts
 	crashStopping bool // a crash-loop stop is waiting on Docker; one at a time (SPEC 8.9)
 	run           runState
@@ -534,8 +535,9 @@ const maxRunStarts = 64
 
 // runState is what the log said about the current run of the game. A new
 // run replaces it whole. The players seen (joins) and the save count
-// (save) are not in it: a new run tells each of them it ended, since the
-// save count keeps counting across runs.
+// (save) are not in it, since the save count keeps counting across runs:
+// every new run tells the players it ended, and every one but a start
+// tells the save count, which a start leaves to the map-loading line.
 type runState struct {
 	inGame     bool
 	loadFailed bool

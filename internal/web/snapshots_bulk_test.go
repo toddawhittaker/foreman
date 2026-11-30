@@ -187,7 +187,7 @@ func TestBulkDeleteWarnsAboutRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := hn.worlds.SetGameVersionHeld(id, "2.0.73"); err != nil {
+	if err := hn.worlds.SetGameVersionHeld(id, snap, "2.0.73"); err != nil {
 		t.Fatal(err)
 	}
 	body := hn.post(PathSnapshotsReview, url.Values{"snap": {ref(id, snap.Name)}}, withCookie(c)).Body.String()

@@ -101,7 +101,8 @@ func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, versi
 	}
 
 	o.begin(StepSnapshotUpdate)
-	if _, err := c.worlds.AutoSnapshot(id, world.ReasonGameUpdate, world.LabelBeforeUpdate, by.Username); err != nil {
+	snap, err := c.worlds.AutoSnapshot(id, world.ReasonGameUpdate, world.LabelBeforeUpdate, by.Username)
+	if err != nil {
 		return fmt.Errorf("take the snapshot before the update: %w", err)
 	}
 	o.done(StepSnapshotUpdate)
@@ -109,7 +110,7 @@ func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, versi
 	o.begin(StepSetVersion)
 	// Once the snapshot is taken the version is set, even if a forced stop
 	// arrives, so the world never sits between versions.
-	if err := c.worlds.SetGameVersionHeld(id, version); err != nil {
+	if err := c.worlds.SetGameVersionHeld(id, snap, version); err != nil {
 		return err
 	}
 	o.done(StepSetVersion)
@@ -142,14 +143,22 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 		return world.Snapshot{}, err
 	}
 	defer unlock()
-	// A newer Foreman's world is never changed, so it is refused before the
-	// stop, which would save the game (SPEC 5.1). There is no refused
-	// rollback to audit.
-	if errors.Is(c.startRefusal(id), world.ErrNewerFormat) {
+	// A newer Foreman's world is never changed, and a newer Foreman's
+	// snapshot is never put back, so both are refused before the stop,
+	// which would save the game (SPEC 5.1). There is no refused rollback to
+	// audit.
+	meta, err := c.readMeta(id)
+	if err != nil {
+		return world.Snapshot{}, err
+	}
+	if meta.Newer() {
 		return world.Snapshot{}, world.ErrNewerFormat
 	}
 	snap, version, err := c.worlds.RollbackTarget(id)
 	if err != nil {
+		return world.Snapshot{}, err
+	}
+	if err := c.worlds.CheckSnapshotFormat(id, snap.Name); err != nil {
 		return world.Snapshot{}, err
 	}
 	if err := c.audit(ctx, by, AuditRollback, id, "to "+version+" from snapshot "+snap.Name); err != nil {

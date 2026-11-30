@@ -1454,11 +1454,16 @@ the block padding is `--space-2` so a two-line label is not cramped.
 - A group of radios or checkboxes is a `fieldset` with a `legend` styled
   like a label.
 - **Radio cards.** A choice among a few named options, each with a line of
-  description (webhook Service, API token Scope), is a set of radio cards
-  (`.choice-card`): a hairline `line-strong` frame, 12 by 16 px padding,
-  the radio at the card's top start and its description indented past it.
-  The whole card picks it; chosen, the card takes the `accent-bg` face, the
-  `selected` border and a 2 px `selected` bottom edge. The save that loads next (SPEC 7.11) is chosen with a "Load next" button on each row of the saves table (DESIGN 8.3).
+  description (webhook Service, API token Scope, Import's ways in), is a set of radio cards
+  (`.choice-card`, in `forms.css`): a hairline `line-strong` frame,
+  12 by 16 px padding, the radio at the card's top start and its
+  description indented past it. The whole card picks it; hovered, the frame
+  takes the `border` colour; chosen, the card takes the `accent-bg` face,
+  the `selected` border and a 2 px `selected` bottom edge. Keyboard focus
+  shows on the radio's own ring, not on the card. A card that opens a page
+  with its main choice, as Import's three ways in do (7.12), adds
+  `.choice-card--large`: 16 by 24 px padding and the name at `text-lg`,
+  since the card stands for the form under it. Nothing else changes.
 - **File inputs** are native, inside the same 44 px box as other
   fields. `::file-selector-button` is styled as a secondary button (7.1):
   transparent face, text `text`, weight 600, `secondary-hover` on hover, `padding-inline: var(--space-4)`, a 1px `border` rule on its
@@ -2359,7 +2364,8 @@ wrote has no card.
 **Import** is the third way in on the Import page. The page opens with three
 choice cards, "Upload a save", "Import a folder" (with the import folder's
 path) and "Import a world file", in one group whose visually hidden legend
-is "How to import". Each card is named by its title alone, and its line of
+is "How to import". They are large radio cards (7.2, `.choice-card--large`).
+Each card is named by its title alone, and its line of
 text is its description. The page shows only
 the chosen way's form (CSS only; each card is a radio and a label, and the
 radio stays tick-sized at the card's top). Folders waiting in the import
@@ -5455,8 +5461,8 @@ stylesheet.
 | `base.css` | base | The fonts, the reset, rules for plain elements (any selector with no class, id or attribute), and small utilities such as `.visually-hidden`, `.js-only` and `.nowrap` |
 | `buttons.css` | components | Buttons and rows of buttons (`.actions`, `.row-actions`) |
 | `tables.css` | components | Tables and their stacked form on a narrow card |
-| `plates.css` | components | Panels, cards, plates and their title band, section heads, groups, facts, the Danger zone and the split layout |
-| `forms.css` | components | Fields, labels, hints, the required mark, setting rows, copy fields, confirmations and the form footer |
+| `plates.css` | components | Panels, cards, plates and their title band, section heads, groups, facts, the Danger zone, the split layout and the dialogs (About, leave) |
+| `forms.css` | components | Fields, labels, hints, the required mark, radio cards, setting rows, copy fields, confirmations and the form footer |
 | `messages.css` | components | Messages, notes, empty states, the working bar, toggletips, badges and the server-state badge |
 | `controls.css` | components | The segmented control, step bar, tabs, checkboxes and radios, disclosures, row menus, and the focus ring's gap |
 | `shell.css` | components | The top bar, account menu, page header, breadcrumb, sub-navigation, the page frame and the sign-in gate, and the link hover |

@@ -485,7 +485,9 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 	p.ModsNotice = s.planner != nil
 	p.LoadsNext = s.loadsNext(sum.ID)
 	s.switchNames(&p)
-	if p.HaveResult && p.Result.Err == nil && p.Result.Action == game.AuditUpdate {
+	// An update sets the version only after its "Before update" snapshot, so
+	// one that failed with the version set has a rollback too (SPEC 10.3).
+	if p.HaveResult && p.Result.Action == game.AuditUpdate && (p.Result.Err == nil || p.Result.Version == sum.GameVersion && !game.IsRefusal(p.Result.Err)) {
 		p.Rollback = s.rollbackOffer(sum.ID, PathServer)
 	}
 	if st.State == game.StateCrashLooping {

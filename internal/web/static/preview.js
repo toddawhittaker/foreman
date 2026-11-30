@@ -30,8 +30,8 @@ function startPreviewWithForm(start) {
 startPreviewWithForm(() => {
   const strings = JSON.parse(document.getElementById("i18n").textContent);
   const formEl = () => document.getElementById("generate-form");
-  // Generate's radio is ticked for the settings, and step 3 has the settings only, in a hidden field.
-  const settingsMode = () => formEl().querySelector('#mode-settings:checked, input[type="hidden"][name="mode"][value="settings"]');
+  // Step 4 has the settings only, in a hidden field.
+  const settingsMode = () => formEl().querySelector('input[type="hidden"][name="mode"][value="settings"]');
   const button = () => document.getElementById("preview-button");
   if (!formEl() || !button()) return;
   const path = button().getAttribute("formaction");
@@ -393,14 +393,6 @@ startPreviewWithForm(() => {
     territories(true);
   });
 
-  // A pasted exchange string is needed before there is anything to draw.
-  function nothingToDraw() {
-    const form = formEl();
-    const exchange = form.querySelector("#mode-exchange");
-    const text = form.querySelector("#exchange-string");
-    return exchange && exchange.checked && text && text.value.trim() === "";
-  }
-
   // A draw after a settings change (change true) made in the large view
   // shows a drawing line there, as the page does, not read out, and says
   // when the new map is ready.
@@ -410,11 +402,6 @@ startPreviewWithForm(() => {
     dropAsked();
     waiting = false;
     const n = sent;
-    if (nothingToDraw()) {
-      const slot = document.getElementById("preview");
-      if (slot) slot.replaceChildren();
-      return;
-    }
     // Sent as htmx sends a form, URL-encoded.
     const body = new URLSearchParams(new FormData(formEl()));
     body.set("auto", "1");

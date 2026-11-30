@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -87,6 +88,18 @@ func TestStartBlocked(t *testing.T) {
 		}), true},
 		{"image missing", serverCase(game.StateStopped, func(p *ServerPage) {
 			p.Result, p.HaveResult = actionResult{Action: game.AuditStart, Err: game.ErrImageMissing}, true
+		}), false},
+		// The check after a restart's stop fails the restart rather than
+		// refusing it, and a Start is refused the same way (SPEC 7.4).
+		{"restart's check after the stop", serverCase(game.StateStopped, func(p *ServerPage) {
+			p.Result, p.HaveResult = actionResult{Action: game.AuditRestart, Err: errors.Unwrap(errSaveNewer)}, true
+		}), true},
+		{"update's check after the version", serverCase(game.StateStopped, func(p *ServerPage) {
+			p.Result, p.HaveResult = actionResult{Action: game.AuditUpdate, Version: "2.1.24", Err: errors.Unwrap(errSaveNewer)}, true
+		}), true},
+		// A refused update changed nothing, so the world's own Start may work.
+		{"refused update", serverCase(game.StateStopped, func(p *ServerPage) {
+			p.Result, p.HaveResult = actionResult{Action: game.AuditUpdate, Version: "2.1.25", Err: errSaveNewer}, true
 		}), false},
 	}
 	for _, c := range cases {

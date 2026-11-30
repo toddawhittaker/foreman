@@ -93,7 +93,7 @@
       // they changed, so focus, zoom, ticked layers and a screen reader's
       // place in a kept picture survive each poll.
       if (next.dataset.state === "drawing") {
-        for (const sel of [".factorymap__summary", ".factorymap__draw", "#fm-refused"]) {
+        for (const sel of [".factorymap__summary", ".factorymap__draw"]) {
           const old = region.querySelector(sel);
           const now = next.querySelector(sel);
           if (old && now) {

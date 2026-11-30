@@ -32,8 +32,12 @@ func CheckUpdateTarget(meta Meta, target string) error {
 }
 
 // SetGameVersionHeld pins the world to a game version (SPEC 10.3). The
-// caller holds Lock(id) and has taken the snapshot the update needs.
-func (m *Manager) SetGameVersionHeld(id, version string) error {
+// caller holds Lock(id); before is the snapshot it took for the update, and
+// any other is refused (SPEC 6.2).
+func (m *Manager) SetGameVersionHeld(id string, before Snapshot, version string) error {
+	if err := checkSnapshotFirst(id, before); err != nil {
+		return err
+	}
 	if !SupportedGameVersion(version) {
 		return ErrVersionUnsupported
 	}

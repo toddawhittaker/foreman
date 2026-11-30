@@ -171,7 +171,7 @@ async function setUpMatrix(page: Page, foreman: Foreman, fakeGame: FakeGame): Pr
   await page.goto("/worlds/base/update");
   await page.getByLabel("Or type a version").fill("2.1.25");
   await page.getByRole("button", { name: "Update game version" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL(/:\d+\/(\?result=1)?$/); // the toast drops ?result once shown
   await expect(page.locator("main h1 .state")).toHaveText("Stopped", live);
   await expect.poll(() => page.request.get("/worlds/base/rollback").then((r) => r.status()), live).toBe(200);
 
