@@ -588,18 +588,27 @@ type mcpGeneralOut struct {
 }
 
 func (s *server) mcpGeneral(ctx context.Context) mcpGeneralOut {
-	return mcpGeneralOf(s.generalValues(ctx), s.readBool(ctx, settingUpdateCheck), s.readBool(ctx, settingWikiIcons))
+	return mcpGeneralOf(s.generalValues(ctx), s.generalSwitchValues(ctx))
 }
 
-func mcpGeneralOf(v map[string]int, updateCheck, wikiIcons bool) mcpGeneralOut {
+// generalSwitchValues reads every General switch by Key.
+func (s *server) generalSwitchValues(ctx context.Context) map[string]bool {
+	out := make(map[string]bool, len(generalSwitches))
+	for _, d := range generalSwitches {
+		out[d.Key] = s.readBool(ctx, d)
+	}
+	return out
+}
+
+func mcpGeneralOf(v map[string]int, sw map[string]bool) mcpGeneralOut {
 	return mcpGeneralOut{
 		SnapshotRetention:    v[settingSnapshotRetention.Key],
 		StopCountdownSeconds: v[settingStopCountdown.Key],
 		AuditRetentionDays:   v[settingAuditRetention.Key],
 		SaveUploadMB:         v[settingSaveUpload.Key],
 		ModUploadMB:          v[settingModUpload.Key],
-		UpdateCheck:          updateCheck,
-		WikiIcons:            wikiIcons,
+		UpdateCheck:          sw[settingUpdateCheck.Key],
+		WikiIcons:            sw[settingWikiIcons.Key],
 	}
 }
 
@@ -637,13 +646,15 @@ type mcpSetSettingsOut struct {
 }
 
 // generalSeen is the state a preview shows: every current value.
-func generalSeen(v map[string]int, updateCheck, wikiIcons bool) string {
-	var b strings.Builder
+func generalSeen(v map[string]int, sw map[string]bool) string {
+	var parts []string
 	for _, d := range generalSettings {
-		fmt.Fprintf(&b, "%s=%d ", d.Key, v[d.Key])
+		parts = append(parts, fmt.Sprintf("%s=%d", d.Key, v[d.Key]))
 	}
-	fmt.Fprintf(&b, "%s=%t %s=%t", settingUpdateCheck.Key, updateCheck, settingWikiIcons.Key, wikiIcons)
-	return b.String()
+	for _, d := range generalSwitches {
+		parts = append(parts, fmt.Sprintf("%s=%t", d.Key, sw[d.Key]))
+	}
+	return strings.Join(parts, " ")
 }
 
 // trimWill is the General confirm page's trim lines in English, or none
@@ -684,19 +695,16 @@ func (s *server) mcpSetSettings(ctx context.Context, req *mcp.CallToolRequest, i
 			changes = append(changes, mcpGeneralChange{Setting: d.Key, From: current[d.Key], To: *n})
 		}
 	}
-	currentCheck := s.readBool(ctx, settingUpdateCheck)
-	wantCheck := currentCheck
-	if in.UpdateCheck != nil && *in.UpdateCheck != currentCheck {
-		wantCheck = *in.UpdateCheck
-		changes = append(changes, mcpGeneralChange{Setting: settingUpdateCheck.Key, From: currentCheck, To: wantCheck})
+	askedSwitch := map[string]*bool{settingUpdateCheck.Key: in.UpdateCheck, settingWikiIcons.Key: in.WikiIcons}
+	currentSw := s.generalSwitchValues(ctx)
+	wantSw := maps.Clone(currentSw)
+	for _, d := range generalSwitches {
+		if on := askedSwitch[d.Key]; on != nil && *on != currentSw[d.Key] {
+			wantSw[d.Key] = *on
+			changes = append(changes, mcpGeneralChange{Setting: d.Key, From: currentSw[d.Key], To: *on})
+		}
 	}
-	currentIcons := s.readBool(ctx, settingWikiIcons)
-	wantIcons := currentIcons
-	if in.WikiIcons != nil && *in.WikiIcons != currentIcons {
-		wantIcons = *in.WikiIcons
-		changes = append(changes, mcpGeneralChange{Setting: settingWikiIcons.Key, From: currentIcons, To: wantIcons})
-	}
-	out := mcpSetSettingsOut{Changes: changes, Settings: mcpGeneralOf(want, wantCheck, wantIcons)}
+	out := mcpSetSettingsOut{Changes: changes, Settings: mcpGeneralOf(want, wantSw)}
 	if len(changes) == 0 {
 		out.Changes = []mcpGeneralChange{}
 		return mcpText("Nothing to change: every setting already has the value asked for, or none was named. Nothing was saved."), out, nil
@@ -706,7 +714,7 @@ func (s *server) mcpSetSettings(ctx context.Context, req *mcp.CallToolRequest, i
 		return nil, mcpSetSettingsOut{}, s.mcpFail("count what the new settings remove", err)
 	}
 	out.SnapshotsToRemove, out.WorldsAffected, out.AuditEntriesToDelete = trim.Snapshots, trim.Worlds, trim.AuditEntries
-	seen := generalSeen(current, currentCheck, currentIcons)
+	seen := generalSeen(current, currentSw)
 	preview := func() (*mcp.CallToolResult, mcpSetSettingsOut, error) {
 		p, err := s.mcpAsk(req, in, seen)
 		if err != nil {
@@ -722,8 +730,7 @@ func (s *server) mcpSetSettings(ctx context.Context, req *mcp.CallToolRequest, i
 	if was.moved(seen) {
 		return mcpRetryPreview(preview, "A setting changed since the preview, so nothing was saved. Here is a fresh preview and code.")
 	}
-	switches := map[string]bool{settingUpdateCheck.Key: wantCheck, settingWikiIcons.Key: wantIcons}
-	if err := s.saveGeneral(ctx, mcpActor(req), want, switches); err != nil {
+	if err := s.saveGeneral(ctx, mcpActor(req), want, wantSw); err != nil {
 		return nil, mcpSetSettingsOut{}, s.mcpFail("save the settings", err)
 	}
 	out.Done = true
