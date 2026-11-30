@@ -55,13 +55,13 @@ type Notifier struct {
 	// full is set once a dropped event is logged, and cleared when the
 	// queue drains, so a burst logs one line.
 	full atomic.Bool
-	// client holds the transport; attempt calls it directly, so no redirect
-	// is followed (SPEC 14.10). Each attempt has its own timeout, and backoff
-	// holds the wait before each retry.
-	client  *http.Client
-	guard   *guard
-	timeout time.Duration
-	backoff []time.Duration
+	// transport makes each attempt; with no client around it, no redirect
+	// is followed (SPEC 14.10). Each attempt has its own timeout, and
+	// backoff holds the wait before each retry.
+	transport http.RoundTripper
+	guard     *guard
+	timeout   time.Duration
+	backoff   []time.Duration
 }
 
 // New builds a Notifier. key is FOREMAN_SECRET_KEY, empty when unset: then
@@ -69,16 +69,14 @@ type Notifier struct {
 func New(rows Rows, key secret.Secret, log *slog.Logger) (*Notifier, error) {
 	g := newGuard()
 	n := &Notifier{
-		rows:  rows,
-		log:   log,
-		now:   time.Now,
-		queue: make(chan Message, QueueSize),
-		guard: g,
-		client: &http.Client{Transport: g.transport(), CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		}},
-		timeout: 5 * time.Second,
-		backoff: []time.Duration{time.Second, 5 * time.Second},
+		rows:      rows,
+		log:       log,
+		now:       time.Now,
+		queue:     make(chan Message, QueueSize),
+		guard:     g,
+		transport: g.transport(),
+		timeout:   5 * time.Second,
+		backoff:   []time.Duration{time.Second, 5 * time.Second},
 	}
 	if key.Reveal() != "" {
 		box, err := secret.NewBox(key)

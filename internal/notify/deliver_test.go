@@ -106,7 +106,7 @@ func TestTLSHandshakeEndsWithTheAttempt(t *testing.T) {
 	g.dial = func(ctx context.Context, network, _ string) (net.Conn, error) {
 		return d.DialContext(ctx, network, addr)
 	}
-	n.guard, n.client.Transport = g, g.transport()
+	n.guard, n.transport = g, g.transport()
 	n.timeout = 150 * time.Millisecond
 	raw := "https://stall.example/hook"
 	start := time.Now()

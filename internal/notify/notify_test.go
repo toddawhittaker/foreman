@@ -70,7 +70,7 @@ func newTest(t *testing.T, key string) (*Notifier, *store.Store, *syncBuffer) {
 	}
 	n.UseResolver(offline)
 	tls := httptest.NewTLSServer(http.NotFoundHandler())
-	n.client.Transport = tls.Client().Transport
+	n.transport = tls.Client().Transport
 	tls.Close()
 	n.timeout = 200 * time.Millisecond
 	n.backoff = []time.Duration{10 * time.Millisecond, 10 * time.Millisecond}
@@ -624,7 +624,7 @@ func TestKeyChangeMakesAddressesUnreadable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other.client, other.timeout, other.backoff = n.client, n.timeout, n.backoff
+	other.transport, other.timeout, other.backoff = n.transport, n.timeout, n.backoff
 	list, err := other.List(ctx)
 	if err != nil || len(list) != 1 || !list[0].Unreadable {
 		t.Fatalf("after the change: %+v, %v", list, err)

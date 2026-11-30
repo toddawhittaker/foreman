@@ -117,7 +117,7 @@ func CheckURL(p Preset, raw string) (string, error) {
 	if host == "" || u.Opaque != "" {
 		return "", ErrURLInvalid
 	}
-	if refusedName(host) {
+	if refusedName(u.Hostname()) {
 		return "", ErrURLRefused
 	}
 	switch p {

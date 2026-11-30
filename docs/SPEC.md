@@ -2269,13 +2269,20 @@ it.
   RFC 1918 and ULA addresses are allowed. An address is checked as the
   address it reaches: without an IPv6 zone, an IPv4-mapped address as
   IPv4, and a NAT64 address (`64:ff9b::/96`) as the IPv4 address it
-  carries. A host name that is not ASCII is refused when saved; the admin
-  enters its punycode (`xn--`) form. A name that cannot be looked up
+  carries. An IPv4-compatible address (`::/96`) and one in the local-use
+  NAT64 prefix (`64:ff9b:1::/48`) are refused outright. A NAT64 prefix the
+  operator's network chose for itself cannot be known, so an address in
+  one is checked as written: an accepted risk. A host name that is not
+  ASCII, as typed, is refused when saved; the admin enters its punycode
+  (`xn--`) form. A name that cannot be looked up
   within 2 seconds when saved is still saved and checked on each
   connection. Every address the Docker host's name has resolved to stays
   refused, so an answer that lacks one or a name that stops resolving
   forgets nothing, and until it first resolves, its port is refused on
-  every address. Webhook addresses and
+  every address. A connection on that port looks the name up again first,
+  so a socket proxy that moves is refused at its new address at once; if
+  that lookup gets no answer within the attempt, the connection is
+  refused. Webhook addresses and
   Pushover keys are secrets (14.8). (P1)
 
 8.12. **Delivery.** Emitting an event never blocks or delays a server

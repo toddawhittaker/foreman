@@ -6,7 +6,6 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"sync"
@@ -14,10 +13,6 @@ import (
 	"syscall"
 	"time"
 )
-
-// maxResponseBytes is as much of a target's reply as is read, so the
-// connection can be reused; the reply itself is not used.
-const maxResponseBytes = 64 << 10
 
 // HookQueueSize is how many events wait for one webhook. Each webhook has
 // its own queue and sender, so a slow or dead target delays only itself
@@ -179,16 +174,20 @@ func (n *Notifier) attempt(ctx context.Context, t target, r request) (retry bool
 	// The transport, not the client: the client reads a redirect's Location
 	// before it hands the answer back, and a malformed one would come back
 	// as an error to retry. Foreman follows no redirect (SPEC 14.10).
-	resp, err := n.client.Transport.RoundTrip(req)
+	resp, err := n.transport.RoundTrip(req)
 	if errors.Is(err, ErrAddressRefused) {
 		return false, ErrAddressRefused.Error()
 	}
 	if err != nil {
 		return true, describe(err)
 	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxResponseBytes))
+	// The reply is not used and no connection is kept, so the body is closed
+	// unread: a 101 answer's body is the connection itself, which the
+	// request's cancellation no longer reaches.
 	_ = resp.Body.Close()
 	switch c := resp.StatusCode; {
+	case c < 200:
+		return false, fmt.Sprintf("the target answered %d, which does not end a request", c)
 	case c >= 200 && c < 300:
 		return false, ""
 	case c >= 300 && c < 400:

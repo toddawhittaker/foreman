@@ -28,17 +28,30 @@ import (
 // never holds the address.
 var ErrAddressRefused = errors.New("the target's address is this machine, a link-local address or Foreman's Docker connection, which webhooks may not reach")
 
-// nat64 is the well-known NAT64 prefix: through a NAT64 gateway an address
-// in it reaches the IPv4 address in its last four bytes.
-var nat64 = netip.MustParsePrefix("64:ff9b::/96")
+var (
+	// nat64 is the well-known NAT64 prefix: through a NAT64 gateway an
+	// address in it reaches the IPv4 address in its last four bytes.
+	nat64 = netip.MustParsePrefix("64:ff9b::/96")
+	// ipv4Compatible is the deprecated ::a.b.c.d form, which some stacks
+	// still route to a.b.c.d, and nat64Local is the local-use NAT64 prefix
+	// (RFC 8215), whose gateway may carry the IPv4 address at any of
+	// several offsets. Both are refused outright.
+	ipv4Compatible = netip.MustParsePrefix("::/96")
+	nat64Local     = netip.MustParsePrefix("64:ff9b:1::/48")
+)
 
 // reached is the address a connection to a reaches, which every check and
 // comparison uses: without an IPv6 zone, which routing ignores for any
 // address that is not link-local and netip compares, an IPv4-mapped address
-// as IPv4, and a NAT64 address as the IPv4 address it carries.
+// as IPv4, and a NAT64 address as the IPv4 address it carries. It is the
+// zero Addr, which refusedAddr refuses, for an address whose IPv4 address
+// cannot be told.
 func reached(a netip.Addr) netip.Addr {
 	a = a.WithZone("").Unmap()
-	if nat64.Contains(a) {
+	switch {
+	case ipv4Compatible.Contains(a), nat64Local.Contains(a):
+		return netip.Addr{}
+	case nat64.Contains(a):
 		b := a.As16()
 		return netip.AddrFrom4([4]byte(b[12:]))
 	}
@@ -57,16 +70,17 @@ func refusedAddr(a netip.Addr) bool {
 // literal address a webhook may not reach, before any lookup. A name that
 // is not ASCII is refused too: a connection looks up its ASCII (punycode)
 // form, which the lookup made when it is saved would not, so the admin
-// enters that form.
+// enters that form. The host is checked as typed: lowercasing turns some
+// letters, such as the Kelvin sign, into ASCII ones.
 func refusedName(host string) bool {
-	host = strings.TrimSuffix(strings.ToLower(host), ".")
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
-		return true
-	}
 	for i := 0; i < len(host); i++ {
 		if host[i] >= utf8.RuneSelf {
 			return true
 		}
+	}
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
 	}
 	if a, err := netip.ParseAddr(host); err == nil {
 		return refusedAddr(a)
@@ -147,7 +161,7 @@ func (g *guard) setDocker(dockerHost string) {
 	g.dockerHost, g.dockerPort, g.dockerKnown = host, port, nil
 	g.mu.Unlock()
 	if host != "" {
-		g.lookUpDocker(context.Background(), true)
+		g.lookUpDocker(context.Background())
 	}
 }
 
@@ -244,96 +258,76 @@ func (g *guard) addrs(ctx context.Context, host string) ([]netip.Addr, error) {
 	return g.lookup(ctx, host)
 }
 
-// dockerAddrs is what the Docker host stands for: every address its name
-// has resolved to. Once it has any, they decide and a fresh lookup runs
-// beside the caller, so a slow name server delays no delivery. known is
-// false while the name has never resolved; then the Docker port is refused
-// on every address.
-func (g *guard) dockerAddrs(ctx context.Context) (addrs []netip.Addr, known bool) {
-	host, _ := g.docker()
-	if host == "" {
-		return nil, true
-	}
-	if addrs = g.dockerSet(); len(addrs) > 0 {
-		g.lookUpDocker(context.Background(), false)
-		return addrs, true
-	}
-	g.lookUpDocker(ctx, true)
-	addrs = g.dockerSet()
-	return addrs, len(addrs) > 0
-}
-
-// dockerSet is a copy of the Docker host's known addresses.
-func (g *guard) dockerSet() []netip.Addr {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return append([]netip.Addr(nil), g.dockerKnown...)
-}
-
-// lookUpDocker looks the Docker host's name up and adds what it answers to
-// the known addresses. Lookups run one at a time. With wait, the caller
-// waits for its turn and for the lookup, within ctx and saveLookupTimeout;
-// without, the lookup runs in the background, and not at all while another
-// is running.
-func (g *guard) lookUpDocker(ctx context.Context, wait bool) {
+// lookUpDocker looks the Docker host's name up, within ctx and
+// saveLookupTimeout, and adds what it answers to the known addresses.
+// Lookups run one at a time. It reports whether the name server answered
+// in time: a name that does not exist is an answer and adds nothing, while
+// a timeout or a failed server is not.
+func (g *guard) lookUpDocker(ctx context.Context) bool {
 	select {
 	case g.dockerLookup <- struct{}{}:
-	default:
-		if !wait {
-			return
-		}
-		select {
-		case g.dockerLookup <- struct{}{}:
-		case <-ctx.Done():
-			return
+	case <-ctx.Done():
+		return false
+	}
+	defer func() { <-g.dockerLookup }()
+	host, _ := g.docker()
+	ctx, cancel := context.WithTimeout(ctx, saveLookupTimeout)
+	defer cancel()
+	found, err := g.addrs(ctx, host)
+	if err != nil {
+		var dnsErr *net.DNSError
+		return ctx.Err() == nil && errors.As(err, &dnsErr) && dnsErr.IsNotFound
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if host != g.dockerHost {
+		// setDocker named another host meanwhile; keep nothing from this one.
+		return true
+	}
+	for _, a := range found {
+		if a = reached(a); a.IsValid() && !slices.Contains(g.dockerKnown, a) {
+			g.dockerKnown = append(g.dockerKnown, a)
 		}
 	}
-	look := func() {
-		defer func() { <-g.dockerLookup }()
-		host, _ := g.docker()
-		ctx, cancel := context.WithTimeout(ctx, saveLookupTimeout)
-		defer cancel()
-		found, err := g.addrs(ctx, host)
-		if err != nil {
-			return
-		}
-		g.mu.Lock()
-		defer g.mu.Unlock()
-		if host != g.dockerHost {
-			// setDocker named another host meanwhile; keep nothing from this one.
-			return
-		}
-		for _, a := range found {
-			if a = reached(a); !slices.Contains(g.dockerKnown, a) {
-				g.dockerKnown = append(g.dockerKnown, a)
-			}
-		}
+	return true
+}
+
+// onDockerPort reports whether port is the Docker host's.
+func (g *guard) onDockerPort(port int) bool {
+	host, dockerPort := g.docker()
+	return host != "" && port == dockerPort
+}
+
+// dockerRefuses reports whether a connection to a on port reaches the
+// Docker host as far as is known now: port is its port, and a is one of
+// its addresses or none is known yet. It looks nothing up.
+func (g *guard) dockerRefuses(a netip.Addr, port int) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.dockerHost == "" || port != g.dockerPort {
+		return false
 	}
-	if wait {
-		look()
-	} else {
-		go look()
-	}
+	return len(g.dockerKnown) == 0 || slices.Contains(g.dockerKnown, reached(a))
 }
 
 // anyRefused reports whether a webhook may not connect to one of addrs on
-// port.
+// port. On the Docker port the Docker host is looked up again first, so a
+// socket proxy that has just moved is refused at its new address; when
+// that lookup does not answer within ctx, the connection is refused.
 func (g *guard) anyRefused(ctx context.Context, addrs []netip.Addr, port int) bool {
 	for _, a := range addrs {
 		if refusedAddr(a) {
 			return true
 		}
 	}
-	host, dockerPort := g.docker()
-	if host == "" || port != dockerPort {
+	if !g.onDockerPort(port) {
 		return false
 	}
-	docker, known := g.dockerAddrs(ctx)
-	if !known {
+	if !g.lookUpDocker(ctx) {
 		return true
 	}
 	for _, a := range addrs {
-		if slices.Contains(docker, reached(a)) {
+		if g.dockerRefuses(a, port) {
 			return true
 		}
 	}
@@ -343,7 +337,7 @@ func (g *guard) anyRefused(ctx context.Context, addrs []netip.Addr, port int) bo
 // control is the dialer's last check, on the address it is connecting to.
 func (g *guard) control(_, address string, _ syscall.RawConn) error {
 	ap, err := netip.ParseAddrPort(address)
-	if err != nil || refusedAddr(ap.Addr()) {
+	if err != nil || refusedAddr(ap.Addr()) || g.dockerRefuses(ap.Addr(), int(ap.Port())) {
 		return ErrAddressRefused
 	}
 	return nil
@@ -351,9 +345,13 @@ func (g *guard) control(_, address string, _ syscall.RawConn) error {
 
 // dialContext looks the host up, refuses the connection when any of its
 // addresses is refused, and dials the first maxDialAddrs checked addresses,
-// all within the attempt's deadline.
+// all within the attempt's deadline. That deadline is set on the
+// connection too, so it bounds the TLS handshake, which net/http times on
+// its own clock, and every read; the transport keeps no idle connection,
+// so the deadline never reaches a later attempt.
 func (g *guard) dialContext(ctx context.Context, network, address string) (net.Conn, error) {
-	if deadline, ok := ctx.Value(dialDeadlineKey{}).(time.Time); ok {
+	deadline, bounded := ctx.Value(dialDeadlineKey{}).(time.Time)
+	if bounded {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithDeadline(ctx, deadline)
 		defer cancel()
@@ -378,7 +376,14 @@ func (g *guard) dialContext(ctx context.Context, network, address string) (net.C
 	for _, a := range ordered[:min(len(ordered), maxDialAddrs)] {
 		aps = append(aps, netip.AddrPortFrom(a.Unmap(), uint16(port)))
 	}
-	return g.race(ctx, network, aps)
+	conn, err := g.race(ctx, network, aps)
+	if err == nil && bounded {
+		if err = conn.SetDeadline(deadline); err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
+	}
+	return conn, err
 }
 
 // interleave orders addresses so the two families alternate, the family of
@@ -470,11 +475,12 @@ func (g *guard) race(ctx context.Context, network string, aps []netip.AddrPort) 
 }
 
 // transport is an HTTP transport whose every connection goes through the
-// guard. It uses no proxy from the environment: a proxy would connect to
-// the target itself, out of the guard's sight.
+// guard and serves one attempt. It uses no proxy from the environment: a
+// proxy would connect to the target itself, out of the guard's sight.
 func (g *guard) transport() *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.Proxy = nil
+	t.DisableKeepAlives = true
 	t.DialContext = g.dialContext
 	return t
 }

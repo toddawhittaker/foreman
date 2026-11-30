@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -218,7 +219,7 @@ func TestDeliveryRefusesRebindToLoopback(t *testing.T) {
 	g.lookup = func(context.Context, string) ([]netip.Addr, error) {
 		return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
 	}
-	n.guard, n.client.Transport = g, g.transport()
+	n.guard, n.transport = g, g.transport()
 	addRaw(t, n, st, Generic, "http://hooks.example.org:"+port+"/hook/"+token, "en")
 	run(t, n)
 	n.Emit(Message{Event: Start, World: world})
@@ -499,15 +500,19 @@ func TestDockerRefreshesRunOneAtATime(t *testing.T) {
 	g := newGuard()
 	// Lookup i answers 172.18.0.i, after a pause long enough for lookups to
 	// overlap if they could.
+	var answers []netip.Addr
+	for i := 1; i <= 20; i++ {
+		answers = append(answers, netip.AddrFrom4([4]byte{172, 18, 0, byte(i)}))
+	}
 	var inFlight, most, calls atomic.Int32
 	g.lookup = func(context.Context, string) ([]netip.Addr, error) {
 		if c := inFlight.Add(1); c > most.Load() {
 			most.Store(c)
 		}
 		defer inFlight.Add(-1)
-		i := calls.Add(1)
+		i := min(int(calls.Add(1)), len(answers))
 		time.Sleep(5 * time.Millisecond)
-		return []netip.Addr{netip.AddrFrom4([4]byte{172, 18, 0, byte(i)})}, nil
+		return answers[i-1 : i], nil
 	}
 	g.dial = func(context.Context, string, string) (net.Conn, error) { return nil, errNoConnect }
 	g.setDocker("tcp://docker-proxy:2375")
@@ -516,11 +521,16 @@ func TestDockerRefreshesRunOneAtATime(t *testing.T) {
 		wg.Go(func() { _, _ = g.dialContext(ctx, "tcp", "203.0.113.9:2375") })
 	}
 	wg.Wait()
-	waitFor(t, "every answer to be recorded", func() bool { return len(g.dockerSet()) == int(calls.Load()) })
+	recorded := func() []netip.Addr {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		return slices.Clone(g.dockerKnown)
+	}
+	waitFor(t, "every answer to be recorded", func() bool { return len(recorded()) == int(calls.Load()) })
 	if m := most.Load(); m > 1 {
 		t.Errorf("%d lookups of the Docker host ran at once", m)
 	}
-	known := g.dockerSet()
+	known := recorded()
 	if len(known) < 2 {
 		t.Fatalf("only %d lookups ran", len(known))
 	}
@@ -654,7 +664,7 @@ func TestAttemptBoundsItsDials(t *testing.T) {
 			return nil, errNoConnect
 		}
 	}
-	n.guard, n.client.Transport = g, g.transport()
+	n.guard, n.transport = g, g.transport()
 	n.timeout = 150 * time.Millisecond
 	raw := "https://black-hole.example/hook"
 	start := time.Now()
