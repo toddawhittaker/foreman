@@ -104,12 +104,9 @@ func (s *server) mcpUpdateGameVersion(ctx context.Context, req *mcp.CallToolRequ
 	if !p.Refusal.IsZero() {
 		return nil, mcpVersionOut{}, errors.New(inEnglish(p.Refusal))
 	}
-	// The countdown matters only to a running game, as on the update page.
-	stop := game.StopOptions{Countdown: s.stopCountdown(ctx)}
-	if p.Running {
-		if stop, err = s.stopOptions(ctx, in.CountdownSeconds); err != nil {
-			return nil, mcpVersionOut{}, err
-		}
+	stop, err := s.runningStopOptions(ctx, p.Running, in.CountdownSeconds)
+	if err != nil {
+		return nil, mcpVersionOut{}, err
 	}
 	if err := world.CheckUpdateTarget(world.Meta{GameVersion: sum.GameVersion}, target); err != nil {
 		if msg := updateTargetError(err); !msg.IsZero() {
@@ -175,11 +172,9 @@ func (s *server) mcpRollbackGameVersion(ctx context.Context, req *mcp.CallToolRe
 	if !p.Error.IsZero() {
 		return nil, mcpVersionOut{}, errors.New(inEnglish(p.Error))
 	}
-	stop := game.StopOptions{Countdown: s.stopCountdown(ctx)}
-	if p.Running {
-		if stop, err = s.stopOptions(ctx, in.CountdownSeconds); err != nil {
-			return nil, mcpVersionOut{}, err
-		}
+	stop, err := s.runningStopOptions(ctx, p.Running, in.CountdownSeconds)
+	if err != nil {
+		return nil, mcpVersionOut{}, err
 	}
 	seen := strings.Join([]string{sum.ID, sum.GameVersion, p.Snapshot.Name, p.Version, strconv.FormatBool(p.Running)}, "\n")
 	preview := func() (*mcp.CallToolResult, mcpVersionOut, error) {
