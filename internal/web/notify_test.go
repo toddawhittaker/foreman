@@ -477,3 +477,46 @@ func TestWebhookPushover(t *testing.T) {
 	}
 	nh.wantNoKeys("the edits", "")
 }
+
+// SPEC 14.10: the add and edit forms refuse an address on Foreman's own
+// machine, a link-local address or the Docker connection, saying why and
+// without echoing it; a private address is saved.
+func TestWebhookFormRefusesUnreachableAddresses(t *testing.T) {
+	nh := newNotifyHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	nh.n.RefuseDocker("tcp://docker-proxy:2375")
+	c := nh.signIn()
+	ctx := context.Background()
+	const want = "Webhooks may not reach Foreman&#39;s own machine (localhost), a link-local address such as 169.254.169.254, or the Docker connection Foreman uses."
+	for _, raw := range []string{
+		"http://docker-proxy:2375/containers/x/restart?" + hookToken,
+		"http://127.0.0.1:8080/" + hookToken,
+		"http://localhost/" + hookToken,
+		"http://169.254.169.254/" + hookToken,
+	} {
+		rec := nh.post(PathNotifications+"/new", hookForm("generic", raw), withCookie(c))
+		body := rec.Body.String()
+		if rec.Code != http.StatusBadRequest || !strings.Contains(body, want) {
+			t.Errorf("%s: %d\n%s", raw, rec.Code, body)
+		}
+		if reValueAttr.MatchString(body) {
+			t.Errorf("%s: the address came back in the field", raw)
+		}
+		nh.wantNoAddress("a refused form", body)
+	}
+	if list, _ := nh.n.List(ctx); len(list) != 0 || len(nh.audits(AuditWebhookAdd)) != 0 {
+		t.Fatalf("a refused address was stored or audited: %+v", list)
+	}
+	nh.wantRedirect(nh.post(PathNotifications+"/new", hookForm("generic", "http://192.168.1.20:8080/"+hookToken), withCookie(c)),
+		PathNotifications+"?done=added&host=192.168.1.20&preset=generic")
+	list, _ := nh.n.List(ctx)
+	if len(list) != 1 {
+		t.Fatalf("the private address was not stored: %+v", list)
+	}
+	rec := nh.post(webhookPath(list[0].ID), hookForm("generic", "http://docker-proxy:2375/"+hookToken), withCookie(c))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("edit: %d\n%s", rec.Code, rec.Body.String())
+	}
+	if got, _ := nh.n.Get(ctx, list[0].ID); got.Host != "192.168.1.20" {
+		t.Errorf("the edit saved a refused address: %+v", got)
+	}
+}
