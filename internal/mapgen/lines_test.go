@@ -1,6 +1,7 @@
 package mapgen
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 )
@@ -61,5 +62,43 @@ func TestALineAddedToTheListIsSeen(t *testing.T) {
 	}
 	if got, ok := Line("2.2.3"); !ok || got != "2.2" {
 		t.Errorf("Line(2.2.3) = %q, %v", got, ok)
+	}
+}
+
+// Each line's own facts: its terrain keys, its achievement rules and the
+// patches where its map-settings layout changes (SPEC 5.6).
+func TestEachLineKnowsItsOwnFacts(t *testing.T) {
+	keys11 := TerrainKeys{"control-setting:moisture:frequency:multiplier", "control-setting:aux:frequency:multiplier",
+		"control-setting:moisture:bias", "control-setting:aux:bias"}
+	keys2x := TerrainKeys{"control:moisture:frequency", "control:aux:frequency", "control:moisture:bias", "control:aux:bias"}
+	cases := map[string]struct {
+		keys    TerrainKeys
+		rules   []achievementRule
+		layouts []string // the layout of x.0, x.12, x.13, x.17, x.18, x.30
+		planets bool
+	}{
+		"1.1": {keys11, rules11, []string{"1.1.0", "1.1.0", "1.1.0", "1.1.0", "1.1.0", "1.1.0"}, false},
+		"2.0": {keys2x, append(slices.Clone(rules2x), rules20...), []string{"2.0.0", "2.0.0", "2.0.0", "2.0.0", "2.0.0", "2.0.0"}, true},
+		"2.1": {keys2x, append(slices.Clone(rules2x), rules21...), []string{"2.1.0", "2.1.0", "2.1.13", "2.1.13", "2.1.18", "2.1.18"}, true},
+	}
+	for line, want := range cases {
+		if k, ok := TerrainKeysOf(line); !ok || k != want.keys {
+			t.Errorf("%s: terrain keys %+v, %v", line, k, ok)
+		}
+		got := achievementRules(line)
+		if !slices.Equal(got[len(enemyRules(line)):], want.rules) {
+			t.Errorf("%s: achievement rules %v", line, got)
+		}
+		for i, p := range []int{0, 12, 13, 17, 18, 30} {
+			if l, ok := MapSettingsLayout(fmt.Sprintf("%s.%d", line, p)); !ok || l != want.layouts[i] {
+				t.Errorf("%s.%d: layout %q, %v; want %q", line, p, l, ok, want.layouts[i])
+			}
+		}
+		if c := Builtin(line, true); c.NoPlanets == want.planets || c.SpaceAge != want.planets {
+			t.Errorf("%s: catalogue NoPlanets %v, SpaceAge %v", line, c.NoPlanets, c.SpaceAge)
+		}
+	}
+	if got := achievementRules("3.0"); len(got) != 0 {
+		t.Errorf("an unknown line has rules: %v", got)
 	}
 }

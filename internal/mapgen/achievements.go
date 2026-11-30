@@ -206,16 +206,8 @@ func blocks(r achievementRule, v any, defs map[string]any) bool {
 }
 
 func achievementRules(line string) []achievementRule {
-	out := enemyRules(line)
-	switch line {
-	case "1.1":
-		out = append(out, rules11...)
-	case "2.0":
-		out = append(append(out, rules2x...), rules20...)
-	case "2.1":
-		out = append(append(out, rules2x...), rules21...)
-	}
-	return out
+	l, _ := named(line)
+	return append(enemyRules(line), l.rules...)
 }
 
 // AchievementRule is one setting's line, for a form that warns as soon as a

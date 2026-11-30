@@ -181,7 +181,8 @@ func StaleControls(mapGen []byte, cat Catalogue) []string {
 // for each. Labels are the control names; it returns an empty catalogue
 // for an unknown line.
 func Builtin(line string, spaceAge bool) Catalogue {
-	c := Catalogue{NoPlanets: line == "1.1", Controls: map[string]CatalogueControl{}, SpaceAge: spaceAge && line != "1.1"}
+	l, _ := named(line)
+	c := Catalogue{NoPlanets: l.onePlanet, Controls: map[string]CatalogueControl{}, SpaceAge: spaceAge && !l.onePlanet}
 	for _, name := range Planets(line, spaceAge) {
 		p := Planet{Name: name, Label: name}
 		for _, ctl := range Controls(line, name) {
@@ -323,7 +324,8 @@ func DecodeWorldPlanets(line string, data []byte) (PlanetFile, error) {
 			return PlanetFile{}, errPlanetsCount
 		}
 	}
-	c := Catalogue{NoPlanets: line == "1.1", Controls: map[string]CatalogueControl{}}
+	l, _ := named(line)
+	c := Catalogue{NoPlanets: l.onePlanet, Controls: map[string]CatalogueControl{}}
 	f := PlanetFile{planetLoc: map[string]json.RawMessage{}, controlLoc: map[string]json.RawMessage{}, resourceLoc: map[string]json.RawMessage{}}
 	defined := map[string]CatalogueControl{}
 	var order []string

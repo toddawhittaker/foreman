@@ -61,14 +61,39 @@ type GameLine struct {
 	// AlwaysOnMods are built-in mods that are not part of Space Age and stay
 	// enabled with Space Age off.
 	AlwaysOnMods []string
+
+	// onePlanet says the line has a single surface and no planets (SPEC 5.6).
+	onePlanet bool
+	// terrain names the moisture and terrain type sliders' keys.
+	terrain TerrainKeys
+	// rules are the line's achievement rules beyond its enemy controls.
+	rules []achievementRule
+	// layoutChanges are the patches at which the map-settings layout
+	// changes, in order; none when the line has one layout throughout.
+	layoutChanges []int
 }
 
 // supported is the one list of supported game lines, oldest first. Adding a
 // line starts here, with its data under data/ (SPEC 10.8).
 var supported = []GameLine{
-	{Name: "1.1"},
-	{Name: "2.0", SpaceAgeMods: []string{"elevated-rails", "quality", "space-age"}},
-	{Name: "2.1", SpaceAgeMods: []string{"elevated-rails", "quality", "space-age"}, AlwaysOnMods: []string{"recycler"}},
+	{Name: "1.1", onePlanet: true, terrain: terrainKeys11, rules: rules11},
+	{Name: "2.0", SpaceAgeMods: []string{"elevated-rails", "quality", "space-age"},
+		terrain: terrainKeys2x, rules: concat(rules2x, rules20)},
+	{Name: "2.1", SpaceAgeMods: []string{"elevated-rails", "quality", "space-age"}, AlwaysOnMods: []string{"recycler"},
+		terrain: terrainKeys2x, rules: concat(rules2x, rules21),
+		layoutChanges: []int{DispatchCooldownAddedIn, PollutionRestoreRemovedIn}},
+}
+
+func concat[T any](a, b []T) []T { return append(slices.Clone(a), b...) }
+
+// named returns the supported line with that exact name ("2.0").
+func named(name string) (GameLine, bool) {
+	for _, l := range supported {
+		if l.Name == name {
+			return l, true
+		}
+	}
+	return GameLine{}, false
 }
 
 // Lines lists the names of the supported game lines, oldest first.
@@ -96,14 +121,13 @@ func LineOf(version string) (GameLine, bool) {
 	if m == nil {
 		return GameLine{}, false
 	}
-	for _, l := range supported {
-		if l.Name == m[1] {
-			l.SpaceAgeMods = slices.Clone(l.SpaceAgeMods)
-			l.AlwaysOnMods = slices.Clone(l.AlwaysOnMods)
-			return l, true
-		}
+	l, ok := named(m[1])
+	if !ok {
+		return GameLine{}, false
 	}
-	return GameLine{}, false
+	l.SpaceAgeMods = slices.Clone(l.SpaceAgeMods)
+	l.AlwaysOnMods = slices.Clone(l.AlwaysOnMods)
+	return l, true
 }
 
 // Line returns the game line ("2.0") of an exact patch release ("2.0.77").
