@@ -164,8 +164,8 @@ func (s *server) territories(w http.ResponseWriter, r *http.Request, u store.Use
 	}
 	res, err := s.previewer.Territories(r.Context(), req)
 	if err != nil {
-		// A missing image is not there on a second try either.
-		return &TerritoryView{Error: s.controlModFailure(r, req.GameVersion, err, "territory run", territoryMsgs), Retry: !errors.Is(err, game.ErrPreviewImageMissing)}
+		msg, retry := s.runFailure(r, req.GameVersion, err, "territory run", territoryMsgs)
+		return &TerritoryView{Error: msg, Retry: retry}
 	}
 	if _, err := s.previews.addTerritories(u.ID, key, name, strconv.FormatUint(uint64(req.Seed), 10), req.Size, res); err != nil {
 		s.log.Error("keep demolisher territories", "error", err)

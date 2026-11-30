@@ -168,7 +168,8 @@ func (s *server) chartFailure(r *http.Request, version string, err error) i18n.M
 		s.log.Warn("real-game picture refused", "version", version)
 		return chartMsgs.failed
 	}
-	return s.controlModFailure(r, version, err, "real-game picture", chartMsgs)
+	msg, _ := s.runFailure(r, version, err, "real-game picture", chartMsgs)
+	return msg
 }
 
 // chartKey is what makes a planet's real-game picture (SPEC 5.6): the

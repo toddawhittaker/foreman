@@ -461,6 +461,32 @@ func TestUpdateOfAnInactiveWorldShowsARefusalOnItsPage(t *testing.T) {
 	g.wantUnchanged("a refused update of an inactive world", b, oldVersion, save, 0)
 }
 
+// SPEC 10.3, 7.4, 17.9: a refused update of a world that is not active
+// offers the same fix as the same refusal of the active world's start: step 3
+// of Generate for map settings the mods no longer match, and the gone mod's
+// update.
+func TestUpdateOfAnInactiveWorldOffersThePrecheckFix(t *testing.T) {
+	g := newUpdateRig(t, &fakeReleases{})
+	srv := g.h.(*Handler).srv
+	sum := world.Summary{ID: "bravo", Name: "Bravo"}
+	gone := []world.GoneMod{{Name: "visible-planets", Version: "1.5.5", Update: "1.7.2"}}
+	for _, tc := range []struct {
+		name    string
+		problem world.Problem
+		want    string
+	}{
+		{"stale controls", world.Problem{Kind: world.ProblemStaleControls, Names: []string{"moon-rock"}}, newMapPath(sum.ID)},
+		{"gone mod", world.Problem{Kind: world.ProblemModGone, Gone: gone}, goneFix(sum.ID, gone).Path},
+	} {
+		run := runState{Ended: true, Result: actionResult{Action: game.AuditUpdate, Version: newVersion,
+			Err: &game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{tc.problem}}}}}
+		_, f := srv.updateOutcome(t.Context(), sum, run)
+		if f == nil || f.Fix == nil || f.Fix.Path != tc.want {
+			t.Errorf("%s: fix %+v, want %s", tc.name, f, tc.want)
+		}
+	}
+}
+
 // SPEC 10.3, 7.4, 17.9: when every problem allows it, a refused update of a
 // world that is not active offers "Update anyway" on the world's page, and
 // that box goes ahead after the snapshot.

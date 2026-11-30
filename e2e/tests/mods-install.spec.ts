@@ -57,7 +57,7 @@ test("search, install and confirm: progress, then Done on the Server page, the g
   // Long enough for the Server page to load under a busy machine; the steps show only while the install runs.
   await page.getByLabel("Countdown in seconds").fill("10");
   await page.getByRole("button", { name: "Install 1 mod" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL(/:\d+\/(\?result=1)?$/); // the toast drops ?result once shown
   // One look at the list while it runs: the download done, the warning counting down.
   const running = page.locator("ol.steps").filter({ hasText: /Done Download the mods/ }).filter({ hasText: /Warn players: \d+ seconds left/ });
   await expect(running).toBeVisible(live);
@@ -249,7 +249,7 @@ test.describe("an optional dependency", () => {
       await recalculate(page, foreman, fakeGame!, fakePortal!);
       await expect(page.getByRole("checkbox", { name: "fp-opt offered by fp-main" })).toBeChecked();
       await page.getByRole("button", { name: "Install 2 mods" }).click();
-      await expect(page).toHaveURL("/", live);
+      await expect(page).toHaveURL(/:\d+\/\?result=1$/, live); // without script nothing drops ?result
       // Without script the page does not update itself; load it until the change has finished.
       await expect(async () => {
         await page.reload();

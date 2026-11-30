@@ -50,7 +50,7 @@ func TestPlanConflictOffersItsFix(t *testing.T) {
 	wantIn(t, "redraw", rec.Body.String(), "Plan updated. It changes 2 mods.", `<p class="plan-label" id="plan-changes" tabindex="-1" autofocus>Changes:</p>`)
 
 	// Applying it removes the other mod in the same change, with one snapshot.
-	g.wantRedirectTo(PathServer, g.post(plan, planValues(t, body)))
+	g.wantRedirectTo(PathServerResult, g.post(plan, planValues(t, body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}

@@ -245,12 +245,7 @@ func (s *server) updateOutcome(ctx context.Context, sum world.Summary, run runSt
 		f.Message = failureText(res.Err)
 		return i18n.Msg{}, f
 	}
-	f.Message = updatePrecheckLead(pe.Check, sum.Name, res.Version)
-	if pe.Changed {
-		f.Message = join(changedLead, f.Message)
-	}
-	f.Problems = problemMsgs(pe.Check.Problems)
-	f.Fix = syncOffer(pe.Check, sum.ID)
+	f.setPrecheck(pe, updatePrecheckLead(pe.Check, sum.Name, res.Version), sum.ID)
 	if pe.Check.CanStartAnyway() {
 		f.Anyway = updateAnyway(pe.Check, sum, res.Version, s.stopSeconds(ctx))
 	}
