@@ -122,6 +122,7 @@ var refusals = []struct {
 	{game.ErrDownloading, i18n.M("server.error.downloading")},
 	{game.ErrForeign, i18n.M("server.error.foreign")},
 	{game.ErrPaused, i18n.M("server.error.paused")},
+	{game.ErrLoadSaveNotReset, i18n.M("server.error.load_save_not_reset")},
 	{game.ErrNetwork, i18n.M("server.error.network")},
 	{world.ErrSaveInFuture, i18n.M("server.error.save_in_future")},
 	{game.ErrSwitchSame, i18n.M("server.error.switch_same")},
