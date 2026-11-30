@@ -461,7 +461,12 @@ is plain JSON with snake_case keys and a `format_version` (1 today). Fields
 are only ever added. Foreman keeps fields it does not know when it
 rewrites the file. A world whose `format_version` is newer than Foreman
 knows is listed but cannot be changed, and the page says a newer Foreman
-wrote it. (P0)
+wrote it. Foreman never chooses to change such a world: start, restart,
+update, rollback, restore and a mod change refuse it before they stop its
+game, and Foreman writes none of its files (the players record, the mod
+list, the password file's permissions, the autosave tidy). What its running
+game writes is accepted: its autosaves, live admin commands such as a ban,
+and the save that Stop or a switch away asks for. (P0)
 
 5.2. The data directory holds `worlds/<world-id>/`, `snapshots/`,
 `favorites/` (5.12) and the app database. A world's id is a
@@ -1601,7 +1606,10 @@ undoes it. A restore of the active world, or of a world whose game may be
 running, runs in the background and shows on the Server page (17.7). The
 page to come back to travels in the confirmation's address and must be one
 of Foreman's own paths (14.17); any other comes back to the world's
-Snapshots page. (P0)
+Snapshots page. Restore refuses a snapshot whose `world.json` is newer than
+Foreman knows (5.1) or cannot be read, before it stops the game. A restore
+ends any open run of mod changes (6.2), so the next mod change takes a
+fresh snapshot; a restore that fails keeps the run. (P0)
 
 6.6. **Retention** is an app setting, set on the General tab (13.1): keep
 the newest *n* automatic snapshots per world, from 1 to 100 (default 10).
@@ -1626,7 +1634,9 @@ snapshot in the count. The same single counting pass, by inode, gives the
 space a selection of snapshots frees, each world's figure and the total, so
 they always agree. A file held only by snapshots of two different worlds
 counts for neither world's figure but is in the total, so the worlds'
-figures can add up to less than the total. (P0)
+figures can add up to less than the total. Retention never removes the
+snapshot it was called right after taking, even when the clock has moved
+back. (P0)
 
 6.7. **How snapshots are stored.** A snapshot is a plain directory,
 `snapshots/<world-id>/<time>/`, with the same shape as the world, plus a
@@ -1992,6 +2002,16 @@ chosen time zone). It runs only when nobody is online. (P1)
   online, sends the scheduled-restart webhook (8.10). The restart's own
   start sends the start webhook too.
 
+### Refused or failed
+
+7.13. A **refusal** is a check made before an operation begins, and it
+changes nothing. It is audited as the action's `-refused` entry (such as
+`start-refused`, 12.9), and the page says "Refused". The same error after
+the operation has changed something (stopped the game, taken a snapshot,
+applied files) is a **failure**: it is audited as the action itself, and
+the page says "Failed". The page, the audit log and any Undo offer
+therefore agree on whether anything changed (ADR 0039). (P0)
+
 ## 8. Live operations
 
 ### Players
@@ -2058,6 +2078,10 @@ including one that is not running, on the world's Settings tab.
   with the switch on. A change to the switch is audited as
   `whitelist-switch` before it is made; if the audit write fails, it is
   not made. (P1)
+- **A crashed game.** The Settings tab follows the game controller. With
+  no container up it offers file edits, as for a stopped game. While a
+  container is up (Docker restarting it, or no game loaded), it shows a
+  note that the game is restarting and offers no edit.
 
 ### Console and chat
 
@@ -4785,6 +4809,7 @@ The two-step tools are `delete_world`, `delete_world_for_good`, `delete_favorite
 `restore_snapshot`, `delete_snapshots`, `force_stop`, `kick_player`,
 `ban_player`, `run_console_command`, `change_mods`, `change_mod_settings`,
 `change_game_settings`, `update_game_version`, `rollback_game_version`,
+`add_webhook`, `change_webhook` when it changes the address,
 `delete_webhook` and `set_foreman_settings`. Each carries `DestructiveHint: true`. The tools that
 change nothing carry `ReadOnlyHint: true` instead, and every other admin
 tool sets `DestructiveHint` to `false` explicitly. A two-step tool requires `world_id` where it acts on a

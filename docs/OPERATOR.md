@@ -281,6 +281,11 @@ Add these settings to Foreman's `environment`, with your own names:
   through would become an admin. Group lists are split on `|` and `,`.
 - With `local` left out, there is no setup page: the first user who
   arrives through the headers becomes the admin.
+- Foreman matches a returning user by name. If your identity provider
+  lets people rename themselves, a member of the required group who takes
+  another user's name signs in as the Foreman user with that name (SPEC
+  12.5 records this as an accepted risk). Turn off self-service renaming at
+  the provider, or keep the group to people you trust with every account.
 - Make the proxy remove the user and groups headers a client sent before
   it adds its own. Foreman refuses a header that arrives on two lines, but
   it cannot see a client's value that the proxy joined into its own line.
@@ -798,6 +803,15 @@ allowed, but the message and the address then travel unencrypted. After
 you save, the page shows only the service and the host name, never the
 rest of the address, and the address is never logged. A few services put
 the secret in the host name itself; for those the secret is shown.
+
+**Addresses a webhook cannot reach.** Foreman refuses a webhook address on
+loopback (`localhost` included), a link-local address such as
+169.254.169.254, or the host and port of a `tcp://` `DOCKER_HOST`, when you
+save it and again on every delivery. Private addresses such as
+192.168.1.20 are allowed. Webhooks do not use an `HTTP_PROXY` or
+`HTTPS_PROXY` from Foreman's environment: a proxy would make the
+connection itself, where Foreman's address check cannot see it. A webhook
+must be able to reach its service directly.
 
 **Events.** Each webhook has its own list of events, all on by default
 except `token-expiring`. Each event has a stable id, which the generic
