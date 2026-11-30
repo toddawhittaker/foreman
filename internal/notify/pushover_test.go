@@ -148,21 +148,21 @@ func TestPushoverAddAndEditKeys(t *testing.T) {
 		return tok, usr
 	}
 	// Only the user key changes; the token is kept.
-	if _, err := n.Update(ctx, w.ID, Setup{Preset: Pushover, UserKey: secret.New("newUSER1"), Events: allEvents(), Lang: "en"}, "ann"); err != nil {
+	if _, err := n.Update(ctx, w.ID, revisionOf(t, n, w.ID), Setup{Preset: Pushover, UserKey: secret.New("newUSER1"), Events: allEvents(), Lang: "en"}, "ann"); err != nil {
 		t.Fatal(err)
 	}
 	if tok, usr := keys(); tok != appToken || usr != "newUSER1" {
 		t.Errorf("after a new user key: %q %q", tok, usr)
 	}
 	// Only the token changes; the user key is kept.
-	if _, err := n.Update(ctx, w.ID, Setup{Preset: Pushover, AppToken: secret.New("newTOKEN1"), Events: allEvents(), Lang: "en"}, "ann"); err != nil {
+	if _, err := n.Update(ctx, w.ID, revisionOf(t, n, w.ID), Setup{Preset: Pushover, AppToken: secret.New("newTOKEN1"), Events: allEvents(), Lang: "en"}, "ann"); err != nil {
 		t.Fatal(err)
 	}
 	if tok, usr := keys(); tok != "newTOKEN1" || usr != "newUSER1" {
 		t.Errorf("after a new token: %q %q", tok, usr)
 	}
 	// Neither changes: both kept.
-	if _, err := n.Update(ctx, w.ID, Setup{Preset: Pushover, Events: map[Event]bool{Crash: true}, Lang: "de"}, "ann"); err != nil {
+	if _, err := n.Update(ctx, w.ID, revisionOf(t, n, w.ID), Setup{Preset: Pushover, Events: map[Event]bool{Crash: true}, Lang: "de"}, "ann"); err != nil {
 		t.Fatal(err)
 	}
 	if tok, usr := keys(); tok != "newTOKEN1" || usr != "newUSER1" {
@@ -173,7 +173,7 @@ func TestPushoverAddAndEditKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := n.Update(ctx, d.ID, Setup{Preset: Pushover, UserKey: secret.New(userKey), Events: allEvents(), Lang: "en"}, "ann"); !errors.Is(err, ErrKeyMissing) {
+	if _, err := n.Update(ctx, d.ID, revisionOf(t, n, d.ID), Setup{Preset: Pushover, UserKey: secret.New(userKey), Events: allEvents(), Lang: "en"}, "ann"); !errors.Is(err, ErrKeyMissing) {
 		t.Errorf("ntfy to Pushover with one key: %v", err)
 	}
 }

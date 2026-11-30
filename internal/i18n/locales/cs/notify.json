@@ -26,6 +26,7 @@
   "notify.event.short.token_expiring": "brzy vyprší token API",
   "notify.edit": "Upravit",
   "notify.edit.named": "Upravit webhook {preset} na {host}",
+  "notify.edit.changed": "Tento webhook se změnil od otevření této stránky, proto se nic neuložilo. Formulář teď ukazuje aktuální nastavení. Změny je třeba provést znovu.",
   "notify.delete.named": "Smazat webhook {preset} na {host}",
   "notify.delete.question": "Smazat webhook {preset} na {host}?",
   "notify.delete.stops": "Zprávy na něj se přestanou posílat.",

@@ -446,7 +446,7 @@ func TestAddUpdateDelete(t *testing.T) {
 		t.Errorf("events on = %v", got)
 	}
 	// An edit without an address keeps it, and its preset and host.
-	w, err = n.Update(ctx, w.ID, Setup{Preset: Generic, Events: allEvents(), Lang: "pl"}, "ann")
+	w, err = n.Update(ctx, w.ID, revisionOf(t, n, w.ID), Setup{Preset: Generic, Events: allEvents(), Lang: "pl"}, "ann")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -454,22 +454,22 @@ func TestAddUpdateDelete(t *testing.T) {
 	if got.Preset != Ntfy || got.Host != "ntfy.sh" || got.Lang != "pl" || !got.AllOn() {
 		t.Errorf("after edit: %+v", got)
 	}
-	if _, err := n.Update(ctx, w.ID, Setup{Preset: Generic, URL: secret.New("https://hooks.example.org/x"), Events: allEvents(), Lang: "pl"}, "ann"); err != nil {
+	if _, err := n.Update(ctx, w.ID, revisionOf(t, n, w.ID), Setup{Preset: Generic, URL: secret.New("https://hooks.example.org/x"), Events: allEvents(), Lang: "pl"}, "ann"); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = n.Get(ctx, w.ID)
 	if got.Preset != Generic || got.Host != "hooks.example.org" {
 		t.Errorf("after a new address: %+v", got)
 	}
-	if _, err := n.Update(ctx, w.ID, Setup{Preset: Discord, URL: secret.New("ftp://discord.com/api/webhooks/" + token), Events: allEvents(), Lang: "en"}, "ann"); !errors.Is(err, ErrURLScheme) {
+	if _, err := n.Update(ctx, w.ID, revisionOf(t, n, w.ID), Setup{Preset: Discord, URL: secret.New("ftp://discord.com/api/webhooks/" + token), Events: allEvents(), Lang: "en"}, "ann"); !errors.Is(err, ErrURLScheme) {
 		t.Errorf("bad address on edit: %v", err)
 	} else if strings.Contains(err.Error(), token) {
 		t.Errorf("the error holds the address: %v", err)
 	}
-	if _, err := n.Update(ctx, w.ID, Setup{Preset: Generic, Events: map[Event]bool{}, Lang: "en"}, "ann"); !errors.Is(err, ErrNoEvents) {
+	if _, err := n.Update(ctx, w.ID, revisionOf(t, n, w.ID), Setup{Preset: Generic, Events: map[Event]bool{}, Lang: "en"}, "ann"); !errors.Is(err, ErrNoEvents) {
 		t.Errorf("no events: %v", err)
 	}
-	if _, err := n.Update(ctx, w.ID, Setup{Preset: Generic, Events: allEvents(), Lang: "xx"}, "ann"); !errors.Is(err, ErrBadLanguage) {
+	if _, err := n.Update(ctx, w.ID, revisionOf(t, n, w.ID), Setup{Preset: Generic, Events: allEvents(), Lang: "xx"}, "ann"); !errors.Is(err, ErrBadLanguage) {
 		t.Errorf("bad language: %v", err)
 	}
 	if err := n.Delete(ctx, w.ID); err != nil {
@@ -639,10 +639,10 @@ func TestKeyChangeMakesAddressesUnreadable(t *testing.T) {
 	if h.n.Load() != 0 {
 		t.Error("an event was sent with an unreadable address")
 	}
-	if _, err := other.Update(ctx, got.ID, Setup{Preset: Generic, Events: allEvents(), Lang: "en"}, "ann"); !errors.Is(err, ErrURLMissing) {
+	if _, err := other.Update(ctx, got.ID, revisionOf(t, other, got.ID), Setup{Preset: Generic, Events: allEvents(), Lang: "en"}, "ann"); !errors.Is(err, ErrURLMissing) {
 		t.Errorf("an edit kept an unreadable address: %v", err)
 	}
-	if _, err := other.Update(ctx, got.ID, Setup{Preset: Generic, URL: secret.New("http://hooks.example.org/x"), Events: allEvents(), Lang: "en"}, "ann"); err != nil {
+	if _, err := other.Update(ctx, got.ID, revisionOf(t, other, got.ID), Setup{Preset: Generic, URL: secret.New("http://hooks.example.org/x"), Events: allEvents(), Lang: "en"}, "ann"); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = other.Get(ctx, got.ID)
@@ -677,5 +677,41 @@ func TestMalformedRedirectLogsNoAddress(t *testing.T) {
 	}
 	if !strings.Contains(out, "a redirect") || !strings.Contains(out, "will_retry=false") || strings.Count(out, "webhook delivery failed") != 1 {
 		t.Errorf("log:\n%s", out)
+	}
+}
+
+// revisionOf is the webhook's revision as an editor opening it now reads it.
+func revisionOf(t *testing.T, n *Notifier, id int64) int64 {
+	t.Helper()
+	w, err := n.Get(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return w.Revision
+}
+
+// SPEC 8.10: two editors who opened the same webhook both confirm a new
+// address. The first is saved; the second is refused and changes nothing.
+func TestUpdateRefusesAnEditFromAnOlderReading(t *testing.T) {
+	n, _, _ := newTest(t, testKey)
+	ctx := context.Background()
+	w, err := n.Add(ctx, Setup{Preset: Generic, URL: secret.New("https://a.example/x"), Events: allEvents(), Lang: "en"}, "todd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened := revisionOf(t, n, w.ID)
+	saved, err := n.Update(ctx, w.ID, opened, Setup{Preset: Generic, URL: secret.New("https://b.example/x"), Events: allEvents(), Lang: "en"}, "ann")
+	if err != nil {
+		t.Fatalf("first edit: %v", err)
+	}
+	if saved.Revision != opened+1 {
+		t.Errorf("saved revision %d, want %d", saved.Revision, opened+1)
+	}
+	if _, err := n.Update(ctx, w.ID, opened, Setup{Preset: Generic, URL: secret.New("https://c.example/x"), Events: allEvents(), Lang: "de"}, "bob"); !errors.Is(err, ErrWebhookChanged) {
+		t.Errorf("second edit: err = %v, want ErrWebhookChanged", err)
+	}
+	got, _ := n.Get(ctx, w.ID)
+	if got.Host != "b.example" || got.Lang != "en" || got.Revision != opened+1 {
+		t.Errorf("after the race: %+v, want the first edit kept", got)
 	}
 }

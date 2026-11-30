@@ -300,6 +300,20 @@ func TestPublicURLOriginIsTrustedForPosts(t *testing.T) {
 	if got := post(nil, "https://foreman.example.com"); got != http.StatusForbidden {
 		t.Errorf("public origin without FOREMAN_PUBLIC_URL: %d, want 403", got)
 	}
+	// A browser leaves the scheme's default port out of Origin, so a public
+	// URL that writes it still matches (SPEC 12.3, 14).
+	for raw, origin := range map[string]string{
+		"https://foreman.example.com:443/": "https://foreman.example.com",
+		"http://foreman.example.com:80":    "http://foreman.example.com",
+		"https://Foreman.Example.com":      "https://foreman.example.com",
+	} {
+		if got := post(map[string]string{"FOREMAN_PUBLIC_URL": raw}, origin); got != http.StatusSeeOther {
+			t.Errorf("origin %s with FOREMAN_PUBLIC_URL %s: %d, want 303", origin, raw, got)
+		}
+	}
+	if got := post(map[string]string{"FOREMAN_PUBLIC_URL": "https://foreman.example.com:8443"}, "https://foreman.example.com"); got != http.StatusForbidden {
+		t.Errorf("origin without a port that is not the default: %d, want 403", got)
+	}
 }
 
 func TestBodyOver64KiBIsRefused(t *testing.T) {

@@ -4,9 +4,11 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -59,6 +61,25 @@ func hookForm(preset, raw string, events ...string) url.Values {
 		}
 	}
 	return url.Values{"preset": {preset}, "url": {raw}, "events": events, "lang": {"en"}}
+}
+
+// webhookRevision is the webhook's revision as an editor opening it now
+// reads it.
+func webhookRevision(t *testing.T, n *notify.Notifier, id int64) int64 {
+	t.Helper()
+	w, err := n.Get(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return w.Revision
+}
+
+// postEdit posts an edit of the webhook as its form, opened just now,
+// would: with the revision it was drawn from.
+func (nh *notifyHarness) postEdit(id int64, form url.Values, mods ...func(*http.Request)) *httptest.ResponseRecorder {
+	nh.t.Helper()
+	form.Set("revision", strconv.FormatInt(webhookRevision(nh.t, nh.n, id), 10))
+	return nh.post(webhookPath(id), form, mods...)
 }
 
 // wantNoAddress fails when the page, the log or the audit log holds the token.
@@ -179,7 +200,7 @@ func TestWebhookLifecycle(t *testing.T) {
 	nh.wantNoAddress("the edit form", edit)
 	f := hookForm("discord", "", "crash", "low-disk")
 	f.Set("lang", "fr")
-	nh.wantRedirect(nh.post(webhookPath(id), f, withCookie(c)), PathNotifications+"?done=saved&host=discord.com&preset=discord")
+	nh.wantRedirect(nh.postEdit(id, f, withCookie(c)), PathNotifications+"?done=saved&host=discord.com&preset=discord")
 	got, _ := nh.n.Get(ctx, id)
 	if got.Lang != "fr" || got.AllOn() || !got.On(notify.Crash) || !got.On(notify.LowDisk) || got.On(notify.Start) {
 		t.Errorf("after edit %+v", got)
@@ -265,11 +286,11 @@ func TestWebhookEditPresetNeedsAddress(t *testing.T) {
 	nh := newNotifyHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
 	c := nh.signIn()
 	nh.post(PathNotifications+"/new", hookForm("discord", hookURL), withCookie(c))
-	rec := nh.post(webhookPath(1), hookForm("ntfy", ""), withCookie(c))
+	rec := nh.postEdit(1, hookForm("ntfy", ""), withCookie(c))
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Type the address again to change the service.") {
 		t.Errorf("%d\n%s", rec.Code, rec.Body)
 	}
-	nh.wantRedirect(nh.post(webhookPath(1), hookForm("ntfy", "https://ntfy.sh/"+hookToken), withCookie(c)), PathNotifications+"?done=saved&host=ntfy.sh&preset=ntfy")
+	nh.wantRedirect(nh.postEdit(1, hookForm("ntfy", "https://ntfy.sh/"+hookToken), withCookie(c)), PathNotifications+"?done=saved&host=ntfy.sh&preset=ntfy")
 	nh.wantNoAddress("an edit", "")
 }
 
@@ -344,11 +365,11 @@ func TestWebhookUnreadableAfterKeyChange(t *testing.T) {
 	if !strings.Contains(edit, "The stored address cannot be read.") || !strings.Contains(edit, `type="url" required`) || strings.Contains(edit, "The address is kept") {
 		t.Errorf("edit page\n%s", edit)
 	}
-	rec := nh.post(webhookPath(1), hookForm("discord", ""), withCookie(c))
+	rec := nh.postEdit(1, hookForm("discord", ""), withCookie(c))
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Enter the webhook address.") {
 		t.Errorf("an edit kept an unreadable address: %d", rec.Code)
 	}
-	nh.wantRedirect(nh.post(webhookPath(1), hookForm("discord", hookURL), withCookie(c)), PathNotifications+"?done=saved&host=discord.com&preset=discord")
+	nh.wantRedirect(nh.postEdit(1, hookForm("discord", hookURL), withCookie(c)), PathNotifications+"?done=saved&host=discord.com&preset=discord")
 	if body := nh.get(PathNotifications, withCookie(c)).Body.String(); strings.Contains(body, `id="webhook-1-unreadable"`) || !strings.Contains(body, "1 webhook gets messages.") {
 		t.Errorf("still unreadable after typing it again\n%s", body)
 	}
@@ -374,7 +395,7 @@ func TestTokenExpiringIsOffForANewWebhook(t *testing.T) {
 	}
 	// Ticking it turns it on, and unticking it turns it off again.
 	on := hookForm("discord", "", eventsOtherThan()...)
-	nh.wantRedirect(nh.post(webhookPath(list[0].ID), on, withCookie(c)), PathNotifications+"?done=saved&host=discord.com&preset=discord")
+	nh.wantRedirect(nh.postEdit(list[0].ID, on, withCookie(c)), PathNotifications+"?done=saved&host=discord.com&preset=discord")
 	if got, _ := nh.n.Get(ctx, list[0].ID); !got.On(notify.TokenExpiring) || !got.AllOn() {
 		t.Errorf("after ticking %+v", got)
 	}
@@ -406,7 +427,7 @@ func TestMigratedWebhookKeepsTokenExpiringOff(t *testing.T) {
 	// The browser posts the boxes left ticked, and not the address.
 	f := hookForm("discord", "", eventsOtherThan(notify.TokenExpiring, notify.PlayerJoin)...)
 	f.Set("lang", "de")
-	nh.wantRedirect(nh.post(webhookPath(hook.ID), f, withCookie(c)), PathNotifications+"?done=saved&host=discord.com&preset=discord")
+	nh.wantRedirect(nh.postEdit(hook.ID, f, withCookie(c)), PathNotifications+"?done=saved&host=discord.com&preset=discord")
 	got, _ := nh.n.Get(ctx, hook.ID)
 	if got.On(notify.TokenExpiring) || got.On(notify.PlayerJoin) || !got.On(notify.Crash) || got.Lang != "de" {
 		t.Errorf("after the save %+v", got)
@@ -478,10 +499,10 @@ func TestWebhookPushover(t *testing.T) {
 
 	// Empty keys keep both; a change of events alone saves.
 	f = hookForm("pushover", "", "crash")
-	nh.wantRedirect(nh.post(webhookPath(id), f, withCookie(c)), PathNotifications+"?done=saved&host=api.pushover.net&preset=pushover")
+	nh.wantRedirect(nh.postEdit(id, f, withCookie(c)), PathNotifications+"?done=saved&host=api.pushover.net&preset=pushover")
 	// Only a new user key: the token is kept.
 	f.Set("user_key", "otherUSER77")
-	nh.wantRedirect(nh.post(webhookPath(id), f, withCookie(c)), PathNotifications+"?done=saved&host=api.pushover.net&preset=pushover")
+	nh.wantRedirect(nh.postEdit(id, f, withCookie(c)), PathNotifications+"?done=saved&host=api.pushover.net&preset=pushover")
 	got, _ := nh.n.Get(ctx, id)
 	if got.Unreadable || got.On(notify.Start) || !got.On(notify.Crash) {
 		t.Errorf("after edits %+v", got)
@@ -523,7 +544,7 @@ func TestWebhookFormRefusesUnreachableAddresses(t *testing.T) {
 	if len(list) != 1 {
 		t.Fatalf("the private address was not stored: %+v", list)
 	}
-	rec := nh.post(webhookPath(list[0].ID), hookForm("generic", "http://docker-proxy:2375/"+hookToken), withCookie(c))
+	rec := nh.postEdit(list[0].ID, hookForm("generic", "http://docker-proxy:2375/"+hookToken), withCookie(c))
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), want) {
 		t.Errorf("edit: %d\n%s", rec.Code, rec.Body.String())
 	}
@@ -577,10 +598,64 @@ func TestWebhookFormLooksUpOnce(t *testing.T) {
 		t.Fatalf("stored %+v", list)
 	}
 	calls.Store(0)
-	if rec := nh.post(webhookPath(list[0].ID), hookForm("generic", "https://count.example/b"), withCookie(c)); rec.Code != http.StatusSeeOther {
+	if rec := nh.postEdit(list[0].ID, hookForm("generic", "https://count.example/b"), withCookie(c)); rec.Code != http.StatusSeeOther {
 		t.Fatalf("edit: %d\n%s", rec.Code, rec.Body.String())
 	}
 	if n := calls.Load(); n != 1 {
 		t.Errorf("the edit looked the name up %d times, want 1", n)
+	}
+}
+
+var reRevision = regexp.MustCompile(`<input type="hidden" name="revision" value="(\d+)">`)
+
+// SPEC 8.10: two admins open the same webhook's edit form and both save a
+// new address. The first is saved; the second is refused with a 409 that
+// says the webhook changed since it was opened and shows the current
+// values, and the first address stays.
+func TestWebhookEditFromAnOlderFormIsRefused(t *testing.T) {
+	nh := newNotifyHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	c := nh.signIn()
+	ctx := context.Background()
+	nh.post(PathNotifications+"/new", hookForm("discord", hookURL), withCookie(c))
+	list, _ := nh.n.List(ctx)
+	id := list[0].ID
+	opened := func() string {
+		m := reRevision.FindStringSubmatch(nh.get(webhookPath(id), withCookie(c)).Body.String())
+		if m == nil {
+			t.Fatal("the edit form holds no revision")
+		}
+		return m[1]
+	}
+	ann, bob := opened(), opened()
+	first := hookForm("ntfy", "https://ntfy.sh/"+hookToken)
+	first.Set("revision", ann)
+	nh.wantRedirect(nh.post(webhookPath(id), first, withCookie(c)), PathNotifications+"?done=saved&host=ntfy.sh&preset=ntfy")
+
+	second := hookForm("generic", "https://hooks.example.org/"+hookToken, "crash")
+	second.Set("revision", bob)
+	rec := nh.post(webhookPath(id), second, withCookie(c))
+	body := rec.Body.String()
+	if rec.Code != http.StatusConflict || !strings.Contains(body, "This webhook changed since you opened this page, so nothing was saved.") {
+		t.Fatalf("second save: status %d\n%s", rec.Code, body)
+	}
+	if !strings.Contains(body, "The address is kept: ntfy, ntfy.sh.") || !strings.Contains(body, `value="ntfy" id="preset-ntfy" checked`) ||
+		!strings.Contains(body, `value="start" id="webhook-event-start" checked`) {
+		t.Errorf("the refusal does not show the current values\n%s", body)
+	}
+	if m := reRevision.FindStringSubmatch(body); m == nil || m[1] != opened() {
+		t.Errorf("the refusal's form is not drawn from the current revision")
+	}
+	nh.wantNoAddress("the refusal", body)
+	got, _ := nh.n.Get(ctx, id)
+	if got.Preset != notify.Ntfy || got.Host != "ntfy.sh" || !got.AllOn() {
+		t.Errorf("after the race: %+v, want the first edit kept", got)
+	}
+	if n := len(nh.audits(AuditWebhookChange)); n != 1 {
+		t.Errorf("%d change audits, want 1", n)
+	}
+
+	// A post that names no revision is refused the same way.
+	if rec := nh.post(webhookPath(id), hookForm("ntfy", ""), withCookie(c)); rec.Code != http.StatusConflict {
+		t.Errorf("a post without a revision: status %d, want 409", rec.Code)
 	}
 }
