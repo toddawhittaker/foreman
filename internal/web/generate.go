@@ -409,7 +409,7 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 	if !s.readForm(w, r) {
 		return
 	}
-	f, nw, ok := s.readStepOne(r.Context(), r.PostForm, true)
+	f, nw, ok := s.readStepOne(r.Context(), r.PostForm, true, false)
 	id, err := s.generateWorld(r.Context(), actor(u), &f, nw, ok, r.PostForm)
 	switch {
 	case errors.Is(err, errGenerateForm):
@@ -445,7 +445,9 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 // the preset's, or a favorite's own files for a favorite on the world's
 // line (SPEC 5.6, 5.12). MCP's generate_world reads its arguments through
 // it too; favSeed, for the page, takes a favorite's seed when none is posted.
-func (s *server) readStepOne(ctx context.Context, form url.Values, favSeed bool) (f GenerateForm, nw world.NewWorld, ok bool) {
+// exchange is true when a map exchange string makes the map instead, so the
+// favorite's map files are not read: damaged ones do not refuse it (SPEC 5.6, 21.7).
+func (s *server) readStepOne(ctx context.Context, form url.Values, favSeed, exchange bool) (f GenerateForm, nw world.NewWorld, ok bool) {
 	fav, files, favErr := s.readFavorite(form.Get(favoriteQuery))
 	version := cmp.Or(chosenVersion(form.Get("game_version"), form.Get("game_version_typed")), s.activeVersion(ctx))
 	var favLine string
@@ -464,14 +466,14 @@ func (s *server) readStepOne(ctx context.Context, form url.Values, favSeed bool)
 	}
 	preset := cmp.Or(form.Get("preset"), defaultPreset)
 	// A favorite's map settings file stands in for the fields its values would fill.
-	if len(files.MapSettings) > 0 {
+	if !exchange && len(files.MapSettings) > 0 {
 		for k, v := range mapSettingsValues(version, preset, files.MapSettings) {
 			form[k] = v
 		}
 	}
 	f, nw, ok = s.readGenerateValues(ctx, form)
 	f.Favorite, f.favoriteFiles, f.FavoriteError = fav, files, favErr
-	if ok && f.favoriteMap() {
+	if ok && !exchange && f.favoriteMap() {
 		f.fillFromFiles(files)
 		if nw.Seed != nil {
 			f.MapGen = f.MapGen.WithSeed(*nw.Seed)

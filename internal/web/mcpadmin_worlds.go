@@ -159,7 +159,7 @@ func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in m
 		form.Set("preset", preset)
 	}
 	form.Set("filled_from", form.Get("preset"))
-	f, nw, ok := s.readStepOne(ctx, form, false)
+	f, nw, ok := s.readStepOne(ctx, form, false, in.MapExchange != "")
 	if in.MapExchange != "" && nw.GameVersion != "" {
 		// Step 1 posts no map settings; the string's own files make the map
 		// (SPEC 5.6).

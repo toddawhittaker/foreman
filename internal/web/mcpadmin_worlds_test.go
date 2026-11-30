@@ -640,3 +640,32 @@ func TestMCPGenerateWorldTellsAGoneFavoriteFromAFailedRead(t *testing.T) {
 		t.Error("a world was made")
 	}
 }
+
+// SPEC 5.6, 5.12, 21.7: with a map exchange string the string's files make
+// the map, so a favorite whose own map files are damaged still gives its
+// version and mods, and the world is made from the string.
+func TestMCPGenerateWorldFromAFavoriteWithDamagedMapFilesAndAString(t *testing.T) {
+	r := newWorldsRig(t)
+	src, err := r.worlds.Generate(context.Background(), world.NewWorld{Name: "Odd", GameVersion: favVersion, SpaceAge: true,
+		MapSettings: []byte(`{"enemy_expansion":{"enabled":"yes"}}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	favID, err := r.favs.Make(context.Background(), src, "Odd start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	str := fixture(t, "2.0.77.txt")
+	res, out := call(t, r.cs, "generate_world", map[string]any{"name": "Exchanged", "favorite_id": favID, "map_exchange_string": str})
+	if res.IsError {
+		t.Fatalf("generate: %s", resultText(res))
+	}
+	want, err := mapexchange.Decode(str)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := out["world"].(map[string]any)["id"].(string)
+	if got := r.config(id, world.MapSettingsFile); !got.Found || string(got.Data) != string(want.MapSettings) {
+		t.Errorf("map-settings.json %q", got.Data)
+	}
+}
