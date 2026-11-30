@@ -783,7 +783,7 @@ var pageRestylesToFix = map[string]string{
 	"pages/generate.css .mode-panel details > .field":                                                         "#1017",
 	"pages/generate.css .mode-panel input.mono":                                                               "#1017",
 	"pages/generate.css .mode-panel textarea.mono":                                                            "#1017",
-	"pages/generate.css .ms-group .inline-row":                                                                "#1017",
+	"pages/generate.css .ms-group .inline-row:not(.field__head)":                                              "#1017",
 	"pages/generate.css .picture-actions #preview-chart-offer > .button":                                      "#1017",
 	"pages/generate.css .picture-actions #preview-chart-offer > .tip":                                         "#1017",
 	"pages/generate.css .preview-status .working__text":                                                       "#1017",
