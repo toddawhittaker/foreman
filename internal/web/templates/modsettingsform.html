@@ -107,7 +107,11 @@
       {{- if .Running}}
       <li>{{t "mods.plan.warn_stop"}}</li>
       {{- end}}
+      {{- if .RunSnapshot.IsZero}}
       <li>{{t "mods.plan.snapshot" "world" .World.Name "label" (m "worlds.snapshot.label.before_mods")}}</li>
+      {{- else}}
+      <li>{{tHTML "mods.plan.step.snapshot_kept" "time" (momentUTC .RunSnapshot)}}</li>
+      {{- end}}
       <li>{{tHTML "mods.settings.edit.write" "file" (code .SettingsFile)}}</li>
       {{- if .Running}}
       <li>{{t "mods.plan.start"}}</li>
