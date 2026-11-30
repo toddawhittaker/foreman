@@ -132,6 +132,19 @@ func (m *Manager) checkRestore(ctx context.Context, id string, snap Snapshot) (r
 	return release, nil
 }
 
+// CheckSnapshotFormat refuses, with ErrNewerFormat, a snapshot whose
+// world.json a newer Foreman wrote, which no restore may put back (SPEC 5.1).
+// A caller checks it before it stops a game for a restore, so the refusal
+// kicks no one. A snapshot whose world.json cannot be read is not refused
+// here; the restore's own checks settle it.
+func (m *Manager) CheckSnapshotFormat(id, name string) error {
+	meta, err := m.snapshotMeta(id, name)
+	if err == nil && meta.Newer() {
+		return ErrNewerFormat
+	}
+	return nil
+}
+
 // checkRestoreName refuses a snapshot written by a newer Foreman and one
 // whose world name another world now has (SPEC 5.2).
 func (m *Manager) checkRestoreName(ctx context.Context, id string, snap Snapshot) error {

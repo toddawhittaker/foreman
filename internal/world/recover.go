@@ -45,9 +45,13 @@ func narrowPasswords(dir string, depth int) error {
 // narrowFolders narrows the RCON password file of every world folder depth
 // levels below dir: worlds/<id> is 1, snapshots/<id>/<name> is 2. Copies
 // made before copies kept 0640 may still be wider (SPEC 14.8). Symlinks
-// are skipped, never followed.
+// are skipped, never followed, and so is a folder a newer Foreman wrote.
 func narrowFolders(root *os.Root, dir string, depth int) error {
 	if depth == 0 {
+		// A world or snapshot a newer Foreman wrote is not changed (SPEC 5.1).
+		if _, err := readChangeable(root); errors.Is(err, ErrNewerFormat) {
+			return nil
+		}
 		if err := narrowRCONPassword(root); err != nil {
 			return fmt.Errorf("narrow %s to 0640: %w", path.Join(dir, RCONPasswordFile), err)
 		}
