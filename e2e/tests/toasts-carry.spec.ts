@@ -103,16 +103,18 @@ test("a toast goes with its page: another path drops it", async ({ page }) => {
 });
 
 test("a carried toast keeps only the time it had left", async ({ page }) => {
+  await page.clock.install();
   await createAdmin(page);
   await page.goto("/settings/api-tokens");
   await page.getByRole("button", { name: "Turn on MCP access" }).click();
   await expect(toasts(page)).toHaveCount(1);
   await page.mouse.move(0, 0);
-  await page.waitForTimeout(9_000);
+  await page.clock.runFor(9_000);
   await page.goto("/settings/api-tokens");
   await expect(toasts(page)).toHaveCount(1);
   // Of its 15 s about 6 are left, so it is gone well before a whole 15 s.
-  await expect(toasts(page)).toHaveCount(0, { timeout: 9_000 });
+  await page.clock.runFor(9_000);
+  await expect(toasts(page)).toHaveCount(0);
 });
 
 test("an error toast still open is carried too", async ({ page }) => {

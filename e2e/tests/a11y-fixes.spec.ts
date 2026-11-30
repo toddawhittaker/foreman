@@ -30,12 +30,14 @@ test.describe("stop countdown", () => {
   test.use({ fakeGameOn: true });
 
   test("the time left counts down in place, and the buttons stay put", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await page.clock.install();
     await stopWithAlice(page, foreman, fakeGame!);
 
     // The text changes each second without the step or its list being replaced.
     const step = await warn(page).elementHandle();
     const first = await warn(page).innerText();
-    await expect(warn(page)).not.toHaveText(first, { timeout: 3000 });
+    await page.clock.runFor(1_000);
+    await expect(warn(page)).not.toHaveText(first);
     expect(await step!.evaluate((el) => el.isConnected)).toBe(true);
     // Not a live region: a screen reader is not told every second.
     expect(await page.locator("[data-until]").evaluate((el) => el.closest("[aria-live], [role=status], [role=alert]"))).toBeNull();
@@ -44,14 +46,14 @@ test.describe("stop countdown", () => {
     const cancel = page.getByRole("button", { name: "Cancel stop" });
     await cancel.focus();
     const held = await cancel.elementHandle();
-    await page.waitForTimeout(3000);
+    await page.clock.runFor(3_000);
     expect(await held!.evaluate((el) => el.isConnected && document.activeElement === el)).toBe(true);
     await checkPage(page);
 
     // A slow tap that spans more than a second still cancels the stop.
     await cancel.hover();
     await page.mouse.down();
-    await page.waitForTimeout(1500);
+    await page.clock.runFor(1_500);
     await page.mouse.up();
     await expect(done(page)).toContainText("The stop was canceled.", live);
     await expect(badge(page)).toHaveText("Running");
