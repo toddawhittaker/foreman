@@ -3159,7 +3159,10 @@ including an `Origin` of `null`, gets a 403 page that says setup must be
 opened at the address in `FOREMAN_PUBLIC_URL`. A page that rebinds its own
 name to Foreman's address sends that name as its `Origin`, and a proxy
 rewrites `Host` but not `Origin`, so such a page cannot create the first
-admin. (P0)
+admin. A browser too old to send either header (Firefox before version 70)
+passes as a client outside a browser does; that risk is accepted, because
+refusing every post without an `Origin` would refuse setup from `curl`.
+(P0)
 
 12.4. Passwords are stored with a slow, salted password hash, chosen in
 docs/STACK.md. A password has at least 12 characters. Sign-in failures

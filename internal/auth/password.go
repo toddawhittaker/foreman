@@ -124,10 +124,13 @@ func HoldAllHashSlots() (release func()) {
 	for range maxHashing {
 		hashSlots <- struct{}{}
 	}
+	var once sync.Once
 	return func() {
-		for range maxHashing {
-			<-hashSlots
-		}
+		once.Do(func() {
+			for range maxHashing {
+				<-hashSlots
+			}
+		})
 	}
 }
 

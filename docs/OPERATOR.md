@@ -544,7 +544,10 @@ page at that address, at an IP address such as `http://192.168.1.20:8080`,
 or at `localhost`. Opened under any other name, such as `http://nas.lan:8080`,
 the post is refused with a 403 page that says so; open the address in
 `FOREMAN_PUBLIC_URL` instead. This keeps a web page that points its own
-name at Foreman from creating the admin before you do.
+name at Foreman from creating the admin before you do. If your proxy adds
+`Referrer-Policy: no-referrer` to every page, browsers send `Origin: null`
+with the setup post and it is refused; use `strict-origin-when-cross-origin`
+for Foreman, at least until setup is done.
 
 ## 8. Generate a Space Age world
 

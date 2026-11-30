@@ -145,7 +145,9 @@ func (s *server) handleSetup(w http.ResponseWriter, r *http.Request) {
 // rebinding page can serve from. A post with no Origin passes only when it
 // has no fetch metadata either: a browser that sends Sec-Fetch-Site also
 // sends Origin on a POST, and a client that sends neither, such as curl,
-// is not a page in a browser.
+// is not a page in a browser. Taking an IP address or localhost is safe
+// only because the cross-origin check (SPEC 14.7) runs first and refuses a
+// cross-site post from a page served there.
 func (s *server) setupOriginAllowed(r *http.Request) bool {
 	pub := s.cfg.PublicURL
 	if pub == nil {
