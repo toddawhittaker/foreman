@@ -13,8 +13,9 @@ import (
 )
 
 // taken stands in for the snapshot a caller takes of world id before a
-// write, for tests of what the writer does once that snapshot exists.
-func taken(id string) Snapshot { return Snapshot{world: id} }
+// write, in the operation that makes it, for tests of what the writer does
+// once that snapshot exists.
+func taken(m *Manager, id string) Snapshot { return m.issued(id, Snapshot{}) }
 
 // worldTree is every file of a world with its content, so a test can see
 // that nothing was written.
@@ -80,8 +81,10 @@ func snapshotFirstWorld(t *testing.T) (m *Manager, id, dir, other string) {
 }
 
 // SPEC 6.2: a writer refuses, writing nothing, unless it is handed the
-// snapshot Foreman just took of that world. A zero Snapshot, a snapshot of
-// another world and one only read back from disk are each refused.
+// snapshot Foreman just took of that world in the same operation. A zero
+// Snapshot, a snapshot of another world, one only read back from disk, one
+// kept from an earlier operation and one another manager took are each
+// refused.
 func TestWritersRefuseWithoutTheirSnapshot(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -106,6 +109,35 @@ func TestWritersRefuseWithoutTheirSnapshot(t *testing.T) {
 			}
 			return listed
 		}},
+		{"a snapshot kept from an earlier operation", func(t *testing.T, m *Manager, id, _ string) Snapshot {
+			unlock, err := m.Lock(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer unlock()
+			s, err := m.AutoSnapshot(id, ReasonMods, LabelBeforeMods, "alice")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return s
+		}},
+		{"a snapshot another manager took", func(t *testing.T, m *Manager, id, _ string) Snapshot {
+			other, err := NewManager(m.dirs, &fakeActive{}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Its operation is still open, so only the manager differs.
+			unlock, err := other.Lock(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(unlock)
+			s, err := other.AutoSnapshot(id, ReasonMods, LabelBeforeMods, "alice")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return s
+		}},
 	}
 	for _, w := range snapshotWriters {
 		for _, c := range cases {
@@ -113,6 +145,13 @@ func TestWritersRefuseWithoutTheirSnapshot(t *testing.T) {
 				m, id, dir, other := snapshotFirstWorld(t)
 				before := c.before(t, m, id, other)
 				was := worldTree(t, dir)
+				// The writer runs in an operation of its own, as the game
+				// layer calls it: holding the world's lock.
+				unlock, err := m.Lock(id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer unlock()
 				if err := w.write(t, m, id, before); !errors.Is(err, errNoSnapshotFirst) {
 					t.Fatalf("%s = %v, want errNoSnapshotFirst", w.name, err)
 				}
@@ -129,6 +168,11 @@ func TestWritersWriteAfterTheirSnapshot(t *testing.T) {
 	for _, w := range snapshotWriters {
 		t.Run(w.name, func(t *testing.T) {
 			m, id, dir, _ := snapshotFirstWorld(t)
+			unlock, err := m.Lock(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer unlock()
 			before, err := m.AutoSnapshot(id, ReasonMods, LabelBeforeMods, "alice")
 			if err != nil {
 				t.Fatal(err)

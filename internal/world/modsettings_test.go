@@ -603,7 +603,7 @@ func TestApplyModsSettingsSeen(t *testing.T) {
 		if err := m.CheckModChange(id, change); err != nil {
 			t.Fatal(err)
 		}
-		if err := m.ApplyModsHeld(id, taken(id), change, fingerprint(t, m, id)); err != nil {
+		if err := m.ApplyModsHeld(id, taken(m, id), change, fingerprint(t, m, id)); err != nil {
 			t.Fatal(err)
 		}
 		if read() != "edited" {
@@ -615,7 +615,7 @@ func TestApplyModsSettingsSeen(t *testing.T) {
 		if err := m.CheckModChange(id, change); !errors.Is(err, ErrModsChanged) {
 			t.Fatalf("check: %v", err)
 		}
-		if err := m.ApplyModsHeld(id, taken(id), change, fingerprint(t, m, id)); !errors.Is(err, ErrModsChanged) {
+		if err := m.ApplyModsHeld(id, taken(m, id), change, fingerprint(t, m, id)); !errors.Is(err, ErrModsChanged) {
 			t.Fatalf("apply: %v", err)
 		}
 		if read() != "edited" {
@@ -624,7 +624,7 @@ func TestApplyModsSettingsSeen(t *testing.T) {
 	})
 	t.Run("an empty SettingsSeen skips the check", func(t *testing.T) {
 		change := ModChange{Settings: []byte("uploaded")}
-		if err := m.ApplyModsHeld(id, taken(id), change, fingerprint(t, m, id)); err != nil {
+		if err := m.ApplyModsHeld(id, taken(m, id), change, fingerprint(t, m, id)); err != nil {
 			t.Fatal(err)
 		}
 		if read() != "uploaded" {
@@ -633,7 +633,7 @@ func TestApplyModsSettingsSeen(t *testing.T) {
 	})
 	t.Run("no Settings skips the check", func(t *testing.T) {
 		change := ModChange{SettingsSeen: seenOf("something else")}
-		if err := m.ApplyModsHeld(id, taken(id), change, fingerprint(t, m, id)); err != nil {
+		if err := m.ApplyModsHeld(id, taken(m, id), change, fingerprint(t, m, id)); err != nil {
 			t.Fatal(err)
 		}
 		if read() != "uploaded" {
@@ -648,11 +648,11 @@ func TestApplyModsSettingsSeenOfAMissingFileIsTheEmptyHash(t *testing.T) {
 		t.Fatal("setup: the world should have no settings file")
 	}
 	stale := ModChange{Settings: []byte("x"), SettingsSeen: seenOf("was there once")}
-	if err := m.ApplyModsHeld(id, taken(id), stale, fingerprint(t, m, id)); !errors.Is(err, ErrModsChanged) {
+	if err := m.ApplyModsHeld(id, taken(m, id), stale, fingerprint(t, m, id)); !errors.Is(err, ErrModsChanged) {
 		t.Fatalf("got %v", err)
 	}
 	change := ModChange{Settings: []byte("fresh"), SettingsSeen: seenOf("")}
-	if err := m.ApplyModsHeld(id, taken(id), change, fingerprint(t, m, id)); err != nil {
+	if err := m.ApplyModsHeld(id, taken(m, id), change, fingerprint(t, m, id)); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, ModsDir, ModSettingsFile)) //nolint:gosec // a test temp folder
@@ -666,7 +666,7 @@ func TestApplyModsSettingsSeenRefusalChangesNothing(t *testing.T) {
 	putSettings(t, dir, "now")
 	staged := stage(t, m, "flib", "0.16.2")
 	change := ModChange{Add: []string{staged}, Settings: []byte("x"), SettingsSeen: seenOf("before")}
-	if err := m.ApplyModsHeld(id, taken(id), change, fingerprint(t, m, id)); !errors.Is(err, ErrModsChanged) {
+	if err := m.ApplyModsHeld(id, taken(m, id), change, fingerprint(t, m, id)); !errors.Is(err, ErrModsChanged) {
 		t.Fatalf("got %v", err)
 	}
 	if exists(filepath.Join(dir, ModsDir, "flib_0.16.2.zip")) || exists(filepath.Join(dir, ModsDir, ModListFile)) {

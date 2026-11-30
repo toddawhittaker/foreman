@@ -145,7 +145,7 @@ func (m *Manager) ApplyModsHeld(id string, before Snapshot, change ModChange, fi
 			}
 		}
 	}()
-	if err := checkSnapshotFirst(id, before); err != nil {
+	if err := m.checkSnapshotFirst(id, before); err != nil {
 		return err
 	}
 	root, err := openDir(worlds, id)

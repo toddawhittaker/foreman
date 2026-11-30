@@ -230,7 +230,7 @@ func (m *Manager) PlanAutosaveTidyHeld(id string, slots int, loaded string) (t A
 // Lock(id) and has written the audit entry; before is the snapshot it took
 // for the tidy, and any other is refused (SPEC 6.2).
 func (m *Manager) ApplyAutosaveTidyHeld(id string, before Snapshot, t AutosaveTidy) error {
-	if err := checkSnapshotFirst(id, before); err != nil {
+	if err := m.checkSnapshotFirst(id, before); err != nil {
 		return err
 	}
 	root, err := m.OpenWorld(id)

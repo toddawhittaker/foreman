@@ -147,7 +147,12 @@ type Manifest struct {
 	Label   string    `json:"label"`
 	Reason  string    `json:"reason"`
 	TakenAt time.Time `json:"taken_at"`
-	TakenBy string    `json:"taken_by"`
+	// Seq orders a world's snapshots: each is one above the highest of the
+	// world's snapshots there when it was taken, so a clock moved back
+	// cannot reorder them (ADR 0040). It is 0 in a snapshot written before
+	// snapshots were numbered.
+	Seq     uint64 `json:"seq,omitempty"`
+	TakenBy string `json:"taken_by"`
 	// ViaToken is true when an API token took the snapshot, which counts
 	// toward MaxTokenSnapshots (SPEC 21.5).
 	ViaToken bool `json:"via_token,omitempty"`
@@ -163,20 +168,33 @@ type Snapshot struct {
 	Manifest
 	// manifestBytes is the size of snapshot.json, set only by a count.
 	manifestBytes uint64
-	// world is the id of the world this snapshot was just taken of, set
-	// only where Foreman takes one or reuses an open run's (SPEC 6.2). A
-	// writer that must follow a snapshot refuses any other.
+	// world, by and hold say which world this snapshot was just taken of,
+	// by which manager, in which operation on that world (the token of the
+	// lock held then). They are set only where Foreman takes one or reuses
+	// an open run's (SPEC 6.2). A writer that must follow a snapshot refuses
+	// any other.
 	world string
+	by    *Manager
+	hold  uint64
 }
 
 // errNoSnapshotFirst refuses a write to a world's files that does not follow
 // a snapshot of that world (SPEC 6.2). Only a bug in Foreman reaches it.
 var errNoSnapshotFirst = errors.New("the snapshot this change needs was not taken, so nothing was changed")
 
-// checkSnapshotFirst refuses unless before is a snapshot Foreman took of
-// world id for the change about to be written.
-func checkSnapshotFirst(id string, before Snapshot) error {
-	if before.world == "" || before.world != id {
+// issued marks s as taken of world id by m in the operation now holding
+// the world's lock.
+func (m *Manager) issued(id string, s Snapshot) Snapshot {
+	s.world, s.by, s.hold = id, m, m.locks.holder(id)
+	return s
+}
+
+// checkSnapshotFirst refuses unless before is a snapshot this manager took
+// of world id, in the operation now holding the world, for the change about
+// to be written. One kept from an earlier operation is refused: the world
+// may have changed since it was taken.
+func (m *Manager) checkSnapshotFirst(id string, before Snapshot) error {
+	if before.world == "" || before.world != id || before.by != m || before.hold != m.locks.holder(id) {
 		return errNoSnapshotFirst
 	}
 	return nil
@@ -284,10 +302,15 @@ func (m *Manager) snapshot(id, reason, label, by string, viaToken bool) (Snapsho
 		return Snapshot{}, err
 	}
 	defer func() { _ = snaps.Close() }()
+	// Without the list there is no number above the others to give.
+	list, err := m.listSnapshots(snaps)
+	if err != nil {
+		return Snapshot{}, err
+	}
 
-	man := Manifest{Label: label, Reason: reason, TakenAt: m.now().UTC(), TakenBy: by, ViaToken: viaToken, Files: files}
+	man := Manifest{Label: label, Reason: reason, TakenAt: m.now().UTC(), Seq: nextSeq(list), TakenBy: by, ViaToken: viaToken, Files: files}
 	partial := PrefixPartial + randomSuffix()
-	if err := m.fillSnapshot(w, snaps, partial, &man); err != nil {
+	if err := m.fillSnapshot(w, snaps, partial, &man, previousHashes(list)); err != nil {
 		_ = snaps.RemoveAll(partial)
 		return Snapshot{}, err
 	}
@@ -302,10 +325,19 @@ func (m *Manager) snapshot(id, reason, label, by string, viaToken bool) (Snapsho
 		_ = snaps.RemoveAll(partial)
 		return Snapshot{}, err
 	}
-	return Snapshot{Name: name, Manifest: man, world: id}, nil
+	return m.issued(id, Snapshot{Name: name, Manifest: man}), nil
 }
 
-func (m *Manager) fillSnapshot(w, snaps *os.Root, dir string, man *Manifest) error {
+// nextSeq is the number for a snapshot taken after every one in list.
+func nextSeq(list []Snapshot) uint64 {
+	var top uint64
+	for _, s := range list {
+		top = max(top, s.Seq)
+	}
+	return top + 1
+}
+
+func (m *Manager) fillSnapshot(w, snaps *os.Root, dir string, man *Manifest, prev prevSnapshot) error {
 	if err := Mkdir(snaps, dir); err != nil {
 		return err
 	}
@@ -319,7 +351,6 @@ func (m *Manager) fillSnapshot(w, snaps *os.Root, dir string, man *Manifest) err
 			return err
 		}
 	}
-	prev := m.previousHashes(snaps)
 	for i, f := range man.Files {
 		copied, err := placeFile(w, dst, f)
 		if err != nil {
@@ -356,12 +387,11 @@ type prevSnapshot struct {
 	files map[string]ManifestEntry
 }
 
-// previousHashes returns the newest readable snapshot in snaps, or an empty
-// one when there is none or the list cannot be read: then every zip is
+// previousHashes returns the newest of list, a world's readable snapshots
+// newest first, or an empty one when there is none: then every zip is
 // hashed afresh.
-func (m *Manager) previousHashes(snaps *os.Root) prevSnapshot {
-	list, err := m.listSnapshots(snaps)
-	if err != nil || len(list) == 0 {
+func previousHashes(list []Snapshot) prevSnapshot {
+	if len(list) == 0 {
 		return prevSnapshot{}
 	}
 	p := prevSnapshot{name: list[0].Name, files: map[string]ManifestEntry{}}
@@ -561,7 +591,8 @@ func (m *Manager) Snapshots(id string) ([]Snapshot, error) {
 	return m.listSnapshots(snaps)
 }
 
-// listSnapshots reads every snapshot in snaps, newest first. A folder
+// listSnapshots reads every snapshot in snaps, newest first (see
+// newerFirst). A folder
 // whose snapshot.json cannot be read is logged and skipped, so one damaged
 // snapshot does not hide the rest or block new ones.
 func (m *Manager) listSnapshots(snaps *os.Root) ([]Snapshot, error) {
@@ -581,10 +612,15 @@ func (m *Manager) listSnapshots(snaps *os.Root) ([]Snapshot, error) {
 		}
 		out = append(out, Snapshot{Name: e.Name(), Manifest: man})
 	}
-	slices.SortFunc(out, func(a, b Snapshot) int {
-		return cmp.Or(b.TakenAt.Compare(a.TakenAt), cmp.Compare(b.Name, a.Name))
-	})
+	slices.SortFunc(out, newerFirst)
 	return out, nil
+}
+
+// newerFirst orders a world's snapshots newest first by number, not by the
+// clock, which can move back (ADR 0040). Snapshots from before numbering
+// have 0, so they come after every numbered one, newest first by time.
+func newerFirst(a, b Snapshot) int {
+	return cmp.Or(cmp.Compare(b.Seq, a.Seq), b.TakenAt.Compare(a.TakenAt), cmp.Compare(b.Name, a.Name))
 }
 
 // Snapshot returns one snapshot of a world.

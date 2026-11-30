@@ -66,6 +66,10 @@ type Manager struct {
 	// afterStage is a test seam, called once a restore has staged its world
 	// and before the final name check. Nil in production.
 	afterStage func()
+	// midSwap is a test seam, called by a restore's swap once the run's
+	// marker and the live world are moved aside; an error fails the swap
+	// there. Nil in production.
+	midSwap func() error
 }
 
 // ErrNameTaken is returned when another world already has the name,
