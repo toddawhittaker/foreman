@@ -122,11 +122,14 @@ func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in m
 		form.Set("download", "on")
 	}
 	version, preset, spaceAge := in.GameVersion, in.Preset, in.SpaceAge
+	// Read once here, for its defaults, and handed to step 1's reader.
+	var favorite *world.Favorite
+	var favoriteFiles world.FavoriteFiles
 	if in.FavoriteID != "" {
 		if s.favorites == nil {
 			return nil, mcpGenerateOut{}, errors.New("favorites are off on this Foreman")
 		}
-		fav, _, err := s.favorites.Get(in.FavoriteID)
+		fav, files, err := s.favorites.Get(in.FavoriteID)
 		switch {
 		case errors.Is(err, fs.ErrNotExist), errors.Is(err, world.ErrFavoriteBroken):
 			return nil, mcpGenerateOut{}, errors.New(inEnglish(i18n.M("favorites.error.gone")))
@@ -134,6 +137,7 @@ func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in m
 			// A disk or permission failure is not a deleted favorite.
 			return nil, mcpGenerateOut{}, s.mcpFail("read the favorite", err)
 		}
+		favorite, favoriteFiles = &fav, files
 		form.Set(favoriteQuery, fav.ID)
 		version = cmp.Or(version, fav.GameVersion)
 		preset = cmp.Or(preset, fav.Preset)
@@ -159,7 +163,7 @@ func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in m
 		form.Set("preset", preset)
 	}
 	form.Set("filled_from", form.Get("preset"))
-	f, nw, ok := s.readStepOne(ctx, form, false, in.MapExchange != "")
+	f, nw, ok := s.readStepOneWith(ctx, form, false, in.MapExchange != "", favorite, favoriteFiles, i18n.Msg{})
 	if in.MapExchange != "" && nw.GameVersion != "" {
 		// Step 1 posts no map settings; the string's own files make the map
 		// (SPEC 5.6).
