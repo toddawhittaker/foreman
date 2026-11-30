@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/docker"
 	modsettingsmod "github.com/toddawhittaker/foreman/internal/game/modsettings"
 	"github.com/toddawhittaker/foreman/internal/gameenv"
@@ -761,7 +762,7 @@ func (c *Controller) readOnlyZipMounts(base *os.Root, dir string) ([]docker.Bind
 func (c *Controller) readOnlyMount(rel, target string) docker.BindMount {
 	return docker.BindMount{
 		Type:     "bind",
-		Source:   filepath.Join(c.hostData, previewDir, rel),
+		Source:   filepath.Join(datadir.Previews(c.hostData), rel),
 		Target:   target,
 		ReadOnly: true,
 	}

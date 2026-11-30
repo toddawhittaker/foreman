@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/docker/dockertest"
 	"github.com/toddawhittaker/foreman/internal/fakegame"
 	saveplayersmod "github.com/toddawhittaker/foreman/internal/game/saveplayers"
@@ -127,7 +128,7 @@ func (r *saveCopyRig) workDir(c dockertest.Container) string {
 	if !ok {
 		r.t.Fatalf("container name %q", c.Name)
 	}
-	return filepath.Join(r.data, previewDir, folder)
+	return filepath.Join(datadir.Previews(r.data), folder)
 }
 
 // finish writes the output as the helper would and ends the container.
