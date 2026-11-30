@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, makeZip, image21, live, type FakeGame, type Foreman } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, makeZip, image21, live, motionDone, type FakeGame, type Foreman } from "./foreman.js";
 import type { Locator, Page } from "@playwright/test";
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -134,6 +134,18 @@ async function start(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start server" }).click();
   await expect(page.locator("main h1 .state")).toHaveText("Running", live);
+}
+
+// Once the game runs, Foreman's log tracker takes in the run's "Loading map" line and writes the
+// record once more, moving its as_of from the read's moment to the load's (SPEC 8.14). The page
+// says Running before that write may have landed, so a test that writes or removes the record
+// after a start waits for it first; else the tracker's write can undo the test's.
+async function loadTakenIn(f: Foreman) {
+  await expect.poll(() => {
+    if (!existsSync(recordPath(f))) return false;
+    const r = readRecord(f);
+    return r.as_of !== r.seed.at;
+  }, { ...live, message: "the tracker did not take in the run's load line" }).toBe(true);
 }
 
 test.describe("the list on the world's Overview page", () => {
@@ -316,6 +328,7 @@ test.describe("accessibility of the players panel", () => {
     // The start reads the save first (Decision 2026-11-29); the inexact record is written once the
     // game runs, so it is shown as it is and no read starts (D2).
     await start(page);
+    await loadTakenIn(foreman);
     writeRecord(foreman, { inexact: true, gameTicks: 12 * hour, players: [{ name: "alice", hours: 5 }, { name: "bob", hours: 1, trackedSeconds: 600, lastSeen: "2026-11-20T18:30:00Z" }] });
     const section = await overview(page);
     await expect(entries(section)).toHaveCount(2);
@@ -434,9 +447,12 @@ test.describe("accessibility of the players panel", () => {
 test.describe("nothing moves during a read", () => {
   const readingNote = (section: Locator) => section.locator("#save-players-status").getByText(/reading the newest save/i);
   // The table's box, the box of the element after it, and the panel's, on the page (focus that
-  // moves to the heading may scroll the window), rounded to whole pixels.
-  const boxes = (section: Locator) =>
-    section.evaluate((s) => {
+  // moves to the heading may scroll the window), rounded to whole pixels. Each swap of the panel
+  // eases what it moved for 330 ms (listmotion.js), so the boxes are read once that has ended:
+  // mid-slide a box is where it was, not where the swap put it.
+  const boxes = async (section: Locator) => {
+    await motionDone(section.page());
+    return section.evaluate((s) => {
       const r = (e: Element | null) => {
         const b = e!.getBoundingClientRect();
         return [b.x + window.scrollX, b.y + window.scrollY, b.width, b.height].map((n) => Math.round(n));
@@ -444,6 +460,7 @@ test.describe("nothing moves during a read", () => {
       const table = s.querySelector("#save-players-table");
       return { table: r(table), next: r(table!.nextElementSibling), panel: r(s) };
     });
+  };
 
   for (const running of [false, true]) {
     test(`a read that starts and ends moves nothing${running ? ", while a game runs" : ""}`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
@@ -477,6 +494,7 @@ test.describe("nothing moves during a read", () => {
       await setUp(page, foreman, fakeGame!);
       // The game runs, so no read starts by itself: only the click reads.
       await start(page);
+      await loadTakenIn(foreman);
       writeRecord(foreman, {
         inexact: kind === "inexact",
         result: kind === "failed" ? "timeout" : "ok",
@@ -513,6 +531,7 @@ test.describe("a list from an older save", () => {
     await setUp(page, foreman, fakeGame!);
     // The game runs, so no read starts by itself and the stale list stays as it is.
     await start(page);
+    await loadTakenIn(foreman);
     writeRecord(foreman, { staleAsOf: asOf, gameTicks: 12 * hour, players: [{ name: "alice", hours: 5 }, { name: "bob", hours: 1 }] });
     const section = await overview(page);
     await expect(entries(section)).toHaveCount(2);
@@ -553,7 +572,7 @@ test.describe("while the game runs", () => {
     // The start reads the save first (Decision 2026-11-29); its record is removed once the game
     // runs, so the world has none and a view must not read.
     await start(page);
-    await expect.poll(() => existsSync(recordPath(foreman)), live).toBe(true);
+    await loadTakenIn(foreman);
     rmSync(recordPath(foreman));
     const before = await creates(fakeGame!);
 
@@ -628,7 +647,7 @@ test.describe("the Server page", () => {
     // The start reads the save first (Decision 2026-11-29); its record is removed once the game
     // runs, so there is none.
     await start(page);
-    await expect.poll(() => existsSync(recordPath(foreman)), live).toBe(true);
+    await loadTakenIn(foreman);
     rmSync(recordPath(foreman));
     await page.goto("/");
     // The game runs, so nothing reads the save by itself.

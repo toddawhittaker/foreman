@@ -135,6 +135,9 @@ test("a switch the check refuses shows its steps and the way on", { tag: "@looks
   await page.goto("/");
   await page.getByRole("button", { name: "Start server" }).click();
   await expect(stateBadge(page)).toHaveText("Running", live);
+  // A stop with nobody online skips its countdown, and the switch's check would then run before
+  // the save below changes. With a player on, the 5 s countdown runs first.
+  await g.call("/join", { name: "foreman-base", player: "alice" });
 
   await page.goto("/worlds/second/switch");
   await page.getByLabel("Countdown in seconds").fill("5");
