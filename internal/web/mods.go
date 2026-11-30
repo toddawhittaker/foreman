@@ -86,7 +86,7 @@ func clipLogged(s string) string {
 	return s
 }
 
-func modsPath(id string) string { return worldPath(id) + "/mods" }
+func modsPath(id string) string { return worldURL(PathWorldMods, id) }
 
 // planPath is the plan page for a request given as query values. Links
 // into the review page carry the kind and at most one name, a favorite's

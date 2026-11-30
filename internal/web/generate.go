@@ -287,7 +287,7 @@ func (s *server) handleGenerateForm(w http.ResponseWriter, r *http.Request, u st
 	if !ok {
 		line = mapgen.Lines[len(mapgen.Lines)-1]
 	}
-	spaceAge := lineHasSpaceAge(line)
+	spaceAge := world.HasSpaceAge(line)
 	f := GenerateForm{
 		Version: version, DefaultVersion: version, SpaceAge: spaceAge, Download: true,
 		MapForm: MapForm{
@@ -331,7 +331,7 @@ func (f *GenerateForm) startFrom(fav world.Favorite) {
 	if fav.GameVersion != f.DefaultVersion {
 		f.Typed = fav.GameVersion
 	}
-	f.SpaceAge = fav.SpaceAge && lineHasSpaceAge(line)
+	f.SpaceAge = fav.SpaceAge && world.HasSpaceAge(line)
 	f.cat = mapgen.Builtin(line, f.SpaceAge)
 	f.Presets = mapgen.Presets(line)
 	f.Preset = defaultPreset
@@ -638,7 +638,7 @@ func (s *server) readGenerateValues(ctx context.Context, form url.Values) (f Gen
 			f.VersionError = msgBadGameVersion()
 		}
 	}
-	if versionOK && !lineHasSpaceAge(line) && f.SpaceAge {
+	if versionOK && !world.HasSpaceAge(line) && f.SpaceAge {
 		f.SpaceAgeError = msgSpaceAgeOld()
 	}
 	if versionOK && f.Typed != "" && f.Typed != f.DefaultVersion && f.SpaceAgeError.IsZero() {
@@ -649,7 +649,7 @@ func (s *server) readGenerateValues(ctx context.Context, form url.Values) (f Gen
 	if !versionOK {
 		line = mapgen.Lines[len(mapgen.Lines)-1]
 	}
-	mapSpaceAge := f.SpaceAge && lineHasSpaceAge(line)
+	mapSpaceAge := f.SpaceAge && world.HasSpaceAge(line)
 	in := mapInput{Line: line, Cat: mapgen.Builtin(line, mapSpaceAge), MapKey: mapKey(line, mapSpaceAge)}
 	if versionOK {
 		in.Version = f.Version
@@ -947,8 +947,3 @@ func generateOtherLine(made, game string) i18n.Msg {
 // build.
 func versionText(v [4]uint16) string { return fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]) }
 
-// lineHasSpaceAge reports whether a game line ("2.0") can have Space Age.
-func lineHasSpaceAge(line string) bool {
-	l, ok := mapgen.LineOf(line)
-	return ok && len(l.SpaceAgeMods) > 0
-}

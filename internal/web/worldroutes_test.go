@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"testing"
 
 	"github.com/toddawhittaker/foreman/internal/fakegame"
@@ -75,7 +74,7 @@ func TestWorldURLsRouteToTheirPatterns(t *testing.T) {
 		{"GET", newMapPath(id), PathNewMap},
 		{"GET", flowModSettingsPath(id), PathFlowModSettings},
 		{"GET", factoryMapPath(id), pathFactoryMap},
-		{"POST", WorldPage{World: w}.ExportPath(), strings.TrimPrefix(patternWorldExport, "POST ")},
+		{"POST", WorldPage{World: w}.ExportPath(), pathWorldExport},
 	} {
 		u, err := url.Parse(c.url)
 		if err != nil {

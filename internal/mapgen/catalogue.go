@@ -180,7 +180,7 @@ func StaleControls(mapGen []byte, cat Catalogue) []string {
 // for an unknown line.
 func Builtin(line string, spaceAge bool) Catalogue {
 	l, _ := named(line)
-	c := Catalogue{NoPlanets: l.onePlanet, Controls: map[string]CatalogueControl{}, SpaceAge: spaceAge && !l.onePlanet}
+	c := Catalogue{NoPlanets: l.onePlanet, Controls: map[string]CatalogueControl{}, SpaceAge: spaceAge && l.HasSpaceAge()}
 	for _, name := range Planets(line, spaceAge) {
 		p := Planet{Name: name, Label: name}
 		for _, ctl := range Controls(line, name) {

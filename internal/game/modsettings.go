@@ -622,10 +622,11 @@ func worldCatalogues(data []byte, readErr error, sections, gameLocale map[string
 	if err != nil {
 		return builtin, fmt.Errorf("%w: %w", ErrPlanetsRefused, err)
 	}
+	l, _ := mapgen.LineOf(line)
 	out := map[string]mapgen.Catalogue{}
 	for lang := range modsettings.FactorioLocales {
 		cat := f.Labelled(modsettings.Labeller(labelLayers(lang, sections, gameLocale)...))
-		cat.SpaceAge = spaceAge && line != "1.1"
+		cat.SpaceAge = spaceAge && l.HasSpaceAge()
 		out[lang] = cat
 	}
 	return out, nil

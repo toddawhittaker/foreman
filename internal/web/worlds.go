@@ -804,7 +804,9 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 		return world.ErrActive
 	case typedName != sum.Name:
 		return world.ErrWrongName
-	case !s.worldBusy(sum.ID).IsZero():
+	case !s.worldBusy(sum.ID).IsZero(), s.runs.inFlight(sum.ID):
+		// An action that holds no world lock, such as an import, would
+		// store its result under the id after dropWorldState (SPEC 5.2).
 		return world.ErrBusy
 	}
 	// A world another operation holds is refused before the record is
@@ -839,8 +841,9 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 
 // dropWorldState drops what the controller and the web layer keep in memory by
 // a deleted world's id: a world made later may get the same id (SPEC 5.2),
-// and must show none of it. The actions in flight and the count of
-// edits stay, as an open stream of the world still reads them.
+// and must show none of it. deleteWorld refuses while an action runs, so
+// none stores a result after this. The count of edits stays, as an open
+// stream of the world still reads it.
 func (s *server) dropWorldState(id string) {
 	if s.game != nil {
 		s.game.ForgetWorld(id)

@@ -514,7 +514,7 @@ func refreshPath(t *testing.T, hn *harness, c *http.Cookie, version string) stri
 	}
 	line, _ := mapgen.Line(version)
 	sa := ""
-	if lineHasSpaceAge(line) {
+	if world.HasSpaceAge(line) {
 		sa = "on"
 	}
 	id := idFromLocation(t, hn.postLong(PathGenerate, generateForm("name", "Layout "+version, "game_version_typed", version, "space_age", sa, "map_key", ""), c))

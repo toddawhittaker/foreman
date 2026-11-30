@@ -88,7 +88,7 @@ func refusedMsg(name string) i18n.Msg {
 	return i18n.Msg{}
 }
 
-func factoryMapPath(id string) string { return worldPath(id) + "/map" }
+func factoryMapPath(id string) string { return worldURL(pathFactoryMap, id) }
 
 // FactoryMapPage is the factory map viewer (SPEC 5.16). Its template is
 // templates/factorymap.html; it also defines "factorymap-state", the region

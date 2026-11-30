@@ -392,7 +392,7 @@ func (f *ImportForm) fillFromSave(info world.SaveInfo, ok bool) {
 
 // checkSpaceAge refuses Space Age for a version before 2.0.
 func (f *ImportForm) checkSpaceAge() {
-	if f.SpaceAge && f.VersionError.IsZero() && strings.HasPrefix(f.GameVersion, "1.") {
+	if f.SpaceAge && f.VersionError.IsZero() && !world.HasSpaceAge(f.GameVersion) {
 		f.SpaceAgeError = msgSpaceAgeOld()
 		if f.SpaceAgeChoice != "" {
 			f.SpaceAgeError = i18n.M("worlds.import.space_age_old_choice")

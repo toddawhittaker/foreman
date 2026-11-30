@@ -17,7 +17,7 @@ import (
 const maxExports = 2
 
 // ExportPath is where the export card posts (SPEC 5.13).
-func (p WorldPage) ExportPath() string { return worldPath(p.World.ID) + "/export" }
+func (p WorldPage) ExportPath() string { return worldURL(pathWorldExport, p.World.ID) }
 
 // exportJob is a world staged for export: what the handler uses of
 // *world.WorldExport, so its own rules are tested apart from the core.

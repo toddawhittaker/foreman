@@ -68,7 +68,7 @@ func (p ClonePage) Problems() []Problem {
 }
 
 // Paths the form uses.
-func (p ClonePage) Path() string      { return worldPath(p.World.ID) + "/clone" }
+func (p ClonePage) Path() string      { return worldURL(PathClone, p.World.ID) }
 func (p ClonePage) WorldPath() string { return worldPath(p.World.ID) }
 
 // Tabs are the world's pages; Clone is reached from Overview (DESIGN 6).
@@ -79,7 +79,7 @@ func (p ClonePage) Tabs() WorldTabs {
 }
 
 // ClonePath is where a world's Clone button goes.
-func (p WorldPage) ClonePath() string { return worldPath(p.World.ID) + "/clone" }
+func (p WorldPage) ClonePath() string { return worldURL(PathClone, p.World.ID) }
 
 func (s *server) cloneRoutes() {
 	s.mux.HandleFunc("GET "+PathClone, s.requireUser(s.handleCloneForm))

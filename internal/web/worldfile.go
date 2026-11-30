@@ -9,9 +9,10 @@ package web
 // world-file (the drop zone's input), act-upload-world-file, world-file-name,
 // world-file-download, act-import-world-file and world-file-password-warning.
 const (
-	// patternWorldExport is the export form's post: a post, because it does
-	// work and writes an audit entry.
-	patternWorldExport = "POST /worlds/{id}/export"
+	// pathWorldExport is the export form's address, and patternWorldExport
+	// its route: a post, because it does work and writes an audit entry.
+	pathWorldExport    = "/worlds/{id}/export"
+	patternWorldExport = "POST " + pathWorldExport
 	// PathWorldFileImport takes the upload of a world file, and
 	// PathWorldFileConfirm the confirmed preview.
 	PathWorldFileImport  = "/import/world-file"

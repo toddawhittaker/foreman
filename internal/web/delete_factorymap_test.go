@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/factorymap"
 	"github.com/toddawhittaker/foreman/internal/fakegame"
 	"github.com/toddawhittaker/foreman/internal/game"
@@ -37,10 +38,10 @@ func TestDeleteRemovesTheFactoryMap(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("delete: %d\n%s", rec.Code, rec.Body)
 	}
-	if _, err := os.Stat(filepath.Join(data, "factorymaps", id)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(datadir.FactoryMaps(data), id)); !os.IsNotExist(err) {
 		t.Errorf("the deleted world's factory map remains: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(data, "factorymaps", activeID)); err != nil {
+	if _, err := os.Stat(filepath.Join(datadir.FactoryMaps(data), activeID)); err != nil {
 		t.Errorf("another world's factory map went too: %v", err)
 	}
 }

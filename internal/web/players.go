@@ -25,7 +25,9 @@ const PathPlayerAction = "/worlds/{id}/players/{action}"
 // goes back to (checked as SPEC 14.17).
 const returnField = "return"
 
-func playerPath(id, action string) string { return worldPath(id) + "/players/" + action }
+func playerPath(id, action string) string {
+	return strings.Replace(worldURL(PathPlayerAction, id), "{action}", action, 1)
+}
 
 func (s *server) playersRoutes() {
 	s.mux.HandleFunc("GET "+PathPlayerAction, s.requireUser(s.handlePlayerConfirm))
