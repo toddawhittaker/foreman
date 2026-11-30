@@ -6,31 +6,6 @@ import "github.com/toddawhittaker/foreman/internal/i18n"
 // after a save shows its plates and fields where they were (DESIGN 6,
 // "Toasts"). Field errors stay at their fields.
 
-// doneParams are the address parameters a Settings page's success comes
-// from; toast.js drops them, so a reload shows the toast no more (DESIGN 6,
-// "Toasts").
-var doneParams = []string{"done"}
-
-// doneToast is a one-toast list for a success, or nothing. drop names the
-// address parameters it came from, "done" when none are given.
-func doneToast(text i18n.Msg, drop ...string) []Toast {
-	if text.IsZero() {
-		return nil
-	}
-	if len(drop) == 0 {
-		drop = doneParams
-	}
-	return []Toast{{Text: text, Drop: drop}}
-}
-
-// withErrorToast adds an error toast that sums up a refused action.
-func withErrorToast(toasts []Toast, text i18n.Msg) []Toast {
-	if text.IsZero() {
-		return toasts
-	}
-	return append(toasts, Toast{Error: true, Text: text})
-}
-
 func (p GeneralPage) toasts() []Toast {
 	if !p.Saved {
 		return nil

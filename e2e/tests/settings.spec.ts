@@ -415,7 +415,7 @@ test.describe("a running world", () => {
     const done = page.locator(".message--success");
     await expect(done).toContainText("Settings saved. Foreman took the snapshot");
     await expect(done).toContainText("take effect after a restart");
-    await expect(done.getByRole("link", { name: "Restart server" })).toHaveAttribute("href", "/worlds/base/restart?from=%2Fworlds%2Fbase%2Fsettings");
+    await expect(done.getByRole("link", { name: "Restart server" })).toHaveAttribute("href", "/worlds/base/restart?return=%2Fworlds%2Fbase%2Fsettings");
     await checkPage(page);
     expect(JSON.parse(read(foreman.dataDir)).max_players).toBe(8);
     // One confirmation of two files takes one snapshot (SPEC 11.3).

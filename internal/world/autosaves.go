@@ -13,11 +13,11 @@ import (
 	"time"
 )
 
-// The automatic snapshot taken before the autosave tidy (SPEC 6.2, 11.6).
-const (
-	ReasonAutosaves      = "autosaves"
-	LabelBeforeAutosaves = "Before autosave tidy"
-)
+// The reason and label of the automatic snapshot taken before the autosave
+// tidy (SPEC 6.2, 11.6).
+const ReasonAutosaves Reason = "autosaves"
+
+const LabelBeforeAutosaves = "Before autosave tidy"
 
 const (
 	autosavePrefix     = "_autosave"

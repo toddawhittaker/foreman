@@ -53,6 +53,14 @@ func alwaysOnMods(gameVersion string) []string {
 	return line.AlwaysOnMods
 }
 
+// HasSpaceAge reports whether a game line ("2.0") or release ("2.0.72") can
+// have Space Age: its line ships the Space Age mods, so from 2.0 on (SPEC
+// 9.7). It is false for a line Foreman does not support.
+func HasSpaceAge(gameVersion string) bool {
+	line, ok := mapgen.LineOf(gameVersion)
+	return ok && line.HasSpaceAge()
+}
+
 // SpaceAgeMods lists the Space Age DLC mods of this game version, which
 // are enabled only when the world's Space Age flag is on (SPEC 9.7). Space
 // Age does not exist before 2.0.

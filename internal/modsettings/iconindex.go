@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/toddawhittaker/foreman/internal/mapgen"
 )
 
 // Limits on a world's icon index (SPEC 14.6). A file past either is refused
@@ -48,14 +50,16 @@ var iconKinds = map[string]bool{
 // ValidIconKind reports whether kind is one the icon index is keyed by.
 func ValidIconKind(kind string) bool { return iconKinds[kind] }
 
-// builtInMods are the game's own mods: "core" and every supported line's
-// built-in mods. Their art is Wube's, so an icon path under one is never
-// served (SPEC 14.5, 14.10). The lines live in mapgen, which imports this
-// package, so its test fails when a line adds a mod this list lacks.
-var builtInMods = map[string]bool{
-	"base": true, "core": true, "space-age": true,
-	"quality": true, "elevated-rails": true, "recycler": true,
-}
+// builtInMods are the game's own mods: "core", the game's engine data, and
+// every supported line's built-in mods. Their art is Wube's, so an icon path
+// under one is never served (SPEC 14.5, 14.10).
+var builtInMods = func() map[string]bool {
+	m := map[string]bool{"core": true}
+	for _, name := range mapgen.BuiltinMods() {
+		m[name] = true
+	}
+	return m
+}()
 
 var iconVersionRE = regexp.MustCompile(`^\d+(\.\d+){1,3}$`)
 

@@ -4,7 +4,7 @@
 <script src="{{static "log.js"}}" defer></script>{{end}}
 
 {{- /* The page header (DESIGN 6), the Server tabs' shape on all three tabs. */}}
-{{define "head-crumb"}}{{with .Page}}{{if .HasWorld}}{{template "crumb" (crumbs serverPath (t "common.nav.server") "" .World.Name)}}{{else}}<p class="eyebrow">{{t "common.nav.server"}}</p>{{end}}{{end}}{{end}}
+{{define "head-crumb"}}{{with .Page}}{{if .HasWorld}}{{template "crumb" (liveCrumbs serverPath (t "common.nav.server") "" .World.Name)}}{{else}}<p class="eyebrow">{{t "common.nav.server"}}</p>{{end}}{{end}}{{end}}
 {{define "head-title"}}{{with .Page}}{{if .HasWorld}}<span id="control-heading" tabindex="-1"><span id="server-title">{{template "server-title" .}}</span></span>{{else}}{{t "server.console.title"}}{{end}}{{end}}{{end}}
 {{define "head-nav"}}{{template "server-tabs" "console"}}{{end}}
 

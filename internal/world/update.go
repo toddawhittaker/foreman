@@ -5,12 +5,11 @@ import (
 	"fmt"
 )
 
-// The automatic snapshot taken before a game version update (SPEC 6.2,
-// 10.3). Rollback restores it (SPEC 10.4).
-const (
-	ReasonGameUpdate  = "game-update"
-	LabelBeforeUpdate = "Before update"
-)
+// The reason and label of the automatic snapshot taken before a game version
+// update (SPEC 6.2, 10.3). Rollback restores it (SPEC 10.4).
+const ReasonGameUpdate Reason = "game-update"
+
+const LabelBeforeUpdate = "Before update"
 
 // Update and rollback refusals. The text is shown to the admin.
 var (

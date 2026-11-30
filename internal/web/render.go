@@ -424,6 +424,8 @@ func share(part, rest uint64) int {
 type crumbStep struct {
 	Href, Label string
 	Current     bool
+	// ID names the step for a live update to replace; most have none.
+	ID string
 }
 
 // tipIcon is an (i) toggletip button: the id of the text it opens, and the
@@ -438,6 +440,20 @@ func tip(controls, about string) tipIcon { return tipIcon{controls, about} }
 
 // crumbs makes a breadcrumb's steps from href and label pairs, for the crumb
 // partial: {{template "crumb" (crumbs worldsPath (t "common.nav.worlds") "" .Name)}}.
+// liveCrumbID is the id of the world's name in the crumb of the pages the
+// Server page's live stream serves, which a rename replaces (SPEC 16.3).
+const liveCrumbID = "crumb-current"
+
+// liveCrumbs is crumbs whose page shown is the active world, which the live
+// stream renames in place (SPEC 16.3).
+func liveCrumbs(pairs ...string) ([]crumbStep, error) {
+	steps, err := crumbs(pairs...)
+	if err == nil && len(steps) > 0 {
+		steps[len(steps)-1].ID = liveCrumbID
+	}
+	return steps, err
+}
+
 func crumbs(pairs ...string) ([]crumbStep, error) {
 	if len(pairs)%2 != 0 {
 		return nil, fmt.Errorf("crumbs: %d arguments, want href and label pairs", len(pairs))
@@ -497,6 +513,8 @@ func (r *Renderer) sharedFuncs() template.FuncMap {
 		"figure":            figure,
 		"share":             share,
 		"crumbs":            crumbs,
+		"liveCrumbs":        liveCrumbs,
+		"liveCrumbID":       func() string { return liveCrumbID },
 		"tip":               tip,
 		"chatPath":          func() string { return PathChat },
 		"utc":               func(t time.Time) string { return t.UTC().Format(notify.TimeLayout) },

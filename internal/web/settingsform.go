@@ -556,7 +556,7 @@ func (p SettingsPage) SnapshotsPath() string { return snapshotsPath(p.WorldID) }
 // RestartPath is the Server page's stop page for a restart, told to come back
 // here on Cancel.
 func (p SettingsPage) RestartPath() string {
-	return gamePath(p.WorldID, "restart") + "?" + fromQuery + "=" + url.QueryEscape(p.Path())
+	return withReturn(worldURL(PathGameRestart, p.WorldID), p.Path())
 }
 
 func (SettingsPage) File() string          { return gamesettings.FileServerSettings }

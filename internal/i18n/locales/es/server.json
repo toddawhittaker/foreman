@@ -413,6 +413,7 @@
   "server.start.mods": "El juego no se inició: {reason}.",
   "server.start.said": "El juego no se inició. Factorio dijo: {said}.",
   "server.start.stopped_loading": "El juego no se inició: el juego se detuvo mientras cargaba.",
+  "server.start.stop_asked": "El inicio terminó porque se pidió una parada mientras el juego se iniciaba. Vuelve a iniciarlo cuando quieras que esté en marcha.",
   "server.start.load_timeout": "El juego no se inició: no terminó de cargar en {wait}.",
   "server.start.rcon_timeout": "El juego no se inició: está cargado, pero no respondió por RCON en {wait}.",
   "server.start.rcon_refused": "El juego no se inició: está cargado, pero rechazó la contraseña RCON de Foreman.",

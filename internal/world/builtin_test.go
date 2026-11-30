@@ -28,3 +28,17 @@ func TestBuiltinModsFollowTheSupportedLines(t *testing.T) {
 		t.Error("a line that is not listed is supported")
 	}
 }
+
+// Space Age exists from 2.0: a line or release can have it only when its
+// line ships the Space Age mods, and never on a line Foreman does not
+// support (SPEC 9.7).
+func TestHasSpaceAge(t *testing.T) {
+	for v, want := range map[string]bool{
+		"1.1.110": false, "2.0.72": true, "2.1.24": true,
+		"1.1": false, "2.0": true, "3.0.1": false, "": false, "stable": false,
+	} {
+		if got := HasSpaceAge(v); got != want {
+			t.Errorf("HasSpaceAge(%q) = %v, want %v", v, got, want)
+		}
+	}
+}

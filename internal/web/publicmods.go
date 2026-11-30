@@ -306,6 +306,14 @@ func newPortalMarks(now func() time.Time, runs *gameRuns, check func(context.Con
 	return &portalMarks{now: now, check: check, runs: runs, wait: marksWait, byWorld: map[string]*marksEntry{}}
 }
 
+// forget drops a deleted world's marks. A check still running keeps its own
+// entry, which is no longer listed.
+func (p *portalMarks) forget(id string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.byWorld, id)
+}
+
 // get returns the flags for the world's mods as fp names them. ok is false
 // when the check failed or took longer than p.wait, or when shutdown has
 // begun.

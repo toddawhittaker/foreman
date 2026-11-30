@@ -138,13 +138,13 @@ func (p ServerPage) liveURL() string {
 func (p ServerPage) WorldPath() string     { return worldPath(p.World.ID) }
 func (p ServerPage) SavesPath() string     { return savesPath(p.World.ID) }
 func (p ServerPage) SnapshotsPath() string { return snapshotsPath(p.World.ID) }
-func (p ServerPage) StartPath() string     { return gamePath(p.World.ID, "start") }
-func (p ServerPage) StopPath() string      { return gamePath(p.World.ID, "stop") }
-func (p ServerPage) RestartPath() string   { return gamePath(p.World.ID, "restart") }
-func (p ServerPage) ForceStopPath() string { return gamePath(p.World.ID, "force-stop") }
-func (p ServerPage) PullPath() string      { return gamePath(p.World.ID, "pull-image") }
+func (p ServerPage) StartPath() string     { return worldURL(PathGameStart, p.World.ID) }
+func (p ServerPage) StopPath() string      { return worldURL(PathGameStop, p.World.ID) }
+func (p ServerPage) RestartPath() string   { return worldURL(PathGameRestart, p.World.ID) }
+func (p ServerPage) ForceStopPath() string { return worldURL(PathGameForce, p.World.ID) }
+func (p ServerPage) PullPath() string      { return worldURL(PathGamePull, p.World.ID) }
 func (p ServerPage) ConsolePath() string   { return consolePath(p.World.ID, "") }
-func (p ServerPage) SnapshotPath() string  { return gamePath(p.World.ID, "take-snapshot") }
+func (p ServerPage) SnapshotPath() string  { return worldURL(PathGameSnapshot, p.World.ID) }
 
 // ShowPlayTime is true when the page says something about the save's play
 // time: its figure, or that the save is being read (SPEC 8.15). With no
@@ -484,7 +484,7 @@ func (p ServerPage) CancelStopPath() string {
 	if o.Switch != nil {
 		id = o.Switch.From
 	}
-	return gamePath(id, "cancel-stop")
+	return worldURL(PathGameCancel, id)
 }
 
 // PlayerTable is the player list the page shows. Live is true when it is
@@ -683,55 +683,27 @@ func (p ServerPage) OperationHeading() i18n.Msg {
 	failed := o.Done && o.Error != ""
 	f := p.Failure()
 	refused := failed && f != nil && f.Refused && f.In == "operation"
-	switch o.Action {
-	case game.AuditStart:
-		if refused {
-			return i18n.M("server.op.start_refused")
-		}
-		return choose(failed, i18n.M("server.op.start_failed"), i18n.M("server.op.start"))
-	case game.AuditStop:
-		return choose(failed, i18n.M("server.op.stop_failed"), i18n.M("server.op.stop"))
-	case game.AuditRestart:
-		if p.ScheduleCountdown() {
-			return i18n.M("server.op.scheduled_restart")
-		}
-		if refused {
-			return i18n.M("server.op.restart_refused")
-		}
-		return choose(failed, i18n.M("server.op.restart_failed"), i18n.M("server.op.restart"))
-	case game.AuditRestore:
-		return choose(failed, i18n.M("server.op.restore_failed"), i18n.M("server.op.restore"))
-	case game.AuditUpdate:
-		if refused {
-			return i18n.M("server.op.update_refused")
-		}
-		return choose(failed, i18n.M("server.op.update_failed"), i18n.M("server.op.update"))
-	case game.AuditRollback:
-		return choose(failed, i18n.M("server.op.rollback_failed"), i18n.M("server.op.rollback"))
-	case game.AuditMods:
-		return choose(failed, i18n.M("server.op.mods_failed"), i18n.M("server.op.mods"))
-	case game.AuditSwitch:
-		if sw := o.Switch; sw != nil {
-			from, to := p.name(sw.From), p.name(sw.To)
-			if refused {
-				return i18n.M("server.op.switch_named_refused", "from", from, "to", to)
-			}
-			return choose(failed, i18n.M("server.op.switch_named_failed", "from", from, "to", to),
-				i18n.M("server.op.switch_named", "from", from, "to", to))
-		}
-		if refused {
-			return i18n.M("server.op.switch_refused")
-		}
-		return choose(failed, i18n.M("server.op.switch_failed"), i18n.M("server.op.switch"))
+	if o.Action == game.AuditRestart && p.ScheduleCountdown() {
+		return i18n.M("server.op.scheduled_restart")
 	}
-	return choose(failed, i18n.M("server.op.other_failed"), i18n.M("server.op.other"))
-}
-
-func choose[T any](cond bool, yes, no T) T {
-	if cond {
-		return yes
+	if sw := o.Switch; o.Action == game.AuditSwitch && sw != nil {
+		from, to := p.name(sw.From), p.name(sw.To)
+		switch {
+		case refused:
+			return i18n.M("server.op.switch_named_refused", "from", from, "to", to)
+		case failed:
+			return i18n.M("server.op.switch_named_failed", "from", from, "to", to)
+		}
+		return i18n.M("server.op.switch_named", "from", from, "to", to)
 	}
-	return no
+	a := serverActionOf(o.Action)
+	switch {
+	case refused:
+		return a.refused
+	case failed:
+		return a.failed
+	}
+	return a.heading
 }
 
 // stepList is one step list and the failure that may sit in it.

@@ -103,14 +103,6 @@ func (p SnapshotBulkDeletePage) toasts() []Toast {
 	return ts
 }
 
-// errorToast is the one error a confirmation or form page sums up, if any.
-func errorToast(m i18n.Msg) []Toast {
-	if m.IsZero() {
-		return nil
-	}
-	return []Toast{{Error: true, Text: m}}
-}
-
 func (p SnapshotDeletePage) toasts() []Toast { return errorToast(p.Error) }
 func (p RestorePage) toasts() []Toast        { return errorToast(p.Error) }
 func (p RollbackPage) toasts() []Toast       { return errorToast(p.Error) }

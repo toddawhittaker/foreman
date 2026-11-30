@@ -209,7 +209,7 @@ func (e *gameEnv) logModLines(t *testing.T, c *Controller, id string) {
 	}
 }
 
-func (e *gameEnv) onlySnapshot(t *testing.T, id, reason string) world.Snapshot {
+func (e *gameEnv) onlySnapshot(t *testing.T, id string, reason world.Reason) world.Snapshot {
 	t.Helper()
 	list, err := e.worlds.Snapshots(id)
 	if err != nil {

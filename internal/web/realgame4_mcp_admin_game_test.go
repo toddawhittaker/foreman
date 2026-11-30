@@ -194,7 +194,7 @@ func TestRealGameMCPAdmin(t *testing.T) {
 	// rows are what the UI path writes, but under the token's name.
 	// It returns that snapshot, which must be the only one the action added
 	// to the was snapshots there before it.
-	wantSnapshotAndAudit := func(t *testing.T, was []world.Snapshot, reason, label, action string) world.Snapshot {
+	wantSnapshotAndAudit := func(t *testing.T, was []world.Snapshot, reason world.Reason, label, action string) world.Snapshot {
 		t.Helper()
 		var added []world.Snapshot
 		for _, s := range snapshots(t) {

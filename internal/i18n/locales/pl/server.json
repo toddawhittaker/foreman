@@ -428,6 +428,7 @@
   "server.start.mods": "Gra się nie uruchomiła: {reason}.",
   "server.start.said": "Gra się nie uruchomiła. Factorio zgłosiło: {said}.",
   "server.start.stopped_loading": "Gra się nie uruchomiła: zatrzymała się podczas wczytywania.",
+  "server.start.stop_asked": "Uruchamianie zostało przerwane, ponieważ podczas uruchamiania zażądano zatrzymania. Grę należy uruchomić ponownie, gdy ma działać.",
   "server.start.load_timeout": "Gra się nie uruchomiła: nie dokończyła wczytywania w ciągu {wait}.",
   "server.start.rcon_timeout": "Gra się nie uruchomiła: jest już w grze, ale nie odpowiedziała przez RCON w ciągu {wait}.",
   "server.start.rcon_refused": "Gra się nie uruchomiła: jest już w grze, ale odrzuciła hasło RCON Foremana.",

@@ -227,34 +227,24 @@ func (s *Store) SetPasswordHash(ctx context.Context, id int64, hash string) erro
 // SetPasswordEndSessions replaces a user's password hash and ends all of
 // their sessions in one transaction, so a failure never leaves old
 // sessions alive under a new password (SPEC 12.12).
-func (s *Store) SetPasswordEndSessions(ctx context.Context, id int64, hash string) (err error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("set password: %w", err)
-	}
-	defer func() {
+func (s *Store) SetPasswordEndSessions(ctx context.Context, id int64, hash string) error {
+	return s.inTx(ctx, "set password", func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, "UPDATE users SET password_hash = ? WHERE id = ?", hash, id)
 		if err != nil {
-			_ = tx.Rollback()
+			return fmt.Errorf("set password: %w", err)
 		}
-	}()
-	res, err := tx.ExecContext(ctx, "UPDATE users SET password_hash = ? WHERE id = ?", hash, id)
-	if err != nil {
-		return fmt.Errorf("set password: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("set password: %w", err)
-	}
-	if n == 0 {
-		return fmt.Errorf("set password: no user with id %d", id)
-	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ?", id); err != nil {
-		return fmt.Errorf("set password: end sessions: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("set password: %w", err)
-	}
-	return nil
+		n, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("set password: %w", err)
+		}
+		if n == 0 {
+			return fmt.Errorf("set password: no user with id %d", id)
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ?", id); err != nil {
+			return fmt.Errorf("set password: end sessions: %w", err)
+		}
+		return nil
+	})
 }
 
 func isUniqueViolation(err error) bool {
