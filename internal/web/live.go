@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"html"
 	"net/http"
 	"net/url"
@@ -71,7 +72,7 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 			}
 			if reread {
 				snaps, snapsFailed = s.recentSnapshots(sum.ID)
-				if fresh, err := s.worlds.Get(r.Context(), sum.ID); err == nil {
+				if fresh, err := streamWorld(s, r.Context(), sum.ID); err == nil {
 					sum = fresh
 				}
 				reread = false
@@ -121,6 +122,11 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 			changed = false
 		}
 	}
+}
+
+// streamWorld reads a live Server page's world again; tests count the reads.
+var streamWorld = func(s *server, ctx context.Context, id string) (world.Summary, error) {
+	return s.worlds.Get(ctx, id)
 }
 
 // wakesServerPage says whether an update of this kind makes a live Server
