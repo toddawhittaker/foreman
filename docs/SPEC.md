@@ -1587,7 +1587,8 @@ that only grows within its world, and every list, Rollback's pick and
 retention (6.6) order by that number, not by the time, so a host clock
 that moved back changes nothing (ADR 0040). A snapshot written before the
 number existed sorts by its time, below every numbered one. The Server
-page's list of them updates live (16.3), so a snapshot an operation has just taken shows without a reload. (P0)
+page's list of them updates live (16.3), so a snapshot an operation has
+just taken shows without a reload. (P0)
 
 6.5. **Restore** puts a world back exactly as the snapshot recorded it,
 in one click with a confirmation. Restoring the active world stops it
@@ -2246,8 +2247,8 @@ or refused), the game shows as crashed, counts as one that may be up
 (Restore stops it first, Force stop is offered, Settings refuses file
 edits), and its crash events still name the crash loop. Once Foreman's
 stop holds, it shows as crash-looping and no longer counts as may-be-up.
-An admin must start it again by hand. After Foreman itself restarts, a stopped game shows as
-stopped; the crash-loop mark is not remembered. (P0)
+An admin must start it again by hand. After Foreman itself restarts, a
+stopped game shows as stopped; the crash-loop mark is not remembered. (P0)
 
 ### Notifications
 
@@ -3791,10 +3792,10 @@ reads them; the real-game test uses it to check that a label tile lies on
 that colour in the preview picture (5.6). An error names counts, never
 text from the file. Drawing territories into a download runs one at a time,
 with at most 4 waiting; one more is refused with "busy". A mod zip that
-lists more than 10,000 entries, or a save zip that lists more than
-100,000, is left unread: the entries are counted from the zip's end record
-before its directory is built, so a crafted zip costs almost nothing to
-refuse. The mod settings definitions file (9.6) is at
+lists more than 10,000 entries is left unread, and a save zip that lists
+more than 100,000 is refused: the entries are counted from the zip's end
+record before its directory is built, so a crafted zip costs almost
+nothing to refuse. The mod settings definitions file (9.6) is at
 most 2 MiB, 10,000 settings and 1,000 allowed values each; unknown fields
 are ignored and an unknown setting type is shown as not editable. The
 planets file of the same run (9.6) is at most 1 MiB, 64 planets, 512
