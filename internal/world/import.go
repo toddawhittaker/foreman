@@ -485,7 +485,7 @@ func (m *Manager) checkNew(ctx context.Context, name, gameVersion string, spaceA
 	if !SupportedGameVersion(gameVersion) {
 		return ErrBadGameVersion
 	}
-	if spaceAge && strings.HasPrefix(gameVersion, "1.") {
+	if spaceAge && !HasSpaceAge(gameVersion) {
 		return ErrSpaceAgeOld
 	}
 	m.createMu.Lock()

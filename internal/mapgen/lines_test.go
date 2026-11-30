@@ -102,3 +102,11 @@ func TestEachLineKnowsItsOwnFacts(t *testing.T) {
 		t.Errorf("an unknown line has rules: %v", got)
 	}
 }
+
+func TestOnlyTheLinesWithSpaceAgeModsHaveSpaceAge(t *testing.T) {
+	for v, want := range map[string]bool{"1.1": false, "2.0": true, "2.1": true} {
+		if l, _ := LineOf(v); l.HasSpaceAge() != want {
+			t.Errorf("%s: HasSpaceAge = %v", v, !want)
+		}
+	}
+}

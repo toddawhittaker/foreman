@@ -84,6 +84,9 @@ var supported = []GameLine{
 		layoutChanges: []int{DispatchCooldownAddedIn, PollutionRestoreRemovedIn}},
 }
 
+// HasSpaceAge reports whether the line ships Space Age (SPEC 9.7).
+func (l GameLine) HasSpaceAge() bool { return len(l.SpaceAgeMods) > 0 }
+
 func concat[T any](a, b []T) []T { return append(slices.Clone(a), b...) }
 
 // named returns the supported line with that exact name ("2.0").
