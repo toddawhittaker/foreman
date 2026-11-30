@@ -5797,8 +5797,9 @@ every place that takes outside input) found defects, security gaps and
 rules written twice that had drifted. The batch fixed the defects that
 stand in the way of Gate C and the refactorings that made wrong behaviour
 likely; the rest is filed as issues. The plan was #1118. The task pull
-requests were #1119 to #1141 and #1143 to #1147 (#1142 was closed). Its
-lasting rule on refusals is ADR 0039.
+requests were #1119 to #1141, #1143 to #1148 and #1183 (#1142 was
+closed); this section and the SPEC folds came in #1180. Its lasting rule on
+refusals is ADR 0039.
 
 ### Delivered
 
@@ -5875,6 +5876,21 @@ lasting rule on refusals is ADR 0039.
   game layer's copy of `FactoryMapSetting` are gone. Four tests the merges
   broke were fixed, two of them real-game tests.
 
+- **Integration fixes (T19a, #1148; T19b, #1183).** A review of the
+  whole batch closed the gaps between tasks. A mod change, like every other
+  action, refuses a newer-format world before it stops the game; the
+  newer-format error is a refusal only where a check before the operation
+  returns it, so a restore or rollback to a newer Foreman's snapshot reads
+  "Refused" and one inside an operation reads "Failed". Restore and its
+  check refuse a snapshot whose world.json is newer or unreadable by one
+  rule, with or without the game controller; a deleted world still
+  restores. An update whose check failed after it set the version says so,
+  keeps Start blocked with words for the update, and its Undo sentence and
+  button both name the rollback. The disabled Settings fields for a
+  restarting game are tied to their note for screen readers, a failed chart
+  is said once through the announcer, and the settings preview builds its
+  notes once for the page and the MCP tool.
+
 ### Gaps left
 
 - Defects found and left out: the no-script preview page (#1149), the
@@ -5888,11 +5904,13 @@ lasting rule on refusals is ADR 0039.
   when the clock moves back (#1169).
 - Newer-format edges: a corrupt mod list can make the players read retry
   (#1162), a hand-replaced `world.json` can race the guards (#1163), and a
-  kept or foreign `Snapshot` value passes the guard (#1164).
+  kept or foreign `Snapshot` value passes the guard (#1164). A world
+  folder moved aside by hand looks deleted to restore (#1181), and restore
+  without the game controller accepts an unreadable live `world.json`
+  (#1182).
 - The live stream does not see a rename (#1161).
 - Four reset differences in the world record were kept as they were, to
   be judged (#1168).
-- A crashed game's live hint still says the server is running (#1173).
 - `get_new_map` still words two states in its own text (#1172), and
   `mode=exchange` stays until the MCP tools stop posting it (#1174).
 - A refused restart, switch or update shows no step list (#1171).
