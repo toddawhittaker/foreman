@@ -38,6 +38,7 @@ func (f *fakeNet) install(g *guard) {
 		}
 		return out, nil
 	}
+	g.lookupDocker = g.lookup
 	g.dial = func(_ context.Context, _, address string) (net.Conn, error) {
 		f.mu.Lock()
 		f.dialed = append(f.dialed, address)
