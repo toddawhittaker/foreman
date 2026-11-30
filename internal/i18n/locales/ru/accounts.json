@@ -45,6 +45,7 @@
   "accounts.setup.confirm.missing": "Введите пароль ещё раз",
   "accounts.setup.confirm.mismatch": "Введите один и тот же пароль в оба поля",
   "accounts.setup.submit": "Создать учётную запись администратора",
+  "accounts.setup.wrong_origin": "Первоначальная настройка принимается только со страницы по адресу из FOREMAN_PUBLIC_URL. Откройте Foreman по этому адресу и попробуйте снова.",
   "accounts.signedout.title": "Выход выполнен",
   "accounts.signedout.heading": "Вы вышли",
   "accounts.signedout.text": "Ваш сеанс на этом устройстве завершён.",

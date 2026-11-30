@@ -45,6 +45,7 @@
   "accounts.setup.confirm.missing": "Je třeba zadat heslo znovu",
   "accounts.setup.confirm.mismatch": "Do obou polí je třeba zadat stejné heslo",
   "accounts.setup.submit": "Vytvořit účet správce",
+  "accounts.setup.wrong_origin": "Úvodní nastavení se přijímá jen ze stránky na adrese z FOREMAN_PUBLIC_URL. Je třeba otevřít Foreman na této adrese a zkusit to znovu.",
   "accounts.signedout.title": "Odhlášeno",
   "accounts.signedout.heading": "Odhlášení proběhlo",
   "accounts.signedout.text": "Relace na tomto zařízení skončila.",

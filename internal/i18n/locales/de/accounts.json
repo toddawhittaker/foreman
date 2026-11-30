@@ -40,6 +40,7 @@
   "accounts.setup.confirm.missing": "Gib das Passwort noch einmal ein",
   "accounts.setup.confirm.mismatch": "Gib in beiden Feldern dasselbe Passwort ein",
   "accounts.setup.submit": "Admin-Konto anlegen",
+  "accounts.setup.wrong_origin": "Die Einrichtung wird nur von einer Seite unter der Adresse in FOREMAN_PUBLIC_URL angenommen. Öffne Foreman unter dieser Adresse und versuche es erneut.",
   "accounts.signedout.title": "Abgemeldet",
   "accounts.signedout.heading": "Du bist abgemeldet",
   "accounts.signedout.text": "Deine Sitzung auf diesem Gerät ist beendet.",
