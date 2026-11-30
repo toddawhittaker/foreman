@@ -3,20 +3,16 @@ package notify
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
-	"io"
+	"net"
 	"net/http"
-	"net/url"
-	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
-
-// maxResponseBytes is as much of a target's reply as is read, so the
-// connection can be reused; the reply itself is not used.
-const maxResponseBytes = 64 << 10
 
 // HookQueueSize is how many events wait for one webhook. Each webhook has
 // its own queue and sender, so a slow or dead target delays only itself
@@ -163,6 +159,9 @@ func (n *Notifier) send(ctx context.Context, t target, m Message) {
 func (n *Notifier) attempt(ctx context.Context, t target, r request) (retry bool, problem string) {
 	ctx, cancel := context.WithTimeout(ctx, n.timeout)
 	defer cancel()
+	if deadline, ok := ctx.Deadline(); ok {
+		ctx = withDialDeadline(ctx, deadline)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.url, bytes.NewReader(r.body))
 	if err != nil {
 		return false, "the request could not be made"
@@ -172,13 +171,26 @@ func (n *Notifier) attempt(ctx context.Context, t target, r request) (retry bool
 	for k, v := range r.headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := n.client.Do(req)
-	if err != nil {
-		return true, describe(err, t)
+	// The transport, not the client: the client reads a redirect's Location
+	// before it hands the answer back, and a malformed one would come back
+	// as an error to retry. Foreman follows no redirect (SPEC 14.10).
+	resp, err := n.transport.RoundTrip(req)
+	if errors.Is(err, ErrAddressRefused) {
+		return false, ErrAddressRefused.Error()
 	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxResponseBytes))
+	if errors.Is(err, ErrDockerUnconfirmed) {
+		return true, ErrDockerUnconfirmed.Error()
+	}
+	if err != nil {
+		return true, describe(err)
+	}
+	// The reply is not used and no connection is kept, so the body is closed
+	// unread: a 101 answer's body is the connection itself, which the
+	// request's cancellation no longer reaches.
 	_ = resp.Body.Close()
 	switch c := resp.StatusCode; {
+	case c < 200:
+		return false, fmt.Sprintf("the target answered %d, which does not end a request", c)
 	case c >= 200 && c < 300:
 		return false, ""
 	case c >= 300 && c < 400:
@@ -190,24 +202,25 @@ func (n *Notifier) attempt(ctx context.Context, t target, r request) (retry bool
 	}
 }
 
-// describe says why a request failed without the address: Go's errors name
-// the whole URL, so only the inner error is kept, and any trace of the
-// address in it is replaced by the host.
-func describe(err error, t target) string {
-	if errors.Is(err, context.DeadlineExceeded) {
+// describe says why a request failed in a fixed sentence. Go's errors can
+// hold the URL, its path or query, or a Location header the target sent,
+// any of which may hold the address's secret, so no error text is kept;
+// the log line names the host beside it.
+func describe(err error) string {
+	var dnsErr *net.DNSError
+	var netErr net.Error
+	var certErr *tls.CertificateVerificationError
+	var alert tls.AlertError
+	var header tls.RecordHeaderError
+	switch {
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
 		return "the target did not answer in time"
+	case errors.As(err, &dnsErr):
+		return "the target's name could not be looked up"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "the target refused the connection"
+	case errors.As(err, &certErr), errors.As(err, &alert), errors.As(err, &header):
+		return "the secure connection to the target failed"
 	}
-	var uerr *url.Error
-	if errors.As(err, &uerr) {
-		err = uerr.Err
-	}
-	msg := err.Error()
-	if u, perr := url.Parse(t.raw); perr == nil {
-		for _, s := range []string{t.raw, u.Path, u.RawQuery, u.EscapedPath()} {
-			if s != "" && s != "/" {
-				msg = strings.ReplaceAll(msg, s, "…")
-			}
-		}
-	}
-	return "the request failed: " + msg
+	return "the request failed, or the target's answer could not be read"
 }
