@@ -70,9 +70,7 @@
 
 {{/* The note that stands in for the map settings on a version with no tested layout. Takes GenerateForm. */}}
 {{define "ms-untested" -}}
-<div class="message message--note">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "mapgen.ms.untested" "version" .Version}}</p>
-</div>
+{{template "message" (message "note" (t "mapgen.ms.untested" "version" .Version))}}
 {{- end}}
 
 {{/* One planet's controls per tab: in a details element each when the world

@@ -15,9 +15,9 @@
     <li>{{t "users.delete.audit"}}</li>
   </ul>
   {{- if ne .User.Kind "password"}}
-  <div class="message message--warning" id="user-delete-returns">
-    <p><strong>{{t "common.label.warning"}}</strong> {{if eq .User.Kind "oidc"}}{{t "users.delete.returns.oidc"}}{{else}}{{t "users.delete.returns.proxy"}}{{end}}</p>
-  </div>
+  {{template "message-open" (message "warning" nil "id" "user-delete-returns")}}
+    <p>{{template "message-word" "warning"}} {{if eq .User.Kind "oidc"}}{{t "users.delete.returns.oidc"}}{{else}}{{t "users.delete.returns.proxy"}}{{end}}</p>
+  {{template "message-close"}}
   {{- end}}
   <form method="post" action="{{.User.DeletePath}}" novalidate>
     <div class="actions">

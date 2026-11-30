@@ -58,9 +58,7 @@
             {{- end}}
           </form>
           {{- /* The warning sits with the one action it is about, not over the whole page. */}}
-          <div class="message message--warning favorite-export-warning" id="favorite-{{.ID}}-export-warning">
-            <p><strong>{{t "common.label.warning"}}</strong> {{t "favorites.export.warning"}}</p>
-          </div>
+          {{template "message" (message "warning" (t "favorites.export.warning") "class" "favorite-export-warning" "id" (print "favorite-" .ID "-export-warning"))}}
           <div class="actions">
             <a href="{{.ExportPath}}" class="button button--quiet" id="act-favorite-export-{{.ID}}" download aria-describedby="favorite-{{.ID}}-name favorite-{{.ID}}-export-warning">{{t "favorites.export.button"}}</a>
             {{- /* A trash icon, as the webhook list has: red but borderless, so Delete does not weigh as much as Generate (DESIGN 7.1). */}}

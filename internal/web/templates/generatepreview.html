@@ -20,9 +20,7 @@
     </div>
     {{- end}}
     {{- if not .Fallback.IsZero}}
-    <div class="message message--note" id="preview-fallback">
-      <p><strong>{{t "common.label.note"}}</strong> {{msg .Fallback}}</p>
-    </div>
+    {{template "message" (message "note" (msg .Fallback) "id" "preview-fallback")}}
     {{- end}}
     {{- if .Territories.Carry}}
     {{/* The box is not here to send the choice, so it is kept for when it is (DESIGN 8.8). */}}
@@ -115,9 +113,7 @@
       <div id="preview-chart-wait" hidden>{{template "working" (t "mapgen.chart.drawing")}}</div>
       <div id="preview-chart"></div>
       {{- /* The box the script shows when the chart fails, so its word comes from here; it comes without a page load, so it is an alert (DESIGN 7.3). */}}
-      <template id="preview-chart-failed"><div class="message message--error">
-        <p>{{template "message-word" "error"}} {{t "mapgen.chart.failed"}}</p>
-      </div></template>
+      <template id="preview-chart-failed">{{template "message" (message "error" (t "mapgen.chart.failed"))}}</template>
     </div>
     {{- end}}
     {{- /* Under the list, not in a card, so the cards keep the height the pane gives them (DESIGN 8.8). */}}
@@ -135,7 +131,7 @@
       <div class="download-prep" data-amounts-failed="{{t "worlds.generate.resources.request_failed"}}" data-territories-failed="{{t "worlds.generate.territories.request_failed"}}" data-not-kept="{{t "worlds.generate.resources.not_kept"}}">
         {{- /* The script writes which planet of how many into the bar's words. */}}
         <div data-prep-wait>{{template "working" (t "worlds.generate.resources.counting_short")}}</div>
-        <div class="message message--error" data-prep-failed hidden><p><strong>{{t "common.error.label"}}</strong> <span data-prep-why></span></p></div>
+        {{template "message-open" (message "error" nil "hook" "prep-failed" "hidden" true)}}<p>{{template "message-word" "error"}} <span data-prep-why></span></p>{{template "message-close"}}
         <p class="download-prep__actions"><button type="button" class="button" data-prep-without hidden></button> <button type="button" class="button" data-prep-retry hidden></button> <button type="button" class="button" data-prep-cancel>{{t "worlds.cancel"}}</button></p>
       </div>
     </template>
@@ -150,9 +146,7 @@
     {{- end}}
     <p class="hint">{{t "worlds.generate.preview.kept"}}</p>
     {{- else}}
-    <div class="message message--error">
-      <p><strong>{{t "common.error.label"}}</strong> {{msg .Error}}</p>
-    </div>
+    {{template "message" (message "error" (msg .Error))}}
     {{- end}}
   </section>
   {{- else}}{{if .CanPreview}}
@@ -249,10 +243,9 @@
       <p class="visually-hidden" id="large-amounts-news" role="status"></p>
       {{/* Shown by the script when its request for the amounts fails outright. */}}
       <template id="resource-failed">
-        <div class="message message--error">
-          <p><strong>{{t "common.error.label"}}</strong> {{t "worlds.generate.resources.request_failed"}}</p>
+        {{template "message-open" (message "error" (t "worlds.generate.resources.request_failed"))}}
           <p><button type="button" class="button" data-resource-retry>{{t "worlds.generate.resources.retry"}}</button></p>
-        </div>
+        {{template "message-close"}}
       </template>
     </div>
     {{- /* Vulcanus's territories in words while they are shown; the script fills it from the page's own sentence. */}}
@@ -327,9 +320,7 @@
   </ul>
   <p><button type="button" class="button" id="preview-chart-back">{{t "mapgen.chart.back"}}</button></p>
   {{- else}}
-  <div class="message message--error">
-    <p><strong>{{t "common.error.label"}}</strong> {{msg .Error}}</p>
-  </div>
+  {{template "message" (message "error" (msg .Error))}}
   {{- end}}{{end}}
 </div>
 {{- end}}
@@ -361,12 +352,11 @@
      beside the box, where an error shows, not in an empty list (SPEC 5.6). Takes ResourceView. */}}
 {{define "resource-result" -}}
 {{- if not .Error.IsZero}}
-<div class="message message--error">
-  <p><strong>{{t "common.error.label"}}</strong> {{msg .Error}}</p>
+{{template "message-open" (message "error" (msg .Error))}}
   {{- if .Retry}}
   <p><button type="button" class="button" data-resource-retry>{{t "worlds.generate.resources.retry"}}</button></p>
   {{- end}}
-</div>
+{{template "message-close"}}
 {{- else if .Lists}}
 <details class="disclosure resource-text">
   <summary>{{t "worlds.generate.resources.summary" "count" .Patches}}</summary>
@@ -406,12 +396,11 @@
 {{- if .Error.IsZero}}
 <p class="territory-counts visually-hidden">{{.Counts}}</p>
 {{- else}}
-<div class="message message--error">
-  <p><strong>{{t "common.error.label"}}</strong> {{msg .Error}}</p>
+{{template "message-open" (message "error" (msg .Error))}}
   {{- if .Retry}}
   <p class="js-only"><button type="button" class="button" data-territory-retry>{{t "worlds.generate.territories.retry"}}</button></p>
   {{- end}}
-</div>
+{{template "message-close"}}
 {{- end}}
 {{- end}}
 
@@ -426,14 +415,13 @@
      the problems, in the preview's slot, with no focus moved. Takes GeneratePage. */}}
 {{define "generate-preview-invalid" -}}
 <div id="preview" class="preview" data-preview="invalid">
-  <div class="message message--error">
-    <p><strong>{{t "common.error.label"}}</strong> {{t "common.summary.heading" "count" (len .Problems)}}</p>
+  {{template "message-open" (message "error" (t "common.summary.heading" "count" (len .Problems)))}}
     <ul>
       {{- range .Problems}}
       <li><a href="#{{.FieldID}}">{{msg .Message}}</a></li>
       {{- end}}
     </ul>
-  </div>
+  {{template "message-close"}}
 </div>
 {{- end}}
 

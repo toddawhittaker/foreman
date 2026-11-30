@@ -105,9 +105,7 @@
       <div><dt>{{t "worlds.snapshots.free"}}</dt><dd>{{bytes .FreeBytes}}</dd></div>
     </dl>
     {{- if .Copied}}
-    <div class="message message--note">
-      <p><strong>{{t "common.label.note"}}</strong> {{t "worlds.snapshots.copied"}}</p>
-    </div>
+    {{template "message" (message "note" (t "worlds.snapshots.copied"))}}
     {{- end}}
   </div>
 </section>

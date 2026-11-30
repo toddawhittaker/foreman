@@ -26,9 +26,7 @@
   {{- /* Inside the panel so a typed search shows it too; modsearch.js ties it to the box after a swap. */}}
   <p class="error" id="mod-search-error"><strong>{{t "common.error.label"}}</strong> {{msg .QueryError}}</p>
   {{- else if .Unreachable}}
-  <div class="message message--error" data-flip="results-unreachable">
-    <p><strong>{{t "common.error.label"}}</strong> {{t "mods.search.unreachable"}}</p>
-  </div>
+  {{template "message" (message "error" (t "mods.search.unreachable") "flip" "results-unreachable")}}
   {{- else if not .Query}}
   {{template "empty" (empty "mods" (t "mods.search.start") "results-start")}}
   {{- else if .Results.Rows}}
@@ -158,10 +156,9 @@
   <details class="plan-panel__list" id="plan-list" data-open-wide="64rem">
     <summary data-flip="plan-summary"><span class="plan-panel__sum">{{t "mods.plan_panel.summary" "count" (or (and (not .Unreachable) .Count) (len .Picks))}}</span> <span class="plan-panel__names" translate="no">{{.Names}}</span></summary>
     {{- if .Unreachable}}
-    <div class="message message--warning" data-flip="plan-unreachable">
-      <p><strong>{{t "common.label.warning"}}</strong> {{t "mods.plan_panel.unreachable"}}</p>
+    {{template "message-open" (message "warning" (t "mods.plan_panel.unreachable") "flip" "plan-unreachable")}}
       <div class="actions"><a href="{{.Return}}" class="button">{{t "mods.status.retry"}}</a></div>
-    </div>
+    {{template "message-close"}}
     {{- end}}
     <ul class="plan-tree" role="list">
       {{- range .Roots}}

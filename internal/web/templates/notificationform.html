@@ -9,9 +9,7 @@
 {{with .Page}}
 {{template "summary" .Problems}}
 {{- if .Changed}}
-<div class="message message--warning" id="webhook-changed" tabindex="-1" autofocus>
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "notify.edit.changed"}}</p>
-</div>
+{{template "message" (message "warning" (t "notify.edit.changed") "id" "webhook-changed" "focus" true "autofocus" true)}}
 {{- end}}
 {{- /* The address is write-only: it is never put back in a value attribute (DESIGN 8.16). */}}
 <form method="post" action="{{.Path}}" class="panel webhook-form" novalidate>

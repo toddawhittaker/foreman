@@ -153,9 +153,7 @@
 {{define "about-details" -}}
 {{- /* A newer release from the background check (SPEC 14.10, 17). */}}
 {{- if .Newer}}
-<div class="message message--note" id="about-newer">
-  <p><strong>{{t "common.label.note"}}</strong> {{tHTML "about.newer" "version" .Newer "link" (extLink .NewerURL "about.newer.link")}}</p>
-</div>
+{{template "message" (message "note" (tHTML "about.newer" "version" .Newer "link" (extLink .NewerURL "about.newer.link")) "id" "about-newer")}}
 {{- end}}
 <dl class="about__facts" id="about-facts">
   {{- /* A release version, else the commit names the build; a build with neither is a development build. */}}
@@ -204,19 +202,19 @@
 {{/* The error summary at the top of a form (DESIGN 7.2). Takes []Problem. Its heading is an h2; "summary-h3" is the same summary for a form inside a section that is already an h2. */}}
 {{define "summary" -}}
 {{with .}}
-<div class="message message--error" id="error-summary" tabindex="-1" autofocus>
+{{template "message-open" (message "error" nil "id" "error-summary" "focus" true "autofocus" true)}}
   <h2 id="error-summary-heading">{{template "summary-title" .}}</h2>
   {{template "summary-list" .}}
-</div>
+{{template "message-close"}}
 {{end}}
 {{- end}}
 
 {{define "summary-h3" -}}
 {{with .}}
-<div class="message message--error" id="error-summary" tabindex="-1" autofocus>
+{{template "message-open" (message "error" nil "id" "error-summary" "focus" true "autofocus" true)}}
   <h3 id="error-summary-heading">{{template "summary-title" .}}</h3>
   {{template "summary-list" .}}
-</div>
+{{template "message-close"}}
 {{end}}
 {{- end}}
 

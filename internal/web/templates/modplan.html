@@ -18,28 +18,22 @@
 <div id="mod-plan" class="mod-plan">
 {{template "summary" .Problems}}
 {{- if .DraftLost}}
-<div class="message message--note" id="plan-draft-lost">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "mods.plan.draft_lost"}}</p>
-</div>
+{{template "message" (message "note" (t "mods.plan.draft_lost") "id" "plan-draft-lost")}}
 {{- end}}
 {{- if .Changed}}
-<div class="message message--warning" id="plan-changed" tabindex="-1"{{if not (or .Problems .Redraw)}} autofocus{{end}}>
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "mods.plan.changed" "world" .World.Name}}</p>
-</div>
+{{template "message" (message "warning" (t "mods.plan.changed" "world" .World.Name) "id" "plan-changed" "focus" true "autofocus" (not (or .Problems .Redraw)))}}
 {{- end}}
 {{- if not .Error.IsZero}}
-<div class="message message--error" id="plan-error" tabindex="-1"{{if not (or .Changed .Problems .Redraw)}} autofocus{{end}}>
-  <p><strong>{{t "common.error.label"}}</strong> {{msg .Error}}</p>
+{{template "message-open" (message "error" (msg .Error) "id" "plan-error" "focus" true "autofocus" (not (or .Changed .Problems .Redraw)))}}
   <div class="actions">
     {{- if .Retry}}<a href="{{.RetryPath}}" class="button">{{t "mods.plan.retry"}}</a>{{end}}
     <a href="{{.ModsPath}}">{{t "mods.plan.back"}}</a>
   </div>
-</div>
+{{template "message-close"}}
 {{- else}}
 {{- with .Conflicts}}
 {{- /* After a fix's redraw focus comes here, as the link clicked is gone (SPEC 17.9). */}}
-<div class="message message--error" id="plan-conflicts" tabindex="-1"{{if or (not (or $.Page.Changed $.Page.Problems $.Page.Redraw)) (and $.Page.Redraw $.Page.Form.Fixed)}} autofocus{{end}}>
-  <p><strong>{{t "common.error.label"}}</strong> {{t "mods.plan.conflicts" "count" (len .)}}</p>
+{{template "message-open" (message "error" (t "mods.plan.conflicts" "count" (len .)) "id" "plan-conflicts" "focus" true "autofocus" (or (not (or $.Page.Changed $.Page.Problems $.Page.Redraw)) (and $.Page.Redraw $.Page.Form.Fixed)))}}
   <ul class="plan-conflicts">
     {{- range .}}
     <li>
@@ -54,17 +48,15 @@
   {{- if $.Page.FromPicks}}
   <div class="actions"><a href="{{$.Page.ModsPath}}">{{t "mods.plan.back"}}</a></div>
   {{- end}}
-</div>
+{{template "message-close"}}
 {{- end}}
 {{- if not .Busy.IsZero}}
-<div class="message message--note" data-flip="plan-busy">
-  <p><strong>{{t "common.label.note"}}</strong> {{msg .Busy}} {{t "mods.plan.busy"}}</p>
-</div>
+{{template "message" (message "note" (print (msg .Busy) " " (t "mods.plan.busy")) "flip" "plan-busy")}}
 {{- end}}
 {{- if and .NoAccount .Downloads}}
-<div class="message message--note" data-flip="plan-no-account">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "mods.plan.no_account" "count" .Downloads}} <a href="{{.AccountPath}}" id="act-account">{{t "mods.no_account.link"}}</a></p>
-</div>
+{{template "message-open" (message "note" nil "flip" "plan-no-account")}}
+  <p>{{template "message-word" "note"}} {{t "mods.plan.no_account" "count" .Downloads}} <a href="{{.AccountPath}}" id="act-account">{{t "mods.no_account.link"}}</a></p>
+{{template "message-close"}}
 {{- end}}
 {{- $versions := .Versions}}
 {{- if and .Nothing (not $versions)}}
@@ -107,13 +99,12 @@
     {{- end}}
     {{- if .Drops}}
     {{- /* The game deletes what a mod the save uses built once it starts without it; the box is the go-ahead, first so a phone shows it at once (SPEC 9.4, 17.5). */}}
-    <div class="message message--warning" id="plan-drops">
-      <p><strong>{{t "common.label.warning"}}</strong> {{tHTML "mods.drops.warning" "count" (len .Drops) "mods" (idents .Drops)}}</p>
+    {{template "message-open" (message "warning" (tHTML "mods.drops.warning" "count" (len .Drops) "mods" (idents .Drops)) "id" "plan-drops")}}
       <label class="check required" for="confirm-drops"><input type="checkbox" name="confirm-drops" value="1" id="confirm-drops" required hx-post="{{.RedrawPath}}"{{if .Form.DropsConfirmed}} checked{{end}}{{if not .DropsError.IsZero}} aria-invalid="true" aria-describedby="confirm-drops-error"{{end}}> <span>{{tHTML "mods.drops.confirm" "count" (len .Drops) "mods" (idents .Drops) "label" (m "worlds.snapshot.label.before_mods")}}</span></label>
       {{- if not .DropsError.IsZero}}
       <p class="error" id="confirm-drops-error"><strong>{{t "common.error.label"}}</strong> {{msg .DropsError}}</p>
       {{- end}}
-    </div>
+    {{template "message-close"}}
     {{- end}}
     {{- with $.Page.RecommendedRows}}
     {{- /* Each box also sends its name as offered, so an unticked one reads as declined (SPEC 9.2). */}}

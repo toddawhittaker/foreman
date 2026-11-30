@@ -112,12 +112,23 @@ func TestFormFootMarkup(t *testing.T) {
 		t.Errorf("a live note may start empty, and no Cancel is drawn without a path: %s", got)
 	}
 
+	// Settings keeps a draft; its Cancel drops it (settingsdraft.js).
+	draft, err := formFoot("cancel", "/w", "cancelText", "Cancel", "draftDrop", true, "submit", "Preview")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ = renderComponent(t, "form-foot", draft)
+	if !strings.Contains(got, `<a href="/w" class="button button--ghost" data-draft-drop>Cancel</a>`) {
+		t.Errorf("Cancel does not drop the draft: %s", got)
+	}
+
 	for name, pairs := range map[string][]any{
-		"no submit":           {"cancel", "/x", "cancelText", "Cancel"},
-		"unknown field":       {"submit", "Save", "colour", "red"},
-		"odd count":           {"submit"},
-		"wrong type":          {"submit", 3},
-		"cancel without text": {"submit", "Save", "cancel", "/x"},
+		"no submit":                {"cancel", "/x", "cancelText", "Cancel"},
+		"unknown field":            {"submit", "Save", "colour", "red"},
+		"odd count":                {"submit"},
+		"wrong type":               {"submit", 3},
+		"cancel without text":      {"submit", "Save", "cancel", "/x"},
+		"draftDrop without cancel": {"submit", "Save", "draftDrop", true},
 		// A status note is filled by a script, which finds it by its id.
 		"status without noteID": {"submit", "Save", "status", true, "note", "Unsaved"},
 	} {

@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"html/template"
 	"slices"
 )
 
@@ -51,20 +52,75 @@ func messageWord(kind string) (string, error) {
 	return key, nil
 }
 
-// Message is the message partial's input: its kind and its body, a string
-// or HTML.
+// Message is the input of the message partials: its kind, its lead
+// paragraph's body (a string or HTML; nil when the box writes its own lead),
+// and the box's own attributes.
 type Message struct {
 	Kind string
 	Body any
+	// ID names the box for a script, a link or a test.
+	ID string
+	// Class adds a page's own classes after the kind's.
+	Class string
+	// Focus makes the box a focus target (tabindex="-1"), and Autofocus
+	// gives it focus on load (SPEC 17.9).
+	Focus     bool
+	Autofocus bool
+	// Role is "alert" for an error that appears after an action without a
+	// page load (DESIGN 7.3).
+	Role   string
+	Hidden bool
+	// Flip is the box's data-flip key, for the list motion script.
+	Flip string
+	// Hook is the box's data-hook, for a script that fills or shows it.
+	Hook string
 }
 
-// message makes the message partial's input:
-// {{template "message" (message "note" (t "x.note"))}}.
-func message(kind string, body any) (Message, error) {
+// message makes the message partials' input, with any attributes as name
+// and value pairs after the body. focus, autofocus and hidden take any value
+// and read it as {{if}} would, so a condition such as (and .A .B) passes as is:
+// {{template "message" (message "note" (t "x.note"))}}, or
+// {{template "message-open" (message "error" (msg .Error) "id" "x-error" "focus" true)}}.
+func message(kind string, body any, pairs ...any) (Message, error) {
 	if _, err := messageWord(kind); err != nil {
 		return Message{}, err
 	}
-	return Message{Kind: kind, Body: body}, nil
+	m := Message{Kind: kind, Body: body}
+	if len(pairs)%2 != 0 {
+		return m, fmt.Errorf("message: %d arguments after the body, want name and value pairs", len(pairs))
+	}
+	for i := 0; i+1 < len(pairs); i += 2 {
+		name, _ := pairs[i].(string)
+		value := pairs[i+1]
+		var ok bool
+		switch name {
+		case "id":
+			m.ID, ok = value.(string)
+		case "class":
+			m.Class, ok = value.(string)
+		case "focus":
+			m.Focus, ok = template.IsTrue(value)
+		case "autofocus":
+			m.Autofocus, ok = template.IsTrue(value)
+		case "role":
+			m.Role, ok = value.(string)
+		case "hidden":
+			m.Hidden, ok = template.IsTrue(value)
+		case "flip":
+			m.Flip, ok = value.(string)
+		case "hook":
+			m.Hook, ok = value.(string)
+		default:
+			return m, fmt.Errorf("message: no attribute %v", pairs[i])
+		}
+		if !ok {
+			return m, fmt.Errorf("message: %s is a %T", name, value)
+		}
+	}
+	if m.Autofocus && !m.Focus {
+		return m, fmt.Errorf("message: autofocus needs focus, so the box can hold it")
+	}
+	return m, nil
 }
 
 // workingWords is the working partial's words. The bar alone says nothing,
@@ -80,12 +136,15 @@ func workingWords(words any) (any, error) {
 // FormFoot is the form-foot partial's input. Submit is the primary button's
 // words; Cancel, when set, is where Cancel leads. Note leads the bar; with
 // Status it is a live region a script fills, so it may start empty.
+// DraftDrop marks Cancel as the link that drops the form's kept draft
+// (settingsdraft.js).
 type FormFoot struct {
 	Note       any
 	NoteID     string
 	Status     bool
 	Cancel     string
 	CancelText string
+	DraftDrop  bool
 	Submit     string
 	SubmitID   string
 }
@@ -112,6 +171,8 @@ func formFoot(pairs ...any) (FormFoot, error) {
 			f.Cancel, ok = value.(string)
 		case "cancelText":
 			f.CancelText, ok = value.(string)
+		case "draftDrop":
+			f.DraftDrop, ok = value.(bool)
 		case "submit":
 			f.Submit, ok = value.(string)
 		case "submitID":
@@ -131,6 +192,9 @@ func formFoot(pairs ...any) (FormFoot, error) {
 	}
 	if (f.Cancel == "") != (f.CancelText == "") {
 		return f, fmt.Errorf("form foot: cancel and cancelText go together")
+	}
+	if f.DraftDrop && f.Cancel == "" {
+		return f, fmt.Errorf("form foot: draftDrop marks Cancel, and there is none")
 	}
 	return f, nil
 }

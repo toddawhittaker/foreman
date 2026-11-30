@@ -23,20 +23,15 @@
 {{- end}}
 <div id="mod-settings-form" class="mod-settings">
 {{- if .Changed}}
-<div class="message message--warning" id="mod-settings-changed" tabindex="-1" autofocus>
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "mods.settings.edit.changed"}}</p>
-</div>
+{{template "message" (message "warning" (t "mods.settings.edit.changed") "id" "mod-settings-changed" "focus" true "autofocus" true)}}
 {{- end}}
 {{- if not .Busy.IsZero}}
-<div class="message message--note" id="mod-settings-busy" tabindex="-1" autofocus>
-  <p><strong>{{t "common.label.note"}}</strong> {{msg .Busy}}</p>
-</div>
+{{template "message" (message "note" (msg .Busy) "id" "mod-settings-busy" "focus" true "autofocus" true)}}
 {{- end}}
 {{- if not .RunError.IsZero}}
 <section class="panel" aria-labelledby="mod-settings-heading">
   <h2 id="mod-settings-heading">{{t "mods.settings.edit.heading"}}</h2>
-  <div class="message message--error" id="mod-settings-error">
-    <p><strong>{{t "common.error.label"}}</strong> {{msg .RunError}}</p>
+  {{template "message-open" (message "error" (msg .RunError) "id" "mod-settings-error")}}
     {{- /* Offer only what the world has: no file means nothing to download. */}}
     <p>{{if .HasFile}}{{tHTML "mods.settings.edit.run.fallback" "file" (code .SettingsFile)}}{{else}}{{tHTML "mods.settings.edit.run.fallback_upload" "file" (code .SettingsFile)}}{{end}}</p>
     <div class="actions">
@@ -49,12 +44,12 @@
       {{- end}}
       <a href="{{.UploadPath}}" class="link-tab" id="act-settings-upload">{{t "mods.settings.edit.upload_link"}}</a>
     </div>
-  </div>
+  {{template "message-close"}}
 </section>
 {{- else if .Empty}}
 <section class="panel" aria-labelledby="mod-settings-heading">
   <h2 id="mod-settings-heading">{{t "mods.settings.edit.heading"}}</h2>
-  <p class="empty empty--art empty--settings">{{t "mods.settings.edit.none"}}</p>
+  {{template "empty" (empty "settings" (t "mods.settings.edit.none"))}}
   <div class="actions"><a href="{{.ModsPath}}">{{t "mods.settings.edit.back"}}</a></div>
 </section>
 {{- else}}

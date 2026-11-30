@@ -8,73 +8,71 @@ import (
 	"testing"
 )
 
-// messageOpen finds a message box's opening tag in a template: any element
-// with a message--<kind> class, wherever the class sits in the attribute. A
-// box whose kind is a template value is skipped: the partial prints its word.
+// messageOpen finds a message box written by hand in a template: any
+// element with a message--<kind> class, wherever the class sits in the
+// attribute. A box whose kind is a template value is skipped: only the
+// partial writes one.
 var messageOpen = regexp.MustCompile(`<(div|p|section)\b[^>]*\bclass="(?:[^"]*\s)?message--[a-z]+[^"]*"[^>]*>`)
+
+// partialOpen finds a box opened by the message-open partial with no body,
+// which writes its own lead; group 1 is the kind when it is a literal.
+var partialOpen = regexp.MustCompile(`\{\{template "message-open" \(message (?:"([a-z]+)"|\$?[.\w]+) nil\b[^}]*\}\}`)
+
+// partialCall finds every use of the message partials.
+var partialCall = regexp.MustCompile(`\{\{template "message(?:-open)?" \(message `)
 
 // messageLead strips what may come before a box's word: space, template
 // actions such as {{if}} or comments, and the opening tags of a paragraph,
 // a heading, a list, a list item or a form that hold it.
 var messageLead = regexp.MustCompile(`^(\s+|\{\{-? ?(if|with|range|else|/\*)[^}]*\}\}|<(p|h[1-6]|ul|li|form)\b[^>]*>)`)
 
-// messageWordLeads are the ways a box's word may be written: by hand from
-// the shared word keys, or by the partials that print it (components.html,
-// and the error summary's title in layout.html). Any other bold text is not
-// the kind's word.
-var messageWordLeads = []string{`<strong>{{t "common.`, `{{template "message-word" `, `{{template "summary-title" `}
+// messageWordLeads are the ways a box that writes its own lead may start
+// it: the message-word partial, or the error summary's title in
+// layout.html, which prints the same word. Any other bold text is not the
+// kind's word.
+var messageWordLeads = []string{`{{template "message-word" `, `{{template "summary-title" `}
 
 // scriptMessage finds a script building a message box of its own: by its
 // class name, by adding the kind's class, or by writing its markup.
 var scriptMessage = regexp.MustCompile(`className = "[^"]*\bmessage--|classList\.add\([^)]*"message--|innerHTML\s*\+?=[^;]*message--`)
 
-// messageWordExempt are boxes this scan cannot read, each with its reason,
-// keyed by file and the start of the box's source.
-var messageWordExempt = map[string]string{
-	// Each expiring token is its own line, and each line starts with the word.
+// messageKeptByHand are the boxes still written by hand, each with its
+// reason, keyed by file and the start of the box's source.
+var messageKeptByHand = map[string]string{
+	// A landmark with its own heading, and each expiring token is its own
+	// line that starts with the word: not a box with one lead.
 	`templates/layout.html <section class="message message--warning token-banner"`: "the word starts each line",
-	// While a change runs, this note holds only the working bar, with no word.
-	// It is outside the code audit batch's task T11 and left for its follow-up.
-	"templates/mods.html <div class=\"message message--note\">\n  {{- if .Working}}": "known gap: the working bar's note",
 }
 
-// Every message starts with its bold word, so the kind never depends on
-// colour (DESIGN 7.3, SPEC 17.4). Every hand-written box in a template and
-// the shared partial must open with the kind's word, and no script builds a
-// box's markup of its own: it clones one the server sent.
-func TestEveryMessageStartsWithItsWord(t *testing.T) {
+// Every message box goes through the message partials (DESIGN 7.3), so
+// each looks and reads the same: no template writes a box by hand, and no
+// script builds one's markup of its own; it clones one the server sent.
+func TestEveryMessageGoesThroughThePartial(t *testing.T) {
 	files, err := fs.Glob(templateFS, "templates/*.html")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no templates: %v", err)
 	}
-	boxes := 0
+	calls := 0
 	for _, f := range files {
 		b, err := fs.ReadFile(templateFS, f)
 		if err != nil {
 			t.Fatal(err)
 		}
 		src := string(b)
+		calls += len(partialCall.FindAllStringIndex(src, -1))
+		if f == "templates/components.html" {
+			continue
+		}
 		for _, loc := range messageOpen.FindAllStringIndex(src, -1) {
-			boxes++
-			if exempt(f, src[loc[0]:]) {
+			if handWritten(f, src[loc[0]:]) {
 				continue
 			}
-			rest := src[loc[1]:]
-			for {
-				m := messageLead.FindString(rest)
-				if m == "" {
-					break
-				}
-				rest = rest[len(m):]
-			}
-			if !slices.ContainsFunc(messageWordLeads, func(w string) bool { return strings.HasPrefix(rest, w) }) {
-				line := strings.Count(src[:loc[0]], "\n") + 1
-				t.Errorf("%s:%d: a message box without its bold word: %.80q", f, line, src[loc[0]:])
-			}
+			line := strings.Count(src[:loc[0]], "\n") + 1
+			t.Errorf("%s:%d: a message box written by hand; use the message partial (components.html): %.80q", f, line, src[loc[0]:])
 		}
 	}
-	if boxes < 50 {
-		t.Fatalf("found %d message boxes; the scan no longer fits the templates", boxes)
+	if calls < 100 {
+		t.Fatalf("found %d uses of the message partials; the scan no longer fits the templates", calls)
 	}
 	scripts, err := fs.Glob(staticFS, "static/*.js")
 	if err != nil {
@@ -96,8 +94,52 @@ func TestEveryMessageStartsWithItsWord(t *testing.T) {
 	}
 }
 
-func exempt(file, box string) bool {
-	for k := range messageWordExempt {
+// Every message starts with its bold word, so the kind never depends on
+// colour (DESIGN 7.3, SPEC 17.4). The partial prints it before a body; a
+// box opened with no body must start its own lead with the message-word
+// partial, of the box's own kind.
+func TestEveryMessageStartsWithItsWord(t *testing.T) {
+	files, err := fs.Glob(templateFS, "templates/*.html")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no templates: %v", err)
+	}
+	boxes := 0
+	for _, f := range files {
+		b, err := fs.ReadFile(templateFS, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(b)
+		for _, m := range partialOpen.FindAllStringSubmatchIndex(src, -1) {
+			boxes++
+			line := strings.Count(src[:m[0]], "\n") + 1
+			rest := src[m[1]:]
+			for {
+				l := messageLead.FindString(rest)
+				if l == "" {
+					break
+				}
+				rest = rest[len(l):]
+			}
+			if !slices.ContainsFunc(messageWordLeads, func(w string) bool { return strings.HasPrefix(rest, w) }) {
+				t.Errorf("%s:%d: a message box without its bold word: %.80q", f, line, src[m[0]:])
+				continue
+			}
+			if m[2] >= 0 {
+				kind := src[m[2]:m[3]]
+				if strings.HasPrefix(rest, `{{template "message-word" `) && !strings.HasPrefix(rest, `{{template "message-word" "`+kind+`"`) {
+					t.Errorf("%s:%d: a %s box whose word is another kind's: %.60q", f, line, kind, rest)
+				}
+			}
+		}
+	}
+	if boxes < 10 {
+		t.Fatalf("found %d boxes that write their own lead; the scan no longer fits the templates", boxes)
+	}
+}
+
+func handWritten(file, box string) bool {
+	for k := range messageKeptByHand {
 		f, start, _ := strings.Cut(k, " ")
 		if f == file && strings.HasPrefix(box, start) {
 			return true
@@ -149,8 +191,20 @@ func TestMessageScanReadsEveryForm(t *testing.T) {
 			t.Errorf("the scan reads %s as a box with a fixed kind", tag)
 		}
 	}
-	if slices.ContainsFunc(messageWordLeads, func(w string) bool { return strings.HasPrefix(`<strong>{{t "factorymap.state.failed"}}</strong>`, w) }) {
-		t.Error("bold text that is not the kind's word passes as the word")
+	for _, call := range []string{
+		`{{template "message-open" (message "note" nil)}}`,
+		`{{template "message-open" (message .Kind nil)}}`,
+		`{{template "message-open" (message $kind nil "id" "x")}}`,
+	} {
+		if !partialOpen.MatchString(call) {
+			t.Errorf("the scan misses a box that writes its own lead: %s", call)
+		}
+	}
+	if partialOpen.MatchString(`{{template "message-open" (message "note" (t "x") "id" "nil")}}`) {
+		t.Error("the scan reads a box with a body as one that writes its own lead")
+	}
+	if slices.ContainsFunc(messageWordLeads, func(w string) bool { return strings.HasPrefix(`<strong>{{t "common.label.note"}}</strong>`, w) }) {
+		t.Error("bold text written by hand passes as the word; only the message-word partial prints it")
 	}
 	for _, js := range []string{
 		`note.className = "message message--note";`,
@@ -161,6 +215,40 @@ func TestMessageScanReadsEveryForm(t *testing.T) {
 	} {
 		if !scriptMessage.MatchString(js) {
 			t.Errorf("the scan misses a script's box: %s", js)
+		}
+	}
+}
+
+// The partial writes the box's own attributes after its kind's classes:
+// an id, more classes, a focus target, a role, a script's keys, and hidden;
+// a condition is read as {{if}} reads it. message-open leaves the box open
+// for what follows the lead, and with no body writes no lead.
+func TestMessagePartialAttributes(t *testing.T) {
+	m, err := message("error", "Failed.", "id", "x-error", "class", "wide", "focus", true, "autofocus", "yes", "role", "alert", "flip", "row", "hook", "slot", "hidden", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := renderComponent(t, "message", m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `<div class="message message--error wide" id="x-error" tabindex="-1" autofocus role="alert" data-flip="row" data-hook="slot">` + "\n  <p><strong>Error:</strong> Failed.</p>\n</div>"
+	if got != want {
+		t.Errorf("message:\n got %s\nwant %s", got, want)
+	}
+	open, err := message("note", nil, "hidden", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := renderComponent(t, "message-open", open); err != nil || got != `<div class="message message--note" hidden>` {
+		t.Errorf("message-open with no body: got %q, %v", got, err)
+	}
+	if got, err := renderComponent(t, "message-close", nil); err != nil || got != `</div>` {
+		t.Errorf("message-close: got %q, %v", got, err)
+	}
+	for _, bad := range [][]any{{"id"}, {"title", "x"}, {"id", 3}, {"autofocus", true}} {
+		if _, err := message("note", "x", bad...); err == nil {
+			t.Errorf("message with %v was made", bad)
 		}
 	}
 }

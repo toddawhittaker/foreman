@@ -6,9 +6,7 @@
 {{with .Page}}
 {{template "pagehead" $}}
 {{- range .RollbackWarnings}}
-<div class="message message--warning">
-  <p>{{template "message-word" "warning"}} {{msgHTML .}}</p>
-</div>
+{{template "message" (message "warning" (msgHTML .))}}
 {{- end}}
 {{- if .Going}}
 <section class="confirm">

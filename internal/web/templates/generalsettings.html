@@ -32,9 +32,7 @@
     </div>
     <div class="setting-row__body">
       {{- if .Trims}}
-      <div class="message message--note" id="general-trim">
-        <p><strong>{{t "common.label.note"}}</strong> {{t "general.trim.snapshots" "count" .Trim.Snapshots}} {{t "general.trim.worlds" "count" .Trim.Worlds}}</p>
-      </div>
+      {{template "message" (message "note" (print (t "general.trim.snapshots" "count" .Trim.Snapshots) " " (t "general.trim.worlds" "count" .Trim.Worlds)) "id" "general-trim")}}
       {{- end}}
       <div class="field">
         <label for="{{.SnapshotRetention.ID}}" class="required">{{t "general.snapshots.label"}}</label>

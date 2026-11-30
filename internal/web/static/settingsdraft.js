@@ -10,7 +10,6 @@
   if (!form) return;
   const key = "foreman.settings-draft:" + form.dataset.draft + ":" + new URL(form.action, location.href).pathname;
   const note = document.getElementById("settings-unsaved");
-  const strings = JSON.parse(document.getElementById("i18n").textContent);
 
   const controls = () => [...form.elements].filter((el) =>
     el.id && el.name && !el.disabled && !["hidden", "submit", "button", "reset", "file", "password"].includes(el.type));
@@ -51,10 +50,7 @@
       // when its words change, so a screen reader hears each change once.
       let text = "";
       if (count) {
-        const lang = document.documentElement.lang;
-        const forms = strings["js.settings.unsaved"];
-        const form = forms[new Intl.PluralRules(lang).select(count)] ?? forms.other;
-        text = form.replace("{count}", count.toLocaleString(lang));
+        text = window.foremanText("js.settings.unsaved", { count });
       }
       if (note.textContent !== text) note.textContent = text;
     }

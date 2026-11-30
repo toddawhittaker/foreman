@@ -9,7 +9,6 @@
 //             change being made
 //   buttons   { in, out, fit } elements; each is optional
 //   say(text) speaks a zoom from a key or a button
-//   strings   the page's translated strings; "js.preview.zoom" has {level}
 //   zoomed()  runs after every zoom
 //   keys      true to handle arrows, + - and 0 on the frame itself
 // zoomKey(event) handles the zoom keys (+ = - _ 0) for a page that listens
@@ -54,8 +53,7 @@
     // A zoom from a key or a button is said; a wheel or a pinch is seen.
     function zoomSaid(next) {
       zoomTo(next);
-      const strings = opts.strings || {};
-      if (opts.say) opts.say((strings["js.preview.zoom"] || "{level}").replace("{level}", percent.format(zoom)));
+      if (opts.say) opts.say(window.foremanText("js.preview.zoom", { level: percent.format(zoom) }));
     }
 
     // Plus and minus zoom in steps and 0 fits; true when the key was one.

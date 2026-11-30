@@ -862,12 +862,12 @@ func (f *Failure) Word() i18n.Msg {
 	return i18n.M("common.error.label")
 }
 
-// Class is the message's kind class, matching Word.
-func (f *Failure) Class() string {
+// Kind is the message's kind, matching Word.
+func (f *Failure) Kind() string {
 	if f.Anyway != nil {
-		return "message--warning"
+		return "warning"
 	}
-	return "message--error"
+	return "error"
 }
 
 // changedLead says why a go-ahead anyway did not run: what the box showed

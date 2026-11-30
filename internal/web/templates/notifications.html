@@ -10,9 +10,7 @@
 {{with .Page}}
 {{- if .NoKey}}
 {{- /* Without the key no address can be sealed or read, so a note stands in for the list and form (DESIGN 8.16). */}}
-<div class="message message--note" id="notify-nokey">
-  <p><strong>{{t "common.label.note"}}</strong> {{tHTML "notify.nokey" "key" (code "FOREMAN_SECRET_KEY")}}</p>
-</div>
+{{template "message" (message "note" (tHTML "notify.nokey" "key" (code "FOREMAN_SECRET_KEY")) "id" "notify-nokey")}}
 <div class="actions"><a href="{{serverPath}}" id="act-back">{{t "notify.back"}}</a></div>
 {{- else}}
 <div class="panel webhook-panel">
@@ -27,9 +25,7 @@
       <div><dt>{{t "notify.fact.events"}}</dt><dd>{{if .AllOn}}{{t "notify.events.all"}}{{else}}<ul class="chips" role="list">{{range .EventList}}<li>{{.}}</li>{{end}}</ul>{{end}}</dd></div>
     </dl>
     {{- if .Unreadable}}
-    <div class="message message--warning" id="webhook-{{.ID}}-unreadable">
-      <p><strong>{{t "common.label.warning"}}</strong> {{t "notify.unreadable"}}</p>
-    </div>
+    {{template "message" (message "warning" (t "notify.unreadable") "id" (print "webhook-" .ID "-unreadable"))}}
     {{- end}}
     <div class="actions">
       <a href="{{.EditPath}}" class="button" id="act-webhook-edit-{{.ID}}"><span aria-hidden="true">{{t "notify.edit"}}</span><span class="visually-hidden">{{t "notify.edit.named" "preset" (msg .Preset) "host" .Host}}</span></a>

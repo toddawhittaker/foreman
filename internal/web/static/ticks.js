@@ -59,7 +59,7 @@
       const now = ticked();
       if (now === last) return;
       last = now;
-      window.foremanLive?.announce(window.foremanText(text.dataset.tickText, { count: now }));
+      window.foremanSay(window.foremanText(text.dataset.tickText, { count: now }));
     });
   }
 })();
