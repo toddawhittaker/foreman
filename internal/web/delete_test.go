@@ -248,7 +248,10 @@ func TestDeleteConfirmationShowsTheReasonInsteadOfTheForm(t *testing.T) {
 // A snapshot's reason is shown above its label only when it adds words the
 // label lacks.
 func TestSnapshotReasonShownOnlyWhenItAddsWords(t *testing.T) {
-	cases := []struct{ reason, label, want string }{
+	cases := []struct {
+		reason      world.Reason
+		label, want string
+	}{
 		{world.ReasonManual, "Manual snapshot", ""},
 		{world.ReasonManual, "manual", ""},
 		{world.ReasonBeforeDelete, world.LabelBeforeDelete, ""},

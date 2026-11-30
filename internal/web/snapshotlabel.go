@@ -17,7 +17,8 @@ const defaultLabel = "Manual snapshot"
 // A label a person typed is never matched, and shows as written
 // (SPEC 22.3).
 type snapshotKind struct {
-	reason, label string
+	reason world.Reason
+	label  string
 	// text is the label in the catalogue; why says the reason alone.
 	text, why i18n.Msg
 }

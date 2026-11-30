@@ -8,8 +8,8 @@ import (
 // The automatic snapshot taken before a game version update (SPEC 6.2,
 // 10.3). Rollback restores it (SPEC 10.4).
 const (
-	ReasonGameUpdate  = "game-update"
-	LabelBeforeUpdate = "Before update"
+	ReasonGameUpdate  Reason = "game-update"
+	LabelBeforeUpdate        = "Before update"
 )
 
 // Update and rollback refusals. The text is shown to the admin.

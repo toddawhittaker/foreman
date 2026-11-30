@@ -162,7 +162,7 @@ type mcpSnapshotItem struct {
 }
 
 func snapshotItem(snap world.Snapshot) mcpSnapshotItem {
-	return mcpSnapshotItem{Name: snap.Name, UntrustedLabel: snapshotLabel(i18n.English, snap), Reason: snap.Reason,
+	return mcpSnapshotItem{Name: snap.Name, UntrustedLabel: snapshotLabel(i18n.English, snap), Reason: string(snap.Reason),
 		TakenAt: mcpTime(snap.TakenAt), TakenBy: snap.TakenBy, Bytes: snap.Size()}
 }
 
