@@ -1,9 +1,6 @@
-/* Buttons and rows of buttons (DESIGN 7.1). */
 @layer components {
-/* 7.1 Buttons */
-/* Buttons look pressable and fields look sunk, each theme in its own way:
-   light is a printed sheet with a soft drop, dark a lit panel with a top
-   highlight. Pressing takes the drop away with the 1 px move. */
+/* Buttons look pressable, fields sunk: light a printed sheet with a drop, dark
+   a lit panel with a top highlight. */
 .button {
   display: inline-flex;
   align-items: center;
@@ -36,7 +33,6 @@
   border-color: var(--color-text-muted);
 }
 
-/* Pressing moves the button down a pixel; nothing moves under reduced motion. */
 .button:active {
   transform: translateY(1px);
   box-shadow: none;
@@ -62,7 +58,6 @@
   border-color: var(--color-primary-edge);
 }
 
-/* Quiet: drawn as a link, still a full-size target (DESIGN 7.1). */
 .button--quiet {
   padding-inline: var(--space-2);
   background: transparent;
@@ -91,9 +86,8 @@
   border-color: var(--color-danger-hover);
 }
 
-/* Risky: opens a confirmation for something that destroys or interrupts.
-   Outlined in the danger colour, so it is set apart from safe actions
-   without the weight of the confirmation's own filled red button. */
+/* Outlined in danger colour, set apart from safe actions without the
+   confirmation's filled red. */
 .button--risky {
   background: transparent;
   color: var(--color-danger-text);
@@ -106,9 +100,8 @@
   border-color: currentColor;
 }
 
-/* Icon only: a square target with its name kept for screen readers. A
-   trash icon opens a delete or remove step; it stays red but borderless
-   until pointed at, so it is set apart without weighing on the row. */
+/* A trash icon stays red but borderless until pointed at, so it does not weigh
+   on the row. */
 .button--icon,
 .button--icon:hover {
   flex: none;
@@ -141,7 +134,6 @@
   display: none;
 }
 
-/* Disabled reads as unavailable in both themes; busy keeps the progress cursor. */
 .button:disabled,
 .button[aria-disabled="true"],
 .button:disabled:hover {
@@ -154,8 +146,7 @@
   transform: none;
 }
 
-/* Busy is not disabled: the button keeps its own colours and gains a
-   turning ring before its words, so working and unavailable never look alike. */
+/* Busy is not disabled: a turning ring, not unavailable colours. */
 .button[aria-busy="true"],
 .button[aria-busy="true"]:disabled,
 .button[aria-busy="true"]:disabled:hover {
@@ -199,19 +190,16 @@
   gap: var(--space-3);
 }
 
-/* A button in its own form lines up and stacks like the links beside it. */
 .actions > form {
   display: contents;
 }
 
-/* A plain link beside a button, such as Cancel, is a full-size target. */
 .actions > a:not(.button) {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--target-min);
 }
 
-/* On a narrow panel the buttons stack full width, primary first. */
 @container (max-width: 24rem) {
   .actions > .button,
   .actions > form > .button {
@@ -219,8 +207,8 @@
   }
 }
 
-/* The way out of a confirmation or a form's foot bar is a ghost button
-   beside the action, not bare underlined text (DESIGN 7.1). */
+/* The way out of a confirm or foot bar is a ghost button, not bare text (DESIGN
+   7.1). */
 :is(.confirm .actions, .form-foot) > a:not(.button) {
   display: inline-flex;
   align-items: center;
@@ -238,8 +226,7 @@
   border-color: transparent;
 }
 
-/* When the way out comes first, it and the action end the confirmation as
-   one completion footer over a hairline (DESIGN 7.1). */
+/* Way out first: one completion footer over a hairline (DESIGN 7.1). */
 .confirm .actions:has(> a:not(.button):first-child ~ :is(.button--primary, .button--danger)) {
   justify-content: flex-end;
   padding-block-start: var(--space-4);
@@ -252,7 +239,7 @@
   }
 }
 
-/* A button in a cell keeps its word whole; the label column gives way instead. */
+/* In a cell the label column gives way, not the button's word. */
 td > .button {
   white-space: nowrap;
 }
@@ -275,8 +262,7 @@ td > a:not(.button) {
   white-space: nowrap;
 }
 
-/* At large text a panel is too narrow for a button label or a header word
-   to stay whole, so they may wrap rather than push the page sideways (SPEC 17.2). */
+/* At large text labels may wrap rather than push the page sideways (SPEC 17.2). */
 @container (max-width: 14rem) {
   td > .button,
   .row-actions .button {
@@ -289,7 +275,7 @@ td > a:not(.button) {
   display: none;
 }
 
-/* A round icon control with a hidden name; 24 px, and 44 px for a finger (SPEC 17.2). */
+/* 24 px, 44 px for a finger (SPEC 17.2). */
 .icon-button {
   display: inline-grid;
   flex: none;
@@ -334,10 +320,8 @@ td > a:not(.button) {
   }
 }
 
-/* In a button a name breaks only when it is wider than the box, as the
-   button's own words do, so the button keeps its width. A button is a flex
-   box, so the name joins its words' line rather than becoming a flex item,
-   which would drop the space before it. */
+/* In a button a name breaks only when wider than the box; the button is flex,
+   so the name joins its words' line instead of being an item. */
 .button .ident {
   display: contents;
   overflow-wrap: break-word;
@@ -349,9 +333,8 @@ td > a:not(.button) {
   }
 }
 
-/* One row-action rule: safe actions are outline buttons sized to their
-   words; destructive ones are ghost buttons in the danger colour with an
-   icon and a word, never a bare icon or plain red text (DESIGN 7.1). */
+/* Safe row actions are outline buttons; destructive ones are danger ghosts with
+   icon and word (DESIGN 7.1). */
 .button--remove,
 .button--ghost {
   background: transparent;
@@ -405,8 +388,8 @@ td > a:not(.button) {
   margin: 0;
 }
 
-/* Secondary buttons are raised plates and fields are sunk wells, so a
-   button beside a field never reads as a second field (DESIGN 7.1, 7.2). */
+/* Secondary buttons are raised and fields sunk, so a button never reads as a
+   field (DESIGN 7.1, 7.2). */
 .button:not(.button--primary, .button--danger, .button--quiet, .button--ghost, .button--remove, .button--icon, .button--risky) {
   background: var(--color-raised);
   box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 6%)),
@@ -421,9 +404,8 @@ td > a:not(.button) {
   box-shadow: inset 0 1px 2px light-dark(rgb(60 45 25 / 15%), rgb(0 0 0 / 40%));
 }
 
-/* Two button sizes (DESIGN 7.1): a page button is 44 px; a button in a row
-   of a list or table is the row size, 36 px with a mouse, every kind alike.
-   A touch screen keeps 44 px for both. */
+/* A page button is 44 px; a row's button is 36 px with a mouse, 44 px on touch
+   (DESIGN 7.1). */
 @media (pointer: fine) {
   :is(td, .row-actions, .worlds > li, .favorite-list > li, .token-card, .token-list, .webhook-list) .button {
     min-block-size: 2.25rem;
@@ -436,8 +418,8 @@ td > a:not(.button) {
   }
 }
 
-/* An icon-only button on a phone shows its whole 44 px box, the frame of
-   the secondary button beside it, so the target reads at its true size. */
+/* On a phone an icon button shows its 44 px frame, so the target reads at its
+   true size. */
 @media (max-width: 39.99rem) {
   .row-actions .button--icon {
     background: var(--color-surface);
@@ -466,8 +448,8 @@ td > a:not(.button) {
   display: none;
 }
 
-/* ==== A segmented control is as wide as its segments; a button as wide as
-   its words. Only a phone stretches either across the column. */
+/* A segmented control and a button are as wide as their content; only a phone
+   stretches them. */
 @media (min-width: 40rem) {
   .actions > .button,
   .actions > form > .button {

@@ -307,7 +307,7 @@
 {{- with .Flags}}
 <div id="{{$.NoteSlot (index . 0).Name}}" class="mod-flags" hx-swap-oob="true">
   {{- range .}}
-  <p class="{{$.FlagClass .}}"><strong>{{msg ($.FlagWord .)}}</strong> {{msg ($.FlagText .)}}</p>
+  <p class="{{$.FlagClass .}}"><strong class="visually-hidden">{{msg ($.FlagWord .)}}</strong> {{msg ($.FlagText .)}}</p>
   {{- end}}
 </div>
 {{- end}}

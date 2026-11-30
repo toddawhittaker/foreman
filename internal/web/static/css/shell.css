@@ -1,10 +1,7 @@
-/* The shell (DESIGN 6): the top bar, account menu, page header,
-   breadcrumb, sub-navigation, the page frame and the sign-in gate. The link
-   hover is here, not in base, so it still wins over a component link's
-   resting colour. */
+/* The shell (DESIGN 6). The link hover is here, not in base, so it beats a
+   component link's resting colour. */
 @layer components {
-/* The overline above a page's title names its place in quiet 13 px words
-   (DESIGN 5), so it reads apart from the title. */
+/* DESIGN 5 */
 .eyebrow {
   margin: 0;
   color: var(--color-text-faint);
@@ -26,9 +23,7 @@
   text-decoration-color: currentColor;
 }
 
-/* The breadcrumb names where you are (DESIGN 6): ancestors as quiet links,
-   the current page in the heading colour, chevrons between. It keeps a
-   paragraph's measure, wrapping and hyphens. */
+/* The breadcrumb (DESIGN 6). */
 .crumb {
   max-inline-size: var(--measure);
   margin: 0;
@@ -59,9 +54,8 @@
   min-inline-size: 0;
 }
 
-/* A link keeps a faint underline at rest, so it reads apart from the
-   current page by more than colour. Against the page and a panel it is
-   3.33:1 and 3.72:1 in light, 5.05:1 and 4.79:1 in dark (WCAG 1.4.11). */
+/* A faint underline at rest, so it differs from the current page by more than
+   colour (WCAG 1.4.11). */
 .crumb a {
   display: inline-flex;
   align-items: center;
@@ -77,8 +71,7 @@
   position: relative;
 }
 
-/* Each breadcrumb link is a full 44 px target: an invisible hit area
-   reaches 10 px above and below the 24 px link. */
+/* A 44 px hit area around the 24 px link. */
 .crumb a::before {
   content: "";
   position: absolute;
@@ -90,8 +83,7 @@
   text-decoration-color: currentColor;
 }
 
-/* An ancestor shown as plain text, where its link would lead to the page
-   shown, keeps a link's box and colour, without the underline. */
+/* Where its link would lead to the page shown. */
 .crumb li:not(:last-child) > span {
   display: inline-flex;
   align-items: center;
@@ -100,8 +92,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The chevron follows each ancestor inside its box, as it always has,
-   drawn by CSS so it is not read out. */
+/* Drawn by CSS so it is not read out. */
 .crumb li:not(:last-child) > :is(a, span)::after {
   content: "";
   display: inline-block;
@@ -121,17 +112,15 @@
   transform: scaleX(-1);
 }
 
-/* The chevron is painted through a mask, so forced colours would drop its
-   background; it takes the system text colour instead. */
+/* A mask is dropped in forced colours. */
 @media (forced-colors: active) {
   .crumb li:not(:last-child) > :is(a, span)::after {
     background: CanvasText;
   }
 }
 
-/* Line icons: one set (Lucide, ISC licence, vendor/LUCIDE-LICENSE.txt), one
-   1.75 stroke on a 24 grid, drawn as a mask so each takes its text's colour
-   and stays out of the accessible name. An element opts in by setting --icon. */
+/* Lucide (ISC, vendor/LUCIDE-LICENSE.txt), drawn as a mask in the text's
+   colour, out of the accessible name; opt in with --icon. */
 .tabs a::before,
 .pagehead__actions .button::before {
   flex: none;
@@ -170,9 +159,8 @@
   --icon: var(--i-upload);
 }
 
-/* Under the pointer the underline thickens and the words take the link
-   orange, which keeps 4.5:1 on every surface and tint in both themes
-   (the focus orange does not on the light tints). */
+/* The link orange keeps 4.5:1 on every surface and tint; the focus orange does
+   not. */
 a:hover {
   color: var(--color-link);
   text-decoration-color: currentColor;
@@ -203,10 +191,8 @@ a:hover {
   border-radius: var(--radius);
 }
 
-/* The header is a flat bar the width of the window; its content lines up
-   with the page column (DESIGN 6, Shell). */
-/* The header is its own layer above the page, so its open menus (account,
-   language, theme) are drawn over every card, which are positioned too. */
+/* DESIGN 6, Shell */
+/* Its own layer, so its open menus draw over every positioned card. */
 .site {
   position: relative;
   z-index: 10;
@@ -221,15 +207,9 @@ a:hover {
   border-block-end-color: var(--color-desk-line);
 }
 
-/* The top bar is pinned to the window's top only where it is one row with
-   room to spare: at least 64rem wide (narrower, its menu wraps to a second
-   row) and 40rem tall. Zoom shrinks the window in CSS pixels, so at 200% on
-   a common screen it scrolls with the page again (WCAG 1.4.10). A bar that
-   wraps anyway, at large text or in a long language, is marked data-bar-tall
-   by toast.js, which measures it, and scrolls too. --pinned-room is what the
-   bar covers at the window's top: the page's scroll padding and every part
-   that sticks to the top keep below it (WCAG 2.4.11); every use falls back
-   to 0px where the bar is not pinned. DESIGN 4 and 7. */
+/* Pinned only from 64rem wide and 40rem tall, so at 200% zoom it scrolls (WCAG
+   1.4.10); toast.js marks a wrapped bar data-bar-tall. --pinned-room is what it
+   covers; everything that sticks keeps below it (WCAG 2.4.11). */
 @media (min-width: 64rem) and (min-height: 40rem) {
   :root:not([data-bar-tall]) {
     --pinned-room: var(--site-room, 3.5rem);
@@ -259,7 +239,6 @@ a:hover {
   block-size: 2rem;
 }
 
-/* On a phone the tabs take a row of their own under the logo and menu. */
 .site > nav {
   order: 2;
   flex-basis: 100%;
@@ -278,9 +257,8 @@ a:hover {
   max-inline-size: none;
 }
 
-/* A tab is a link with an underline when current. The underline is a border,
-   so it is still drawn in forced colours. The current tab is not bolder, so
-   every tab keeps its width from page to page (DESIGN 6, "Controls stay put"). */
+/* The underline is a border, so forced colours keep it; not bolder, so widths
+   never change (DESIGN 6). */
 .tabs a,
 .subnav a {
   display: flex;
@@ -307,13 +285,11 @@ a:hover {
   border-block-end-color: var(--color-selected);
 }
 
-/* The current section's icon takes the accent, so the eye finds it first. */
 .tabs a[aria-current] .icon {
   color: var(--color-selected);
 }
 
-/* Sub-navigation under a page's heading: one row of tabs that scrolls
-   sideways on a phone rather than wrapping a tab onto a line of its own. */
+/* Scrolls sideways on a phone rather than wrapping. */
 .subnav {
   border-block-end: var(--border-width) solid var(--color-line);
 }
@@ -350,8 +326,7 @@ a:hover {
   }
 }
 
-/* The user menu (DESIGN 6, "User menu"): a native details element. Its panel
-   opens under the header, at the end edge. */
+/* DESIGN 6, "User menu" */
 .menu {
   order: 1;
   margin-inline-start: auto;
@@ -375,15 +350,12 @@ a:hover {
   background: var(--color-secondary-hover);
 }
 
-/* Turned, the chevron's stroke is 8 px wide in its 16 px box, so on the
-   bar the box gives back the empty 4 px each side: the account button
-   stays as narrow as it was, and a long live state keeps its line at
-   320 px (DESIGN 7.5). */
+/* The turned chevron's box gives back its empty 4 px, so the button stays
+   narrow at 320 px (DESIGN 7.5). */
 .site > .menu > summary::after {
   margin-inline: calc(-1 * var(--space-1));
 }
 
-/* The two words wrap between them, never inside one. */
 .menu > summary > span {
   white-space: nowrap;
 }
@@ -396,9 +368,7 @@ a:hover {
   color: var(--color-text-muted);
 }
 
-/* The account menu's button on a wide screen: the person, then the language
-   in quiet text, one button with no rule between, so the language does not
-   read as a control of its own (DESIGN 6, User menu). */
+/* One button, so the language does not read as its own control (DESIGN 6). */
 @media (min-width: 64rem) {
   .menu > summary > .menu__user {
     display: inline-flex;
@@ -406,7 +376,6 @@ a:hover {
     gap: var(--space-2);
   }
 
-  /* A round badge with the person cut out of it. */
   .menu > summary > .menu__user::before {
     content: "";
     flex: none;
@@ -439,7 +408,6 @@ a:hover {
   gap: var(--space-1);
 }
 
-/* Each row after the first (language, theme, Sign out) has a divider line above it. */
 .menu__panel > :is(details, form, a) + :is(form, a) {
   padding-block-start: var(--space-2);
   border-block-start: var(--border-width) solid var(--color-line);
@@ -472,7 +440,6 @@ a:hover {
   background: var(--color-secondary-hover);
 }
 
-/* A language row: its flag, 4 by 3, then its own name. */
 .menu__item > img {
   flex: none;
   inline-size: 1.25rem;
@@ -485,8 +452,7 @@ a:hover {
   min-inline-size: 0;
 }
 
-/* The language row opens the other seven under it. Its chevron (7.8)
-   sits at the end and turns over when open, as the menu's own does. */
+/* 7.8 */
 .menu__langs > summary::after {
   margin-inline-start: auto;
 }
@@ -497,10 +463,8 @@ a:hover {
   }
 }
 
-/* The theme row: its word at the start, three icon buttons at the end. The
-   legend floats, so it lays out as an ordinary item of the row. */
-/* "Signed in as" and Theme start where the rows' words do: the row's
-   padding plus its 3 px start edge. */
+/* The legend floats, so it lays out as an ordinary item. */
+/* The row's padding plus its 3 px start edge. */
 .menu__themes,
 .menu__panel > .hint {
   padding-inline-start: calc(var(--space-3) + 3px);
@@ -519,8 +483,7 @@ a:hover {
   color: var(--color-text-muted);
 }
 
-/* Three equal buttons that give up width, never below 44 px, before they
-   leave the panel at large text sizes. */
+/* They give up width, never below 44 px, before leaving the panel. */
 .menu__themes ul {
   display: grid;
   flex: 0 1 auto;
@@ -567,7 +530,7 @@ a:hover {
   background: var(--color-secondary-hover);
 }
 
-/* The theme in use: the accent face and a drawn edge, so forced colours keep it. */
+/* A drawn edge, so forced colours keep it. */
 .menu__icon[aria-current] {
   background: var(--color-accent-bg);
   border-color: var(--color-selected);
@@ -593,8 +556,7 @@ a:hover {
   }
 }
 
-/* On a narrow phone the open panel takes nearly the window's width so a
-   language's name keeps its line at large text sizes (DESIGN 6). */
+/* So a language's name keeps its line at large text (DESIGN 6). */
 @media (max-width: 22rem) {
   .menu__panel {
     inset-inline-end: var(--space-2);
@@ -612,8 +574,6 @@ a:hover {
   }
 }
 
-/* On a phone the header is two rows within 100 px: the logo and the user
-   menu on a 52 px bar, then the four sections as 46 px targets edge to edge. */
 @media (max-width: 39.99rem) {
   .site {
     padding-block: 0;
@@ -636,9 +596,8 @@ a:hover {
     border-block-start-color: var(--color-line);
   }
 
-  /* Each tab is as wide as its word and the four share what is left, so
-     "Einstellungen" keeps its letters together; at 200% text a tab wraps
-     onto a second row rather than break a word (DESIGN 6). */
+  /* So "Einstellungen" keeps its letters together; at 200% a tab wraps rather
+     than break a word (DESIGN 6). */
   .tabs li {
     flex: 1 1 auto;
   }
@@ -656,15 +615,14 @@ a:hover {
   }
 }
 
-/* Below 400 px the words alone fill the four targets. */
 @media (max-width: 25rem) {
   .tabs a::before {
     content: none;
   }
 }
 
-/* A row of tabs wider than its box scrolls; subnav.js marks which edge has
-   more, and that edge fades over 24 px so a cut tab reads as "more this way". */
+/* subnav.js marks the edge with more, which fades so a cut tab reads as "more
+   this way". */
 .subnav :is(ul, ol)::after {
   content: "";
   flex: none;
@@ -683,7 +641,6 @@ a:hover {
   mask-image: linear-gradient(to right, transparent, currentColor 1.5rem, currentColor calc(100% - 1.5rem), transparent);
 }
 
-/* A page's description under its title: one quiet line at the measure. */
 .page-intro {
   max-inline-size: 110ch;
   color: var(--color-text-muted);
@@ -691,20 +648,17 @@ a:hover {
   font-size: var(--text-md);
 }
 
-/* A Chinese overline keeps the interface face, untracked. */
 :lang(zh-Hans) .eyebrow {
   font-family: var(--font-sans);
   letter-spacing: 0;
 }
 
-/* A heading with a time or a mod's name in its sentence reads as one run of
-   text, not a row of parts with gaps around the name (DESIGN 8.11). */
+/* A time or a mod's name in a heading reads as one run of text (DESIGN 8.11). */
 main h1:has(> .ident) {
   display: block;
 }
 
-/* Sign-in and first set-up: one short form, so a narrow column in the
-   upper middle of the window, its fields and button the column's width. */
+/* Sign-in and set-up: one short form in a narrow column. */
 main:has(> .gate) {
   max-inline-size: 28rem;
   padding-block-start: clamp(var(--space-5), 10vh, 6rem);
@@ -722,8 +676,6 @@ main:has(> .gate) {
   overflow-wrap: anywhere;
 }
 
-/* From 48rem the page column, and the header lined up with it, has the
-   full side margin. */
 @media (min-width: 48rem) {
   .site {
     padding-inline: max(var(--space-5), calc((100% - var(--page-max)) / 2 + var(--space-5)));
@@ -734,7 +686,6 @@ main:has(> .gate) {
   }
 }
 
-/* From 64rem the side margin is 32 px. */
 @media (min-width: 64rem) {
   .site {
     padding-inline: max(var(--space-6), calc((100% - var(--page-max)) / 2 + var(--space-6)));
@@ -745,7 +696,7 @@ main:has(> .gate) {
   }
 }
 
-/* Windows high contrast drops fills, so selected states need a drawn edge (DESIGN 3, "Forced colours"). */
+/* Forced colours drop fills, so selected states need a drawn edge (DESIGN 3). */
 @media (forced-colors: active) {
   :is(.tabs a, .shortcuts > a)::before {
     forced-color-adjust: none;
@@ -767,19 +718,14 @@ main:has(> .gate) {
   }
 }
 
-/* A page with a bar stuck to the window's foot keeps that much room clear
-   when it scrolls a focused control into view, so focus never sits behind
-   the bar (WCAG 2.4.11): a 44 px button, its 12 px padding and the
-   selection bar's 16 px lift. Where the bar's note and actions wrap at
-   large text or a narrow window, its room grows with them, to half the
-   window. */
+/* Focus never sits behind a bar stuck to the foot (WCAG 2.4.11); the room grows
+   with a wrapped bar, to half the window. */
 html:has(.form-foot, .select-bar) {
   --foot-bar-room: min(11rem, 50dvh);
 }
 
-/* Each page's own bar sets only its room, here and in its page file, and
-   this one rule turns it into the page's scroll padding. A page without one
-   keeps the desk's small gap from 40rem (base.css). */
+/* Each page's bar sets only its room; this one rule makes it the scroll
+   padding. */
 html {
   scroll-padding-block-end: var(--foot-bar-room, 0rem);
 }
@@ -790,8 +736,6 @@ html {
   }
 }
 
-/* Sign-in and signed-out carry the rusty wordmark above their heading,
-   large enough that the riveted plate and its word read. */
 .gate-logo {
   display: block;
   justify-self: center;
@@ -814,15 +758,11 @@ main:has(> .gate) > .pagehead > :is(.pagehead__crumb, .pagehead__actions:empty) 
   display: none;
 }
 
-/* The sign-in page has no sections, so the language menu still ends the bar. */
 .site:not(:has(> nav)) > .menu {
   margin-inline-start: auto;
 }
 
-/* The status lamp (DESIGN 7.5): the state badge's shape, small, before the
-   state's word in the header and at the start of the Server plate's band. A
-   filled square runs, a half-filled one starts or stops, a diamond has
-   crashed, a hollow square is stopped, a hollow circle is unknown. */
+/* The status lamp (DESIGN 7.5): the state badge's shape, small. */
 .lamp {
   display: inline-block;
   flex: none;
@@ -914,8 +854,7 @@ main:has(> .gate) > .pagehead > :is(.pagehead__crumb, .pagehead__actions:empty) 
   background: var(--color-selected);
 }
 
-/* Forced colours drop backgrounds, so the current area's underline is drawn
-   as a border in the system's highlight colour. */
+/* Forced colours drop backgrounds, so the underline is a border. */
 @media (forced-colors: active) {
   .site .tabs a[aria-current]::after {
     box-sizing: border-box;
@@ -923,8 +862,7 @@ main:has(> .gate) > .pagehead > :is(.pagehead__crumb, .pagehead__actions:empty) 
   }
 }
 
-/* The live world: its name, then the lamp and the state's word in the
-   state's colour, behind a hairline. Said once, read from anywhere. */
+/* Said once, read from anywhere. */
 .site-strip {
   display: contents;
 }
@@ -979,8 +917,6 @@ main:has(> .gate) > .pagehead > :is(.pagehead__crumb, .pagehead__actions:empty) 
   background: var(--color-raised);
 }
 
-/* Phone: one 52 px row with the logo, the live world and its state, and the
-   menu; the four areas take the row under it. */
 @media (max-width: 39.99rem) {
   .site-strip:has(.site-state:not(:empty)) {
     display: flex;
@@ -1012,8 +948,6 @@ main:has(> .gate) > .pagehead > :is(.pagehead__crumb, .pagehead__actions:empty) 
   }
 }
 
-/* From 40rem the desk is one 56 px row at the top of the page, and it
-   scrolls away with the page. */
 @media (min-width: 40rem) {
   .site {
     position: relative;
@@ -1064,7 +998,6 @@ main:has(> .gate) > .pagehead > :is(.pagehead__crumb, .pagehead__actions:empty) 
     white-space: nowrap;
   }
 
-  /* The live cluster sits behind a hairline, apart from the areas. */
   .site-strip:has(.site-state:not(:empty))::before {
     content: "";
     flex: none;
@@ -1093,7 +1026,6 @@ main:has(> .gate) > .pagehead > :is(.pagehead__crumb, .pagehead__actions:empty) 
   }
 }
 
-/* Below 64rem the four areas take their own row under the desk. */
 @media (min-width: 40rem) and (max-width: 63.99rem) {
   .site > nav {
     order: 3;
@@ -1115,7 +1047,7 @@ main:has(> .gate) > .pagehead > :is(.pagehead__crumb, .pagehead__actions:empty) 
   display: none;
 }
 
-/* While starting, the lamp's fill sweeps; it rests under reduced motion. */
+/* It rests under reduced motion. */
 @keyframes lamp-fill {
   from {
     background-size: 0% 100%;
@@ -1132,10 +1064,7 @@ main:has(> .gate) > .pagehead > :is(.pagehead__crumb, .pagehead__actions:empty) 
   }
 }
 
-/* Three levels of tabs, each drawn its own way: the header's current section
-   is a pill, a page's tabs keep the underline, and a switch inside a card is
-   a segmented control. The pill is a layer under the link, so the 44 px
-   target keeps its height. */
+/* The pill is a layer under the link, so the 44 px target keeps its height. */
 .tabs a {
   position: relative;
   isolation: isolate;
@@ -1163,8 +1092,7 @@ main:has(> .gate) > .pagehead > :is(.pagehead__crumb, .pagehead__actions:empty) 
   box-shadow: inset 0 -2px 0 var(--color-selected);
 }
 
-/* The current tab is not bolder, so the tabs keep their widths from page
-   to page (DESIGN 6, "Nav links are tabs"). */
+/* DESIGN 6, "Nav links are tabs" */
 .tabs a[aria-current]::before {
   background: var(--color-selected);
 }
@@ -1187,14 +1115,11 @@ main:has(> .gate) > .pagehead > :is(.pagehead__crumb, .pagehead__actions:empty) 
   }
 }
 
-/* Sign-in introduces the product: the header's logo and name step aside for
-   a large mark and the name over the form, on a faint blueprint grid. */
 body:has(main > .gate) .site > .product {
   visibility: hidden;
 }
 
-/* Sign-in: the blueprint grid covers the whole window and fades out at
-   every edge, so it has no hard side. */
+/* It fades at every edge, so it has no hard side. */
 main:has(> .gate)::before {
   content: "";
   position: fixed;
@@ -1287,8 +1212,8 @@ main:has(> .gate) > .gate {
     min-inline-size: 0;
   }
 
-  /* The top row's own ends only: a Game settings sub-page sits inside the
-     row's last tab, and keeps its own padding (DESIGN 6, "Controls stay put"). */
+  /* A Game settings sub-page keeps its own padding (DESIGN 6, "Controls stay
+     put"). */
   .subnav > :is(ul, ol) > li:first-child > a,
   .subnav > :is(ul, ol) > li:last-child > a {
     padding-inline: var(--space-1);
@@ -1309,11 +1234,8 @@ main:has(> .gate) > .gate {
   }
 }
 
-/* Foreman's settings have eight tabs: on a phone they wrap onto as many
-   rows as their words need, each row filled edge to edge, so every section
-   shows whole as a 44 px target and none hides past the edge. A tab's words
-   stay on one line unless they are wider than the row on their own, as at
-   large text. From 40 rem the row wraps the same way. */
+/* On a phone the eight settings tabs wrap edge to edge, so each shows whole as
+   a 44 px target. */
 @media (max-width: 39.99rem) {
   .subnav--settings ul,
   .subnav--settings ul:has(> li:nth-child(5)) {
@@ -1327,8 +1249,7 @@ main:has(> .gate) > .gate {
     flex: 1 1 auto;
   }
 
-  /* The row's ends match the phone rule's child path above, so they keep
-     the settings tabs' own padding rather than its narrower one. */
+  /* They keep the settings tabs' own padding. */
   .subnav--settings a,
   .subnav--settings a[aria-current],
   .subnav--settings > ul > li:first-child > a,
@@ -1350,8 +1271,7 @@ main:has(> .gate) > .gate {
   }
 }
 
-/* Game settings' sub-pages are a second, quieter row inside the world's
-   tab navigation, directly under the tabs, chips that keep their words whole. */
+/* Game settings' sub-pages: a quieter second row of chips. */
 @media all {
   .subnav li:has(> .subnav__sub) {
     display: contents;
@@ -1399,9 +1319,7 @@ main:has(> .gate) > .gate {
   }
 }
 
-/* The unsaved mark: a small orange dot before the foot bar's count of
-   changes and at the top end corner of each sub-page that holds some, in
-   the link's own padding, so the mark takes no room and moves no link. */
+/* In the link's own padding, so the mark takes no room and moves no link. */
 .subnav .subnav__sub a {
   position: relative;
 }
@@ -1417,8 +1335,6 @@ main:has(> .gate) > .gate {
   background: var(--color-selected);
 }
 
-/* Sign-in: the riveted mark drawn from a 96 px source, 16 px over the
-   heading and the form 24 px under it. */
 main:has(> .gate) > .gate-logo + .pagehead {
   margin-block-start: var(--space-4);
 }
@@ -1431,8 +1347,7 @@ main:has(> .gate) > * + :not(.pagehead, .gate) {
   margin-block-start: var(--space-4);
 }
 
-/* Sign-in with both ways is one composed panel: single sign-on above, the
-   Foreman account below a hairline, so it reads as one entry point. */
+/* One composed panel, so it reads as one entry point. */
 main:has(> .gate) > .gate:has(+ .gate) {
   border-end-start-radius: var(--radius-lg);
   border-end-end-radius: var(--radius-lg);
@@ -1446,8 +1361,7 @@ main:has(> .gate) > .gate + .gate {
   box-shadow: var(--shadow-pop);
 }
 
-/* Tab rows: the page's own pages, under its title, over a strong rule that
-   runs the column's full width (DESIGN 6, Sub-navigation). */
+/* DESIGN 6, Sub-navigation */
 @media (min-width: 40rem) {
   :is(main, .pagehead, .design-pane) > .subnav {
     border-block-end-color: var(--color-line-strong);
@@ -1463,8 +1377,6 @@ main:has(> .gate) > .gate + .gate {
   }
 }
 
-/* Game settings' own pages: a segmented row inside the same navigation,
-   under the tabs, square and quiet, the current one on the accent face. */
 .subnav .subnav__sub {
   gap: 2px;
   display: inline-flex;
@@ -1493,8 +1405,6 @@ main:has(> .gate) > .gate + .gate {
   border-end-end-radius: var(--radius);
 }
 
-/* Signed out there is no desk to show: the language menu floats at the
-   top end over the page, and the sign-in plate carries the product. */
 .site:not(:has(> nav)) {
   position: static;
   background: none;
@@ -1502,7 +1412,7 @@ main:has(> .gate) > .gate + .gate {
   box-shadow: none;
 }
 
-/* Six tabs on a phone sit three over three, so none is left alone on a row. */
+/* So none is left alone on a row. */
 @media (max-width: 39.99rem) {
   .subnav ul:has(> li:nth-child(6):last-child) > li,
   .subnav ul:has(> li:nth-child(6):last-child) > li:nth-child(n + 4),
@@ -1515,8 +1425,6 @@ main:has(> .gate) > .gate + .gate {
   }
 }
 
-/* Below 22rem the plate steps down again, and the live world and its
-   state share one line beside it, the name giving way first. */
 @media (max-width: 22rem) {
   .site > .product img {
     block-size: 28px;
@@ -1541,15 +1449,13 @@ main:has(> .gate) > .gate + .gate {
   }
 }
 
-/* A closed menu takes no room at all, so its panel can never widen the
-   page at large text sizes (WCAG 1.4.10). */
+/* So its panel never widens the page (WCAG 1.4.10). */
 .menu:not([open]) > .menu__panel,
 .menu__langs:not([open]) > form {
   display: none;
 }
 
-/* Below 22rem the account button sets the person over the language, so
-   the live state keeps its room on the bar's one row. */
+/* So the live state keeps its room on the bar's one row. */
 @media (max-width: 22rem) {
   .site > .menu > summary {
     display: grid;
@@ -1571,8 +1477,7 @@ main:has(> .gate) > .gate + .gate {
   }
 }
 
-/* ---- On a phone the settings tabs scroll sideways; their end fades, so
-   the strip shows it holds more. */
+/* The end fades, so the strip shows it holds more. */
 @media (max-width: 39.99rem) {
   nav.subnav.subnav--settings > ul {
     mask-image: linear-gradient(to right, black calc(100% - 2.5rem), transparent);
@@ -1632,8 +1537,8 @@ main:has(> .gate) > .gate + .gate {
   }
 }
 
-/* ==== A segmented control is as wide as its segments; a button as wide as
-   its words. Only a phone stretches either across the column. */
+/* A segmented control and a button are as wide as their content; only a phone
+   stretches them. */
 @media (min-width: 40rem) {
   .subnav .subnav__sub {
     display: inline-flex;
@@ -1680,8 +1585,6 @@ main:has(> .gate) > .gate + .gate {
   }
 }
 
-/* ==== Phone: the live world's name is never cut. The account button shows
-   the person only (the language is in the menu and in its name). */
 @media (max-width: 39.99rem) {
   .site > .menu summary:has(.menu__user) .menu__lang {
     display: none;
@@ -1695,8 +1598,6 @@ main:has(> .gate) > .gate + .gate {
   }
 }
 
-/* One page header everywhere: the breadcrumb sits as close over the title
-   as the area's name does on Server and Worlds. */
 main > .crumb {
   margin-block-end: calc(var(--space-1) - var(--space-4));
 }
@@ -1715,10 +1616,8 @@ main > .crumb {
   }
 }
 
-/* ==== The page header (DESIGN 6, "The page header"): the crumb's row, the
-   title's row with the page's own buttons at its end, then the tab row or a
-   flow's step bar. Every row keeps its place whether or not a page fills it,
-   so sibling pages put each part in the same box. */
+/* The page header (DESIGN 6): every row keeps its place filled or not, so
+   sibling pages put each part in the same box. */
 .pagehead {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1729,8 +1628,7 @@ main > .crumb {
   column-gap: var(--space-4);
 }
 
-/* A page with no crumb keeps the crumb's one line, a link's line and its
-   padding, so its title sits where its siblings' titles sit. */
+/* So its title sits where its siblings' sit. */
 .pagehead__crumb {
   grid-area: crumb;
   min-block-size: calc(1.5em + 2 * 0.2em);
@@ -1742,9 +1640,7 @@ main > .crumb {
   margin: 0;
 }
 
-/* An area's own page (Server, Worlds, Snapshots) names the area as plain
-   text in a crumb link's box, size and colour, so the word does not move
-   when a tab leads to a sibling page that shows it as a link. */
+/* So the word does not move between sibling pages. */
 .pagehead__crumb > .eyebrow {
   display: flex;
   align-items: center;
@@ -1760,7 +1656,6 @@ main > .crumb {
   align-self: center;
 }
 
-/* The title's row is one button tall, with buttons or without. */
 .pagehead__actions {
   grid-area: actions;
   display: flex;
@@ -1776,19 +1671,15 @@ main > .crumb {
   margin-block-start: var(--space-4);
 }
 
-/* The first part drawn under a page header is 16 px under it, with or
-   without a tab row. Parts that draw nothing (hidden live regions, as on
-   Server, Console and Chat, or an empty activity block) are skipped, however
-   many lead, so the gap lands on what is seen. The rule picks the first
-   drawn sibling after the header; :where keeps its weight that of a class. */
+/* The first drawn part under the header is 16 px under it; empty live regions
+   are skipped; :where keeps a class's weight. */
 @media (min-width: 40rem) {
   main > .pagehead ~ :not(:where([hidden], .visually-hidden, #world-activity:not(:has(*)))):not(:where(main > .pagehead ~ :not([hidden], .visually-hidden, #world-activity:not(:has(*))) ~ *)) {
     margin-block-start: calc(var(--space-4) - var(--space-5));
   }
 }
 
-/* On a phone the page's buttons go under the tab row, each the column's
-   width, so the tabs sit in one place on every page of an area. */
+/* So the tabs sit in one place on every page of an area. */
 @media (max-width: 39.99rem) {
   .pagehead {
     grid-template-columns: minmax(0, 1fr);
@@ -1811,10 +1702,7 @@ main > .crumb {
   }
 }
 
-/* ==== Toasts (DESIGN 6, "Toasts"): result messages over the page. With
-   script they float at the window's top end corner, just under the top bar,
-   and take no room; without it they stay last in the page and keep their
-   room. */
+/* Toasts (DESIGN 6): without script they stay last in the page. */
 .toasts {
   display: grid;
   gap: var(--space-2);
@@ -1825,9 +1713,8 @@ main > .crumb {
 }
 
 @media (scripting: enabled) {
-  /* The region keeps newest first, for reading; it is drawn newest last,
-     so a new toast lands under the ones already shown and they keep their
-     exact place. toast.js measures the top bar into --site-room. */
+  /* Drawn newest last, so earlier toasts keep their place; toast.js measures
+     --site-room. */
   .toasts {
     position: fixed;
     inset-block-start: calc(var(--site-room, 3.5rem) + var(--space-4));
@@ -1836,30 +1723,22 @@ main > .crumb {
     display: flex;
     flex-direction: column-reverse;
     inline-size: min(28rem, calc(100% - 2 * var(--space-4)));
-    /* A tall stack scrolls inside the window instead of running off it
-       (WCAG 1.4.10). */
+    /* WCAG 1.4.10 */
     max-block-size: calc(100dvh - var(--site-room, 3.5rem) - 2 * var(--space-4));
     overflow-y: auto;
-    /* A toast sliding in from the side never shows a scroll bar. */
     overflow-x: hidden;
     pointer-events: none;
   }
 
-  /* A new toast slides in from the window's edge at the foot of the stack
-     and fades in, over the same 330 ms as every other motion (DESIGN 6,
-     Motion). A CSS animation starts with the first paint, so a toast drawn
-     with the page never shows still first. One carried from the last page
-     (toast.js marks it) shows in place, so the toasts already shown never
-     move when a new one comes. */
+  /* DESIGN 6, Motion: an animation starts with the first paint; a carried toast
+     (toast.js) shows in place. */
   @media (prefers-reduced-motion: no-preference) {
     .toasts > .toast:not([data-carried]) {
       animation: toast-in 330ms ease-out;
     }
   }
 
-  /* A control scrolled into view clears the stack (WCAG 2.4.11). The page
-     gains no room, so a page that fits the window never scrolls for a
-     toast. toast.js measures the stack into --toast-room. */
+  /* WCAG 2.4.11; the page gains no room. toast.js measures --toast-room. */
   html:has(.toasts > .toast) {
     scroll-padding-block-start: calc(var(--site-room, 3.5rem) + var(--toast-room, 0rem) + var(--space-4) + var(--space-2));
   }
@@ -1869,7 +1748,7 @@ main > .crumb {
     box-shadow: var(--shadow-pop);
   }
 
-  /* A toast fading out takes no pointer; the ones sliding up pass over it. */
+  /* The ones sliding up pass over it. */
   .toast[data-closing] {
     pointer-events: none;
   }
@@ -1882,8 +1761,7 @@ main > .crumb {
   }
 }
 
-/* The message's look (DESIGN 7.3): its kind's tint, a 4 px start edge and
-   leading word in its tone, the words in the text colour. */
+/* DESIGN 7.3 */
 .toast {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1918,14 +1796,12 @@ main > .crumb {
   padding-block: var(--space-2);
 }
 
-/* A link in a toast's words makes the 24 px target floor (SPEC 17.2) on a
-   phone too, as a hint's link does; inline padding moves no line. */
+/* SPEC 17.2 */
 .toast__text a {
   padding-block: 0.3em;
 }
 
-/* Hidden unless script runs, so a browser that cannot tell never shows a
-   button that does nothing. */
+/* Hidden without script, so it never shows doing nothing. */
 .toast__close {
   display: none;
   place-items: center;

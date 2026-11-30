@@ -1,12 +1,9 @@
-/* Tokens (DESIGN 3, 4). Every value comes from docs/DESIGN.md; change that
-   first. The first line names the cascade layers in their order (DESIGN 11). */
+/* Tokens (DESIGN 3, 4, 11): every value comes from docs/DESIGN.md. */
 @layer tokens, base, components, pages;
 
 @layer tokens {
-/* Tokens: dark is the main look (DESIGN 3). Neutrals are warm, so the orange
-   sits in them rather than on them; each theme has three depths of surface.
-   A colour token is light-dark(light, dark), so color-scheme alone picks the
-   theme: the system's by default, or the one the user menu forced. */
+/* Dark is the main look (DESIGN 3); light-dark() lets color-scheme alone pick
+   the theme. */
 :root {
   color-scheme: dark light;
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto,
@@ -128,8 +125,8 @@
   --i-error: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m15 9-6 6'/%3E%3Cpath d='m9 9 6 6'/%3E%3C/svg%3E");
 }
 
-/* The user menu's theme choice (SPEC 17.3) on html; on any other element it
-   draws that part of the page in one theme, as the component page does. */
+/* SPEC 17.3; on another element it draws that part in one theme, as the
+   component page does. */
 [data-theme="light"] {
   color-scheme: light;
 }
@@ -138,8 +135,7 @@
   color-scheme: dark;
 }
 
-/* A card's padding follows the window, not the text size, so at 200% text
-   the content keeps its width (WCAG 1.4.4). */
+/* So at 200% text the content keeps its width (WCAG 1.4.4). */
 @media (max-width: 48rem) {
   :root {
     --card-pad: min(var(--space-4), 4vw);
@@ -152,8 +148,7 @@
   }
 }
 
-/* Below 360 px a card's frame would cost the content its room, so sections
-   lie flat on the page, a rule above each (DESIGN 4). */
+/* Below 360 px sections lie flat, a rule above each (DESIGN 4). */
 @media (max-width: 22.4rem) {
   :root {
     --card-pad: 0px;

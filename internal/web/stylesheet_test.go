@@ -2,8 +2,9 @@ package web
 
 import (
 	"fmt"
+	"go/scanner"
+	"go/token"
 	"io/fs"
-	"maps"
 	"os"
 	"path"
 	"regexp"
@@ -848,8 +849,6 @@ var pageRestylesToFix = map[string]string{
 	"pages/server.css #act-update-all > .count":                                                                    "#1017",
 	"pages/server.css #main > .status-card.plate.card":                                                             "#1017",
 	"pages/server.css #server-title .state":                                                                        "#1017",
-	"pages/server.css #server-title > .state":                                                                      "#1017",
-	"pages/server.css #server-title > .state::before":                                                              "#1017",
 	"pages/server.css .console-form > .required-note":                                                              "#1017",
 	"pages/server.css .console-past > summary .count":                                                              "#1017",
 	"pages/server.css .console-row .button":                                                                        "#1017",
@@ -1008,20 +1007,17 @@ func nameUsed(src, name string) bool {
 // uses, as "file:line .name", leaving out names that start with a prefix of
 // built (made at run time; the prefix itself must appear in src).
 func deadSelectorNames(rules []cssRule, src string, built map[string]string) []string {
-	used := map[string]bool{}
 	var out []string
 	for _, r := range rules {
 		for _, sel := range r.selectors {
+		names:
 			for _, n := range selectorNames(sel) {
-				if slices.ContainsFunc(slices.Collect(maps.Keys(built)), func(p string) bool { return strings.HasPrefix(n[1:], p) }) {
-					continue
+				for p := range built {
+					if strings.HasPrefix(n[1:], p) {
+						continue names
+					}
 				}
-				ok, seen := used[n]
-				if !seen {
-					ok = nameUsed(src, n[1:])
-					used[n] = ok
-				}
-				if !ok {
+				if !nameUsed(src, n[1:]) {
 					out = append(out, fmt.Sprintf("%s:%d %s", r.file, r.line, n))
 				}
 			}
@@ -1031,10 +1027,12 @@ func deadSelectorNames(rules []cssRule, src string, built map[string]string) []s
 	return slices.Compact(out)
 }
 
-// webSources joins every template and script of this package and every Go
-// file under internal/, which is where markup is written (the mod settings'
-// rich text comes from internal/modsettings). Tests are left out: a name
-// only a test mentions styles nothing a person sees.
+// webSources joins every template and script of this package, but the
+// vendored ones, and the string literals of every Go file under internal/,
+// which is where markup is written (the mod settings' rich text comes from
+// internal/modsettings). Go comments and identifiers are left out, so a
+// class named by a plain word is not "used" by prose; tests are left out
+// too: a name only a test mentions styles nothing a person sees.
 func webSources(t *testing.T) string {
 	t.Helper()
 	var b strings.Builder
@@ -1044,16 +1042,22 @@ func webSources(t *testing.T) string {
 			if err != nil {
 				return err
 			}
-			if d.IsDir() && d.Name() == "testdata" {
+			if d.IsDir() && (d.Name() == "testdata" || p == "static/vendor") {
 				return fs.SkipDir
 			}
 			if d.IsDir() || strings.HasSuffix(p, "_test.go") || !slices.Contains(exts, path.Ext(p)) {
 				return nil
 			}
 			body, err := fs.ReadFile(fsys, p)
+			if err != nil {
+				return err
+			}
+			if path.Ext(p) == ".go" {
+				body = goStrings(body)
+			}
 			b.Write(body)
 			b.WriteByte('\n')
-			return err
+			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -1064,9 +1068,27 @@ func webSources(t *testing.T) string {
 	return b.String()
 }
 
+// goStrings returns the string literals of a Go source file, one a line.
+func goStrings(src []byte) []byte {
+	var s scanner.Scanner
+	fset := token.NewFileSet()
+	s.Init(fset.AddFile("", fset.Base(), len(src)), src, nil, 0)
+	var out []byte
+	for {
+		_, tok, lit := s.Scan()
+		if tok == token.EOF {
+			return out
+		}
+		if tok == token.STRING {
+			out = append(append(out, lit...), '\n')
+		}
+	}
+}
+
 // builtNames are the prefixes of classes made at run time, so no file holds
 // the whole name, each with where it is made. A name with one of these
-// prefixes is not checked.
+// prefixes is not checked, so a variant under it that nothing makes any more
+// is not found.
 var builtNames = map[string]string{
 	"empty--":        "templates/components.html, the empty state's thing",
 	"gauge--":        "templates/server.html, the CPU and memory level",
@@ -1094,7 +1116,7 @@ func TestStylesheetHasNoDeadSelectors(t *testing.T) {
 		t.Errorf("%s: no template, script or Go file uses this name; delete the rule, or list its prefix in builtNames if it is made at run time", d)
 	}
 	for p, where := range builtNames {
-		if !strings.Contains(src, p) {
+		if !nameUsed(src, p) {
 			t.Errorf("builtNames lists %q (%s), which no template, script or Go file makes any more; remove it", p, where)
 		}
 	}
@@ -1117,5 +1139,15 @@ func TestDeadSelectorGuardCatchesPlantedMistakes(t *testing.T) {
 	want := []string{"a.css:3 .gone", "a.css:4 .also-gone", "a.css:5 #gone-id", "a.css:5 .use"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got dead names %q, want %q", got, want)
+	}
+}
+
+// Only a Go file's string literals count as markup, not its comments or
+// identifiers.
+func TestGoStringsKeepsOnlyStringLiterals(t *testing.T) {
+	got := string(goStrings([]byte("package p\n\n// a .comment class\nvar hint = `<p class=\"raw\">` + \"<b class='quoted'>\"\n")))
+	want := "`<p class=\"raw\">`\n\"<b class='quoted'>\"\n"
+	if got != want {
+		t.Errorf("goStrings = %q, want %q", got, want)
 	}
 }
