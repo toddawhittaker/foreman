@@ -170,8 +170,11 @@ type ModSettingsPage struct {
 // list folded under it; the change_mod_settings preview gives both, so the
 // page and the tool name the same snapshot (SPEC 9.6, 21.8, ADR 0014).
 func (p ModSettingsPage) WillSummary() i18n.Msg {
-	if p.Running {
+	switch {
+	case p.Running:
 		return i18n.M("mods.settings.edit.summary_running")
+	case !p.RunSnapshot.IsZero():
+		return i18n.M("mods.settings.edit.summary_kept", "time", momentUTC(p.RunSnapshot))
 	}
 	return i18n.M("mods.settings.edit.summary")
 }

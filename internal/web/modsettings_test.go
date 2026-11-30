@@ -932,6 +932,27 @@ func TestModSettingsWillMatchesThePage(t *testing.T) {
 	}
 }
 
+// ADR 0014, SPEC 21.8: inside an open run of mod changes the editor's
+// summary line says the run's snapshot is kept, not that saving takes one,
+// and change_mod_settings opens with the same line.
+func TestModSettingsSummaryInARunKeepsTheSnapshot(t *testing.T) {
+	for _, c := range modSettingsPageCases() {
+		if c.name != "mod settings in a run" {
+			continue
+		}
+		p := c.page.(ModSettingsPage)
+		summary := modSettingsWill(p)[0]
+		if strings.Contains(summary, "takes a snapshot") || !strings.Contains(summary, "2026-11-02 12:00 UTC") {
+			t.Errorf("the summary in a run does not name the kept snapshot: %q", summary)
+		}
+		if words := pageText(t, p); !strings.Contains(words, summary) {
+			t.Errorf("the page lacks the summary %q:\n%s", summary, words)
+		}
+		return
+	}
+	t.Fatal("no in-a-run case")
+}
+
 // ADR 0014: on a stopped world inside an open run of mod changes, the
 // editor names the run's snapshot as kept and takes no new one.
 func TestModSettingsPageInARunKeepsTheSnapshot(t *testing.T) {

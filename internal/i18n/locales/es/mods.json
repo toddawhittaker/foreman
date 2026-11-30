@@ -166,6 +166,7 @@
   "mods.settings.edit.back": "Volver a los mods",
   "mods.settings.edit.summary": "Al guardar, primero se toma una instantánea y luego se escriben los ajustes que cambiaste. Deshacer restaura esa instantánea.",
   "mods.settings.edit.summary_running": "Al guardar, se avisa a los jugadores y se reinicia el servidor, tomando antes una instantánea. Deshacer restaura esa instantánea.",
+  "mods.settings.edit.summary_kept": "Al guardar, se escriben los ajustes que cambiaste y se conserva la instantánea de {time}, que ya cubre este cambio. Deshacer restaura esa instantánea.",
   "mods.settings.edit.details": "Qué ocurre al guardar",
   "mods.settings.edit.fixed": "Foreman no puede editar este tipo de ajuste.",
   "mods.settings.edit.locked": "El mod solo permite este valor.",

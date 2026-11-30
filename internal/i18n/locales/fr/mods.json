@@ -166,6 +166,7 @@
   "mods.settings.edit.back": "Retour aux mods",
   "mods.settings.edit.summary": "L’enregistrement prend d’abord un instantané, puis écrit les paramètres que vous avez modifiés. Annuler restaure cet instantané.",
   "mods.settings.edit.summary_running": "L’enregistrement prévient les joueurs et redémarre le serveur, après avoir pris un instantané. Annuler restaure cet instantané.",
+  "mods.settings.edit.summary_kept": "L’enregistrement écrit les paramètres que vous avez modifiés et conserve l’instantané du {time}, qui couvre déjà cette modification. Annuler restaure cet instantané.",
   "mods.settings.edit.details": "Ce que fait l’enregistrement",
   "mods.settings.edit.fixed": "Foreman ne peut pas modifier ce type de paramètre.",
   "mods.settings.edit.locked": "Le mod n’autorise que cette valeur.",

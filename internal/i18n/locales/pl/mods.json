@@ -181,6 +181,7 @@
   "mods.settings.edit.back": "Wróć do modyfikacji",
   "mods.settings.edit.summary": "Przy zapisie najpierw wykonywana jest migawka, a potem zapisywane są zmienione ustawienia. Cofnięcie przywraca tę migawkę.",
   "mods.settings.edit.summary_running": "Przy zapisie gracze dostają ostrzeżenie, a serwer zostaje zrestartowany; najpierw wykonywana jest migawka. Cofnięcie przywraca tę migawkę.",
+  "mods.settings.edit.summary_kept": "Przy zapisie zapisywane są zmienione ustawienia, a migawka z {time}, która już obejmuje tę zmianę, zostaje zachowana. Cofnięcie przywraca tę migawkę.",
   "mods.settings.edit.details": "Co się dzieje przy zapisie",
   "mods.settings.edit.fixed": "Foreman nie może edytować tego rodzaju ustawienia.",
   "mods.settings.edit.locked": "Modyfikacja dopuszcza tylko tę wartość.",
