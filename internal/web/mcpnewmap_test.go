@@ -399,9 +399,9 @@ func TestMCPNewMapRefusesAWorldThatCannotTakeIt(t *testing.T) {
 	for _, c := range []struct {
 		name, id, set, get string
 	}{
-		// set_new_map words a refusal as step 4 does; get_new_map keeps its own.
-		{"with a save", made, inEnglish(i18n.M("newmap.why.made")), "already has a save"},
-		{"not waiting for a map", plain, inEnglish(i18n.M("newmap.why.made")), "not waiting for a new map"},
+		// Both tools word a refusal as step 4 does.
+		{"with a save", made, inEnglish(i18n.M("newmap.why.made")), inEnglish(i18n.M("newmap.why.made"))},
+		{"not waiting for a map", plain, inEnglish(i18n.M("newmap.why.made")), inEnglish(i18n.M("newmap.why.made"))},
 		{"archived", archived, inEnglish(i18n.M("newmap.why.archived")), ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -415,7 +415,7 @@ func TestMCPNewMapRefusesAWorldThatCannotTakeIt(t *testing.T) {
 				if res.IsError {
 					t.Errorf("get_new_map of an archived world: %s", resultText(res))
 				}
-			} else if !res.IsError || !strings.Contains(resultText(res), c.get) {
+			} else if !res.IsError || resultText(res) != c.get {
 				t.Errorf("get_new_map: %q, want %q", resultText(res), c.get)
 			}
 			if diff := diffStat(tree, dataStat(t, r.worlds.Dirs())); diff != "" || len(r.audit()) != audits {

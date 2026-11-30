@@ -175,7 +175,7 @@ func failsPromptlyLocale(t *testing.T, base *os.Root) modsettings.LocaleSections
 
 func TestBaseLocaleCopyScript(t *testing.T) {
 	s := baseLocaleCopy()
-	for _, want := range []string{"zh-CN", "es-ES", "/opt/factorio/data/$p/locale/$l/*.cfg", "space-age", "elevated-rails", "|| :"} {
+	for _, want := range []string{"zh-CN", "es-ES", "/opt/factorio/data/$p/locale/$l/*.cfg", "space-age", "elevated-rails", "recycler", "|| :"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("the copy does not mention %q: %s", want, s)
 		}

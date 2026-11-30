@@ -451,6 +451,8 @@ func builtinTitle(name string) i18n.Msg {
 		return i18n.M("mods.builtin.quality")
 	case "elevated-rails":
 		return i18n.M("mods.builtin.elevated_rails")
+	case "recycler":
+		return i18n.M("mods.builtin.recycler")
 	}
 	return i18n.Msg{}
 }

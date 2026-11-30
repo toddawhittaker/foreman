@@ -113,10 +113,10 @@ type mcpGenerateOut struct {
 // mcpGenerate fills the Generate form's values from the arguments and makes
 // the world through the page's own checks (SPEC 5.6, 5.12).
 func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in mcpGenerateIn) (*mcp.CallToolResult, mcpGenerateOut, error) {
-	form := url.Values{"name": {in.Name}, "game_version_typed": {in.GameVersion}, "mode": {modeSettings}, mgSeed: {in.Seed}}
-	if in.MapExchange != "" {
-		form.Set("mode", modeExchange)
-		form.Set("exchange", in.MapExchange)
+	form := url.Values{"name": {in.Name}, "game_version_typed": {in.GameVersion}}
+	if in.MapExchange == "" {
+		// A string carries its own seed.
+		form.Set(mgSeed, in.Seed)
 	}
 	if in.DownloadImage == nil || *in.DownloadImage {
 		form.Set("download", "on")
@@ -127,8 +127,12 @@ func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in m
 			return nil, mcpGenerateOut{}, errors.New("favorites are off on this Foreman")
 		}
 		fav, _, err := s.favorites.Get(in.FavoriteID)
-		if err != nil {
+		switch {
+		case errors.Is(err, fs.ErrNotExist), errors.Is(err, world.ErrFavoriteBroken):
 			return nil, mcpGenerateOut{}, errors.New(inEnglish(i18n.M("favorites.error.gone")))
+		case err != nil:
+			// A disk or permission failure is not a deleted favorite.
+			return nil, mcpGenerateOut{}, s.mcpFail("read the favorite", err)
 		}
 		form.Set(favoriteQuery, fav.ID)
 		version = cmp.Or(version, fav.GameVersion)
@@ -156,6 +160,13 @@ func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in m
 	}
 	form.Set("filled_from", form.Get("preset"))
 	f, nw, ok := s.readStepOne(ctx, form, false)
+	if in.MapExchange != "" && nw.GameVersion != "" {
+		// Step 1 posts no map settings; the string's own files make the map
+		// (SPEC 5.6).
+		files, made := f.useExchange(in.MapExchange, nw.GameVersion, generateOtherLine)
+		nw.Preset, nw.Seed, nw.MapGenSettings, nw.MapSettings = "", files.Seed, files.MapGenSettings, files.MapSettings
+		ok = made && !f.failed()
+	}
 	by := mcpActor(req)
 	id, err := s.generateWorld(ctx, by, &f, nw, ok, form)
 	switch {
