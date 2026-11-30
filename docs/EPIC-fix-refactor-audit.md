@@ -68,7 +68,7 @@ tasks with browser tests.
 | T8 One console send | refactoring | builder | Opus, medium | pve1-dev | T16 | `internal/web/console.go`, `mcpadmin_live.go`, their tests | pinned first: a password-printing command sent by the page and by the tool both return `game.Mask`; then one `sendConsole` serves both |
 | T17 Import uses the shared radio card (DESIGN 7.2) | unification | ui-designer | Opus, medium | Todd-Desktop-2 | T12 | `static/css/forms.css`, `pages/settings.css`, `pages/worlds.css`, `templates/import.html`, `docs/DESIGN.md` 7.2 | `.choice-card` lives in `forms.css` with one large variant; Import renders through it |
 | T6b One "This will:" list per confirm page | refactoring | builder | Opus, medium | Todd-Desktop-2 | T5, T6a, T8, T9, T16 | `internal/web/mcpadmin_*.go`, the 14 confirm templates, the page types they render | pinned first: the `wantWill` test covers all 14 lists; then each page type has one `Will() []i18n.Msg` that the template ranges over and the tool reads |
-| T14 Stale comments and markers | refactoring | builder | Sonnet | pve1-dev | all above | comments only, plus `ActionRestore` to `AuditRestore`, the `planError` string match (after a test shows a vanished staged zip still words `mods.error.staged_gone`), and `docs/DESIGN.md` 12 | "step 3" comments that mean the map step say step 4; the `nolint:unused` markers on used fields go; the `StopCountdown`, lock-list and `Busy` comments state today's values |
+| T14 Stale comments and dead code | refactoring | builder | Sonnet | pve1-dev | all above | comments anywhere; `ActionRestore` to `AuditRestore`; the `planError` string match (after a test shows a vanished staged zip still words `mods.error.staged_gone`); `world.ModSpaceAge` in place of the raw `"space-age"` in `internal/web/mods.go` and `modclash.go`; `internal/world/factorymapmode.go`, `players.go`, `saves.go` and `internal/game/factorymap.go` for the two helpers; `internal/web/generate.go` for `mode=exchange`; `docs/DESIGN.md` 12 | "step 3" comments that mean the map step say step 4; the `nolint:unused` markers on used fields go; the `StopCountdown`, lock-list and `Busy` comments state today's values; the game layer calls `Meta.FactoryMapSetting` instead of its own copy, and `AddSave` and `RemovePlayersRecord` share one removal; `mode=exchange` is gone once a test shows no page sends it |
 
 Then: the integration review on the epic head, the real-game check, and
 the closing task.
@@ -109,19 +109,33 @@ the closing task.
     "gone"; a reused world id inherits the deleted world's log and
     operation; a failed clear of the chosen save is only logged; a
     token's scope is not capped by its owner's role; the zip checks
-    live only in the web handlers.
+    live only in the web handlers; a failed read of the favorites list
+    hides step 1's chooser with no log line.
   - Unification: a refused restart, switch or update shows no step
     list, unlike a refused start.
+  - Needing a ruling: `set_new_map` copies step 4's save and words four
+    refusals differently from the page (sharing the save changes what
+    MCP clients read); the two snapshot tables show "by user" and
+    "frees" in different places, so one layout must be chosen before
+    they share a row partial.
   - Web structure: split `mods.go`; one route pattern per world URL;
     one Server action table; one two-step skeleton for MCP tools; the
     preview store in one file with one eviction rule; the two mod
     settings save handlers; the map-gen file builder; toast helpers;
-    shared state created at route registration.
+    shared state created at route registration; the busy state worked
+    out once per page, not twice; step 4 reads its saved map files
+    without a throwaway `GenerateForm`; step 1 reads its favorite once;
+    one name for the return-to query (`?from=` on stop and restart,
+    `?return=` elsewhere; internal links only, so the URLs users see do
+    not change).
+  - Templates: every message box through the new `message` partial (109
+    hand-written boxes are left after T11); the Settings form foot and
+    the mod settings empty state through their shared partials.
   - Scripts: one text helper and one announcer; shared plumbing for
     `generate.js` and `preview.js`; one "newest request wins" helper.
   - CSS, as comments on #1017: server-state tones in four places;
     regroup `shell.css`; one breakpoint block in `mods.css`; shadow
-    tokens; snapshot-row and language-menu partials.
+    tokens; the language-menu partial; the snapshot-row partial once its layout is ruled.
   - Domain: per-line facts on `GameLine`; a `Reason` type for
     snapshots; world reads through `Manager` instead of `OpenWorld`;
     remove the web fallbacks for a missing game controller; the data
