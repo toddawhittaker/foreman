@@ -144,26 +144,30 @@ func (m *Manager) checkRestore(ctx context.Context, id string, snap Snapshot) (r
 // the read's error: the check cannot tell it is safe to put back, and a
 // refusal found only after the stop would kick everyone for nothing.
 func (m *Manager) CheckSnapshotFormat(id, name string) error {
-	meta, err := m.snapshotMeta(id, name)
-	if err != nil {
-		return err
-	}
-	if meta.Newer() {
-		return ErrNewerFormat
-	}
-	return nil
+	_, err := m.restorableMeta(id, name)
+	return err
 }
 
-// checkRestoreName refuses a snapshot written by a newer Foreman and one
-// whose world name another world now has (SPEC 5.2).
-func (m *Manager) checkRestoreName(ctx context.Context, id string, snap Snapshot) error {
-	// A snapshot whose world.json cannot be read restores under the id.
-	meta, err := m.snapshotMeta(id, snap.Name)
+// restorableMeta is the snapshot's world.json when a restore may put it
+// back, and CheckSnapshotFormat's refusal when not.
+func (m *Manager) restorableMeta(id, name string) (Meta, error) {
+	meta, err := m.snapshotMeta(id, name)
 	if err != nil {
-		return nil //nolint:nilerr // nothing to compare; the id is the name
+		return Meta{}, err
 	}
 	if meta.Newer() {
-		return ErrNewerFormat
+		return Meta{}, ErrNewerFormat
+	}
+	return meta, nil
+}
+
+// checkRestoreName refuses, as CheckSnapshotFormat does, a snapshot whose
+// world.json cannot be read or a newer Foreman wrote, and one whose world
+// name another world now has (SPEC 5.1, 5.2).
+func (m *Manager) checkRestoreName(ctx context.Context, id string, snap Snapshot) error {
+	meta, err := m.restorableMeta(id, snap.Name)
+	if err != nil {
+		return err
 	}
 	if _, err := m.checkName(ctx, id, meta.Name); errors.Is(err, ErrNameTaken) {
 		return ErrRestoreNameTaken

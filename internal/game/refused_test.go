@@ -21,8 +21,9 @@ func TestIsRefusalIsTheAuditedRefusalList(t *testing.T) {
 		ErrSwitchSame, ErrSwitchNotActive, ErrSwitchNoTarget, ErrSwitchTargetRunning,
 		ErrSwitchNoActive, ErrSwitchUnreadable, ErrSwitchNewer, ErrSwitchBusy,
 		world.ErrVersionUnsupported, world.ErrVersionNotNewer,
-		// A world written by a newer Foreman, refused before a start begins.
-		world.ErrNewerFormat,
+		// A world written by a newer Foreman, refused by the check before an
+		// action begins.
+		Refusal(world.ErrNewerFormat),
 		// A game the stop would refuse, found by the check before an update
 		// or mod change begins.
 		stopRefusal(ErrPaused), stopRefusal(ErrRCONUnreachable), stopRefusal(ErrNotReady), stopRefusal(ErrForeign),
@@ -41,6 +42,8 @@ func TestIsRefusalIsTheAuditedRefusalList(t *testing.T) {
 		// The pre-start check after an action has changed something, such
 		// as a mod change's, is that action failing (SPEC 17.9).
 		&PrecheckError{},
+		// A world a newer Foreman wrote, found inside an action (SPEC 5.1).
+		world.ErrNewerFormat,
 	}
 	for _, r := range []error{ErrPaused, ErrRCONUnreachable, ErrNotReady, ErrForeign} {
 		if !errors.Is(stopRefusal(r), r) {

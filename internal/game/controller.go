@@ -1109,7 +1109,8 @@ var refusedActions = map[string]string{
 // or the game as it is refuses the action (SPEC 12.9). An error that can also
 // come from inside an action, once it has begun, is not listed: such an
 // error is a refusal only when the check before the action wraps it in a
-// refusalError. ErrSwitchUnsettled is left out on purpose: like a stop the
+// refusalError; world.ErrNewerFormat is one, which launchLocked and every
+// world writer return too (SPEC 5.1). ErrSwitchUnsettled is left out on purpose: like a stop the
 // game is not ready for, it is audited as the switch, which then failed.
 var refusals = []error{
 	// Switch (SPEC 7.8, 7.9).
@@ -1119,9 +1120,6 @@ var refusals = []error{
 	world.ErrVersionUnsupported, world.ErrVersionNotNewer,
 	// Mod change (SPEC 9.4).
 	world.ErrModsChanged, ErrNoModFetcher,
-	// A world written by a newer Foreman, refused before any container is
-	// made (SPEC 5.1).
-	world.ErrNewerFormat,
 }
 
 // refusalError marks an error a check made before anything was done. The

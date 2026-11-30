@@ -181,7 +181,7 @@ func isArchived(err error) bool {
 // lock, which archiving takes too, so world.json cannot change meanwhile.
 func (c *Controller) checkStartable(ctx context.Context, by Actor, action, id string) error {
 	if err := c.startRefusal(id); err != nil {
-		return c.refused(ctx, by, action, id, "", err)
+		return c.refused(ctx, by, action, id, "", Refusal(err))
 	}
 	return nil
 }
@@ -190,7 +190,8 @@ func (c *Controller) checkStartable(ctx context.Context, by Actor, action, id st
 // wrote it, and a start changes the world, which this Foreman may not
 // (SPEC 5.1), or it is archived (SPEC 5.9), in the same order as
 // planSwitch. A world.json that cannot be read is left to the pre-start
-// check, which says so.
+// check, which says so. The error is plain: a check before an action wraps
+// it in Refusal, and launchLocked's, inside one, is that action failing.
 func (c *Controller) startRefusal(id string) error {
 	meta, err := c.readMeta(id)
 	switch {

@@ -42,17 +42,6 @@ func (m *Manager) WritePlayersRecord(id string, b []byte) error {
 	return WriteFileAtomic(root, PlayersFile, b)
 }
 
-// RemovePlayersRecord removes the world's players.json. A world without one
-// is not an error.
-func (m *Manager) RemovePlayersRecord(id string) error {
-	root, err := m.OpenWorld(id)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = root.Close() }()
-	return removePlayersFile(root)
-}
-
 // removePlayersFile removes players.json from a world's folder; one already
 // gone is fine.
 func removePlayersFile(root *os.Root) error {
