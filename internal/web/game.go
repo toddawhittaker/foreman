@@ -878,8 +878,8 @@ type ForceStopPage struct {
 
 // Will is the confirm page's list of what the stop does, which the
 // force_stop preview gives too (SPEC 7.7, 21.8). The page adds who is
-// disconnected to the second line; the preview lists them apart, as
-// untrusted.
+// disconnected to the second line, which forcestop.html finds by its index,
+// so the lose line stays second; the preview lists them apart, as untrusted.
 func (p ForceStopPage) Will() []i18n.Msg {
 	lose := i18n.M("server.force.lose")
 	if !p.World.LastPlayed.IsZero() {
