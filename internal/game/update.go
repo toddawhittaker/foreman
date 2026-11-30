@@ -142,14 +142,22 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 		return world.Snapshot{}, err
 	}
 	defer unlock()
-	// A newer Foreman's world is never changed, so it is refused before the
-	// stop, which would save the game (SPEC 5.1). There is no refused
-	// rollback to audit.
-	if errors.Is(c.startRefusal(id), world.ErrNewerFormat) {
+	// A newer Foreman's world is never changed, and a newer Foreman's
+	// snapshot is never put back, so both are refused before the stop,
+	// which would save the game (SPEC 5.1). There is no refused rollback to
+	// audit.
+	meta, err := c.readMeta(id)
+	if err != nil {
+		return world.Snapshot{}, err
+	}
+	if meta.Newer() {
 		return world.Snapshot{}, world.ErrNewerFormat
 	}
 	snap, version, err := c.worlds.RollbackTarget(id)
 	if err != nil {
+		return world.Snapshot{}, err
+	}
+	if err := c.worlds.CheckSnapshotFormat(id, snap.Name); err != nil {
 		return world.Snapshot{}, err
 	}
 	if err := c.audit(ctx, by, AuditRollback, id, "to "+version+" from snapshot "+snap.Name); err != nil {
