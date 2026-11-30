@@ -9,7 +9,7 @@
      world exists; the world's name and state; where players join; the
      Server tabs. Focus comes to the title after an operation (DESIGN 7.5),
      through the span, since the header's h1 is the partial's. */}}
-{{define "head-crumb"}}{{with .Page}}{{if .HasWorld}}{{template "crumb" (crumbs "" (t "common.nav.server") "" .World.Name)}}{{else}}<p class="eyebrow">{{t "common.nav.server"}}</p>{{end}}{{end}}{{end}}
+{{define "head-crumb"}}{{with .Page}}{{if .HasWorld}}{{template "crumb" (liveCrumbs "" (t "common.nav.server") "" .World.Name)}}{{else}}<p class="eyebrow">{{t "common.nav.server"}}</p>{{end}}{{end}}{{end}}
 {{define "head-title"}}{{with .Page}}{{if .HasWorld}}<span id="control-heading" tabindex="-1"><span id="server-title">{{template "server-title" .}}</span></span>{{else}}{{t "server.title"}}{{end}}{{end}}{{end}}
 {{define "head-actions"}}{{with .Page}}{{if .HasWorld}}{{template "server-join" .JoinAddress}}{{end}}{{end}}{{end}}
 {{define "head-nav"}}{{template "server-tabs" "overview"}}{{end}}
@@ -128,6 +128,8 @@
 {{- if .Live}}
 {{- /* The heading's badge changes with the facts, so it travels with them (DESIGN 7.5). */}}
 <span id="server-title" hx-swap-oob="innerHTML">{{template "server-title" .}}</span>
+{{- /* So does the crumb's world name after a rename, on the Server, Console and Chat pages (SPEC 16.3). */}}
+<span id="crumb-current" hx-swap-oob="innerHTML">{{.World.Name}}</span>
 <div id="plate-band" hx-swap-oob="innerHTML">{{template "server-band" .}}</div>
 <span id="nav-lamp" hx-swap-oob="innerHTML">{{template "nav-lamp" .Lamp}}</span>
 <span id="site-state" hx-swap-oob="innerHTML">{{template "nav-lamp" .Lamp}}</span>

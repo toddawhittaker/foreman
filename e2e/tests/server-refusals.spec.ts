@@ -158,4 +158,16 @@ test("a rename shows on an open Server page", async ({ page, foreman, fakeGame }
   await expect(page.locator("#server-title")).toContainText("Base");
   expect((await page.request.post("/worlds/base/rename", { form: { name: "Renamed base" }, maxRedirects: 0 })).status()).toBe(303);
   await expect(page.locator("#server-title")).toContainText("Renamed base", live);
+  await expect(page.locator('.crumb [aria-current="page"]')).toHaveText("Renamed base", live);
+});
+
+// SPEC 16.3: the Console tab's heading and crumb follow a rename too, as it
+// shares the Server page's stream.
+test("a rename shows on an open Console page", async ({ page, foreman, fakeGame }) => {
+  await setUp(page, foreman, fakeGame!);
+  await page.goto("/console");
+  await expect(page.locator('.crumb [aria-current="page"]')).toHaveText("Base");
+  expect((await page.request.post("/worlds/base/rename", { form: { name: "Renamed base" }, maxRedirects: 0 })).status()).toBe(303);
+  await expect(page.locator("#server-title")).toContainText("Renamed base", live);
+  await expect(page.locator('.crumb [aria-current="page"]')).toHaveText("Renamed base", live);
 });
