@@ -584,10 +584,14 @@ func (c *Controller) world(id string) *worldRun {
 }
 
 // ForgetWorld drops what the controller knows of a deleted world's game: its
-// log, last operation and crash. Ids come from names (SPEC 5.2), so a new
-// world can get the id of one deleted before it, and must not show its
-// record. Call it once the world and its container are gone.
+// log, last operation and crash, and the memory of a players read it could
+// not keep. Ids come from names (SPEC 5.2), so a new world can get the id
+// of one deleted before it, and must not show its record. Call it once the
+// world and its container are gone.
 func (c *Controller) ForgetWorld(id string) {
+	c.seeds.mu.Lock()
+	delete(c.seeds.unkept, id)
+	c.seeds.mu.Unlock()
 	c.mu.Lock()
 	w := c.runs[id]
 	delete(c.runs, id)
