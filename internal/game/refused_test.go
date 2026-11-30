@@ -3,9 +3,57 @@ package game
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/toddawhittaker/foreman/internal/world"
 )
+
+// SPEC 12.9, 17.9: every error an action audits as refused is a refusal to
+// IsRefusal, so the page words it as one; faults are not.
+func TestIsRefusalIsTheAuditedRefusalList(t *testing.T) {
+	refusals := []error{
+		&PrecheckError{}, errArchived(), world.ErrModsChanged, ErrNoModFetcher,
+		ErrSwitchSame, ErrSwitchNotActive, ErrSwitchNoTarget, ErrSwitchTargetRunning,
+		ErrSwitchNoActive, ErrSwitchUnreadable, ErrSwitchNewer, ErrSwitchBusy,
+		world.ErrVersionUnsupported, world.ErrVersionNotNewer,
+		ErrPaused, ErrRCONUnreachable, ErrNotReady,
+	}
+	for _, err := range refusals {
+		if !IsRefusal(err) || !IsRefusal(fmt.Errorf("wrapped: %w", err)) {
+			t.Errorf("IsRefusal(%v) is false", err)
+		}
+	}
+	faults := []error{
+		ErrSwitchUnsettled, ErrSwitchUnavailable, ErrImageMissing, ErrStartFailed, ErrSaveTimeout,
+		&ImageDownloadError{Image: "x:1", Err: errors.New("down")}, errors.New("disk full"),
+	}
+	for _, err := range faults {
+		if IsRefusal(err) {
+			t.Errorf("IsRefusal(%v) is true", err)
+		}
+	}
+}
+
+// SPEC 12.9: a Docker fault in an update's checks is not a refusal: it is
+// audited as the update itself, which then failed.
+func TestUpdateCheckFaultIsNotARefusal(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.versionWorld("Fault", "2.0.77", "2.0.77-no-space-age.zip")
+	r.game.SetImage(ImageRef("2.1.24"), true)
+	before := len(r.audit.list())
+	r.game.Daemon().SetFailure(500, "daemon down")
+	err := r.c.Update(context.Background(), id, "2.1.24", admin, StopOptions{}, StartOptions{})
+	r.game.Daemon().SetFailure(0, "")
+	if err == nil || IsRefusal(err) {
+		t.Fatalf("got %v, want a Docker fault", err)
+	}
+	added := r.audit.list()[before:]
+	if len(added) != 1 || added[0].Action != AuditUpdate {
+		t.Errorf("audit entries %+v, want one plain update", added)
+	}
+}
 
 // SPEC 12.9: a fault in a switch's checks, such as Docker failing, is not a
 // refusal: it is audited as the switch itself, which then failed.

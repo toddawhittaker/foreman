@@ -54,6 +54,23 @@ func TestPullErrorInsideA200IsAnError(t *testing.T) {
 	}
 }
 
+// A real daemon answers a tag the registry does not have with a 404, which
+// the client reports as ErrNotFound.
+func TestPullOfAMissingTagIsNotFound(t *testing.T) {
+	c, d := newClient(t)
+	d.FailPullNotFound(testImage)
+	err := c.PullImage(context.Background(), testImage)
+	if !errors.Is(err, docker.ErrNotFound) || !strings.Contains(err.Error(), "manifest unknown") {
+		t.Fatalf("want ErrNotFound with the daemon's reason, got %v", err)
+	}
+	if _, err := c.InspectImage(context.Background(), testImage); !errors.Is(err, docker.ErrNotFound) {
+		t.Errorf("a failed pull left the image behind: %v", err)
+	}
+	if got := d.Pulls(); len(got) != 1 {
+		t.Errorf("pulls = %v, want the one attempt", got)
+	}
+}
+
 func TestPullRefusesAReferenceWithoutTagOrDigest(t *testing.T) {
 	c, d := newClient(t)
 	for _, ref := range []string{"factoriotools/factorio", "registry.example:5000/factorio", ""} {
