@@ -1,5 +1,5 @@
 /* Plates: panels, cards, the title band, section heads, groups, facts,
-   the Danger zone and the split layout. */
+   the Danger zone, the split layout and Foreman's dialogs. */
 @layer components {
 /* Figures line up in every table, fact and log (DESIGN 8.3). */
 .facts {
