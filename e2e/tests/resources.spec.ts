@@ -348,9 +348,9 @@ test("a count of no patches says so where an error shows, not in an empty list",
   await openLarge(page);
   await box(page).check();
   const none = "This picture has no resource patches.";
-  await expect(toast(page).locator(".message")).toHaveText(none);
+  await expect(toast(page).locator(".message")).toHaveText("Note: " + none);
   await expect(toast(page).locator(".message")).toBeInViewport();
-  await expect(page.locator("#large-amounts-news")).toHaveText(none);
+  await expect(page.locator("#large-amounts-news")).toHaveText("Note: " + none);
   // The count is over, so the status line no longer says it is counting.
   await expect(status(page)).not.toContainText("Counting resources");
   await expect(dialog(page).locator(".resource-text")).toHaveCount(0);
@@ -365,8 +365,8 @@ test("a count of no patches says so where an error shows, not in an empty list",
   const pageBox = section(page).getByRole("checkbox", { name: "Show resource amounts" });
   await pageBox.check();
   const pageResult = page.locator("#preview-amounts-result");
-  await expect(pageResult.locator(".message")).toHaveText(none);
-  await expect(page.locator("#preview-amounts-news")).toHaveText(none);
+  await expect(pageResult.locator(".message")).toHaveText("Note: " + none);
+  await expect(page.locator("#preview-amounts-news")).toHaveText("Note: " + none);
   await expect(pageResult.locator(".message")).toBeVisible();
   await expect(section(page).locator("details.resource-text")).toHaveCount(0);
   await pageResult.scrollIntoViewIfNeeded();
