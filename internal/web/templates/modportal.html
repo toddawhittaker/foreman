@@ -112,7 +112,7 @@
 {{- $where := .Where}}
 {{- with .Search.Results}}
 {{- if gt .Pages 1}}
-<nav class="inline-row result-pager" data-flip="pager-{{$where}}" aria-label="{{if eq $where "top"}}{{t "mods.hits.pages_top"}}{{else}}{{t "mods.hits.pages_bottom"}}{{end}}" hx-target="#results" hx-select="#results" hx-swap="outerHTML" data-focus="results-heading"{{if not $p.Tab}} hx-push-url="true"{{end}}>
+<nav class="result-pager" data-flip="pager-{{$where}}" aria-label="{{if eq $where "top"}}{{t "mods.hits.pages_top"}}{{else}}{{t "mods.hits.pages_bottom"}}{{end}}" hx-target="#results" hx-select="#results" hx-swap="outerHTML" data-focus="results-heading"{{if not $p.Tab}} hx-push-url="true"{{end}}>
   {{- if gt .Page 1}}
   <a href="{{$p.PagePath .Prev}}" class="button button--quiet result-pager__step" rel="prev" hx-get="{{$p.PagePath .Prev}}">{{t "mods.hits.prev"}}</a>
   {{- else}}

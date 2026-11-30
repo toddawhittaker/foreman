@@ -34,6 +34,7 @@
 }
 
 .state-plate h2 {
+  row-gap: var(--space-3);
   margin: 0;
   font-size: var(--text-lg);
 }
@@ -297,6 +298,10 @@
 
 .audit-panel > form.audit-filter {
   display: flex;
+}
+
+.audit-pager {
+  row-gap: var(--space-3);
 }
 
 .audit-entries {

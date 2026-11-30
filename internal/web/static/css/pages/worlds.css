@@ -230,6 +230,10 @@ time[data-age-only] .time-short {
 }
 
 /* SPEC 7.11, DESIGN 8.3 */
+.save-name {
+  row-gap: var(--space-1);
+}
+
 .save-name > .badge {
   max-inline-size: 100%;
   white-space: normal;
