@@ -503,7 +503,8 @@ func TestMCPModToolsRefusedConfirmSpendsTheCode(t *testing.T) {
 }
 
 // SPEC 9.4, ADR 0014: inside an open run of mod changes on a stopped world,
-// the preview names no new snapshot and the run's one is kept.
+// the preview names no new snapshot and the run's one is kept, as the mod
+// settings editor says too.
 func TestMCPChangeModsInARun(t *testing.T) {
 	g, cs := modsMCP(t, true)
 	id := g.world20("Base", "alpha_1.0.0", "beta_1.0.0", "fmtest_1.0.0")
@@ -522,6 +523,11 @@ func TestMCPChangeModsInARun(t *testing.T) {
 		preview, res, out := confirmCall(t, cs, tool, args)
 		if _, ok := preview["snapshot"]; ok || !strings.Contains(asJSON(preview["will"]), "Keep the snapshot") {
 			t.Errorf("%s preview in a run: %s", tool, asJSON(preview))
+		}
+		if tool == "change_mod_settings" {
+			// The editor names the same kept snapshot (SPEC 21.8).
+			page, _ := g.settingsForm(id)
+			wantWill(t, strs(preview["will"]), pageWords(page))
 		}
 		if res.IsError || out["done"] != true {
 			t.Fatalf("%s: %s %s", tool, resultText(res), asJSON(out))
