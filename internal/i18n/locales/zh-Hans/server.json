@@ -376,6 +376,7 @@
   "server.error.downloading": "游戏镜像已在下载中。",
   "server.error.foreign": "已存在一个使用此世界容器名称的 Docker 容器，但它不是 Foreman 创建的。请重命名或删除该容器，然后重试。",
   "server.error.paused": "游戏容器在 Docker 中已暂停。Foreman 从不暂停它；请在 Docker 中取消暂停，然后重试。",
+  "server.error.load_save_not_reset": "上次启动未能重置要加载的存档，因此这次启动会再次加载该存档，覆盖此后保存的游戏进度。请排除原因（通常是磁盘空间或权限），然后重新启动。详情见 Foreman 的日志。",
   "server.error.network": "无法使用该游戏网络。",
   "server.error.save_in_future": "此世界中的另一个存档的修改时间在未来，因此无法将选定的存档设为要加载的存档。请修正计算机的时钟，或删除那个存档。",
   "server.error.switch_same": "这已经是活动世界。",

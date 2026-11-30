@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, setUpModsWorld, stateBadge, live, image21, type Foreman, type FakeGame } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, setUpModsWorld, stateBadge, live, image21, type Foreman, type FakeGame } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -118,6 +118,38 @@ test("a failure while the live stream is away is read out when it comes back", a
   await expect(page.locator(".message--warning")).toContainText("does not match the world", live);
   await expect(page.locator("#announcer")).toHaveText(/^Warning: Foreman did not start the game, because the save that would load does not match the world/, live);
   await expect(page.locator("#announcer")).not.toContainText("Server is now");
+  await checkPage(page);
+});
+
+// SPEC 7.3, 7.9, 17.9: a switch whose check refuses the new world after the
+// stop, because a problem came up during the countdown, shows the steps that
+// ran, the check that refused it with the refusal in it and the way to go
+// ahead anyway, and leaves the old world active. A refusal before any
+// operation cannot be drawn here: the switch page runs the same checks first.
+test("a switch the check refuses shows its steps and the way on", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+  const g = fakeGame!;
+  await createAdmin(page);
+  seedWorld(foreman);
+  seedSecond(foreman);
+  await g.call("/image", { ref: image21, on: true });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start server" }).click();
+  await expect(stateBadge(page)).toHaveText("Running", live);
+
+  await page.goto("/worlds/second/switch");
+  await page.getByLabel("Countdown in seconds").fill("5");
+  await page.getByRole("button", { name: "Switch to Second" }).click();
+  // The new world's save uses a mod it has no file for, as the countdown runs.
+  seedSecond(foreman, { fixture: mismatched, spaceAge: true });
+
+  await expect(page.getByRole("heading", { name: "The switch from Base to Second failed", level: 2 })).toBeVisible(live);
+  const check = page.locator("ol.steps > li").filter({ hasText: "Check the world" });
+  await expect(check).toContainText("Failed");
+  await expect(check).toContainText("does not match that world");
+  await expect(check.locator("summary", { hasText: "Or switch anyway" })).toBeVisible();
+  await expect(page.locator("main")).toContainText("Nothing was switched. Base is still the active world.");
+  await expect(stateBadge(page)).toHaveText("Stopped", live);
+  await checkPage(page);
 });
 
 // SPEC 7.3, 10.3: an update the check refuses lists that check, as a refused
