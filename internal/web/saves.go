@@ -243,17 +243,8 @@ func (s *server) handleSaveUpload(w http.ResponseWriter, r *http.Request, u stor
 		refuse(err)
 		return
 	}
-	// AddSave takes over the temp file once it is called.
-	if !world.ValidSaveName(up.FileName) {
-		_ = root.Remove(up.Temp)
-		refuse(world.ErrSaveName)
-		return
-	}
-	if err := checkZip(root, up.Temp, maxZipRatio*uint64(up.Size)); err != nil { //nolint:gosec // a file size is never negative
-		_ = root.Remove(up.Temp)
-		refuse(err)
-		return
-	}
+	// AddSave checks the name and the zip, and removes the temp file
+	// whatever happens (SPEC 14.5, 14.6).
 	if err := s.worlds.AddSave(id, up.FileName, up.Temp); err != nil {
 		refuse(err)
 		return

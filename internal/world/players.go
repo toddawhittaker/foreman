@@ -29,17 +29,33 @@ func (m *Manager) ReadPlayersRecord(id string) ([]byte, error) {
 
 // WritePlayersRecord replaces the world's players.json atomically. It takes
 // no snapshot (SPEC 5.1). A world a newer Foreman wrote is not changed:
-// that is ErrNewerFormat.
+// that is ErrNewerFormat, checked after the new file is written and just
+// before it replaces the old one.
 func (m *Manager) WritePlayersRecord(id string, b []byte) error {
 	root, err := m.OpenWorld(id)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	if _, err := readChangeable(root); errors.Is(err, ErrNewerFormat) {
+	f, temp, err := createTempMode(root, ".", FileMode)
+	if err != nil {
 		return err
 	}
-	return WriteFileAtomic(root, PlayersFile, b)
+	defer func() { _ = root.Remove(temp) }() // gone already after the commit
+	_, err = f.Write(b)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	if err := m.changeableNow(root); errors.Is(err, ErrNewerFormat) {
+		return err
+	}
+	return Commit(root, temp, PlayersFile)
 }
 
 // removePlayersFile removes players.json from a world's folder; one already

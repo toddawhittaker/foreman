@@ -66,6 +66,10 @@ type Manager struct {
 	// afterStage is a test seam, called once a restore has staged its world
 	// and before the final name check. Nil in production.
 	afterStage func()
+	// beforeNewerCheck is a test seam, called just before a write's last
+	// read of world.json for a newer Foreman's world (SPEC 5.1). Nil in
+	// production.
+	beforeNewerCheck func()
 }
 
 // ErrNameTaken is returned when another world already has the name,

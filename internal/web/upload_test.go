@@ -1,7 +1,6 @@
 package web
 
 import (
-	"archive/zip"
 	"bytes"
 	"errors"
 	"mime/multipart"
@@ -141,52 +140,5 @@ func TestReceiveFileRefusals(t *testing.T) {
 	}
 	if got := dirNames(t, dir); len(got) != 0 {
 		t.Errorf("left behind: %v", got)
-	}
-}
-
-func writeZip(t *testing.T, path string, entries map[string]int) {
-	t.Helper()
-	var b bytes.Buffer
-	zw := zip.NewWriter(&b)
-	for name, size := range entries {
-		w, err := zw.Create(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := w.Write(bytes.Repeat([]byte("a"), size)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, b.Bytes(), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestCheckZip(t *testing.T) {
-	dir := t.TempDir()
-	root := openRoot(t, dir)
-	writeZip(t, filepath.Join(dir, "good.zip"), map[string]int{"save/level.dat0": 100, "save/control.lua": 50})
-	writeZip(t, filepath.Join(dir, "dotdot.zip"), map[string]int{"../evil": 1})
-	writeZip(t, filepath.Join(dir, "abs.zip"), map[string]int{"/etc/passwd": 1})
-	writeZip(t, filepath.Join(dir, "big.zip"), map[string]int{"a": 600, "b": 600})
-	if err := os.WriteFile(filepath.Join(dir, "notzip.zip"), []byte("hello"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := checkZip(root, "good.zip", 1000); err != nil {
-		t.Errorf("good: %v", err)
-	}
-	for name, want := range map[string]string{
-		"dotdot.zip": "unsafe name", "abs.zip": "unsafe name", "big.zip": "more than", "notzip.zip": "not a zip",
-	} {
-		var ue uploadError
-		if err := checkZip(root, name, 1000); !errors.As(err, &ue) || !strings.Contains(ue.Error(), want) {
-			t.Errorf("%s: %v, want %q", name, err, want)
-		}
-	}
-	if err := checkZip(root, "../outside.zip", 1000); err == nil {
-		t.Error("opened a file outside the root")
 	}
 }
