@@ -1582,8 +1582,12 @@ the run still holds it takes a new snapshot (9.4, ADR 0014). (P0)
 6.3. An admin can take a snapshot by hand at any time. (P0)
 
 6.4. Snapshots are listed per world, newest first, with label, reason,
-time and size. The Server page's list of them updates live (16.3), so a
-snapshot an operation has just taken shows without a reload. (P0)
+time and size. "Newest" means taken last: each snapshot carries a number
+that only grows within its world, and every list, Rollback's pick and
+retention (6.6) order by that number, not by the time, so a host clock
+that moved back changes nothing (ADR 0040). A snapshot written before the
+number existed sorts by its time, below every numbered one. The Server
+page's list of them updates live (16.3), so a snapshot an operation has just taken shows without a reload. (P0)
 
 6.5. **Restore** puts a world back exactly as the snapshot recorded it,
 in one click with a confirmation. Restoring the active world stops it
@@ -1612,7 +1616,9 @@ ends any open run of mod changes (6.2), so the next mod change takes a
 fresh snapshot; a restore that fails keeps the run. (P0)
 
 6.6. **Retention** is an app setting, set on the General tab (13.1): keep
-the newest *n* automatic snapshots per world, from 1 to 100 (default 10).
+the newest *n* automatic snapshots per world, from 1 to 100 (default 10),
+newest by the sequence number of 6.4, not by time. Retention never removes
+the snapshot it runs right after.
 Manual snapshots and the final snapshot of a deleted world are never
 removed by retention; a deleted world's snapshots go 30 days after its
 delete instead (5.10). Saving a lower figure deletes nothing at once. Each
@@ -1775,7 +1781,8 @@ plus the built-in mods its game version and Space Age flag imply (9.7);
 without it, 2.x would turn Space Age on by itself. The start steps are shown
 as a list while it runs, and steps that never run after a failure read
 "Skipped". A start the pre-start check refuses is titled "Start refused" and
-lists only the step that ran. (P0)
+lists only the step that ran. A restart, switch, update or mod change
+that a check refuses lists the step that ran in the same way. (P0)
 
 7.4. **The pre-start check.** Factorio loads a save whose mods are
 missing, or whose Space Age content is turned off, with no error, and
@@ -1873,12 +1880,20 @@ chat line saying the stop was cancelled. The audit action is `stop-cancel`.
 A cancel after the countdown ended, or when there was no countdown, does
 nothing. (P0)
 
+A stop asked while a start is in progress wins: the game ends stopped,
+whichever of the two reaches the controller first, and the start reports
+that the stop ended it. A game stopped that way before RCON answered is
+stopped without a warning or a save, since no player can have joined. A
+game whose RCON answers is warned and saved as usual, whatever start was
+asked. The same holds for a forced stop (7.7).
+
 7.7. **A forced stop** stops the container without saving. It is a
 separate action with its own confirmation that says progress since the
 last save will be lost. It kills the container and takes no world lock, so
 it can interrupt an operation that is stuck. The container stays stopped
 afterwards, because Docker does not restart a container that was stopped
-by request. (P0)
+by request. It is offered whenever a container may be up, which includes
+a crash-looping game until Foreman's stop of it holds (8.9). (P0)
 
 7.8. **Restart** is a graceful stop followed by a start. It runs the
 pre-start check (7.4) before it stops anything, so a start that would be
@@ -2081,7 +2096,10 @@ including one that is not running, on the world's Settings tab.
 - **A crashed game.** The Settings tab follows the game controller. With
   no container up it offers file edits, as for a stopped game. While a
   container is up (Docker restarting it, or no game loaded), it shows a
-  note that the game is restarting and offers no edit.
+  note that the game is restarting and offers no edit. A crash-looping
+  game whose container may still be up (8.9) is treated the same way: it
+  shows as crashed, so Settings refuses file edits until Foreman's
+  crash-loop stop holds.
 
 ### Console and chat
 
@@ -2222,8 +2240,13 @@ Foreman marks it crash-looping and stops the container, since Docker's
 restart policy would otherwise keep it spinning. This stop gives the game
 10 seconds to exit before Docker kills it; an admin's graceful stop keeps
 the 120-second save grace of 7.6. If Docker refuses the crash-loop stop, Foreman
-tries again at each poll until Docker accepts it. An admin must start it
-again by hand. After Foreman itself restarts, a stopped game shows as
+tries again at each poll until Docker accepts it. While the container
+may still be up (running or restarting, with Foreman's stop not yet held
+or refused), the game shows as crashed, counts as one that may be up
+(Restore stops it first, Force stop is offered, Settings refuses file
+edits), and its crash events still name the crash loop. Once Foreman's
+stop holds, it shows as crash-looping and no longer counts as may-be-up.
+An admin must start it again by hand. After Foreman itself restarts, a stopped game shows as
 stopped; the crash-loop mark is not remembered. (P0)
 
 ### Notifications
@@ -3207,7 +3230,11 @@ rewrites `Host` but not `Origin`, so such a page cannot create the first
 admin. A browser too old to send either header (Firefox before version 70)
 passes as a client outside a browser does; that risk is accepted, because
 refusing every post without an `Origin` would refuse setup from `curl`.
-(P0)
+The origin Foreman trusts from `FOREMAN_PUBLIC_URL` (14.7) is written in
+one form: a default port (`:443` on `https`, `:80` on `http`) is dropped,
+the host is in lower case and an IPv6 literal is in its short form. A host
+with non-ASCII letters refuses startup, and the message names the
+punycode form to write instead (Foreman does not compute it). (P0)
 
 12.4. Passwords are stored with a slow, salted password hash, chosen in
 docs/STACK.md. A password has at least 12 characters. Sign-in failures
@@ -3743,8 +3770,7 @@ the zip is read in place, not unpacked. (P0)
 14.6. **Uploads** have size limits (app settings on the General tab, 13.1:
 a save 100 MB to 8 GB, default 1 GB; a mod 10 MB to 2 GB, default 1 GB;
 each a whole number of MB, meaning MiB) and are written to a temporary file and checked
-before they replace anything. A save zip that lists more than 100,000 entries is refused: the
-entries are counted from the zip's end record before its directory is read. Pasted text has limits too: a map exchange
+before they replace anything. Pasted text has limits too: a map exchange
 string is at most 64 KB and inflates to at most 1 MB (5.6), and a settings
 or map-gen JSON text, including the raw editors' and the files written to a
 world's `config/`, is at most 1 MB and must be one JSON object (11.2). A
@@ -3765,9 +3791,10 @@ reads them; the real-game test uses it to check that a label tile lies on
 that colour in the preview picture (5.6). An error names counts, never
 text from the file. Drawing territories into a download runs one at a time,
 with at most 4 waiting; one more is refused with "busy". A mod zip that
-lists more than 10,000 entries is left unread: the entries are counted from
-the zip's end record before its directory is built, so a crafted zip costs
-almost nothing to refuse. The mod settings definitions file (9.6) is at
+lists more than 10,000 entries, or a save zip that lists more than
+100,000, is left unread: the entries are counted from the zip's end record
+before its directory is built, so a crafted zip costs almost nothing to
+refuse. The mod settings definitions file (9.6) is at
 most 2 MiB, 10,000 settings and 1,000 allowed values each; unknown fields
 are ignored and an unknown setting type is shown as not editable. The
 planets file of the same run (9.6) is at most 1 MiB, 64 planets, 512
