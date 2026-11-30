@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -310,6 +311,29 @@ func (s *server) respond(w http.ResponseWriter, r *http.Request, status int, use
 	s.fragment(w, r, p, "console-response")
 }
 
+// sendConsole sends a checked command to the game on world id and records
+// it in the history. The entry holds the command as the audit log has it and
+// the reply, which is the mask when the reply would print a password (SPEC
+// 8.4, 14.8). A stopped game or an unreachable RCON is a failure in the
+// console's words; any other error is err.
+func (s *server) sendConsole(ctx context.Context, id string, by game.Actor, command string) (consoleEntry, i18n.Msg, error) {
+	shown, reply, err := s.game.Console(ctx, id, by, command, auditText(command))
+	switch {
+	case errors.Is(err, game.ErrNotRunning):
+		return consoleEntry{}, i18n.M("server.console.not_running"), nil
+	case errors.Is(err, game.ErrRCONUnreachable):
+		return consoleEntry{}, i18n.M("server.console.unreachable"), nil
+	case err != nil:
+		return consoleEntry{}, i18n.Msg{}, err
+	}
+	if hidesReply(command) {
+		reply = game.Mask
+	}
+	e := consoleEntry{Command: shown, Reply: reply}
+	s.console.add(id, e)
+	return e, i18n.Msg{}, nil
+}
+
 // handleConsoleSend sends one command and records it (SPEC 8.4, 12.9).
 func (s *server) handleConsoleSend(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !s.readForm(w, r) {
@@ -327,26 +351,17 @@ func (s *server) handleConsoleSend(w http.ResponseWriter, r *http.Request, u sto
 		s.respond(w, r, http.StatusBadRequest, u.Username, p)
 		return
 	}
-	shown, reply, err := s.game.Console(r.Context(), sum.ID, actor(u), command, auditText(command))
-	switch {
-	case err == nil:
-	case errors.Is(err, game.ErrNotRunning):
-		p.Failure = i18n.M("server.console.not_running")
-	case errors.Is(err, game.ErrRCONUnreachable):
-		p.Failure = i18n.M("server.console.unreachable")
-	default:
+	sent, failure, err := s.sendConsole(r.Context(), sum.ID, actor(u), command)
+	if err != nil {
 		s.fail(w, r, "send console command", err)
 		return
 	}
-	if err != nil {
+	if !failure.IsZero() {
 		// The refusal is a toast, which reads itself out (DESIGN 6).
+		p.Failure = failure
 		s.respond(w, r, http.StatusConflict, u.Username, p)
 		return
 	}
-	if hidesReply(command) {
-		reply = game.Mask
-	}
-	s.console.add(sum.ID, consoleEntry{Command: shown, Reply: reply})
 	if !isHTMX(r) {
 		// The fragment makes a browser without JavaScript scroll the
 		// history box to the reply.
@@ -354,7 +369,7 @@ func (s *server) handleConsoleSend(w http.ResponseWriter, r *http.Request, u sto
 		return
 	}
 	p.Command, p.History = "", s.console.list(sum.ID)
-	p.Announce = announceReply(shown, reply)
+	p.Announce = announceReply(sent.Command, sent.Reply)
 	s.respond(w, r, http.StatusOK, u.Username, p)
 }
 
