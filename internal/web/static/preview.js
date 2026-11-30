@@ -883,7 +883,6 @@ window.foremanGenerate.whenForm(() => {
   // that has nothing held yet, one at a time, saying which planet of how
   // many, with Cancel. A planet that fails is named, with Try again and, for
   // the zip, the zip without it. What is counted stays held for the page.
-  // The one being prepared is state.prep.
 
   function prepSteps(href) {
     const url = new URL(href, location.href);
