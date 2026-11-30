@@ -252,13 +252,11 @@ window.foremanGenerate.whenForm(() => {
     applyingAll = false;
     if (!targets.length) return;
     // One sentence for the whole change, after any achievement news it caused.
-    const lang = document.documentElement.lang;
-    const text = window.foremanText("js.generate.all_set");
-    const form = text[new Intl.PluralRules(lang).select(targets.length)] ?? text.other;
-    const said = form
-      .replace("{setting}", labelOf(all))
-      .replace("{value}", all.options[all.selectedIndex].text)
-      .replace("{count}", targets.length.toLocaleString(lang));
+    const said = window.foremanText("js.generate.all_set", {
+      count: targets.length,
+      setting: labelOf(all),
+      value: all.options[all.selectedIndex].text,
+    });
     announce(saidNow ? saidNow + " " + said : said);
   }
   function syncAll() {
