@@ -137,7 +137,11 @@ func spWorldState(t *testing.T, dir string) map[string]spFileState {
 		if err != nil {
 			return err
 		}
-		st := spFileState{size: info.Size(), mode: info.Mode()}
+		st := spFileState{mode: info.Mode()}
+		// A folder's size counts its entries, which the paths already show.
+		if !info.IsDir() {
+			st.size = info.Size()
+		}
 		if sys, ok := info.Sys().(*syscall.Stat_t); ok {
 			st.inode = sys.Ino
 		}

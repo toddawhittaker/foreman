@@ -18,7 +18,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/game"
@@ -42,26 +41,19 @@ func TestRealGameVBTerritoriesPage(t *testing.T) {
 	if _, err := dc.InspectImage(context.Background(), game.ImageRef(version)); err != nil {
 		t.Fatalf("the game image %s is not on this host (%v). Pull it with docker pull, then run again", version, err)
 	}
-	data := t.TempDir()
-	st, err := store.Open(context.Background(), filepath.Join(data, "game.db"))
-	if err != nil {
-		t.Fatal(err)
+	// The controller reads the harness's own worlds, where Generate keeps the
+	// Unfinished world a preview names (SPEC 5.6).
+	makeGame := func(worlds *world.Manager, st *store.Store) *game.Controller {
+		ctrl, err := game.New(game.Config{
+			Docker: dc, Worlds: worlds, Audit: st, HostDataDir: filepath.Dir(worlds.Dirs().Worlds),
+			GameUID: os.Getuid(), GameGID: os.Getgid(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ctrl
 	}
-	t.Cleanup(func() { _ = st.Close() })
-	worlds, err := world.NewManager(world.Dirs{
-		Worlds: filepath.Join(data, "worlds"), Snapshots: filepath.Join(data, "snapshots"), Imports: filepath.Join(data, "import"),
-	}, st, time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctrl, err := game.New(game.Config{
-		Docker: dc, Worlds: worlds, Audit: st, HostDataDir: data, GameUID: os.Getuid(), GameGID: os.Getgid(),
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	hn := newGenerateHarness(t, ctrl)
+	hn := newHarnessDeps(t, nil, makeGame, func(d *Deps) { d.Previewer = d.Game })
 	c := hn.signIn()
 	hn.withActive(version)
 	hx := withHeader("HX-Request", "true")
