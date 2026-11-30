@@ -56,6 +56,7 @@ func (ls *liveServer) mcpPost(method, body string, header http.Header) reply {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(resp.Body)
+	recordHTTP(ls.t, method, PathMCP, body, resp.StatusCode, resp.Header, string(b))
 	return reply{StatusCode: resp.StatusCode, Header: resp.Header, body: string(b)}
 }
 

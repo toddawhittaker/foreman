@@ -34,7 +34,9 @@ func apiReq(hn *harness, method, path, body string, header http.Header) *httptes
 		r.Header[k] = v
 	}
 	r.RemoteAddr = peerUntrusted
-	return hn.serve(r)
+	rec := hn.serve(r)
+	recordHTTP(hn.t, method, path, body, rec.Code, rec.Header(), rec.Body.String())
+	return rec
 }
 
 func toolPath(name string) string { return "/api/v1/tools/" + name }
@@ -66,6 +68,7 @@ func mcpCall(t *testing.T, hn *harness, secret, tool string, args map[string]any
 	r.Header.Set("Authorization", "Bearer "+secret)
 	r.RemoteAddr = peerUntrusted
 	rec := hn.serve(r)
+	recordHTTP(t, http.MethodPost, PathMCP, string(msg), rec.Code, rec.Header(), rec.Body.String())
 	var answer struct {
 		Result struct {
 			Structured map[string]any `json:"structuredContent"`
