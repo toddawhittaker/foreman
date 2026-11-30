@@ -2266,11 +2266,16 @@ it.
   (169.254.169.254 included), the unspecified address, or the host and port
   of a `tcp://` `DOCKER_HOST` is refused when saved and again on every
   connection, so a name that resolves elsewhere later cannot pass; private
-  RFC 1918 and ULA addresses are allowed. A name that cannot be looked up
+  RFC 1918 and ULA addresses are allowed. An address is checked as the
+  address it reaches: without an IPv6 zone, an IPv4-mapped address as
+  IPv4, and a NAT64 address (`64:ff9b::/96`) as the IPv4 address it
+  carries. A host name that is not ASCII is refused when saved; the admin
+  enters its punycode (`xn--`) form. A name that cannot be looked up
   within 2 seconds when saved is still saved and checked on each
-  connection. The Docker host's last known addresses stay refused when its
-  name stops resolving, and until it first resolves, its port is refused
-  on every address. Webhook addresses and
+  connection. Every address the Docker host's name has resolved to stays
+  refused, so an answer that lacks one or a name that stops resolving
+  forgets nothing, and until it first resolves, its port is refused on
+  every address. Webhook addresses and
   Pushover keys are secrets (14.8). (P1)
 
 8.12. **Delivery.** Emitting an event never blocks or delays a server

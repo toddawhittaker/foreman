@@ -7,11 +7,13 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf8"
 )
 
 // The addresses a webhook may not reach (SPEC 14.10): this machine
@@ -26,20 +28,45 @@ import (
 // never holds the address.
 var ErrAddressRefused = errors.New("the target's address is this machine, a link-local address or Foreman's Docker connection, which webhooks may not reach")
 
+// nat64 is the well-known NAT64 prefix: through a NAT64 gateway an address
+// in it reaches the IPv4 address in its last four bytes.
+var nat64 = netip.MustParsePrefix("64:ff9b::/96")
+
+// reached is the address a connection to a reaches, which every check and
+// comparison uses: without an IPv6 zone, which routing ignores for any
+// address that is not link-local and netip compares, an IPv4-mapped address
+// as IPv4, and a NAT64 address as the IPv4 address it carries.
+func reached(a netip.Addr) netip.Addr {
+	a = a.WithZone("").Unmap()
+	if nat64.Contains(a) {
+		b := a.As16()
+		return netip.AddrFrom4([4]byte(b[12:]))
+	}
+	return a
+}
+
 // refusedAddr reports whether a webhook may not connect to a.
 func refusedAddr(a netip.Addr) bool {
-	a = a.Unmap()
+	a = reached(a)
 	return !a.IsValid() || a.IsLoopback() || a.IsUnspecified() ||
 		a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() || a.IsInterfaceLocalMulticast() ||
 		(a.Is4() && a.As4()[0] == 0)
 }
 
 // refusedName reports whether a host is a name for this machine or a
-// literal address a webhook may not reach, before any lookup.
+// literal address a webhook may not reach, before any lookup. A name that
+// is not ASCII is refused too: a connection looks up its ASCII (punycode)
+// form, which the lookup made when it is saved would not, so the admin
+// enters that form.
 func refusedName(host string) bool {
 	host = strings.TrimSuffix(strings.ToLower(host), ".")
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
 		return true
+	}
+	for i := 0; i < len(host); i++ {
+		if host[i] >= utf8.RuneSelf {
+			return true
+		}
 	}
 	if a, err := netip.ParseAddr(host); err == nil {
 		return refusedAddr(a)
@@ -58,6 +85,21 @@ const saveLookupTimeout = 2 * time.Second
 // beside it, as net.Dialer does for dual-stack hosts.
 const dialHeadStart = 300 * time.Millisecond
 
+// maxDialAddrs is how many of a name's addresses one attempt dials, so a
+// name with many dead addresses cannot keep dialling.
+const maxDialAddrs = 8
+
+// dialDeadlineKey carries an attempt's deadline to its dials. net/http dials
+// with a context that outlives the request, so without it a dial would
+// start, or wait, after the attempt has ended.
+type dialDeadlineKey struct{}
+
+// withDialDeadline bounds every lookup and dial made for ctx's request by
+// deadline.
+func withDialDeadline(ctx context.Context, deadline time.Time) context.Context {
+	return context.WithValue(ctx, dialDeadlineKey{}, deadline)
+}
+
 // guard checks each connection a webhook makes. The name is looked up
 // here and only the addresses checked are dialled, and the dialer checks
 // the address once more as it connects, so a name that answers differently
@@ -72,9 +114,14 @@ type guard struct {
 	// socket, which a URL cannot name.
 	dockerHost string
 	dockerPort int
-	// dockerLast is the last set of addresses dockerHost resolved to; nil
-	// until it first resolves.
-	dockerLast []netip.Addr
+	// dockerKnown is every address dockerHost has resolved to, as reached
+	// gives it; empty until it first resolves. It only grows: an answer
+	// that lacks an address, as when only the AAAA lookup fails, does not
+	// mean the Docker host stopped listening there.
+	dockerKnown []netip.Addr
+	// dockerLookup holds a token while a lookup of dockerHost runs, so one
+	// runs at a time.
+	dockerLookup chan struct{}
 }
 
 func newGuard() *guard {
@@ -82,17 +129,13 @@ func newGuard() *guard {
 		lookup: func(ctx context.Context, host string) ([]netip.Addr, error) {
 			return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 		},
-		headStart: dialHeadStart,
+		headStart:    dialHeadStart,
+		dockerLookup: make(chan struct{}, 1),
 	}
 	d := &net.Dialer{Timeout: 5 * time.Second, Control: g.control}
 	g.dial = d.DialContext
 	return g
 }
-
-// routeAddr is a as compared with another address: an IPv4-mapped address as
-// IPv4, and without an IPv6 zone, which routing ignores for any address
-// that is not link-local.
-func routeAddr(a netip.Addr) netip.Addr { return a.Unmap().WithZone("") }
 
 // setDocker reads a DOCKER_HOST value and looks its name up once, so the
 // refusal holds from the start even if a later lookup fails. A value that
@@ -101,12 +144,10 @@ func routeAddr(a netip.Addr) netip.Addr { return a.Unmap().WithZone("") }
 func (g *guard) setDocker(dockerHost string) {
 	host, port := parseDockerHost(dockerHost)
 	g.mu.Lock()
-	g.dockerHost, g.dockerPort, g.dockerLast = host, port, nil
+	g.dockerHost, g.dockerPort, g.dockerKnown = host, port, nil
 	g.mu.Unlock()
 	if host != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), saveLookupTimeout)
-		defer cancel()
-		g.dockerAddrs(ctx)
+		g.lookUpDocker(context.Background(), true)
 	}
 }
 
@@ -147,7 +188,7 @@ func (g *guard) namesDocker(u *url.URL) bool {
 	}
 	a, err1 := netip.ParseAddr(host)
 	b, err2 := netip.ParseAddr(dockerHost)
-	return err1 == nil && err2 == nil && routeAddr(a) == routeAddr(b)
+	return err1 == nil && err2 == nil && reached(a) == reached(b)
 }
 
 // urlPort is the port a URL connects to.
@@ -161,18 +202,28 @@ func urlPort(u *url.URL) int {
 	return 80
 }
 
-// checkURL refuses an address that names a refused host as written, or
-// whose name stands for a refused address now. A lookup that fails or
-// takes too long refuses nothing: each connection is checked again.
-func (g *guard) checkURL(ctx context.Context, raw string) error {
+// checkWritten refuses an address that names a refused host as written,
+// without any lookup.
+func (g *guard) checkWritten(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return ErrURLInvalid
 	}
-	host := u.Hostname()
-	if refusedName(host) || g.namesDocker(u) {
+	if refusedName(u.Hostname()) || g.namesDocker(u) {
 		return ErrURLRefused
 	}
+	return nil
+}
+
+// checkURL refuses an address that names a refused host as written, or
+// whose name stands for a refused address now. A lookup that fails or
+// takes too long refuses nothing: each connection is checked again.
+func (g *guard) checkURL(ctx context.Context, raw string) error {
+	if err := g.checkWritten(raw); err != nil {
+		return err
+	}
+	u, _ := url.Parse(raw)
+	host := u.Hostname()
 	ctx, cancel := context.WithTimeout(ctx, saveLookupTimeout)
 	defer cancel()
 	addrs, err := g.addrs(ctx, host)
@@ -193,8 +244,9 @@ func (g *guard) addrs(ctx context.Context, host string) ([]netip.Addr, error) {
 	return g.lookup(ctx, host)
 }
 
-// dockerAddrs is what the Docker host stands for: the addresses its name
-// looks up to now, or the last it had when this lookup fails. known is
+// dockerAddrs is what the Docker host stands for: every address its name
+// has resolved to. Once it has any, they decide and a fresh lookup runs
+// beside the caller, so a slow name server delays no delivery. known is
 // false while the name has never resolved; then the Docker port is refused
 // on every address.
 func (g *guard) dockerAddrs(ctx context.Context) (addrs []netip.Addr, known bool) {
@@ -202,20 +254,66 @@ func (g *guard) dockerAddrs(ctx context.Context) (addrs []netip.Addr, known bool
 	if host == "" {
 		return nil, true
 	}
-	found, err := g.addrs(ctx, host)
+	if addrs = g.dockerSet(); len(addrs) > 0 {
+		g.lookUpDocker(context.Background(), false)
+		return addrs, true
+	}
+	g.lookUpDocker(ctx, true)
+	addrs = g.dockerSet()
+	return addrs, len(addrs) > 0
+}
+
+// dockerSet is a copy of the Docker host's known addresses.
+func (g *guard) dockerSet() []netip.Addr {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if host != g.dockerHost {
-		// RefuseDocker named another host meanwhile; keep nothing from this one.
-		return g.dockerLast, g.dockerLast != nil
-	}
-	if err == nil && len(found) > 0 {
-		g.dockerLast = make([]netip.Addr, len(found))
-		for i, a := range found {
-			g.dockerLast[i] = routeAddr(a)
+	return append([]netip.Addr(nil), g.dockerKnown...)
+}
+
+// lookUpDocker looks the Docker host's name up and adds what it answers to
+// the known addresses. Lookups run one at a time. With wait, the caller
+// waits for its turn and for the lookup, within ctx and saveLookupTimeout;
+// without, the lookup runs in the background, and not at all while another
+// is running.
+func (g *guard) lookUpDocker(ctx context.Context, wait bool) {
+	select {
+	case g.dockerLookup <- struct{}{}:
+	default:
+		if !wait {
+			return
+		}
+		select {
+		case g.dockerLookup <- struct{}{}:
+		case <-ctx.Done():
+			return
 		}
 	}
-	return g.dockerLast, g.dockerLast != nil
+	look := func() {
+		defer func() { <-g.dockerLookup }()
+		host, _ := g.docker()
+		ctx, cancel := context.WithTimeout(ctx, saveLookupTimeout)
+		defer cancel()
+		found, err := g.addrs(ctx, host)
+		if err != nil {
+			return
+		}
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		if host != g.dockerHost {
+			// setDocker named another host meanwhile; keep nothing from this one.
+			return
+		}
+		for _, a := range found {
+			if a = reached(a); !slices.Contains(g.dockerKnown, a) {
+				g.dockerKnown = append(g.dockerKnown, a)
+			}
+		}
+	}
+	if wait {
+		look()
+	} else {
+		go look()
+	}
 }
 
 // anyRefused reports whether a webhook may not connect to one of addrs on
@@ -235,10 +333,8 @@ func (g *guard) anyRefused(ctx context.Context, addrs []netip.Addr, port int) bo
 		return true
 	}
 	for _, a := range addrs {
-		for _, d := range docker {
-			if d == routeAddr(a) {
-				return true
-			}
+		if slices.Contains(docker, reached(a)) {
+			return true
 		}
 	}
 	return false
@@ -254,8 +350,14 @@ func (g *guard) control(_, address string, _ syscall.RawConn) error {
 }
 
 // dialContext looks the host up, refuses the connection when any of its
-// addresses is refused, and dials the checked addresses.
+// addresses is refused, and dials the first maxDialAddrs checked addresses,
+// all within the attempt's deadline.
 func (g *guard) dialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	if deadline, ok := ctx.Value(dialDeadlineKey{}).(time.Time); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, deadline)
+		defer cancel()
+	}
 	host, portText, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, err
@@ -271,8 +373,9 @@ func (g *guard) dialContext(ctx context.Context, network, address string) (net.C
 	if len(addrs) == 0 || g.anyRefused(ctx, addrs, int(port)) {
 		return nil, ErrAddressRefused
 	}
-	aps := make([]netip.AddrPort, 0, len(addrs))
-	for _, a := range interleave(addrs) {
+	ordered := interleave(addrs)
+	aps := make([]netip.AddrPort, 0, min(len(ordered), maxDialAddrs))
+	for _, a := range ordered[:min(len(ordered), maxDialAddrs)] {
 		aps = append(aps, netip.AddrPortFrom(a.Unmap(), uint16(port)))
 	}
 	return g.race(ctx, network, aps)
@@ -304,8 +407,9 @@ func interleave(addrs []netip.Addr) []netip.Addr {
 }
 
 // race dials aps in order, starting the next one when the last fails or
-// after a head start, and returns the first connection made. Every dial
-// still waiting ends when race returns; ctx bounds them all.
+// after a head start, and returns the first connection made. No dial
+// starts once ctx ends, and every dial still waiting ends when race
+// returns; a connection one of them still makes is closed.
 func (g *guard) race(ctx context.Context, network string, aps []netip.AddrPort) (net.Conn, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -324,6 +428,15 @@ func (g *guard) race(ctx context.Context, network string, aps []netip.AddrPort) 
 			results <- result{conn, err}
 		}()
 	}
+	closeLate := func() {
+		go func(n int) {
+			for range n {
+				if r := <-results; r.conn != nil {
+					_ = r.conn.Close()
+				}
+			}
+		}(pending)
+	}
 	start()
 	timer := time.NewTimer(g.headStart)
 	defer timer.Stop()
@@ -333,14 +446,7 @@ func (g *guard) race(ctx context.Context, network string, aps []netip.AddrPort) 
 		case r := <-results:
 			pending--
 			if r.err == nil {
-				// Close any connection a slower dial still makes.
-				go func(n int) {
-					for range n {
-						if r := <-results; r.conn != nil {
-							_ = r.conn.Close()
-						}
-					}
-				}(pending)
+				closeLate()
 				return r.conn, nil
 			}
 			if first == nil {
@@ -351,10 +457,13 @@ func (g *guard) race(ctx context.Context, network string, aps []netip.AddrPort) 
 				timer.Reset(g.headStart)
 			}
 		case <-timer.C:
-			if next < len(aps) {
+			if next < len(aps) && ctx.Err() == nil {
 				start()
 				timer.Reset(g.headStart)
 			}
+		case <-ctx.Done():
+			closeLate()
+			return nil, ctx.Err()
 		}
 	}
 	return nil, first

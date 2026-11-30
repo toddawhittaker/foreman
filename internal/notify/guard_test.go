@@ -486,17 +486,19 @@ func TestDockerAddressesAreNeverForgotten(t *testing.T) {
 func TestDockerRefreshesRunOneAtATime(t *testing.T) {
 	ctx := context.Background()
 	g := newGuard()
+	// Lookup i answers answers[i], each later one sooner, then the last.
+	answers := []string{"172.18.0.1", "172.18.0.2", "172.18.0.3", "172.18.0.4", "172.18.0.5", "172.18.0.6"}
 	var inFlight, most, calls atomic.Int32
 	g.lookup = func(context.Context, string) ([]netip.Addr, error) {
 		if c := inFlight.Add(1); c > most.Load() {
 			most.Store(c)
 		}
 		defer inFlight.Add(-1)
-		n := calls.Add(1)
-		if n > 1 {
-			time.Sleep(time.Duration(10*(7-min(n, 6))) * time.Millisecond)
+		i := min(int(calls.Add(1)), len(answers)) - 1
+		if i > 0 {
+			time.Sleep(time.Duration(10*(len(answers)-i)) * time.Millisecond)
 		}
-		return []netip.Addr{netip.AddrFrom4([4]byte{172, 18, 0, byte(min(n, 6))})}, nil
+		return []netip.Addr{netip.MustParseAddr(answers[i])}, nil
 	}
 	g.dial = func(context.Context, string, string) (net.Conn, error) { return nil, errNoConnect }
 	g.setDocker("tcp://docker-proxy:2375")
@@ -509,11 +511,9 @@ func TestDockerRefreshesRunOneAtATime(t *testing.T) {
 	if m := most.Load(); m > 1 {
 		t.Errorf("%d lookups of the Docker host ran at once", m)
 	}
-	answered := min(calls.Load(), 6)
-	for i := int32(1); i <= answered; i++ {
-		addr := netip.AddrPortFrom(netip.AddrFrom4([4]byte{172, 18, 0, byte(i)}), 2375).String()
-		if _, err := g.dialContext(ctx, "tcp", addr); !errors.Is(err, ErrAddressRefused) {
-			t.Errorf("%s, answered by lookup %d: %v, want ErrAddressRefused", addr, i, err)
+	for i, a := range answers[:min(int(calls.Load()), len(answers))] {
+		if _, err := g.dialContext(ctx, "tcp", a+":2375"); !errors.Is(err, ErrAddressRefused) {
+			t.Errorf("%s, answered by lookup %d: %v, want ErrAddressRefused", a, i+1, err)
 		}
 	}
 }

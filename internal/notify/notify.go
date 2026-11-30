@@ -55,8 +55,9 @@ type Notifier struct {
 	// full is set once a dropped event is logged, and cleared when the
 	// queue drains, so a burst logs one line.
 	full atomic.Bool
-	// client follows no redirect (SPEC 14.10); each attempt has its own
-	// timeout, and backoff holds the wait before each retry.
+	// client holds the transport; attempt calls it directly, so no redirect
+	// is followed (SPEC 14.10). Each attempt has its own timeout, and backoff
+	// holds the wait before each retry.
 	client  *http.Client
 	guard   *guard
 	timeout time.Duration
@@ -105,6 +106,12 @@ func (n *Notifier) UseResolver(r Resolver) { n.guard.lookup = r }
 // checked again when made. The error never holds the address.
 func (n *Notifier) CheckTarget(ctx context.Context, raw string) error {
 	return n.guard.checkURL(ctx, strings.TrimSpace(raw))
+}
+
+// CheckWritten is CheckTarget without the lookup, for a form about to call
+// Add or Update, which look the name up themselves.
+func (n *Notifier) CheckWritten(raw string) error {
+	return n.guard.checkWritten(strings.TrimSpace(raw))
 }
 
 // CanStore reports whether webhooks can be kept: a secret key is set.
@@ -354,6 +361,9 @@ func (n *Notifier) address(ctx context.Context, s Setup, stored string) (raw, ho
 		return "", "", err
 	}
 	if err := CheckKey(user); err != nil {
+		return "", "", err
+	}
+	if err := n.guard.checkURL(ctx, PushoverEndpoint); err != nil {
 		return "", "", err
 	}
 	return pushoverAddress(token, user), PushoverHost, nil

@@ -164,6 +164,9 @@ func (n *Notifier) send(ctx context.Context, t target, m Message) {
 func (n *Notifier) attempt(ctx context.Context, t target, r request) (retry bool, problem string) {
 	ctx, cancel := context.WithTimeout(ctx, n.timeout)
 	defer cancel()
+	if deadline, ok := ctx.Deadline(); ok {
+		ctx = withDialDeadline(ctx, deadline)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.url, bytes.NewReader(r.body))
 	if err != nil {
 		return false, "the request could not be made"
@@ -173,7 +176,10 @@ func (n *Notifier) attempt(ctx context.Context, t target, r request) (retry bool
 	for k, v := range r.headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := n.client.Do(req)
+	// The transport, not the client: the client reads a redirect's Location
+	// before it hands the answer back, and a malformed one would come back
+	// as an error to retry. Foreman follows no redirect (SPEC 14.10).
+	resp, err := n.client.Transport.RoundTrip(req)
 	if errors.Is(err, ErrAddressRefused) {
 		return false, ErrAddressRefused.Error()
 	}

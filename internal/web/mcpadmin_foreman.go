@@ -299,6 +299,21 @@ func webhookHost(st notify.Setup) string {
 	return host
 }
 
+// previewHook is checkHook plus the lookup Add or Update would make, so a
+// preview refuses a name that stands for a refused address before any code
+// (SPEC 14.10). A confirm leaves the lookup to Add or Update, so a save makes
+// one.
+func (s *server) previewHook(ctx context.Context, st notify.Setup, kept *notify.Webhook) WebhookFormPage {
+	p := s.checkHook(st, kept)
+	if p.hasErrors() || st.Preset == notify.Pushover || st.URL.Reveal() == "" {
+		return p
+	}
+	if err := s.notifier.CheckTarget(ctx, st.URL.Reveal()); err != nil {
+		p.URLError = urlProblem(err)
+	}
+	return p
+}
+
 func (s *server) mcpAddWebhook(ctx context.Context, req *mcp.CallToolRequest, in mcpAddWebhookIn) (*mcp.CallToolResult, mcpAddWebhookOut, error) {
 	// A code is spent before any check, so a refused call spends it too.
 	if _, err := s.spendIfCode(req, in); err != nil {
@@ -319,10 +334,10 @@ func (s *server) mcpAddWebhook(ctx context.Context, req *mcp.CallToolRequest, in
 		lang = i18n.English
 	}
 	st := newSetup(notify.Preset(in.Preset), in.URL, in.AppToken, in.UserKey, on, lang)
-	if p := s.checkHook(ctx, st, nil); p.hasErrors() {
-		return nil, mcpAddWebhookOut{}, mcpProblems("the webhook was not added", p.Problems())
-	}
 	if in.ConfirmCode == "" {
+		if p := s.previewHook(ctx, st, nil); p.hasErrors() {
+			return nil, mcpAddWebhookOut{}, mcpProblems("the webhook was not added", p.Problems())
+		}
 		// Nothing stored can move a new webhook's preview.
 		p, err := s.mcpAsk(req, in, "")
 		if err != nil {
@@ -403,29 +418,34 @@ func (s *server) mcpChangeWebhook(ctx context.Context, req *mcp.CallToolRequest,
 		st.Lang = i18n.Locale(in.Lang)
 	}
 	out := mcpChangeWebhookOut{Webhook: mcpWebhookOf(hook)}
-	// A new address is what an AI client steered by chat would change, so
-	// only that takes the confirm (SPEC 14.12, 21.8).
-	if st.Preset != notify.Pushover && st.URL.Reveal() != "" {
-		if p := s.checkHook(ctx, st, &hook); p.hasErrors() {
+	seen := webhookSeen(hook)
+	preview := func() (*mcp.CallToolResult, mcpChangeWebhookOut, error) {
+		if p := s.previewHook(ctx, st, &hook); p.hasErrors() {
 			return nil, mcpChangeWebhookOut{}, mcpProblems("the webhook was not changed", p.Problems())
 		}
-		seen := webhookSeen(hook)
-		preview := func() (*mcp.CallToolResult, mcpChangeWebhookOut, error) {
-			p, err := s.mcpAsk(req, in, seen)
-			if err != nil {
-				return nil, mcpChangeWebhookOut{}, err
-			}
-			host := webhookHost(st)
-			p.Will = webhookSendWill(st, host)
-			out.mcpPreview = p
-			return mcpText("Nothing has changed yet. Call change_webhook again with the same arguments and confirm_code to send webhook %d to %s.", hook.ID, host), out, nil
+		p, err := s.mcpAsk(req, in, seen)
+		if err != nil {
+			return nil, mcpChangeWebhookOut{}, err
 		}
-		if in.ConfirmCode == "" {
-			return preview()
+		host := webhookHost(st)
+		p.Will = webhookSendWill(st, host)
+		out.mcpPreview = p
+		return mcpText("Nothing has changed yet. Call change_webhook again with the same arguments and confirm_code to send webhook %d to %s.", hook.ID, host), out, nil
+	}
+	// A new address is what an AI client steered by chat would change, so
+	// only that takes the confirm (SPEC 14.12, 21.8).
+	confirms := st.Preset != notify.Pushover && st.URL.Reveal() != ""
+	// A code is always checked against the stored webhook, whatever the
+	// preset is now: a preset changed since the preview can turn arguments
+	// the preview ignored, such as Pushover keys, into what is saved.
+	if in.ConfirmCode != "" && was.moved(seen) {
+		if !confirms {
+			return nil, mcpChangeWebhookOut{}, fmt.Errorf("webhook %d changed since the preview, so nothing was saved; call change_webhook again", hook.ID)
 		}
-		if was.moved(seen) {
-			return mcpRetryPreview(preview, "Webhook %d changed since the preview, so nothing was saved. Here is a fresh preview and code.", hook.ID)
-		}
+		return mcpRetryPreview(preview, "Webhook %d changed since the preview, so nothing was saved. Here is a fresh preview and code.", hook.ID)
+	}
+	if confirms && in.ConfirmCode == "" {
+		return preview()
 	}
 	saved, p, err := s.changeWebhook(ctx, mcpActor(req), hook, st)
 	if errors.Is(err, notify.ErrNoWebhook) {
