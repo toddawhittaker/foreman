@@ -140,20 +140,26 @@
     <p class="tip__text" id="favorite-hint">{{t "favorites.make.text"}}{{if .FavDefaultMap}} {{t "favorites.make.default_map"}}{{end}}</p>
   </div>
   <div class="world-share__body">
-    {{- /* The toast says it was made; what it left out and the way to it stay with the form. */}}
+    {{- /* The toast says it was made; what it left out and the way to it stay with the form. With nothing left out there is nothing to note, so only the way to it shows. */}}
     {{- with .FavMade}}
+    {{- $made := .}}
+    {{- if or .DefaultMap .LeftOut}}
     <div class="message message--note" id="favorite-made">
+      {{- /* The word starts the first line, whichever it is (DESIGN 7.3). */}}
       {{- if .DefaultMap}}
-      <p>{{t "favorites.made.default_map"}}</p>
+      <p>{{template "message-word" "note"}} {{t "favorites.made.default_map"}}</p>
       {{- end}}
       {{- with .LeftOut}}
-      <p>{{t "favorites.made.left_out" "count" (len .)}}</p>
+      <p>{{if not $made.DefaultMap}}{{template "message-word" "note"}} {{end}}{{t "favorites.made.left_out" "count" (len .)}}</p>
       <ul>
         {{- range .}}<li><span class="ident" translate="no">{{.}}</span></li>{{end}}
       </ul>
       {{- end}}
       <div class="actions"><a href="{{$.Page.FavoritesPath}}" id="act-favorites">{{t "favorites.list.link"}}</a></div>
     </div>
+    {{- else}}
+    <div class="actions"><a href="{{$.Page.FavoritesPath}}" id="act-favorites">{{t "favorites.list.link"}}</a></div>
+    {{- end}}
     {{- end}}
     <div class="field">
       <label for="favorite-name" class="required">{{t "favorites.make.label"}}</label>

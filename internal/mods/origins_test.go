@@ -73,18 +73,25 @@ func TestOriginsCycle(t *testing.T) {
 	}
 }
 
+// builtin is a built-in mod as Manager.Mods lists it: marked BuiltIn from
+// the world's game line.
+func builtin(name string, deps ...string) world.InstalledMod {
+	m := inst(name, deps...)
+	m.BuiltIn = true
+	return m
+}
+
 func TestOriginsIgnoresBaseAndExpansions(t *testing.T) {
-	space := inst("space-age", "base", "quality", "elevated-rails")
-	space.BuiltIn = true
 	got := Origins([]world.InstalledMod{
-		inst("base"), inst("quality", "base"), inst("elevated-rails", "base"), space,
-		inst("planet", "base", "space-age", "lib"), inst("lib"),
+		builtin("base"), builtin("quality", "base"), builtin("elevated-rails", "base"),
+		builtin("space-age", "base", "quality", "elevated-rails"), builtin("recycler", "base"),
+		inst("planet", "base", "space-age", "recycler", "lib"), inst("lib"),
 	})
 	if len(got) != 1 || got["lib"].Kind != RequiredBy {
 		t.Errorf("Origins = %+v, want only lib", got)
 	}
 	// An expansion never names a mod either.
-	got = Origins([]world.InstalledMod{inst("space-age", "lib"), inst("lib")})
+	got = Origins([]world.InstalledMod{builtin("space-age", "lib"), inst("lib")})
 	if len(got) != 0 {
 		t.Errorf("an expansion is not a parent: %+v", got)
 	}

@@ -43,7 +43,7 @@
 <form method="post" action="{{.DrawPath}}" class="factorymap__draw">
   {{- if .NeedMemory}}
   <div class="message message--warning" id="fm-memory-note" tabindex="-1"{{if .Refused.IsZero}} autofocus{{end}}>
-    <p>{{if .MemoryBytes}}{{tHTML "factorymap.draw.memory_size" "size" (nowrap (bytes .MemoryBytes))}}{{else}}{{t "factorymap.draw.memory_note"}}{{end}}</p>
+    <p>{{template "message-word" "warning"}} {{if .MemoryBytes}}{{tHTML "factorymap.draw.memory_size" "size" (nowrap (bytes .MemoryBytes))}}{{else}}{{t "factorymap.draw.memory_note"}}{{end}}</p>
   </div>
   <input type="hidden" name="confirm_memory" value="1">
   <div class="actions"><button type="submit" class="button button--primary" aria-describedby="fm-memory-note">{{t "factorymap.draw.confirm_memory"}}</button></div>
@@ -59,13 +59,13 @@
   <p aria-busy="true">{{template "working" (t "factorymap.state.drawing")}}</p>
 {{- else if eq $v.State "failed"}}
   <div class="message message--error">
-    <p><strong>{{t "factorymap.state.failed"}}</strong> {{template "factorymap-failure" $v.Failure}}</p>
+    <p>{{template "message-word" "error"}} {{t "factorymap.state.failed"}} {{template "factorymap-failure" $v.Failure}}</p>
     {{- if $v.Drawing.Surfaces}}<p>{{t "factorymap.state.failed_kept"}}</p>{{end}}
   </div>
 {{- else if eq $v.State "unsupported"}}
-  <p class="message message--note">{{t "factorymap.state.unsupported" "version" .World.GameVersion}}</p>
+  <p class="message message--note">{{template "message-word" "note"}} {{t "factorymap.state.unsupported" "version" .World.GameVersion}}</p>
 {{- else if eq $v.State "off"}}
-  <p class="message message--note">{{t "factorymap.state.off"}}</p>
+  <p class="message message--note">{{template "message-word" "note"}} {{t "factorymap.state.off"}}</p>
 {{- else if eq $v.State "never"}}
   <p>{{t "factorymap.state.never"}}</p>
 {{- end}}

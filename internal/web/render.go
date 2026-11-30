@@ -522,11 +522,14 @@ func (r *Renderer) sharedFuncs() template.FuncMap {
 		// english is a key's English, for a word shown in English beside
 		// the page's language, as the language menu's label is.
 		"english": func(key string) string { return i18n.English.T(key) },
-		// empty and formFoot make the input of the empty and form-foot
-		// partials, and workingWords checks the working partial's words
+		// empty, formFoot and message make the input of the empty,
+		// form-foot and message partials, workingWords checks the working
+		// partial's words, and messageWord is a message kind's word
 		// (components.html).
 		"empty":        emptyState,
 		"formFoot":     formFoot,
+		"message":      message,
+		"messageWord":  messageWord,
 		"workingWords": workingWords,
 	}
 }

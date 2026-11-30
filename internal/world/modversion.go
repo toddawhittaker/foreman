@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/fs"
 	"math"
 	"os"
 	"path"
@@ -58,30 +57,10 @@ func modGameVersions(root *os.Root, mods modList, running string) map[string]str
 	return out
 }
 
-// newestZips maps each mod name to the file name of its highest-version
-// zip in the mods folder.
+// newestZips is NewestZips, with no mods for a folder that cannot be read:
+// no information is not a problem to its callers.
 func newestZips(root *os.Root) map[string]string {
-	entries, err := fs.ReadDir(root.FS(), ModsDir)
-	if err != nil {
-		return nil
-	}
-	out := map[string]string{}
-	versions := map[string]string{}
-	for _, e := range entries {
-		file := e.Name()
-		if !e.Type().IsRegular() || !strings.HasSuffix(file, ".zip") {
-			continue
-		}
-		base := strings.TrimSuffix(file, ".zip")
-		i := strings.LastIndexByte(base, '_')
-		if i <= 0 {
-			continue
-		}
-		name, version := base[:i], base[i+1:]
-		if _, seen := out[name]; !seen || CompareVersions(version, versions[name]) > 0 {
-			out[name], versions[name] = file, version
-		}
-	}
+	out, _ := NewestZips(root)
 	return out
 }
 

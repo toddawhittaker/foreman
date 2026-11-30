@@ -15,16 +15,19 @@ var (
 	msgT1 = msgT0.Add(5 * time.Minute)
 )
 
+// refusal is the pre-start check refusing a start before it began, as
+// Start returns it.
 func refusal(anyway bool) error {
-	return &game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{
-		{Kind: world.ProblemModMissing, Text: "A mod is missing.", Mods: []string{"m"}, StartAnyway: anyway}}}}
+	return game.Refusal(&game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{
+		{Kind: world.ProblemModMissing, Text: "A mod is missing.", Mods: []string{"m"}, StartAnyway: anyway}}}})
 }
 
 // errSaveNewer is a plain refusal, with no "Start anyway": the pre-start
-// check's answer to a save newer than the world's game (SPEC 7.4).
-var errSaveNewer = &game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Kind: world.ProblemSaveNewer,
+// check's answer, before a start began, to a save newer than the world's
+// game (SPEC 7.4).
+var errSaveNewer = game.Refusal(&game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Kind: world.ProblemSaveNewer,
 	Save: "base.zip", SaveVersion: "2.1.24", GameVersion: "2.1.20",
-	Text: "The save base.zip was made by Factorio 2.1.24, newer than this world's Factorio 2.1.20. An older game cannot load it."}}}}
+	Text: "The save base.zip was made by Factorio 2.1.24, newer than this world's Factorio 2.1.20. An older game cannot load it."}}}})
 
 // SPEC 8.7: the crash message names the game's reason and links to the full
 // log on the Console page, and shows no raw log lines.

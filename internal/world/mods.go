@@ -98,9 +98,8 @@ func presentMods(root *os.Root) (map[string]bool, error) {
 			continue
 		}
 		out[name] = true
-		// Mod names may hold underscores; versions never do.
-		if i := strings.LastIndexByte(name, '_'); i > 0 {
-			out[name[:i]] = true
+		if mod, _, ok := SplitModFile(name); ok {
+			out[mod] = true
 		}
 	}
 	return out, nil
@@ -243,13 +242,10 @@ func (m *Manager) Mods(id string) ([]InstalledMod, error) {
 	return append(out, found...), nil
 }
 
-// modFromFileName splits "name_1.2.3" into a name and version; a name with
-// no version after its last underscore is all name.
+// modFromFileName is the mod a file or folder name names, by SplitModFile.
 func modFromFileName(base string) InstalledMod {
-	if i := strings.LastIndexByte(base, '_'); i > 0 && modVersionRE.MatchString(base[i+1:]) {
-		return InstalledMod{Name: base[:i], Version: base[i+1:]}
-	}
-	return InstalledMod{Name: base}
+	name, version, _ := SplitModFile(base)
+	return InstalledMod{Name: name, Version: version}
 }
 
 // ModsFingerprint sums the mods folder's file names, sizes and times and

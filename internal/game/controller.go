@@ -139,8 +139,10 @@ func pullError(ref string, err error) error {
 	return &ImageDownloadError{Image: ref, NotFound: errors.Is(err, docker.ErrNotFound), Err: err}
 }
 
-// PrecheckError is a start refused by the pre-start check (SPEC 7.4). The
-// caller may offer "Start anyway" when Check.CanStartAnyway() (SPEC 7.4).
+// PrecheckError is a start stopped by the pre-start check (SPEC 7.4): a
+// refusal when the check ran before the action began, a failure once it had
+// changed something (see IsRefusal). The caller may offer "Start anyway"
+// when Check.CanStartAnyway() (SPEC 7.4).
 type PrecheckError struct {
 	Check world.PreCheck
 	// Changed is set when a go-ahead anyway was refused because the
@@ -1087,6 +1089,9 @@ var refusals = []error{
 	world.ErrVersionUnsupported, world.ErrVersionNotNewer,
 	// Mod change (SPEC 9.4).
 	world.ErrModsChanged, ErrNoModFetcher,
+	// A world written by a newer Foreman, refused before any container is
+	// made (SPEC 5.1).
+	world.ErrNewerFormat,
 }
 
 // refusalError marks an error a check made before anything was done. The
@@ -1096,6 +1101,11 @@ type refusalError struct{ err error }
 
 func (e *refusalError) Error() string { return e.err.Error() }
 func (e *refusalError) Unwrap() error { return e.err }
+
+// Refusal marks err as found by a check before an action began, as
+// checkFailed marks the pre-start check before a start; IsRefusal then
+// reports it. The pages' tests use it to stand in for such a result.
+func Refusal(err error) error { return &refusalError{err} }
 
 // stopRefusal marks the error of the check an update or mod change makes,
 // before it begins, that its stop would go ahead: a paused game, one RCON
@@ -1111,11 +1121,13 @@ func stopRefusal(err error) error {
 }
 
 // IsRefusal reports whether err is a check refusing the world as it is,
-// rather than a fault such as Docker or the disk failing: the pre-start
-// check (SPEC 7.4), an archived world, a refusalError, or one of refusals.
-// It is the one test both the audit log and the pages use (SPEC 12.9, 17.9).
+// rather than a fault such as Docker or the disk failing: an archived world,
+// a refusalError, or one of refusals. A *PrecheckError is a refusal only
+// when checkFailed wraps it, from the check before an action begins; the
+// check after a stop, a snapshot or new files is the action failing. It is
+// the one test both the audit log and the pages use (SPEC 12.9, 17.9).
 func IsRefusal(err error) bool {
-	if _, ok := errors.AsType[*PrecheckError](err); ok || isArchived(err) {
+	if isArchived(err) {
 		return true
 	}
 	if _, ok := errors.AsType[*refusalError](err); ok {
@@ -1130,9 +1142,13 @@ func IsRefusal(err error) bool {
 }
 
 // checkFailed handles an error from the checks a start, restart or switch
-// runs before it does anything. A refusal is recorded as such; any other
-// error is audited as the action itself, which then failed.
+// runs before it does anything. A refusal is recorded as such, the pre-start
+// check's among them; any other error is audited as the action itself,
+// which then failed.
 func (c *Controller) checkFailed(ctx context.Context, by Actor, action, id, detail string, err error) error {
+	if _, ok := errors.AsType[*PrecheckError](err); ok && !IsRefusal(err) {
+		err = Refusal(err)
+	}
 	if IsRefusal(err) {
 		return c.refused(ctx, by, action, id, detail, err)
 	}

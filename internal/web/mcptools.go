@@ -344,7 +344,7 @@ func (s *server) mcpStatus(ctx context.Context, req *mcp.CallToolRequest, in mcp
 	res, ended := run.Result, run.Ended
 	st := s.game.Status(sum.ID)
 	// The version is the one the Server page shows: the live game's, else
-	// the world's own (SPEC 7.2).
+	// the world's own, and none while the page shows none (SPEC 7.1, 7.2).
 	out := mcpStatusOut{World: worldRef(sum), Active: sum.Active, State: string(st.State),
 		GameVersion: ServerPage{World: sum, Status: st}.GameVersion(),
 		StartedAt:   mcpTime(st.StartedAt), UntrustedCrashReason: st.CrashReason}

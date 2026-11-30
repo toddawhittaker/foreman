@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,10 +17,12 @@ import (
 // IsRefusal, so the page words it as one; faults are not.
 func TestIsRefusalIsTheAuditedRefusalList(t *testing.T) {
 	refusals := []error{
-		&PrecheckError{}, errArchived(), world.ErrModsChanged, ErrNoModFetcher,
+		&refusalError{&PrecheckError{}}, errArchived(), world.ErrModsChanged, ErrNoModFetcher,
 		ErrSwitchSame, ErrSwitchNotActive, ErrSwitchNoTarget, ErrSwitchTargetRunning,
 		ErrSwitchNoActive, ErrSwitchUnreadable, ErrSwitchNewer, ErrSwitchBusy,
 		world.ErrVersionUnsupported, world.ErrVersionNotNewer,
+		// A world written by a newer Foreman, refused before a start begins.
+		world.ErrNewerFormat,
 		// A game the stop would refuse, found by the check before an update
 		// or mod change begins.
 		stopRefusal(ErrPaused), stopRefusal(ErrRCONUnreachable), stopRefusal(ErrNotReady), stopRefusal(ErrForeign),
@@ -35,6 +38,9 @@ func TestIsRefusalIsTheAuditedRefusalList(t *testing.T) {
 		// The same errors from the stop inside an action are that action
 		// failing, as is a fault the check before it meets.
 		ErrPaused, ErrRCONUnreachable, ErrNotReady, ErrForeign, stopRefusal(errors.New("daemon down")),
+		// The pre-start check after an action has changed something, such
+		// as a mod change's, is that action failing (SPEC 17.9).
+		&PrecheckError{},
 	}
 	for _, r := range []error{ErrPaused, ErrRCONUnreachable, ErrNotReady, ErrForeign} {
 		if !errors.Is(stopRefusal(r), r) {
@@ -248,5 +254,115 @@ func TestApplyModsStopCheckFaultIsNotARefusal(t *testing.T) {
 	}
 	if done, refused := r.modAudit(); len(done) != 1 || len(refused) != 0 {
 		t.Errorf("audit entries %v, refused %v, want one plain mod change", done, refused)
+	}
+}
+
+// SPEC 7.4, 12.9, 17.9: the pre-start check of a start runs before anything
+// is done, so its problems are a refusal, audited as one.
+func TestStartPrecheckIsARefusal(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id, err := r.worlds.Create(context.Background(), "Empty", "2.1.24", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := len(r.audit.list())
+	err = r.c.Start(context.Background(), id, admin, StartOptions{})
+	if _, ok := errors.AsType[*PrecheckError](err); !ok || !IsRefusal(err) {
+		t.Fatalf("Start = %v (refusal %t), want a *PrecheckError as a refusal", err, IsRefusal(err))
+	}
+	if added := r.audit.list()[before:]; len(added) != 1 || added[0].Action != AuditStartRefused {
+		t.Errorf("audit entries %+v, want one %s", added, AuditStartRefused)
+	}
+}
+
+// SPEC 7.4, 9.4, 17.9: the pre-start check after a mod change has stopped
+// the game, taken the snapshot and applied the mods is the change failing,
+// not a refusal, as the audit log's plain mods entry says.
+func TestModsCheckAfterTheChangeIsAFailure(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Bad mod")
+	r.start(id)
+	f := newFetcher()
+	dl := r.offer(f, "oldline", "1.0.0", "1.1") // made for another game line
+	r.c.SetModFetcher(f)
+	err := r.applyMods(id, r.modOp(id, "install oldline", dl))
+	if _, ok := errors.AsType[*PrecheckError](err); !ok || IsRefusal(err) {
+		t.Fatalf("ApplyMods = %v (refusal %t), want a *PrecheckError as a failure", err, IsRefusal(err))
+	}
+	if done, refused := r.modAudit(); len(done) != 1 || len(refused) != 0 {
+		t.Errorf("audit done %v refused %v, want one plain mods entry", done, refused)
+	}
+}
+
+// SPEC 4.3, 7.8, 12.9: a container Foreman did not make, under the name of
+// the world a switch goes to, refuses the switch before it begins.
+func TestSwitchRefusesAForeignContainerAtItsDestination(t *testing.T) {
+	v := newInvRig(t, "Alpha", "Beta")
+	a, b := v.ids[0], v.ids[1]
+	v.start(a)
+	v.game.Daemon().Seed(dockertest.Container{Name: ContainerName(b), Status: "exited"})
+	before := len(v.audit.list())
+	err := v.c.Switch(context.Background(), a, b, admin, StopOptions{}, StartOptions{}, true)
+	if !errors.Is(err, ErrForeign) || !IsRefusal(err) {
+		t.Fatalf("Switch = %v (refusal %t), want ErrForeign as a refusal", err, IsRefusal(err))
+	}
+	if added := v.audit.list()[before:]; len(added) != 1 || added[0].Action != AuditSwitchRefused {
+		t.Errorf("audit entries %+v, want one %s", added, AuditSwitchRefused)
+	}
+	if st := v.c.Status(a).State; st != StateRunning {
+		t.Errorf("Alpha is %s after the refusal, want running", st)
+	}
+}
+
+// SPEC 5.1, 10.3, 12.9: Foreman never chooses to change a world a newer
+// Foreman wrote, so an update of one still running is refused before its
+// stop: the game keeps running and is never asked to save.
+func TestUpdateRefusesANewerFormatWorldBeforeTheStop(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.versionWorld("Newer", "2.0.77", "2.0.77-no-space-age.zip")
+	r.game.SetImage(ImageRef("2.1.24"), true)
+	r.start(id)
+	r.writeFile(id, world.MetaFile, []byte(`{"format_version": 99, "name": "Newer", "game_version": "2.0.77"}`))
+	before := len(r.audit.list())
+	err := r.c.Update(context.Background(), id, "2.1.24", admin, StopOptions{}, StartOptions{})
+	if !errors.Is(err, world.ErrNewerFormat) || !IsRefusal(err) {
+		t.Fatalf("Update = %v (refusal %t), want ErrNewerFormat as a refusal", err, IsRefusal(err))
+	}
+	if added := r.audit.list()[before:]; len(added) != 1 || added[0].Action != AuditUpdateRefused {
+		t.Errorf("audit entries %+v, want one %s", added, AuditUpdateRefused)
+	}
+	if slices.Contains(r.commands(id), "/server-save") {
+		t.Error("the game was asked to save before the refusal")
+	}
+	if cs := r.container(id); cs.Status != "running" {
+		t.Errorf("the game is %q after the refusal, want running", cs.Status)
+	}
+}
+
+// SPEC 5.1, 10.4: a rollback of a running world a newer Foreman wrote is
+// refused before anything is done: no audit entry, as there is no refused
+// rollback to record, and the game keeps running, never asked to save.
+func TestRollbackRefusesANewerFormatWorldBeforeTheStop(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.versionWorld("Newer", "2.0.77", "2.0.77-no-space-age.zip")
+	r.game.SetImage(ImageRef("2.1.24"), true)
+	r.start(id)
+	if err := r.c.Update(context.Background(), id, "2.1.24", admin, StopOptions{}, StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	r.writeFile(id, world.MetaFile, []byte(`{"format_version": 99, "name": "Newer", "game_version": "2.1.24"}`))
+	before, saves := len(r.audit.list()), countOf(r.commands(id), "/server-save")
+	_, err := r.c.Rollback(context.Background(), id, admin, StopOptions{})
+	if !errors.Is(err, world.ErrNewerFormat) || !IsRefusal(err) {
+		t.Fatalf("Rollback = %v (refusal %t), want ErrNewerFormat as a refusal", err, IsRefusal(err))
+	}
+	if added := r.audit.list()[before:]; len(added) != 0 {
+		t.Errorf("audit entries %+v, want none", added)
+	}
+	if n := countOf(r.commands(id), "/server-save"); n != saves {
+		t.Errorf("the game was asked to save %d times before the refusal", n-saves)
+	}
+	if cs := r.container(id); cs.Status != "running" {
+		t.Errorf("the game is %q after the refusal, want running", cs.Status)
 	}
 }

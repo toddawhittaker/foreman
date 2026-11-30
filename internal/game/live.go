@@ -263,10 +263,14 @@ func (c *Controller) Restore(ctx context.Context, id string, by Actor, name stri
 	if err != nil {
 		return world.Snapshot{}, err
 	}
-	// So is a world a newer Foreman wrote, which a restore may not change
-	// (SPEC 5.1): stopping it first would kick its players for nothing. An
+	// So is a world a newer Foreman wrote, which a restore may not change,
+	// and a snapshot one wrote, which a restore may not put back (SPEC 5.1):
+	// stopping the game first would kick its players for nothing. An
 	// archived world is left to the world package's own checks.
 	if err := c.startRefusal(id); errors.Is(err, world.ErrNewerFormat) {
+		return world.Snapshot{}, err
+	}
+	if err := c.worlds.CheckSnapshotFormat(id, name); err != nil {
 		return world.Snapshot{}, err
 	}
 	detail := snap.Name

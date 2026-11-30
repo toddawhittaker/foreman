@@ -36,7 +36,13 @@ type seedRig struct {
 
 func newSeedRig(t *testing.T) *seedRig {
 	t.Helper()
-	r := &seedRig{rig: newRig(t, rigOptions{})}
+	return newSeedRigWith(t, rigOptions{})
+}
+
+// newSeedRigWith is newSeedRig on a rig made with opts.
+func newSeedRigWith(t *testing.T, opts rigOptions) *seedRig {
+	t.Helper()
+	r := &seedRig{rig: newRig(t, opts)}
 	r.id = r.newSeedWorld("Players")
 	r.c.seeds.noAuto = false
 	r.c.seeds.read = func(ctx context.Context, id string) (saveplayers.Basis, []byte, error) {
