@@ -57,6 +57,10 @@ func (in *instance) reply(command string) string {
 			out += "  " + p + " (online)\n"
 		}
 		return out
+	case "/config get password":
+		// The real game prints the game password here, which is why Foreman
+		// masks this reply (SPEC 14.8).
+		return in.gamePassword() + "\n"
 	case "/time":
 		if blankTime {
 			return "\n"
