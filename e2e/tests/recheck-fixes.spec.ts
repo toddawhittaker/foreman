@@ -27,9 +27,11 @@ const pageBox = (l: Locator) =>
     return { x: n(r.x + scrollX), y: n(r.y + scrollY), width: n(r.width), height: n(r.height) };
   });
 
-test("a Game settings sub-tab keeps its width and x when it becomes current", async ({ page, foreman, fakeGame }) => {
-  await setUp(page, foreman, fakeGame!);
-  for (const width of [320, 390, 480, 600, 800, 1280]) {
+// One test per width, so each stays well under the time cap: all six in one
+// test took 21 s on CI and ran past the cap on a slow runner.
+for (const width of [320, 390, 480, 600, 800, 1280]) {
+  test(`a Game settings sub-tab keeps its width and x when it becomes current, at ${width} px`, async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/worlds/base/settings");
     const subs = page.locator(".subnav__sub a");
@@ -48,8 +50,8 @@ test("a Game settings sub-tab keeps its width and x when it becomes current", as
       await page.goto(href);
       expect(await boxes(), `${width} ${href}`).toEqual(first);
     }
-  }
-});
+  });
+}
 
 // The distance from the page header's foot to the first part drawn under it.
 async function headGap(page: Page, path: string) {

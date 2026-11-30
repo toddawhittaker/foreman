@@ -13,7 +13,7 @@ func renderModName(t *testing.T, m ModName) string {
 	t.Helper()
 	r := newTestRenderer(t)
 	var b bytes.Buffer
-	if err := r.pages[i18n.English]["mods"].ExecuteTemplate(&b, "mod-name", m); err != nil {
+	if err := pageTemplate(t, r, i18n.English, "mods").ExecuteTemplate(&b, "mod-name", m); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	return b.String()

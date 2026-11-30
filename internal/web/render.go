@@ -455,8 +455,21 @@ func crumbs(pairs ...string) ([]crumbStep, error) {
 // Renderer holds the parsed templates, once per language, and the
 // embedded static files.
 type Renderer struct {
-	pages  map[i18n.Locale]map[string]*template.Template
+	// base holds each page parsed with English functions. It is only ever
+	// copied, never executed: a template that has run can no longer be
+	// copied.
+	base   map[string]*template.Template
 	static map[string]staticFile
+
+	// mu guards pages, each language's copy of a page, made on first use:
+	// copying every page for every language at start took about a second.
+	mu    sync.Mutex
+	pages map[pageKey]*template.Template
+}
+
+type pageKey struct {
+	loc  i18n.Locale
+	name string
 }
 
 // sharedFuncs are the template functions that do not depend on the language.
@@ -595,16 +608,18 @@ var partialFiles = func() []string {
 
 func isPartial(name string) bool { return slices.Contains(partials, name) }
 
-// sharedRenderer is the one Renderer of the process. A Renderer is never
-// changed after NewRenderer returns, so every handler can share it; building
-// one per handler costs hundreds of megabytes of parse trees, which made the
-// tests, which build many handlers, run out of memory.
+// sharedRenderer is the one Renderer of the process. A Renderer's parsed
+// templates and static files never change after NewRenderer returns, so
+// every handler can share it; building one per handler costs hundreds of
+// megabytes of parse trees, which made the tests, which build many
+// handlers, run out of memory.
 var sharedRenderer = sync.OnceValues(NewRenderer)
 
-// NewRenderer parses every template once, makes a copy for each language
-// with that language's functions, and hashes every static file once.
+// NewRenderer parses every template once and hashes every static file once.
+// Parsing at start means a broken template stops Foreman before it serves
+// anything; each language's copy is made when first rendered.
 func NewRenderer() (*Renderer, error) {
-	r := &Renderer{pages: map[i18n.Locale]map[string]*template.Template{}, static: map[string]staticFile{}}
+	r := &Renderer{base: map[string]*template.Template{}, static: map[string]staticFile{}, pages: map[pageKey]*template.Template{}}
 	if err := r.loadStatic(); err != nil {
 		return nil, err
 	}
@@ -616,9 +631,6 @@ func NewRenderer() (*Renderer, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, l := range i18n.Languages {
-		r.pages[l.Tag] = map[string]*template.Template{}
-	}
 	for _, f := range files {
 		name := strings.TrimSuffix(path.Base(f), ".html")
 		if name == "layout" || isPartial(name) {
@@ -629,26 +641,42 @@ func NewRenderer() (*Renderer, error) {
 		if err != nil {
 			return nil, fmt.Errorf("parse template %s: %w", name, err)
 		}
-		for _, l := range i18n.Languages {
-			t, err := base.Clone()
-			if err != nil {
-				return nil, fmt.Errorf("copy template %s: %w", name, err)
-			}
-			r.pages[l.Tag][name] = t.Funcs(localeFuncs(l.Tag))
-		}
+		r.base[name] = base
 	}
 	return r, nil
 }
 
 func (r *Renderer) template(loc i18n.Locale, p Page) (*template.Template, error) {
-	pages, ok := r.pages[loc]
-	if !ok {
-		pages = r.pages[i18n.English]
-	}
-	t, ok := pages[p.templateName()]
-	if !ok {
+	if _, ok := r.base[p.templateName()]; !ok {
 		return nil, fmt.Errorf("no template for %T", p)
 	}
+	return r.page(loc, p.templateName())
+}
+
+// page is the named page's template in loc's language, or in English for a
+// language Foreman does not have. The first call for a language and page
+// copies the parsed page and gives it that language's functions; later
+// calls, and calls racing the first, get the same copy.
+func (r *Renderer) page(loc i18n.Locale, name string) (*template.Template, error) {
+	if !slices.ContainsFunc(i18n.Languages, func(l i18n.Language) bool { return l.Tag == loc }) {
+		loc = i18n.English
+	}
+	base, ok := r.base[name]
+	if !ok {
+		return nil, fmt.Errorf("no template %q", name)
+	}
+	key := pageKey{loc, name}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if t, ok := r.pages[key]; ok {
+		return t, nil
+	}
+	t, err := base.Clone()
+	if err != nil {
+		return nil, fmt.Errorf("copy template %s: %w", name, err)
+	}
+	t = t.Funcs(localeFuncs(loc))
+	r.pages[key] = t
 	return t, nil
 }
 

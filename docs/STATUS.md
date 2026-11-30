@@ -5715,3 +5715,74 @@ trial followed, #1087 to #1093.
 - Two e2e checks failed once in CI and passed 8 of 8 runs since: the
   Console's crash announcement and Download all's withdrawn counting
   sentence.
+
+## Fixes batch: balanced e2e slices
+
+Serves STACK 13, docs/WORKFLOW.md "Checks", DESIGN 7.5 and SPEC 17. It
+makes the end-to-end (e2e) CI run finish sooner and fail less often by
+chance. It changes how the checks run, never what they check. The plan was
+#1103. The task pull requests were #1104 to #1108, #1110, #1112 and #1113.
+
+### Delivered
+
+- **Slices packed by measured time (T1, #1104; T1c, #1105; T1b, #1106).**
+  The twelve e2e slices no longer split by test count. `e2e/shards.mjs`
+  packs whole spec files by each file's measured time
+  (`e2e/shard-times.json`), and `make e2e-times` refreshes the timings from
+  green runs. The CI timing report adds a table of each slice's summed test
+  time over its three workers. Slice 1 checks the slices against
+  Playwright's own `--list`, so a file that is in no slice, in two, or
+  hidden by the config fails the run, and `make e2e-times` reads each run's
+  latest attempt. `i18n.spec.ts` alone was more than a slice's share, so it
+  is three files split by language and measured time.
+- **Templates copied on first use (T4, #1107).** A language's copy of a
+  page template is made the first time that page is rendered in that
+  language, not at start. Every page is still parsed at start, so a
+  template that does not parse still stops Foreman. `NewRenderer` went from
+  1.13 s to 0.32 s and its memory from 562 MB to 85 MB. Every e2e test
+  starts its own Foreman, so every test paid this.
+- **Flaky e2e tests (T3, #1108).** The live stream's first send now reads
+  out a state the page does not show: a crash between drawing the page and
+  opening the stream was swapped in without a word. The page's stream
+  address follows the state it shows, so a stream rebuilt after a refused
+  reconnect repeats or misses no change, and `game.States` is the one list
+  of states (DESIGN 7.5). Two long tests were over the 30 s cap and are
+  split: the `design.spec.ts` specimens per width, group and theme, and
+  `recheck-fixes.spec.ts` per width. Three failures were already fixed by
+  #1099, #1093 and #1092.
+- **Where the extra time went (T2, no pull request).** The time a slice
+  spent beyond its tests was the per-test Foreman start, most of it the
+  template copies T4 removed.
+- **Keeping the split honest (T5, #1112; #1113).** The CI timing report
+  warns, never fails, when a spec file has no measured time, or when one
+  slice runs more than 20% above the mean once each runner's own speed is
+  divided out (a slice's speed is the median of its files' measured over
+  stored times). Without that adjustment a single slow runner, up to 1.45
+  times slower in the runs measured, would warn on most runs. An epic's
+  closing task refreshes the timings when it added, split or grew spec
+  files (docs/WORKFLOW.md, "Epic plans"). The timings were refreshed after
+  the faster start and the test splits: 23,034 s stored before, 17,512 s
+  after.
+- **Measured.** Three runs of the final head (46319635835, attempts 1 to
+  3), all green: the whole run took 13.5, 12.1 and 12.8 min against 15.5 to
+  18.7 before (median about 18), and the slowest e2e slice 11.8, 10.9 and
+  11.6 min against a median of 16.6.
+
+### Gaps left
+
+- The slice file arguments are regular expressions to Playwright, so a
+  later spec under a folder named `tests` or with `+` or `(` in its name
+  could run twice or not at all. Nothing triggers it today.
+- Each page still parses all 13 partials on its own, about 0.3 s of every
+  start.
+- A crash that Docker restarts within one stream reconnect gap is never
+  read out.
+- A failed start during a reconnect gap is read out only as a state change
+  (#1109).
+- `ci.yml` itself was not changed, because the agent token lacks the
+  workflow scope, so the slice check runs inside the Makefile's `e2e`
+  target.
+- GitHub keeps blob reports only for a run's latest attempt, and for 7
+  days, so `make e2e-times` needs separate green full runs, not reruns of
+  one.
+- Tests that wait on the real clock cost about 10 test-minutes (#1111).

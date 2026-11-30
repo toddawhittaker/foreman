@@ -1901,7 +1901,9 @@ holds only the word. A template always writes the modifier, even for
 - When the state changes live (SPEC 16.3), the server sends the new
   badge, and a short sentence goes to `#announcer` ("Server is now
   running"). Uptime, CPU and memory update silently; they must never be
-  in a live region, or a screen reader would talk every few seconds.
+  in a live region, or a screen reader would talk every few seconds. A
+  stream reads out a state the page does not already show, also after a
+  reconnect, so a state change before it opens is not missed.
 
 ### 7.6 Long-running operations
 
