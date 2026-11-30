@@ -2,6 +2,7 @@
   "settings.draft.unsaved_mark": "(cambios sin guardar)",
   "settings.link": "Configuración del juego",
   "settings.title": "Configuración de {world}",
+  "settings.readonly.restarting": "El juego se está reiniciando tras una caída. Su configuración se podrá cambiar cuando esté en marcha.",
   "settings.readonly.unreadable": "El world.json de este mundo no se puede leer, así que su configuración no se puede cambiar aquí.",
   "settings.broken": "Foreman no puede leer {file} como un objeto JSON, así que este formulario no puede mostrarlo. Sustituye el archivo con el editor JSON de abajo.",
   "settings.note.running": "El servidor está en marcha. Los cambios en esta configuración surten efecto tras reiniciar. Los cambios en los administradores se aplican de inmediato.",
