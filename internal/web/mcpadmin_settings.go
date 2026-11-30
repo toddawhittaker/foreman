@@ -366,19 +366,10 @@ func (s *server) mcpChangeGameSettings(ctx context.Context, req *mcp.CallToolReq
 
 // formErrorText words a refused form's field errors in English.
 func formErrorText(e formErrors) string {
-	fields := []struct {
-		name string
-		m    i18n.Msg
-	}{
-		{"name", e.NameError}, {"game_password", e.PasswordError}, {"max_players", e.MaxPlayersError},
-		{"autosave_interval", e.IntervalError}, {"autosave_slots", e.SlotsError}, {"admins", e.AdminsError},
-		{"afk_autokick_interval", e.AFKError}, {"max_upload_in_kilobytes_per_second", e.UploadError},
-		{"max_upload_slots", e.UploadSlotsError}, {"bans", e.BansError}, {"whitelist", e.WhitelistError},
-	}
 	var parts []string
-	for _, f := range fields {
-		if !f.m.IsZero() {
-			parts = append(parts, f.name+": "+inEnglish(f.m))
+	for _, f := range e.list() {
+		if !f.msg.IsZero() {
+			parts = append(parts, f.arg+": "+inEnglish(f.msg))
 		}
 	}
 	return "The settings were refused. " + strings.Join(parts, " ")

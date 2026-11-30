@@ -205,11 +205,34 @@ type formErrors struct {
 	BansError, WhitelistError                                                         i18n.Msg
 }
 
+// settingsFieldError is one field's error, with the field's id on the page
+// and its name in change_game_settings.
+type settingsFieldError struct {
+	id, arg string
+	msg     i18n.Msg
+}
+
+// list is every field's error, set or not, in the order the fields appear
+// on the page. The page's problem list, change_game_settings' refusal and
+// has all read it, so a new field is added once.
+func (e formErrors) list() []settingsFieldError {
+	return []settingsFieldError{
+		{"name", "name", e.NameError},
+		{"game-password", "game_password", e.PasswordError},
+		{"max-players", "max_players", e.MaxPlayersError},
+		{"afk-autokick", "afk_autokick_interval", e.AFKError},
+		{"autosave-interval", "autosave_interval", e.IntervalError},
+		{"autosave-slots", "autosave_slots", e.SlotsError},
+		{"max-upload", "max_upload_in_kilobytes_per_second", e.UploadError},
+		{"max-upload-slots", "max_upload_slots", e.UploadSlotsError},
+		{"admins", "admins", e.AdminsError},
+		{"bans", "bans", e.BansError},
+		{"whitelist", "whitelist", e.WhitelistError},
+	}
+}
+
 func (e formErrors) has() bool {
-	return !e.NameError.IsZero() || !e.PasswordError.IsZero() || !e.MaxPlayersError.IsZero() ||
-		!e.IntervalError.IsZero() || !e.SlotsError.IsZero() || !e.AdminsError.IsZero() ||
-		!e.AFKError.IsZero() || !e.UploadError.IsZero() || !e.UploadSlotsError.IsZero() ||
-		!e.BansError.IsZero() || !e.WhitelistError.IsZero()
+	return slices.ContainsFunc(e.list(), func(f settingsFieldError) bool { return !f.msg.IsZero() })
 }
 
 func wholeError() i18n.Msg { return i18n.M("settings.error.whole", "max", maxWhole) }
@@ -553,19 +576,10 @@ func (p SettingsPage) Editable() bool { return p.ReadOnly.IsZero() && !p.Broken 
 
 // Problems lists the field errors in the order the fields appear.
 func (p SettingsPage) Problems() []Problem {
-	return problems(
-		Problem{"name", p.NameError},
-		Problem{"game-password", p.PasswordError},
-		Problem{"max-players", p.MaxPlayersError},
-		Problem{"afk-autokick", p.AFKError},
-		Problem{"autosave-interval", p.IntervalError},
-		Problem{"autosave-slots", p.SlotsError},
-		Problem{"max-upload", p.UploadError},
-		Problem{"max-upload-slots", p.UploadSlotsError},
-		Problem{"admins", p.AdminsError},
-		Problem{"bans", p.BansError},
-		Problem{"whitelist", p.WhitelistError},
-		Problem{"ban-name", p.BanNameError()},
-		Problem{"whitelist-name", p.WhitelistNameError()},
-	)
+	var all []Problem
+	for _, f := range p.list() {
+		all = append(all, Problem{f.id, f.msg})
+	}
+	all = append(all, Problem{"ban-name", p.BanNameError()}, Problem{"whitelist-name", p.WhitelistNameError()})
+	return problems(all...)
 }
