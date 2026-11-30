@@ -760,37 +760,14 @@ func (s *server) handleModSettingsSave(w http.ResponseWriter, r *http.Request, u
 		return
 	}
 	r = s.withWorldIcons(r, sum.ID)
-	if !p.RunError.IsZero() {
-		s.page(w, r, http.StatusBadGateway, u.Username, p)
-		return
-	}
-	// The form was drawn from other files, or said what saving does for a
-	// game that has since started or stopped, or showed the map settings
-	// otherwise (SPEC 17.8): show the current form, with nothing kept from
-	// the post. A form without the flags counts as stopped and saved.
-	if r.PostFormValue("fingerprint") != p.Fingerprint || r.PostFormValue("seen") != p.Seen ||
-		(r.PostFormValue("running") == "1") != p.Running || (r.PostFormValue("map") == "1") != p.NewMap {
-		p.Changed = true
-		s.page(w, r, http.StatusConflict, u.Username, p)
-		return
-	}
-	changes := p.readChanges(func(f *SettingField) (settingChange, bool) { return readField(r, f) })
-	p.Countdown = countdown.Countdown
-	if p.Running {
-		p.CountdownError = countdown.CountdownError
-	}
-	if p.hasErrors() {
-		s.page(w, r, http.StatusUnprocessableEntity, u.Username, p)
+	changes, status := s.checkModSettingsSave(r, &p, countdown)
+	if status != 0 {
+		s.page(w, r, status, u.Username, p)
 		return
 	}
 	if len(changes) == 0 {
 		p.NoChange = true
 		s.page(w, r, http.StatusOK, u.Username, p)
-		return
-	}
-	if busy := s.worldBusy(sum.ID); !busy.IsZero() {
-		p.Busy = busy
-		s.page(w, r, http.StatusConflict, u.Username, p)
 		return
 	}
 	op, err := modSettingsOp(p, st, changes)
@@ -799,6 +776,42 @@ func (s *server) handleModSettingsSave(w http.ResponseWriter, r *http.Request, u
 		return
 	}
 	s.applyMods(w, r, u, sum, op, stop, "", modResult{Retry: p.Path()})
+}
+
+// checkModSettingsSave runs the checks both save handlers make before a
+// save, in order, and reads the changed values. A status other than 0 says
+// to show p again with it: the form's run failed, the form was drawn from
+// other files, for a game that has since started or stopped, or with the
+// map settings shown otherwise (SPEC 17.8), a value or the countdown is
+// refused, or another action runs on the world. A form without the flags
+// counts as stopped and saved. No changes and no status means nothing to
+// save, which each handler answers its own way.
+func (s *server) checkModSettingsSave(r *http.Request, p *ModSettingsPage, countdown CountdownForm) ([]settingChange, int) {
+	if !p.RunError.IsZero() {
+		return nil, http.StatusBadGateway
+	}
+	if r.PostFormValue("fingerprint") != p.Fingerprint || r.PostFormValue("seen") != p.Seen ||
+		(r.PostFormValue("running") == "1") != p.Running || (r.PostFormValue("map") == "1") != p.NewMap {
+		// Nothing is kept from the post: the current form shows.
+		p.Changed = true
+		return nil, http.StatusConflict
+	}
+	changes := p.readChanges(func(f *SettingField) (settingChange, bool) { return readField(r, f) })
+	p.Countdown = countdown.Countdown
+	if p.Running {
+		p.CountdownError = countdown.CountdownError
+	}
+	if p.hasErrors() {
+		return nil, http.StatusUnprocessableEntity
+	}
+	if len(changes) == 0 {
+		return nil, 0
+	}
+	if busy := s.worldBusy(p.World.ID); !busy.IsZero() {
+		p.Busy = busy
+		return nil, http.StatusConflict
+	}
+	return changes, 0
 }
 
 // readChanges reads each editable field with read, the map settings too
