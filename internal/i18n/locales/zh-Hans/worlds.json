@@ -276,6 +276,7 @@
   "worlds.upload.no_length": "浏览器没有说明文件大小。请通过上传表单重试。",
   "worlds.upload.not_zip": "此文件不是 zip 文件。",
   "worlds.upload.too_large": "文件超过了 {limit} 的上限。",
+  "worlds.upload.too_many_entries": "此 zip 文件包含的条目过多，因此被拒绝。",
   "worlds.upload.unpack_limit": "此 zip 文件解压后将超过 {limit}，因此被拒绝。",
   "worlds.upload.unreadable": "Foreman 无法读取上传的内容。请刷新页面后重试。",
   "worlds.upload.unsafe_entry": "此 zip 文件包含名称不安全的条目，因此被拒绝。",

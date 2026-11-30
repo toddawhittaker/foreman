@@ -451,6 +451,7 @@
   "worlds.upload.no_length": "df249c1e",
   "worlds.upload.not_zip": "2525490d",
   "worlds.upload.too_large": "6bc4fb2e",
+  "worlds.upload.too_many_entries": "d98926b3",
   "worlds.upload.unpack_limit": "7754fad5",
   "worlds.upload.unreadable": "4c12bbe8",
   "worlds.upload.unsafe_entry": "6fe5d34e",

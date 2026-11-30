@@ -3,7 +3,9 @@ package world
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/binary"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -142,5 +144,94 @@ func TestImportSaveRefusesABadZip(t *testing.T) {
 			}
 			noLeftovers(t, m)
 		})
+	}
+}
+
+// emptyEntries is a zip of n empty entries; Go's writer states a count past
+// 65,535 in the zip64 end record.
+func emptyEntries(t *testing.T, n int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	for i := range n {
+		if _, err := zw.CreateHeader(&zip.FileHeader{Name: fmt.Sprintf("e/%06d", i), Method: zip.Store}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// SPEC 14.6: a save zip listing more than maxSaveZipEntries entries is
+// refused, one at the limit is read as usual, and a normal save passes.
+func TestCheckSaveZipEntryLimit(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	for name, b := range map[string][]byte{
+		"ok.zip":   zipBytes(t, map[string]int{"save/level.dat0": 10}),
+		"max.zip":  emptyEntries(t, maxSaveZipEntries),
+		"over.zip": emptyEntries(t, maxSaveZipEntries+1),
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"ok.zip", "max.zip"} {
+		if err := CheckSaveZip(root, name); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := CheckSaveZip(root, "over.zip"); !errors.Is(err, ErrTooManyEntries) {
+		t.Errorf("over.zip: %v, want ErrTooManyEntries", err)
+	}
+}
+
+// SPEC 14.6: the count is read from the zip64 end record as well, so a
+// zip64 archive cannot state its way past the cap.
+func TestCheckSaveZipRefusesTooManyEntriesZip64(t *testing.T) {
+	good := zipBytes(t, map[string]int{"save/level.dat0": 10})
+	end := len(good) - zipEndLen
+	dirSize := binary.LittleEndian.Uint32(good[end+12:])
+	dirOff := binary.LittleEndian.Uint32(good[end+16:])
+	var b bytes.Buffer
+	b.Write(good[:end])
+	rec64 := make([]byte, zip64EndLen)
+	binary.LittleEndian.PutUint32(rec64[0:], zip64EndSig)
+	binary.LittleEndian.PutUint64(rec64[4:], zip64EndLen-12)
+	binary.LittleEndian.PutUint16(rec64[12:], 45)
+	binary.LittleEndian.PutUint16(rec64[14:], 45)
+	binary.LittleEndian.PutUint64(rec64[24:], 5_000_000)
+	binary.LittleEndian.PutUint64(rec64[32:], 5_000_000)
+	binary.LittleEndian.PutUint64(rec64[40:], uint64(dirSize))
+	binary.LittleEndian.PutUint64(rec64[48:], uint64(dirOff))
+	at := uint64(b.Len()) //nolint:gosec // a length is never negative
+	b.Write(rec64)
+	loc := make([]byte, zip64LocatorLen)
+	binary.LittleEndian.PutUint32(loc[0:], zip64LocatorSig)
+	binary.LittleEndian.PutUint64(loc[8:], at)
+	binary.LittleEndian.PutUint32(loc[16:], 1)
+	b.Write(loc)
+	rec := bytes.Clone(good[end:])
+	binary.LittleEndian.PutUint16(rec[8:], 0xffff)
+	binary.LittleEndian.PutUint16(rec[10:], 0xffff)
+	b.Write(rec)
+
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	if err := os.WriteFile(filepath.Join(dir, "z64.zip"), b.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckSaveZip(root, "z64.zip"); !errors.Is(err, ErrTooManyEntries) {
+		t.Errorf("a zip64 zip stating 5,000,000 entries: %v, want ErrTooManyEntries", err)
 	}
 }

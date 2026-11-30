@@ -300,6 +300,7 @@
   "worlds.upload.no_length": "Prohlížeč neuvedl velikost souboru. Je třeba to zkusit znovu z formuláře pro nahrání.",
   "worlds.upload.not_zip": "Tento soubor není soubor zip.",
   "worlds.upload.too_large": "Soubor překračuje limit {limit}.",
+  "worlds.upload.too_many_entries": "Tento soubor zip obsahuje příliš mnoho položek, proto byl odmítnut.",
   "worlds.upload.unpack_limit": "Tento soubor zip by po rozbalení zabral více než {limit}, proto byl odmítnut.",
   "worlds.upload.unreadable": "Foreman nemohl přečíst nahrávaná data. Je třeba stránku znovu načíst a zkusit to znovu.",
   "worlds.upload.unsafe_entry": "Tento soubor zip obsahuje položku s nebezpečným názvem, proto byl odmítnut.",

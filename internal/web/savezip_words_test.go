@@ -18,6 +18,7 @@ func TestSaveZipRefusalWords(t *testing.T) {
 	}{
 		{world.ErrNotZip, i18n.M("worlds.upload.not_zip")},
 		{world.ErrUnsafeEntry, i18n.M("worlds.upload.unsafe_entry")},
+		{world.ErrTooManyEntries, i18n.M("worlds.upload.too_many_entries")},
 		{fmt.Errorf("add: %w", world.UnpackLimitError{Limit: 5 << 20}), i18n.M("worlds.upload.unpack_limit", "limit", i18n.Size(5<<20))},
 	} {
 		status, msg := worldError(tc.err)
