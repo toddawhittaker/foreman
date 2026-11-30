@@ -784,7 +784,7 @@ func TestAddControlModRefusesATakenName(t *testing.T) {
 		"a zip":          func(mods string) { writeTestFile(t, filepath.Join(mods, resourceMod.dir+".zip"), "PK") },
 		"a zip of other": func(mods string) { writeTestFile(t, filepath.Join(mods, resourceMod.name+"_2.0.0.zip"), "PK") },
 		"a folder": func(mods string) {
-			if err := os.MkdirAll(filepath.Join(mods, resourceMod.name), 0o750); err != nil {
+			if err := os.MkdirAll(filepath.Join(mods, resourceMod.name), 0o750); err != nil { //nolint:gosec // a test's own temp folder
 				t.Fatal(err)
 			}
 		},
@@ -819,7 +819,7 @@ func TestAddControlModRefusesATakenName(t *testing.T) {
 
 func writeTestFile(t *testing.T, p, text string) {
 	t.Helper()
-	if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+	if err := os.WriteFile(p, []byte(text), 0o600); err != nil { //nolint:gosec // a test's own temp folder
 		t.Fatal(err)
 	}
 }

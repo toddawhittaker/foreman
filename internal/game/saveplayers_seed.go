@@ -77,10 +77,13 @@ type seedState struct {
 	gameTime func(id string) (d time.Duration, at time.Time, ok bool)
 	// noAuto is Config.NoAutoPlayersRead: only a click starts a read.
 	noAuto bool
-	// unkept is, by world id, the save a read finished on whose result could
-	// not be kept, as the world is a newer Foreman's (SPEC 5.1). No read
-	// starts by itself again for that save while the world stays newer.
+	// unkept is, by world id, the save a read ran on whose result could not
+	// be kept, as the world is a newer Foreman's (SPEC 5.1). No read starts
+	// by itself again for that save while the world stays newer.
 	unkept map[string]saveplayers.Basis
+	// beforeKeep is a test seam, called after a read's result is checked
+	// and before it is written. Nil in production.
+	beforeKeep func(id string)
 }
 
 // SavePlayersView is what the web layer shows of a world's players record.
@@ -353,10 +356,20 @@ func (c *Controller) runSeed(id string) {
 }
 
 // keepSeed reads the save in ctx and writes the record when the save that
-// loads next is still the one read.
+// loads next is still the one read. On a newer Foreman's world nothing is
+// kept, and the read is remembered so page loads do not run it again for
+// the same save (SPEC 5.1, 8.16): one that failed before it finished, one
+// whose world was newer when it ended, and one whose world turned newer
+// before the write.
 func (c *Controller) keepSeed(ctx context.Context, id string) {
 	rec, ok := c.seedRecord(ctx, id)
 	if !ok {
+		// A cancelled read is tried again: a start or an operation ended it.
+		if ctx.Err() == nil {
+			if target, found, err := c.worlds.LoadTarget(id); err == nil && found {
+				c.unkeptIfNewer(id, basisOfSave(target))
+			}
+		}
 		return
 	}
 	after, found, err := c.worlds.LoadTarget(id)
@@ -364,15 +377,11 @@ func (c *Controller) keepSeed(ctx context.Context, id string) {
 		c.log.Info("the save changed during the players read, so the result is not kept", "world", id)
 		return
 	}
-	if meta, err := c.readMeta(id); err == nil && meta.Newer() {
-		c.log.Info("a newer Foreman wrote this world, so the players read is not kept", "world", id)
-		c.seeds.mu.Lock()
-		if c.seeds.unkept == nil {
-			c.seeds.unkept = map[string]saveplayers.Basis{}
-		}
-		c.seeds.unkept[id] = rec.Basis
-		c.seeds.mu.Unlock()
+	if c.unkeptIfNewer(id, rec.Basis) {
 		return
+	}
+	if c.seeds.beforeKeep != nil {
+		c.seeds.beforeKeep(id)
 	}
 	err = c.updatePlayersRecord(id, func(r *saveplayers.Record) error {
 		keepLastSeen(&rec, *r)
@@ -382,6 +391,26 @@ func (c *Controller) keepSeed(ctx context.Context, id string) {
 	if err != nil {
 		c.log.Warn("cannot write the players record", "world", id, "err", err)
 	}
+	// The write refuses a world made newer since the check above.
+	c.unkeptIfNewer(id, rec.Basis)
+}
+
+// unkeptIfNewer remembers basis as a read whose result could not be kept,
+// and reports true, when the world is a newer Foreman's. The memory's lock
+// is held across the read of world.json, so seedUnkept cannot forget the
+// entry between that read and the write.
+func (c *Controller) unkeptIfNewer(id string, basis saveplayers.Basis) bool {
+	c.seeds.mu.Lock()
+	defer c.seeds.mu.Unlock()
+	if meta, err := c.readMeta(id); err != nil || !meta.Newer() {
+		return false
+	}
+	c.log.Info("a newer Foreman wrote this world, so the players read is not kept", "world", id)
+	if c.seeds.unkept == nil {
+		c.seeds.unkept = map[string]saveplayers.Basis{}
+	}
+	c.seeds.unkept[id] = basis
+	return true
 }
 
 // seedRecord makes the record a read gives: from the save's figures, or a
@@ -433,20 +462,20 @@ func (c *Controller) readSavePlayers(ctx context.Context, id string) (saveplayer
 
 // seedUnkept reports whether a read of target already finished and could
 // not be kept, and the world is still a newer Foreman's. A world no longer
-// newer forgets it, so its next view reads again.
+// newer forgets it, so its next view reads again. The check and the
+// forgetting are one step under the memory's lock, so an entry another read
+// writes meanwhile is not lost.
 func (c *Controller) seedUnkept(id string, target world.Save) bool {
 	c.seeds.mu.Lock()
+	defer c.seeds.mu.Unlock()
 	b, ok := c.seeds.unkept[id]
-	c.seeds.mu.Unlock()
 	if !ok || !sameSave(b, target) {
 		return false
 	}
 	if meta, err := c.readMeta(id); err == nil && meta.Newer() {
 		return true
 	}
-	c.seeds.mu.Lock()
 	delete(c.seeds.unkept, id)
-	c.seeds.mu.Unlock()
 	return false
 }
 
