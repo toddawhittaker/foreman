@@ -178,6 +178,9 @@ func (n *Notifier) attempt(ctx context.Context, t target, r request) (retry bool
 	if errors.Is(err, ErrAddressRefused) {
 		return false, ErrAddressRefused.Error()
 	}
+	if errors.Is(err, ErrDockerUnconfirmed) {
+		return true, ErrDockerUnconfirmed.Error()
+	}
 	if err != nil {
 		return true, describe(err)
 	}

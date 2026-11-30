@@ -38,7 +38,6 @@ func (f *fakeNet) install(g *guard) {
 		}
 		return out, nil
 	}
-	g.lookupDocker = g.lookup
 	g.dial = func(_ context.Context, _, address string) (net.Conn, error) {
 		f.mu.Lock()
 		f.dialed = append(f.dialed, address)
@@ -602,7 +601,8 @@ func TestDockerRefusalFollowsAMovedProxy(t *testing.T) {
 
 // SPEC 14.10, 8.12: when the Docker host's lookup does not answer within
 // the attempt, a connection on the Docker port is refused rather than let
-// through on what was known before; other ports do not wait on it.
+// through on what was known before, as an unconfirmed Docker host that a
+// later attempt may reach; other ports do not wait on it.
 func TestDockerLookupThatHangsRefusesItsPort(t *testing.T) {
 	g := newGuard()
 	release := make(chan struct{})
@@ -629,8 +629,8 @@ func TestDockerLookupThatHangsRefusesItsPort(t *testing.T) {
 	if d := time.Since(start); d > 100*time.Millisecond {
 		t.Errorf("a connection on another port waited %v on the Docker host's lookup", d)
 	}
-	if _, err := g.dialContext(ctx, "tcp", "203.0.113.9:2375"); !errors.Is(err, ErrAddressRefused) {
-		t.Errorf("the Docker port while its lookup hangs: %v, want ErrAddressRefused", err)
+	if _, err := g.dialContext(ctx, "tcp", "203.0.113.9:2375"); !errors.Is(err, ErrDockerUnconfirmed) {
+		t.Errorf("the Docker port while its lookup hangs: %v, want ErrDockerUnconfirmed", err)
 	}
 	if d := time.Since(start); d > time.Second {
 		t.Errorf("the refusal took %v, past the attempt", d)

@@ -41,7 +41,7 @@ func (f *fakeDNS) set(a, aaaa []string, failAAAA bool) {
 func (f *fakeDNS) dial(context.Context, string, string) (net.Conn, error) {
 	client, srv := net.Pipe()
 	go func() {
-		defer srv.Close()
+		defer func() { _ = srv.Close() }()
 		for {
 			var size [2]byte
 			if _, err := io.ReadFull(srv, size[:]); err != nil {
@@ -55,7 +55,7 @@ func (f *fakeDNS) dial(context.Context, string, string) (net.Conn, error) {
 			if out == nil {
 				return
 			}
-			framed := binary.BigEndian.AppendUint16(nil, uint16(len(out)))
+			framed := binary.BigEndian.AppendUint16(nil, uint16(len(out))) //nolint:gosec // a reply of a few records
 			if _, err := srv.Write(append(framed, out...)); err != nil {
 				return
 			}
@@ -107,7 +107,7 @@ func (f *fakeDNS) answer(q []byte) []byte {
 	copy(out, q[:2])                                  // the query's ID
 	binary.BigEndian.PutUint16(out[2:], 0x8180|rcode) // a reply, recursion asked and available
 	binary.BigEndian.PutUint16(out[4:], 1)
-	binary.BigEndian.PutUint16(out[6:], uint16(len(addrs)))
+	binary.BigEndian.PutUint16(out[6:], uint16(len(addrs))) //nolint:gosec // a few test addresses
 	out = append(out, question...)
 	for _, a := range addrs {
 		out = append(out, 0xc0, 12) // the question's name
@@ -115,7 +115,7 @@ func (f *fakeDNS) answer(q []byte) []byte {
 		out = binary.BigEndian.AppendUint16(out, 1)
 		out = binary.BigEndian.AppendUint32(out, 60)
 		b := a.AsSlice()
-		out = binary.BigEndian.AppendUint16(out, uint16(len(b)))
+		out = binary.BigEndian.AppendUint16(out, uint16(len(b))) //nolint:gosec // 4 or 16 bytes
 		out = append(out, b...)
 	}
 	return out
@@ -139,10 +139,17 @@ func TestDockerLookupFailsOnAPartialAnswer(t *testing.T) {
 		t.Fatalf("the fake name server does not give a partial answer: %v, %v", got, err)
 	}
 
+	// The guard's resolver, on the fake name server; hook.lan is the target.
 	g := newGuard()
-	f := &fakeNet{names: map[string][]string{"hook.lan": {"fd00::6"}}}
+	f := &fakeNet{}
 	f.install(g)
-	g.lookupDocker = dockerResolver(dns.dial)
+	lookup := netResolver(dns.dial)
+	g.lookup = func(ctx context.Context, host string) ([]netip.Addr, error) {
+		if host == "hook.lan" {
+			return []netip.Addr{netip.MustParseAddr("fd00::6")}, nil
+		}
+		return lookup(ctx, host)
+	}
 	dns.set([]string{"172.18.0.5"}, []string{"fd00::5"}, false)
 	g.setDocker("tcp://docker-proxy.test.:2375")
 	// The proxy keeps its IPv4 address and moves to fd00::6 while the AAAA
@@ -195,15 +202,12 @@ func TestUnconfirmedDockerHostIsRetried(t *testing.T) {
 	f := &fakeNet{names: map[string][]string{"docker-proxy": {"172.18.0.5"}, "hook.lan": {"172.18.0.9"}}}
 	f.install(n.guard)
 	n.RefuseDocker("tcp://docker-proxy:2375")
-	var mu sync.Mutex
-	failing := true
-	n.guard.lookupDocker = func(ctx context.Context, host string) ([]netip.Addr, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		if failing {
-			return nil, &net.DNSError{Err: "server misbehaving", Name: host, IsTemporary: true}
+	// The Docker host resolved at start; now its name server fails.
+	n.guard.lookup = func(_ context.Context, host string) ([]netip.Addr, error) {
+		if host == "hook.lan" {
+			return []netip.Addr{netip.MustParseAddr("172.18.0.9")}, nil
 		}
-		return []netip.Addr{netip.MustParseAddr("172.18.0.5")}, nil
+		return nil, &net.DNSError{Err: "server misbehaving", Name: host, IsTemporary: true}
 	}
 	n.transport = n.guard.transport()
 	addRaw(t, n, st, Generic, "http://hook.lan:2375/hook/"+token, "en")
