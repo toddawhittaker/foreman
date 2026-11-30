@@ -25,8 +25,8 @@ const PathMCP = "/mcp"
 const mcpMaxBody = 4 << 20
 
 // mcpWriteTime is how long an /mcp answer may take to write: an action
-// waits up to mcpWait, plus room for the answer (SPEC 21.5).
-const mcpWriteTime = 65 * time.Second
+// waits up to mcpActionWait, plus room for the answer (SPEC 21.5).
+const mcpWriteTime = mcpActionWait + 15*time.Second
 
 // mcpTokenKey holds the request's API token in the SDK's TokenInfo.
 const mcpTokenKey = "foreman_token"
@@ -96,8 +96,8 @@ func (s *server) tokenChecks() func(http.Handler) http.Handler {
 				return
 			}
 			defer release()
-			// The server's 30-second write timeout would cut off an action's
-			// 50-second wait (SPEC 21.5).
+			// The server's write timeout is shorter than an action's wait
+			// (SPEC 21.5).
 			if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(mcpWriteTime)); err != nil {
 				s.log.Error("lift the MCP write deadline", "error", err)
 			}

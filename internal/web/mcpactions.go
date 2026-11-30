@@ -20,9 +20,11 @@ import (
 // the client leaves, and its result shows on the Server page and in
 // server_status.
 
-// mcpWait is how long an action call waits for its action (SPEC 21.5).
-// Tests shorten it.
-var mcpWait = 50 * time.Second
+// mcpActionWait is how long an action call waits for its action (SPEC
+// 21.5); mcpWait holds it so tests can shorten it.
+const mcpActionWait = 50 * time.Second
+
+var mcpWait = mcpActionWait
 
 // mcpActor is who a call acts as: the token's owner, with the token's name
 // for the audit log (SPEC 12.9). The verifier always stores the token.
