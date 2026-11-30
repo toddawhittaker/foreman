@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/toddawhittaker/foreman/internal/game"
 )
 
 // The component page needs a signed-in user, like every other page.
@@ -65,7 +67,7 @@ func TestDesignPageShowsEveryGroupTokenAndIcon(t *testing.T) {
 			}
 		}
 	}
-	for _, st := range designStates {
+	for _, st := range game.States {
 		if !strings.Contains(body, "status-card--"+string(st)) || !strings.Contains(body, "state--"+string(st)) {
 			t.Errorf("state %s has no badge or status card", st)
 		}

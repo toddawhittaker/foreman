@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"html/template"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,6 +37,16 @@ func newTestRenderer(t *testing.T) *Renderer {
 		t.Fatalf("NewRenderer: %v", err)
 	}
 	return r
+}
+
+// pageTemplate is the named page's template in loc's language.
+func pageTemplate(t *testing.T, r *Renderer, loc i18n.Locale, name string) *template.Template {
+	t.Helper()
+	tpl, err := r.page(loc, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tpl
 }
 
 // A 60-character name with markup in it: it must be escaped and must wrap.
@@ -628,7 +640,7 @@ func TestEveryTemplateHasAPage(t *testing.T) {
 		if name == "layout" || isPartial(name) {
 			continue
 		}
-		if _, ok := r.pages[i18n.English][name]; !ok {
+		if _, ok := r.base[name]; !ok {
 			t.Errorf("template %s has no page type", f)
 		}
 	}
@@ -636,7 +648,7 @@ func TestEveryTemplateHasAPage(t *testing.T) {
 	for _, c := range pageCases() {
 		covered[c.page.templateName()] = true
 	}
-	for name := range r.pages[i18n.English] {
+	for name := range r.base {
 		if !covered[name] {
 			t.Errorf("page %s has no render case", name)
 		}
@@ -1323,4 +1335,91 @@ func factoryMapCase(refused bool) FactoryMapPage {
 		p.Refused = refusedMsg(refusedPlayersOnline)
 	}
 	return p
+}
+
+// Every page's copy in every language is made when first rendered, not at
+// start, so this makes each one: a copy that fails would otherwise surface
+// only on a live request. TestEveryPageRenders runs each copy (SPEC 22.1).
+func TestEveryTemplateCopiesInEveryLanguage(t *testing.T) {
+	r, err := NewRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.base) == 0 {
+		t.Fatal("no templates parsed")
+	}
+	for _, l := range i18n.Languages {
+		for name := range r.base {
+			tpl, err := r.page(l.Tag, name)
+			if err != nil {
+				t.Errorf("%s/%s: %v", l.Tag, name, err)
+				continue
+			}
+			if tpl.Lookup("layout") == nil {
+				t.Errorf("%s/%s: copy has no layout", l.Tag, name)
+			}
+		}
+	}
+}
+
+// Two first renders of the same page in the same language at once share one
+// copy of its template, so a page is never copied twice (SPEC 22.1).
+func TestTemplateCopyIsSharedByConcurrentFirstUse(t *testing.T) {
+	r, err := NewRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const n = 8
+	got := make([]*template.Template, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			tpl, err := r.template(i18n.Locale("de"), AboutPage{})
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			got[i] = tpl
+		}()
+	}
+	wg.Wait()
+	for i := 1; i < n; i++ {
+		if got[i] != got[0] {
+			t.Fatalf("goroutine %d got a different template", i)
+		}
+	}
+}
+
+// A language Foreman does not have renders in English, and a page with no
+// template is an error.
+func TestTemplateFallbacks(t *testing.T) {
+	r := newTestRenderer(t)
+	unknown, err := r.template(i18n.Locale("xx"), AboutPage{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	english, err := r.template(i18n.English, AboutPage{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unknown != english {
+		t.Error("an unknown language does not use the English template")
+	}
+	if _, err := r.template(i18n.English, noTemplatePage{}); err == nil {
+		t.Error("a page with no template gave no error")
+	}
+}
+
+type noTemplatePage struct{}
+
+func (noTemplatePage) templateName() string { return "no-such-page" }
+
+func BenchmarkNewRenderer(b *testing.B) {
+	for b.Loop() {
+		if _, err := NewRenderer(); err != nil {
+			b.Fatal(err)
+		}
+	}
 }

@@ -117,8 +117,8 @@ func (p ServerPage) liveURL() string {
 		return ""
 	}
 	// The stream reloads the mods notice once an operation the page has not
-	// seen ends (SPEC 9.3), and sends the result toasts it has not shown
-	// (DESIGN 6).
+	// seen ends (SPEC 9.3), sends the result toasts it has not shown
+	// (DESIGN 6), and reads out a state the page does not show (DESIGN 7.5).
 	q := url.Values{}
 	if o := p.Status.Operation; o != nil && o.Done {
 		q.Set(doneOpParam, strconv.FormatUint(o.ID, 10))
@@ -126,10 +126,7 @@ func (p ServerPage) liveURL() string {
 	if p.ToastSeq > 0 {
 		q.Set(toastSeqParam, strconv.FormatUint(p.ToastSeq, 10))
 	}
-	if len(q) == 0 {
-		return gamePath(p.World.ID, "events")
-	}
-	return gamePath(p.World.ID, "events") + "?" + q.Encode()
+	return gameEventsURL(p.World.ID, p.Status.State, q)
 }
 
 // Paths the server page links and posts to.

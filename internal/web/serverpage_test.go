@@ -303,6 +303,86 @@ func TestLiveAnnouncements(t *testing.T) {
 	}
 }
 
+// DESIGN 7.5: a state that changed after the page was drawn and before its
+// stream opened, or while the stream was away, is read out with the first
+// send; the state the page already shows is not. The page names its state
+// in the stream's address, and a reconnect in Last-Event-ID, which each
+// event sets to the state sent.
+func TestLiveFirstSendSaysAStateThePageDoesNotShow(t *testing.T) {
+	r := newTestRenderer(t)
+	first := func(shown, now game.State) (said, body string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		l := &liveStream{w: rec, rc: http.NewResponseController(rec), render: r, sent: map[string]string{}, shown: shown}
+		if err := l.send(serverCase(now, func(*ServerPage) {})); err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, m := range reAnnounce.FindAllStringSubmatch(rec.Body.String(), -1) {
+			out = append(out, m[1])
+		}
+		return strings.Join(out, " | "), rec.Body.String()
+	}
+	said, body := first(game.StateRunning, game.StateCrashed)
+	if said != "Server is now crashed" {
+		t.Errorf("drawn running, crashed when the stream opened: said %q", said)
+	}
+	if events, ids := strings.Count(body, "event: "), strings.Count(body, "\nid: crashed\n"); events == 0 || ids != events {
+		t.Errorf("%d events, %d of them name the state sent:\n%s", events, ids, body)
+	}
+	if said, _ := first(game.StateRunning, game.StateRunning); said != "" {
+		t.Errorf("the state the page shows was said again: %q", said)
+	}
+	if said, _ := first("", game.StateCrashed); said != "" {
+		t.Errorf("a stream that does not know what the page shows said %q", said)
+	}
+
+	for _, c := range []struct {
+		query, lastID string
+		want          game.State
+	}{
+		{"?shown=running", "", game.StateRunning},
+		{"?shown=running", "crashed", game.StateCrashed},
+		{"?op=3&shown=stopped", "", game.StateStopped},
+		{"", "", ""},
+		{"?shown=nonsense", "", ""},
+		// A Last-Event-ID that is not a state is not this stream's own, such
+		// as one a proxy or another stream set: the address's state stands.
+		{"?shown=running", "42", game.StateRunning},
+		{"?shown=running", "nonsense", game.StateRunning},
+		{"", "42", ""},
+	} {
+		req := httptest.NewRequest(http.MethodGet, gamePath("base", "events")+c.query, nil)
+		if c.lastID != "" {
+			req.Header.Set("Last-Event-ID", c.lastID)
+		}
+		if got := shownState(req); got != c.want {
+			t.Errorf("address %q, Last-Event-ID %q: shown %q, want %q", c.query, c.lastID, got, c.want)
+		}
+	}
+
+	// With such a Last-Event-ID, a crash before the stream opened is still
+	// read out.
+	req := httptest.NewRequest(http.MethodGet, gamePath("base", "events")+"?shown=running", nil)
+	req.Header.Set("Last-Event-ID", "42")
+	if said, _ := first(shownState(req), game.StateCrashed); said != "Server is now crashed" {
+		t.Errorf("drawn running, a Last-Event-ID of 42, crashed when the stream opened: said %q", said)
+	}
+
+	// Each page that opens the stream names the state it was drawn with.
+	status := game.Status{World: "base", State: game.StateRunning}
+	sum := world.Summary{ID: "base", Name: "Base"}
+	for name, p := range map[string]interface{ liveURL() string }{
+		"server":  serverCase(game.StateRunning, func(*ServerPage) {}),
+		"console": ConsolePage{World: sum, HasWorld: true, Status: status},
+		"chat":    ChatPage{World: sum, HasWorld: true, Status: status},
+	} {
+		if got := p.liveURL(); !strings.Contains(got, shownStateParam+"=running") {
+			t.Errorf("%s page: live URL %q does not name its state", name, got)
+		}
+	}
+}
+
 // The error of an action asked for while another ran is shown on its
 // own, and never in place of the first action's result.
 func TestOtherActionsErrorShownApart(t *testing.T) {
