@@ -399,6 +399,31 @@ func TestRestoreRunningWorld(t *testing.T) {
 	}
 }
 
+// SPEC 6.5, 8.9: once Foreman's crash-loop stop has held no container is up,
+// so the restore confirmation does not treat the world as running: it asks
+// for no countdown and says nothing of starting the game again.
+func TestRestoreAfterACrashLoopStopHeldIsNotRunning(t *testing.T) {
+	g := newGameRig(t, image21)
+	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
+	snap, err := g.worlds.TakeSnapshot(id, "First", "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.wantRedirectHome(g.post(gamePath(id, "start"), url.Values{}))
+	g.waitPage(running)
+	g.fake.SetCrashLoop(game.ContainerName(id), true)
+	for deadline := time.Now().Add(20 * time.Second); g.ctrl.Status(id).State != game.StateCrashLooping || g.ctrl.ContainerUp(id); {
+		if time.Now().After(deadline) {
+			t.Fatalf("the crash-loop stop never held: state %s", g.ctrl.Status(id).State)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	form := g.get(restorePath(id, snap.Name))
+	if strings.Contains(form, `name="countdown"`) || strings.Contains(form, "Start the game again") {
+		t.Errorf("restore confirmation of a world whose crash-loop stop held treats it as running:\n%s", form)
+	}
+}
+
 // SPEC 17.7: restoring the stopped active world leaves its result on the
 // Server page, with the undo button.
 func TestRestoreStoppedActiveWorldShowsOnServerPage(t *testing.T) {

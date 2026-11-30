@@ -381,6 +381,9 @@ func New(cfg Config) (*Controller, error) {
 	// Every operation that takes a world's lock first cancels that world's
 	// save reads, so it is never refused because of one (SPEC 8.16).
 	cfg.Worlds.SetLockYield(c.beginStartSaveCopies)
+	// A save chosen again is the admin's latest wish: the retried reset of
+	// an older choice must not wipe it (SPEC 7.11).
+	cfg.Worlds.SetOnLoadSaveChosen(c.forgetUncleared)
 	return c, nil
 }
 
@@ -447,7 +450,8 @@ type worldRun struct {
 	start *startAsk
 	// uncleared is a chosen save whose one-time choice could not be reset
 	// once its start reached the game; the next start resets it before it
-	// loads anything (SPEC 7.11). "" when none.
+	// loads anything (SPEC 7.11). "" when none. A save the admin chooses
+	// again clears it (forgetUncleared).
 	uncleared string
 
 	attachFailed string // a container whose world's secrets could not be read, warned about once
@@ -948,6 +952,13 @@ func (c *Controller) statusLocked(w *worldRun) Status {
 		st.Notice = &n
 	}
 	st.State, st.Unknown = c.stateLocked(w)
+	if st.State == StateCrashLooping && (w.dockerStatus == "running" || w.dockerStatus == "restarting") {
+		// The crash-loop stop has not held yet, or Docker refused it, so
+		// Docker may run the game again at any moment: until the stop holds
+		// it shows as crashed, a game that may be up (SPEC 6.5, 7.7, 8.9).
+		// Its events still name the crash loop from the look that found it.
+		st.State = StateCrashed
+	}
 	st.Reason = st.Unknown.Text()
 	if st.State == StateRunning || st.State == StateStarting || st.State == StateStopping || st.State == StateCrashed {
 		if w.dockerStatus == "running" && !w.startedAt.IsZero() {

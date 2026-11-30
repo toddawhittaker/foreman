@@ -68,9 +68,10 @@ func TestCrashLoopKeepsOutOfMemoryThePollMissed(t *testing.T) {
 
 	r.c.tick(ctx)
 	st := r.c.Status(id)
-	if st.State != StateCrashLooping || st.Crash.Kind != crashreasons.OutOfMemory {
+	// Crashed until the crash-loop stop holds (SPEC 8.9).
+	if st.State != StateCrashed || st.Crash.Kind != crashreasons.OutOfMemory {
 		t.Fatalf("on the look that found the loop: state %s, kind %q; want %s, %q",
-			st.State, st.Crash.Kind, StateCrashLooping, crashreasons.OutOfMemory)
+			st.State, st.Crash.Kind, StateCrashed, crashreasons.OutOfMemory)
 	}
 	eventually(t, func() bool { return r.container(id).Status == "exited" }, "the crash loop's stop")
 	r.c.tick(ctx)
@@ -98,8 +99,9 @@ func TestCrashLoopWithoutTheFlagIsNotOutOfMemory(t *testing.T) {
 	}
 	d.Restart(cid)
 	r.c.tick(context.Background())
-	if st := r.c.Status(id); st.State != StateCrashLooping || st.Crash.Kind != "" {
-		t.Errorf("state %s, kind %q; want %s, unknown", st.State, st.Crash.Kind, StateCrashLooping)
+	// Crashed until the crash-loop stop holds (SPEC 8.9).
+	if st := r.c.Status(id); st.State != StateCrashed || st.Crash.Kind != "" {
+		t.Errorf("state %s, kind %q; want %s, unknown", st.State, st.Crash.Kind, StateCrashed)
 	}
 }
 
@@ -186,9 +188,10 @@ func TestCrashLoopNamesTheReasonOfRunsNoFollowerRead(t *testing.T) {
 
 	r.c.tick(ctx)
 	st := r.c.Status(id)
-	if st.State != StateCrashLooping || st.Crash.Kind != crashreasons.SaveUnreadable {
+	// Crashed until the crash-loop stop holds (SPEC 8.9).
+	if st.State != StateCrashed || st.Crash.Kind != crashreasons.SaveUnreadable {
 		t.Fatalf("on the look that found the loop: state %s, kind %q (%s); want %s, %q",
-			st.State, st.Crash.Kind, st.CrashReason, StateCrashLooping, crashreasons.SaveUnreadable)
+			st.State, st.Crash.Kind, st.CrashReason, StateCrashed, crashreasons.SaveUnreadable)
 	}
 	if strings.Contains(st.CrashReason, pw) || !strings.Contains(st.CrashReason, "Bad zip file") {
 		t.Errorf("crash reason %q: want the game's words with the password masked", st.CrashReason)
@@ -528,8 +531,9 @@ func TestCrashLoopEventWaitsForTheCrashedRunsWords(t *testing.T) {
 	d.Exit(cid, 1, false)
 	d.Restart(cid)
 	r.c.tick(ctx)
-	if st := r.c.Status(id); st.State != StateCrashLooping || st.Crash.Kind != crashreasons.SaveUnreadable {
-		t.Fatalf("the page: state %s, kind %q; want %s showing the last reason seen", st.State, st.Crash.Kind, StateCrashLooping)
+	// Crashed until the crash-loop stop holds (SPEC 8.9).
+	if st := r.c.Status(id); st.State != StateCrashed || st.Crash.Kind != crashreasons.SaveUnreadable {
+		t.Fatalf("the page: state %s, kind %q; want %s showing the last reason seen", st.State, st.Crash.Kind, StateCrashed)
 	}
 	if got := crashEventsOf(takeEvents(r.c)); len(got) != 0 {
 		t.Fatalf("sent %v before the run that crashed was read", got)

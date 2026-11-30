@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -42,8 +43,12 @@ func TestFailedResetOfTheChosenSaveIsRetriedBeforeTheNextStart(t *testing.T) {
 
 	creates := len(r.calls("POST /containers/create"))
 	err := r.c.Start(context.Background(), id, admin, StartOptions{})
-	if !errors.Is(err, diskFull) {
+	if !errors.Is(err, diskFull) || !errors.Is(err, ErrLoadSaveNotReset) {
 		t.Fatalf("start with the reset still failing = %v, want it refused with the reset's error", err)
+	}
+	// The refusal names the next step, not only the cause (SPEC 17.9).
+	if !strings.HasSuffix(err.Error(), "then start again") {
+		t.Errorf("refusal %q does not say what to do next", err)
 	}
 	if n := len(r.calls("POST /containers/create")); n != creates {
 		t.Error("a container was made while the stale choice stood")
@@ -59,6 +64,42 @@ func TestFailedResetOfTheChosenSaveIsRetriedBeforeTheNextStart(t *testing.T) {
 	}
 	if got := loadSaveOf(t, r, id); got != "" {
 		t.Errorf("load_save %q after the retried reset, want none", got)
+	}
+}
+
+// SPEC 7.11: the admin chooses the save again after a start whose reset of
+// the choice failed. The new choice is the admin's latest wish, so the next
+// start loads it: the retry of the old reset must not wipe it.
+func TestChoosingASaveAgainKeepsItFromTheFailedResetsRetry(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Chosen twice")
+	if err := r.worlds.SetLoadSave(id, "base.zip"); err != nil {
+		t.Fatal(err)
+	}
+	var failing atomic.Bool
+	failing.Store(true)
+	r.c.clearLoadSave = func(id, name string) error {
+		if failing.Load() {
+			return errors.New("no space left on device")
+		}
+		return r.worlds.ClearLoadSave(id, name)
+	}
+	r.start(id)
+	if err := r.c.Stop(context.Background(), id, admin, StopOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	r.putSave(id, "2.1.24-no-space-age.zip", "_autosave1.zip", time.Now())
+	failing.Store(false)
+	// The admin chooses the same save again, on purpose.
+	if err := r.worlds.SetLoadSave(id, "base.zip"); err != nil {
+		t.Fatal(err)
+	}
+	r.start(id)
+	if newest := newestSaveOf(t, r, id); newest != "base.zip" {
+		t.Errorf("the start after the new choice made %q newest, want the chosen base.zip to load", newest)
+	}
+	if got := loadSaveOf(t, r, id); got != "" {
+		t.Errorf("load_save %q after the start that loaded it, want none: it applies once", got)
 	}
 }
 

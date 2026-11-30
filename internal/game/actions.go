@@ -468,6 +468,10 @@ type StopOptions struct {
 	// when there is no game in game to stop: stopped, or crashed even if
 	// the monitor has not seen it yet. For the scheduled restart (SPEC 7.12).
 	OnlyRunning bool
+	// startEnded says the stop ended a start in progress: its game is
+	// stopped without a warning or save, since the start had not yet seen
+	// RCON answer and no player can join before it does (SPEC 7.6, 8.7).
+	startEnded bool
 }
 
 // stopCountdown returns the countdown to use, or ErrCountdown.
@@ -507,7 +511,7 @@ func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOpt
 		}
 	}
 	ctx, o := c.beginOp(ctx, c.world(id), AuditStop, stopSteps)
-	err = c.stopLocked(ctx, o, countdown)
+	err = c.stopWarn(ctx, o, countdown, StopOptions{startEnded: ended})
 	if ended && errors.Is(err, ErrNotRunning) {
 		err = nil
 	}
@@ -521,10 +525,15 @@ func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOpt
 // nothing is done that the audit log does not show (SPEC 12.9).
 func (c *Controller) lockForStop(ctx context.Context, id string, by Actor) (unlock func(), ended bool, err error) {
 	w := c.world(id)
+	var busy error
 	for {
 		w.mu.Lock()
 		asked := w.start != nil
 		w.mu.Unlock()
+		if !asked && busy != nil {
+			// Something other than a start holds the lock.
+			return nil, ended, busy
+		}
 		if asked {
 			if !ended {
 				if err := c.audit(ctx, by, AuditStop, id, ""); err != nil {
@@ -538,12 +547,9 @@ func (c *Controller) lockForStop(ctx context.Context, id string, by Actor) (unlo
 		}
 		unlock, err := c.worlds.Lock(id)
 		if errors.Is(err, world.ErrBusy) {
-			w.mu.Lock()
-			asked = w.start != nil
-			w.mu.Unlock()
-			if asked {
-				continue
-			}
+			// A start asked just now may hold it: the next turn ends it.
+			busy = err
+			continue
 		}
 		return unlock, ended, err
 	}
@@ -560,7 +566,9 @@ type stopPlan struct {
 // ErrPaused, ErrNotRunning or ErrRCONUnreachable when the stop would refuse
 // or has nothing to stop. ErrNotReady comes with a plan: the game is
 // starting and not yet in game, so a stop stops it without a save (SPEC
-// 8.7) while a check before another action refuses.
+// 8.7) while a check before another action refuses. ErrRCONUnreachable
+// comes with the world's own container, for a stop that ended the start
+// whose game it is (StopOptions.startEnded).
 func (c *Controller) planStop(ctx context.Context, w *worldRun) (stopPlan, error) {
 	cont, found, err := c.ourContainer(ctx, w.id)
 	if err != nil {
@@ -595,7 +603,7 @@ func (c *Controller) planStop(ctx context.Context, w *worldRun) (stopPlan, error
 	case !ours:
 		return stopPlan{}, ErrRCONUnreachable
 	case inGame && rc == nil:
-		return stopPlan{}, ErrRCONUnreachable
+		return stopPlan{cont: cont}, ErrRCONUnreachable
 	case inGame || c.answers(ctx, rc):
 		// The game opens RCON only once in game, so an answer means it is in
 		// game even before its log line is read (a run back from a crash).
@@ -670,6 +678,11 @@ func (c *Controller) stopWarn(ctx context.Context, o *opRun, countdown time.Dura
 	if errors.Is(err, ErrNotReady) {
 		// Not yet in game: stopped without a warning or save (SPEC 8.7).
 		err = nil
+	}
+	if opts.startEnded && plan.cont.ID != "" && (err == nil || errors.Is(err, ErrRCONUnreachable)) {
+		// The start ended before RCON answered it, so no player has joined:
+		// stopped without a warning or save, as one not yet in game.
+		plan.save, err = false, nil
 	}
 	switch {
 	case errors.Is(err, ErrRCONUnreachable):
