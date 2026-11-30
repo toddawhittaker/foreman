@@ -24,6 +24,7 @@
   "notify.event.short.token_expiring": "API 令牌即将到期",
   "notify.edit": "编辑",
   "notify.edit.named": "编辑发往 {host} 的 {preset} Webhook",
+  "notify.edit.changed": "打开此页面后此 Webhook 已发生变化，因此未保存任何内容。表单现在显示当前设置。请重新进行更改。",
   "notify.delete.named": "删除发往 {host} 的 {preset} Webhook",
   "notify.delete.question": "删除发往 {host} 的 {preset} Webhook？",
   "notify.delete.stops": "不再向它发送消息。",
