@@ -97,6 +97,9 @@ func (m *Manager) RestoreHeld(ctx context.Context, id, name, by string) (Snapsho
 		})
 	})
 	if err != nil {
+		// The staged copy is never the live world, so a failure before or
+		// in the swap leaves nothing that needs it.
+		_ = worlds.RemoveAll(staging)
 		return before, err
 	}
 	m.forgetDeleteRecord(id)
