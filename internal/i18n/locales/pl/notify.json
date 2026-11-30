@@ -47,6 +47,7 @@
   "notify.url.plain": "Wiadomości na adres http:// są wysyłane bez szyfrowania.",
   "notify.url.unreadable": "Nie można odczytać zapisanego adresu. Należy ponownie wpisać adres.",
   "notify.url.user": "Adres nie może zawierać nazwy użytkownika ani hasła.",
+  "notify.url.refused": "Adres musi wskazywać inny komputer. Webhooki nie mogą łączyć się z komputerem Foremana (localhost), z adresem lokalnym łącza, takim jak 169.254.169.254, ani z połączeniem z Dockerem, którego używa Foreman.",
   "notify.url.discord": "Należy wpisać adres webhooka Discorda. Zaczyna się od https://discord.com/api/webhooks/.",
   "notify.url.ntfy": "Należy wpisać adres tematu ntfy, na przykład https://ntfy.sh/your-topic.",
   "notify.url.preset": "Aby zmienić usługę, należy ponownie wpisać adres.",

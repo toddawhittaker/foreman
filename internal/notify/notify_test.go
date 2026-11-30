@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -66,12 +68,19 @@ func newTest(t *testing.T, key string) (*Notifier, *store.Store, *syncBuffer) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	n.UseResolver(offline)
 	tls := httptest.NewTLSServer(http.NotFoundHandler())
-	n.client.Transport = tls.Client().Transport
+	n.transport = tls.Client().Transport
 	tls.Close()
 	n.timeout = 200 * time.Millisecond
 	n.backoff = []time.Duration{10 * time.Millisecond, 10 * time.Millisecond}
 	return n, st, logs
+}
+
+// offline is a name lookup that finds no name, so no test asks a real name
+// server.
+func offline(_ context.Context, host string) ([]netip.Addr, error) {
+	return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
 }
 
 // run starts delivery and stops it when the test ends.
@@ -520,7 +529,10 @@ func TestCheckURL(t *testing.T) {
 		{Ntfy, "https://ntfy.sh/", "", ErrURLNoTopic},
 		{Ntfy, "https://ntfy.sh", "", ErrURLNoTopic},
 		{Generic, "https://hooks.example.org", "hooks.example.org", nil},
-		{Generic, "https://[::1]:8443/x", "::1", nil},
+		{Generic, "https://[::1]:8443/x", "", ErrURLRefused},
+		{Generic, "http://localhost:8080/x", "", ErrURLRefused},
+		{Generic, "http://169.254.169.254/latest", "", ErrURLRefused},
+		{Generic, "http://192.168.1.20:8080/x", "192.168.1.20", nil},
 		{Generic, "", "", ErrURLMissing},
 		{Generic, "   ", "", ErrURLMissing},
 		{Generic, long, "", ErrURLTooLong},
@@ -612,7 +624,7 @@ func TestKeyChangeMakesAddressesUnreadable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other.client, other.timeout, other.backoff = n.client, n.timeout, n.backoff
+	other.transport, other.timeout, other.backoff = n.transport, n.timeout, n.backoff
 	list, err := other.List(ctx)
 	if err != nil || len(list) != 1 || !list[0].Unreadable {
 		t.Fatalf("after the change: %+v, %v", list, err)
@@ -636,5 +648,34 @@ func TestKeyChangeMakesAddressesUnreadable(t *testing.T) {
 	got, _ = other.Get(ctx, got.ID)
 	if got.Unreadable || !got.Plain {
 		t.Errorf("after typing it again: %+v", got)
+	}
+}
+
+// SPEC 14.8, 8.12: a malformed redirect is a redirect: it is not followed
+// or retried, and is logged without its Location, even when the Location
+// holds the address's secret.
+func TestMalformedRedirectLogsNoAddress(t *testing.T) {
+	n, st, logs := newTest(t, testKey)
+	var h hits
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.record(r)
+		w.Header().Set("Location", "%zz"+token)
+		w.WriteHeader(http.StatusFound)
+	}))
+	t.Cleanup(srv.Close)
+	addRaw(t, n, st, Generic, srv.URL+"/hook/"+token+"?auth="+token, "en")
+	run(t, n)
+	n.Emit(Message{Event: Crash, World: world})
+	waitFor(t, "the failure to be logged", func() bool { return strings.Contains(logs.String(), "webhook delivery failed") })
+	time.Sleep(100 * time.Millisecond)
+	out := logs.String()
+	if strings.Contains(out, token) || strings.Contains(out, "Location") {
+		t.Errorf("the log holds the address or the Location:\n%s", out)
+	}
+	if got := h.n.Load(); got != 1 {
+		t.Errorf("the target was sent %d requests, want 1", got)
+	}
+	if !strings.Contains(out, "a redirect") || !strings.Contains(out, "will_retry=false") || strings.Count(out, "webhook delivery failed") != 1 {
+		t.Errorf("log:\n%s", out)
 	}
 }
