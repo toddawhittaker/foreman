@@ -58,8 +58,7 @@ const defaultPreset = "default"
 // newSeed picks the seed for a blank seed field. Tests replace it.
 var newSeed = func() uint32 { return mrand.Uint32() } //nolint:gosec // a map seed is not a secret
 
-// GeneratePage is the Generate form, with the map preview when one was made
-// (SPEC 5.6, DESIGN 8.6, 8.8).
+// GeneratePage is the Generate form (SPEC 5.6, DESIGN 8.6, 8.8).
 type GeneratePage struct {
 	Form GenerateForm
 	// FavoritesOn shows "Start from a favorite"; Favorites are its choices
@@ -876,7 +875,7 @@ func settingsSeed(f *MapForm, mapGen []byte) *uint32 {
 // decodeExchange reads the map exchange string and checks it fits the
 // world's game version: same line, and not newer (SPEC 5.6).
 // otherLine words a string of another game line, made by made for a world
-// on game: Generate's says to choose another version, step 3's to change the
+// on game: Generate's says to choose another version, step 4's to change the
 // world's.
 func decodeExchange(f *MapForm, version string, otherLine func(made, game string) i18n.Msg) (mapexchange.Result, bool) {
 	text := strings.TrimSpace(f.Exchange)

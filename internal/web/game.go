@@ -138,12 +138,12 @@ func (g *gameRuns) trackLocked() bool {
 
 // runOn starts an action in the background on every world in ids; a switch
 // holds two, and each world's page shows its result. holdsLock is true for
-// the actions that take the world's lock (start, stop, restart, restore,
-// switch, force stop) and false for an image download. When no lock-holding
-// action runs on a world, a new one forgets the world's last results, so
-// the page shows only what it does. A lock-holding action asked for while
-// another runs keeps its result apart, so it never hides the first one's. A
-// download never takes the main place from a lock-holding action.
+// every action that takes the world's lock and false for an image
+// download. When no lock-holding action runs on a world, a new one forgets
+// the world's last results, so the page shows only what it does. A
+// lock-holding action asked for while another runs keeps its result apart,
+// so it never hides the first one's. A download never takes the main place
+// from a lock-holding action.
 func (g *gameRuns) runOn(ids []string, holdsLock bool, do func(ctx context.Context) actionResult) bool {
 	g.mu.Lock()
 	if !g.trackLocked() {

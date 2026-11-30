@@ -445,7 +445,7 @@ func builtinTitle(name string) i18n.Msg {
 	switch name {
 	case world.ModBase:
 		return i18n.M("mods.builtin.base")
-	case "space-age":
+	case world.ModSpaceAge:
 		return i18n.M("mods.builtin.space_age")
 	case "quality":
 		return i18n.M("mods.builtin.quality")
@@ -2310,7 +2310,7 @@ func (s *server) planError(id string, err error) i18n.Msg {
 	case errors.Is(err, modportal.ErrUnreachable):
 		s.portalTrouble("make a mod plan", id, err)
 		return i18n.M("mods.error.portal")
-	case errors.Is(err, errStagedGone), errors.Is(err, os.ErrNotExist) && strings.Contains(err.Error(), world.PrefixPartial):
+	case errors.Is(err, errStagedGone):
 		return i18n.M("mods.error.staged_gone")
 	case errors.Is(err, world.ErrModZip), errors.Is(err, world.ErrModName), errors.Is(err, world.ErrModTooBig):
 		return modZipError(err)

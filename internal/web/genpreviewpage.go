@@ -6,7 +6,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/store"
 )
 
-// previewCarrier is step 3's page holding a preview's answer, for the
+// previewCarrier is step 4's page holding a preview's answer, for the
 // fragments that answer the page's requests and for its whole page without
 // script (SPEC 5.6).
 func previewCarrier(in previewInput, view *PreviewView) NewMapPage {

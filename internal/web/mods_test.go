@@ -637,6 +637,29 @@ func TestModUpload(t *testing.T) {
 	}
 }
 
+// SPEC 9.5: an uploaded zip removed after its plan was drawn (a restart's
+// recovery, another tab's cancel) is worded as gone on the next plan, not as
+// a failure of the server.
+func TestStagedZipRemovedMidPlanIsGone(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.world20("Base")
+	rep := g.postMultipart(modsPath(id)+"/upload", [][2]string{{"kind", "upload"}}, "mod", "whatever.zip", modZip(t, "delta", "3.2.1"))
+	if rep.StatusCode != http.StatusOK {
+		t.Fatalf("upload: %d\n%s", rep.StatusCode, rep.body)
+	}
+	v := planValues(t, rep.body)
+	staged := v.Get("staged")
+	if err := g.worlds.RemoveStaged(staged); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := g.getStatus(planPath(id, v)); code != http.StatusBadGateway || !strings.Contains(body, "no longer on the server") {
+		t.Errorf("plan page after the zip was removed: %d\n%s", code, body)
+	}
+	if rep := g.post(modsPath(id)+"/plan", v); rep.StatusCode == http.StatusSeeOther || !strings.Contains(rep.body, "no longer on the server") {
+		t.Errorf("post after the zip was removed: %d", rep.StatusCode)
+	}
+}
+
 // SPEC 9.6: mod-settings.dat goes in through the snapshotted change and
 // comes back out as a download.
 func TestModSettingsUploadAndDownload(t *testing.T) {
