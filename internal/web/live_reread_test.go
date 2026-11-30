@@ -229,7 +229,7 @@ func TestLiveStreamOpeningDuringAnUpdateShowsTheNewVersion(t *testing.T) {
 	old := streamOpenRead
 	streamOpenRead = func() {
 		once.Do(func() {
-			g.wantRedirectTo("/", g.post(updateURL(id), url.Values{"game_version": {newVersion}}))
+			g.wantRedirectTo(PathServerResult, g.post(updateURL(id), url.Values{"game_version": {newVersion}}))
 			if err := g.waitResult(id, game.AuditUpdate); err != nil {
 				t.Errorf("the update: %v", err)
 			}
