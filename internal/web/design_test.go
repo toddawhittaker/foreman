@@ -94,7 +94,7 @@ func TestDesignPageDrawsTheComponentsAsThePagesDo(t *testing.T) {
 		`<header class="site inline-row">`, `class="menu__user"`,
 		`class="subnav subnav--worlds"`, `class="subnav subnav--settings"`, `aria-label="Server pages"`, `aria-label="World pages"`,
 		`class="flow-steps"`, `class="segmented"`, `class="tablist"`, `class="result-pager"`,
-		`class="server-grid"`, `class="links card shortcuts inline-row"`, `class="panel card recent-snaps"`, `class="section-head"`,
+		`class="server-grid"`, `class="links card shortcuts"`, `class="panel card recent-snaps"`, `class="section-head"`,
 		`sse-swap="control"`, `sse-swap="facts"`, `class="plate__band"`, `class="mod-status"`,
 	} {
 		// Once in each theme's pane.
