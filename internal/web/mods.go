@@ -472,27 +472,23 @@ func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User
 	if !ok {
 		return
 	}
-	// The result is read before modsPage reads whether an action runs, so a
-	// page with the result never also reloads itself away from it. An action
-	// that ends between the two reads looks neither ended nor running, since
-	// its result is stored as it stops running: read the result again then,
-	// and the page too, whose list may be from before the change.
-	var res actionResult
-	var ended bool
-	flowNext := r.URL.RawQuery == strings.TrimPrefix(flowResultQuery, "?")
-	follows := followsOwnAction(r) || flowNext
-	if follows {
-		res, ended = s.runs.result(sum.ID)
-	}
+	// The result and whether an action runs are read together, so a page
+	// that follows the change shows its result or waits for it, never
+	// neither. They are read before the list, so the list is from after the
+	// change, and before the status, so a page with the result never also
+	// reloads itself away from it.
+	run := s.runs.state(sum.ID)
 	p, err := s.modsPage(r.Context(), sum)
-	if err == nil && follows && !ended && !p.Working {
-		if res, ended = s.runs.result(sum.ID); ended {
-			p, err = s.modsPage(r.Context(), sum)
-		}
-	}
 	if err != nil {
 		s.notFoundOrFail(w, r, u, "list mods", err)
 		return
+	}
+	p.Working = !p.Busy.IsZero() || run.Running
+	var res actionResult
+	var ended bool
+	flowNext := r.URL.RawQuery == strings.TrimPrefix(flowResultQuery, "?")
+	if followsOwnAction(r) || flowNext {
+		res, ended = run.Result, run.Ended
 	}
 	// Only the activity block polls; once the action ends the page reloads
 	// whole, so the list is current.

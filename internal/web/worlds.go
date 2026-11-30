@@ -460,16 +460,21 @@ func (s *server) handleWorld(w http.ResponseWriter, r *http.Request, u store.Use
 	if !ok {
 		return
 	}
-	// The result is read before worldPage reads whether an action runs. An
-	// action that ends between the two reads then still shows as running, so
-	// the page reloads to its result; read the other way round, the page
-	// showed the result and then refreshed itself away from it.
+	// The result and whether an action runs are read together, so a page
+	// that follows the update shows its result or waits for it, never
+	// neither. They are read before the status, so a page with the result
+	// never also reloads itself away from it.
+	var run runState
+	if s.game != nil {
+		run = s.runs.state(sum.ID)
+	}
 	var done i18n.Msg
 	var failure *Failure
 	if followsOwnAction(r) {
-		done, failure = s.updateOutcome(r.Context(), sum)
+		done, failure = s.updateOutcome(r.Context(), sum, run)
 	}
 	p := s.worldPage(r.Context(), sum, sum.Name, i18n.Msg{})
+	p.Working = !p.Busy.IsZero() || run.Running
 	p.UpdateDone, p.UpdateFailure = done, failure
 	if !isHTMX(r) { // the activity block's reload needs no list
 		s.fillSavePlayers(r.Context(), &p)

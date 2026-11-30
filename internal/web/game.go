@@ -235,6 +235,25 @@ func (g *gameRuns) inFlight(id string) bool {
 	return g.running[id] > 0
 }
 
+// runState is one view of a world's actions, read under one lock.
+type runState struct {
+	Result  actionResult
+	Ended   bool // Result holds the world's last result
+	Running bool // an action runs on the world
+}
+
+// state reads the world's result and whether an action runs on it at one
+// moment. An action stores its result as it stops running, and a new one
+// forgets the old result as it starts, so a page built from two separate
+// reads can see neither a result nor a running action, and then neither
+// shows the result nor waits for it (SPEC 9.13, 10.3, 17.9).
+func (g *gameRuns) state(id string) runState {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	res, ok := g.results[id]
+	return runState{Result: res, Ended: ok, Running: g.running[id] > 0}
+}
+
 func (g *gameRuns) result(id string) (actionResult, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"html"
 	"net/http"
 	"net/url"
@@ -421,6 +422,24 @@ func TestUpdateOfAnInactiveWorld(t *testing.T) {
 	if other := g.get(worldPath(a)); strings.Contains(other, "The game version is updated.") {
 		t.Errorf("the other world's page shows the result:\n%s", other)
 	}
+}
+
+// SPEC 10.3, 17.9: each load that follows the admin's own update of a world
+// that is not active shows the result, or reloads its activity block until
+// it can, even when the update ends while the page is being built.
+func TestUpdateOfAnInactiveWorldShowsTheResultOrWaits(t *testing.T) {
+	g := newUpdateRig(t, &fakeReleases{})
+	g.newWorld("Alpha", fixtureNoSA, false)
+	b := g.newWorld("Bravo", fixtureNoSA, false)
+	// An update goes only forward, so each round takes the next version.
+	version := func(i int) string { return fmt.Sprintf("2.1.%d", 25+i) }
+	const rounds = 100
+	for i := range rounds {
+		g.addImage(version(i))
+	}
+	wantResultOrWait(t, g, rounds, worldPath(b)+ownResultQuery, func(i int) {
+		g.wantRedirectTo(worldPath(b)+ownResultQuery, g.post(updateURL(b), url.Values{"game_version": {version(i)}}))
+	})
 }
 
 // SPEC 10.3, 7.4: a refusal by the pre-start check of an update of a world
