@@ -25,8 +25,8 @@ const PathMCP = "/mcp"
 const mcpMaxBody = 4 << 20
 
 // mcpWriteTime is how long an /mcp answer may take to write: an action
-// waits up to mcpWait, plus room for the answer (SPEC 21.5).
-const mcpWriteTime = 65 * time.Second
+// waits up to mcpActionWait, plus room for the answer (SPEC 21.5).
+const mcpWriteTime = mcpActionWait + 15*time.Second
 
 // mcpTokenKey holds the request's API token in the SDK's TokenInfo.
 const mcpTokenKey = "foreman_token"
@@ -56,12 +56,7 @@ func (s *server) mcpRoutes() {
 		sdk.ServeHTTP(w, r)
 	}))
 	s.mux.HandleFunc(PathMCP, func(w http.ResponseWriter, r *http.Request) {
-		if !s.mcpOn(r.Context()) {
-			http.Error(w, "MCP access is off. An admin can turn it on on Foreman's API tokens page.", http.StatusForbidden)
-			return
-		}
-		if !s.mcpOrigin(r) {
-			http.Error(w, "Requests from a web page are refused.", http.StatusForbidden)
+		if !s.accessGate(w, r, mcpAccess) {
 			return
 		}
 		if r.Method != http.MethodPost {
@@ -96,8 +91,8 @@ func (s *server) tokenChecks() func(http.Handler) http.Handler {
 				return
 			}
 			defer release()
-			// The server's 30-second write timeout would cut off an action's
-			// 50-second wait (SPEC 21.5).
+			// The server's write timeout is shorter than an action's wait
+			// (SPEC 21.5).
 			if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(mcpWriteTime)); err != nil {
 				s.log.Error("lift the MCP write deadline", "error", err)
 			}
@@ -136,7 +131,7 @@ func (s *server) mcpOrigin(r *http.Request) bool {
 }
 
 func tooMany(w http.ResponseWriter, wait time.Duration, text string) {
-	w.Header().Set("Retry-After", fmt.Sprint(int(wait.Seconds())+1))
+	retryAfter(w, wait)
 	http.Error(w, text, http.StatusTooManyRequests)
 }
 

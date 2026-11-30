@@ -20,9 +20,11 @@ import (
 // the client leaves, and its result shows on the Server page and in
 // server_status.
 
-// mcpWait is how long an action call waits for its action (SPEC 21.5).
-// Tests shorten it.
-var mcpWait = 50 * time.Second
+// mcpActionWait is how long an action call waits for its action (SPEC
+// 21.5); mcpWait holds it so tests can shorten it.
+const mcpActionWait = 50 * time.Second
+
+var mcpWait = mcpActionWait
 
 // mcpActor is who a call acts as: the token's owner, with the token's name
 // for the audit log (SPEC 12.9). The verifier always stores the token.
@@ -113,15 +115,29 @@ type mcpActionOut struct {
 	UntrustedProblems []string `json:"untrusted_problems,omitempty"`
 }
 
+// countdownInRange is the countdown rule the stop forms and the tools
+// share: whole seconds from 0 to 10 minutes (SPEC 7.6).
+func countdownInRange(seconds int) bool { return seconds >= 0 && seconds <= maxCountdownSeconds }
+
 // stopOptions reads the countdown, which defaults to the app's (SPEC 7.6).
 func (s *server) stopOptions(ctx context.Context, seconds *int) (game.StopOptions, error) {
 	if seconds == nil {
 		return game.StopOptions{Countdown: s.stopCountdown(ctx)}, nil
 	}
-	if *seconds < 0 || *seconds > maxCountdownSeconds {
+	if !countdownInRange(*seconds) {
 		return game.StopOptions{}, fmt.Errorf("countdown_seconds must be a whole number from 0 to %d", maxCountdownSeconds)
 	}
 	return game.StopOptions{Countdown: time.Duration(*seconds) * time.Second}, nil
+}
+
+// runningStopOptions reads the countdown only for a running game; a game
+// that is not running takes the default and ignores the argument, as the
+// update and rollback pages show no countdown then (SPEC 10.3).
+func (s *server) runningStopOptions(ctx context.Context, running bool, seconds *int) (game.StopOptions, error) {
+	if !running {
+		return game.StopOptions{Countdown: s.stopCountdown(ctx)}, nil
+	}
+	return s.stopOptions(ctx, seconds)
 }
 
 // mcpActive finds the world a start or restart names, which must be the

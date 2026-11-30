@@ -195,31 +195,80 @@ func (s *server) mcpAsk(req *mcp.CallToolRequest, in any, seen string) (mcpPrevi
 	return mcpPreview{ConfirmCode: code, ExpiresAt: mcpTime(expires)}, nil
 }
 
-// spendIfCode spends the confirm code of a two-step call, when it has one,
-// and returns the hash of the state its preview showed; seen.moved(now)
-// compares it. Every two-step tool calls it first, before any refusal
-// check, so a refused confirm still spends the code. Every refusal is
-// errConfirmRefused.
-func (s *server) spendIfCode(req *mcp.CallToolRequest, in any) (confirmSeen, error) {
-	code, args, err := confirmArgs(in)
-	if err != nil {
-		return confirmSeen{}, errConfirmRefused
-	}
-	if code == "" {
-		return confirmSeen{}, nil
-	}
-	return s.confirms.spend(code, mcpToken(req).ID, mcpTool(req), args)
+// confirmState is a two-step call after spendIfCode: whether it came with a
+// code, and the hash of the state that code's preview showed.
+type confirmState struct {
+	confirming bool
+	seen       confirmSeen
 }
 
-// mcpRetryPreview answers a confirm call whose state moved: a fresh preview
-// and code, marked as an error so nothing reads as done.
-func mcpRetryPreview[O any](preview func() (*mcp.CallToolResult, O, error), format string, a ...any) (*mcp.CallToolResult, O, error) {
-	res, out, err := preview()
-	if res != nil {
-		res = mcpText(format, a...)
-		res.IsError = true
+// moved reports whether the state now differs from the state the preview
+// showed.
+func (c confirmState) moved(now string) bool { return c.seen.moved(now) }
+
+// spendIfCode spends the confirm code of a two-step call, when it has one.
+// Every two-step tool calls it first, before any refusal check, so a
+// refused confirm still spends the code. Every refusal is
+// errConfirmRefused.
+func (s *server) spendIfCode(req *mcp.CallToolRequest, in any) (confirmState, error) {
+	code, args, err := confirmArgs(in)
+	if err != nil {
+		return confirmState{}, errConfirmRefused
 	}
-	return res, out, err
+	if code == "" {
+		return confirmState{}, nil
+	}
+	seen, err := s.confirms.spend(code, mcpToken(req).ID, mcpTool(req), args)
+	return confirmState{confirming: true, seen: seen}, err
+}
+
+// twoStepTool is what a two-step tool hands runTwoStep once its checks have
+// passed (SPEC 21.8).
+type twoStepTool[O any] struct {
+	// seen is the state the preview shows, hashed with the code.
+	seen string
+	// before, when set, runs before a code is issued; an error refuses the
+	// preview with no code left behind.
+	before func() error
+	// preview fills a preview around the code's fields.
+	preview func(code mcpPreview) (*mcp.CallToolResult, O, error)
+	// moved is the answer, with a fresh preview, to a confirm whose state
+	// moved since its preview.
+	moved string
+	// act runs the action on a confirm whose state has not moved.
+	act func() (*mcp.CallToolResult, O, error)
+}
+
+// runTwoStep is the shape every two-step tool shares: without a code it
+// changes nothing and returns a preview with a new code; with a spent code
+// whose state moved it returns a fresh preview and code, marked as an error
+// so nothing reads as done; otherwise it acts.
+func runTwoStep[O any](s *server, req *mcp.CallToolRequest, in any, call confirmState, t twoStepTool[O]) (*mcp.CallToolResult, O, error) {
+	var none O
+	ask := func() (*mcp.CallToolResult, O, error) {
+		if t.before != nil {
+			if err := t.before(); err != nil {
+				return nil, none, err
+			}
+		}
+		code, err := s.mcpAsk(req, in, t.seen)
+		if err != nil {
+			return nil, none, err
+		}
+		return t.preview(code)
+	}
+	if !call.confirming {
+		return ask()
+	}
+	if call.moved(t.seen) {
+		res, out, err := ask()
+		if res != nil {
+			res = mcpText("%s", t.moved)
+			res.IsError = true
+		}
+		return res, out, err
+	}
+	return t.act()
 }
 
 // mcpDetached runs work that may outlast the call and has no Server page

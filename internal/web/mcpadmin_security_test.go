@@ -214,14 +214,11 @@ func isTwoStep(tool *mcp.Tool) bool {
 // two-step tool whatever its hint says.
 func takesCode(t *testing.T, tool *mcp.Tool) bool {
 	t.Helper()
-	var schema struct {
-		Properties map[string]any `json:"properties"`
-	}
+	var schema map[string]any
 	if err := json.Unmarshal([]byte(asJSON(tool.InputSchema)), &schema); err != nil {
 		t.Fatal(err)
 	}
-	_, ok := schema.Properties[confirmCodeKey]
-	return ok
+	return takesConfirmCode(schema)
 }
 
 // gateClient is an admin client on a rig that registers every admin tool:

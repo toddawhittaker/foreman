@@ -456,6 +456,14 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 // favorite's map files are not read: damaged ones do not refuse it (SPEC 5.6, 21.7).
 func (s *server) readStepOne(ctx context.Context, form url.Values, favSeed, exchange bool) (f GenerateForm, nw world.NewWorld, ok bool) {
 	fav, files, favErr := s.readFavorite(form.Get(favoriteQuery))
+	return s.readStepOneWith(ctx, form, favSeed, exchange, fav, files, favErr)
+}
+
+// readStepOneWith is readStepOne with the favorite the form names already
+// read, so generate_world, which reads it first for its defaults, reads it
+// once.
+func (s *server) readStepOneWith(ctx context.Context, form url.Values, favSeed, exchange bool,
+	fav *world.Favorite, files world.FavoriteFiles, favErr i18n.Msg) (f GenerateForm, nw world.NewWorld, ok bool) {
 	version := cmp.Or(chosenVersion(form.Get("game_version"), form.Get("game_version_typed")), s.activeVersion(ctx))
 	var favLine string
 	if fav != nil {

@@ -3,7 +3,6 @@ package web
 import (
 	"crypto/subtle"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -64,7 +63,7 @@ type oidcSignIn struct {
 
 // tooMany answers 429 with how long to wait.
 func (o *oidcSignIn) tooMany(w http.ResponseWriter, r *http.Request, wait time.Duration) {
-	w.Header().Set("Retry-After", fmt.Sprint(int(wait.Seconds())+1))
+	retryAfter(w, wait)
 	o.s.page(w, r, http.StatusTooManyRequests, "", ErrorPage{
 		Status: http.StatusTooManyRequests,
 		Detail: SignInPage{RateLimited: true, RetryAfter: wait}.RateLimitMessage(),

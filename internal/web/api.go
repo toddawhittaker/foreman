@@ -67,12 +67,7 @@ func (s *server) apiRoutes(checks func(http.Handler) http.Handler, sdk http.Hand
 // method; an empty method allows any.
 func (s *server) apiGate(method string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !s.apiOn(r.Context()) {
-			http.Error(w, "REST API access is off. An admin can turn it on on Foreman's API tokens page.", http.StatusForbidden)
-			return
-		}
-		if !s.mcpOrigin(r) {
-			http.Error(w, "Requests from a web page are refused.", http.StatusForbidden)
+		if !s.accessGate(w, r, apiAccess) {
 			return
 		}
 		if method != "" && r.Method != method {
@@ -113,12 +108,21 @@ func apiToolLists(servers map[string]*mcp.Server) map[string][]apiTool {
 }
 
 func apiToolOf(t *mcp.Tool) apiTool {
-	a := apiTool{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema, OutputSchema: t.OutputSchema}
+	a := apiTool{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema, OutputSchema: t.OutputSchema,
+		TwoStep: takesConfirmCode(t.InputSchema)}
 	if t.Annotations != nil {
 		a.ReadOnly = t.Annotations.ReadOnlyHint
-		a.TwoStep = t.Annotations.DestructiveHint != nil && *t.Annotations.DestructiveHint
 	}
 	return a
+}
+
+// takesConfirmCode reports whether an input schema has confirm_code: what
+// makes a tool two-step, whatever its hint says (SPEC 21.8).
+func takesConfirmCode(schema any) bool {
+	m, _ := schema.(map[string]any)
+	props, _ := m["properties"].(map[string]any)
+	_, ok := props[confirmCodeKey]
+	return ok
 }
 
 // apiCall runs one tool for POST /api/v1/tools/{name} (SPEC 23.4, 23.5).

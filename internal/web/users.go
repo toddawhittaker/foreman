@@ -288,7 +288,7 @@ func (s *server) handlePasswordChange(w http.ResponseWriter, r *http.Request, u 
 	client := auth.ClientAddr(r, s.cfg.TrustedProxies)
 	if ok, wait := s.limiter.Allow(u.Username, client); !ok {
 		s.log.Info("password change refused: too many failures", "client", client)
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		retryAfter(w, wait)
 		refuse(http.StatusTooManyRequests, PasswordForm{}, i18n.M("users.password.limited"))
 		return
 	}

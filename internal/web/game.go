@@ -724,7 +724,7 @@ func (s *server) readCountdown(r *http.Request) (CountdownForm, game.StopOptions
 		return f, game.StopOptions{Countdown: s.stopCountdown(r.Context())}
 	}
 	n, err := strconv.Atoi(f.Countdown)
-	if err != nil || n < 0 || n > maxCountdownSeconds {
+	if err != nil || !countdownInRange(n) {
 		f.CountdownError = i18n.M("server.countdown.invalid", "max", maxCountdownSeconds)
 		return f, game.StopOptions{}
 	}
