@@ -85,9 +85,6 @@ func (s *server) noModSettings(id string) bool {
 	if !modded {
 		return true
 	}
-	if s.game == nil {
-		return false
-	}
 	defs, ok := s.game.CachedModSettingDefs(id)
 	return ok && !hasStartupSettings(defs)
 }

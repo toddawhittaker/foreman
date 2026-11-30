@@ -18,7 +18,7 @@ import (
 func apiOnFor(t *testing.T, hn *harness) {
 	t.Helper()
 	mcpOn(t, hn)
-	if err := hn.store.SetAppSetting(context.Background(), SettingAPI, APIOn, "alice", hn.clock.Now()); err != nil {
+	if err := hn.store.SetAppSetting(context.Background(), SettingAPI, settingOn, "alice", hn.clock.Now()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -259,7 +259,7 @@ func TestAPIOffBeforeTokenRead(t *testing.T) {
 		t.Errorf("on again, same address: %d", rec.Code)
 	}
 	// MCP off leaves the API working.
-	if err := hn.store.SetAppSetting(context.Background(), SettingMCP, MCPOff, "alice", hn.clock.Now()); err != nil {
+	if err := hn.store.SetAppSetting(context.Background(), SettingMCP, settingOff, "alice", hn.clock.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if rec := apiReq(hn, http.MethodGet, PathAPITools, "", bearer(secret)); rec.Code != http.StatusOK {

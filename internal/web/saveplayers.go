@@ -39,7 +39,7 @@ func (s *server) savePlayersRoutes() {
 
 // The kinds of panel, one for each thing the page can say.
 const (
-	playersUnavailable = "unavailable" // no server control, or the view could not be read
+	playersUnavailable = "unavailable" // the view could not be read
 	playersReading     = "reading"     // a read runs now
 	playersReady       = "ready"       // a record matches the save
 	playersTracked     = "tracked"     // a read failed: tracked since a date
@@ -304,7 +304,7 @@ func panelOf(sum world.Summary, v game.SavePlayersView, hasSave, running bool, m
 // fillSavePlayers puts the panel on a world's page: only a world this
 // Foreman can read, and only with server control (SPEC 8.14).
 func (s *server) fillSavePlayers(ctx context.Context, p *WorldPage) {
-	if s.game == nil || p.World.Newer || p.World.Unreadable {
+	if p.World.Newer || p.World.Unreadable {
 		return
 	}
 	panel := s.savePlayersPanel(ctx, p.World)
@@ -315,9 +315,6 @@ func (s *server) fillSavePlayers(ctx context.Context, p *WorldPage) {
 // is an unavailable panel, never an error page: the Overview page works
 // without it.
 func (s *server) savePlayersPanel(ctx context.Context, sum world.Summary) SavePlayersPanel {
-	if s.game == nil {
-		return SavePlayersPanel{World: sum, Kind: playersUnavailable}
-	}
 	v, err := s.game.SavePlayers(ctx, sum.ID)
 	if err != nil {
 		if ctx.Err() == nil {
@@ -384,10 +381,6 @@ func (s *server) handleSavePlayersRead(w http.ResponseWriter, r *http.Request, u
 	}
 	sum, ok := s.findWorld(w, r, u)
 	if !ok {
-		return
-	}
-	if s.game == nil {
-		s.notFound(w, r, u)
 		return
 	}
 	var refused i18n.Msg

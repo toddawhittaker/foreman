@@ -55,7 +55,7 @@ func newForemanRig(t *testing.T, env map[string]string) *foremanRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHandler(Deps{Config: hn.cfg, Store: hn.store, Worlds: hn.worlds, Notifier: n, Scheduler: sc, Account: svc, Log: hn.slog, Now: hn.clock.Now})
+	h, err := NewHandler(Deps{Config: hn.cfg, Store: hn.store, Worlds: hn.worlds, Game: hn.game, Notifier: n, Scheduler: sc, Account: svc, Log: hn.slog, Now: hn.clock.Now})
 	if err != nil {
 		t.Fatal(err)
 	}

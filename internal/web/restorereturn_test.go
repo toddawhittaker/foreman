@@ -51,6 +51,7 @@ func TestRestoreRefusesAForgedReturn(t *testing.T) {
 	ls := newLiveServer(t, nil)
 	hn := ls.harness
 	c := hn.signIn()
+	hn.seedActiveElsewhere()
 	id, first, _ := hn.seedTwoSnapshots()
 	for _, ret := range []string{"//evil.example/x", "https://evil.example/", "javascript:alert(1)", `/\evil.example`, "/\t/evil.example", "worlds", PathSignOut, "/" + strings.Repeat("a", 2100)} {
 		path := withReturn(restorePath(id, first.Name), ret)
@@ -83,6 +84,7 @@ func TestRestoreFromTheSnapshotsTabReturnsThere(t *testing.T) {
 	ls := newLiveServer(t, nil)
 	hn := ls.harness
 	c := hn.signIn()
+	hn.seedActiveElsewhere()
 	id, first, _ := hn.seedTwoSnapshots()
 	rep := ls.do(http.MethodPost, restorePath(id, first.Name)+"?from="+fromAll, url.Values{}, http.Header{"Cookie": {c.String()}})
 	loc := rep.Header.Get("Location")
@@ -153,5 +155,14 @@ func TestLinkMsgFormats(t *testing.T) {
 	}
 	if got := i18n.English.Format(m); got != "Base is unarchived. Open <b>" {
 		t.Errorf("text %q", got)
+	}
+}
+
+// seedActiveElsewhere makes the active world "Home" first, so the worlds
+// seeded after it are not active and restore before the reply (SPEC 6.5).
+func (hn *harness) seedActiveElsewhere() {
+	hn.t.Helper()
+	if _, err := hn.worlds.Create(hn.t.Context(), "Home", "2.0.72", false); err != nil {
+		hn.t.Fatal(err)
 	}
 }

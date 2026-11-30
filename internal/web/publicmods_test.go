@@ -228,10 +228,6 @@ func TestPublicModsDataIsEmptyUnlessTheGameRuns(t *testing.T) {
 	if err != nil || len(data.Worlds) != 0 {
 		t.Errorf("a stopped game: %+v, %v", data, err)
 	}
-	s.game = nil
-	if data, err := s.publicModsData(context.Background()); err != nil || len(data.Worlds) != 0 {
-		t.Errorf("no server control: %+v, %v", data, err)
-	}
 }
 
 // SPEC 9.16, 9.3: a mod the portal lacks, or has hidden, is marked, and one

@@ -29,8 +29,8 @@ const modTextNote = " Fields named untrusted_*, version strings included, hold m
 
 // addModTools adds the mods and mod settings tools (SPEC 21.7).
 func (s *server) addModTools(srv *mcp.Server) {
-	// As the Mods pages, these need server control and the mod planner.
-	if s.game == nil || s.planner == nil {
+	// As the Mods pages, these need the mod planner.
+	if s.planner == nil {
 		return
 	}
 	mcp.AddTool(srv, &mcp.Tool{Name: "search_mods", Annotations: readOnly,

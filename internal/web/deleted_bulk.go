@@ -267,10 +267,6 @@ func (s *server) restoreDeleted(ctx context.Context, by game.Actor, ref world.Sn
 	if _, ok := deleted[ref.WorldID]; !ok {
 		return world.ErrNotDeleted
 	}
-	if s.game == nil {
-		_, err = s.worlds.Restore(ctx, ref.WorldID, ref.Name, by.Username)
-		return err
-	}
 	_, err = s.game.Restore(ctx, ref.WorldID, by, ref.Name, game.StopOptions{Countdown: s.stopCountdown(ctx)})
 	return err
 }

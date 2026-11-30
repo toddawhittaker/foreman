@@ -79,12 +79,13 @@ func newGenerateHarness(t *testing.T, prev MapPreviewer) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHandler(Deps{Config: cfg, Store: st, Worlds: worlds, Previewer: prev, Log: logger, Now: clock.Now})
+	ctrl := testGame(t, worlds, st)
+	h, err := NewHandler(Deps{Config: cfg, Store: st, Worlds: worlds, Game: ctrl, Previewer: prev, Log: logger, Now: clock.Now})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(h.Close)
-	return &harness{t: t, h: h, store: st, clock: clock, logs: logs, cfg: cfg, worlds: worlds, slog: logger}
+	return &harness{t: t, h: h, store: st, clock: clock, logs: logs, cfg: cfg, worlds: worlds, slog: logger, game: ctrl}
 }
 
 // postLong sends a form to a long route (Generate's, Clone's).
@@ -514,7 +515,7 @@ func refreshPath(t *testing.T, hn *harness, c *http.Cookie, version string) stri
 	}
 	line, _ := mapgen.Line(version)
 	sa := ""
-	if lineHasSpaceAge(line) {
+	if world.HasSpaceAge(line) {
 		sa = "on"
 	}
 	id := idFromLocation(t, hn.postLong(PathGenerate, generateForm("name", "Layout "+version, "game_version_typed", version, "space_age", sa, "map_key", ""), c))

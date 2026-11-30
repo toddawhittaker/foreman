@@ -86,7 +86,7 @@ func clipLogged(s string) string {
 	return s
 }
 
-func modsPath(id string) string { return worldPath(id) + "/mods" }
+func modsPath(id string) string { return worldURL(PathWorldMods, id) }
 
 // planPath is the plan page for a request given as query values. Links
 // into the review page carry the kind and at most one name, a favorite's
@@ -137,7 +137,7 @@ func (s *server) modRoutes() {
 // modsWorld finds the world in the path when Foreman can change its mods,
 // or answers the request itself.
 func (s *server) modsWorld(w http.ResponseWriter, r *http.Request, u store.User) (world.Summary, bool) {
-	if s.game == nil || s.planner == nil {
+	if s.planner == nil {
 		s.notFound(w, r, u)
 		return world.Summary{}, false
 	}

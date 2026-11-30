@@ -23,12 +23,9 @@ import (
 // set_new_map saves what step 4 of Generate saves, through the same form
 // code, so both make the same files and are refused for the same reasons.
 
-// addNewMapTools adds get_new_map and set_new_map (SPEC 21.7). Both need
-// server control, which holds the world's planet list.
+// addNewMapTools adds get_new_map and set_new_map (SPEC 21.7). Server
+// control holds the world's planet list.
 func (s *server) addNewMapTools(srv *mcp.Server) {
-	if s.game == nil {
-		return
-	}
 	mcp.AddTool(srv, &mcp.Tool{Name: "get_new_map", Annotations: readOnly,
 		Description: "Read the map settings of a world whose map is not made yet, as the map settings page of Generate shows them: " +
 			"its planets (which follow the world's saved mod settings, so call it again after change_mod_settings), each planet's controls with what each supports (richness, being switched off), and the values saved for the new map. " +
@@ -146,7 +143,7 @@ func mcpNewMapRefusal(sum world.Summary, meta world.Meta) error {
 // mcpNewMapMeta reads the world.json of the world a call names, and refuses
 // a world with a save or one not waiting for a map, in step 4's words.
 func (s *server) mcpNewMapMeta(sum world.Summary) (world.Meta, error) {
-	meta, err := s.readWorldMeta(sum.ID)
+	meta, err := s.worlds.Meta(sum.ID)
 	if err != nil {
 		return world.Meta{}, s.mcpWorldFail("read the world", err)
 	}

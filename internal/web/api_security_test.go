@@ -69,13 +69,13 @@ func TestAPISecSwitchesAreSeparate(t *testing.T) {
 	hn := newHarness(t, nil)
 	u := mcpOn(t, hn)
 	secret, _ := apiToken(t, hn, u, "Script", auth.ScopeRead)
-	setting(hn, SettingAPI, APIOn)
-	setting(hn, SettingMCP, MCPOff)
+	setting(hn, SettingAPI, settingOn)
+	setting(hn, SettingMCP, settingOff)
 	if a, m := apiCode(hn, secret), mcpCode(hn, secret); a != http.StatusOK || m != http.StatusForbidden {
 		t.Errorf("MCP switched off: API %d, MCP %d", a, m)
 	}
-	setting(hn, SettingMCP, MCPOn)
-	setting(hn, SettingAPI, APIOff)
+	setting(hn, SettingMCP, settingOn)
+	setting(hn, SettingAPI, settingOff)
 	if a, m := apiCode(hn, secret), mcpCode(hn, secret); a != http.StatusForbidden || m != http.StatusOK {
 		t.Errorf("API switched off: API %d, MCP %d", a, m)
 	}

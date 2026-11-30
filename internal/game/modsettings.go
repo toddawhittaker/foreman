@@ -591,12 +591,7 @@ func (c *Controller) enabledModNames(id string) (map[string]bool, error) {
 	for _, m := range mods {
 		out[m.Name] = true
 	}
-	root, err := c.worlds.OpenWorld(id)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = root.Close() }()
-	states, err := world.ModListStates(root)
+	states, err := c.worlds.ModListStates(id)
 	if err != nil {
 		return nil, err
 	}
@@ -622,10 +617,11 @@ func worldCatalogues(data []byte, readErr error, sections, gameLocale map[string
 	if err != nil {
 		return builtin, fmt.Errorf("%w: %w", ErrPlanetsRefused, err)
 	}
+	l, _ := mapgen.LineOf(line)
 	out := map[string]mapgen.Catalogue{}
 	for lang := range modsettings.FactorioLocales {
 		cat := f.Labelled(modsettings.Labeller(labelLayers(lang, sections, gameLocale)...))
-		cat.SpaceAge = spaceAge && line != "1.1"
+		cat.SpaceAge = spaceAge && l.HasSpaceAge()
 		out[lang] = cat
 	}
 	return out, nil

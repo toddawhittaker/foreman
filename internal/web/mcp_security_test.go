@@ -520,7 +520,7 @@ func TestMCPSecNoCookieOrTrustedHeaderIdentity(t *testing.T) {
 // turnMCPOnFresh turns MCP on in a harness with no users yet.
 func turnMCPOnFresh(t *testing.T, hn *harness) {
 	t.Helper()
-	if err := hn.store.SetAppSetting(context.Background(), SettingMCP, MCPOn, "system", hn.clock.Now()); err != nil {
+	if err := hn.store.SetAppSetting(context.Background(), SettingMCP, settingOn, "system", hn.clock.Now()); err != nil {
 		t.Fatal(err)
 	}
 }

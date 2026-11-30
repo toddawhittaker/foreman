@@ -2,14 +2,8 @@ package web
 
 import (
 	"bytes"
-	"errors"
-	"io/fs"
 	"maps"
-	"os"
-	"path"
-	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/world"
@@ -19,82 +13,46 @@ import (
 // confirmation says what that does to the mods, in the admin's words
 // (SPEC 9.4, 17.5), from the mods folders of the snapshot and the world.
 
-// modFileLimit caps what is read of mod-list.json and mod-settings.dat.
-const modFileLimit = 8 << 20
-
-// modState is a mods folder as the undo compares it: the newest zip
-// version of each mod, which mods mod-list.json turns off, and the
-// mod-settings.dat bytes.
-type modState struct {
-	zips     map[string]string
-	listed   map[string]bool // name to enabled; nil when there is no mod-list.json
-	settings []byte
-	hasSet   bool
-}
-
-// readModState reads the mods folder under root without changing it.
-func readModState(root *os.Root) (modState, error) {
-	st := modState{zips: map[string]string{}}
-	files, err := world.NewestZips(root)
-	if err != nil {
-		return st, err
-	}
-	for name, file := range files {
-		_, st.zips[name], _ = world.SplitModFile(strings.TrimSuffix(file, ".zip"))
-	}
-	if st.listed, err = world.ModListStates(root); err != nil {
-		return st, err
-	}
-	st.settings, err = world.ReadSmallFile(root, path.Join(world.ModsDir, world.ModSettingsFile), modFileLimit)
-	switch {
-	case err == nil:
-		st.hasSet = true
-	case !errors.Is(err, fs.ErrNotExist):
-		return st, err
-	}
-	return st, nil
-}
-
-// enabled says whether the game runs the mod: one mod-list.json does not
+// modEnabled says whether the game runs the mod: one mod-list.json does not
 // turn off is on.
-func (st modState) enabled(name string) bool {
-	on, ok := st.listed[name]
+func modEnabled(st world.ModFolder, name string) bool {
+	on, ok := st.Listed[name]
 	return !ok || on
 }
 
 // modUndoSteps says what restoring the snapshot from was does to the mods
 // of now: the mods it removes, puts back, returns to their old version or
 // turns back on or off, and the mod settings it puts back.
-func modUndoSteps(was, now modState) []i18n.Msg {
+func modUndoSteps(was, now world.ModFolder) []i18n.Msg {
 	var remove, putBack, on, off []i18n.Msg
 	var versions []i18n.Msg
-	for _, name := range slices.Sorted(maps.Keys(now.zips)) {
-		if _, ok := was.zips[name]; !ok {
-			remove = append(remove, modItem(name, now.zips[name]))
+	for _, name := range slices.Sorted(maps.Keys(now.Zips)) {
+		if _, ok := was.Zips[name]; !ok {
+			remove = append(remove, modItem(name, now.Zips[name]))
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(was.zips)) {
-		v, ok := now.zips[name]
+	for _, name := range slices.Sorted(maps.Keys(was.Zips)) {
+		v, ok := now.Zips[name]
 		switch {
 		case !ok:
-			putBack = append(putBack, modItem(name, was.zips[name]))
-		case v != was.zips[name]:
-			versions = append(versions, i18n.M("server.restore.mods.version", "mod", i18n.Ident(name), "version", was.zips[name]))
+			putBack = append(putBack, modItem(name, was.Zips[name]))
+		case v != was.Zips[name]:
+			versions = append(versions, i18n.M("server.restore.mods.version", "mod", i18n.Ident(name), "version", was.Zips[name]))
 		}
 	}
 	// A mod's on or off state is compared where both folders say it: a zip
 	// in both, or a built-in mod both mod lists name. Without a list the
 	// built-in mods follow the world's settings, not the list.
 	var toggled []string
-	for name := range was.zips {
-		if _, ok := now.zips[name]; ok {
+	for name := range was.Zips {
+		if _, ok := now.Zips[name]; ok {
 			toggled = append(toggled, name)
 		}
 	}
-	if was.listed != nil && now.listed != nil {
-		for name := range was.listed {
-			_, inNow := now.listed[name]
-			_, zip := was.zips[name]
+	if was.Listed != nil && now.Listed != nil {
+		for name := range was.Listed {
+			_, inNow := now.Listed[name]
+			_, zip := was.Zips[name]
 			if inNow && !zip {
 				toggled = append(toggled, name)
 			}
@@ -102,7 +60,7 @@ func modUndoSteps(was, now modState) []i18n.Msg {
 	}
 	slices.Sort(toggled)
 	for _, name := range toggled {
-		switch a, b := was.enabled(name), now.enabled(name); {
+		switch a, b := modEnabled(was, name), modEnabled(now, name); {
 		case a && !b:
 			on = append(on, i18n.M("server.list.names", "names", i18n.Ident(name)))
 		case !a && b:
@@ -123,7 +81,7 @@ func modUndoSteps(was, now modState) []i18n.Msg {
 	if len(off) > 0 {
 		out = append(out, i18n.M("server.restore.mods.off", "mods", andNames(off)))
 	}
-	if was.hasSet != now.hasSet || !bytes.Equal(was.settings, now.settings) {
+	if was.HasSettings != now.HasSettings || !bytes.Equal(was.Settings, now.Settings) {
 		out = append(out, i18n.M("server.restore.mods.settings"))
 	}
 	return out
@@ -148,30 +106,12 @@ func (s *server) modUndo(id string, snap world.Snapshot) []i18n.Msg {
 	if snap.Reason != world.ReasonMods {
 		return nil
 	}
-	snaps, err := os.OpenRoot(filepath.Join(s.worlds.Dirs().Snapshots, id))
+	was, err := s.worlds.SnapshotModFolder(id, snap.Name)
 	if err != nil {
 		s.log.Warn("read the snapshot's mods", "world", id, "error", err)
 		return nil
 	}
-	defer func() { _ = snaps.Close() }()
-	src, err := snaps.OpenRoot(snap.Name)
-	if err != nil {
-		s.log.Warn("read the snapshot's mods", "world", id, "error", err)
-		return nil
-	}
-	defer func() { _ = src.Close() }()
-	was, err := readModState(src)
-	if err != nil {
-		s.log.Warn("read the snapshot's mods", "world", id, "error", err)
-		return nil
-	}
-	dst, err := s.worlds.OpenWorld(id)
-	if err != nil {
-		s.log.Warn("read the world's mods", "world", id, "error", err)
-		return nil
-	}
-	defer func() { _ = dst.Close() }()
-	now, err := readModState(dst)
+	now, err := s.worlds.WorldModFolder(id)
 	if err != nil {
 		s.log.Warn("read the world's mods", "world", id, "error", err)
 		return nil

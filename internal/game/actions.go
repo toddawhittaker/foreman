@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"math"
-	"path"
 	"slices"
 	"strings"
 	"time"
@@ -436,16 +434,8 @@ func (c *Controller) allowStart(check world.PreCheck, opts StartOptions) error {
 
 // modListMissing reports whether the world has no mods/mod-list.json.
 func (c *Controller) modListMissing(id string) (bool, error) {
-	root, err := c.worlds.OpenWorld(id)
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = root.Close() }()
-	_, err = root.Lstat(path.Join(world.ModsDir, world.ModListFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return true, nil
-	}
-	return false, err
+	has, err := c.worlds.HasModList(id)
+	return !has && err == nil, err
 }
 
 // MaxStopCountdown is the longest countdown a stop may ask for.

@@ -34,7 +34,7 @@ func TestOIDCCallbackFromAnotherSignInIsRefused(t *testing.T) {
 	if has, _ := o.store.HasUsers(context.Background()); has {
 		t.Error("a refused callback created a user")
 	}
-	o.wantRedirect(o.get(o.approve(victimAuthorize), withCookie(victimCookie)), PathWorlds)
+	o.wantRedirect(o.get(o.approve(victimAuthorize), withCookie(victimCookie)), PathServer)
 }
 
 // SPEC 12.7: a sign-in that failed is used up too, so its callback cannot be
@@ -160,7 +160,7 @@ func TestOIDCHeaderUserLinkCannotMove(t *testing.T) {
 		t.Fatalf("header sign-in: %d", rec.Code)
 	}
 	header, _, _ := o.store.UserByUsername(context.Background(), idp.Username)
-	o.wantRedirect(o.signIn(""), PathWorlds)
+	o.wantRedirect(o.signIn(""), PathServer)
 
 	c := idp.DefaultClaims()
 	c.Subject = "a-second-subject"

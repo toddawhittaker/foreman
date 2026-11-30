@@ -180,9 +180,6 @@ type PublicMod struct {
 // Only the active world is asked about, so a visitor cannot make the
 // controller keep a record for any id they choose.
 func (s *server) runningWorld(ctx context.Context) (world.Summary, bool, error) {
-	if s.game == nil {
-		return world.Summary{}, false, nil
-	}
 	id, found, err := s.store.ActiveWorld(ctx)
 	if err != nil || !found {
 		return world.Summary{}, false, err

@@ -47,9 +47,6 @@ const modIconQueue = 64
 // is cached. A new mod set or settings file gives a new key, so a picture
 // of an earlier run is never served. Tests replace it.
 var modIconRun = func(s *server, id string) (*game.ModSettingDefs, string, bool) {
-	if s.game == nil {
-		return nil, "", false
-	}
 	return s.game.CachedModPlanetDefsKeyed(id)
 }
 

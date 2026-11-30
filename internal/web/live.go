@@ -225,15 +225,8 @@ func (s *server) goneSentence(ctx context.Context, gone string) i18n.Msg {
 	return i18n.M("server.none.heading")
 }
 
-// worldThere opens world id's folder and closes it again: a check that
-// it exists without reading it.
-func (s *server) worldThere(id string) error {
-	root, err := s.worlds.OpenWorld(id)
-	if err != nil {
-		return err
-	}
-	return root.Close()
-}
+// worldThere checks that world id's folder exists without reading it.
+func (s *server) worldThere(id string) error { return s.worlds.FolderThere(id) }
 
 // isActiveWorld says whether id is the world the store has as active.
 func (s *server) isActiveWorld(ctx context.Context, id string) bool {

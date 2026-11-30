@@ -88,7 +88,7 @@ func refusedMsg(name string) i18n.Msg {
 	return i18n.Msg{}
 }
 
-func factoryMapPath(id string) string { return worldPath(id) + "/map" }
+func factoryMapPath(id string) string { return worldURL(pathFactoryMap, id) }
 
 // FactoryMapPage is the factory map viewer (SPEC 5.16). Its template is
 // templates/factorymap.html; it also defines "factorymap-state", the region
@@ -270,10 +270,7 @@ func (h *factoryMapHandlers) slot(ctx context.Context) (release func(), ok bool)
 // factoryMapRoutes registers the factory map page and its pictures (SPEC
 // 5.16).
 func (s *server) factoryMapRoutes() {
-	h := &factoryMapHandlers{s: s}
-	if s.game != nil {
-		h.b = liveFactoryMap{c: s.game, w: s.worlds}
-	}
+	h := &factoryMapHandlers{s: s, b: liveFactoryMap{c: s.game, w: s.worlds}}
 	h.routes(s.mux, s.handleLong)
 }
 
@@ -289,13 +286,9 @@ func (h *factoryMapHandlers) routes(mux *http.ServeMux, long func(string, http.H
 }
 
 // world finds the world of the request. ok is false when the reply is
-// written: no server control, no such world, or one whose settings pages are
-// not open (a newer Foreman's or a broken one).
+// written: no such world, or one whose settings pages are not open (a newer
+// Foreman's or a broken one).
 func (h *factoryMapHandlers) world(w http.ResponseWriter, r *http.Request, u store.User) (world.Summary, bool) {
-	if h.b == nil {
-		h.s.notFound(w, r, u)
-		return world.Summary{}, false
-	}
 	sum, ok := h.s.findWorld(w, r, u)
 	if !ok {
 		return sum, false

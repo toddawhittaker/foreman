@@ -17,7 +17,7 @@ func TestMCPSettingDefaultsToOff(t *testing.T) {
 	if s.accessOn(ctx, mcpAccess) {
 		t.Error("a fresh database has MCP on")
 	}
-	if err := s.setAccess(ctx, mcpAccess, MCPOn, "alice"); err != nil || !s.accessOn(ctx, mcpAccess) {
+	if err := s.setAccess(ctx, mcpAccess, settingOn, "alice"); err != nil || !s.accessOn(ctx, mcpAccess) {
 		t.Errorf("after turning on: on=%v, err=%v", s.accessOn(ctx, mcpAccess), err)
 	}
 	cfg.MCPForcedOff = true
@@ -25,13 +25,13 @@ func TestMCPSettingDefaultsToOff(t *testing.T) {
 		t.Error("FOREMAN_MCP=off did not win over the setting")
 	}
 	cfg.MCPForcedOff = false
-	if err := s.setAccess(ctx, mcpAccess, MCPOff, "alice"); err != nil || s.accessOn(ctx, mcpAccess) {
+	if err := s.setAccess(ctx, mcpAccess, settingOff, "alice"); err != nil || s.accessOn(ctx, mcpAccess) {
 		t.Errorf("after turning off: on=%v, err=%v", s.accessOn(ctx, mcpAccess), err)
 	}
 	if err := hn.store.SetAppSetting(ctx, SettingMCP, "yes", "alice", hn.clock.Now()); err != nil || s.accessOn(ctx, mcpAccess) {
 		t.Errorf("a value other than on turned MCP on: err=%v", err)
 	}
-	_ = s.setAccess(ctx, mcpAccess, MCPOn, "alice")
+	_ = s.setAccess(ctx, mcpAccess, settingOn, "alice")
 	_ = hn.store.Close()
 	if s.accessOn(ctx, mcpAccess) {
 		t.Error("a setting that cannot be read counted as on")

@@ -269,9 +269,6 @@ func busyReason(err error) (i18n.Msg, bool) {
 }
 
 func (s *server) operationRunning(id string) bool {
-	if s.game == nil {
-		return false
-	}
 	op := s.game.Status(id).Operation
 	return op != nil && !op.Done
 }

@@ -488,12 +488,7 @@ func originMsg(o mods.Origin, anchors map[string]string, by map[string]world.Ins
 // makesNewMap reports whether the world's next start makes its map: it has
 // new_map set and no save (SPEC 5.6, 9.6).
 func (s *server) makesNewMap(id string) (bool, error) {
-	root, err := s.worlds.OpenWorld(id)
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = root.Close() }()
-	meta, err := world.ReadMeta(root)
+	meta, err := s.worlds.Meta(id)
 	if err != nil || meta.NewMap == nil {
 		return false, err
 	}
@@ -503,12 +498,7 @@ func (s *server) makesNewMap(id string) (bool, error) {
 
 // readModSettings is the world's mod-settings.dat, or nil when it has none.
 func (s *server) readModSettings(id string) ([]byte, error) {
-	root, err := s.worlds.OpenWorld(id)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = root.Close() }()
-	b, err := world.ReadSmallFile(root, path.Join(world.ModsDir, world.ModSettingsFile), MaxSettingsUpload)
+	b, err := s.worlds.ReadFile(id, path.Join(world.ModsDir, world.ModSettingsFile), MaxSettingsUpload)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

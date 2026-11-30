@@ -10,15 +10,18 @@ import (
 )
 
 // The app settings that turn MCP access (SPEC 21.2) and REST API access
-// (SPEC 23.8) on. Each holds On or Off, and a missing one means off.
+// (SPEC 23.8) on. Each holds settingOn or settingOff, and a missing one
+// means off.
 const (
 	SettingMCP = "mcp"
-	MCPOn      = "on"
-	MCPOff     = "off"
-
 	SettingAPI = "api"
-	APIOn      = "on"
-	APIOff     = "off"
+)
+
+// settingOn and settingOff are what an on-or-off app setting holds, and
+// what its form sends.
+const (
+	settingOn  = "on"
+	settingOff = "off"
 )
 
 // accessSwitch is one way in with a token, MCP or the REST API, which an
@@ -68,7 +71,7 @@ func (s *server) accessOn(ctx context.Context, a accessSwitch) bool {
 }
 
 // setAccess stores the admin's choice, which takes effect at once. v is
-// "on" or "off".
+// settingOn or settingOff.
 func (s *server) setAccess(ctx context.Context, a accessSwitch, v, by string) error {
 	return s.store.SetAppSetting(ctx, a.setting.Name, v, by, s.now())
 }
@@ -104,7 +107,7 @@ func (s *server) handleAccessSet(a accessSwitch) func(http.ResponseWriter, *http
 			return
 		}
 		v := r.PostFormValue(a.field)
-		if v != "on" && v != "off" {
+		if v != settingOn && v != settingOff {
 			s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
 			return
 		}

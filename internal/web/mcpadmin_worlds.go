@@ -149,7 +149,7 @@ func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in m
 	form.Set("game_version_typed", version)
 	line, _ := mapgen.Line(version)
 	if spaceAge == nil {
-		on := lineHasSpaceAge(line)
+		on := world.HasSpaceAge(line)
 		spaceAge = &on
 	}
 	if *spaceAge {

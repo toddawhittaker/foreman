@@ -116,6 +116,10 @@ func (l Labeller) label(loc json.RawMessage, name string) string {
 // HasSpaceAge reports whether the line ships Space Age (SPEC 9.7).
 func (l GameLine) HasSpaceAge() bool { return len(l.SpaceAgeMods) > 0 }
 
+// OnePlanet reports whether the line has a single surface and no planets
+// (SPEC 5.6).
+func (l GameLine) OnePlanet() bool { return l.onePlanet }
+
 func concat[T any](a, b []T) []T { return append(slices.Clone(a), b...) }
 
 // named returns the supported line with that exact name ("2.0").

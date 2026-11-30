@@ -141,7 +141,7 @@ func (s *server) handleWorldFileUpload(w http.ResponseWriter, r *http.Request, u
 		return
 	}
 	defer func() { _ = root.Close() }()
-	up, err := receiveInto(r, root, s.worlds.CreateWorldFileTemp, worldFileField, s.worlds.Dirs().Worlds, world.MaxWorldFile, map[string]string{})
+	up, err := receiveInto(r, s.worlds.CreateWorldFileTemp, root.Remove, worldFileField, s.worlds.Dirs().Worlds, world.MaxWorldFile, map[string]string{})
 	if err != nil {
 		if msg := worldFileFormError(err); !msg.IsZero() {
 			s.importPageWith(w, r, u, http.StatusUnprocessableEntity, ImportForm{Download: true}, ImportForm{Download: true}, nil, msg)
@@ -183,11 +183,9 @@ func clipName(name string) string {
 // worldFilePreview renders the preview with what this host knows about the
 // file's game image.
 func (s *server) worldFilePreview(w http.ResponseWriter, r *http.Request, u store.User, status int, p WorldFilePage) {
-	p.CanDownload = s.game != nil
-	if s.game != nil {
-		has, err := s.game.HasImage(r.Context(), p.Info.GameVersion)
-		p.ImageHere = err == nil && has
-	}
+	p.CanDownload = true
+	has, err := s.game.HasImage(r.Context(), p.Info.GameVersion)
+	p.ImageHere = err == nil && has
 	s.page(w, r, status, u.Username, p)
 }
 
@@ -231,7 +229,7 @@ func (s *server) handleWorldFileConfirm(w http.ResponseWriter, r *http.Request, 
 		detail = "world file made by Foreman " + v
 	}
 	s.audit(r.Context(), actor(u), AuditWorldImport, id, detail)
-	if p.Download && s.game != nil {
+	if p.Download {
 		s.downloadFor(r.Context(), map[string]string{info.GameVersion: id}, actor(u))
 	}
 	http.Redirect(w, r, importedPath(id, false), http.StatusSeeOther)

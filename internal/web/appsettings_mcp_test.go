@@ -11,8 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/modportal"
 	"github.com/toddawhittaker/foreman/internal/modportal/modportaltest"
@@ -85,7 +83,7 @@ func TestMCPSetForemanSettingsRangeEnds(t *testing.T) {
 			}
 		}
 		for _, bad := range []any{d.Min - 1, d.Max + 1, -1, 2.5, 1 << 40} {
-			res, err := r.cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "set_foreman_settings", Arguments: map[string]any{d.Key: bad}})
+			res, err := callTool(t, context.Background(), r.cs, "set_foreman_settings", map[string]any{d.Key: bad})
 			if err == nil && (!res.IsError || strings.Contains(asJSON(res.StructuredContent), confirmCodeKey)) {
 				t.Errorf("%s=%v accepted: %s", d.Key, bad, resultText(res))
 			}

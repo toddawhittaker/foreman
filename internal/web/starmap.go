@@ -162,9 +162,6 @@ const starMapName = "starmap.svg"
 // worldStarMap is a world's star map from its cached planets run, without
 // starting one; tests replace it. False when the run is not cached.
 var worldStarMap = func(s *server, id string) (mapgen.StarMap, bool) {
-	if s.game == nil {
-		return mapgen.StarMap{}, false
-	}
 	defs, ok := s.game.CachedModPlanetDefs(id)
 	if !ok || defs == nil {
 		return mapgen.StarMap{}, false

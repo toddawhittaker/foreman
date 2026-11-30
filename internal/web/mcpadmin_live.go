@@ -17,9 +17,6 @@ import (
 // and the console (SPEC 21.7, 7.7, 3.7, 8.2, 8.4). All need server control.
 // Forced stop, kick, ban and console commands are two-step (SPEC 21.8).
 func (s *server) addLiveTools(srv *mcp.Server) {
-	if s.game == nil {
-		return
-	}
 	mcp.AddTool(srv, &mcp.Tool{Name: "force_stop", Annotations: twoStep,
 		Description: "Stop a world's game at once, without warning players and without saving, in two calls: the first returns a preview and a confirm_code " +
 			"and changes nothing; the second repeats the arguments with the code. Progress since the last save is lost, and any start, stop, restart, " +

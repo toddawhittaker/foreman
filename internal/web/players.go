@@ -25,7 +25,9 @@ const PathPlayerAction = "/worlds/{id}/players/{action}"
 // goes back to (checked as SPEC 14.17).
 const returnField = "return"
 
-func playerPath(id, action string) string { return worldPath(id) + "/players/" + action }
+func playerPath(id, action string) string {
+	return strings.Replace(worldURL(PathPlayerAction, id), "{action}", action, 1)
+}
 
 func (s *server) playersRoutes() {
 	s.mux.HandleFunc("GET "+PathPlayerAction, s.requireUser(s.handlePlayerConfirm))
@@ -218,7 +220,7 @@ func (PlayerActionPage) MaxReason() int { return gamesettings.MaxReasonChars }
 // confirmation.
 func (s *server) playerAction(w http.ResponseWriter, r *http.Request, u store.User, confirm bool) (game.PlayerAction, bool) {
 	a := game.PlayerAction(r.PathValue("action"))
-	if !a.Known() || (confirm && !a.TakesReason()) || s.game == nil {
+	if !a.Known() || (confirm && !a.TakesReason()) {
 		s.notFound(w, r, u)
 		return "", false
 	}

@@ -84,12 +84,13 @@ const maxFieldBytes = 1 << 10
 // values. Text fields sent after the file are not read.
 func receiveFileWithFields(r *http.Request, root *os.Root, dir, field, spaceDir string, limit int64, values map[string]string) (uploaded, error) {
 	create := func() (*os.File, string, error) { return world.CreateTemp(root, dir) }
-	return receiveInto(r, root, create, field, spaceDir, limit, values)
+	return receiveInto(r, create, root.Remove, field, spaceDir, limit, values)
 }
 
 // receiveInto is receiveFileWithFields with the temp file made by create,
-// which returns it open with its name relative to root.
-func receiveInto(r *http.Request, root *os.Root, create func() (*os.File, string, error), field, spaceDir string, limit int64, values map[string]string) (uploaded, error) {
+// which returns it open with its name, and removed by remove when the
+// upload fails.
+func receiveInto(r *http.Request, create func() (*os.File, string, error), remove func(name string) error, field, spaceDir string, limit int64, values map[string]string) (uploaded, error) {
 	if r.ContentLength > limit {
 		return uploaded{}, tooLarge(limit)
 	}
@@ -141,7 +142,7 @@ func receiveInto(r *http.Request, root *os.Root, create func() (*os.File, string
 			err = cerr
 		}
 		if err != nil {
-			_ = root.Remove(temp)
+			_ = remove(temp)
 			return uploaded{}, bodyError(err, limit)
 		}
 		return up, nil

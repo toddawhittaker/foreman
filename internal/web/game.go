@@ -415,23 +415,10 @@ func (g *gameRuns) watch() <-chan struct{} {
 
 func actor(u store.User) game.Actor { return game.Actor{UserID: u.ID, Username: u.Username} }
 
-// home is where setup and sign-in land: the Server page, or the world list
-// in a mode without server control.
-func (s *server) home() string {
-	if s.game == nil {
-		return PathWorlds
-	}
-	return PathServer
-}
+// home is where setup and sign-in land: the Server page.
+func (s *server) home() string { return PathServer }
 
 func (s *server) gameRoutes() {
-	if s.game == nil {
-		// No server control in this mode: the home page is the world list.
-		s.mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, PathWorlds, http.StatusSeeOther)
-		})
-		return
-	}
 	s.mux.HandleFunc("GET /{$}", s.requireUser(s.handleServer))
 	s.mux.HandleFunc("POST "+PathGameStart, s.requireUser(s.handleStart))
 	s.mux.HandleFunc("GET "+PathGameStop, s.requireUser(s.handleStopForm))

@@ -150,8 +150,8 @@ func extract(version string) error {
 	if err != nil {
 		return err
 	}
-	if line == "1.1" {
-		// 1.1 has no planet prototypes: Nauvis uses every control.
+	if gl.OnePlanet() {
+		// A one-planet line has no planet prototypes: Nauvis uses every control.
 		var names []string
 		for n := range base.Controls {
 			names = append(names, n)
@@ -201,7 +201,7 @@ func extract(version string) error {
 	if err := extractMapSettings(version); err != nil {
 		return err
 	}
-	if len(gl.SpaceAgeMods) > 0 {
+	if gl.HasSpaceAge() {
 		if err := extractStarMap(image, version, gl); err != nil {
 			return fmt.Errorf("star map: %w", err)
 		}

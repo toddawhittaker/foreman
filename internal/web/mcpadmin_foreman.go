@@ -185,9 +185,9 @@ func (s *server) mcpForemanSettings(ctx context.Context, _ *mcp.CallToolRequest,
 
 func onOff(on bool) string {
 	if on {
-		return "on"
+		return settingOn
 	}
-	return "off"
+	return settingOff
 }
 
 type mcpScheduleIn struct {

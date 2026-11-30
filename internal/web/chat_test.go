@@ -410,15 +410,6 @@ func TestChatNeedsSignIn(t *testing.T) {
 	}
 }
 
-// A mode without server control has no chat: the tab goes to the Worlds page.
-func TestChatWithoutServerControl(t *testing.T) {
-	hn := newHarness(t, nil)
-	rec := hn.get(PathChat)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != PathWorlds {
-		t.Errorf("GET %s: %d to %q", PathChat, rec.Code, rec.Header().Get("Location"))
-	}
-}
-
 // SPEC 14.8: a secret in a chat line, in a message an admin types, or in
 // either one's audit entry reaches neither the tab, its stream nor the audit log.
 func TestChatNeverShowsASecret(t *testing.T) {

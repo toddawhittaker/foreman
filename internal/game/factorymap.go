@@ -402,12 +402,8 @@ func (c *Controller) removeFactoryMap(id string) error {
 // worldExists is whether the world's folder is there. Only a folder known to
 // be gone counts as no world, so a passing fault never removes a picture.
 func (c *Controller) worldExists(id string) bool {
-	root, err := c.worlds.OpenWorld(id)
-	if err != nil {
-		return !errors.Is(err, fs.ErrNotExist)
-	}
-	_ = root.Close()
-	return true
+	err := c.worlds.FolderThere(id)
+	return err == nil || !errors.Is(err, fs.ErrNotExist)
 }
 
 // replaceIfWorld keeps d while the world exists. It looks again after the

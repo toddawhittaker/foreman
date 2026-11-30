@@ -21,9 +21,6 @@ func (s *server) addVersionTools(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_game_versions", Annotations: readOnly,
 		Description: "List the Factorio versions that have game images, newest last, marking the stable and experimental releases. " +
 			"With world_id, only versions newer than the world's, which update_game_version can move it to, and whether it can be rolled back."}, s.mcpListGameVersions)
-	if s.game == nil {
-		return
-	}
 	mcp.AddTool(srv, &mcp.Tool{Name: "update_game_version", Annotations: twoStep,
 		Description: "Move a world to a newer Factorio version, in two steps, as the world's Update page does. " +
 			"The first call changes nothing and returns a preview and a confirm_code; call again with the same arguments and the code to update. " +
