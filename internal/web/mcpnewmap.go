@@ -144,13 +144,16 @@ func mcpNewMapRefusal(sum world.Summary, meta world.Meta) error {
 }
 
 // mcpNewMapMeta reads the world.json of the world a call names, and refuses
-// a world with a save or one not waiting for a map.
+// a world with a save or one not waiting for a map, in step 4's words.
 func (s *server) mcpNewMapMeta(sum world.Summary) (world.Meta, error) {
 	meta, err := s.readWorldMeta(sum.ID)
 	if err != nil {
 		return world.Meta{}, s.mcpWorldFail("read the world", err)
 	}
-	return meta, mcpNewMapRefusal(sum, meta)
+	if err := mcpNewMapRefusal(sum, meta); err != nil {
+		return meta, s.mcpNewMapSaveFail(err)
+	}
+	return meta, nil
 }
 
 // mcpNewMapFor reads what a world's settings are laid out from, for a world
@@ -516,7 +519,8 @@ func mcpNewMapPost(w mcpNewMapWorld, in mcpSetNewMapIn) (url.Values, error) {
 		if in.Preset != "" || in.Seed != "" || len(in.Controls) > 0 {
 			return nil, errors.New("map_exchange_string sets the whole map: give it alone, without preset, seed or controls")
 		}
-		return url.Values{"mode": {modeExchange}, "exchange": {in.MapExchange}}, nil
+		// The preset's form, which the string's own files then replace.
+		return url.Values{}, nil
 	}
 	preset := cmp.Or(in.Preset, defaultPreset)
 	if !slices.Contains(mapgen.Presets(w.line), preset) {
@@ -531,7 +535,6 @@ func mcpNewMapPost(w mcpNewMapWorld, in mcpSetNewMapIn) (url.Values, error) {
 		post[k] = v
 	}
 	maps.Copy(post, overrides)
-	post.Set("mode", modeSettings)
 	post.Set("preset", preset)
 	post.Set("filled_from", preset)
 	post.Set(settingsShown, "1")
@@ -557,7 +560,7 @@ func (s *server) mcpSetNewMap(ctx context.Context, req *mcp.CallToolRequest, in 
 	// In step 4's order: a world with a save is told so even while its server runs.
 	meta, err := s.mcpNewMapMeta(sum)
 	if err != nil {
-		return nil, mcpSetNewMapOut{}, s.mcpNewMapSaveFail(err)
+		return nil, mcpSetNewMapOut{}, err
 	}
 	// Checked before the planet run too; the check that counts runs again
 	// under the world's lock in SetNewMap.
@@ -578,6 +581,9 @@ func (s *server) mcpSetNewMap(ctx context.Context, req *mcp.CallToolRequest, in 
 		return nil, mcpSetNewMapOut{}, err
 	}
 	f, files, ok := readMapForm(post, kindGenerate, newMapInput(w.sum, w.cat))
+	if in.MapExchange != "" {
+		files, ok = f.useExchange(in.MapExchange, w.sum.GameVersion, generateOtherLine)
+	}
 	if !ok {
 		return nil, mcpSetNewMapOut{}, mcpProblems("the map settings were not saved", f.Problems())
 	}

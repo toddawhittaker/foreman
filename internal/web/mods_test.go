@@ -1182,3 +1182,41 @@ func TestPlanFormReadsUntickedOrphansAsKept(t *testing.T) {
 		t.Fatalf("round trip kept = %v", g.Kept)
 	}
 }
+
+// SPEC 9.7, 22.3: every mod a supported game ships is named in the reader's
+// language, never by its raw name; the recycler is built in from 2.1.
+func TestEveryBuiltinModHasATitle(t *testing.T) {
+	for _, v := range []string{"1.1.110", "2.0.77", "2.1.24"} {
+		for _, name := range world.BuiltinMods(v) {
+			if builtinTitle(name).IsZero() {
+				t.Errorf("%s: the built-in mod %q has no title", v, name)
+			}
+		}
+	}
+	for lang, want := range map[string]string{"en": "Recycler", "de": "Wiederverwerter", "zh-Hans": "回收机"} {
+		l, _ := i18n.Parse(lang)
+		if got := l.Format(builtinTitle("recycler")); got != want {
+			t.Errorf("%s: recycler is %q, want the game's own %q", lang, got, want)
+		}
+	}
+}
+
+// SPEC 9.7, 14.10: a zip whose info.json names a mod the game ships is
+// refused by its plan, which says the mod is built in and offers no apply,
+// so the zip never poses as the built-in mod in the list.
+func TestModUploadRefusesABuiltinName(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.world20("Base")
+	for _, name := range []string{"space-age", "base", "quality", "elevated-rails"} {
+		rep := g.postMultipart(modsPath(id)+"/upload", [][2]string{{"kind", "upload"}}, "mod", name+"_2.0.0.zip", modZip(t, name, "2.0.0"))
+		if rep.StatusCode != http.StatusConflict || !strings.Contains(rep.body, "is built into the game") || strings.Contains(rep.body, `id="act-apply"`) {
+			t.Errorf("%s: %d\n%s", name, rep.StatusCode, rep.body)
+		}
+		if rep := g.post(modsPath(id)+"/plan", planValues(t, rep.body)); rep.StatusCode == http.StatusSeeOther {
+			t.Errorf("%s: the plan was applied", name)
+		}
+		if g.hasFile(id, name+"_2.0.0.zip") {
+			t.Errorf("%s: the zip was placed", name)
+		}
+	}
+}

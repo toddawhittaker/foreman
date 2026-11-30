@@ -485,6 +485,7 @@
   "mods.builtin.space_age": "Space Age",
   "mods.builtin.quality": "Calidad",
   "mods.builtin.elevated_rails": "Vías elevadas",
+  "mods.builtin.recycler": "Recicladora",
   "mods.hit.clash.label": "Por qué {mod} puede no funcionar aquí",
   "mods.hit.clash.dlc_on": "{mod} no puede funcionar junto con {dlc}. Desactiva Space Age en este mundo o elige otro mod.",
   "mods.hit.clash.dlc_off": "{mod} necesita {dlc}, que viene con Space Age. Activa Space Age en este mundo o elige otro mod.",

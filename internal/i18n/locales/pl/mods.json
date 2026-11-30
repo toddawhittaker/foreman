@@ -525,6 +525,7 @@
   "mods.builtin.space_age": "Era Kosmosu",
   "mods.builtin.quality": "Jakość",
   "mods.builtin.elevated_rails": "Estakady kolejowe",
+  "mods.builtin.recycler": "Recykler",
   "mods.hit.clash.label": "Dlaczego {mod} może tu nie działać",
   "mods.hit.clash.dlc_on": "{mod} nie może działać razem z modem {dlc}. Należy wyłączyć Erę Kosmosu w tym świecie lub wybrać inny mod.",
   "mods.hit.clash.dlc_off": "{mod} wymaga modu {dlc}, który należy do Ery Kosmosu. Należy włączyć Erę Kosmosu w tym świecie lub wybrać inny mod.",

@@ -485,6 +485,7 @@
   "mods.builtin.space_age": "l'Ère spatiale",
   "mods.builtin.quality": "Qualité",
   "mods.builtin.elevated_rails": "Rails surélevés",
+  "mods.builtin.recycler": "Recycleur",
   "mods.hit.clash.label": "Pourquoi {mod} risque de ne pas fonctionner ici",
   "mods.hit.clash.dlc_on": "{mod} ne peut pas fonctionner avec {dlc}. Désactivez l'Ère spatiale pour ce monde, ou choisissez un autre mod.",
   "mods.hit.clash.dlc_off": "{mod} requiert {dlc}, fourni avec l'Ère spatiale. Activez l'Ère spatiale pour ce monde, ou choisissez un autre mod.",

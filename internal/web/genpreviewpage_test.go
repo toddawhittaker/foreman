@@ -3,8 +3,12 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/toddawhittaker/foreman/internal/world"
 )
 
 // SPEC 5.6: without script, Preview map on step 3 answers with step 3
@@ -53,5 +57,31 @@ func TestAPreviewOfNoWorldRunsNoGame(t *testing.T) {
 	}
 	if len(prev.got) != 0 {
 		t.Errorf("%d previews ran", len(prev.got))
+	}
+}
+
+// SPEC 5.6: the page without script carries what the scripted page keeps
+// around its preview: step 3 marked (none) when the world has no mod
+// settings, and the note naming the controls its mods no longer add.
+func TestPreviewPageWithoutScriptKeepsStepNoneAndGoneControls(t *testing.T) {
+	hn := newGenerateHarness(t, &fakePreviewer{})
+	c := hn.signIn()
+	id := newMapWorld(t, hn, c)
+	file := filepath.Join(hn.worlds.Dirs().Worlds, id, "config", world.MapGenSettingsFile)
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(`{"autoplace_controls":{"fake-ore":{"frequency":1,"size":1,"richness":1}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	scripted := getLong(hn, newMapPath(id)+"?wait=1", c).Body.String()
+	body := hn.postLong(PathGeneratePreview, generateForm(previewWorldField, id, "seed", "9"), c).Body.String()
+	for _, want := range []string{"Mod settings (none)", `id="newmap-gone"`, ">fake-ore<"} {
+		if !strings.Contains(scripted, want) {
+			t.Fatalf("the scripted page lacks %q", want)
+		}
+		if !strings.Contains(body, want) {
+			t.Errorf("the page without script lacks %q", want)
+		}
 	}
 }

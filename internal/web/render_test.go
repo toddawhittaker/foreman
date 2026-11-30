@@ -477,7 +477,7 @@ func TestVersionFragments(t *testing.T) {
 // generateCase is the Generate form as first offered, with edit applied.
 func generateCase(edit func(*GenerateForm)) GenerateForm {
 	f := GenerateForm{Version: "2.0.77", DefaultVersion: "2.0.77", SpaceAge: true, Download: true, CanDownload: true,
-		Mode: modeSettings, Preset: "default", Presets: mapgen.Presets("2.0"), Line: "2.0", MapKey: "2.0|1", Tab: tabResources}
+		Preset: "default", Presets: mapgen.Presets("2.0"), Line: "2.0", MapKey: "2.0|1", Tab: tabResources}
 	f.cat = mapgen.Builtin("2.0", true)
 	f.fill("2.0.77", &MapGenText{Value: "42"})
 	if edit != nil {
