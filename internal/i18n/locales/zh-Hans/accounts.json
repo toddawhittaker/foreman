@@ -35,6 +35,7 @@
   "accounts.setup.confirm.missing": "请再次输入密码",
   "accounts.setup.confirm.mismatch": "请在两个字段中输入相同的密码",
   "accounts.setup.submit": "创建管理员账户",
+  "accounts.setup.wrong_origin": "只接受来自 FOREMAN_PUBLIC_URL 中地址页面的初始设置。请在该地址打开 Foreman 后再试。",
   "accounts.signedout.title": "已退出登录",
   "accounts.signedout.heading": "已退出登录",
   "accounts.signedout.text": "此设备上的会话已结束。",

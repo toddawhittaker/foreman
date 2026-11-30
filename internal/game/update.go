@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -45,13 +44,12 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 		return err
 	}
 	detail := updateDetail(meta.GameVersion, version, opts)
-	// Not IsRefusal errors, but still refusals: nothing was done.
 	if err := world.CheckUpdateTarget(meta, version); err != nil {
-		return c.refused(ctx, by, AuditUpdate, id, detail, err)
+		return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
 	}
 	// A game the stop would refuse is refused before the download.
 	if _, err := c.planStop(ctx, c.world(id)); err != nil && !errors.Is(err, ErrNotRunning) {
-		return c.refused(ctx, by, AuditUpdate, id, detail, err)
+		return c.checkFailed(ctx, by, AuditUpdate, id, detail, stopRefusal(err))
 	}
 	opts.running = IsRunning(c.Status(id).State)
 	if _, err := c.precheckReadOnly(ctx, id, version, opts); err != nil {
@@ -88,16 +86,8 @@ func updateDetail(from, to string, opts StartOptions) string {
 // updateLocked runs the update steps. The caller holds the world's lock.
 func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, version, ref string, countdown time.Duration, opts StartOptions) error {
 	id := o.w.id
-	o.begin(StepDownload)
-	if _, err := c.docker.InspectImage(ctx, ref); errors.Is(err, docker.ErrNotFound) {
-		if err := c.docker.PullImage(ctx, ref); err != nil {
-			return fmt.Errorf("download %s: %w", ref, err)
-		}
-		o.done(StepDownload)
-	} else if err != nil {
+	if err := c.downloadStep(ctx, o, ref); err != nil {
 		return err
-	} else {
-		o.skip(StepDownload)
 	}
 
 	wasRunning, err := c.stopIfRunning(ctx, o, countdown)

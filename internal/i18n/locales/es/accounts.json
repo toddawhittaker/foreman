@@ -40,6 +40,7 @@
   "accounts.setup.confirm.missing": "Vuelve a escribir la contraseña",
   "accounts.setup.confirm.mismatch": "Escribe la misma contraseña en los dos campos",
   "accounts.setup.submit": "Crear cuenta de administrador",
+  "accounts.setup.wrong_origin": "La configuración inicial solo se acepta desde una página en la dirección de FOREMAN_PUBLIC_URL. Abre Foreman en esa dirección y vuelve a intentarlo.",
   "accounts.signedout.title": "Sesión cerrada",
   "accounts.signedout.heading": "Has cerrado la sesión",
   "accounts.signedout.text": "Tu sesión en este dispositivo ha terminado.",

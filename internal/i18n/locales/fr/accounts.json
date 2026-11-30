@@ -40,6 +40,7 @@
   "accounts.setup.confirm.missing": "Saisissez de nouveau le mot de passe",
   "accounts.setup.confirm.mismatch": "Saisissez le même mot de passe dans les deux champs",
   "accounts.setup.submit": "Créer le compte administrateur",
+  "accounts.setup.wrong_origin": "La configuration initiale n’est acceptée que depuis une page à l’adresse indiquée dans FOREMAN_PUBLIC_URL. Ouvrez Foreman à cette adresse et réessayez.",
   "accounts.signedout.title": "Déconnecté",
   "accounts.signedout.heading": "Vous avez été déconnecté",
   "accounts.signedout.text": "Votre session sur cet appareil est terminée.",

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -67,6 +69,11 @@ func (s *server) handleSetupForm(w http.ResponseWriter, r *http.Request) {
 // create atomic, so two racing posts cannot both succeed.
 func (s *server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if !s.setupOriginAllowed(r) {
+		s.log.Info("setup refused: the page is not at FOREMAN_PUBLIC_URL", "client", auth.ClientAddr(r, s.cfg.TrustedProxies))
+		s.page(w, r, http.StatusForbidden, "", ErrorPage{Status: http.StatusForbidden, Detail: i18n.M("accounts.setup.wrong_origin")})
+		return
+	}
 	has, err := s.store.HasUsers(ctx)
 	if err != nil {
 		s.fail(w, r, "check for users", err)
@@ -100,7 +107,13 @@ func (s *server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hash, err := auth.Hash(password)
+	hash, err := auth.HashLimited(password)
+	if errors.Is(err, auth.ErrBusy) {
+		s.log.Info("setup refused: busy", "client", auth.ClientAddr(r, s.cfg.TrustedProxies))
+		w.Header().Set("Retry-After", "1")
+		s.page(w, r, http.StatusServiceUnavailable, "", ErrorPage{Status: http.StatusServiceUnavailable, Detail: i18n.M("accounts.signin.busy")})
+		return
+	}
 	if err != nil {
 		s.fail(w, r, "hash password", err)
 		return
@@ -121,6 +134,42 @@ func (s *server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, s.home(), http.StatusSeeOther)
+}
+
+// setupOriginAllowed reports whether a setup post came from a page Foreman
+// serves (SPEC 12.3). The cross-origin check accepts an Origin equal to
+// Host, which a page that rebinds its own name to Foreman's address meets.
+// Such a page's Origin still carries its own name, and a proxy rewrites
+// Host but not Origin, so with FOREMAN_PUBLIC_URL set the Origin must name
+// that URL's host, a literal IP address or localhost, none of which a
+// rebinding page can serve from. A post with no Origin passes only when it
+// has no fetch metadata either: a browser that sends Sec-Fetch-Site also
+// sends Origin on a POST, and a client that sends neither, such as curl,
+// is not a page in a browser. Taking an IP address or localhost is safe
+// only because the cross-origin check (SPEC 14.7) runs first and refuses a
+// cross-site post from a page served there.
+func (s *server) setupOriginAllowed(r *http.Request) bool {
+	pub := s.cfg.PublicURL
+	if pub == nil {
+		return true
+	}
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return r.Header.Get("Sec-Fetch-Site") == ""
+	}
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	host := strings.TrimSuffix(u.Hostname(), ".")
+	if host == "" {
+		return false
+	}
+	if strings.EqualFold(host, strings.TrimSuffix(pub.Hostname(), ".")) || strings.EqualFold(host, "localhost") {
+		return true
+	}
+	_, err = netip.ParseAddr(host)
+	return err == nil
 }
 
 func (s *server) handleSignInForm(w http.ResponseWriter, r *http.Request) {
@@ -180,7 +229,7 @@ func (s *server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.log.Error("stored password hash is unusable", "username", clip(username), "error", err)
+		s.log.Error("stored password hash is unusable", "user_id", u.ID, "error", err)
 	}
 	if err != nil || !ok {
 		s.signInFailed(w, r, pg, client)

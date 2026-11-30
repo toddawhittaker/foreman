@@ -300,7 +300,7 @@ func (s *server) handlePasswordChange(w http.ResponseWriter, r *http.Request, u 
 		return
 	}
 	if err != nil {
-		s.log.Error("stored password hash is unusable", "username", clip(u.Username), "error", err)
+		s.log.Error("stored password hash is unusable", "user_id", u.ID, "error", err)
 	}
 	if err != nil || !ok {
 		s.log.Info("password change: wrong current password", "client", client)

@@ -3150,7 +3150,19 @@ users, Foreman shows a one-time setup page to create the first admin; the
 page is reachable only until an admin exists. When `local` is not an
 enabled sign-in method there is no setup page, and the first user to
 arrive through trusted headers (12.5) becomes the admin. The setup page
-reports every problem with its fields at once. (P0)
+reports every problem with its fields at once. When `FOREMAN_PUBLIC_URL`
+is set, a setup post is accepted only when its `Origin` names that URL's
+host (letters in any case, any port, one trailing dot ignored), a literal
+IP address or `localhost`, or when it carries neither `Origin` nor
+`Sec-Fetch-Site`, as a client outside a browser does. Any other post,
+including an `Origin` of `null`, gets a 403 page that says setup must be
+opened at the address in `FOREMAN_PUBLIC_URL`. A page that rebinds its own
+name to Foreman's address sends that name as its `Origin`, and a proxy
+rewrites `Host` but not `Origin`, so such a page cannot create the first
+admin. A browser too old to send either header (Firefox before version 70)
+passes as a client outside a browser does; that risk is accepted, because
+refusing every post without an `Origin` would refuse setup from `curl`.
+(P0)
 
 12.4. Passwords are stored with a slow, salted password hash, chosen in
 docs/STACK.md. A password has at least 12 characters. Sign-in failures
@@ -3166,8 +3178,16 @@ form) and on `,`, and a required group that contains either is refused at
 startup. A user outside the group gets a 403 page.
 Foreman honours these headers **only** on requests whose direct peer address is
 inside `FOREMAN_TRUSTED_PROXIES` (a list of address ranges). From any
-other address the headers are ignored. A user seen for the first time is
-created automatically. (P0)
+other address the headers are ignored. A user header or a groups header
+that arrives more than once is refused like a user outside the group,
+because a proxy that appends rather than replaces passes the client's own
+copy along. This catches separate header lines only: a proxy that joins
+the client's forged line and its own into one comma-separated line is not
+detected, so the proxy must remove the user and groups headers a client
+sent before it adds its own. A user seen for the first time is created automatically, and
+a returning one is matched by name. **Accepted risk:** if the identity
+provider lets people rename themselves, a group member who takes another
+user's name signs in as the Foreman user with that name. (P0)
 
 12.6. Sign-in methods are turned on with `FOREMAN_AUTH_METHODS` (3.2). If
 trusted headers are enabled and `FOREMAN_TRUSTED_PROXIES` is empty,

@@ -79,6 +79,7 @@ type Daemon struct {
 	os         string // the Os GET /version reports; empty reports none
 	images     map[string]bool
 	pullFail   map[string]string
+	pullGone   map[string]bool
 	pulls      []string
 	containers []*Container
 	serial     int
@@ -114,6 +115,7 @@ func New(t testing.TB) *Daemon {
 		apiVersion: docker.MaxAPIVersion,
 		images:     map[string]bool{},
 		pullFail:   map[string]string{},
+		pullGone:   map[string]bool{},
 		callFail:   map[string]failure{},
 		portInUse:  map[string]string{},
 		changed:    make(chan struct{}),
@@ -243,6 +245,15 @@ func (d *Daemon) FailPull(ref, message string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.pullFail[ref] = message
+}
+
+// FailPullNotFound makes pulling ref fail the way a real daemon answers for
+// a tag the registry does not have: a 404 whose body says "manifest
+// unknown", before any progress is streamed.
+func (d *Daemon) FailPullNotFound(ref string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.pullGone[ref] = true
 }
 
 // Pulls lists the references pulled so far, in order.

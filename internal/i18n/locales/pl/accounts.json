@@ -45,6 +45,7 @@
   "accounts.setup.confirm.missing": "Należy podać hasło ponownie",
   "accounts.setup.confirm.mismatch": "W obu polach należy podać to samo hasło",
   "accounts.setup.submit": "Utwórz konto administratora",
+  "accounts.setup.wrong_origin": "Konfiguracja początkowa jest przyjmowana tylko ze strony pod adresem z FOREMAN_PUBLIC_URL. Należy otworzyć Foremana pod tym adresem i spróbować ponownie.",
   "accounts.signedout.title": "Wylogowano",
   "accounts.signedout.heading": "Wylogowano z Foremana",
   "accounts.signedout.text": "Sesja na tym urządzeniu została zakończona.",

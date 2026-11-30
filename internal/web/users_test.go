@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -252,5 +253,31 @@ func TestPasswordChangeRefusedWithoutPassword(t *testing.T) {
 	}
 	if u, _, _ := hn.store.UserByUsername(context.Background(), "bob"); u.PasswordHash != "" {
 		t.Error("a proxy user got a password")
+	}
+}
+
+// SPEC 14.14: an unusable stored hash met in a password change is logged
+// with the user id, never the username.
+func TestPasswordChangeUnusableHashLogsUserIDNotName(t *testing.T) {
+	hn := newHarness(t, nil)
+	c := hn.signIn()
+	u, _, err := hn.store.UserByUsername(context.Background(), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := hn.store.SetPasswordHash(context.Background(), u.ID, "not-a-hash"); err != nil {
+		t.Fatal(err)
+	}
+	mark := len(hn.logs.String())
+	rec := hn.post(pathUserPassword, passwordForm(testPassword, newPassword, newPassword), withCookie(c))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("got %d, want 401", rec.Code)
+	}
+	logs := hn.logs.String()[mark:]
+	if !strings.Contains(logs, "stored password hash is unusable") || !strings.Contains(logs, fmt.Sprintf(`"user_id":%d`, u.ID)) {
+		t.Errorf("no unusable-hash line with the user id: %s", logs)
+	}
+	if strings.Contains(logs, `"username"`) || strings.Contains(logs, "alice") {
+		t.Errorf("the log names the user: %s", logs)
 	}
 }
