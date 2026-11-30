@@ -531,7 +531,6 @@
     background-image: linear-gradient(CanvasText, CanvasText);
   }
 
-  /* The solid crash-looping badge loses its fill, so it keeps a heavy edge. */
   .state--crash-looping {
     border-width: 3px;
   }
