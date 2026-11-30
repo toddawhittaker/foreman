@@ -36,6 +36,7 @@
   "favorites.error.settings_broken": "Ustawienia serwera tego świata nie są poprawnym JSON, więc nie utworzono ulubionego. Najpierw należy je poprawić na karcie Ustawienia gry.",
   "favorites.error.too_big": "Ten świat ma zbyt wiele modyfikacji lub ustawień, aby zapisać go jako ulubiony.",
   "favorites.error.gone": "Ten ulubiony już nie istnieje lub jego pliki są uszkodzone. Należy wybrać inny ulubiony albo generować bez niego.",
+  "favorites.error.unreadable": "Foreman nie mógł odczytać tego ulubionego. Szczegóły są w dzienniku Foremana.",
   "favorites.start.heading": "Zacznij od ulubionego",
   "favorites.start.label": "Ulubiony",
   "favorites.start.button": "Użyj ulubionego",

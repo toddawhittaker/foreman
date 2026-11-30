@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	mrand "math/rand/v2"
 	"net/http"
 	"net/url"
@@ -252,14 +253,20 @@ func (f GenerateForm) favoriteMap() bool {
 }
 
 // readFavorite reads the favorite a form names: nil when it names none or
-// favorites are off, and a missing or damaged one is a form error.
+// favorites are off. A missing or broken one is gone; any other failure is
+// logged and worded as one, so a disk or permission fault does not read as
+// a deleted favorite (SPEC 5.12). Either is a form error.
 func (s *server) readFavorite(id string) (*world.Favorite, world.FavoriteFiles, i18n.Msg) {
 	if id == "" || s.favorites == nil {
 		return nil, world.FavoriteFiles{}, i18n.Msg{}
 	}
 	fav, files, err := s.favorites.Get(id)
-	if err != nil {
+	switch {
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, world.ErrFavoriteBroken):
 		return nil, world.FavoriteFiles{}, i18n.M("favorites.error.gone")
+	case err != nil:
+		s.log.Error("read the favorite", "favorite", id, "error", err)
+		return nil, world.FavoriteFiles{}, i18n.M("favorites.error.unreadable")
 	}
 	return &fav, files, i18n.Msg{}
 }

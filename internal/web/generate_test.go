@@ -1061,3 +1061,31 @@ func TestGeneratePostWithAGoneFavorite(t *testing.T) {
 		t.Error("a world was made from a gone favorite")
 	}
 }
+
+// SPEC 5.12, 14: a favorite Foreman cannot read is a failure to read, on
+// the chooser and in the log, not a favorite that is gone; no world is made.
+func TestGenerateTellsAGoneFavoriteFromAFailedRead(t *testing.T) {
+	hn, favs := newFavoritesHarness(t)
+	c := hn.signIn()
+	hn.withActive("2.0.77")
+	favID, err := favs.Make(context.Background(), favSource(t, hn), "Club")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lockFolder(t, filepath.Join(favoritesFolder(t), favID))
+	n := hn.worldCount()
+	for what, body := range map[string]string{
+		"page": hn.get(generateFromPath(favID), withCookie(c)).Body.String(),
+		"post": hn.postLong(PathGenerate, generateForm("favorite", favID), c).Body.String(),
+	} {
+		if strings.Contains(body, "no longer exists") || !strings.Contains(body, "Foreman could not read that favorite") {
+			t.Errorf("%s: the chooser does not say the favorite could not be read", what)
+		}
+	}
+	if !strings.Contains(hn.logs.String(), "read the favorite") {
+		t.Errorf("the failed read is not logged:\n%s", hn.logs.String())
+	}
+	if hn.worldCount() != n {
+		t.Error("a world was made")
+	}
+}
