@@ -35,19 +35,12 @@ type modState struct {
 // readModState reads the mods folder under root without changing it.
 func readModState(root *os.Root) (modState, error) {
 	st := modState{zips: map[string]string{}}
-	entries, err := fs.ReadDir(root.FS(), world.ModsDir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	files, err := world.NewestZips(root)
+	if err != nil {
 		return st, err
 	}
-	for _, e := range entries {
-		file := e.Name()
-		if !e.Type().IsRegular() || strings.HasPrefix(file, ".") || !strings.HasSuffix(file, ".zip") {
-			continue
-		}
-		name, version := zipModName(strings.TrimSuffix(file, ".zip"))
-		if old, ok := st.zips[name]; !ok || world.CompareVersions(version, old) > 0 {
-			st.zips[name] = version
-		}
+	for name, file := range files {
+		_, st.zips[name], _ = world.SplitModFile(strings.TrimSuffix(file, ".zip"))
 	}
 	if st.listed, err = world.ModListStates(root); err != nil {
 		return st, err
@@ -60,15 +53,6 @@ func readModState(root *os.Root) (modState, error) {
 		return st, err
 	}
 	return st, nil
-}
-
-// zipModName splits "name_1.2.3" at its last underscore, as the game names
-// mod zips; mod names may hold underscores, versions never do.
-func zipModName(base string) (name, version string) {
-	if i := strings.LastIndexByte(base, '_'); i > 0 {
-		return base[:i], base[i+1:]
-	}
-	return base, ""
 }
 
 // enabled says whether the game runs the mod: one mod-list.json does not

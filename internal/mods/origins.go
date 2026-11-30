@@ -25,12 +25,11 @@ type Origin struct {
 	By   []string // mod names, sorted
 }
 
-// originIgnored are the base game and its expansions, which are neither
-// parents nor children of an origin (SPEC 9.6).
-var originIgnored = []string{"base", "space-age", "quality", "elevated-rails"}
-
+// ignoredForOrigin is a mod of the game itself, such as base or Space Age,
+// which is neither a parent nor a child of an origin (SPEC 9.6). The
+// world's game line says which mods those are (SPEC 10.8).
 func ignoredForOrigin(m world.InstalledMod) bool {
-	return m.BuiltIn || slices.Contains(originIgnored, m.Name)
+	return m.BuiltIn
 }
 
 // Chosen returns the names of the mods the admin chose (SPEC 9.6): the
