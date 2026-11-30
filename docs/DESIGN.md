@@ -5461,7 +5461,7 @@ stylesheet.
 | `base.css` | base | The fonts, the reset, rules for plain elements (any selector with no class, id or attribute), and small utilities such as `.visually-hidden`, `.js-only` and `.nowrap` |
 | `buttons.css` | components | Buttons and rows of buttons (`.actions`, `.row-actions`) |
 | `tables.css` | components | Tables and their stacked form on a narrow card |
-| `plates.css` | components | Panels, cards, plates and their title band, section heads, groups, facts, the Danger zone and the split layout |
+| `plates.css` | components | Panels, cards, plates and their title band, section heads, groups, facts, the Danger zone, the split layout and the dialogs (About, leave) |
 | `forms.css` | components | Fields, labels, hints, the required mark, radio cards, setting rows, copy fields, confirmations and the form footer |
 | `messages.css` | components | Messages, notes, empty states, the working bar, toggletips, badges and the server-state badge |
 | `controls.css` | components | The segmented control, step bar, tabs, checkboxes and radios, disclosures, row menus, and the focus ring's gap |
