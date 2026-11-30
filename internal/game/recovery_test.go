@@ -82,7 +82,7 @@ func TestStoppingClearedWhenTheGameRunsAgain(t *testing.T) {
 	r.start(id)
 	w := r.c.world(id)
 	w.mu.Lock()
-	w.stopping, w.expectRunning = true, false
+	w.intent = intentStopping
 	w.mu.Unlock()
 	r.waitState(id, StateStopping)
 	if err := r.game.Crash(ContainerName(id), 1, false); err != nil {

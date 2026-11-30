@@ -26,7 +26,7 @@ func TestDropContainerForgetsOnlyTheContainer(t *testing.T) {
 	// Set field by field, so the test holds however worldRun groups them.
 	w := &worldRun{}
 	w.containerID, w.logMark, w.dockerStatus, w.startedAt = "cid", 7, "running", t0
-	w.seenRestarts, w.expectRunning, w.stopping = 3, true, true
+	w.seenRestarts, w.intent = 3, intentStopping
 	w.crashLoop, w.crashStopping, w.crashes, w.lastCrash, w.crashedRun = true, true, []time.Time{t0}, t0, true
 	w.oomKilled, w.exitAt, w.lastDie = true, t0, t0
 	w.crashLog, w.runStarts = &crashLog{mark: 2}, []runStart{{mark: 1, at: t0}}
@@ -48,7 +48,6 @@ func TestDropContainerForgetsOnlyTheContainer(t *testing.T) {
 		"containerID":    w.containerID == "",
 		"dockerStatus":   w.dockerStatus == "",
 		"startedAt":      w.startedAt.IsZero(),
-		"expectRunning":  !w.expectRunning,
 		"oomKilled":      !w.oomKilled,
 		"exitAt":         w.exitAt.IsZero(),
 		"lastDie":        w.lastDie.IsZero(),
@@ -74,7 +73,7 @@ func TestDropContainerForgetsOnlyTheContainer(t *testing.T) {
 		"secrets":       len(w.secrets) == 1,
 		"gameVersion":   w.gameVersion == "2.0.77",
 		"image":         w.image == "img",
-		"stopping":      w.stopping,
+		"intent":        w.intent == intentStopping,
 		"crashLoop":     w.crashLoop,
 		"crashStopping": w.crashStopping,
 		"crashes":       len(w.crashes) == 1,
@@ -90,6 +89,13 @@ func TestDropContainerForgetsOnlyTheContainer(t *testing.T) {
 		if !ok {
 			t.Errorf("%s was not kept", name)
 		}
+	}
+	// A game that should run has nothing left to crash once its container
+	// is forgotten.
+	w.intent = intentRunning
+	(&Controller{}).dropContainerLocked(w)
+	if w.intent != intentIdle {
+		t.Errorf("intent %v after forgetting the container of a game that should run, want idle", w.intent)
 	}
 }
 
@@ -125,7 +131,7 @@ func TestAttachKeepsOnlyTheLastCrash(t *testing.T) {
 	w := r.c.world(id)
 	w.mu.Lock()
 	w.lastCrash, w.crashes, w.crashLoop, w.crashedRun = t0, []time.Time{t0}, true, true
-	w.stopping, w.expectRunning = true, false
+	w.intent = intentStopping
 	w.run = runState{inGame: true, save: "a.zip"}
 	w.evState = StateRunning
 	ops := w.ops
@@ -139,8 +145,8 @@ func TestAttachKeepsOnlyTheLastCrash(t *testing.T) {
 	if w.crashes != nil || w.crashLoop || w.crashedRun {
 		t.Errorf("crashes %v, crash loop %v, crashed run %v; want all cleared", w.crashes, w.crashLoop, w.crashedRun)
 	}
-	if w.stopping || w.expectRunning {
-		t.Errorf("stopping %v, expect running %v; want neither for an exited container", w.stopping, w.expectRunning)
+	if w.intent != intentIdle {
+		t.Errorf("intent %v; want idle for an exited container", w.intent)
 	}
 	if w.run != (runState{}) || w.evState != "" {
 		t.Errorf("run %+v, event state %q; want both cleared", w.run, w.evState)

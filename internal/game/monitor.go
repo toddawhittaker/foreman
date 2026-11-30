@@ -237,7 +237,7 @@ func (c *Controller) observe(w *worldRun, cont *docker.Container, ops uint64, re
 	}
 	stale, end = c.takeRunLocked(w, cont, read)
 	c.crashLoopLocked(w, cont.ID)
-	if w.dockerStatus == "running" && !w.following && !w.stopping && !w.noSecrets {
+	if w.dockerStatus == "running" && !w.following && w.intent != intentStopping && !w.noSecrets {
 		since := w.startedAt
 		if w.followedRun.Equal(w.startedAt) && !w.lastLineAt.IsZero() {
 			// The stream broke while the same run went on: resume after the
@@ -294,10 +294,14 @@ func (c *Controller) takeRunLocked(w *worldRun, cont *docker.Container, read *cr
 			// Restarted from outside, which leaves the restart count alone.
 			end = runEnd{at: cont.State.FinishedAt, started: w.startedAt}
 		}
-		if w.stopping && w.dockerStatus == "running" {
+		if w.intent == intentStopping && w.dockerStatus == "running" {
 			// The same container runs a new run, so a stop asked for
-			// earlier did not happen; its exit would be a crash again.
-			w.stopping, w.expectRunning = false, !w.crashLoop
+			// earlier did not happen; its exit would be a crash again,
+			// unless the crash loop stops it.
+			w.intent = intentRunning
+			if w.crashLoop {
+				w.intent = intentIdle
+			}
 		}
 		// A new run, including a `docker restart` that leaves the restart
 		// count alone: nothing the last run knew still holds.
@@ -318,14 +322,14 @@ func (c *Controller) takeRunLocked(w *worldRun, cont *docker.Container, read *cr
 func (c *Controller) crashLoopLocked(w *worldRun, cid string) {
 	active := w.dockerStatus == "running" || w.dockerStatus == "restarting"
 	switch {
-	case len(w.crashes) >= CrashLoopCount && !w.crashLoop && !w.stopping:
-		w.crashLoop, w.stopping, w.expectRunning = true, true, false
+	case len(w.crashes) >= CrashLoopCount && !w.crashLoop && w.intent != intentStopping:
+		w.crashLoop, w.intent = true, intentStopping
 		c.log.Warn("the game crashed again and again, so Foreman stopped it", "world", w.id)
 		c.stopCrashLoopLocked(w, cid)
-	case w.crashLoop && !w.stopping && !w.crashStopping && active:
+	case w.crashLoop && w.intent != intentStopping && !w.crashStopping && active:
 		// Docker refused the earlier stop, or the game ran again: ask once
 		// more, at most once a poll (SPEC 8.9).
-		w.stopping = true
+		w.intent = intentStopping
 		c.stopCrashLoopLocked(w, cid)
 	}
 }
@@ -350,7 +354,7 @@ func exitSeenLocked(w *worldRun, st docker.State) bool {
 	if !st.FinishedAt.After(w.exitAt) {
 		return false
 	}
-	if !st.OOMKilled && w.stopping {
+	if !st.OOMKilled && w.intent == intentStopping {
 		return false
 	}
 	w.oomKilled, w.exitAt = st.OOMKilled, st.FinishedAt
@@ -503,8 +507,10 @@ func (c *Controller) attach(w *worldRun, cont docker.Container, ops uint64) {
 		secrets: secrets, noSecrets: !live,
 		gameVersion: meta.GameVersion, image: cont.Image, lanUnpublished: ep.lanUnpublished,
 	}
-	w.expectRunning = cont.State.Status == "running" || cont.State.Status == "restarting"
-	w.stopping = false
+	w.intent = intentIdle
+	if cont.State.Status == "running" || cont.State.Status == "restarting" {
+		w.intent = intentRunning
+	}
 	// Kept as it was: a start clears the last crash's time, taking a
 	// container on keeps it.
 	w.crashFacts = crashFacts{lastCrash: w.lastCrash}
@@ -567,9 +573,11 @@ func (c *Controller) dropContainerLocked(w *worldRun) *rcon.Client {
 		// container sets them before then.
 		seenRestarts: w.seenRestarts, gameVersion: w.gameVersion, image: w.image,
 	}
-	// Without a container nothing can crash. The stop mark and the crash
+	// Without a container nothing can crash. A stop asked for and the crash
 	// history are kept: a crash loop still shows once the container went.
-	w.expectRunning = false
+	if w.intent == intentRunning {
+		w.intent = intentIdle
+	}
 	return rc
 }
 
@@ -586,8 +594,8 @@ func (c *Controller) stopCrashLoopLocked(w *worldRun, cid string) {
 
 // stopCrashLoop stops a crash-looping game, which keeps it stopped under
 // unless-stopped (SPEC 4.3, 8.9), with the short crash-loop grace (see
-// CrashLoopStopGraceSeconds). When Docker refuses, the stopping mark is
-// dropped so the next poll tries again; the state stays crash-looping.
+// CrashLoopStopGraceSeconds). When Docker refuses, the stop is no longer
+// asked for, so the next poll tries again; the state stays crash-looping.
 func (c *Controller) stopCrashLoop(w *worldRun, cid string) {
 	err := c.docker.StopContainer(c.ctx, cid, CrashLoopStopGraceSeconds)
 	refused := err != nil && !errors.Is(err, docker.ErrNotModified) && !errors.Is(err, docker.ErrNotFound)
@@ -597,7 +605,7 @@ func (c *Controller) stopCrashLoop(w *worldRun, cid string) {
 	w.mu.Lock()
 	w.crashStopping = false
 	if refused && w.containerID == cid && w.crashLoop && w.opDone == nil {
-		w.stopping = false
+		w.intent = intentIdle
 	}
 	w.mu.Unlock()
 	if !refused {

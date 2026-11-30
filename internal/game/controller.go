@@ -401,9 +401,10 @@ type worldRun struct {
 	// containerFacts is what is known of the current container; forgetting
 	// the container clears it (dropContainerLocked).
 	containerFacts
-	inspectErr    error // the last inspect failed
-	expectRunning bool  // the game should be running: an exit nobody asked for is a crash
-	stopping      bool  // Foreman asked the container to stop: its exit is never a crash (SPEC 7.6)
+	inspectErr error // the last inspect failed
+	// intent is what Foreman wants of the game, which decides whether an
+	// exit is a crash (SPEC 7.6, 8.7).
+	intent runIntent
 	// crashFacts is the crash history since a container was last started;
 	// taking one on keeps lastCrash. It outlives the container (SPEC 8.7,
 	// 8.9).
@@ -521,6 +522,21 @@ type crashLog struct {
 	f    loadFailure
 	mark uint64
 }
+
+// runIntent is what Foreman wants of a world's game.
+type runIntent int
+
+const (
+	// intentIdle: nothing is asked of the game, as when there is no
+	// container or Docker had it stopped; an exit is not a crash.
+	intentIdle runIntent = iota
+	// intentRunning: the game should be running, so an exit nobody asked
+	// for is a crash.
+	intentRunning
+	// intentStopping: Foreman asked the container to stop, so its exit is
+	// never a crash (SPEC 7.6).
+	intentStopping
+)
 
 // runStart is a line the follower added to logs that began a run: mark is
 // logs.Mark just after it was added, and at is Docker's time of it.
@@ -979,7 +995,7 @@ func (c *Controller) gameStateLocked(w *worldRun, askDocker bool) (State, Unknow
 		return StateStopped, UnknownReason{}
 	case "running":
 		switch {
-		case w.stopping:
+		case w.intent == intentStopping:
 			return StateStopping, UnknownReason{}
 		case w.run.loadFailed || w.crashedRun:
 			return StateCrashed, UnknownReason{}
@@ -988,7 +1004,7 @@ func (c *Controller) gameStateLocked(w *worldRun, askDocker bool) (State, Unknow
 		}
 		return StateStarting, UnknownReason{}
 	case "restarting":
-		if w.stopping {
+		if w.intent == intentStopping {
 			return StateStopping, UnknownReason{}
 		}
 		return StateCrashed, UnknownReason{}
@@ -998,7 +1014,7 @@ func (c *Controller) gameStateLocked(w *worldRun, askDocker bool) (State, Unknow
 		// Docker never ran it, so it cannot have crashed.
 		return StateStopped, UnknownReason{}
 	}
-	if w.expectRunning && !w.stopping {
+	if w.intent == intentRunning {
 		return StateCrashed, UnknownReason{}
 	}
 	return StateStopped, UnknownReason{}

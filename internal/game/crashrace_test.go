@@ -341,11 +341,11 @@ func TestExitSeenOnlyFromANewerExit(t *testing.T) {
 	if exitSeenLocked(w, docker.State{Status: "exited", FinishedAt: at.Add(-time.Second)}) || !w.oomKilled {
 		t.Error("an older exit changed the flag")
 	}
-	w.stopping = true
+	w.intent = intentStopping
 	if exitSeenLocked(w, docker.State{Status: "exited", FinishedAt: at.Add(time.Second)}) || !w.oomKilled {
 		t.Error("Foreman's own stop cleared the flag")
 	}
-	w.stopping = false
+	w.intent = intentIdle
 	if !exitSeenLocked(w, docker.State{Status: "exited", FinishedAt: at.Add(2 * time.Second)}) || w.oomKilled {
 		t.Error("a newer exit without the flag did not clear it")
 	}

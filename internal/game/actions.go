@@ -850,18 +850,18 @@ func (e *ForcedStopError) Error() string {
 func (e *ForcedStopError) Is(target error) bool { return target == ErrCancelled }
 
 // markStopping marks the game as stopped on purpose, so its exit is not a
-// crash (SPEC 7.6). The returned function puts the earlier marks back, for
-// when Docker refused the stop.
+// crash (SPEC 7.6). The returned function puts the earlier intent back,
+// for when Docker refused the stop.
 func (c *Controller) markStopping(w *worldRun) (restore func()) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	stopping, expect := w.stopping, w.expectRunning
-	w.stopping, w.expectRunning = true, false
+	old := w.intent
+	w.intent = intentStopping
 	c.changedLocked(w, true)
 	return func() {
 		w.mu.Lock()
 		defer w.mu.Unlock()
-		w.stopping, w.expectRunning = stopping, expect
+		w.intent = old
 		c.changedLocked(w, true)
 	}
 }

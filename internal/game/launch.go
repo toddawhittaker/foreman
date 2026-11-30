@@ -108,7 +108,7 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 		containerID: cid, dockerStatus: "created", logMark: w.logs.Mark(),
 		secrets: p.secrets, gameVersion: p.meta.GameVersion, image: p.image,
 	}
-	w.stopping = false
+	w.intent = intentIdle
 	w.crashFacts = crashFacts{}
 	w.run = runState{save: p.save}
 	w.joins.Reset()
@@ -137,7 +137,7 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 		return err
 	}
 	// Only a container Docker started can crash.
-	w.expectRunning = true
+	w.intent = intentRunning
 	w.dockerStatus, w.startedAt, w.seenRestarts = cont.State.Status, cont.State.StartedAt, cont.RestartCount
 	w.lanUnpublished = ep.lanUnpublished
 	if ep.rcon != "" {
