@@ -204,3 +204,39 @@ func TestStopAskedWhileTheStartWaitsOnRCONWins(t *testing.T) {
 }
 
 var ipAddress = regexp.MustCompile(`"IPAddress":"[^"]*"`)
+
+// A Stop that ends a second Start asked of a game already in game, whose
+// RCON answers, still warns and saves: players may be on, and the start it
+// ended made no container of its own (SPEC 8.7).
+func TestStopEndingAStartOfARunningGameStillSaves(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Already running")
+	r.start(id)
+	if st := r.waitState(id, StateRunning); st.State != StateRunning {
+		t.Fatalf("state %s, want running", st.State)
+	}
+	asked := make(chan struct{})
+	r.c.afterStartAsked = func(ctx context.Context) {
+		close(asked)
+		<-ctx.Done()
+	}
+	result := startInBackground(r, id)
+	select {
+	case <-asked:
+	case err := <-result:
+		t.Fatalf("the second start returned %v without being asked", err)
+	}
+	if err := r.c.Stop(context.Background(), id, admin, StopOptions{}); err != nil {
+		t.Fatalf("Stop = %v, want nil", err)
+	}
+	if err := <-result; err == nil {
+		t.Error("the second start = nil, want it refused or ended by the stop")
+	}
+	st := r.waitState(id, StateStopped)
+	if st.Operation == nil || st.Operation.Action != AuditStop {
+		t.Fatalf("operation %+v, want the stop", st.Operation)
+	}
+	if s := stepState(st.Operation, StepSave); s != StepDone {
+		t.Errorf("save step %s, want done: a running game was stopped without a save", s)
+	}
+}

@@ -679,10 +679,18 @@ func (c *Controller) stopWarn(ctx context.Context, o *opRun, countdown time.Dura
 		// Not yet in game: stopped without a warning or save (SPEC 8.7).
 		err = nil
 	}
-	if opts.startEnded && plan.cont.ID != "" && (err == nil || errors.Is(err, ErrRCONUnreachable)) {
-		// The start ended before RCON answered it, so no player has joined:
-		// stopped without a warning or save, as one not yet in game.
-		plan.save, err = false, nil
+	if opts.startEnded && plan.cont.ID != "" {
+		// A start this stop ended may have left its game in game before RCON
+		// answered; no player can have joined such a game, so it stops
+		// without a warning or save, as one not yet in game. A game whose
+		// RCON answers may have players on, whatever start was asked, so it
+		// is warned and saved as usual (SPEC 8.7).
+		switch {
+		case errors.Is(err, ErrRCONUnreachable):
+			plan.save, err = false, nil
+		case err == nil && plan.save && !c.answers(ctx, plan.rc):
+			plan.save = false
+		}
 	}
 	switch {
 	case errors.Is(err, ErrRCONUnreachable):
