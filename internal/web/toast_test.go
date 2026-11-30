@@ -77,7 +77,7 @@ func TestPageHeadPartial(t *testing.T) {
 		if head == "" {
 			t.Fatalf("%T: no page header", p)
 		}
-		order := []string{`<div class="pagehead__crumb">`, "<h1>", `<div class="pagehead__actions">`}
+		order := []string{`<div class="pagehead__crumb">`, "<h1>", `<div class="pagehead__actions inline-row">`}
 		at := 0
 		for _, part := range order {
 			i := strings.Index(head[at:], part)

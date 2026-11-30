@@ -87,6 +87,7 @@
   inline-size: auto;
 }
 
+/* The one wrapping row; a page sets only its own gap or alignment. */
 .inline-row {
   display: flex;
   flex-wrap: wrap;
@@ -253,10 +254,7 @@ td > .hint {
 
 /* DESIGN 7.7, 8.7. */
 .field__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-1);
+  gap: 0 var(--space-1);
   min-inline-size: 0;
 }
 
@@ -312,26 +310,21 @@ td > .hint {
   padding: var(--space-1);
 }
 
-/* A long form's actions stay in reach while it is in view. */
+/* A long form's actions stay in reach while it is in view. The bar's side
+   padding is a plate's, so Back, Cancel and the primary action stand at the
+   same x everywhere (DESIGN 7.1). */
 .form-foot {
   position: sticky;
   inset-block-end: 0;
   z-index: 1;
   box-shadow: 0 -6px 16px light-dark(rgb(60 45 25 / 8%), rgb(0 0 0 / 35%));
-}
-
-/* The foot bar's side padding is a plate's, so Back, Cancel and the primary
-   action stand at the same x everywhere (DESIGN 7.1). */
-.form-foot {
   min-block-size: 4rem;
   margin: 0;
   padding: var(--space-3) var(--card-pad);
   background: var(--color-raised);
   border: var(--border-width) solid var(--color-line);
   border-radius: var(--radius-lg);
-  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--space-3);
 }
 
 :is(.panel, .card) > .form-foot,

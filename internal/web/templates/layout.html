@@ -27,7 +27,7 @@
 </head>
 <body>
 <a class="skip" href="#main">{{t "common.skip"}}</a>
-<header class="site">
+<header class="site inline-row">
   {{- /* The rusty wordmark is the home link; its alt text is the link's name. */}}
   <a href="{{serverPath}}" class="product"><img src="{{static "icons/wordmark-296.webp"}}" alt="Foreman" width="148" height="46"></a>
   {{- if .User}}
@@ -72,7 +72,7 @@
       {{- /* Auto follows the system setting; the choice stays in this browser (SPEC 17.3).
            Three icon buttons in one row, each named in words and in its hover text. */}}
       <form method="post" action="{{themePath}}">
-        <fieldset class="menu__themes">
+        <fieldset class="menu__themes inline-row">
           <legend>{{t "common.theme.label"}}</legend>
           <ul role="list">
             <li><button type="submit" name="theme" value="auto" class="menu__icon" title="{{t "common.theme.auto"}}"{{if eq .Theme "auto"}} aria-current="true"{{end}}><span class="visually-hidden">{{t "common.theme.auto"}}</span></button></li>
@@ -119,7 +119,7 @@
   <ul role="list">
     {{- range .}}
     <li>
-      <form method="post" action="{{.RenewPath}}" class="token-banner__line">
+      <form method="post" action="{{.RenewPath}}" class="token-banner__line inline-row">
         <p><strong>{{t "common.label.warning"}}</strong> {{if .Expired}}{{tHTML "apitokens.banner.expired" "name" .Name "time" (momentUTC .Expires)}}{{else}}{{tHTML "apitokens.banner.expiring" "name" .Name "time" (momentUTC .Expires)}}{{end}}</p>
         {{- with $.Return}}
         <input type="hidden" name="return" value="{{.}}">
@@ -159,7 +159,7 @@
 {{- if .Newer}}
 {{template "message" (message "note" (tHTML "about.newer" "version" .Newer "link" (extLink .NewerURL "about.newer.link")) "id" "about-newer")}}
 {{- end}}
-<dl class="about__facts" id="about-facts">
+<dl class="about__facts inline-row" id="about-facts">
   {{- /* A release version, else the commit names the build; a build with neither is a development build. */}}
   {{- if .Version}}
   <div><dt>{{t "about.version"}}</dt><dd>{{.Version}}</dd></div>

@@ -236,10 +236,18 @@ time {
   font-variant-numeric: tabular-nums;
 }
 
-.ver {
+.ver,
+.mod-ver {
   font-family: var(--font-mono);
   font-size: 0.9375em;
   font-variant-numeric: tabular-nums;
+}
+
+/* Quiet beside a mod's name in the mod list and the plan. */
+.mod-line > .mod-ver,
+.plan-tree .mod-ver {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
 }
 
 /* A caption that restates its section's heading is for screen readers only. */

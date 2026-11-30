@@ -17,7 +17,7 @@
 <header class="pagehead">
   <div class="pagehead__crumb">{{template "crumb" (crumbs generalPath (t "common.nav.settings") "" (t "common.design.title"))}}</div>
   <h1>{{t "common.design.title"}}</h1>
-  <div class="pagehead__actions"></div>
+  <div class="pagehead__actions inline-row"></div>
 </header>
 {{- range .Groups}}
 {{template "design-section" ($.Page.Section .)}}
@@ -58,7 +58,7 @@
 
 {{/* DESIGN 7.1. A pseudo-state cannot be forced, so hover and focus are left to the pointer and the keyboard. */}}
 {{define "design-buttons" -}}
-<ul class="design-list" role="list">
+<ul class="design-list inline-row" role="list">
   <li><button type="button" class="button button--primary">{{t "server.action.start"}}</button><code>button--primary</code></li>
   <li><button type="button" class="button">{{t "worlds.snapshots.take.button"}}</button><code>button</code></li>
   <li><button type="button" class="button button--quiet">{{t "server.join.copy"}}</button><code>button--quiet</code></li>
@@ -132,7 +132,7 @@
 </div>
 {{- with .Tip}}
 <div class="field">
-  <div class="field__head">
+  <div class="field__head inline-row">
     <label for="{{.ID}}">{{msg .About}}</label>
     {{- template "tip-button" .}}
   </div>
@@ -167,7 +167,7 @@
 {{range .Toasts}}{{template "toast" .}}{{end}}
 {{- /* The working bar, then the same bar idle, which keeps its room and shows nothing. */}}
 {{template "working" (t "server.op.start")}}
-<span class="working working--idle"><span class="working__bar" aria-hidden="true"></span><span class="working__text">{{t "server.op.start"}}</span></span>
+<span class="working working--idle inline-row"><span class="working__bar" aria-hidden="true"></span><span class="working__text">{{t "server.op.start"}}</span></span>
 <section class="confirm" aria-labelledby="{{.Theme}}-confirm">
   <p id="{{.Theme}}-confirm">{{t "common.confirm.will"}}</p>
   <ul>
@@ -186,7 +186,7 @@
 
 {{/* DESIGN 7.5. */}}
 {{define "design-badges" -}}
-<ul class="design-list" role="list">
+<ul class="design-list inline-row" role="list">
   {{- range .Page.States}}
   <li><span class="state state--{{.State}}">{{msg .Word}}</span></li>
   {{- end}}
@@ -232,7 +232,7 @@
     </div>
     <details class="disclosure emergency">
       <summary>{{t "server.force.group"}}</summary>
-      <div class="danger-row">
+      <div class="danger-row inline-row">
         <a href="{{serverPath}}" class="design-force-stop">{{t "server.action.force_stop"}}</a>
         <p class="hint">{{t "server.force.at_once"}}</p>
       </div>
@@ -257,7 +257,7 @@
 {{- end}}
 {{- /* The live world's pages on one row, then the players, then the newest snapshots, as the Server page lays them out. */}}
 <div class="server-grid">
-<div class="links card shortcuts">
+<div class="links card shortcuts inline-row">
   <a href="{{serverPath}}" data-design-icon="map">{{t "server.links.world"}}</a>
   <a href="{{serverPath}}" data-design-icon="mods">{{t "mods.tab"}}</a>
   <a href="{{serverPath}}" data-design-icon="settings">{{t "settings.link"}}</a>
@@ -331,7 +331,7 @@
 {{/* The top bar as the layout draws it, closed or with its account menu open. Takes designBar. */}}
 {{define "design-topbar" -}}
 {{- $lang := ""}}{{range languages}}{{if eq .Tag.String lang}}{{$lang = .Name}}{{end}}{{end}}
-<header class="site">
+<header class="site inline-row">
   <a href="{{serverPath}}" class="product"><img src="{{static "icons/wordmark-296.webp"}}" alt="Foreman" width="148" height="46"></a>
   <div class="site-strip"><span class="site-world" aria-hidden="true">{{.Page.World}}</span><span class="site-state" aria-hidden="true">{{template "nav-lamp" (index .Page.States 2)}}</span></div>
   <nav aria-label="{{t "common.nav.label"}}">
@@ -351,7 +351,7 @@
         <summary class="menu__item"><img src="{{flag lang}}" alt="" width="20" height="15"><span class="visually-hidden">{{t "common.language.label"}}</span> <span class="menu__name">{{$lang}}</span></summary>
       </details>
       <form method="post" action="{{themePath}}">
-        <fieldset class="menu__themes">
+        <fieldset class="menu__themes inline-row">
           <legend>{{t "common.theme.label"}}</legend>
           <ul role="list">
             <li><button type="button" class="menu__icon" title="{{t "common.theme.auto"}}" aria-current="true"><span class="visually-hidden">{{t "common.theme.auto"}}</span></button></li>
@@ -431,7 +431,7 @@
     <span class="group__action"></span>
   </div>
   <div class="mod-status" role="status">
-    <div class="mod-status__line">
+    <div class="mod-status__line inline-row">
       <p><span class="mod-count mod-count--warning">{{t "mods.status.warnings" "count" 1}}</span> <span class="mod-count mod-count--note">{{t "mods.status.notes" "count" 1}}</span> <span class="mod-count mod-count--update">{{t "mods.status.updates" "count" 2}}</span> <span class="mod-count mod-count--ok">{{t "mods.status.current" "count" 3}}</span></p>
     </div>
   </div>
@@ -442,7 +442,7 @@
     </thead>
     <tbody role="rowgroup">
       <tr role="row">
-        <td role="cell"><div class="mod-line"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.2</span></div></td>
+        <td role="cell"><div class="mod-line inline-row"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.2</span></div></td>
         <td role="cell" data-label="{{t "mods.col.actions"}}">
           <div class="row-actions mod-actions">
             <span><a href="{{worldsPath}}" class="button">{{t "mods.row.update" "version" "3.2.3"}}</a></span>
@@ -459,7 +459,7 @@
       </tr>
       {{- /* A mod that is off: Enable is the row's one framed action. */}}
       <tr role="row">
-        <td role="cell"><div class="mod-line"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.2</span><span class="badge">{{t "mods.state.off"}}</span></div></td>
+        <td role="cell"><div class="mod-line inline-row"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.2</span><span class="badge">{{t "mods.state.off"}}</span></div></td>
         <td role="cell" data-label="{{t "mods.col.actions"}}">
           <div class="row-actions mod-actions">
             <a href="{{worldsPath}}" class="button mod-toggle">{{t "mods.row.enable"}}</a>
@@ -474,7 +474,7 @@
       </tr>
       {{- /* The same row with its menu open, as it shows after a click. */}}
       <tr role="row" class="design-menu-open">
-        <td role="cell"><div class="mod-line"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.3</span></div></td>
+        <td role="cell"><div class="mod-line inline-row"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.3</span></div></td>
         <td role="cell" data-label="{{t "mods.col.actions"}}">
           <div class="row-actions mod-actions">
             <details class="row-menu" open>
@@ -502,7 +502,7 @@
 
 {{/* DESIGN 7.9: the whole set, named as in foreman.css. */}}
 {{define "design-icons" -}}
-<ul class="design-list" role="list">
+<ul class="design-list inline-row" role="list">
   {{- range .Page.Icons}}
   <li><span class="design-icon" style="--icon: var(--i-{{.}})"></span><code>{{.}}</code></li>
   {{- end}}
@@ -536,7 +536,7 @@
   <li><code>{{.Name}}</code><span class="design-bar" style="inline-size: var(--{{.Bare}})"></span></li>
   {{- end}}
 </ul>
-<ul class="design-list" role="list">
+<ul class="design-list inline-row" role="list">
   {{- range .Page.TokensWith "--radius"}}
   <li><span class="design-chip" style="inline-size: var(--target-min); border-radius: var(--{{.Bare}})"></span><code>{{.Name}}</code></li>
   {{- end}}

@@ -116,7 +116,7 @@
   <p class="hint" id="{{.ID}}-hint" data-hint="{{t "mapgen.all.hint"}}" data-hint-off="{{t "mapgen.all.off"}}">{{t "mapgen.all.hint"}}</p>
   {{- range .Selects}}
   <div class="field step">
-    <div class="field__head">
+    <div class="field__head inline-row">
       <label for="{{.ID}}" id="{{.ID}}-label">{{msg .Label}}</label>
     </div>
     <select id="{{.ID}}" data-all-key="{{.Key}}" aria-describedby="{{$.ID}}-hint">
@@ -181,7 +181,7 @@
      select is still what is sent (DESIGN 8.7). Takes MapGenSelect. */}}
 {{define "mapgen-select" -}}
 <div class="field{{if not .Plain}} step{{end}}">
-  <div class="field__head">
+  <div class="field__head inline-row">
     <label for="{{.ID}}" id="{{.ID}}-label">{{msg .Label}}</label>
     {{- template "tip-button" .Toggletip}}
   </div>
@@ -206,7 +206,7 @@
 {{define "mapgen-check" -}}
 {{- if .Name}}
 <div class="mapgen-check">
-  <div class="field__head">
+  <div class="field__head inline-row">
     <label class="check"><input type="checkbox" id="{{.ID}}" name="{{.Name}}" data-preset="{{if .Preset}}on{{end}}"{{with .Ach}} data-ach="{{.Test}}"{{if .Limit}} data-ach-limit="{{.Limit}}"{{end}} data-ach-reason="{{.Reason}}"{{end}}
       aria-describedby="{{.ID}}-tip {{.ID}}-ach"{{if .Checked}} checked{{end}}> {{msg .Label}}</label>
     {{- template "tip-button" .Toggletip}}
@@ -238,7 +238,7 @@
   {{- range .Fields}}
   {{- if .Toggle}}
   <div class="mapgen-check">
-    <div class="field__head">
+    <div class="field__head inline-row">
       <label class="check"><input type="checkbox" id="{{.ID}}" name="{{.Name}}" data-preset="{{.Preset}}"{{with .Ach}} data-ach="{{.Test}}"{{if .Limit}} data-ach-limit="{{.Limit}}"{{end}} data-ach-reason="{{.Reason}}"{{end}}
         aria-describedby="{{if not .Tip.IsZero}}{{.ID}}-tip {{end}}{{.ID}}-ach"{{if .Checked}} checked{{end}}> {{msg .Label}}</label>
       {{- template "tip-button" .Toggletip}}
@@ -248,7 +248,7 @@
   </div>
   {{- else if .Choices}}
   <div class="field">
-    <div class="field__head">
+    <div class="field__head inline-row">
       <label for="{{.ID}}">{{msg .Label}}</label>
       {{- template "tip-button" .Toggletip}}
     </div>
@@ -265,7 +265,7 @@
   </div>
   {{- else}}
   <div class="field">
-    <div class="field__head">
+    <div class="field__head inline-row">
       <label for="{{.ID}}">{{msg .Label}}</label>
       {{- template "tip-button" .Toggletip}}
     </div>

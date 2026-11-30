@@ -3,7 +3,7 @@
 {{/* One token as a card: its facts, then its buttons (SPEC 12.10). Never the secret. */}}
 {{define "token-card" -}}
 <li id="token-{{.ID}}" class="token-card"{{if .Mine}} data-mine{{end}}>
-  <h3 class="token-card__title"><span class="ident">{{.Name}}</span> <span class="state state--token-{{.StateClass}}">{{msg .StateWord}}</span></h3>
+  <h3 class="token-card__title inline-row"><span class="ident">{{.Name}}</span> <span class="state state--token-{{.StateClass}}">{{msg .StateWord}}</span></h3>
   <dl class="facts facts--inline">
     <div class="token-card__owner"><dt>{{t "apitokens.fact.owner"}}</dt><dd>{{.Owner}}</dd></div>
     <div class="token-card__scope"><dt>{{t "apitokens.fact.scope"}}</dt><dd>{{msg .ScopeWord}}</dd></div>
@@ -40,9 +40,9 @@
 <p class="page-intro">{{t "apitokens.intro"}}</p>
 <div class="access-row">
 {{- /* MCP access is the switch every token depends on: said once, as a state plate with its one control, before the tokens (SPEC 12.10). */}}
-<section class="state-plate state-plate--{{if .MCPOn}}on{{else}}off{{end}}" id="mcp-access" aria-labelledby="mcp-heading">
+<section class="inline-row state-plate state-plate--{{if .MCPOn}}on{{else}}off{{end}}" id="mcp-access" aria-labelledby="mcp-heading">
   <div class="state-plate__text">
-    <h2 id="mcp-heading">{{t "apitokens.mcp.heading"}} <span class="state state--mcp-{{if .MCPOn}}on{{else}}off{{end}}">{{if .MCPOn}}{{t "worlds.on"}}{{else}}{{t "worlds.off"}}{{end}}</span></h2>
+    <h2 id="mcp-heading" class="inline-row">{{t "apitokens.mcp.heading"}} <span class="state state--mcp-{{if .MCPOn}}on{{else}}off{{end}}">{{if .MCPOn}}{{t "worlds.on"}}{{else}}{{t "worlds.off"}}{{end}}</span></h2>
     {{- if .MCPForced}}
     <p id="mcp-state">{{tHTML "apitokens.mcp.state.forced" "env" (code "FOREMAN_MCP=off")}}</p>
     {{- else if .MCPOn}}
@@ -62,9 +62,9 @@
   {{- end}}
 </section>
 {{- /* REST API access has its own switch, built as MCP's is (SPEC 23.8). The badge reuses the MCP state classes, which carry only the on and off colours. */}}
-<section class="state-plate state-plate--{{if .APIOn}}on{{else}}off{{end}}" id="api-access" aria-labelledby="api-heading">
+<section class="inline-row state-plate state-plate--{{if .APIOn}}on{{else}}off{{end}}" id="api-access" aria-labelledby="api-heading">
   <div class="state-plate__text">
-    <h2 id="api-heading">{{t "apitokens.api.heading"}} <span class="state state--mcp-{{if .APIOn}}on{{else}}off{{end}}">{{if .APIOn}}{{t "worlds.on"}}{{else}}{{t "worlds.off"}}{{end}}</span></h2>
+    <h2 id="api-heading" class="inline-row">{{t "apitokens.api.heading"}} <span class="state state--mcp-{{if .APIOn}}on{{else}}off{{end}}">{{if .APIOn}}{{t "worlds.on"}}{{else}}{{t "worlds.off"}}{{end}}</span></h2>
     {{- if .APIForced}}
     <p id="api-state">{{tHTML "apitokens.api.state.forced" "env" (code "FOREMAN_API=off")}}</p>
     {{- else if .APIOn}}
@@ -121,7 +121,7 @@
 </section>
 {{- /* One list of tokens. An admin sees every user's and filters it to their own or all; the filter is CSS only, so nothing reloads (SPEC 12.10). */}}
 <section class="panel token-table" aria-labelledby="tokens-heading">
-  <div class="token-table__head">
+  <div class="token-table__head inline-row">
     {{- if .Admin}}
     <h2 id="tokens-heading" class="visually-hidden">{{t "apitokens.title"}}</h2>
     <fieldset class="segmented">

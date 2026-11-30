@@ -1,10 +1,4 @@
 @layer pages {
-.mod-ver {
-  font-family: var(--font-mono);
-  font-size: 0.9375em;
-  font-variant-numeric: tabular-nums;
-}
-
 /* An assembly line of numbered stations (DESIGN 7.1). */
 ol.plan-steps {
   counter-reset: station;
@@ -64,10 +58,7 @@ ol.plan-steps > li:not(:last-child)::after {
 
 .mod-status__line {
   max-inline-size: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
+  column-gap: var(--space-4);
 }
 
 /* Not held to the reading measure, so Update all ends the row. */
@@ -75,8 +66,6 @@ ol.plan-steps > li:not(:last-child)::after {
   flex: 1 1 20rem;
   min-inline-size: 0;
   display: block;
-  flex-wrap: wrap;
-  gap: var(--space-2);
   font-size: var(--text-sm);
   max-inline-size: none;
   color: var(--color-text);
@@ -103,9 +92,6 @@ ol.plan-steps > li:not(:last-child)::after {
 }
 
 .mod-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0 var(--space-2);
   min-block-size: var(--target-min);
   min-inline-size: 0;
@@ -416,7 +402,6 @@ ol.plan-steps > li:not(:last-child)::after {
   flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-2);
   margin-block-start: 0;
   padding: 0;
 }
@@ -674,9 +659,7 @@ ol.plan-steps > li:not(:last-child)::after {
 }
 
 .hit__facts {
-  display: flex;
   flex: 1;
-  flex-wrap: wrap;
   gap: 0 var(--space-4);
   min-inline-size: 0;
   margin: 0;
@@ -1013,12 +996,6 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-.mod-line > .mod-ver,
-.plan-tree .mod-ver {
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-}
-
 @media (min-width: 64rem) {
   .mod-rail .split__rail .actions > .button {
     flex: none;
@@ -1136,7 +1113,6 @@ ol.plan-steps > li:not(:last-child)::after {
 /* A one-line notice, so the list starts higher (DESIGN 8.11). */
 .mods-main > section:has(> #sync-heading) {
   display: grid;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-5);
   border-inline-start: 3px solid var(--color-line-strong);
@@ -1256,9 +1232,6 @@ ol.plan-steps > li:not(:last-child)::after {
 }
 
 .mods-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-3) var(--space-5);
   padding-block-end: var(--space-4);
   border-block-end: var(--border-width) solid var(--color-line);
@@ -1297,8 +1270,6 @@ ol.plan-steps > li:not(:last-child)::after {
 }
 
 .mods-find__notes {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-1) var(--space-5);
 }
 
@@ -1496,8 +1467,6 @@ a.mod-title:hover {
 }
 
 .sync-reason {
-  display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   gap: 0 var(--space-2);
 }
@@ -1507,8 +1476,6 @@ a.mod-title:hover {
 }
 
 .sync-reason > .sync-diff {
-  display: flex;
-  flex-wrap: wrap;
   gap: 0 var(--space-3);
   padding: 0;
   list-style: none;

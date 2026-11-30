@@ -206,7 +206,7 @@ func TestWebhookLifecycle(t *testing.T) {
 		t.Errorf("after edit %+v", got)
 	}
 	body = nh.get(PathNotifications, withCookie(c)).Body.String()
-	if !strings.Contains(body, `<ul class="chips" role="list"><li>Crash</li><li>Low disk</li></ul>`) || !strings.Contains(body, `<dd lang="fr">Français</dd>`) {
+	if !strings.Contains(body, `<ul class="chips inline-row" role="list"><li>Crash</li><li>Low disk</li></ul>`) || !strings.Contains(body, `<dd lang="fr">Français</dd>`) {
 		t.Errorf("list after edit\n%s", body)
 	}
 	if got := nh.audits(AuditWebhookChange); len(got) != 1 {

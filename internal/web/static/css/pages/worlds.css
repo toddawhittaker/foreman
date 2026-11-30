@@ -231,10 +231,7 @@ time[data-age-only] .time-short {
 
 /* SPEC 7.11, DESIGN 8.3 */
 .save-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
+  row-gap: var(--space-1);
 }
 
 .save-name > .badge {
@@ -582,9 +579,6 @@ time[data-age-only] .time-short {
 }
 
 .disk-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
   margin: calc(var(--space-3) - var(--space-5)) 0 0;
 }
 
@@ -628,10 +622,6 @@ time[data-age-only] .time-short {
   position: sticky;
   inset-block-end: var(--space-4);
   z-index: 2;
-  /* WCAG 1.4.4 */
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
   inline-size: fit-content;
   max-inline-size: 100%;
   margin: 0;
@@ -964,10 +954,7 @@ time[data-age-only] .time-short {
 }
 
 .favorite-mods li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-2);
+  gap: 0 var(--space-2);
 }
 
 /* U1 drop zone (DESIGN 7.10): without script a plain .field; with it the input

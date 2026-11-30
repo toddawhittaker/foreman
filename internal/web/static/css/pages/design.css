@@ -27,8 +27,6 @@
 }
 
 .design-list {
-  display: flex;
-  flex-wrap: wrap;
   align-items: end;
   gap: var(--space-4);
   margin: 0;
