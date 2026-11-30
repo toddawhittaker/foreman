@@ -42,8 +42,10 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 		// stream reconnects, sends the page to load again; a "not found"
 		// would only have the browser ask again for as long as it is open.
 		// A restore swaps the folder in two renames, so a miss counts only
-		// when it is seen twice and no action runs on the world.
-		if world.ValidID(id) && goneErr(err) && s.stillGone(r.Context(), id) {
+		// when it is seen twice and no action runs on the world. Only the
+		// active world, whose page this stream is, gets this; any other id
+		// is "not found", so the address tells nothing (SPEC 14).
+		if world.ValidID(id) && goneErr(err) && s.isActiveWorld(r.Context(), id) && s.stillGone(r.Context(), id) {
 			s.streamGone(w, r, id)
 			return
 		}
@@ -223,6 +225,12 @@ func (s *server) worldThere(id string) error {
 		return err
 	}
 	return root.Close()
+}
+
+// isActiveWorld says whether id is the world the store has as active.
+func (s *server) isActiveWorld(ctx context.Context, id string) bool {
+	active, found, err := s.store.ActiveWorld(ctx)
+	return err == nil && found && active == id
 }
 
 // worldGone says whether world id's folder is no longer there. Any other
