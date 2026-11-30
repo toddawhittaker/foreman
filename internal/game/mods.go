@@ -95,8 +95,8 @@ type ModOp struct {
 // stopped, the "Before mod change" snapshot is taken, the change applied
 // and the pre-start check run, and the game is started again only if it was
 // running. A plan that no longer fits the mods folder is refused with
-// world.ErrModsChanged before the stop. A refusal by the pre-start check,
-// after the change, is a *PrecheckError; the world then stays stopped with
+// world.ErrModsChanged before the stop. The pre-start check's problems, after the change, are a
+// *PrecheckError and the change failing; the world then stays stopped with
 // the snapshot to undo. Run it with a context that outlives the request.
 func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModOp, stop StopOptions) error {
 	countdown, err := stopCountdown(stop)

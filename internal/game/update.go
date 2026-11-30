@@ -26,8 +26,8 @@ var updateSteps = [][]string{{StepDownload}, stopSteps, {StepSnapshotUpdate, Ste
 // stops or starts. Every check that could refuse runs before the game is
 // stopped; a missing image is downloaded before the stop too. The game is
 // stopped gracefully, the "Before update" snapshot taken, the version set,
-// and the game started again only if it was running. A refusal by the pre-start check is a
-// *PrecheckError. Run it with a context that outlives the request.
+// and the game started again only if it was running. The pre-start check's problems are a *PrecheckError: a refusal
+// before the stop, the update failing after it. Run it with a context that outlives the request.
 func (c *Controller) Update(ctx context.Context, id, version string, by Actor, stop StopOptions, opts StartOptions) error {
 	countdown, err := stopCountdown(stop)
 	if err != nil {
@@ -44,6 +44,11 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 		return err
 	}
 	detail := updateDetail(meta.GameVersion, version, opts)
+	// A newer Foreman's world is never changed, so it is refused before the
+	// stop, which would save the game (SPEC 5.1).
+	if meta.Newer() {
+		return c.checkFailed(ctx, by, AuditUpdate, id, detail, world.ErrNewerFormat)
+	}
 	if err := world.CheckUpdateTarget(meta, version); err != nil {
 		return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
 	}
@@ -137,6 +142,12 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 		return world.Snapshot{}, err
 	}
 	defer unlock()
+	// A newer Foreman's world is never changed, so it is refused before the
+	// stop, which would save the game (SPEC 5.1). There is no refused
+	// rollback to audit.
+	if errors.Is(c.startRefusal(id), world.ErrNewerFormat) {
+		return world.Snapshot{}, world.ErrNewerFormat
+	}
 	snap, version, err := c.worlds.RollbackTarget(id)
 	if err != nil {
 		return world.Snapshot{}, err

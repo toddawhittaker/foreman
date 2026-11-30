@@ -1,7 +1,10 @@
 package web
 
 import (
+	"context"
+	"errors"
 	"html"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"slices"
@@ -59,22 +62,41 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	// The snapshot card is read when the stream opens and again when an
 	// operation ends, an action stores its result, or a snapshot is taken
 	// or deleted inline on the Snapshots page, as each may follow a
-	// snapshot (SPEC 6.1). The world's own row is read again then too, as an
-	// update or restore may have changed the version a stopped game shows
-	// (SPEC 7.2).
+	// snapshot (SPEC 6.1). The world's own row, read as the stream opened,
+	// is read again only when an operation on this world ends, as an update
+	// or restore may have changed the version a stopped game shows (SPEC
+	// 7.2); the results of other worlds' actions wake every stream, and
+	// reading a world sums its disk use.
 	var snaps []world.Snapshot
-	snapsFailed, reread, snapsOp := false, true, uint64(0)
+	snapsFailed, reread, rereadWorld, warned := false, true, false, false
+	var endedOp uint64
+	if o := st.Operation; o != nil && o.Done {
+		endedOp = o.ID
+	}
 	for {
 		if changed {
-			if o := st.Operation; o != nil && o.Done && o.ID != snapsOp {
-				reread, snapsOp = true, o.ID
+			if o := st.Operation; o != nil && o.Done && o.ID != endedOp {
+				reread, rereadWorld, endedOp = true, true, o.ID
 			}
 			if reread {
 				snaps, snapsFailed = s.recentSnapshots(sum.ID)
-				if fresh, err := s.worlds.Get(r.Context(), sum.ID); err == nil {
-					sum = fresh
-				}
 				reread = false
+			}
+			if rereadWorld {
+				rereadWorld = false
+				fresh, err := streamWorld(s, r.Context(), sum.ID)
+				switch {
+				case err == nil:
+					sum = fresh
+				case errors.Is(err, fs.ErrNotExist):
+					// The page loads again, to show what a page load would.
+					_ = out.reload(s.goneSentence(r.Context()))
+					return
+				case !warned:
+					// The page goes on with the row it has.
+					s.log.Warn("read the live Server page's world again", "world", sum.ID, "error", err)
+					warned = true
+				}
 			}
 			p := s.serverPage(r.Context(), sum, st)
 			p.Admin = isAdmin(u)
@@ -121,6 +143,20 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 			changed = false
 		}
 	}
+}
+
+// streamWorld reads a live Server page's world again; tests count the reads.
+var streamWorld = func(s *server, ctx context.Context, id string) (world.Summary, error) {
+	return s.worlds.Get(ctx, id)
+}
+
+// goneSentence is read out after the page of a world that is gone loads
+// again: the world the page now shows, or that none is active.
+func (s *server) goneSentence(ctx context.Context) i18n.Msg {
+	if sum, found, err := s.activeWorld(ctx); err == nil && found {
+		return i18n.M("server.switch.moved", "world", sum.Name)
+	}
+	return i18n.M("server.none.heading")
 }
 
 // wakesServerPage says whether an update of this kind makes a live Server
@@ -403,6 +439,15 @@ func (l *liveStream) send(p ServerPage) error {
 	}
 	if !wrote {
 		return nil
+	}
+	return l.rc.Flush()
+}
+
+// reload tells the page to load again, saying the sentence after, as it
+// does after a switch (SPEC 7.9).
+func (l *liveStream) reload(say i18n.Msg) error {
+	if err := l.event("moved", html.EscapeString(l.loc.Format(say))); err != nil {
+		return err
 	}
 	return l.rc.Flush()
 }
