@@ -84,10 +84,8 @@ func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in 
 	if err != nil {
 		return nil, mcpForceStopOut{}, err
 	}
-	// The Server page offers a forced stop only while a game exists to stop.
 	state := s.game.Status(sum.ID).State
-	switch state {
-	case game.StateStopped, game.StateCrashLooping, game.StateUnknown:
+	if !game.MayForceStop(state) {
 		return nil, mcpForceStopOut{}, fmt.Errorf("the game on %s is %s, so there is nothing to force stop", sum.Name, inEnglish(stateWord(state)))
 	}
 	online := s.online(ctx, sum.ID)

@@ -369,12 +369,9 @@ func (s *server) restorePage(ctx context.Context, id, snapName string) (RestoreP
 	if found {
 		p.ModUndo = s.modUndo(id, snap)
 	}
-	if found && s.game != nil {
-		switch s.game.Status(id).State {
-		case game.StateRunning, game.StateStarting, game.StateStopping, game.StateCrashed:
-			p.Running = true
-			p.Online = s.online(ctx, id)
-		}
+	if found && s.game != nil && game.MayBeUp(s.game.Status(id).State) {
+		p.Running = true
+		p.Online = s.online(ctx, id)
 	}
 	return p, nil
 }

@@ -501,8 +501,7 @@ func (p ServerPage) opSuperseded() bool {
 }
 
 func (p ServerPage) CanStop() bool {
-	s := p.Status.State
-	return !p.Busy() && (s == game.StateRunning || s == game.StateCrashed)
+	return !p.Busy() && game.IsRunning(p.Status.State)
 }
 
 func (p ServerPage) CanRestart() bool {
@@ -570,13 +569,7 @@ func (p ServerPage) SnapshotLeads() bool {
 	return p.runControls() && p.Status.State != game.StateCrashed
 }
 
-func (p ServerPage) CanForceStop() bool {
-	switch p.Status.State {
-	case game.StateStopped, game.StateCrashLooping, game.StateUnknown:
-		return false
-	}
-	return true
-}
+func (p ServerPage) CanForceStop() bool { return game.MayForceStop(p.Status.State) }
 
 // ActionsNote explains the actions left out, or is zero.
 func (p ServerPage) ActionsNote() i18n.Msg {
