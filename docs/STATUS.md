@@ -6064,13 +6064,14 @@ is ADR 0040.
   same moment. The window is small, and the snapshot comes first.
 - The delete page's "action in flight" refusal is not atomic with starting
   an action.
-- Some texts are still written twice, in a template and in an MCP tool: the
-  General trim lines, the settings preview notes and force stop's
-  "disconnected" sentence. Tests pin them (#1143).
+- The texts written twice, in a template and in an MCP tool (General trim
+  lines, force stop's "disconnected" sentence; #1143), are each built once
+  since the CSS slim-down batch (#1175).
 - Issue #1176 was closed by the CSS slim-down batch, which moved the Generate
   large view out of `preview.js`.
-- Issue #1111 stays open for the e2e tests that wait on the server's own
-  clock (the restart schedule and the monitor).
+- The e2e tests that wait on the server's own clock (the restart schedule
+  and the monitor) keep `@slow`; the CSS slim-down batch closed #1111 with
+  that ruling.
 - A crash loop that Docker keeps refusing to stop shows as crashed, not
   crash-looping.
 - Foreman does not compute punycode: an operator with a non-ASCII public
