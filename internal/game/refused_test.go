@@ -20,6 +20,8 @@ func TestIsRefusalIsTheAuditedRefusalList(t *testing.T) {
 		ErrSwitchSame, ErrSwitchNotActive, ErrSwitchNoTarget, ErrSwitchTargetRunning,
 		ErrSwitchNoActive, ErrSwitchUnreadable, ErrSwitchNewer, ErrSwitchBusy,
 		world.ErrVersionUnsupported, world.ErrVersionNotNewer,
+		// A world written by a newer Foreman, refused before a start begins.
+		world.ErrNewerFormat,
 		// A game the stop would refuse, found by the check before an update
 		// or mod change begins.
 		stopRefusal(ErrPaused), stopRefusal(ErrRCONUnreachable), stopRefusal(ErrNotReady), stopRefusal(ErrForeign),
