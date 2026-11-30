@@ -5,12 +5,16 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -71,20 +75,24 @@ func (c *streamReads) waitReads(t *testing.T, id string, n int) int {
 // world, which wakes every stream, never reads it.
 func TestLiveStreamReadsItsWorldOnlyForItsOwnOperations(t *testing.T) {
 	reads := countStreamReads(t)
-	g := newGameRig(t, image21)
-	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
-	other, err := g.worlds.Create(context.Background(), "Other", "2.1.24", false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	g := newUpdateRig(t, &fakeReleases{})
+	id := g.newWorld("Base", fixtureNoSA, false)
+	other := g.newWorld("Other", fixtureNoSA, false)
+	g.addImage(newVersion)
 	resp, _ := g.eventsAfterRegions(t, id)
 	defer func() { _ = resp.Body.Close() }()
 	if n := reads.of(id); n != 0 {
 		t.Errorf("opening the stream read the world %d more times", n)
 	}
-	// A start of a world that is not active is refused, and its result
-	// stored, which wakes every stream.
-	g.post(gamePath(other, "start"), url.Values{})
+	// An update of a world that is not active runs as an operation on that
+	// world, and its stored result wakes every stream.
+	g.wantRedirectTo(worldPath(other)+ownResultQuery, g.post(updateURL(other), url.Values{"game_version": {newVersion}}))
+	if err := g.waitResult(other, game.AuditUpdate); err != nil {
+		t.Fatalf("the update of the other world: %v", err)
+	}
+	if n := reads.waitReads(t, id, 0); n != 0 {
+		t.Errorf("the other world's update read this world %d times, want none", n)
+	}
 	g.wantRedirectHome(g.post(gamePath(id, "start"), url.Values{}))
 	g.waitPage(running)
 	if n := reads.waitReads(t, id, 1); n != 1 {
@@ -105,8 +113,10 @@ func TestLiveStreamOfAWorldGoneLoadsThePageAgain(t *testing.T) {
 	defer func() { _ = resp.Body.Close() }()
 	reads.failWith(&fs.PathError{Op: "open", Path: id, Err: fs.ErrNotExist})
 	g.wantRedirectHome(g.post(gamePath(id, "start"), url.Values{}))
-	if data := eventNamed(t, r, "moved"); !strings.Contains(data, "Base is now the active world.") {
-		t.Errorf("moved event %q, want the active world named", data)
+	// The world gone was the active one, so the page says none is active
+	// rather than name the world that vanished.
+	if data := eventNamed(t, r, "moved"); !strings.Contains(data, "No active world") {
+		t.Errorf("moved event %q, want no active world said", data)
 	}
 	if _, _, err := readEvent(t, r); err == nil {
 		t.Error("the stream went on after its world was gone")
@@ -129,7 +139,9 @@ func TestLiveStreamKeepsItsWorldWhenTheReadFails(t *testing.T) {
 	if n := reads.waitReads(t, id, 2); n != 2 {
 		t.Fatalf("the world was read %d times, want twice", n)
 	}
-	if data := eventNamed(t, r, "facts"); !strings.Contains(data, "2.1.24") {
+	// The facts drawn after the stop's failed read, when the stopped game
+	// shows the world's own version, not the run's.
+	if data := lastEventNamed(t, r, "facts"); !strings.Contains(data, "2.1.24") {
 		t.Errorf("facts %q, want the world as the page had it", data)
 	}
 	if n := strings.Count(g.logs.String(), "the disk is on fire"); n != 1 {
@@ -165,4 +177,108 @@ func eventNamed(t *testing.T, r *bufio.Reader, name string) string {
 		t.Fatalf("no %s event", name)
 	}
 	return ""
+}
+
+// lastEventNamed reads events until none comes for half a second, and
+// returns the data of the last one with the name, failing the test when
+// there was none.
+func lastEventNamed(t *testing.T, r *bufio.Reader, name string) string {
+	t.Helper()
+	events := make(chan [2]string)
+	go func() {
+		defer close(events)
+		for {
+			n, data, err := readEvent(t, r)
+			if err != nil {
+				return
+			}
+			events <- [2]string{n, data}
+		}
+	}()
+	last, seen := "", false
+	for {
+		select {
+		case ev, open := <-events:
+			if !open {
+				if !seen {
+					t.Fatalf("the stream ended with no %s event", name)
+				}
+				return last
+			}
+			if ev[0] == name {
+				last, seen = ev[1], true
+			}
+		case <-time.After(500 * time.Millisecond):
+			if !seen {
+				t.Fatalf("no %s event", name)
+			}
+			return last
+		}
+	}
+}
+
+// SPEC 7.2, 16.3: an update of a stopped world that ends as the stream
+// opens, after it read the world and before it watches the game, still
+// shows the new version: the stream never trusts a row read before the
+// operation it first sees ended.
+func TestLiveStreamOpeningDuringAnUpdateShowsTheNewVersion(t *testing.T) {
+	g := newUpdateRig(t, &fakeReleases{})
+	id := g.newWorld("Base", fixtureNoSA, false)
+	g.addImage(newVersion)
+	var once sync.Once
+	old := streamOpenRead
+	streamOpenRead = func() {
+		once.Do(func() {
+			g.wantRedirectTo("/", g.post(updateURL(id), url.Values{"game_version": {newVersion}}))
+			if err := g.waitResult(id, game.AuditUpdate); err != nil {
+				t.Errorf("the update: %v", err)
+			}
+		})
+	}
+	t.Cleanup(func() { streamOpenRead = old })
+	resp := g.openEvents(id, true)
+	defer func() { _ = resp.Body.Close() }()
+	if data := lastEventNamed(t, bufio.NewReader(resp.Body), "facts"); !strings.Contains(data, "<code>"+newVersion+"</code>") {
+		t.Errorf("facts %q, want the version the update set", data)
+	}
+}
+
+// SPEC 16.3, 17.9: when the active world's folder is moved away while its
+// page is open, the stream finds it gone at its next heartbeat and loads
+// the page again, saying no world is active, rather than leave controls
+// for a world that is not there.
+func TestLiveStreamOfAWorldMovedAwayLoadsThePageAgain(t *testing.T) {
+	was := heartbeatEvery
+	heartbeatEvery = 50 * time.Millisecond
+	t.Cleanup(func() { heartbeatEvery = was })
+	g := newGameRig(t, image21)
+	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
+	resp, r := g.eventsAfterRegions(t, id)
+	defer func() { _ = resp.Body.Close() }()
+	dir := filepath.Join(g.worlds.Dirs().Worlds, id)
+	if err := os.Rename(dir, filepath.Join(t.TempDir(), id)); err != nil {
+		t.Fatal(err)
+	}
+	if data := eventNamed(t, r, "moved"); !strings.Contains(data, "No active world") {
+		t.Errorf("moved event %q, want no active world said", data)
+	}
+}
+
+// SPEC 5.10, 16.3: deleting a world wakes the open streams of its page,
+// which load again at once, not at the next heartbeat.
+func TestLiveStreamOfADeletedWorldLoadsThePageAgain(t *testing.T) {
+	g := newGameRig(t, image21)
+	g.newWorld("Base", "2.1.24-no-space-age.zip", false)
+	other, err := g.worlds.Create(context.Background(), "Other", "2.1.24", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, r := g.eventsAfterRegions(t, other)
+	defer func() { _ = resp.Body.Close() }()
+	if rep := g.post(deletePath(other), url.Values{"confirm_name": {"Other"}}); rep.StatusCode != http.StatusSeeOther {
+		t.Fatalf("delete answered %d", rep.StatusCode)
+	}
+	if data := eventNamed(t, r, "moved"); !strings.Contains(data, "Base is now the active world.") {
+		t.Errorf("moved event %q, want the active world named", data)
+	}
 }

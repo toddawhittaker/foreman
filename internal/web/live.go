@@ -38,6 +38,7 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	if !ok {
 		return
 	}
+	streamOpenRead()
 	if !s.trackStream(w, r) {
 		return
 	}
@@ -149,6 +150,10 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 var streamWorld = func(s *server, ctx context.Context, id string) (world.Summary, error) {
 	return s.worlds.Get(ctx, id)
 }
+
+// streamOpenRead runs once a stream opening has read its world; tests run
+// an operation there.
+var streamOpenRead = func() {}
 
 // goneSentence is read out after the page of a world that is gone loads
 // again: the world the page now shows, or that none is active.
