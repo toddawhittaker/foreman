@@ -3,6 +3,7 @@ package world
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"slices"
@@ -135,4 +136,47 @@ func (m *Manager) endModRun(id string) {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		m.log.Warn("could not end the run of mod changes", "world", id, "error", err)
 	}
+}
+
+// endingModRun runs swap, which puts a restored world in place, and ends
+// the world's run of mod changes with it (SPEC 6.2, ADR 0014). The restored
+// files can match the run's marker, as when the snapshot was taken during
+// the run, so a run left open would let the next mod change reuse the
+// snapshot from before the run, and its undo would also reverse the changes
+// made before the restore. The marker is moved aside, durably, before swap
+// and put back if swap fails, so a failed restore leaves the run as it was.
+// A crash in between costs the next change only a fresh snapshot.
+func (m *Manager) endingModRun(id string, swap func() error) error {
+	snaps, err := m.openSnapshots(id, false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = snaps.Close() }()
+	aside := PrefixDeleting + modRunFile + "-" + randomSuffix()
+	moved := true
+	if err := snaps.Rename(modRunFile, aside); errors.Is(err, fs.ErrNotExist) {
+		moved = false
+	} else if err != nil {
+		return fmt.Errorf("end the run of mod changes: %w", err)
+	}
+	if moved {
+		if err := syncDir(snaps, "."); err != nil {
+			_ = snaps.Rename(aside, modRunFile)
+			return fmt.Errorf("end the run of mod changes: %w", err)
+		}
+	}
+	if err := swap(); err != nil {
+		if moved {
+			if berr := snaps.Rename(aside, modRunFile); berr != nil {
+				m.log.Warn("could not keep the run of mod changes after a failed restore", "world", id, "error", berr)
+			}
+		}
+		return err
+	}
+	if moved {
+		if err := snaps.Remove(aside); err != nil {
+			m.log.Warn("could not remove the ended run of mod changes", "world", id, "error", err)
+		}
+	}
+	return nil
 }
