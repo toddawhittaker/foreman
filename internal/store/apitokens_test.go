@@ -26,7 +26,7 @@ func TestAPITokenCreateAndLookUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := APIToken{ID: made.ID, UserID: ann, Owner: "ann", Name: "Claude", Scope: "operate", CreatedAt: t0, PeriodStart: t0}
+	want := APIToken{ID: made.ID, UserID: ann, Owner: "ann", OwnerRole: "admin", Name: "Claude", Scope: "operate", CreatedAt: t0, PeriodStart: t0}
 	if made != want {
 		t.Errorf("created %+v, want %+v", made, want)
 	}

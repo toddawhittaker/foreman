@@ -120,6 +120,9 @@ func TestPublicOriginIsWrittenAsABrowserDoes(t *testing.T) {
 		"http://f.example.com:443":       "http://f.example.com:443",
 		"https://[2001:DB8::1]:443/":     "https://[2001:db8::1]",
 		"http://192.0.2.7:8080":          "http://192.0.2.7:8080",
+		"https://[2001:0db8:0:0::1]":     "https://[2001:db8::1]",
+		"https://[2001:DB8:0:0:0:0:0:1]": "https://[2001:db8::1]",
+		"http://[::ffff:192.0.2.7]:8080": "http://[::ffff:192.0.2.7]:8080",
 	} {
 		c, err := load(map[string]string{"FOREMAN_PUBLIC_URL": in})
 		if err != nil {

@@ -1660,6 +1660,10 @@ when a newer release is out (section 18).
   older Foreman has no such record yet. Until its next mod change, Foreman
   takes every mod that no other mod requires or recommends as one you
   chose; that change saves the record, and nothing else is migrated.
+- **A non-ASCII public host is refused.** A `FOREMAN_PUBLIC_URL` whose host
+  has non-ASCII letters now stops Foreman at startup. Write the host in its
+  punycode (`xn--`) form, and change an OpenID Connect provider's
+  registered redirect address to the same form.
 - **Downgrading is not supported once the database has changed.** An
   older Foreman refuses to start with a database a newer one has migrated,
   and its log says the database is at a newer version. To go back, stop

@@ -108,7 +108,8 @@ func (c *Config) SecureCookies() bool {
 }
 
 // PublicOrigin is the public URL's origin as a browser writes it in an
-// Origin header: lower case and without the scheme's default port, so
+// Origin header: lower case, an IPv6 address in its shortest form and
+// without the scheme's default port, so
 // https://host:443 matches https://host (SPEC 12.3, 14). It is "" when
 // FOREMAN_PUBLIC_URL is unset.
 func (c *Config) PublicOrigin() string {
@@ -117,6 +118,10 @@ func (c *Config) PublicOrigin() string {
 		return ""
 	}
 	host := strings.ToLower(u.Hostname())
+	if ip, err := netip.ParseAddr(host); err == nil {
+		// A browser writes an IP literal in its shortest form.
+		host = ip.String()
+	}
 	if strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
