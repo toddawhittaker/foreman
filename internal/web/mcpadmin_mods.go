@@ -472,21 +472,9 @@ func mcpSettingsSeen(p ModSettingsPage, run time.Time) string {
 	return fmt.Sprintf("%s\n%s\n%s\n%t\n%t\n%s", p.World.ID, p.Fingerprint, p.Seen, p.Running, p.NewMap, mcpTime(run))
 }
 
-// settingsRunSnapshot is when the open run of mod changes on a stopped
-// world took its snapshot, which the change keeps instead of taking a new
-// one (ADR 0014); zero when the change takes a snapshot.
-func (s *server) settingsRunSnapshot(p ModSettingsPage) time.Time {
-	if p.Running {
-		return time.Time{}
-	}
-	if run, ok := s.worlds.ModRunSnapshot(p.World.ID); ok {
-		return run.TakenAt
-	}
-	return time.Time{}
-}
-
-// modSettingsWill is the editor's "what saving does" text.
-func modSettingsWill(p ModSettingsPage, run time.Time) []string {
+// modSettingsWill is the editor's "what saving does" text, so the page and
+// the tool name the same snapshot (SPEC 21.8).
+func modSettingsWill(p ModSettingsPage) []string {
 	summary, will := i18n.M("mods.settings.edit.summary"), []string{}
 	if p.Running {
 		summary = i18n.M("mods.settings.edit.summary_running")
@@ -495,10 +483,10 @@ func modSettingsWill(p ModSettingsPage, run time.Time) []string {
 	if p.Running {
 		will = append(will, inEnglish(i18n.M("mods.plan.warn_stop")))
 	}
-	if run.IsZero() {
+	if p.RunSnapshot.IsZero() {
 		will = append(will, inEnglish(i18n.M("mods.plan.snapshot", "world", p.World.Name, "label", world.LabelBeforeMods)))
 	} else {
-		will = append(will, inEnglish(i18n.M("mods.plan.step.snapshot_kept", "time", momentUTC(run))))
+		will = append(will, inEnglish(i18n.M("mods.plan.step.snapshot_kept", "time", momentUTC(p.RunSnapshot))))
 	}
 	will = append(will, inEnglish(i18n.M("mods.settings.edit.write", "file", i18n.Code(world.ModSettingsFile))))
 	if p.Running {
@@ -559,13 +547,13 @@ func (s *server) mcpChangeModSettings(ctx context.Context, req *mcp.CallToolRequ
 	if busy := s.worldBusy(sum.ID); !busy.IsZero() {
 		return nil, mcpChangeModSettingsOut{}, errors.New(inEnglish(busy) + " Wait for it to finish, then try again.")
 	}
-	run := s.settingsRunSnapshot(p)
+	run := p.RunSnapshot
 	preview := func(text string) (*mcp.CallToolResult, mcpChangeModSettingsOut, error) {
 		ask, err := s.mcpAsk(req, in, mcpSettingsSeen(p, run))
 		if err != nil {
 			return nil, mcpChangeModSettingsOut{}, err
 		}
-		ask.Will = modSettingsWill(p, run)
+		ask.Will = modSettingsWill(p)
 		if run.IsZero() {
 			ask.Snapshot = world.LabelBeforeMods
 		}

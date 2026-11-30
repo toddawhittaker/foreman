@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -147,6 +148,10 @@ type ModSettingsPage struct {
 	// drawn from (SPEC 9.13).
 	Fingerprint, Seen string
 	Running           bool
+	// RunSnapshot is when the snapshot of an open run of mod changes was
+	// taken, on a stopped world: saving keeps it and takes no new one
+	// (ADR 0014). Zero when saving takes a snapshot.
+	RunSnapshot time.Time
 	CountdownForm
 	// RunError says why the settings could not be read; Changed that the
 	// file changed after the page opened; NoChange that the post changed
@@ -304,6 +309,11 @@ type settingsState struct {
 func (s *server) modSettingsPage(ctx context.Context, lang string, sum world.Summary, startupOnly bool) (ModSettingsPage, settingsState, error) {
 	p := ModSettingsPage{World: sum, Loaded: true, CountdownForm: s.countdownForm(ctx)}
 	p.Running = game.IsRunning(s.game.Status(sum.ID).State)
+	if !p.Running {
+		if run, ok := s.worlds.ModRunSnapshot(sum.ID); ok {
+			p.RunSnapshot = run.TakenAt
+		}
+	}
 	p.HasFile = s.hasModSettings(sum.ID)
 	var st settingsState
 	var err error
