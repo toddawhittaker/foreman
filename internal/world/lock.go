@@ -12,8 +12,11 @@ var ErrBusy = errors.New("another operation is running on this world. Wait for i
 // locks is a set of per-world try-locks. A try-lock, not a queue: a second
 // admin's request is refused at once rather than run after the first.
 type locks struct {
-	mu   sync.Mutex
-	held map[string]bool
+	mu sync.Mutex
+	// held maps each held world to the token of the operation holding it,
+	// which a snapshot taken in that operation carries (SPEC 6.2).
+	held map[string]uint64
+	last uint64
 	// yield is SetLockYield's function, nil for none.
 	yield func(id string) (done func())
 }
@@ -50,13 +53,14 @@ func (m *Manager) LockBackground(id string) (unlock func(), err error) {
 	l := &m.locks
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.held[id] {
+	if l.held[id] != 0 {
 		return nil, ErrBusy
 	}
 	if l.held == nil {
-		l.held = map[string]bool{}
+		l.held = map[string]uint64{}
 	}
-	l.held[id] = true
+	l.last++
+	l.held[id] = l.last
 	var once sync.Once
 	return func() {
 		once.Do(func() {
@@ -65,6 +69,14 @@ func (m *Manager) LockBackground(id string) (unlock func(), err error) {
 			l.mu.Unlock()
 		})
 	}, nil
+}
+
+// holder is the token of the operation holding world id, or 0 when none
+// holds it.
+func (l *locks) holder(id string) uint64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.held[id]
 }
 
 // lockPoll is how often lockWait tries the lock again.

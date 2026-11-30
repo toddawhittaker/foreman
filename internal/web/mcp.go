@@ -131,8 +131,8 @@ func (s *server) mcpOrigin(r *http.Request) bool {
 	if !sent {
 		return true
 	}
-	u := s.cfg.PublicURL
-	return u != nil && len(origin) == 1 && origin[0] == u.Scheme+"://"+u.Host
+	pub := s.cfg.PublicOrigin()
+	return pub != "" && len(origin) == 1 && origin[0] == pub
 }
 
 func tooMany(w http.ResponseWriter, wait time.Duration, text string) {

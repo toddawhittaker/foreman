@@ -1738,7 +1738,7 @@ variable stops Foreman at startup.
 | `FOREMAN_GAME_NETWORK` | none | The Docker network the game joins. Required when Foreman runs in a container or uses a VPN sidecar (section 5). |
 | `FOREMAN_GAME_NETWORK_CONTAINER` | none | The VPN sidecar whose network the game shares (section 16). |
 | `FOREMAN_LISTEN` | `:8080` | The address and port Foreman listens on, inside its container. |
-| `FOREMAN_PUBLIC_URL` | none | The address people use to reach Foreman, such as `https://factorio.example.com`. An `https://` address makes the sign-in cookie secure. Required for OpenID Connect, and checked by MCP (sections 6 and 17). When it is set, the first-run setup is accepted only from a page at this address, an IP address or `localhost` (section 7). |
+| `FOREMAN_PUBLIC_URL` | none | The address people use to reach Foreman, such as `https://factorio.example.com`. An `https://` address makes the sign-in cookie secure. Required for OpenID Connect, and checked by MCP (sections 6 and 17). When it is set, the first-run setup is accepted only from a page at this address, an IP address or `localhost` (section 7). Write a host name with letters outside ASCII in its punycode (`xn--`) form, or Foreman refuses to start; a default port such as `:443` may be written or left out. |
 | `FOREMAN_PUBLIC_ADDRESS` | none | The host name or IP address players type into Factorio, with an optional port. Shown on the Server page; without it, no join address is shown (section 5). |
 | `FOREMAN_AUTH_METHODS` | `local` | Which sign-in methods are on: a comma-separated list of `local`, `headers` and `oidc` (sections 6 and 17). |
 | `FOREMAN_AUTH_USER_HEADER` | none | The header that names the user. Required with `headers` (section 6). |

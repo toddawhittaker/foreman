@@ -466,6 +466,14 @@ func TestMCPSecOrigin(t *testing.T) {
 	if rec := mcpReq(hn, peerUntrusted, bearer(secret)); rec.Code != http.StatusOK {
 		t.Errorf("after foreign-origin tries: %d", rec.Code)
 	}
+
+	// A browser leaves the default port out of Origin (SPEC 12.3).
+	hn = newHarness(t, map[string]string{"FOREMAN_PUBLIC_URL": "https://foreman.example:443"})
+	secret, _ = apiToken(t, hn, mcpOn(t, hn), "Claude", auth.ScopeRead)
+	h = http.Header{"Origin": {"https://foreman.example"}, "Authorization": {"Bearer " + secret}}
+	if rec := mcpReq(hn, peerUntrusted, h); rec.Code != http.StatusOK {
+		t.Errorf("public URL with :443, Origin without it: %d", rec.Code)
+	}
 }
 
 // 14.19 / 21.1: only POST; GET, DELETE and others answer 405 with Allow,

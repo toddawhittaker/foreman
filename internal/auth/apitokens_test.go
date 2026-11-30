@@ -307,3 +307,61 @@ func TestOwnedByListsOnlyTheUsersTokens(t *testing.T) {
 		t.Errorf("get unknown: err = %v", err)
 	}
 }
+
+// ownerAs is a real store whose owner lookup answers with a chosen user, or
+// none, so a role the v1 schema cannot hold can be tried (SPEC 12.1).
+type ownerAs struct {
+	*store.Store
+	role  string
+	found bool
+}
+
+func (o ownerAs) UserByID(_ context.Context, id int64) (store.User, bool, error) {
+	if !o.found {
+		return store.User{}, false, nil
+	}
+	return store.User{ID: id, Username: "ann", Role: o.role}, true, nil
+}
+
+// SPEC 12.10: a token never does more than its owner may do at the time of
+// the call. A role that allows less caps the token's scope.
+func TestCheckCapsScopeAtOwnersRole(t *testing.T) {
+	roleMaxScope["viewer"] = ScopeRead
+	t.Cleanup(func() { delete(roleMaxScope, "viewer") })
+	m, s, clk, ann := newTokens(t)
+	ctx := context.Background()
+	secret, _, _ := m.Create(ctx, ann, "c", ScopeAdmin)
+	if got, err := m.Check(ctx, secret); err != nil || got.Scope != ScopeAdmin {
+		t.Fatalf("an admin's admin token: %+v %v", got, err)
+	}
+	demoted := NewAPITokens(ownerAs{Store: s, role: "viewer", found: true}, clk.Now)
+	if got, err := demoted.Check(ctx, secret); err != nil || got.Scope != ScopeRead {
+		t.Errorf("a viewer's admin token: scope %q err %v, want read", got.Scope, err)
+	}
+	unknown := NewAPITokens(ownerAs{Store: s, role: "nobody", found: true}, clk.Now)
+	if _, err := unknown.Check(ctx, secret); !errors.Is(err, ErrTokenUnknown) {
+		t.Errorf("an owner whose role allows nothing: err = %v, want ErrTokenUnknown", err)
+	}
+	gone := NewAPITokens(ownerAs{Store: s}, clk.Now)
+	if _, err := gone.Check(ctx, secret); !errors.Is(err, ErrTokenUnknown) {
+		t.Errorf("an owner who is gone: err = %v, want ErrTokenUnknown", err)
+	}
+}
+
+func TestCapScope(t *testing.T) {
+	roleMaxScope["viewer"] = ScopeRead
+	t.Cleanup(func() { delete(roleMaxScope, "viewer") })
+	for _, c := range []struct{ scope, role, want string }{
+		{ScopeAdmin, "admin", ScopeAdmin},
+		{ScopeOperate, "admin", ScopeOperate},
+		{ScopeRead, "admin", ScopeRead},
+		{ScopeAdmin, "viewer", ScopeRead},
+		{ScopeRead, "viewer", ScopeRead},
+		{ScopeAdmin, "", ""},
+		{"bogus", "admin", ""},
+	} {
+		if got := capScope(c.scope, c.role); got != c.want {
+			t.Errorf("capScope(%q, %q) = %q, want %q", c.scope, c.role, got, c.want)
+		}
+	}
+}

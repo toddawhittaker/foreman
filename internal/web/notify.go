@@ -117,12 +117,17 @@ type LangOption struct {
 // in the page (DESIGN 8.16).
 type WebhookFormPage struct {
 	// Edit is set on the edit page, with the stored preset and host.
-	Edit    bool
-	ID      int64
-	Kept    WebhookView
-	Presets []PresetOption
-	Events  []EventOption
-	Langs   []LangOption
+	Edit bool
+	ID   int64
+	// Revision is the stored webhook's when the form was drawn; Changed
+	// says a save was refused because the webhook moved on since (SPEC
+	// 8.10).
+	Revision int64
+	Changed  bool
+	Kept     WebhookView
+	Presets  []PresetOption
+	Events   []EventOption
+	Langs    []LangOption
 
 	PresetError   i18n.Msg
 	URLError      i18n.Msg
@@ -610,8 +615,21 @@ func (s *server) webhook(w http.ResponseWriter, r *http.Request, u store.User) (
 }
 
 func editPage(loc i18n.Locale, p WebhookFormPage, hook notify.Webhook) WebhookFormPage {
-	p.Edit, p.ID, p.Kept = true, hook.ID, webhookView(loc, hook)
+	p.Edit, p.ID, p.Revision, p.Kept = true, hook.ID, hook.Revision, webhookView(loc, hook)
 	return p
+}
+
+// webhookChanged answers an edit refused because the webhook changed since
+// its form was drawn: the form again, with the current values and nothing
+// kept from the post (SPEC 8.10).
+func (s *server) webhookChanged(w http.ResponseWriter, r *http.Request, u store.User) {
+	hook, ok := s.webhook(w, r, u)
+	if !ok {
+		return
+	}
+	p := editPage(localeOf(r), formPage(hook.Preset, hookEvents(hook), hook.Lang), hook)
+	p.Changed = true
+	s.page(w, r, http.StatusConflict, u.Username, p)
 }
 
 func (s *server) handleWebhookEditForm(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -629,13 +647,14 @@ func (s *server) handleWebhookEditForm(w http.ResponseWriter, r *http.Request, u
 // webhook, and records it in the audit log under by. An empty address keeps
 // the stored one. The page returned holds the form's problems when the setup
 // is refused, and nothing is stored then. The error is notify.ErrNoWebhook
-// when the webhook is gone.
+// when the webhook is gone and notify.ErrWebhookChanged when it is no
+// longer at hook's revision (SPEC 8.10).
 func (s *server) changeWebhook(ctx context.Context, by game.Actor, hook notify.Webhook, st notify.Setup) (notify.Webhook, WebhookFormPage, error) {
 	p := s.checkHook(st, &hook)
 	if p.hasErrors() {
 		return notify.Webhook{}, p, nil
 	}
-	saved, err := s.notifier.Update(ctx, hook.ID, st, by.Username)
+	saved, err := s.notifier.Update(ctx, hook.ID, hook.Revision, st, by.Username)
 	if p, refused := refusedHook(p, err); refused {
 		return notify.Webhook{}, p, nil
 	}
@@ -654,9 +673,19 @@ func (s *server) handleWebhookEdit(w http.ResponseWriter, r *http.Request, u sto
 	if !ok {
 		return
 	}
+	// The form names the revision it was drawn from; a save from an older
+	// one would overwrite an edit its author never saw (SPEC 8.10).
+	if r.PostFormValue("revision") != strconv.FormatInt(hook.Revision, 10) {
+		s.webhookChanged(w, r, u)
+		return
+	}
 	saved, p, err := s.changeWebhook(r.Context(), actor(u), hook, postedSetup(r))
 	if errors.Is(err, notify.ErrNoWebhook) {
 		s.notFound(w, r, u)
+		return
+	}
+	if errors.Is(err, notify.ErrWebhookChanged) {
+		s.webhookChanged(w, r, u)
 		return
 	}
 	if err != nil {

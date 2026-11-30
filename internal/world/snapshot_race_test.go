@@ -35,7 +35,7 @@ func TestSnapshotOfAFileChangedAfterTheListingCanBeRestored(t *testing.T) {
 	defer func() { _ = snaps.Close() }()
 	name := "2026-11-03T14-25-01Z"
 	man := Manifest{Files: files, TakenAt: t0}
-	if err := m.fillSnapshot(w, snaps, name, &man); err != nil {
+	if err := m.fillSnapshot(w, snaps, name, &man, prevSnapshot{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.checkFiles(id, Snapshot{Name: name, Manifest: man}); err != nil {
