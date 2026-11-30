@@ -47,6 +47,7 @@
   "notify.url.plain": "Zprávy na adresu http:// se posílají nešifrovaně.",
   "notify.url.unreadable": "Uloženou adresu nelze přečíst. Je třeba zadat adresu znovu.",
   "notify.url.user": "Adresa nesmí obsahovat uživatelské jméno ani heslo.",
+  "notify.url.refused": "Adresa musí vést na jiný počítač. Webhooky se nesmí připojovat k počítači, na kterém běží Foreman (localhost), k místní linkové adrese, jako je 169.254.169.254, ani k připojení k Dockeru, které Foreman používá.",
   "notify.url.discord": "Je třeba zadat adresu webhooku Discordu. Začíná https://discord.com/api/webhooks/.",
   "notify.url.ntfy": "Je třeba zadat adresu tématu ntfy, například https://ntfy.sh/your-topic.",
   "notify.url.preset": "Pro změnu služby je třeba zadat adresu znovu.",

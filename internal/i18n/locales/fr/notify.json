@@ -46,6 +46,7 @@
   "notify.url.plain": "Les messages vers une adresse http:// sont envoyés sans chiffrement.",
   "notify.url.unreadable": "L’adresse enregistrée est illisible. Saisissez de nouveau l’adresse.",
   "notify.url.user": "Saisissez une adresse sans nom d’utilisateur ni mot de passe.",
+  "notify.url.refused": "Saisissez une adresse sur une autre machine. Les webhooks ne peuvent joindre ni la machine de Foreman (localhost), ni une adresse lien-local comme 169.254.169.254, ni la connexion Docker qu’utilise Foreman.",
   "notify.url.discord": "Saisissez une adresse de webhook Discord. Elle commence par https://discord.com/api/webhooks/.",
   "notify.url.ntfy": "Saisissez l’adresse d’un sujet ntfy, par exemple https://ntfy.sh/your-topic.",
   "notify.url.preset": "Saisissez de nouveau l’adresse pour changer de service.",
