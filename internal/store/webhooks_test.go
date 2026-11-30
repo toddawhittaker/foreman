@@ -40,7 +40,7 @@ func TestWebhookLifecycle(t *testing.T) {
 	if w.Preset != "discord" || w.Host != "discord.com" || string(w.URL) != "\x07\x07" || w.EventsOff != "" || w.Lang != "fr" || w.UpdatedBy != "ann" || !w.UpdatedAt.Equal(later) {
 		t.Errorf("after edit without address: %+v", w)
 	}
-	if err := s.UpdateWebhook(ctx, Webhook{ID: id, Preset: "ntfy", Host: "ntfy.sh", Lang: "fr", UpdatedBy: "ann"}, []byte{9}, later); err != nil {
+	if err := s.UpdateWebhook(ctx, Webhook{ID: id, Revision: 1, Preset: "ntfy", Host: "ntfy.sh", Lang: "fr", UpdatedBy: "ann"}, []byte{9}, later); err != nil {
 		t.Fatal(err)
 	}
 	w, _ = s.Webhook(ctx, id)
@@ -65,6 +65,36 @@ func TestWebhookLifecycle(t *testing.T) {
 	}
 	if err := s.UpdateWebhook(ctx, Webhook{ID: id, Lang: "en"}, nil, later); !errors.Is(err, ErrNoWebhook) {
 		t.Errorf("update of a deleted row: %v", err)
+	}
+}
+
+// SPEC 8.10: two edits made from the same reading of a webhook do not
+// overwrite each other. The first one saves; the second is refused, and the
+// row keeps the first one's address.
+func TestUpdateWebhookRefusesAStaleRevision(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	id, err := s.AddWebhook(ctx, Webhook{Preset: "generic", Host: "a.example", Lang: "en", CreatedBy: "todd"},
+		func(int64) ([]byte, error) { return []byte{1}, nil }, t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, _ := s.Webhook(ctx, id)
+	first, second := read, read
+	first.Host, first.UpdatedBy = "b.example", "ann"
+	second.Host, second.UpdatedBy = "c.example", "bob"
+	if err := s.UpdateWebhook(ctx, first, []byte{2}, t0); err != nil {
+		t.Fatalf("first edit: %v", err)
+	}
+	if err := s.UpdateWebhook(ctx, second, []byte{3}, t0); !errors.Is(err, ErrWebhookChanged) {
+		t.Errorf("second edit from the same reading: err = %v, want ErrWebhookChanged", err)
+	}
+	if err := s.UpdateWebhook(ctx, Webhook{ID: id, Revision: read.Revision, Lang: "de", UpdatedBy: "bob"}, nil, t0); !errors.Is(err, ErrWebhookChanged) {
+		t.Errorf("a stale edit without an address: err = %v, want ErrWebhookChanged", err)
+	}
+	w, _ := s.Webhook(ctx, id)
+	if w.Host != "b.example" || string(w.URL) != "\x02" || w.Lang != "en" || w.UpdatedBy != "ann" || w.Revision != read.Revision+1 {
+		t.Errorf("after the race: %+v, want the first edit kept", w)
 	}
 }
 

@@ -277,6 +277,13 @@ func copyTree(t *testing.T, from, to string) map[string]string {
 	return diskTree(t, to)
 }
 
+// markSwap puts in a staged world the mark a restore writes before its
+// swap, naming the copy old the swap sets aside.
+func markSwap(t *testing.T, staging, old string) {
+	t.Helper()
+	write(t, filepath.Join(staging, swapMark(filepath.Base(old))), "", t0)
+}
+
 // SPEC 6.5: a crash at each step of a restore is settled by Recover: before the
 // swap the world is as it was, after it the world is the snapshot, and
 // nothing half-done is left. Recover run twice changes nothing more.
@@ -309,12 +316,14 @@ func TestCrashAtEachRestoreStepIsRecovered(t *testing.T) {
 		}, func(s *setup) map[string]string { return s.live }},
 		{"after the live world moved aside", func(t *testing.T, s *setup) {
 			copyTree(t, s.snapDir, s.staging)
+			markSwap(t, s.staging, s.old)
 			if err := os.Rename(s.world, s.old); err != nil {
 				t.Fatal(err)
 			}
 		}, func(s *setup) map[string]string { return s.live }},
 		{"after the staged world moved in", func(t *testing.T, s *setup) {
 			s.restored = copyTree(t, s.snapDir, s.staging)
+			markSwap(t, s.staging, s.old)
 			if err := os.Rename(s.world, s.old); err != nil {
 				t.Fatal(err)
 			}
@@ -324,6 +333,7 @@ func TestCrashAtEachRestoreStepIsRecovered(t *testing.T) {
 		}, func(s *setup) map[string]string { return s.restored }},
 		{"while removing the old world", func(t *testing.T, s *setup) {
 			s.restored = copyTree(t, s.snapDir, s.staging)
+			markSwap(t, s.staging, s.old)
 			if err := os.Rename(s.world, s.old); err != nil {
 				t.Fatal(err)
 			}

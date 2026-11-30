@@ -106,6 +106,48 @@ func TestSecureCookies(t *testing.T) {
 	}
 }
 
+// SPEC 12.3, 14: the origin checks compare the public URL's origin as a
+// browser writes it, with no default port and a lower-case host. The URL
+// itself is kept as written, since the OpenID Connect callback is built
+// from it.
+func TestPublicOriginIsWrittenAsABrowserDoes(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://f.example.com:443/base": "https://f.example.com",
+		"http://f.example.com:80":        "http://f.example.com",
+		"https://f.example.com:":         "https://f.example.com",
+		"https://F.Example.COM":          "https://f.example.com",
+		"https://f.example.com:8443":     "https://f.example.com:8443",
+		"http://f.example.com:443":       "http://f.example.com:443",
+		"https://[2001:DB8::1]:443/":     "https://[2001:db8::1]",
+		"http://192.0.2.7:8080":          "http://192.0.2.7:8080",
+	} {
+		c, err := load(map[string]string{"FOREMAN_PUBLIC_URL": in})
+		if err != nil {
+			t.Fatalf("%s: %v", in, err)
+		}
+		if got := c.PublicOrigin(); got != want {
+			t.Errorf("%s: PublicOrigin() = %s, want %s", in, got, want)
+		}
+		if got := c.PublicURL.String(); got != in {
+			t.Errorf("%s: PublicURL = %s, want it kept as written", in, got)
+		}
+	}
+	if got := (&config.Config{}).PublicOrigin(); got != "" {
+		t.Errorf("unset: PublicOrigin() = %q", got)
+	}
+}
+
+// A browser sends a Unicode host name in its punycode form, which Foreman
+// does not compute, so such a host is refused with what to write instead.
+func TestPublicURLRefusesANonASCIIHost(t *testing.T) {
+	for _, in := range []string{"https://bücher.example", "https://b%C3%BCcher.example"} {
+		_, err := load(map[string]string{"FOREMAN_PUBLIC_URL": in})
+		if err == nil || !strings.Contains(err.Error(), "punycode (xn--) form") {
+			t.Errorf("%s: err = %v, want the punycode hint", in, err)
+		}
+	}
+}
+
 func TestLoadAuthMethods(t *testing.T) {
 	headersOK := map[string]string{
 		"FOREMAN_AUTH_USER_HEADER":    "Remote-User",

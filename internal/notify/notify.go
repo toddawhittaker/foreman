@@ -31,9 +31,12 @@ const QueueSize = 100
 var (
 	ErrNoSecretKey = errors.New("FOREMAN_SECRET_KEY is not set, so webhooks cannot be stored")
 	ErrNoWebhook   = store.ErrNoWebhook
-	ErrNoEvents    = errors.New("a webhook needs at least one event")
-	ErrBadPreset   = errors.New("unknown webhook preset")
-	ErrBadLanguage = errors.New("unknown language")
+	// ErrWebhookChanged refuses an edit made from an older reading of the
+	// webhook (SPEC 8.10).
+	ErrWebhookChanged = store.ErrWebhookChanged
+	ErrNoEvents       = errors.New("a webhook needs at least one event")
+	ErrBadPreset      = errors.New("unknown webhook preset")
+	ErrBadLanguage    = errors.New("unknown language")
 )
 
 // Rows is the part of the app database this package uses.
@@ -129,7 +132,9 @@ type Webhook struct {
 	// Stamp is a digest of the stored row, its sealed address included, so
 	// it changes with any edit. It never holds the address.
 	Stamp string
-	off   map[Event]bool
+	// Revision grows by one with each edit; Update names the one it read.
+	Revision int64
+	off      map[Event]bool
 }
 
 // On reports whether the webhook is sent e.
@@ -151,7 +156,7 @@ func (w Webhook) AllOn() bool { return len(w.OnEvents()) == len(Events) }
 
 func fromRow(r store.Webhook) Webhook {
 	loc, _ := i18n.Parse(r.Lang)
-	return Webhook{ID: r.ID, Preset: Preset(r.Preset), Host: r.Host, Lang: loc, off: parseEventsOff(r.EventsOff)}
+	return Webhook{ID: r.ID, Preset: Preset(r.Preset), Host: r.Host, Lang: loc, Revision: r.Revision, off: parseEventsOff(r.EventsOff)}
 }
 
 // open reads a row's sealed address. ok is false when it cannot be opened.
@@ -180,7 +185,7 @@ func (n *Notifier) view(r store.Webhook) Webhook {
 // opened one, so not even a guessable token can be tested against it.
 func stamp(r store.Webhook) string {
 	h := sha256.New()
-	for _, part := range []string{strconv.FormatInt(r.ID, 10), r.Preset, r.Host, r.EventsOff, r.Lang, r.UpdatedAt.UTC().Format(time.RFC3339Nano)} {
+	for _, part := range []string{strconv.FormatInt(r.ID, 10), strconv.FormatInt(r.Revision, 10), r.Preset, r.Host, r.EventsOff, r.Lang, r.UpdatedAt.UTC().Format(time.RFC3339Nano)} {
 		h.Write([]byte(part))
 		h.Write([]byte{0})
 	}
@@ -281,10 +286,12 @@ func (n *Notifier) Add(ctx context.Context, s Setup, by string) (Webhook, error)
 	return w, nil
 }
 
-// Update changes a webhook. With an empty URL the address, preset and host
-// stay as they were. For a Pushover webhook that stays Pushover, an empty
-// application token or user key keeps that key's stored value.
-func (n *Notifier) Update(ctx context.Context, id int64, s Setup, by string) (Webhook, error) {
+// Update changes a webhook that is still at revision, the one its editor
+// read; one edited since is ErrWebhookChanged and is not changed (SPEC
+// 8.10). With an empty URL the address, preset and host stay as they were.
+// For a Pushover webhook that stays Pushover, an empty application token or
+// user key keeps that key's stored value.
+func (n *Notifier) Update(ctx context.Context, id, revision int64, s Setup, by string) (Webhook, error) {
 	if err := n.check(s); err != nil {
 		return Webhook{}, err
 	}
@@ -292,7 +299,10 @@ func (n *Notifier) Update(ctx context.Context, id int64, s Setup, by string) (We
 	if err != nil {
 		return Webhook{}, err
 	}
-	row := store.Webhook{ID: id, Preset: old.Preset, Host: old.Host, EventsOff: eventsOff(s.Events), Lang: string(s.Lang), UpdatedBy: by}
+	if old.Revision != revision {
+		return Webhook{}, ErrWebhookChanged
+	}
+	row := store.Webhook{ID: id, Revision: revision, Preset: old.Preset, Host: old.Host, EventsOff: eventsOff(s.Events), Lang: string(s.Lang), UpdatedBy: by}
 	kept := n.view(old)
 	stored := ""
 	if Preset(old.Preset) == s.Preset {
@@ -318,6 +328,7 @@ func (n *Notifier) Update(ctx context.Context, id int64, s Setup, by string) (We
 		return Webhook{}, err
 	}
 	w := fromRow(row)
+	w.Revision = revision + 1
 	w.Plain = kept.Plain
 	if raw != "" {
 		w.Plain = isPlain(raw)

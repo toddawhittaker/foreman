@@ -25,6 +25,7 @@
   "notify.event.short.token_expiring": "token expiring",
   "notify.edit": "Edit",
   "notify.edit.named": "Edit the {preset} webhook to {host}",
+  "notify.edit.changed": "This webhook changed since you opened this page, so nothing was saved. The form now shows the current settings. Make your changes again.",
   "notify.delete.named": "Delete the {preset} webhook to {host}",
   "notify.delete.question": "Delete the {preset} webhook to {host}?",
   "notify.delete.stops": "Stop sending messages to it.",

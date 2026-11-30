@@ -26,6 +26,7 @@
   "notify.event.short.token_expiring": "истекает срок API-токена",
   "notify.edit": "Изменить",
   "notify.edit.named": "Изменить вебхук {preset} на {host}",
+  "notify.edit.changed": "Этот вебхук изменился после того, как вы открыли эту страницу, поэтому ничего не сохранено. Форма теперь показывает текущие настройки. Внесите изменения снова.",
   "notify.delete.named": "Удалить вебхук {preset} на {host}",
   "notify.delete.question": "Удалить вебхук {preset} на {host}?",
   "notify.delete.stops": "Сообщения на него больше не будут отправляться.",

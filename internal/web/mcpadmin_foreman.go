@@ -451,6 +451,9 @@ func (s *server) mcpChangeWebhook(ctx context.Context, req *mcp.CallToolRequest,
 	if errors.Is(err, notify.ErrNoWebhook) {
 		return nil, mcpChangeWebhookOut{}, errNoWebhookID(in.WebhookID)
 	}
+	if errors.Is(err, notify.ErrWebhookChanged) {
+		return nil, mcpChangeWebhookOut{}, fmt.Errorf("webhook %d changed while it was being saved, so nothing was saved; call change_webhook again", hook.ID)
+	}
 	if err != nil {
 		return nil, mcpChangeWebhookOut{}, s.mcpFail("save the webhook", err)
 	}

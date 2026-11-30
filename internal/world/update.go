@@ -35,7 +35,7 @@ func CheckUpdateTarget(meta Meta, target string) error {
 // caller holds Lock(id); before is the snapshot it took for the update, and
 // any other is refused (SPEC 6.2).
 func (m *Manager) SetGameVersionHeld(id string, before Snapshot, version string) error {
-	if err := checkSnapshotFirst(id, before); err != nil {
+	if err := m.checkSnapshotFirst(id, before); err != nil {
 		return err
 	}
 	if !SupportedGameVersion(version) {
