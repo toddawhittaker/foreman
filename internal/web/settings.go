@@ -141,10 +141,7 @@ func (h *settingsHandlers) loadWorld(ctx context.Context, sum world.Summary) (se
 		}
 	}
 	if s.game != nil {
-		switch s.game.Status(sum.ID).State {
-		case game.StateRunning, game.StateStarting:
-			sw.running = true
-		}
+		sw.running = game.EditsGoLive(s.game.Status(sum.ID).State)
 	}
 	if sw.lists, err = h.loadLists(ctx, sum, sw.running); err != nil {
 		return settingsWorld{}, fmt.Errorf("read player lists: %w", err)
