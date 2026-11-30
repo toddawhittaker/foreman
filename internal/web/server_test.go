@@ -1,9 +1,9 @@
 package web
 
 import (
-	"io"
 	"bytes"
 	"context"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
