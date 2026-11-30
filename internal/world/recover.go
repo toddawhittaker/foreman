@@ -121,9 +121,12 @@ func isLeftover(name string) bool {
 }
 
 // finishSwaps settles a restore that stopped between its renames (SPEC 6.5). If
-// the world's folder is there, the restored world was swapped in and the
-// old one is removed. If not, the old one is put back; the staged
-// replacement is a leftover the next step removes.
+// the world's folder is there and holds the swap's mark, the restored world
+// was swapped in and the old one is removed. If it is there without the
+// mark, it was made some other way after the swap began, and both are kept:
+// only a person can tell which holds the world. If it is not there, the
+// old one is put back; the staged replacement and any mark are leftovers
+// the next step removes.
 func (m *Manager) finishSwaps(log *slog.Logger) error {
 	worlds, err := openFolder(m.dirs.Worlds)
 	if err != nil {
@@ -139,22 +142,40 @@ func (m *Manager) finishSwaps(log *slog.Logger) error {
 		if !ok {
 			continue
 		}
-		_, err := worlds.Lstat(id)
-		switch {
-		case err == nil:
-			if err := worlds.RemoveAll(e.Name()); err != nil {
-				return fmt.Errorf("remove the old copy of restored world %s: %w", id, err)
-			}
-			log.Info("finished an interrupted restore", "world", id)
-		case errors.Is(err, fs.ErrNotExist):
-			if err := worlds.Rename(e.Name(), id); err != nil {
-				return fmt.Errorf("put back world %s after an interrupted restore: %w", id, err)
-			}
-			log.Warn("reversed an interrupted restore; the world is as it was before", "world", id)
-		default:
+		if err := m.settleSwap(worlds, e.Name(), id, log); err != nil {
 			return err
 		}
 	}
+	return nil
+}
+
+// settleSwap settles one restore that stopped mid-swap, whose live world
+// was moved aside as old.
+func (m *Manager) settleSwap(worlds *os.Root, old, id string, log *slog.Logger) error {
+	_, err := worlds.Lstat(id)
+	if errors.Is(err, fs.ErrNotExist) {
+		if err := worlds.Rename(old, id); err != nil {
+			return fmt.Errorf("put back world %s after an interrupted restore: %w", id, err)
+		}
+		log.Warn("reversed an interrupted restore; the world is as it was before", "world", id)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = worlds.Lstat(path.Join(id, swapMark(old)))
+	if errors.Is(err, fs.ErrNotExist) {
+		log.Warn("kept a world's copy set aside by an interrupted restore, since the world's folder did not come from that restore; compare the two and remove the one not wanted",
+			"world", id, "copy", path.Join(m.dirs.Worlds, old))
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := worlds.RemoveAll(old); err != nil {
+		return fmt.Errorf("remove the old copy of restored world %s: %w", id, err)
+	}
+	log.Info("finished an interrupted restore", "world", id)
 	return nil
 }
 
