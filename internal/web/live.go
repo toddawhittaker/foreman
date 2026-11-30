@@ -542,6 +542,31 @@ func (l *liveStream) newToasts(p ServerPage) []Toast {
 	return out
 }
 
+// sayToasts reads the update's result toasts in its sentence, before it,
+// when it has one: the two would otherwise go to #announcer apart, and the
+// later would replace the earlier before it was read (DESIGN 6, 7.5). Each
+// toast so read is marked, so toast.js does not read it again. An error
+// toast is read through #alerts, so it is left alone; and only a toast this
+// stream sends after its first send is surely new to the page, since
+// live.js drops one the page already has.
+func (l *liveStream) sayToasts(p *ServerPage, say i18n.Msg) i18n.Msg {
+	if say.IsZero() || !l.started {
+		return say
+	}
+	var done []i18n.Msg
+	for i, t := range p.LiveToasts {
+		if t.Error {
+			continue
+		}
+		p.LiveToasts[i].Said = true
+		done = append(done, labelled(i18n.M("common.label.done"), t.Text))
+	}
+	if len(done) == 0 {
+		return say
+	}
+	return join(done[0], append(done[1:], say)...)
+}
+
 // send writes each region of p that changed since the last send. A new
 // result, or else a new state, also goes to #announcer (DESIGN 7.5). A
 // failed result stays on the page, so it must not silence the state
@@ -588,6 +613,7 @@ func (l *liveStream) send(p ServerPage) error {
 		}
 	}
 	l.online = online
+	say = l.sayToasts(&p, say)
 	// An operation that has just ended may have fixed a mod players could
 	// not download, or brought one in, so the mods notice asks again
 	// (SPEC 9.3).

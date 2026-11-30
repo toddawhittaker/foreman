@@ -81,21 +81,21 @@
     gone.then(() => showControl(back));
   }
 
-  // Emptied first and filled on the next frame, so the same words twice are
-  // still read (DESIGN 7.5). Toasts that arrive together are read together.
+  // Read out through foremanSay (text.js), as every page script reads, so
+  // one sentence never overwrites another's timing (DESIGN 7.5). Toasts that
+  // arrive together are read together, as one sentence. One a live update
+  // already read in its own sentence is marked data-said and not read again.
   const pending = new Map();
   function announce(id, text) {
-    const region = document.getElementById(id);
-    if (!region) return;
-    if (pending.has(region)) {
-      pending.get(region).push(text);
+    if (pending.has(id)) {
+      pending.get(id).push(text);
       return;
     }
-    pending.set(region, [text]);
-    region.textContent = "";
-    requestAnimationFrame(() => {
-      region.textContent = pending.get(region).join(" ");
-      pending.delete(region);
+    pending.set(id, [text]);
+    queueMicrotask(() => {
+      const all = pending.get(id);
+      pending.delete(id);
+      window.foremanSay(all.join(" "), id);
     });
   }
 
@@ -130,11 +130,12 @@
     const words = toast.querySelector(".toast__text");
     const text = words ? words.textContent.replace(/\s+/g, " ").trim() : "";
     const again = carried.has(toast);
+    const read = again || toast.hasAttribute("data-said");
     if (toast.classList.contains("toast--error")) {
-      if (text && !again) announce("alerts", text);
+      if (text && !read) announce("alerts", text);
       return;
     }
-    if (text && !again) announce("announcer", text);
+    if (text && !read) announce("announcer", text);
     if (words && words.querySelector("a[href]")) return;
     let timer = 0;
     let due = 0;
