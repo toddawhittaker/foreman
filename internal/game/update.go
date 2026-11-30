@@ -26,8 +26,8 @@ var updateSteps = [][]string{{StepDownload}, stopSteps, {StepSnapshotUpdate, Ste
 // stops or starts. Every check that could refuse runs before the game is
 // stopped; a missing image is downloaded before the stop too. The game is
 // stopped gracefully, the "Before update" snapshot taken, the version set,
-// and the game started again only if it was running. A refusal by the pre-start check is a
-// *PrecheckError. Run it with a context that outlives the request.
+// and the game started again only if it was running. The pre-start check's problems are a *PrecheckError: a refusal
+// before the stop, the update failing after it. Run it with a context that outlives the request.
 func (c *Controller) Update(ctx context.Context, id, version string, by Actor, stop StopOptions, opts StartOptions) error {
 	countdown, err := stopCountdown(stop)
 	if err != nil {
