@@ -300,6 +300,7 @@
   "worlds.upload.no_length": "Przeglądarka nie podała rozmiaru pliku. Należy spróbować ponownie z formularza przesyłania.",
   "worlds.upload.not_zip": "Ten plik nie jest plikiem zip.",
   "worlds.upload.too_large": "Plik przekracza limit {limit}.",
+  "worlds.upload.too_many_entries": "Ten plik zip zawiera zbyt wiele wpisów, więc został odrzucony.",
   "worlds.upload.unpack_limit": "Ten plik zip po rozpakowaniu zająłby ponad {limit}, więc został odrzucony.",
   "worlds.upload.unreadable": "Foreman nie mógł odczytać przesyłanych danych. Należy odświeżyć stronę i spróbować ponownie.",
   "worlds.upload.unsafe_entry": "Ten plik zip zawiera wpis o niebezpiecznej nazwie, więc został odrzucony.",

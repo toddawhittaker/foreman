@@ -58,6 +58,8 @@ func worldError(err error) (int, i18n.Msg) {
 		return http.StatusUnprocessableEntity, i18n.M("worlds.upload.not_zip")
 	case errors.Is(err, world.ErrUnsafeEntry):
 		return http.StatusUnprocessableEntity, i18n.M("worlds.upload.unsafe_entry")
+	case errors.Is(err, world.ErrTooManyEntries):
+		return http.StatusUnprocessableEntity, i18n.M("worlds.upload.too_many_entries")
 	case errors.Is(err, world.ErrSaveName):
 		return http.StatusUnprocessableEntity, i18n.M("worlds.error.save_name")
 	case errors.Is(err, world.ErrSaveNotFound):

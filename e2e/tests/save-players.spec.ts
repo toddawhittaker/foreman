@@ -104,10 +104,23 @@ async function setUp(page: Page, f: Foreman, g: FakeGame, opts: Parameters<typeo
 async function fakePolls(page: Page) {
   await page.clock.install();
   await page.addInitScript(() => {
-    const w = window as unknown as { settled: number };
+    const w = window as unknown as { settled: number; sent: number };
     w.settled = 0;
+    w.sent = 0;
+    document.addEventListener("htmx:beforeRequest", () => { w.sent += 1; });
     document.addEventListener("htmx:afterSettle", () => { w.settled += 1; });
   });
+}
+
+// Waits until every request htmx has sent has been answered and its swap has settled. A fast-forward
+// of the faked clock sends the polls it passes, but gives the server and the network no time to
+// answer, so a test that reads the page right after it must wait for the answers first. (Every
+// request on these pages swaps something, so each one settles.)
+async function repliesSettled(page: Page) {
+  await expect.poll(
+    () => page.evaluate(() => { const w = window as unknown as { settled: number; sent: number }; return w.settled >= w.sent; }),
+    { ...live, message: "a request htmx sent was not answered and settled" },
+  ).toBe(true);
 }
 
 async function pollOnce(page: Page) {
@@ -388,8 +401,10 @@ test.describe("accessibility of the players panel", () => {
     await expect(section).not.toContainText(/tracked this world since/i, live);
     await expect(readingNote(section)).toHaveCount(0, live);
     await expect(liveRegion(page)).toHaveText("The players of this save were read.", live);
-    // Two more polls' time: the announcement is not made again, and focus has not been taken.
+    // Two more polls' time: the announcement is not made again, and focus has not been taken. The
+    // polls' replies take real time, so wait for the ones sent before reading what was said.
     await page.clock.runFor(7_000);
+    await repliesSettled(page);
     const said = await page.evaluate(() => (window as unknown as { said: string[] }).said.filter((t) => t !== ""));
     expect(said.filter((t) => /were read/.test(t))).toHaveLength(1);
     await expect(worldTab(page)).toBeFocused();

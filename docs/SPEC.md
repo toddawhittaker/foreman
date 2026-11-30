@@ -3743,7 +3743,8 @@ the zip is read in place, not unpacked. (P0)
 14.6. **Uploads** have size limits (app settings on the General tab, 13.1:
 a save 100 MB to 8 GB, default 1 GB; a mod 10 MB to 2 GB, default 1 GB;
 each a whole number of MB, meaning MiB) and are written to a temporary file and checked
-before they replace anything. Pasted text has limits too: a map exchange
+before they replace anything. A save zip that lists more than 100,000 entries is refused: the
+entries are counted from the zip's end record before its directory is read. Pasted text has limits too: a map exchange
 string is at most 64 KB and inflates to at most 1 MB (5.6), and a settings
 or map-gen JSON text, including the raw editors' and the files written to a
 world's `config/`, is at most 1 MB and must be one JSON object (11.2). A

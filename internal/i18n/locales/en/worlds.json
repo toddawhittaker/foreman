@@ -288,6 +288,7 @@
   "worlds.upload.no_length": "Your browser did not say how big the file is. Try again from the upload form.",
   "worlds.upload.not_zip": "This file is not a zip file.",
   "worlds.upload.too_large": "The file is larger than the limit of {limit}.",
+  "worlds.upload.too_many_entries": "This zip file lists too many entries, so it was refused.",
   "worlds.upload.unpack_limit": "This zip file would unpack to more than {limit}, so it was refused.",
   "worlds.upload.unreadable": "Foreman could not read the upload. Reload the page and try again.",
   "worlds.upload.unsafe_entry": "This zip file holds an entry with an unsafe name, so it was refused.",

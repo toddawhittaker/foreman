@@ -12,6 +12,9 @@ import (
 var (
 	ErrNotZip      = errors.New("this file is not a zip file")
 	ErrUnsafeEntry = errors.New("this zip file holds an entry with an unsafe name, so it was refused")
+	// ErrTooManyEntries refuses a zip that lists more than maxSaveZipEntries
+	// entries.
+	ErrTooManyEntries = errors.New("this zip file lists too many entries, so it was refused")
 )
 
 // UnpackLimitError refuses a zip whose entries state they unpack to more
@@ -26,10 +29,18 @@ func (e UnpackLimitError) Error() string {
 // own size (SPEC 14.6).
 const maxZipRatio = 50
 
+// maxSaveZipEntries is the most entries a save zip may list, far above any
+// real save. The entries are counted from the zip's end record before its
+// directory is built, so the directory held in memory is bounded
+// (SPEC 14.6).
+const maxSaveZipEntries = 100000
+
 // CheckSaveZip refuses the save zip name inside root when it is not a zip,
-// holds an entry name that would leave its folder, or states an unpacked
-// size over maxZipRatio times its own. It reads only the zip's directory,
-// never unpacking it (SPEC 14.5, 14.6). AddSave and ImportSave run it
+// lists more than maxSaveZipEntries entries, holds an entry name that would
+// leave its folder, or states an unpacked size over maxZipRatio times its
+// own. It counts the entries from the end record before it reads the
+// directory, and reads only the directory, never unpacking the zip
+// (SPEC 14.5, 14.6). AddSave and ImportSave run it
 // themselves; a caller may run it earlier to refuse sooner.
 func CheckSaveZip(root *os.Root, name string) error {
 	return checkZip(root, name, 0)
@@ -45,6 +56,11 @@ func checkZip(root *os.Root, name string, maxUnpacked uint64) error {
 	defer func() { _ = f.Close() }()
 	if maxUnpacked == 0 {
 		maxUnpacked = maxZipRatio * uint64(info.Size()) //nolint:gosec // a file size is never negative
+	}
+	// zip.NewReader builds a record for every entry before any check runs,
+	// so a zip of millions of empty entries must be refused before it.
+	if zipEntriesOver(f, info.Size(), maxSaveZipEntries) {
+		return ErrTooManyEntries
 	}
 	zr, err := zip.NewReader(f, info.Size())
 	if err != nil {
