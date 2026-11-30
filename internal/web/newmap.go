@@ -544,7 +544,7 @@ func (s *server) handleNewMapSave(w http.ResponseWriter, r *http.Request, u stor
 	}
 	if !msg.IsZero() {
 		p.SaveError = msg
-		if msg.Key == newMapRunningKey {
+		if msg.Key == "newmap.error.running" { // the refusal while the server is up
 			p.SaveLinks = []NewMapLink{{ID: "newmap-to-server", Path: PathServer, Label: i18n.M("newmap.link.server")}}
 		}
 		s.page(w, r, http.StatusConflict, u.Username, p)
@@ -554,15 +554,12 @@ func (s *server) handleNewMapSave(w http.ResponseWriter, r *http.Request, u stor
 	http.Redirect(w, r, worldPath(p.World.ID)+"?"+setupDoneQuery+"=done", http.StatusSeeOther) //nolint:gosec // the id is a world Foreman found, a local path segment
 }
 
-// newMapRunningKey is the refusal of a save while the world's server is up.
-const newMapRunningKey = "newmap.error.running"
-
 // newMapRefusal words a refusal of a world's map settings as step 3 shows it,
 // or is zero for an error that is not one (SPEC 5.6).
 func newMapRefusal(err error) i18n.Msg {
 	switch {
 	case errors.Is(err, errNewMapServerUp):
-		return i18n.M(newMapRunningKey)
+		return i18n.M("newmap.error.running")
 	case errors.Is(err, world.ErrBusy):
 		return i18n.M("newmap.error.busy")
 	case errors.Is(err, world.ErrMapMade), errors.Is(err, world.ErrNotNewMap):
