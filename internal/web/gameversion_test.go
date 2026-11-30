@@ -30,7 +30,7 @@ func TestMCPStatusGivesAStoppedWorldsVersion(t *testing.T) {
 		t.Errorf("stopped world: %s, want game_version %s", asJSON(out), oldVersion)
 	}
 	g.addImage(newVersion)
-	g.wantRedirectTo("/", g.post(updateURL(id), url.Values{"game_version": {newVersion}}))
+	g.wantRedirectTo(PathServerResult, g.post(updateURL(id), url.Values{"game_version": {newVersion}}))
 	if err := g.waitResult(id, game.AuditUpdate); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestLiveServerPageShowsTheVersionAfterAnUpdate(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	g.wantRedirectTo("/", g.post(updateURL(id), url.Values{"game_version": {newVersion}}))
+	g.wantRedirectTo(PathServerResult, g.post(updateURL(id), url.Values{"game_version": {newVersion}}))
 	// The stream's renders are read on their own, so a missing version
 	// fails after a wait rather than hanging.
 	facts := make(chan string)

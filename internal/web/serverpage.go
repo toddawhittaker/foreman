@@ -70,7 +70,8 @@ type ServerPage struct {
 	ImageMissing bool
 	// Now is when the page was built, for the countdown's time left.
 	Now time.Time
-	// Rollback undoes an update that worked (SPEC 10.4); set only then.
+	// Rollback undoes an update that worked or that failed after setting
+	// the version (SPEC 10.4); set only then.
 	Rollback *RollbackOffer
 	// StartAnywaySnap is the newest "Before start anyway" snapshot, which a
 	// crash loop offers to restore (SPEC 17.9); set only while crash-looping.
@@ -400,10 +401,31 @@ func (p ServerPage) StartBlocked() i18n.Msg {
 	if p.Status.State == game.StateCrashLooping {
 		return i18n.M("server.blocked.crash_loop", "world", p.World.Name)
 	}
-	if p.HaveResult && (p.Result.Action == game.AuditStart || p.Result.Action == game.AuditRestart) && game.IsRefusal(p.Result.Err) && !p.OffersAnyway() {
+	if p.startRefused() && !p.OffersAnyway() {
 		return i18n.M("server.blocked.refused", "world", p.World.Name)
 	}
 	return i18n.Msg{}
+}
+
+// startRefused reports whether the last result is the pre-start check
+// holding the world back, so a Start now would be refused the same way: a
+// start or restart it refused, or the check a restart or update ran after
+// its stop or new version, which failed the action instead (SPEC 7.4). A
+// refused update changed nothing, so it says nothing of a Start.
+func (p ServerPage) startRefused() bool {
+	if !p.HaveResult {
+		return false
+	}
+	err := p.Result.Err
+	_, failedCheck := errors.AsType[*game.PrecheckError](err)
+	failedCheck = failedCheck && !game.IsRefusal(err)
+	switch p.Result.Action {
+	case game.AuditStart, game.AuditRestart:
+		return game.IsRefusal(err) || failedCheck
+	case game.AuditUpdate:
+		return failedCheck
+	}
+	return false
 }
 
 // OffersAnyway reports whether the last result's box offers to go ahead
@@ -833,6 +855,11 @@ func (p ServerPage) Failure() *Failure {
 	if p.Result.Action == game.AuditMods {
 		f.UndoLabel = i18n.M("worlds.snapshot.label.before_mods")
 	}
+	// An update that failed after setting the version is undone by its
+	// rollback, which puts the old version back with the save (SPEC 10.4).
+	if r := p.Rollback; r != nil && p.Result.Action == game.AuditUpdate {
+		f.Undo, f.UndoPath, f.UndoLabel = r.Snapshot.Name, r.Path, i18n.M("worlds.snapshot.label.before_update")
+	}
 	if p.Crashed() && p.CrashLeads() {
 		f.Earlier = p.Result.At
 	}
@@ -855,6 +882,8 @@ func (p ServerPage) Failure() *Failure {
 		}
 	case errors.Is(err, world.ErrModsChanged):
 		f.Message, f.Next = failureText(err), &Offer{Path: modsPath(p.World.ID), Label: i18n.M("mods.changed.next")}
+	case errors.As(err, &de) && p.Result.Action == game.AuditUpdate:
+		f.Message, f.Next, f.Fix = updateDownloadFailure(de, p.World.ID, p.Result.Version)
 	case errors.As(err, &de):
 		if !de.NotFound {
 			f.Message = downloadFailure(de, p.Result.Action == game.AuditSwitch)
