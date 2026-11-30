@@ -104,7 +104,9 @@ func TestSettingsMakeAdminChecksTheName(t *testing.T) {
 
 // SPEC 7.6, 14.17: the Restart link after a save opens the stop page and
 // Cancel there goes back to the settings; a link from nowhere safe, and the
-// Server page's own Restart, cancel to the Server page.
+// Server page's own Restart, cancel to the Server page. The way back is
+// "return", as on every other page; "from", its old name, still works for
+// links already open, and neither follows a path outside Foreman.
 func TestStopPageCancelReturnsWhereItCameFrom(t *testing.T) {
 	g := newGameRig(t, image21)
 	id := g.startRunning()
@@ -112,7 +114,7 @@ func TestStopPageCancelReturnsWhereItCameFrom(t *testing.T) {
 	settings := settingsPath(id)
 
 	done := g.get(settings + "?saved=1&restart=1")
-	link := `href="` + restart + `?from=%2Fworlds%2F` + id + `%2Fsettings"`
+	link := `href="` + restart + `?return=%2Fworlds%2F` + id + `%2Fsettings"`
 	if !strings.Contains(done, link) {
 		t.Errorf("the Restart link after a save lacks %s:\n%s", link, done)
 	}
@@ -120,21 +122,27 @@ func TestStopPageCancelReturnsWhereItCameFrom(t *testing.T) {
 	cancel := func(body, to string) bool {
 		return strings.Contains(body, `<a href="`+to+`">Cancel, keep it running</a>`)
 	}
-	from := restart + "?from=" + url.QueryEscape(settings)
-	body := g.get(from)
-	if !cancel(body, settings) || !strings.Contains(body, `action="`+restart+`?from=%2Fworlds%2F`+id+`%2Fsettings"`) {
-		t.Errorf("Cancel does not return to the settings:\n%s", body)
-	}
-	rep := g.post(from, url.Values{"countdown": {"x"}})
-	if rep.StatusCode != http.StatusBadRequest || !cancel(rep.body, settings) {
-		t.Errorf("a refused countdown lost the way back: %d\n%s", rep.StatusCode, rep.body)
-	}
-	for _, q := range []string{"", "?from=//evil.example", "?from=https://evil.example/", `?from=/\evil.example`} {
-		if body := g.get(restart + q); !cancel(body, PathServer) {
-			t.Errorf("%q: Cancel is not the Server page:\n%s", q, body)
+	for _, name := range []string{returnField, "from"} {
+		from := restart + "?" + name + "=" + url.QueryEscape(settings)
+		body := g.get(from)
+		if !cancel(body, settings) || !strings.Contains(body, `action="`+restart+`?return=%2Fworlds%2F`+id+`%2Fsettings"`) {
+			t.Errorf("%s: Cancel does not return to the settings:\n%s", name, body)
+		}
+		rep := g.post(from, url.Values{"countdown": {"x"}})
+		if rep.StatusCode != http.StatusBadRequest || !cancel(rep.body, settings) {
+			t.Errorf("%s: a refused countdown lost the way back: %d\n%s", name, rep.StatusCode, rep.body)
+		}
+		for _, q := range []string{"", "?" + name + "=//evil.example", "?" + name + "=https://evil.example/", "?" + name + `=/\evil.example`} {
+			if body := g.get(restart + q); !cancel(body, PathServer) {
+				t.Errorf("%q: Cancel is not the Server page:\n%s", q, body)
+			}
+		}
+		if body := g.get(gamePath(id, "stop") + "?" + name + "=" + url.QueryEscape(settings)); !cancel(body, settings) {
+			t.Errorf("%s: the stop page ignores where it came from:\n%s", name, body)
 		}
 	}
-	if body := g.get(gamePath(id, "stop") + "?from=" + url.QueryEscape(settings)); !cancel(body, settings) {
-		t.Errorf("the stop page ignores where it came from:\n%s", body)
+	// A crafted address that names both follows "return" alone.
+	if body := g.get(restart + "?return=%2F%2Fevil.example&from=" + url.QueryEscape(settings)); !cancel(body, PathServer) {
+		t.Errorf("an unsafe return fell back to from:\n%s", body)
 	}
 }

@@ -936,7 +936,7 @@ func TestSettingsRunningWorld(t *testing.T) {
 	}
 	// The page the redirect names, built from the known path rather than the header.
 	done := g.get(path + "?saved=1&restart=1&live=1")
-	for _, want := range []string{"Done:", "Settings saved.", "take effect after a restart", `href="/worlds/` + id + `/restart?from=%2Fworlds%2F` + id + `%2Fsettings"`, "Restart server"} {
+	for _, want := range []string{"Done:", "Settings saved.", "take effect after a restart", `href="/worlds/` + id + `/restart?return=%2Fworlds%2F` + id + `%2Fsettings"`, "Restart server"} {
 		if !strings.Contains(done, want) {
 			t.Errorf("done page lacks %q:\n%s", want, done)
 		}
