@@ -365,8 +365,8 @@ test("a count of no patches says so where an error shows, not in an empty list",
   const pageBox = section(page).getByRole("checkbox", { name: "Show resource amounts" });
   await pageBox.check();
   const pageResult = page.locator("#preview-amounts-result");
-  await expect(pageResult.locator(".message")).toHaveText(none);
-  await expect(page.locator("#preview-amounts-news")).toHaveText(none);
+  await expect(pageResult.locator(".message")).toHaveText("Note: " + none);
+  await expect(page.locator("#preview-amounts-news")).toHaveText("Note: " + none);
   await expect(pageResult.locator(".message")).toBeVisible();
   await expect(section(page).locator("details.resource-text")).toHaveCount(0);
   await pageResult.scrollIntoViewIfNeeded();
