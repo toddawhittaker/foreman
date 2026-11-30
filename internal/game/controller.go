@@ -872,8 +872,13 @@ func (c *Controller) Lines(id string) []string {
 // statusLocked builds the status. w.mu is held.
 func (c *Controller) statusLocked(w *worldRun) Status {
 	st := Status{
-		World: w.id, LastCrash: w.lastCrash, GameVersion: w.gameVersion, Image: w.image,
-		Save: w.run.save, Operation: w.op.clone(), Download: w.download.clone(),
+		World: w.id, LastCrash: w.lastCrash, Operation: w.op.clone(), Download: w.download.clone(),
+	}
+	// The run's facts outlive it, so they are shown only while a game is
+	// live: a world updated or restored while stopped is not the old run
+	// (SPEC 7.2).
+	if gameLive(w.dockerStatus) {
+		st.GameVersion, st.Image, st.Save = w.gameVersion, w.image, w.run.save
 	}
 	if w.notice != nil {
 		n := *w.notice
@@ -1068,15 +1073,35 @@ var refusedActions = map[string]string{
 	AuditUpdate: AuditUpdateRefused, AuditMods: AuditModsRefused,
 }
 
+// refusals are the errors of a check refusing the world or the game as it
+// is, before anything was done. ErrSwitchUnsettled is left out: like a stop
+// the game is not ready for, it is audited as the switch, which then failed.
+var refusals = []error{
+	// Switch (SPEC 7.8, 7.9).
+	ErrSwitchSame, ErrSwitchNotActive, ErrSwitchNoTarget, ErrSwitchTargetRunning,
+	ErrSwitchNoActive, ErrSwitchUnreadable, ErrSwitchNewer, ErrSwitchBusy,
+	// Update target (SPEC 10.3).
+	world.ErrVersionUnsupported, world.ErrVersionNotNewer,
+	// A game the stop before an update or mod change would refuse.
+	ErrPaused, ErrRCONUnreachable, ErrNotReady,
+	// Mod change (SPEC 9.4).
+	world.ErrModsChanged, ErrNoModFetcher,
+}
+
 // IsRefusal reports whether err is a check refusing the world as it is,
 // rather than a fault such as Docker or the disk failing: the pre-start
-// check (SPEC 7.4) or a switch refusal.
+// check (SPEC 7.4), an archived world, or one of refusals. It is the one
+// list both the audit log and the pages use (SPEC 12.9, 17.9).
 func IsRefusal(err error) bool {
-	var pe *PrecheckError
-	return errors.As(err, &pe) || isArchived(err) ||
-		errors.Is(err, ErrSwitchSame) || errors.Is(err, ErrSwitchNotActive) ||
-		errors.Is(err, ErrSwitchNoTarget) || errors.Is(err, ErrSwitchTargetRunning) ||
-		errors.Is(err, world.ErrModsChanged)
+	if _, ok := errors.AsType[*PrecheckError](err); ok || isArchived(err) {
+		return true
+	}
+	for _, r := range refusals {
+		if errors.Is(err, r) {
+			return true
+		}
+	}
+	return false
 }
 
 // checkFailed handles an error from the checks a start, restart or switch

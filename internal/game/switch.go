@@ -65,19 +65,6 @@ var (
 	ErrSwitchTargetRunning = errors.New("the world to switch to already has a game running. Stop it first")
 )
 
-// isSwitchRefusal reports whether err is one of the switch refusals that
-// IsRefusal does not know, so it is audited as a refusal (SPEC 12.9).
-// ErrSwitchUnsettled is left out: like a stop the game is not ready for, it
-// is audited as the switch, which then failed.
-func isSwitchRefusal(err error) bool {
-	for _, r := range []error{ErrSwitchNoActive, ErrSwitchUnreadable, ErrSwitchNewer, ErrSwitchBusy} {
-		if errors.Is(err, r) {
-			return true
-		}
-	}
-	return false
-}
-
 // SwitchPlan is what a switch would do, from the checks that run before
 // anything changes (SPEC 7.9, 17.8). The confirmation page shows it, and the
 // switch acts on it.
@@ -230,9 +217,6 @@ func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop
 	plan, err := c.planSwitch(ctx, from, to, start)
 	detail := switchDetail(from, to, plan, opts, start)
 	if err != nil {
-		if isSwitchRefusal(err) {
-			return c.refused(ctx, by, AuditSwitch, from, detail, err)
-		}
 		return c.checkFailed(ctx, by, AuditSwitch, from, detail, err)
 	}
 	opts.running = plan.Running
@@ -253,7 +237,7 @@ func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop
 	op.Switch = &SwitchInfo{From: from, To: to}
 	ctx, o := c.beginOpOn(ctx, ws, op)
 	if plan.Download {
-		if err := c.switchDownload(ctx, o, plan.Image); err != nil {
+		if err := c.downloadStep(ctx, o, plan.Image); err != nil {
 			return o.end(err)
 		}
 	}
@@ -274,10 +258,11 @@ func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop
 	return o.end(err)
 }
 
-// switchDownload downloads the new world's game image, which the admin
-// confirmed on the switch page (SPEC 3.7). An image that arrived since the
-// plan is not downloaded again.
-func (c *Controller) switchDownload(ctx context.Context, o *opRun, ref string) error {
+// downloadStep downloads the game image ref as the operation's download
+// step, which the admin confirmed on the switch or update page (SPEC 3.7,
+// 10.3). An image that arrived since the plan is not downloaded again. A
+// failed pull is an *ImageDownloadError, so the page words it (SPEC 17.9).
+func (c *Controller) downloadStep(ctx context.Context, o *opRun, ref string) error {
 	o.begin(StepDownload)
 	_, err := c.docker.InspectImage(ctx, ref)
 	if err == nil {
