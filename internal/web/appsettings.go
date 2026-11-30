@@ -92,9 +92,9 @@ func readBoolSetting(ctx context.Context, st *store.Store, d boolSetting) (on, o
 		return d.Default, false
 	case !found:
 		return d.Default, true
-	case v == "on":
+	case v == settingOn:
 		return true, true
-	case v == "off":
+	case v == settingOff:
 		return false, true
 	}
 	return d.Default, false

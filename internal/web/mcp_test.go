@@ -23,7 +23,7 @@ const initMessage = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"pr
 // turnMCPOn sets the admin setting that opens /mcp (SPEC 21.2).
 func turnMCPOn(t *testing.T, hn *harness) {
 	t.Helper()
-	if err := hn.store.SetAppSetting(context.Background(), SettingMCP, MCPOn, "alice", hn.clock.Now()); err != nil {
+	if err := hn.store.SetAppSetting(context.Background(), SettingMCP, settingOn, "alice", hn.clock.Now()); err != nil {
 		t.Fatal(err)
 	}
 }

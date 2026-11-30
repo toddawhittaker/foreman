@@ -17,7 +17,7 @@ func TestAPISettingDefaultsToOff(t *testing.T) {
 	if s.accessOn(ctx, apiAccess) {
 		t.Error("a fresh database has the API on")
 	}
-	if err := s.setAccess(ctx, apiAccess, APIOn, "alice"); err != nil || !s.accessOn(ctx, apiAccess) {
+	if err := s.setAccess(ctx, apiAccess, settingOn, "alice"); err != nil || !s.accessOn(ctx, apiAccess) {
 		t.Errorf("after turning on: on=%v, err=%v", s.accessOn(ctx, apiAccess), err)
 	}
 	if s.accessOn(ctx, mcpAccess) {
@@ -28,13 +28,13 @@ func TestAPISettingDefaultsToOff(t *testing.T) {
 		t.Error("FOREMAN_API=off did not win over the setting")
 	}
 	cfg.APIForcedOff = false
-	if err := s.setAccess(ctx, apiAccess, APIOff, "alice"); err != nil || s.accessOn(ctx, apiAccess) {
+	if err := s.setAccess(ctx, apiAccess, settingOff, "alice"); err != nil || s.accessOn(ctx, apiAccess) {
 		t.Errorf("after turning off: on=%v, err=%v", s.accessOn(ctx, apiAccess), err)
 	}
 	if err := hn.store.SetAppSetting(ctx, SettingAPI, "yes", "alice", hn.clock.Now()); err != nil || s.accessOn(ctx, apiAccess) {
 		t.Errorf("a value other than on turned the API on: err=%v", err)
 	}
-	_ = s.setAccess(ctx, apiAccess, APIOn, "alice")
+	_ = s.setAccess(ctx, apiAccess, settingOn, "alice")
 	_ = hn.store.Close()
 	if s.accessOn(ctx, apiAccess) {
 		t.Error("a setting that cannot be read counted as on")

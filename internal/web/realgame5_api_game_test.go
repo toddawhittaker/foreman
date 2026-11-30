@@ -266,22 +266,22 @@ func TestRealGameAPI(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	set(SettingAPI, APIOff)
+	set(SettingAPI, settingOff)
 	if s, _ := httpJSON(t, ls, http.MethodGet, PathAPITools, opSecret, ""); s != http.StatusForbidden {
 		t.Errorf("API off: /api/ %d", s)
 	}
 	if s, _ := httpJSON(t, ls, http.MethodPost, PathMCP, opSecret, initBody); s != http.StatusOK {
 		t.Errorf("API off: /mcp %d", s)
 	}
-	set(SettingAPI, APIOn)
-	set(SettingMCP, MCPOff)
+	set(SettingAPI, settingOn)
+	set(SettingMCP, settingOff)
 	if s, _ := httpJSON(t, ls, http.MethodPost, PathMCP, opSecret, initBody); s != http.StatusForbidden {
 		t.Errorf("MCP off: /mcp %d", s)
 	}
 	if s, _ := httpJSON(t, ls, http.MethodGet, PathAPITools, opSecret, ""); s != http.StatusOK {
 		t.Errorf("MCP off: /api/ %d", s)
 	}
-	set(SettingMCP, MCPOn)
+	set(SettingMCP, settingOn)
 
 	// A fresh token's 121st request in a minute, split across both, is 429.
 	limited, _ := apiToken(t, hn, u, "Limited", auth.ScopeRead)

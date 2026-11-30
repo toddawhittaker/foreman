@@ -247,7 +247,7 @@ func TestAPITokenMCPForcedOff(t *testing.T) {
 	if rec := hn.post(pathAPITokenMCP, url.Values{"mcp": {"on"}}, withCookie(c)); rec.Code != http.StatusConflict {
 		t.Errorf("switching while forced off: %d", rec.Code)
 	}
-	if v, found, _ := hn.store.AppSetting(context.Background(), SettingMCP); found && v == MCPOn {
+	if v, found, _ := hn.store.AppSetting(context.Background(), SettingMCP); found && v == settingOn {
 		t.Error("the setting was turned on while forced off")
 	}
 	if len(hn.audits(AuditMCPSet)) != 0 {
@@ -273,14 +273,14 @@ func TestAPITokenAPISwitch(t *testing.T) {
 	if body := hn.get(PathAPITokens, withCookie(c)).Body.String(); !strings.Contains(body, `name="api" value="on"`) || !strings.Contains(body, `name="mcp" value="on"`) {
 		t.Fatal("REST API access is not off by default, beside MCP's switch")
 	}
-	if storedSetting(hn, SettingAPI) == APIOn {
+	if storedSetting(hn, SettingAPI) == settingOn {
 		t.Fatal("the setting is on before the switch is used")
 	}
 	hn.wantRedirect(hn.post(pathAPITokenAPI, url.Values{"api": {"on"}}, withCookie(c)), PathAPITokens+"?done=api-on")
-	if storedSetting(hn, SettingAPI) != APIOn {
+	if storedSetting(hn, SettingAPI) != settingOn {
 		t.Error("the switch did not turn REST API access on")
 	}
-	if storedSetting(hn, SettingMCP) == MCPOn {
+	if storedSetting(hn, SettingMCP) == settingOn {
 		t.Error("the REST API switch turned MCP on")
 	}
 	body := hn.get(PathAPITokens+"?done=api-on", withCookie(c)).Body.String()
@@ -288,7 +288,7 @@ func TestAPITokenAPISwitch(t *testing.T) {
 		t.Error("the page does not show REST API on and MCP still off")
 	}
 	hn.wantRedirect(hn.post(pathAPITokenAPI, url.Values{"api": {"off"}}, withCookie(c)), PathAPITokens+"?done=api-off")
-	if storedSetting(hn, SettingAPI) == APIOn {
+	if storedSetting(hn, SettingAPI) == settingOn {
 		t.Error("the switch did not turn REST API access off")
 	}
 	if got := strings.Join(hn.audits(AuditAPISet), "|"); got != "alice  off|alice  on" { // newest first
@@ -317,10 +317,10 @@ func TestAPITokenAPIForcedOff(t *testing.T) {
 	if rec := hn.post(pathAPITokenAPI, url.Values{"api": {"on"}}, withCookie(c)); rec.Code != http.StatusConflict {
 		t.Errorf("switching while forced off: %d", rec.Code)
 	}
-	if v, found, _ := hn.store.AppSetting(context.Background(), SettingAPI); found && v == APIOn {
+	if v, found, _ := hn.store.AppSetting(context.Background(), SettingAPI); found && v == settingOn {
 		t.Error("the setting was turned on while forced off")
 	}
-	if storedSetting(hn, SettingAPI) == APIOn {
+	if storedSetting(hn, SettingAPI) == settingOn {
 		t.Error("REST API access is on while forced off")
 	}
 	if len(hn.audits(AuditAPISet)) != 0 {
@@ -481,7 +481,7 @@ func TestAPITokenWarnsOnlyWhenBothAccessesAreOff(t *testing.T) {
 				turnMCPOn(t, hn)
 			}
 			if k.api {
-				if err := hn.store.SetAppSetting(ctx, SettingAPI, APIOn, "alice", hn.clock.Now()); err != nil {
+				if err := hn.store.SetAppSetting(ctx, SettingAPI, settingOn, "alice", hn.clock.Now()); err != nil {
 					t.Fatal(err)
 				}
 			}
