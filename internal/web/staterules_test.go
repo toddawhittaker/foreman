@@ -112,6 +112,14 @@ func TestSettingsOfACrashedGameBeingRestartedOfferNoEdit(t *testing.T) {
 	if s := g.containerStatus(id); s != "restarting" {
 		t.Fatalf("the container is %q, not restarting", s)
 	}
+	// The controller learns of the restart from its monitor, a moment after
+	// Docker reports it; the page asks the controller.
+	for deadline := time.Now().Add(10 * time.Second); !g.ctrl.ContainerUp(id); {
+		if time.Now().After(deadline) {
+			t.Fatal("the controller never saw the container up")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 	page := g.get(settingsPath(id))
 	if !strings.Contains(page, `<strong>Note:</strong> `+restartingNote) {
 		t.Errorf("no note that the game is restarting:\n%s", page)
