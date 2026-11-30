@@ -132,6 +132,12 @@ type FavoriteDeletePage struct {
 	Favorite FavoriteRow
 }
 
+// Will is the confirm page's list of what the delete does, which the
+// delete_favorite preview gives too (SPEC 5.12, 21.8).
+func (FavoriteDeletePage) Will() []i18n.Msg {
+	return []i18n.Msg{i18n.M("favorites.delete.removes"), i18n.M("favorites.delete.keeps")}
+}
+
 func (FavoriteDeletePage) templateName() string { return "favoritedelete" }
 func (FavoriteDeletePage) navItem() string      { return PathWorlds }
 

@@ -471,11 +471,6 @@ type mcpDeleteWebhookOut struct {
 	Webhook mcpWebhook `json:"webhook"`
 }
 
-// webhookDeleteWill is the delete page's sentences in English.
-func webhookDeleteWill() []string {
-	return []string{inEnglish(i18n.M("notify.delete.stops")), inEnglish(i18n.M("notify.delete.readd"))}
-}
-
 func (s *server) mcpDeleteWebhook(ctx context.Context, req *mcp.CallToolRequest, in mcpDeleteWebhookIn) (*mcp.CallToolResult, mcpDeleteWebhookOut, error) {
 	// A code is spent before any check, so a refused call spends it too.
 	was, err := s.spendIfCode(req, in)
@@ -493,7 +488,7 @@ func (s *server) mcpDeleteWebhook(ctx context.Context, req *mcp.CallToolRequest,
 		if err != nil {
 			return nil, mcpDeleteWebhookOut{}, err
 		}
-		p.Will = webhookDeleteWill()
+		p.Will = inEnglishAll(WebhookDeletePage{}.Will())
 		out.mcpPreview = p
 		return mcpText("Nothing has changed yet. Call delete_webhook again with the same arguments and confirm_code to delete webhook %d (%s, %s).", hook.ID, hook.Preset, hook.Host), out, nil
 	}

@@ -170,7 +170,7 @@ func TestForceStopWillMatchesThePage(t *testing.T) {
 		"never played": {World: world.Summary{ID: "base", Name: "Base"}},
 		"played":       {World: world.Summary{ID: "base", Name: "Base", LastPlayed: time.Date(2026, 11, 2, 11, 30, 0, 0, time.UTC)}, Online: Online{Asked: true, Names: []string{"bob"}}},
 	} {
-		t.Run(name, func(t *testing.T) { wantWill(t, forceStopWill(p), pageText(t, p)) })
+		t.Run(name, func(t *testing.T) { wantWill(t, inEnglishAll(p.Will()), pageText(t, p)) })
 	}
 }
 
@@ -282,7 +282,7 @@ func TestPlayerWillMatchesThePage(t *testing.T) {
 		"ban, not on":    {World: world.Summary{ID: "base", Name: "Base"}, Action: game.PlayerBan, Name: "bob", Gone: true},
 		"ban, not known": {World: world.Summary{ID: "base", Name: "Base"}, Action: game.PlayerBan, Name: "bob"},
 	} {
-		t.Run(name, func(t *testing.T) { wantWill(t, playerWill(p), pageText(t, p)) })
+		t.Run(name, func(t *testing.T) { wantWill(t, inEnglishAll(p.Will()), pageText(t, p)) })
 	}
 }
 

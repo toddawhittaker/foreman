@@ -200,6 +200,12 @@ type WebhookDeletePage struct {
 	Hook WebhookView
 }
 
+// Will is the confirm page's list of what the delete does, which the
+// delete_webhook preview gives too (SPEC 21.8).
+func (WebhookDeletePage) Will() []i18n.Msg {
+	return []i18n.Msg{i18n.M("notify.delete.stops"), i18n.M("notify.delete.readd")}
+}
+
 func (WebhookDeletePage) templateName() string { return "notificationdelete" }
 func (WebhookDeletePage) navItem() string      { return generalPath() }
 

@@ -362,7 +362,7 @@ func TestMCPDeleteWebhookTwoSteps(t *testing.T) {
 	args := map[string]any{"webhook_id": hook.ID}
 	before := r.auditCount()
 	res, out := r.run(t, "delete_webhook", args)
-	if res.IsError || out["done"] != false || out["confirm_code"] == "" || len(webhookDeleteWill()) != 2 || !strings.Contains(asJSON(out["will"]), "Stop sending messages to it.") {
+	if res.IsError || out["done"] != false || out["confirm_code"] == "" || len(out["will"].([]any)) != 2 || !strings.Contains(asJSON(out["will"]), "Stop sending messages to it.") {
 		t.Fatalf("preview: %s %s", resultText(res), asJSON(out))
 	}
 	if list, _ := r.n.List(ctx); len(list) != 1 || r.auditCount() != before {

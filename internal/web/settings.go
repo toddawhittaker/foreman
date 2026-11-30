@@ -720,6 +720,43 @@ type SettingsPreviewPage struct {
 	TidyKept, TidyRemoved int
 }
 
+// Will is the preview page's numbered steps, which the change_game_settings
+// preview gives after the page's notes (SPEC 11.3, 21.8).
+func (p SettingsPreviewPage) Will() []i18n.Msg {
+	write := func(file string) i18n.Msg { return i18n.M("settings.preview.step_write", "file", i18n.Code(file)) }
+	live := func(file string) i18n.Msg { return i18n.M("settings.preview.step_list_live", "file", i18n.Code(file)) }
+	var will []i18n.Msg
+	if p.Running {
+		will = append(will, i18n.M("settings.preview.step_save_game"))
+	}
+	will = append(will, i18n.M("settings.preview.step_snapshot", "world", p.WorldName))
+	if len(p.Settings) > 0 {
+		will = append(will, write(p.File()))
+	}
+	if p.Admins() {
+		if p.Running {
+			will = append(will, i18n.M("settings.preview.step_admins_live", "file", i18n.Code(p.AdminFile())))
+		} else {
+			will = append(will, write(p.AdminFile()))
+		}
+	}
+	if p.Bans() {
+		if p.BansLive {
+			will = append(will, live(p.BanFile()))
+		} else {
+			will = append(will, write(p.BanFile()))
+		}
+	}
+	if p.WhitelistChanged() {
+		if p.WhitelistLive {
+			will = append(will, live(p.WhitelistFile()))
+		} else {
+			will = append(will, write(p.WhitelistFile()))
+		}
+	}
+	return will
+}
+
 // ChangeRow is one key that differs.
 type ChangeRow struct {
 	Word           i18n.Msg

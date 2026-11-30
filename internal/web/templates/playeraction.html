@@ -20,15 +20,8 @@
 <section class="confirm">
   <p>{{t "common.confirm.will"}}</p>
   <ul>
-    {{- if .IsBan}}
-    {{- if not .Gone}}
-    <li>{{t "players.ban.will_disconnect" "name" .Name}}</li>
-    {{- end}}
-    <li>{{t "players.ban.will_list" "name" .Name}}</li>
-    <li>{{t "players.ban.no_snapshot"}}</li>
-    {{- else}}
-    <li>{{t "players.kick.will_disconnect" "name" .Name}}</li>
-    <li>{{t "players.kick.no_snapshot"}}</li>
+    {{- range .Will}}
+    <li>{{msgHTML .}}</li>
     {{- end}}
   </ul>
   <form method="post" action="{{.Path}}" novalidate>

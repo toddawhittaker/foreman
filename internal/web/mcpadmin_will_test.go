@@ -56,11 +56,11 @@ func TestWillListsMatchThePage(t *testing.T) {
 			if !p.Refusal().IsZero() {
 				continue
 			}
-			will, _ = deletePreview(p)
+			will = inEnglishAll(p.Will())
 		case DeleteForGoodPage:
-			will = deleteForGoodPreview(p)
+			will = inEnglishAll(p.Will())
 		case FavoriteDeletePage:
-			will = favoriteDeletePreview(p)
+			will = inEnglishAll(p.Will())
 		case ModPlanPage:
 			// The guided Generate's step 2 is a page only the UI shows, and
 			// change_mods returns a plan's error instead of a preview.
@@ -72,9 +72,9 @@ func TestWillListsMatchThePage(t *testing.T) {
 			if !p.Refusal.IsZero() {
 				continue
 			}
-			will = updateWill(p)
+			will = inEnglishAll(p.Will())
 		case RollbackPage:
-			will = rollbackWill(p)
+			will = inEnglishAll(p.Will())
 		case SettingsPreviewPage:
 			if p.Nothing() {
 				continue

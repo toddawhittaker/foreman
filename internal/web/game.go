@@ -874,6 +874,18 @@ type ForceStopPage struct {
 	Online Online
 }
 
+// Will is the confirm page's list of what the stop does, which the
+// force_stop preview gives too (SPEC 7.7, 21.8). The page adds who is
+// disconnected to the second line; the preview lists them apart, as
+// untrusted.
+func (p ForceStopPage) Will() []i18n.Msg {
+	lose := i18n.M("server.force.lose")
+	if !p.World.LastPlayed.IsZero() {
+		lose = i18n.M("server.force.lose_since", "time", momentUTC(p.World.LastPlayed))
+	}
+	return []i18n.Msg{i18n.M("server.force.at_once"), lose, i18n.M("server.force.interrupt"), i18n.M("server.force.no_snapshot")}
+}
+
 func (ForceStopPage) templateName() string { return "forcestop" }
 func (ForceStopPage) navItem() string      { return PathServer }
 

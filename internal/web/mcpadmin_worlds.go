@@ -290,22 +290,6 @@ type mcpDeleteWorldOut struct {
 	Finished bool `json:"finished,omitempty"`
 }
 
-// deletePreview is what the Delete page says it will do, in English; the
-// typed name it asks for is covered by the confirm code (SPEC 21.8).
-func deletePreview(p DeletePage) (will []string, snapshot string) {
-	folder := "worlds/" + p.World.ID
-	size := i18n.English.Bytes(p.World.DiskBytes)
-	label := world.LabelBeforeDelete
-	if p.World.SizeUnknown {
-		will = append(will, inEnglish(i18n.M("worlds.delete.final_unknown", "label", label)))
-		will = append(will, inEnglish(i18n.M("worlds.delete.folder_unknown", "folder", folder)))
-	} else {
-		will = append(will, inEnglish(i18n.M("worlds.delete.final", "label", label, "size", size)))
-		will = append(will, inEnglish(i18n.M("worlds.delete.folder", "folder", folder, "size", size)))
-	}
-	return append(will, inEnglish(i18n.M("worlds.delete.keeps"))), label
-}
-
 // mcpDeleteWorld deletes a world in two steps (SPEC 5.10, 21.8). The seen
 // state is the world's id, name and size, which the preview shows.
 func (s *server) mcpDeleteWorld(ctx context.Context, req *mcp.CallToolRequest, in mcpDeleteWorldIn) (*mcp.CallToolResult, mcpDeleteWorldOut, error) {
@@ -333,7 +317,7 @@ func (s *server) mcpDeleteWorld(ctx context.Context, req *mcp.CallToolRequest, i
 		if err != nil {
 			return nil, mcpDeleteWorldOut{}, err
 		}
-		pv.Will, pv.Snapshot = deletePreview(p)
+		pv.Will, pv.Snapshot = inEnglishAll(p.Will()), world.LabelBeforeDelete
 		return mcpText("Nothing has changed yet. Call delete_world again with the same arguments and confirm_code to delete %s.", sum.Name),
 			mcpDeleteWorldOut{mcpPreview: pv, World: worldRef(sum)}, nil
 	}
@@ -401,15 +385,6 @@ type mcpDeleteForGoodOut struct {
 	World mcpWorldRef `json:"world"`
 }
 
-// deleteForGoodPreview is what the Delete for good page says it will do.
-func deleteForGoodPreview(p DeleteForGoodPage) []string {
-	return []string{
-		inEnglish(i18n.M("worlds.deleted.forgood.removes", "count", p.Count(), "folder", "snapshots/"+p.World.ID, "size", i18n.English.Bytes(p.Bytes))),
-		inEnglish(i18n.M("worlds.deleted.forgood.frees", "size", i18n.English.Bytes(p.Frees))),
-		inEnglish(i18n.M("worlds.deleted.forgood.undo")),
-	}
-}
-
 // mcpDeleteForGood removes a deleted world's snapshots in two steps
 // (SPEC 5.10, 21.8). The seen state is the world's id, name and snapshots.
 func (s *server) mcpDeleteForGood(ctx context.Context, req *mcp.CallToolRequest, in mcpDeleteForGoodIn) (*mcp.CallToolResult, mcpDeleteForGoodOut, error) {
@@ -438,7 +413,7 @@ func (s *server) mcpDeleteForGood(ctx context.Context, req *mcp.CallToolRequest,
 		if err != nil {
 			return nil, mcpDeleteForGoodOut{}, err
 		}
-		pv.Will = deleteForGoodPreview(p)
+		pv.Will = inEnglishAll(p.Will())
 		return mcpText("Nothing has changed yet. Call delete_world_for_good again with the same arguments and confirm_code to delete %s for good.", p.World.Name),
 			mcpDeleteForGoodOut{mcpPreview: pv, World: ref}, nil
 	}
@@ -574,11 +549,6 @@ type mcpDeleteFavoriteOut struct {
 	Favorite mcpFavoriteRef `json:"favorite"`
 }
 
-// favoriteDeletePreview is what the favorite's Delete page says it will do.
-func favoriteDeletePreview(FavoriteDeletePage) []string {
-	return []string{inEnglish(i18n.M("favorites.delete.removes")), inEnglish(i18n.M("favorites.delete.keeps"))}
-}
-
 // mcpDeleteFavorite deletes a favorite in two steps (SPEC 5.12, 21.8). The
 // seen state is the favorite's id and name.
 func (s *server) mcpDeleteFavorite(_ context.Context, req *mcp.CallToolRequest, in mcpDeleteFavoriteIn) (*mcp.CallToolResult, mcpDeleteFavoriteOut, error) {
@@ -598,7 +568,7 @@ func (s *server) mcpDeleteFavorite(_ context.Context, req *mcp.CallToolRequest, 
 		if err != nil {
 			return nil, mcpDeleteFavoriteOut{}, err
 		}
-		pv.Will = favoriteDeletePreview(FavoriteDeletePage{Favorite: FavoriteRow{fav}})
+		pv.Will = inEnglishAll(FavoriteDeletePage{}.Will())
 		return mcpText("Nothing has changed yet. Call delete_favorite again with the same arguments and confirm_code to delete favorite %s.", fav.ID),
 			mcpDeleteFavoriteOut{mcpPreview: pv, Favorite: ref}, nil
 	}

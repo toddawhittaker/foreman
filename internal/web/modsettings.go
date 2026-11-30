@@ -166,6 +166,33 @@ type ModSettingsPage struct {
 	Fragment bool
 }
 
+// WillSummary is the line that says what saving does, and Will the full
+// list folded under it; the change_mod_settings preview gives both, so the
+// page and the tool name the same snapshot (SPEC 9.6, 21.8, ADR 0014).
+func (p ModSettingsPage) WillSummary() i18n.Msg {
+	if p.Running {
+		return i18n.M("mods.settings.edit.summary_running")
+	}
+	return i18n.M("mods.settings.edit.summary")
+}
+
+func (p ModSettingsPage) Will() []i18n.Msg {
+	var will []i18n.Msg
+	if p.Running {
+		will = append(will, i18n.M("mods.plan.warn_stop"))
+	}
+	if p.RunSnapshot.IsZero() {
+		will = append(will, i18n.M("mods.plan.snapshot", "world", p.World.Name, "label", i18n.M("worlds.snapshot.label.before_mods")))
+	} else {
+		will = append(will, i18n.M("mods.plan.step.snapshot_kept", "time", momentUTC(p.RunSnapshot)))
+	}
+	will = append(will, i18n.M("mods.settings.edit.write", "file", i18n.Code(p.SettingsFile())))
+	if p.Running {
+		will = append(will, i18n.M("mods.plan.start"))
+	}
+	return append(will, i18n.M("mods.plan.undo"))
+}
+
 func (ModSettingsPage) templateName() string { return "modsettings" }
 func (ModSettingsPage) navItem() string      { return PathWorlds }
 

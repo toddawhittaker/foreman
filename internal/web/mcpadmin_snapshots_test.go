@@ -253,7 +253,7 @@ func TestRestoreWillMatchesThePage(t *testing.T) {
 		"running": {WorldID: "base", WorldName: "Base", Snapshot: snap, Running: true, CountdownForm: CountdownForm{Countdown: "60"}},
 		"deleted": {WorldID: "base", WorldName: "Base", Snapshot: snap, Deleted: true, CountdownForm: CountdownForm{Countdown: "60"}},
 	} {
-		t.Run(name, func(t *testing.T) { wantWill(t, restoreWill(p), pageText(t, p)) })
+		t.Run(name, func(t *testing.T) { wantWill(t, inEnglishAll(p.Will()), pageText(t, p)) })
 	}
 }
 

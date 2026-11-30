@@ -100,23 +100,13 @@
   {{template "countdown" .CountdownForm}}
   {{- end}}
   {{- /* Two lines say what saving does; the full list folds under them, so the form stays short (DESIGN 7.4). */}}
-  <p>{{if .Running}}{{t "mods.settings.edit.summary_running"}}{{else}}{{t "mods.settings.edit.summary"}}{{end}}</p>
+  <p>{{msgHTML .WillSummary}}</p>
   <details class="disclosure mod-settings-will">
     <summary>{{t "mods.settings.edit.details"}}</summary>
     <ul>
-      {{- if .Running}}
-      <li>{{t "mods.plan.warn_stop"}}</li>
+      {{- range .Will}}
+      <li>{{msgHTML .}}</li>
       {{- end}}
-      {{- if .RunSnapshot.IsZero}}
-      <li>{{t "mods.plan.snapshot" "world" .World.Name "label" (m "worlds.snapshot.label.before_mods")}}</li>
-      {{- else}}
-      <li>{{tHTML "mods.plan.step.snapshot_kept" "time" (momentUTC .RunSnapshot)}}</li>
-      {{- end}}
-      <li>{{tHTML "mods.settings.edit.write" "file" (code .SettingsFile)}}</li>
-      {{- if .Running}}
-      <li>{{t "mods.plan.start"}}</li>
-      {{- end}}
-      <li>{{t "mods.plan.undo"}}</li>
     </ul>
   </details>
   </div>
