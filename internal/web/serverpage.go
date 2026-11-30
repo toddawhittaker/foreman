@@ -799,6 +799,9 @@ type Failure struct {
 	// UndoLabel names the snapshot Undo restores when it is not a "Before
 	// restore" one.
 	UndoLabel i18n.Msg
+	// UndoButton, when set, is the Undo button's whole label, so an action
+	// undone the same way after success and after failure reads the same.
+	UndoButton i18n.Msg
 	// Fix is the main fix a refusal offers first, such as matching the
 	// world's mods to its save (SPEC 9.8, 17.9), or nil.
 	Fix *Offer
@@ -859,6 +862,7 @@ func (p ServerPage) Failure() *Failure {
 	// rollback, which puts the old version back with the save (SPEC 10.4).
 	if r := p.Rollback; r != nil && p.Result.Action == game.AuditUpdate {
 		f.Undo, f.UndoPath, f.UndoLabel = r.Snapshot.Name, r.Path, i18n.M("worlds.snapshot.label.before_update")
+		f.UndoButton = i18n.M("server.undo.update", "version", r.Version)
 	}
 	if p.Crashed() && p.CrashLeads() {
 		f.Earlier = p.Result.At

@@ -97,8 +97,13 @@ func TestFailedUpdateAfterTheVersionOffersTheRollback(t *testing.T) {
 	fail(newVersion, afterCheck)
 	page := g.get(PathServer)
 	g.wantContains("failed after the version", page, `id="act-undo-failed"`,
-		`href="`+withReturn(rollbackPath(id), PathServer)+`"`, `Restore &#34;Before update&#34;`,
+		`href="`+withReturn(rollbackPath(id), PathServer)+`"`, `id="act-undo-failed">Roll back to `,
 		"Try to start again")
+
+	// A refused update changed nothing, so it offers no rollback even when
+	// its version matches the world's, as after another tab's update.
+	fail(newVersion, game.Refusal(errors.New("the world is already on this version")))
+	g.wantMissing("refused at the same version", g.get(PathServer), `id="act-undo-failed"`)
 
 	fail("2.1.26", &game.ImageDownloadError{Image: game.ImageRef("2.1.26"), Err: errors.New("x")})
 	g.wantMissing("failed before the version", g.get(PathServer), `id="act-undo-failed"`, rollbackPath(id))
