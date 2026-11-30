@@ -12,18 +12,15 @@ func MayBeUp(s State) bool {
 }
 
 // MayForceStop reports whether a forced stop has a container to kill in
-// state s (SPEC 7.7): any game whose container may be up. It takes no world
-// lock, so it also ends a start or stop that is stuck.
+// state s (SPEC 7.7). It is defined as MayBeUp because a forced stop kills
+// whatever container may be up. It takes no world lock, so it also ends a
+// start or stop that is stuck.
 func MayForceStop(s State) bool { return MayBeUp(s) }
 
 // EditsGoLive reports whether the Settings tab sends a change to a list the
 // game keeps to the running game instead of writing its file (SPEC 8.3,
-// 11). A crashed game counts, as for MayBeUp: a file written while Docker
-// restarts it would be one the game keeps.
+// 11). A crashed game has no game to take a change: whether its file can
+// be written depends on whether its container is up (Controller.ContainerUp).
 func EditsGoLive(s State) bool {
-	switch s {
-	case StateStarting, StateRunning, StateCrashed:
-		return true
-	}
-	return false
+	return s == StateStarting || s == StateRunning
 }

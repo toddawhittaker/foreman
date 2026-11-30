@@ -2,6 +2,7 @@
   "settings.draft.unsaved_mark": "(ungespeicherte Änderungen)",
   "settings.link": "Spieleinstellungen",
   "settings.title": "Einstellungen von {world}",
+  "settings.readonly.restarting": "Das Spiel startet nach einem Absturz neu. Seine Einstellungen lassen sich ändern, sobald es läuft.",
   "settings.readonly.unreadable": "Die world.json dieser Welt kann nicht gelesen werden, daher lassen sich ihre Einstellungen hier nicht ändern.",
   "settings.broken": "Foreman kann {file} nicht als JSON-Objekt lesen, daher kann dieses Formular die Datei nicht anzeigen. Ersetze die Datei mit dem JSON-Editor weiter unten.",
   "settings.note.running": "Der Server läuft. Änderungen an diesen Einstellungen gelten erst nach einem Neustart. Änderungen an den Admins gelten sofort.",
