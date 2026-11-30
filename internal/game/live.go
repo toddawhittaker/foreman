@@ -274,8 +274,10 @@ func (c *Controller) Restore(ctx context.Context, id string, by Actor, name stri
 	if err := c.restoreRefusal(id); err != nil {
 		return world.Snapshot{}, err
 	}
+	// The snapshot is checked before anything changes, so its refusal is a
+	// refusal, not a failure.
 	if err := c.worlds.CheckSnapshotFormat(id, name); err != nil {
-		return world.Snapshot{}, err
+		return world.Snapshot{}, Refusal(err)
 	}
 	detail := snap.Name
 	if snap.Label != "" {

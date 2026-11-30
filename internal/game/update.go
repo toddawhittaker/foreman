@@ -158,8 +158,10 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 	if err != nil {
 		return world.Snapshot{}, err
 	}
+	// Checked before the audit entry and any stop, so its refusal is a
+	// refusal, not a failure.
 	if err := c.worlds.CheckSnapshotFormat(id, snap.Name); err != nil {
-		return world.Snapshot{}, err
+		return world.Snapshot{}, Refusal(err)
 	}
 	if err := c.audit(ctx, by, AuditRollback, id, "to "+version+" from snapshot "+snap.Name); err != nil {
 		return world.Snapshot{}, err

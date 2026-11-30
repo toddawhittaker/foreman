@@ -230,7 +230,7 @@ func TestNewerFormatSnapshotRestoreLeavesTheGameRunning(t *testing.T) {
 	calls := len(r.calls("POST /containers/"))
 
 	_, err = r.c.Restore(context.Background(), id, admin, snap.Name, StopOptions{})
-	if !errors.Is(err, world.ErrNewerFormat) {
+	if !errors.Is(err, world.ErrNewerFormat) || !IsRefusal(err) {
 		t.Fatalf("restore = %v, want the newer-format refusal", err)
 	}
 	if st := r.c.Status(id); st.State != StateRunning {
@@ -268,7 +268,7 @@ func TestNewerFormatRollbackSnapshotLeavesTheGameRunning(t *testing.T) {
 	audits := len(r.audit.list())
 
 	_, err := r.c.Rollback(context.Background(), id, admin, StopOptions{})
-	if !errors.Is(err, world.ErrNewerFormat) {
+	if !errors.Is(err, world.ErrNewerFormat) || !IsRefusal(err) {
 		t.Fatalf("rollback = %v, want the newer-format refusal", err)
 	}
 	if st := r.c.Status(id); st.State != StateRunning {
