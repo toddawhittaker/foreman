@@ -256,6 +256,16 @@ func (g *gameRuns) state(id string) runState {
 	return runState{Result: res, Ended: ok, Running: g.running[id] > 0}
 }
 
+// forget drops a deleted world's results, asides, cancel and toast marks.
+func (g *gameRuns) forget(id string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	delete(g.results, id)
+	delete(g.asides, id)
+	delete(g.cancelled, id)
+	delete(g.toasted, id)
+}
+
 func (g *gameRuns) result(id string) (actionResult, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
