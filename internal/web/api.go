@@ -67,12 +67,7 @@ func (s *server) apiRoutes(checks func(http.Handler) http.Handler, sdk http.Hand
 // method; an empty method allows any.
 func (s *server) apiGate(method string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !s.apiOn(r.Context()) {
-			http.Error(w, "REST API access is off. An admin can turn it on on Foreman's API tokens page.", http.StatusForbidden)
-			return
-		}
-		if !s.mcpOrigin(r) {
-			http.Error(w, "Requests from a web page are refused.", http.StatusForbidden)
+		if !s.accessGate(w, r, apiAccess) {
 			return
 		}
 		if method != "" && r.Method != method {

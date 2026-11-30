@@ -56,12 +56,7 @@ func (s *server) mcpRoutes() {
 		sdk.ServeHTTP(w, r)
 	}))
 	s.mux.HandleFunc(PathMCP, func(w http.ResponseWriter, r *http.Request) {
-		if !s.mcpOn(r.Context()) {
-			http.Error(w, "MCP access is off. An admin can turn it on on Foreman's API tokens page.", http.StatusForbidden)
-			return
-		}
-		if !s.mcpOrigin(r) {
-			http.Error(w, "Requests from a web page are refused.", http.StatusForbidden)
+		if !s.accessGate(w, r, mcpAccess) {
 			return
 		}
 		if r.Method != http.MethodPost {
