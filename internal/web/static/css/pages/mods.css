@@ -490,18 +490,12 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
+/* Undoes the row buttons' look above for the menu's items. */
 .mod-list .row-menu .row-menu__item {
-  display: flex;
-  align-items: center;
-  min-block-size: var(--target-min);
   padding: 0 var(--space-3);
   background: transparent;
   color: var(--color-heading);
   border: 0;
-  border-radius: var(--radius);
-  font-size: var(--text-md);
-  font-weight: 500;
-  text-align: start;
   text-decoration: none;
 }
 
