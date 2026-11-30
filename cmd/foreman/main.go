@@ -202,10 +202,7 @@ func serve(cfg *config.Config) error {
 	}
 	// The monitor writes to the store, so it stops before the store closes.
 	// Stopping it leaves every game running (SPEC 3.8).
-	monitorCtx, stopMonitor := context.WithCancel(context.Background())
-	var monitoring sync.WaitGroup
-	monitoring.Go(func() { games.Run(monitorCtx) })
-	defer func() { stopMonitor(); monitoring.Wait() }()
+	defer startWorker(context.Background(), games.Run)()
 
 	portalAccount, err := factorioaccount.New(factorioaccount.Account{Username: cfg.FactorioUsername, Token: cfg.FactorioToken}, cfg.SecretKey, st)
 	if err != nil {
@@ -218,10 +215,7 @@ func serve(cfg *config.Config) error {
 		return err
 	}
 	notifier.RefuseDocker(cfg.DockerHost)
-	notifyCtx, stopNotify := context.WithCancel(context.Background())
-	var notifying sync.WaitGroup
-	notifying.Go(func() { notifier.Run(notifyCtx) })
-	defer func() { stopNotify(); notifying.Wait() }()
+	defer startWorker(context.Background(), notifier.Run)()
 	games.SetNotifier(notifier)
 	// The schedule uses the controller, the notifier and the store, so it
 	// stops first; a restart it began ends before Run returns.
@@ -229,10 +223,7 @@ func serve(cfg *config.Config) error {
 	if err != nil {
 		return err
 	}
-	scheduleCtx, stopSchedule := context.WithCancel(context.Background())
-	var scheduling sync.WaitGroup
-	scheduling.Go(func() { scheduler.Run(scheduleCtx) })
-	defer func() { stopSchedule(); scheduling.Wait() }()
+	defer startWorker(context.Background(), scheduler.Run)()
 	favorites, err := world.NewFavorites(datadir.Favorites(cfg.DataDir), worlds, time.Now)
 	if err != nil {
 		return err
@@ -240,10 +231,7 @@ func serve(cfg *config.Config) error {
 	// The check reads the switch from the store, so it stops before the
 	// store closes (SPEC 14.10).
 	updates := updatecheck.New(version.Get().Version, web.UpdateCheckEnabled(st), slog.Default())
-	updateCtx, stopUpdates := context.WithCancel(context.Background())
-	var updating sync.WaitGroup
-	updating.Go(func() { updates.Run(updateCtx) })
-	defer func() { stopUpdates(); updating.Wait() }()
+	defer startWorker(context.Background(), updates.Run)()
 	handler, err := web.NewHandler(web.Deps{Updates: updates, Config: cfg, Store: st, Worlds: worlds, Favorites: favorites, Game: games, Releases: releases.New(), Previewer: games, Account: portalAccount, Portal: modportal.New(), Notifier: notifier, Scheduler: scheduler, HostDataDir: hostDir, HostImportDir: hostImports, Log: slog.Default()})
 	if err != nil {
 		return err
@@ -252,22 +240,13 @@ func serve(cfg *config.Config) error {
 	defer handler.Close()
 	srv := web.NewHTTPServer(cfg.Listen, handler)
 
-	sweepCtx, stopSweep := context.WithCancel(ctx)
-	var sweeping sync.WaitGroup
-	sweeping.Add(1)
-	go func() {
-		defer sweeping.Done()
-		handler.Sweep(sweepCtx, cfg.SessionIdle)
-	}()
+	// The sweepers use the store, so they must stop before the store closes.
+	defer startWorker(ctx, func(ctx context.Context) { handler.Sweep(ctx, cfg.SessionIdle) })()
 	// Token reminders go out once at start, so one that came due while
 	// Foreman was down is not missed (SPEC 8.10).
-	sweeping.Add(1)
-	go func() {
-		defer sweeping.Done()
-		web.RemindTokens(sweepCtx, auth.NewAPITokens(st, time.Now), notifier, slog.Default())
-	}()
-	// The sweepers use the store, so they must stop before the store closes.
-	defer func() { stopSweep(); sweeping.Wait() }()
+	defer startWorker(ctx, func(ctx context.Context) {
+		web.RemindTokens(ctx, auth.NewAPITokens(st, time.Now), notifier, slog.Default())
+	})()
 
 	ln, err := listen(cfg.Listen)
 	if err != nil {
@@ -289,6 +268,16 @@ func serve(cfg *config.Config) error {
 		return err
 	}
 	return nil
+}
+
+// startWorker runs work in its own goroutine under a child of parent. The
+// returned stop cancels that context and waits for work to return; each
+// worker's stop is deferred, so workers stop in the reverse of their start.
+func startWorker(parent context.Context, work func(context.Context)) (stop func()) {
+	ctx, cancel := context.WithCancel(parent)
+	var wg sync.WaitGroup
+	wg.Go(func() { work(ctx) })
+	return func() { cancel(); wg.Wait() }
 }
 
 // listen binds before it logs, so the logged address is the real one even for

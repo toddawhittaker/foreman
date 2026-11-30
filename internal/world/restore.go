@@ -16,9 +16,10 @@ const PrefixRestoreOld = ".restore-old-"
 // ErrRestoreInterrupted is returned when restoring a world while a copy an
 // earlier restore set aside is still beside it: with the world's folder
 // gone, the world was not deleted and startup recovery puts the copy back;
-// with the folder there, recovery removes the copy once Foreman restarts
-// (SPEC 6.5).
-var ErrRestoreInterrupted = errors.New("an earlier restore of this world did not finish, and the world's files are set aside in the worlds folder. Restart Foreman so it can put them back, then try again")
+// with the folder there, the live world is already the restored one and
+// recovery removes the copy. A restart finishes the earlier restore in both
+// cases (SPEC 6.5).
+var ErrRestoreInterrupted = errors.New("an earlier restore of this world did not finish. Restart Foreman so it can finish it, then try again")
 
 // ErrRestoreNameTaken is returned when restoring a deleted world whose name
 // another world now has (SPEC 5.2).

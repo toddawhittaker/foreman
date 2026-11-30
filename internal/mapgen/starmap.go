@@ -5,8 +5,6 @@ import (
 	"errors"
 	"math"
 	"slices"
-
-	"github.com/toddawhittaker/foreman/internal/modsettings"
 )
 
 // Limits on a world's star map file (SPEC 14.6). A file past any of them is
@@ -111,17 +109,12 @@ func (m StarMap) Location(name string) (Location, bool) {
 	return Location{}, false
 }
 
-// Labelled returns the map with each location's Label resolved from the
-// locale sections, stripped of rich text; a name that does not resolve is its
-// own label. The result shares no slice with m.
-func (m StarMap) Labelled(sections ...modsettings.LocaleSections) StarMap {
+// Labelled returns the map with each location's Label from label; a name
+// that does not resolve keeps its label. The result shares no slice with m.
+func (m StarMap) Labelled(label Labeller) StarMap {
 	m.Locations = slices.Clone(m.Locations)
 	for i, l := range m.Locations {
-		if s, ok := modsettings.ResolveLocalised(l.LocName, sections...); ok {
-			if s = modsettings.StripRichText(s); s != "" {
-				m.Locations[i].Label = s
-			}
-		}
+		m.Locations[i].Label = label.label(l.LocName, l.Label)
 	}
 	return m
 }

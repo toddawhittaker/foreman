@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/gameenv"
 	"github.com/toddawhittaker/foreman/internal/gamesettings"
@@ -64,9 +65,6 @@ const (
 	// MB; this leaves room for a busier seed. At 1280 pixels they are under 1 MB.
 	MaxPreviewPNG = 16 << 20
 	previewPoll   = 250 * time.Millisecond
-	// previewDir is the folder of the data directory that holds a preview's
-	// work folder, which exists only while the preview runs.
-	previewDir = "previews"
 	// previewWrite is the game's write folder in the container: a tmpfs, since
 	// the root is read-only and nothing may be left behind on the disk.
 	previewWrite = "/tmp/factorio"
@@ -402,7 +400,7 @@ func checkPreview(req PreviewRequest) (line string, err error) {
 
 // previewPath is the folder that holds work folders, on this machine.
 func (c *Controller) previewPath() string {
-	return filepath.Join(filepath.Dir(c.worlds.Dirs().Worlds), previewDir)
+	return datadir.Previews(c.dataDir())
 }
 
 // previewBase opens the folder that holds work folders, making it first.
@@ -603,7 +601,8 @@ func (c *Controller) previewStopped(ctx context.Context) error {
 
 // previewSpec is the preview container (SPEC 14.3, 14.4): the game's user,
 // no network, a read-only root, no capabilities, a memory limit, no restart,
-// and one bind mount, the work folder. dir is its name under previewDir.
+// and one bind mount, the work folder. dir is its name under the previews
+// folder.
 func (c *Controller) previewSpec(image, dir, line string, req PreviewRequest) docker.ContainerSpec {
 	env := []string{
 		gameenv.PreviewPlanets + "=" + strings.Join(req.Planets, " "),
@@ -630,7 +629,7 @@ func (c *Controller) previewSpec(image, dir, line string, req PreviewRequest) do
 
 // oneOffHostConfig is the locked-down shape every one-off game container
 // shares: no network, a read-only root, no capabilities, a memory limit, no
-// restart, a tmpfs write folder and one bind mount, dir under previewDir.
+// restart, a tmpfs write folder and one bind mount, dir under the previews folder.
 func (c *Controller) oneOffHostConfig(dir string) docker.HostConfig {
 	return c.oneOffHostConfigMem(dir, previewMemory)
 }
@@ -639,7 +638,7 @@ func (c *Controller) oneOffHostConfig(dir string) docker.HostConfig {
 // bytes, which also bounds swap to none.
 func (c *Controller) oneOffHostConfigMem(dir string, memory int64) docker.HostConfig {
 	return docker.HostConfig{
-		Binds:          []string{filepath.Join(c.hostData, previewDir, dir) + ":" + gameenv.PreviewMount},
+		Binds:          []string{filepath.Join(datadir.Previews(c.hostData), dir) + ":" + gameenv.PreviewMount},
 		CapDrop:        []string{"ALL"},
 		SecurityOpt:    []string{"no-new-privileges"},
 		RestartPolicy:  docker.RestartPolicy{Name: "no"},

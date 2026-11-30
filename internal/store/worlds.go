@@ -26,27 +26,17 @@ func (s *Store) ActiveWorld(ctx context.Context) (id string, found bool, err err
 }
 
 // SetActiveWorld makes id the one active world (SPEC 5.3: one at a time in v1).
-func (s *Store) SetActiveWorld(ctx context.Context, id string, now time.Time) (err error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("set active world: %w", err)
-	}
-	defer func() {
-		if err != nil {
-			_ = tx.Rollback()
+func (s *Store) SetActiveWorld(ctx context.Context, id string, now time.Time) error {
+	return s.inTx(ctx, "set active world", func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM active_worlds"); err != nil {
+			return fmt.Errorf("set active world: %w", err)
 		}
-	}()
-	if _, err = tx.ExecContext(ctx, "DELETE FROM active_worlds"); err != nil {
-		return fmt.Errorf("set active world: %w", err)
-	}
-	if _, err = tx.ExecContext(ctx,
-		"INSERT INTO active_worlds (world_id, since) VALUES (?, ?)", id, now.Unix()); err != nil {
-		return fmt.Errorf("set active world: %w", err)
-	}
-	if err = tx.Commit(); err != nil {
-		return fmt.Errorf("set active world: %w", err)
-	}
-	return nil
+		if _, err := tx.ExecContext(ctx,
+			"INSERT INTO active_worlds (world_id, since) VALUES (?, ?)", id, now.Unix()); err != nil {
+			return fmt.Errorf("set active world: %w", err)
+		}
+		return nil
+	})
 }
 
 // ReplaceActiveWorldForSwitch makes to active in place of from, leaving any
@@ -54,39 +44,26 @@ func (s *Store) SetActiveWorld(ctx context.Context, id string, now time.Time) (e
 // switch record for from to StepPresented (SPEC 7.10), so the active row and
 // the record cannot disagree. It changes nothing and returns ErrNotActive
 // when from is not active, or ErrNoSwitch when there is no record.
-func (s *Store) ReplaceActiveWorldForSwitch(ctx context.Context, from, to string, now time.Time) (err error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("replace active world: %w", err)
-	}
-	defer func() {
+func (s *Store) ReplaceActiveWorldForSwitch(ctx context.Context, from, to string, now time.Time) error {
+	return s.inTx(ctx, "replace active world", func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, "DELETE FROM active_worlds WHERE world_id = ?", from)
 		if err != nil {
-			_ = tx.Rollback()
+			return fmt.Errorf("replace active world: %w", err)
 		}
-	}()
-	res, err := tx.ExecContext(ctx, "DELETE FROM active_worlds WHERE world_id = ?", from)
-	if err != nil {
-		return fmt.Errorf("replace active world: %w", err)
-	}
-	if err = requireOneRow(res, "replace active world", ErrNotActive); err != nil {
-		return err
-	}
-	if _, err = tx.ExecContext(ctx,
-		"INSERT INTO active_worlds (world_id, since) VALUES (?, ?)", to, now.Unix()); err != nil {
-		return fmt.Errorf("replace active world: %w", err)
-	}
-	res, err = tx.ExecContext(ctx,
-		"UPDATE world_switches SET step = ? WHERE from_world = ?", StepPresented, from)
-	if err != nil {
-		return fmt.Errorf("replace active world: %w", err)
-	}
-	if err = requireOneRow(res, "replace active world", ErrNoSwitch); err != nil {
-		return err
-	}
-	if err = tx.Commit(); err != nil {
-		return fmt.Errorf("replace active world: %w", err)
-	}
-	return nil
+		if err = requireOneRow(res, "replace active world", ErrNotActive); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx,
+			"INSERT INTO active_worlds (world_id, since) VALUES (?, ?)", to, now.Unix()); err != nil {
+			return fmt.Errorf("replace active world: %w", err)
+		}
+		res, err = tx.ExecContext(ctx,
+			"UPDATE world_switches SET step = ? WHERE from_world = ?", StepPresented, from)
+		if err != nil {
+			return fmt.Errorf("replace active world: %w", err)
+		}
+		return requireOneRow(res, "replace active world", ErrNoSwitch)
+	})
 }
 
 // requireOneRow returns missing when the statement changed no row.

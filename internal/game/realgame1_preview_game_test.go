@@ -12,10 +12,10 @@ import (
 	"errors"
 	"image/png"
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/gameenv"
 	"github.com/toddawhittaker/foreman/internal/mapgen"
 )
@@ -49,7 +49,7 @@ func (e *gameEnv) previewLeftovers(t *testing.T, when string) {
 	for _, s := range list {
 		t.Errorf("%s: preview container %v is still there", when, s.Names)
 	}
-	if entries, _ := os.ReadDir(filepath.Join(e.data, previewDir)); len(entries) != 0 {
+	if entries, _ := os.ReadDir(datadir.Previews(e.data)); len(entries) != 0 {
 		t.Errorf("%s: %d preview folders left", when, len(entries))
 	}
 }

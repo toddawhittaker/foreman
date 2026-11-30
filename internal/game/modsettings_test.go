@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/docker/dockertest"
 	"github.com/toddawhittaker/foreman/internal/fakegame"
@@ -83,7 +84,7 @@ func (r *modSettingsRig) workDir(c dockertest.Container) string {
 	if !ok {
 		r.t.Fatalf("container name %q", c.Name)
 	}
-	return filepath.Join(r.data, previewDir, folder)
+	return filepath.Join(datadir.Previews(r.data), folder)
 }
 
 // finish writes the files a good run leaves and ends the container.
@@ -239,7 +240,7 @@ func TestModSettingDefsMountsZipsReadOnly(t *testing.T) {
 	folder := strings.TrimPrefix(c.Name, "foreman-modsettings-")
 	want := []docker.BindMount{{
 		Type:     "bind",
-		Source:   filepath.Join(r.c.hostData, previewDir, folder, world.ModsDir, "fmtest_1.0.0.zip"),
+		Source:   filepath.Join(datadir.Previews(r.c.hostData), folder, world.ModsDir, "fmtest_1.0.0.zip"),
 		Target:   gameenv.PreviewMount + "/" + world.ModsDir + "/fmtest_1.0.0.zip",
 		ReadOnly: true,
 	}}

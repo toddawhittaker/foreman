@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/docker/dockertest"
 	"github.com/toddawhittaker/foreman/internal/fakegame"
@@ -37,7 +38,7 @@ func (r *rig) previewContainers() []dockertest.Container {
 }
 
 func (r *rig) previewFolders() []string {
-	entries, err := os.ReadDir(filepath.Join(r.data, previewDir))
+	entries, err := os.ReadDir(datadir.Previews(r.data))
 	if err != nil {
 		return nil
 	}
@@ -392,7 +393,7 @@ func TestPreviewRemovesLeftovers(t *testing.T) {
 		Name: "foreman-preview-other-install", Status: "exited",
 		Spec: docker.ContainerSpec{Labels: map[string]string{gameenv.LabelPreview: "/another/data"}},
 	})
-	stale := filepath.Join(r.data, previewDir, "p-crashed")
+	stale := filepath.Join(datadir.Previews(r.data), "p-crashed")
 	if err := os.MkdirAll(stale, 0o750); err != nil {
 		t.Fatal(err)
 	}

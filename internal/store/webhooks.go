@@ -41,36 +41,30 @@ type SealFunc func(id int64) ([]byte, error)
 // AddWebhook inserts w and seals its address in one transaction, so no row
 // is ever left without one. It returns the new id; w.ID and w.URL are
 // ignored.
-func (s *Store) AddWebhook(ctx context.Context, w Webhook, seal SealFunc, now time.Time) (_ int64, err error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("add webhook: %w", err)
-	}
-	defer func() {
+func (s *Store) AddWebhook(ctx context.Context, w Webhook, seal SealFunc, now time.Time) (int64, error) {
+	var id int64
+	err := s.inTx(ctx, "add webhook", func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			`INSERT INTO webhooks (preset, host, url, events_off, lang, created_at, created_by, updated_at, updated_by, revision)
+			 VALUES (?, ?, x'', ?, ?, ?, ?, ?, ?, ?)`,
+			w.Preset, w.Host, w.EventsOff, w.Lang, now.Unix(), w.CreatedBy, now.Unix(), w.CreatedBy, now.UnixNano())
 		if err != nil {
-			_ = tx.Rollback()
+			return fmt.Errorf("add webhook: %w", err)
 		}
-	}()
-	res, err := tx.ExecContext(ctx,
-		`INSERT INTO webhooks (preset, host, url, events_off, lang, created_at, created_by, updated_at, updated_by, revision)
-		 VALUES (?, ?, x'', ?, ?, ?, ?, ?, ?, ?)`,
-		w.Preset, w.Host, w.EventsOff, w.Lang, now.Unix(), w.CreatedBy, now.Unix(), w.CreatedBy, now.UnixNano())
-	if err != nil {
-		return 0, fmt.Errorf("add webhook: %w", err)
-	}
-	id, err := res.LastInsertId()
-	if err != nil {
-		return 0, fmt.Errorf("add webhook: %w", err)
-	}
-	sealed, err := seal(id)
+		if id, err = res.LastInsertId(); err != nil {
+			return fmt.Errorf("add webhook: %w", err)
+		}
+		sealed, err := seal(id)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE webhooks SET url = ? WHERE id = ?", sealed, id); err != nil {
+			return fmt.Errorf("add webhook: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
 		return 0, err
-	}
-	if _, err = tx.ExecContext(ctx, "UPDATE webhooks SET url = ? WHERE id = ?", sealed, id); err != nil {
-		return 0, fmt.Errorf("add webhook: %w", err)
-	}
-	if err = tx.Commit(); err != nil {
-		return 0, fmt.Errorf("add webhook: %w", err)
 	}
 	return id, nil
 }

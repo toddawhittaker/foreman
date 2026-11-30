@@ -41,9 +41,21 @@ var self = docker.Container{Mounts: []docker.Mount{
 	{Source: "/srv/foreman", Destination: "/data"},
 }}
 
+// Every folder Foreman keeps in the data directory, in one place (SPEC 5.2).
 func TestLayout(t *testing.T) {
-	if Database("/data") != "/data/foreman.db" {
-		t.Error("layout does not match SPEC 5.2")
+	for got, want := range map[string]string{
+		Database("/data"):    "/data/foreman.db",
+		Worlds("/data"):      "/data/worlds",
+		Snapshots("/data"):   "/data/snapshots",
+		Imports("/data"):     "/data/import",
+		Favorites("/data"):   "/data/favorites",
+		FactoryMaps("/data"): "/data/factorymaps",
+		Previews("/data"):    "/data/previews",
+		FactoryMapsDir:       "factorymaps",
+	} {
+		if got != want {
+			t.Errorf("layout has %q, want %q (SPEC 5.2)", got, want)
+		}
 	}
 }
 

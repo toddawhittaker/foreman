@@ -25,15 +25,20 @@ import (
 // ManifestFile is the snapshot's record of what it holds (SPEC 6.1, 6.7).
 const ManifestFile = "snapshot.json"
 
-// Reasons a snapshot was taken (SPEC 6.7). Any other reason names the risky
-// operation it came before.
+// Reason is why a snapshot was taken, as its manifest stores it (SPEC 6.7):
+// "manual", or the risky operation an automatic snapshot came before. Each
+// automatic reason has a label, the name Foreman gives the snapshot; the
+// pairs sit together below and beside the operation that takes them.
+type Reason string
+
+// Reasons a snapshot was taken (SPEC 6.7).
 const (
-	ReasonManual        = "manual"
-	ReasonBeforeDelete  = "before-delete"
-	ReasonBeforeRestore = "before-restore"
-	ReasonSwitch        = "switch"
-	ReasonSettings      = "settings"
-	ReasonMods          = "mods"
+	ReasonManual        Reason = "manual"
+	ReasonBeforeDelete  Reason = "before-delete"
+	ReasonBeforeRestore Reason = "before-restore"
+	ReasonSwitch        Reason = "switch"
+	ReasonSettings      Reason = "settings"
+	ReasonMods          Reason = "mods"
 )
 
 // Labels of the automatic snapshots (SPEC 6.5, 5.10).
@@ -145,7 +150,7 @@ type ManifestEntry struct {
 // Manifest is snapshot.json.
 type Manifest struct {
 	Label   string    `json:"label"`
-	Reason  string    `json:"reason"`
+	Reason  Reason    `json:"reason"`
 	TakenAt time.Time `json:"taken_at"`
 	// Seq orders a world's snapshots: each is one above the highest of the
 	// world's snapshots there when it was taken, so a clock moved back
@@ -191,8 +196,9 @@ func (m *Manager) issued(id string, s Snapshot) Snapshot {
 
 // checkSnapshotFirst refuses unless before is a snapshot this manager took
 // of world id, in the operation now holding the world, for the change about
-// to be written. A writer with no lock held refuses every snapshot. One kept from an earlier operation is refused: the world
-// may have changed since it was taken.
+// to be written. A writer with no lock held refuses every snapshot. One kept
+// from an earlier operation is refused: the world may have changed since it
+// was taken.
 func (m *Manager) checkSnapshotFirst(id string, before Snapshot) error {
 	// A hold of 0 is a snapshot taken with no lock held, which belongs to no
 	// operation, so no writer follows it.
@@ -261,7 +267,7 @@ func (m *Manager) TakeSnapshotHeld(id, label, by string, viaToken bool) (Snapsho
 // AutoSnapshot takes the automatic snapshot that comes before a risky
 // operation (SPEC 6.2), then applies retention. The caller holds Lock(id)
 // and must not run the operation if this returns an error.
-func (m *Manager) AutoSnapshot(id, reason, label, by string) (Snapshot, error) {
+func (m *Manager) AutoSnapshot(id string, reason Reason, label, by string) (Snapshot, error) {
 	s, err := m.snapshot(id, reason, label, by, false)
 	if err != nil {
 		return Snapshot{}, err
@@ -282,7 +288,7 @@ func (m *Manager) pruneOrWarn(id string) {
 // snapshot copies a world into snapshots/<id>/<time>. It builds in a
 // partial folder and renames it into place, so a failure or crash leaves
 // nothing that looks like a snapshot.
-func (m *Manager) snapshot(id, reason, label, by string, viaToken bool) (Snapshot, error) {
+func (m *Manager) snapshot(id string, reason Reason, label, by string, viaToken bool) (Snapshot, error) {
 	w, err := m.OpenWorld(id)
 	if err != nil {
 		return Snapshot{}, err

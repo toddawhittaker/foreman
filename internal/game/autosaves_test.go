@@ -68,13 +68,13 @@ func (r *rig) saveFiles(id string) map[string]time.Time {
 	return out
 }
 
-func (r *rig) snapshotReasons(id string) []string {
+func (r *rig) snapshotReasons(id string) []world.Reason {
 	r.t.Helper()
 	snaps, err := r.worlds.Snapshots(id)
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	var out []string
+	var out []world.Reason
 	for _, s := range snaps {
 		out = append(out, s.Reason)
 	}
