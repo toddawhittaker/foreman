@@ -551,9 +551,11 @@ func (l *liveStream) send(p ServerPage) error {
 	result := l.loc.Format(resultAnnouncement(p))
 	var say i18n.Msg
 	// A new result's toasts read themselves out, so only a failure, which
-	// stays on the plate, is said here (DESIGN 6, "Toasts").
+	// stays on the plate, is said here (DESIGN 6, "Toasts"). A failure
+	// already said is not said again when only the results around it
+	// change, such as the stop that ended a start (SPEC 7.6).
 	p.LiveToasts = l.newToasts(p)
-	if l.started && result != "" && result != l.result {
+	if l.started && result != "" && result != l.result && p.failureKey() != l.fail {
 		say = failureAnnouncement(p)
 	}
 	// The first send says a failure the page does not show, such as one

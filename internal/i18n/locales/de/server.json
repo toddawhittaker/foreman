@@ -159,6 +159,7 @@
   "server.step.refused": "Abgelehnt",
   "server.step.failed": "Fehlgeschlagen",
   "server.step.skipped": "Übersprungen",
+  "server.step.stopped": "Gestoppt",
   "server.steps.not_run": {
     "one": "{count} weiterer Schritt wurde nicht ausgeführt.",
     "other": "{count} weitere Schritte wurden nicht ausgeführt."
@@ -185,9 +186,11 @@
   "server.step.snapshot_mods": "Den Snapshot vor der Mod-Änderung erstellen",
   "server.step.apply_mods": "Die Mods ändern",
   "server.done.box": "{message} Beendet um {time}.",
+  "server.done.stop": "Der Server ist gestoppt.",
   "server.cancel_stop": "Stoppen abbrechen",
   "server.op.start_refused": "Start abgelehnt",
   "server.op.start_failed": "Der Start ist fehlgeschlagen",
+  "server.op.start_stopped": "Der Start wurde gestoppt",
   "server.op.start": "Der Server startet",
   "server.op.stop_failed": "Das Stoppen ist fehlgeschlagen",
   "server.op.stop": "Der Server stoppt",

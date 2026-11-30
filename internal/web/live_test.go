@@ -42,7 +42,7 @@ func TestAnnouncementIsItsOwnEvent(t *testing.T) {
 	if err := l.send(failed); err != nil { // the first send fills sent and is silent
 		t.Fatal(err)
 	}
-	l.result = "" // the result sentence is new, the regions' HTML is not
+	l.result, l.fail = "", "" // the result is new, the regions' HTML is not
 	rec.Body.Reset()
 	if err := l.send(failed); err != nil {
 		t.Fatal(err)

@@ -683,6 +683,9 @@ func (p ServerPage) OperationHeading() i18n.Msg {
 	failed := o.Done && o.Error != ""
 	f := p.Failure()
 	refused := failed && f != nil && f.Refused && f.In == "operation"
+	if failed && f != nil && f.Stopped && f.In == "operation" {
+		return i18n.M("server.op.start_stopped")
+	}
 	if o.Action == game.AuditRestart && p.ScheduleCountdown() {
 		return i18n.M("server.op.scheduled_restart")
 	}
@@ -782,8 +785,15 @@ func (l stepList) refused() bool {
 	return l.Failure != nil && l.Failure.Refused && l.Failure.In == l.In
 }
 
+// stopped reports whether this list's failed step is the one a stop the
+// admin asked for ended (SPEC 7.6).
+func (l stepList) stopped() bool {
+	return l.Failure != nil && l.Failure.Stopped && l.Failure.In == l.In
+}
+
 // StepWord is the word beside a step (DESIGN 7.6). A step the pre-start
-// check refused reads "Refused", since nothing went wrong.
+// check refused reads "Refused", and one a stop ended "Stopped", since
+// nothing went wrong.
 func (l stepList) StepWord(s game.StepState) i18n.Msg {
 	switch s {
 	case game.StepDone:
@@ -793,6 +803,9 @@ func (l stepList) StepWord(s game.StepState) i18n.Msg {
 	case game.StepFailed:
 		if l.refused() {
 			return i18n.M("server.step.refused")
+		}
+		if l.stopped() {
+			return i18n.M("server.step.stopped")
 		}
 		return i18n.M("server.step.failed")
 	case game.StepSkipped:
@@ -806,6 +819,9 @@ func (l stepList) StepWord(s game.StepState) i18n.Msg {
 func (l stepList) StepClass(s game.StepState) string {
 	if s == game.StepFailed && l.refused() && l.Failure.Anyway != nil {
 		return "step-state--warning"
+	}
+	if s == game.StepFailed && l.stopped() {
+		return ""
 	}
 	switch s {
 	case game.StepDone, game.StepProgress, game.StepFailed:
@@ -823,6 +839,9 @@ type Failure struct {
 	Problems []i18n.Msg
 	// Refused is true when the pre-start check refused the action.
 	Refused bool
+	// Stopped is true when a stop the admin asked for ended the start,
+	// which is what they chose, so the message is a note (SPEC 7.6).
+	Stopped bool
 	// Anyway offers to go ahead past the problems, when every problem
 	// allows it. The box is then the confirmation (SPEC 7.4, 17.5).
 	Anyway *Anyway
@@ -856,6 +875,9 @@ type Failure struct {
 // Word is the message's leading word. A refusal that offers a choice is a
 // warning, not an error: going ahead is the admin's call (DESIGN 7.3).
 func (f *Failure) Word() i18n.Msg {
+	if f.Stopped {
+		return i18n.M("common.label.note")
+	}
 	if f.Anyway != nil {
 		return i18n.M("common.label.warning")
 	}
@@ -864,6 +886,9 @@ func (f *Failure) Word() i18n.Msg {
 
 // Kind is the message's kind, matching Word.
 func (f *Failure) Kind() string {
+	if f.Stopped {
+		return "note"
+	}
 	if f.Anyway != nil {
 		return "warning"
 	}
@@ -950,6 +975,7 @@ func (p ServerPage) Failure() *Failure {
 		f.Message = failureText(err)
 	}
 	f.Refused = game.IsRefusal(err)
+	f.Stopped = stopAsked(err)
 	text := err.Error()
 	// A forced stop that interrupted a switch says in the operation's own
 	// error which world it stopped.

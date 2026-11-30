@@ -159,6 +159,7 @@
   "server.step.refused": "Rechazado",
   "server.step.failed": "Fallido",
   "server.step.skipped": "Omitido",
+  "server.step.stopped": "Detenido",
   "server.steps.not_run": {
     "one": "No se ejecutó {count} paso posterior.",
     "other": "No se ejecutaron {count} pasos posteriores."
@@ -185,9 +186,11 @@
   "server.step.snapshot_mods": "Tomar la instantánea antes del cambio de mods",
   "server.step.apply_mods": "Cambiar los mods",
   "server.done.box": "{message} Terminado a las {time}.",
+  "server.done.stop": "El servidor está detenido.",
   "server.cancel_stop": "Cancelar la detención",
   "server.op.start_refused": "Inicio rechazado",
   "server.op.start_failed": "El inicio falló",
+  "server.op.start_stopped": "El inicio se detuvo",
   "server.op.start": "Iniciando el servidor",
   "server.op.stop_failed": "La detención falló",
   "server.op.stop": "Deteniendo el servidor",

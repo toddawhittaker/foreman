@@ -166,10 +166,11 @@ export const sidecarSecret = "canary-sidecar-credential-0000";
 // so Foreman can check the game network as it does in a real install (SPEC 14.4).
 const fakeGameNetwork = "foreman-games";
 
-async function startFakeGame(sidecar?: SidecarSeed): Promise<FakeGame & { stop: () => Promise<void> }> {
+async function startFakeGame(sidecar?: SidecarSeed, loadDelay?: string): Promise<FakeGame & { stop: () => Promise<void> }> {
   const dir = mkdtempSync(join(tmpdir(), "fakegame-e2e-"));
   const sidecarArgs = sidecar ? ["-sidecar", sidecar.name, ...(sidecar.port ? ["-sidecar-port", sidecar.port] : [])] : [];
-  const proc = spawn(fakeGameBinary, ["-dir", dir, "-self-network", fakeGameNetwork, ...sidecarArgs], { stdio: ["ignore", "pipe", "pipe"] });
+  const delayArgs = loadDelay ? ["-load-delay", loadDelay] : [];
+  const proc = spawn(fakeGameBinary, ["-dir", dir, "-self-network", fakeGameNetwork, ...sidecarArgs, ...delayArgs], { stdio: ["ignore", "pipe", "pipe"] });
   let err = "";
   proc.stderr.on("data", (d) => (err += d));
   const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
@@ -390,6 +391,9 @@ export const test = base.extend<{
   // VPN sidecar on the game network, and Foreman is told its name (SPEC 4.13). To refuse a sidecar the fake does not
   // have, set FOREMAN_GAME_NETWORK_CONTAINER in foremanEnv instead.
   sidecar: SidecarSeed | undefined;
+  // Opt in with test.use({ fakeGameOn: true, fakeGameLoadDelay: "10s" }): each start then loads the map for that long, so
+  // a test can act while a start runs.
+  fakeGameLoadDelay: string | undefined;
   // Opt in with test.use({ fakePortalOn: true }): Foreman then reaches the fake mod portal through its proxy.
   fakePortalOn: boolean;
   fakePortal: FakePortal | undefined;
@@ -417,6 +421,7 @@ export const test = base.extend<{
   foremanEnv: [{}, { option: true }],
   fakeGameOn: [false, { option: true }],
   sidecar: [undefined, { option: true }],
+  fakeGameLoadDelay: [undefined, { option: true }],
   fakePortalOn: [false, { option: true }],
   portalAccountOn: [false, { option: true }],
   fakeIdPOn: [false, { option: true }],
@@ -438,12 +443,12 @@ export const test = base.extend<{
     await use(p);
     await p.stop();
   },
-  fakeGame: async ({ fakeGameOn, sidecar }, use) => {
+  fakeGame: async ({ fakeGameOn, sidecar, fakeGameLoadDelay }, use) => {
     if (!fakeGameOn) {
       await use(undefined);
       return;
     }
-    const g = await startFakeGame(sidecar);
+    const g = await startFakeGame(sidecar, fakeGameLoadDelay);
     await use(g);
     await g.stop();
   },
