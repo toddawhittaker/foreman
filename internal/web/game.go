@@ -40,8 +40,6 @@ const (
 	PathGameDismiss = "/worlds/{id}/dismiss-result"
 )
 
-func gamePath(id, action string) string { return worldPath(id) + "/" + action }
-
 // The stop countdown field (SPEC 7.6): whole seconds from 0 to the
 // controller's limit; left empty it is the app setting, 60 until changed.
 var (
@@ -814,9 +812,9 @@ const fromQuery = "from"
 // Path is where the form posts. It carries From, so a refused countdown shows
 // the page again with the same way back.
 func (p StopPage) Path() string {
-	to := gamePath(p.World.ID, "stop")
+	to := worldURL(PathGameStop, p.World.ID)
 	if p.Restart {
-		to = gamePath(p.World.ID, "restart")
+		to = worldURL(PathGameRestart, p.World.ID)
 	}
 	if p.From != "" {
 		to += "?" + fromQuery + "=" + url.QueryEscape(p.From)
@@ -903,7 +901,7 @@ func (ForceStopPage) templateName() string { return "forcestop" }
 func (ForceStopPage) navItem() string      { return PathServer }
 
 // Path is where the confirmation posts.
-func (p ForceStopPage) Path() string { return gamePath(p.World.ID, "force-stop") }
+func (p ForceStopPage) Path() string { return worldURL(PathGameForce, p.World.ID) }
 
 func (s *server) handleForceStopForm(w http.ResponseWriter, r *http.Request, u store.User) {
 	sum, ok := s.findWorld(w, r, u)

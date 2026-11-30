@@ -15,7 +15,7 @@ import (
 // belongs to the world to switch to; the world to switch from is the active
 // one and travels in the form, so a stale form is refused.
 
-func switchPath(id string) string { return gamePath(id, "switch") }
+func switchPath(id string) string { return worldURL(PathGameSwitch, id) }
 
 func (s *server) switchRoutes() {
 	s.mux.HandleFunc("GET "+PathGameSwitch, s.requireUser(s.handleSwitchForm))

@@ -33,9 +33,9 @@ type Releases interface {
 	ImageSize(ctx context.Context, version string) (int64, error)
 }
 
-func updatePath(id string) string   { return gamePath(id, "update") }
-func rollbackPath(id string) string { return gamePath(id, "rollback") }
-func releasesPath(id string) string { return gamePath(id, "releases") }
+func updatePath(id string) string   { return worldURL(PathGameUpdate, id) }
+func rollbackPath(id string) string { return worldURL(PathGameRollback, id) }
+func releasesPath(id string) string { return worldURL(PathWorldReleases, id) }
 
 // changelogURL is the wiki page for a release's major.minor line (SPEC 10.2).
 func changelogURL(version string) string {

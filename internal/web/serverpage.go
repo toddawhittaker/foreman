@@ -138,13 +138,13 @@ func (p ServerPage) liveURL() string {
 func (p ServerPage) WorldPath() string     { return worldPath(p.World.ID) }
 func (p ServerPage) SavesPath() string     { return savesPath(p.World.ID) }
 func (p ServerPage) SnapshotsPath() string { return snapshotsPath(p.World.ID) }
-func (p ServerPage) StartPath() string     { return gamePath(p.World.ID, "start") }
-func (p ServerPage) StopPath() string      { return gamePath(p.World.ID, "stop") }
-func (p ServerPage) RestartPath() string   { return gamePath(p.World.ID, "restart") }
-func (p ServerPage) ForceStopPath() string { return gamePath(p.World.ID, "force-stop") }
-func (p ServerPage) PullPath() string      { return gamePath(p.World.ID, "pull-image") }
+func (p ServerPage) StartPath() string     { return worldURL(PathGameStart, p.World.ID) }
+func (p ServerPage) StopPath() string      { return worldURL(PathGameStop, p.World.ID) }
+func (p ServerPage) RestartPath() string   { return worldURL(PathGameRestart, p.World.ID) }
+func (p ServerPage) ForceStopPath() string { return worldURL(PathGameForce, p.World.ID) }
+func (p ServerPage) PullPath() string      { return worldURL(PathGamePull, p.World.ID) }
 func (p ServerPage) ConsolePath() string   { return consolePath(p.World.ID, "") }
-func (p ServerPage) SnapshotPath() string  { return gamePath(p.World.ID, "take-snapshot") }
+func (p ServerPage) SnapshotPath() string  { return worldURL(PathGameSnapshot, p.World.ID) }
 
 // ShowPlayTime is true when the page says something about the save's play
 // time: its figure, or that the save is being read (SPEC 8.15). With no
@@ -484,7 +484,7 @@ func (p ServerPage) CancelStopPath() string {
 	if o.Switch != nil {
 		id = o.Switch.From
 	}
-	return gamePath(id, "cancel-stop")
+	return worldURL(PathGameCancel, id)
 }
 
 // PlayerTable is the player list the page shows. Live is true when it is
