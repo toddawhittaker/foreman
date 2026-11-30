@@ -37,6 +37,9 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	// A world that is not there gets no record of its own in the
 	// controller, which Watch would make.
 	id := r.PathValue("id")
+	// Counted before the world is read, so a rename meanwhile is read
+	// again (SPEC 16.3).
+	edits := s.runs.edits(id)
 	if err := s.worldThere(id); err != nil {
 		// A world moved away after its page was drawn, or while its
 		// stream reconnects, sends the page to load again; a "not found"
@@ -75,6 +78,7 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	out.doneOp, _ = strconv.ParseUint(r.URL.Query().Get(doneOpParam), 10, 64)
 	out.toastSeq, _ = strconv.ParseUint(r.URL.Query().Get(toastSeqParam), 10, 64)
 	out.shown = shownState(r)
+	out.shownFail, out.failKnown = shownFailure(r)
 	out.toasted = func(keys []string) { s.runs.streamToasts(sum.ID, keys, out.toastSeq) }
 
 	results := s.runs.watch()
@@ -171,6 +175,10 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 				return
 			}
 			results, reread = s.runs.watch(), true
+			// A rename changes the world's own row (SPEC 16.3).
+			if n := s.runs.edits(sum.ID); n != edits {
+				edits, rereadWorld = n, true
+			}
 			see(s.game.Status(sum.ID))
 		case <-scheduled:
 			// The schedule's wait, countdown, skip or next time changed
@@ -324,6 +332,23 @@ func (g *gameRuns) snapshotsChanged() {
 	g.changedLocked()
 }
 
+// worldEdited wakes the live Server pages after world id's own record
+// changed outside an action, as a rename does, so its page reads the world
+// again (SPEC 16.3).
+func (g *gameRuns) worldEdited(id string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.edited[id]++
+	g.changedLocked()
+}
+
+// edits counts the changes worldEdited noted for world id.
+func (g *gameRuns) edits(id string) uint64 {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.edited[id]
+}
+
 // trackStream counts a stream as in flight, so shutdown waits for it to
 // end, or answers 503 once shutdown has begun. A stream it counts must call
 // s.runs.wg.Done when it ends.
@@ -398,9 +423,15 @@ type liveStream struct {
 	started bool
 	// shown is the state the page shows when the stream opens, or "" when
 	// that is not known.
-	shown  game.State
-	state  game.State // the last state sent
-	result string     // the last results sent, as read out
+	shown game.State
+	// shownFail is the key of the failure the page shows when the stream
+	// opens, "" for none, when failKnown; a page that does not say leaves
+	// failKnown false.
+	shownFail string
+	failKnown bool
+	state     game.State // the last state sent
+	fail      string     // the key of the last failure sent, or ""
+	result    string     // the last results sent, as read out
 	// toastsSeen holds the keys of the result toasts this connection has
 	// had, sent or already on the page, so each is sent once (DESIGN 6).
 	toastsSeen map[string]bool
@@ -434,6 +465,11 @@ const toastSeqParam = "toasted"
 // with, so a change before the stream opens is read out (DESIGN 7.5).
 const shownStateParam = "shown"
 
+// shownFailureParam on the stream's address is the key of the failure the
+// page was drawn with, empty for none, so a failure before the stream opens
+// is read out with its reason (DESIGN 7.5).
+const shownFailureParam = "failed"
+
 // gameEventsURL is the address of world id's stream for a page drawn in
 // state shown, with the page's other values in q.
 func gameEventsURL(id string, shown game.State, q url.Values) string {
@@ -450,13 +486,38 @@ func gameEventsURL(id string, shown game.State, q url.Values) string {
 // that names no state is not the stream's own, so the address's is used.
 // It is "" when neither names a state.
 func shownState(r *http.Request) game.State {
-	if s := game.State(r.Header.Get("Last-Event-ID")); slices.Contains(game.States, s) {
+	if s, _, ok := lastEventID(r); ok {
 		return s
 	}
 	if s := game.State(r.URL.Query().Get(shownStateParam)); slices.Contains(game.States, s) {
 		return s
 	}
 	return ""
+}
+
+// shownFailure is the key of the failure the page shows as its stream
+// opens, the way shownState finds its state: after a reconnect, the one its
+// stream last sent; before that, the one it was drawn with. known is false
+// for a page that shows no failures, whose address does not name one, as
+// the Console and Chat pages' do not.
+func shownFailure(r *http.Request) (key string, known bool) {
+	q := r.URL.Query()
+	if !q.Has(shownFailureParam) {
+		return "", false
+	}
+	if _, fail, ok := lastEventID(r); ok {
+		return fail, true
+	}
+	return q.Get(shownFailureParam), true
+}
+
+// lastEventID reads the Last-Event-ID the stream's own events carry: the
+// state sent, then the key of the failure sent after a space, if any. ok is
+// false when it is not one of the stream's own.
+func lastEventID(r *http.Request) (state game.State, fail string, ok bool) {
+	s, fail, _ := strings.Cut(r.Header.Get("Last-Event-ID"), " ")
+	state = game.State(s)
+	return state, fail, slices.Contains(game.States, state)
 }
 
 // ModNoticeTrigger loads the mods notice with the page, and again each time
@@ -498,6 +559,11 @@ func (l *liveStream) send(p ServerPage) error {
 	// stays on the plate, is said here (DESIGN 6, "Toasts").
 	p.LiveToasts = l.newToasts(p)
 	if l.started && result != "" && result != l.result {
+		say = failureAnnouncement(p)
+	}
+	// The first send says a failure the page does not show, such as one
+	// while the stream was away, when the page says which one it shows.
+	if fail := p.failureKey(); !l.started && l.failKnown && fail != "" && fail != l.shownFail {
 		say = failureAnnouncement(p)
 	}
 	// The first send says a state only when the page shows another one,
@@ -543,7 +609,7 @@ func (l *liveStream) send(p ServerPage) error {
 	if fix != l.fix {
 		recheck, l.fix = true, fix
 	}
-	l.started, l.state, l.result = true, p.Status.State, result
+	l.started, l.state, l.result, l.fail = true, p.Status.State, result, p.failureKey()
 
 	wrote := false
 	for _, region := range liveRegions {
@@ -616,7 +682,8 @@ func (l *liveStream) reload(say i18n.Msg) error {
 }
 
 // event writes one event; each line of data gets its own field. Its ID is
-// the state sent, which a reconnecting browser names in Last-Event-ID.
+// the state sent, then the key of the failure sent, if any, which a
+// reconnecting browser names in Last-Event-ID.
 func (l *liveStream) event(name, data string) error {
 	var b strings.Builder
 	b.WriteString("event: " + name + "\n")
@@ -624,7 +691,11 @@ func (l *liveStream) event(name, data string) error {
 		b.WriteString("data: " + line + "\n")
 	}
 	if l.state != "" {
-		b.WriteString("id: " + string(l.state) + "\n")
+		id := string(l.state)
+		if l.fail != "" {
+			id += " " + l.fail
+		}
+		b.WriteString("id: " + id + "\n")
 	}
 	b.WriteString("\n")
 	_, err := l.w.Write([]byte(b.String()))

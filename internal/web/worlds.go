@@ -582,6 +582,8 @@ func (s *server) handleRename(w http.ResponseWriter, r *http.Request, u store.Us
 	name := r.PostFormValue("name")
 	err := s.worlds.Rename(r.Context(), sum.ID, name)
 	if err == nil {
+		// An open Server page of the world shows the new name (SPEC 16.3).
+		s.runs.worldEdited(sum.ID)
 		http.Redirect(w, r, worldPath(sum.ID)+"?renamed="+url.QueryEscape(strings.TrimSpace(name)), http.StatusSeeOther)
 		return
 	}
