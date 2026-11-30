@@ -20,6 +20,11 @@ func modRunWorld(t *testing.T) (*Manager, string, string) {
 // makes it: the snapshot, the change, then the record of the run.
 func stoppedChange(t *testing.T, m *Manager, id string, change ModChange) Snapshot {
 	t.Helper()
+	unlock, err := m.Lock(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
 	s, err := m.ModSnapshotHeld(id, "alice", false)
 	if err != nil {
 		t.Fatal(err)
@@ -166,6 +171,7 @@ func TestAMissingOrUnreadableMarkerTakesANewSnapshot(t *testing.T) {
 func TestARunningWorldSnapshotsEveryChange(t *testing.T) {
 	m, id, _ := modRunWorld(t)
 	first := stoppedChange(t, m, id, settingsChange("one"))
+	heldFor(t, m, id)
 	s, err := m.ModSnapshotHeld(id, "alice", true)
 	if err != nil {
 		t.Fatal(err)

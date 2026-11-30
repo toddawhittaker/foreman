@@ -227,7 +227,7 @@ func TestOtherUploadsTempFilesAreNotStagedMods(t *testing.T) {
 	if err := m.RemoveStaged(other); !errors.Is(err, ErrNotStaged) {
 		t.Errorf("RemoveStaged = %v, want ErrNotStaged", err)
 	}
-	if err := m.ApplyModsHeld(id, taken(m, id), ModChange{Add: []string{other}}, fingerprint(t, m, id)); !errors.Is(err, ErrNotStaged) {
+	if err := m.ApplyModsHeld(id, taken(t, m, id), ModChange{Add: []string{other}}, fingerprint(t, m, id)); !errors.Is(err, ErrNotStaged) {
 		t.Errorf("ApplyModsHeld = %v, want ErrNotStaged", err)
 	}
 	if !exists(path) {

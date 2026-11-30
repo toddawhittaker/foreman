@@ -199,6 +199,12 @@ func TestSnapshotDeleteWarnsAboutRollback(t *testing.T) {
 	hn := newHarness(t, nil)
 	c := hn.signIn()
 	id := hn.seedSnapshotWorld()
+	// The update holds the world's lock from its snapshot to its write
+	// (SPEC 6.2), as the game's update does.
+	unlock, err := hn.worlds.Lock(id)
+	if err != nil {
+		t.Fatal(err)
+	}
 	snap, err := hn.worlds.AutoSnapshot(id, world.ReasonGameUpdate, world.LabelBeforeUpdate, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -206,6 +212,7 @@ func TestSnapshotDeleteWarnsAboutRollback(t *testing.T) {
 	if err := hn.worlds.SetGameVersionHeld(id, snap, "2.0.73"); err != nil {
 		t.Fatal(err)
 	}
+	unlock()
 	form := hn.get(snapshotDeletePath(id, snap.Name), withCookie(c)).Body.String()
 	if !strings.Contains(form, "you can no longer roll Base back to game version 2.0.72") {
 		t.Errorf("no rollback warning:\n%s", form)

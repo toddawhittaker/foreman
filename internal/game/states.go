@@ -2,10 +2,12 @@ package game
 
 // MayBeUp reports whether a game in state s may have a container up, so a
 // restore stops it first (SPEC 6.5, 7.6). A crashed game counts: Docker's
-// restart policy may bring it back at any moment.
+// restart policy may bring it back at any moment. So does a crash-looping
+// one: Docker runs it again between crashes until the crash-loop stop holds,
+// and keeps doing so while Docker refuses that stop (SPEC 8.9).
 func MayBeUp(s State) bool {
 	switch s {
-	case StateStarting, StateRunning, StateStopping, StateCrashed:
+	case StateStarting, StateRunning, StateStopping, StateCrashed, StateCrashLooping:
 		return true
 	}
 	return false
@@ -20,7 +22,16 @@ func MayForceStop(s State) bool { return MayBeUp(s) }
 // EditsGoLive reports whether the Settings tab sends a change to a list the
 // game keeps to the running game instead of writing its file (SPEC 8.3,
 // 11). A crashed game has no game to take a change: whether its file can
-// be written depends on whether its container is up (Controller.ContainerUp).
+// be written depends on whether its container is up (CrashedContainerUp).
 func EditsGoLive(s State) bool {
 	return s == StateStarting || s == StateRunning
+}
+
+// CrashedContainerUp reports whether a game in state s that no change can
+// reach has its container up, as Controller.ContainerUp says in up: a
+// crashed or crash-looping game Docker may run again at any moment. The
+// Settings tab then writes none of the files the game keeps, since the game
+// may keep a file written now (SPEC 7.6, 8.3, 8.9).
+func CrashedContainerUp(s State, up bool) bool {
+	return up && (s == StateCrashed || s == StateCrashLooping)
 }

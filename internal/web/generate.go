@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	mrand "math/rand/v2"
 	"net/http"
 	"net/url"
@@ -96,6 +97,9 @@ type GenerateForm struct {
 	// FavoriteError says it cannot be used, on the chooser.
 	Favorite      *world.Favorite
 	FavoriteError i18n.Msg
+	// favoriteFiles are Favorite's files, kept from step 1's one read of it
+	// for the world to be made from.
+	favoriteFiles world.FavoriteFiles
 
 	NameError, VersionError, SpaceAgeError i18n.Msg
 
@@ -248,19 +252,23 @@ func (f GenerateForm) favoriteMap() bool {
 	return ok && line == f.Line
 }
 
-// readFavorite reads the favorite a form names; a missing or damaged one
-// is a form error.
-func (s *server) readFavorite(f *GenerateForm, id string) world.FavoriteFiles {
+// readFavorite reads the favorite a form names: nil when it names none or
+// favorites are off. A missing or broken one is gone; any other failure is
+// logged and worded as one, so a disk or permission fault does not read as
+// a deleted favorite (SPEC 5.12). Either is a form error.
+func (s *server) readFavorite(id string) (*world.Favorite, world.FavoriteFiles, i18n.Msg) {
 	if id == "" || s.favorites == nil {
-		return world.FavoriteFiles{}
+		return nil, world.FavoriteFiles{}, i18n.Msg{}
 	}
 	fav, files, err := s.favorites.Get(id)
-	if err != nil {
-		f.FavoriteError = i18n.M("favorites.error.gone")
-		return world.FavoriteFiles{}
+	switch {
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, world.ErrFavoriteBroken):
+		return nil, world.FavoriteFiles{}, i18n.M("favorites.error.gone")
+	case err != nil:
+		s.log.Error("read the favorite", "favorite", id, "error", err)
+		return nil, world.FavoriteFiles{}, i18n.M("favorites.error.unreadable")
 	}
-	f.Favorite = &fav
-	return files
+	return &fav, files, i18n.Msg{}
 }
 
 // mapKey names the game line and Space Age setting the map options are for.
@@ -289,7 +297,7 @@ func (s *server) handleGenerateForm(w http.ResponseWriter, r *http.Request, u st
 	}
 	var files world.FavoriteFiles
 	if id := r.URL.Query().Get(favoriteQuery); id != "" {
-		files = s.readFavorite(&f, id)
+		f.Favorite, files, f.FavoriteError = s.readFavorite(id)
 		if fav := f.Favorite; fav != nil {
 			f.startFrom(*fav)
 			version = f.Version
@@ -358,12 +366,12 @@ var errGenerateForm = errors.New("the generate form has errors")
 // with errors returns errGenerateForm with them on f; a refusal from the
 // world maker comes back as it is, for the caller to word.
 func (s *server) generateWorld(ctx context.Context, by game.Actor, f *GenerateForm, nw world.NewWorld, ok bool, form url.Values) (string, error) {
-	files := s.readFavorite(f, form.Get(favoriteQuery))
+	files := f.favoriteFiles
 	if f.favoriteMap() {
 		// Damaged files are refused here too, as the filled form refused them.
-		check := *f
-		check.fillFromFiles(files)
-		f.FavoriteError = check.FavoriteError
+		if check := f.MapForm; !check.fillFromFiles(f.Version, files) {
+			f.FavoriteError = i18n.M("favorites.error.map_damaged")
+		}
 	}
 	if !ok || !f.FavoriteError.IsZero() {
 		return "", errGenerateForm
@@ -408,7 +416,7 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 	if !s.readForm(w, r) {
 		return
 	}
-	f, nw, ok := s.readStepOne(r.Context(), r.PostForm, true)
+	f, nw, ok := s.readStepOne(r.Context(), r.PostForm, true, false)
 	id, err := s.generateWorld(r.Context(), actor(u), &f, nw, ok, r.PostForm)
 	switch {
 	case errors.Is(err, errGenerateForm):
@@ -444,15 +452,15 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 // the preset's, or a favorite's own files for a favorite on the world's
 // line (SPEC 5.6, 5.12). MCP's generate_world reads its arguments through
 // it too; favSeed, for the page, takes a favorite's seed when none is posted.
-func (s *server) readStepOne(ctx context.Context, form url.Values, favSeed bool) (f GenerateForm, nw world.NewWorld, ok bool) {
-	id := form.Get(favoriteQuery)
-	var fav world.Favorite
-	var files world.FavoriteFiles
-	if id != "" && s.favorites != nil {
-		fav, files, _ = s.favorites.Get(id)
-	}
+// exchange is true when a map exchange string makes the map instead, so the
+// favorite's map files are not read: damaged ones do not refuse it (SPEC 5.6, 21.7).
+func (s *server) readStepOne(ctx context.Context, form url.Values, favSeed, exchange bool) (f GenerateForm, nw world.NewWorld, ok bool) {
+	fav, files, favErr := s.readFavorite(form.Get(favoriteQuery))
 	version := cmp.Or(chosenVersion(form.Get("game_version"), form.Get("game_version_typed")), s.activeVersion(ctx))
-	favLine, _ := mapgen.Line(fav.GameVersion)
+	var favLine string
+	if fav != nil {
+		favLine, _ = mapgen.Line(fav.GameVersion)
+	}
 	line, _ := mapgen.Line(version)
 	// The seed is part of the favorite's map files, which are written only on its own game line (SPEC 5.12).
 	if favSeed && favLine != "" && favLine == line && strings.TrimSpace(form.Get(mgSeed)) == "" && len(files.MapGenSettings) > 0 {
@@ -465,19 +473,17 @@ func (s *server) readStepOne(ctx context.Context, form url.Values, favSeed bool)
 	}
 	preset := cmp.Or(form.Get("preset"), defaultPreset)
 	// A favorite's map settings file stands in for the fields its values would fill.
-	if len(files.MapSettings) > 0 {
+	if !exchange && len(files.MapSettings) > 0 {
 		for k, v := range mapSettingsValues(version, preset, files.MapSettings) {
 			form[k] = v
 		}
 	}
 	f, nw, ok = s.readGenerateValues(ctx, form)
-	if ok && id != "" {
-		s.readFavorite(&f, id)
-		if f.favoriteMap() {
-			f.fillFromFiles(files)
-			if nw.Seed != nil {
-				f.MapGen = f.MapGen.WithSeed(*nw.Seed)
-			}
+	f.Favorite, f.favoriteFiles, f.FavoriteError = fav, files, favErr
+	if ok && !exchange && f.favoriteMap() {
+		f.fillFromFiles(files)
+		if nw.Seed != nil {
+			f.MapGen = f.MapGen.WithSeed(*nw.Seed)
 		}
 	}
 	return f, nw, ok
@@ -723,7 +729,7 @@ func readMapForm(form url.Values, kind readKind, in mapInput) (f MapForm, files 
 		if f.Refilled {
 			f.Tab = tabResources
 		}
-		mapGen, _ = buildMapGen(f.MapGen, rawOrEmpty(f.MapGen.Raw.Value))
+		mapGen, _ = f.MapGen.file()
 	} else {
 		var probs, msProbs []Problem
 		f.MapGen, mapGen, probs = parseMapGenIn(form, in.Line, in.Cat)
@@ -749,7 +755,7 @@ func readMapForm(form url.Values, kind readKind, in mapInput) (f MapForm, files 
 	}
 	if kind == kindRefresh {
 		if mapGen == nil {
-			mapGen, _ = buildMapGen(f.MapGen, rawOrEmpty(f.MapGen.Raw.Value))
+			mapGen, _ = f.MapGen.file()
 		}
 		f.reasons(layoutVersion, mapGen, overrides, rules)
 		return f, files, false

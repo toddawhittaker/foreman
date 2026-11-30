@@ -175,17 +175,24 @@ func (f *fixture) apply(p Plan, bodies map[string][]byte) error {
 	for _, d := range downloads {
 		change.Add = append(change.Add, f.stageZip(bodies[d.Name+"_"+d.Release.Version]))
 	}
-	return f.m.ApplyModsHeld(f.id, f.snapshot(), change, fp)
+	return f.applyHeld(change, fp)
 }
 
 // snapshot takes the snapshot a mod change follows (SPEC 6.2).
-func (f *fixture) snapshot() world.Snapshot {
+// applyHeld applies change in one operation that holds the world's lock
+// from its snapshot to its write, as the apply operation does (SPEC 6.2).
+func (f *fixture) applyHeld(change world.ModChange, fp string) error {
 	f.t.Helper()
+	unlock, err := f.m.Lock(f.id)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	defer unlock()
 	s, err := f.m.AutoSnapshot(f.id, world.ReasonMods, world.LabelBeforeMods, "alice")
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return s
+	return f.m.ApplyModsHeld(f.id, s, change, fp)
 }
 
 func (f *fixture) zipsOf(name string) []string {
@@ -228,7 +235,7 @@ func TestAPlanFromAHalfAppliedChangeApplies(t *testing.T) {
 				t.Fatal(err)
 			}
 			half := world.ModChange{Add: []string{f.stageZip(bodies["alpha_1.1.0"])}, Enabled: map[string]bool{"alpha": true}}
-			if err := f.m.ApplyModsHeld(f.id, f.snapshot(), half, fp); err != nil {
+			if err := f.applyHeld(half, fp); err != nil {
 				t.Fatal(err)
 			}
 			if got := f.zipsOf("alpha"); len(got) != 2 {

@@ -538,6 +538,15 @@ func failureSaid(p ServerPage) []i18n.Msg {
 	return said
 }
 
+// failureKey names the failed result the page shows, or is "" when it
+// shows none. Like a toast's key, it names the result, never the state.
+func (p ServerPage) failureKey() string {
+	if p.Failure() == nil {
+		return ""
+	}
+	return resultKey("failed", p.Result.At)
+}
+
 // failureAnnouncement is failureSaid as one sentence, zero when nothing
 // failed. A live page reads it out when the result changes; the result's
 // other words are toasts, which read themselves out (DESIGN 6).

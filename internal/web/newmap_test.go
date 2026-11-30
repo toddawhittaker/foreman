@@ -437,3 +437,36 @@ func TestNewMapPreviewDrawsTheWorldsCatalogue(t *testing.T) {
 		t.Errorf("request %+v", got)
 	}
 }
+
+// SPEC 5.6: step 4 lays the world's saved map files over the preset; when
+// either file cannot be read the whole form keeps the preset, so the page
+// never shows half of the saved settings.
+func TestNewMapDamagedSavedFilesKeepThePreset(t *testing.T) {
+	hn := newGenerateHarness(t, nil)
+	c := hn.signIn()
+	fresh := newMapPageValues(t, hn, c, newMapWorld(t, hn, c))
+	for _, tc := range []struct{ name, mapGen, mapSettings string }{
+		{"map-gen not JSON", `{"width": 100,`, ""},
+		{"map settings not an object", `{"width": 100}`, `[]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			id := idFromLocation(t, hn.postLong(PathGenerate, generateForm("name", tc.name), c))
+			dir := filepath.Join(hn.worlds.Dirs().Worlds, id, "config")
+			if err := os.MkdirAll(dir, 0o750); err != nil {
+				t.Fatal(err)
+			}
+			for name, data := range map[string]string{world.MapGenSettingsFile: tc.mapGen, world.MapSettingsFile: tc.mapSettings} {
+				if data == "" {
+					continue
+				}
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got := newMapPageValues(t, hn, c, id)
+			if got.Get("mg.width") == "" || got.Get("mg.width") != fresh.Get("mg.width") || got.Get("preset") != fresh.Get("preset") {
+				t.Errorf("width %q preset %q, want the preset's %q %q", got.Get("mg.width"), got.Get("preset"), fresh.Get("mg.width"), fresh.Get("preset"))
+			}
+		})
+	}
+}

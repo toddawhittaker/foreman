@@ -14,6 +14,7 @@ type APIToken struct {
 	ID          int64
 	UserID      int64
 	Owner       string // the owner's username
+	OwnerRole   string // the owner's role now
 	Name        string
 	Scope       string // "read", "operate" or "admin"
 	CreatedAt   time.Time
@@ -39,7 +40,7 @@ var (
 // apiTokenSelect never reads secret_hash, so nothing returns it.
 //
 //nolint:gosec // a column list, not a credential
-const apiTokenSelect = `t.id, t.user_id, u.username, t.name, t.scope, t.created_at,
+const apiTokenSelect = `t.id, t.user_id, u.username, u.role, t.name, t.scope, t.created_at,
 	t.period_start, t.revoked_at, t.last_used_at, t.reminded
 	FROM api_tokens t JOIN users u ON u.id = t.user_id`
 
@@ -49,7 +50,7 @@ func scanToken(r rowScanner) (APIToken, error) {
 	var t APIToken
 	var created, start int64
 	var revoked, used *int64
-	if err := r.Scan(&t.ID, &t.UserID, &t.Owner, &t.Name, &t.Scope, &created, &start, &revoked, &used, &t.Reminded); err != nil {
+	if err := r.Scan(&t.ID, &t.UserID, &t.Owner, &t.OwnerRole, &t.Name, &t.Scope, &created, &start, &revoked, &used, &t.Reminded); err != nil {
 		return APIToken{}, err
 	}
 	t.CreatedAt = time.Unix(created, 0).UTC()

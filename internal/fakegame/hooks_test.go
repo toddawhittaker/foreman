@@ -3,6 +3,7 @@ package fakegame_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/fakegame"
 )
 
@@ -196,5 +198,39 @@ func TestChatOomAndPortInUseHooks(t *testing.T) {
 	c := st.Containers[0]
 	if !c.OOM || c.ExitCode != 137 {
 		t.Errorf("state = %+v", c)
+	}
+}
+
+// SPEC 10.3: the pull-fail hook makes a pull of the image fail, with the
+// daemon's message or as a tag the registry lacks, so a browser test can
+// show a failed update download.
+func TestPullFailHook(t *testing.T) {
+	r := newRig(t, fakegame.Config{})
+	h := r.game.HookHandler()
+	ctx := context.Background()
+	for _, call := range []struct{ ref, text string }{
+		{"example/broken:1", "toomanyrequests: rate limit reached"},
+		{"example/gone:1", ""},
+	} {
+		body, err := json.Marshal(map[string]string{"ref": call.ref, "text": call.text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rec := hook(t, h, "POST", "/pull-fail", string(body)); rec.Code != http.StatusNoContent {
+			t.Fatalf("pull-fail %s = %d %s", call.ref, rec.Code, rec.Body)
+		}
+		err = r.docker.PullImage(ctx, call.ref)
+		if call.text != "" && (err == nil || !strings.Contains(err.Error(), "rate limit")) {
+			t.Errorf("pull of %s: %v, want the daemon's message", call.ref, err)
+		}
+		if call.text == "" && !errors.Is(err, docker.ErrNotFound) {
+			t.Errorf("pull of %s: %v, want a missing tag", call.ref, err)
+		}
+	}
+	if err := r.docker.PullImage(ctx, "example/fine:1"); err != nil {
+		t.Errorf("a pull with no failure set failed: %v", err)
+	}
+	if rec := hook(t, h, "POST", "/pull-fail", `{"text":"no ref"}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("pull-fail without a ref = %d", rec.Code)
 	}
 }

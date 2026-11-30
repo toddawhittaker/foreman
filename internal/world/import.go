@@ -444,7 +444,8 @@ func writeNewServerSettings(dst *os.Root, name string) error {
 // ImportSave makes a new world from one uploaded save (SPEC 5.5). temp is
 // the upload's temp file, made with CreateTemp in the worlds folder (its
 // name relative to that folder), so moving it into the new world is a
-// rename. temp is removed whatever happens.
+// rename. A zip CheckSaveZip refuses is refused (SPEC 14.5, 14.6). temp is
+// removed whatever happens.
 func (m *Manager) ImportSave(ctx context.Context, name, gameVersion string, spaceAge bool, saveName, temp string) (string, error) {
 	worlds, err := openFolder(m.dirs.Worlds)
 	if err != nil {
@@ -460,6 +461,9 @@ func (m *Manager) ImportSave(ctx context.Context, name, gameVersion string, spac
 		return "", ErrSaveName
 	}
 	if err := m.checkNew(ctx, name, gameVersion, spaceAge); err != nil {
+		return "", err
+	}
+	if err := CheckSaveZip(worlds, temp); err != nil {
 		return "", err
 	}
 	return m.create(ctx, name, gameVersion, spaceAge, createOptions{}, func(worlds *os.Root, dir string) error {

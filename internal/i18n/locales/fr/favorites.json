@@ -34,6 +34,7 @@
   "favorites.error.settings_broken": "Les paramètres de serveur de ce monde ne sont pas un JSON valide, aucun favori n'a donc été créé. Corrigez-les d'abord dans l'onglet Paramètres du jeu.",
   "favorites.error.too_big": "Ce monde a trop de mods ou de paramètres pour être enregistré comme favori.",
   "favorites.error.gone": "Ce favori n'existe plus ou ses fichiers sont endommagés. Choisissez un autre favori, ou générez sans favori.",
+  "favorites.error.unreadable": "Foreman n’a pas pu lire ce favori. Les détails sont dans le journal de Foreman.",
   "favorites.start.heading": "Partir d'un favori",
   "favorites.start.label": "Favori",
   "favorites.start.button": "Utiliser le favori",

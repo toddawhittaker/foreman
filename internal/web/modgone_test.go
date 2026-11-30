@@ -107,14 +107,14 @@ func TestOperationEndReloadsTheModsNotice(t *testing.T) {
 
 	// A page drawn with operation 1 ended already loaded the notice after it.
 	page := op(1, true)
-	if got := page.liveURL(); got != "/worlds/base/events?op=1&shown=running" {
+	if got := page.liveURL(); got != "/worlds/base/events?failed=&op=1&shown=running" {
 		t.Fatalf("live URL after operation 1: %q", got)
 	}
 	sends(&liveStream{render: r, sent: map[string]string{}, doneOp: 1}, []ServerPage{op(1, true)}, []int{0})
 
 	// A page drawn while an operation ran has no ended one to name, so the
 	// operation ending before the stream opens still reloads the notice.
-	if got := op(1, false).liveURL(); got != "/worlds/base/events?shown=running" {
+	if got := op(1, false).liveURL(); got != "/worlds/base/events?failed=&shown=running" {
 		t.Errorf("live URL while an operation runs: %q", got)
 	}
 	sends(&liveStream{render: r, sent: map[string]string{}}, []ServerPage{op(1, true)}, []int{1})

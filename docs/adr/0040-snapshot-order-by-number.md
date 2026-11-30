@@ -44,3 +44,9 @@ when the next number is chosen; it is skipped by every list anyway.
 Numbers are per world: they order one world's snapshots, never two
 worlds'. Anything that orders snapshots of several worlds together still
 reads their times.
+
+The clock guard in `internal/world/purge.go` (`stampDeleteTime` and
+`timed`) reads `Snapshots[0]`, which is now the highest number, so it
+compares a world's delete time with the last snapshot taken, the "before
+delete" one the delete made, and that is the snapshot the guard means even
+when a clock moved back has given an older snapshot a later time.

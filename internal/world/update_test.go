@@ -173,7 +173,7 @@ func TestSetGameVersionHeldChangesOnlyTheVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	setVersion(t, m, id, func() Snapshot { return taken(m, id) }, "2.1.24")
+	setVersion(t, m, id, func() Snapshot { return taken(t, m, id) }, "2.1.24")
 	root, err = m.OpenWorld(id)
 	if err != nil {
 		t.Fatal(err)

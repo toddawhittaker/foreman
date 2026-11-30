@@ -73,6 +73,7 @@ type gameRuns struct {
 	toasted   map[string]map[string]toastMark // by world id, the result toasts a page has shown, by key (DESIGN 6)
 	toastSeq  uint64                          // counts page loads and marks; see toastMark
 	followed  map[uint64]bool                 // page loads a switch's reload went on from, each honoured once
+	edited    map[string]uint64               // by world id, counts changes to the world's own record outside an action, such as a rename
 	changed   chan struct{}                   // closed and replaced when a result is stored, or when a snapshot is taken or deleted outside a task
 	closeOnce sync.Once
 }
@@ -104,7 +105,7 @@ type actionResult struct {
 
 func newGameRuns() *gameRuns {
 	g := &gameRuns{running: map[string]int{}, locking: map[string]int{}, results: map[string]actionResult{},
-		asides: map[string][]actionResult{}, cancelled: map[string]bool{}, toasted: map[string]map[string]toastMark{}, followed: map[uint64]bool{}, changed: make(chan struct{})}
+		asides: map[string][]actionResult{}, cancelled: map[string]bool{}, toasted: map[string]map[string]toastMark{}, followed: map[uint64]bool{}, edited: map[string]uint64{}, changed: make(chan struct{})}
 	g.ctx, g.cancel = context.WithCancel(context.Background())
 	return g
 }

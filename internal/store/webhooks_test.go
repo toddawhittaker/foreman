@@ -33,14 +33,14 @@ func TestWebhookLifecycle(t *testing.T) {
 
 	// Without a new address, only the events and language change.
 	later := t0.Add(time.Hour)
-	if err := s.UpdateWebhook(ctx, Webhook{ID: id, Preset: "ntfy", Host: "ntfy.sh", EventsOff: "", Lang: "fr", UpdatedBy: "ann"}, nil, later); err != nil {
+	if err := s.UpdateWebhook(ctx, Webhook{ID: id, Revision: w.Revision, Preset: "ntfy", Host: "ntfy.sh", EventsOff: "", Lang: "fr", UpdatedBy: "ann"}, nil, later); err != nil {
 		t.Fatal(err)
 	}
 	w, _ = s.Webhook(ctx, id)
 	if w.Preset != "discord" || w.Host != "discord.com" || string(w.URL) != "\x07\x07" || w.EventsOff != "" || w.Lang != "fr" || w.UpdatedBy != "ann" || !w.UpdatedAt.Equal(later) {
 		t.Errorf("after edit without address: %+v", w)
 	}
-	if err := s.UpdateWebhook(ctx, Webhook{ID: id, Revision: 1, Preset: "ntfy", Host: "ntfy.sh", Lang: "fr", UpdatedBy: "ann"}, []byte{9}, later); err != nil {
+	if err := s.UpdateWebhook(ctx, Webhook{ID: id, Revision: w.Revision, Preset: "ntfy", Host: "ntfy.sh", Lang: "fr", UpdatedBy: "ann"}, []byte{9}, later); err != nil {
 		t.Fatal(err)
 	}
 	w, _ = s.Webhook(ctx, id)
@@ -95,6 +95,34 @@ func TestUpdateWebhookRefusesAStaleRevision(t *testing.T) {
 	w, _ := s.Webhook(ctx, id)
 	if w.Host != "b.example" || string(w.URL) != "\x02" || w.Lang != "en" || w.UpdatedBy != "ann" || w.Revision != read.Revision+1 {
 		t.Errorf("after the race: %+v, want the first edit kept", w)
+	}
+}
+
+// SPEC 8.10: a freed id is handed out again, but the new row starts at a
+// revision no earlier row of that id held, so a form opened on the deleted
+// webhook cannot edit the new one.
+func TestUpdateWebhookRefusesAReadingOfADeletedWebhookWhoseIDWasReused(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	seal := func(int64) ([]byte, error) { return []byte{1}, nil }
+	id, err := s.AddWebhook(ctx, Webhook{Preset: "generic", Host: "old.example", Lang: "en", CreatedBy: "todd"}, seal, t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, _ := s.Webhook(ctx, id)
+	if err := s.DeleteWebhook(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	again, err := s.AddWebhook(ctx, Webhook{Preset: "ntfy", Host: "new.example", Lang: "en", CreatedBy: "todd"}, seal, t0.Add(time.Second))
+	if err != nil || again != id {
+		t.Fatalf("new webhook id %d err %v, want the freed id %d", again, err, id)
+	}
+	old.Host, old.UpdatedBy = "stale.example", "ann"
+	if err := s.UpdateWebhook(ctx, old, []byte{9}, t0); !errors.Is(err, ErrWebhookChanged) {
+		t.Errorf("edit from the deleted webhook's reading: err = %v, want ErrWebhookChanged", err)
+	}
+	if w, _ := s.Webhook(ctx, id); w.Host != "new.example" {
+		t.Errorf("the new webhook was overwritten: %+v", w)
 	}
 }
 

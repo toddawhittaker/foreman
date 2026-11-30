@@ -159,7 +159,7 @@ func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in m
 		form.Set("preset", preset)
 	}
 	form.Set("filled_from", form.Get("preset"))
-	f, nw, ok := s.readStepOne(ctx, form, false)
+	f, nw, ok := s.readStepOne(ctx, form, false, in.MapExchange != "")
 	if in.MapExchange != "" && nw.GameVersion != "" {
 		// Step 1 posts no map settings; the string's own files make the map
 		// (SPEC 5.6).
@@ -251,6 +251,8 @@ func (s *server) mcpRenameWorld(ctx context.Context, _ *mcp.CallToolRequest, in 
 	if err := s.worlds.Rename(ctx, sum.ID, in.Name); err != nil {
 		return nil, mcpWorldRef{}, s.mcpWorldFail("rename the world", err)
 	}
+	// An open Server page of the world shows the new name (SPEC 16.3).
+	s.runs.worldEdited(sum.ID)
 	ref := mcpWorldRef{ID: sum.ID, Name: strings.TrimSpace(in.Name)}
 	return mcpText("World %s is now named %s.", sum.Name, ref.Name), ref, nil
 }

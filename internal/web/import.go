@@ -656,7 +656,9 @@ func (s *server) receiveImport(r *http.Request) (id string, f ImportForm, unchec
 	f.Source = up.FileName
 	if !world.ValidSaveName(up.FileName) {
 		f.SourceError = i18n.M("worlds.upload.bad_name")
-	} else if err := checkZip(root, up.Temp, maxZipRatio*uint64(up.Size)); err != nil { //nolint:gosec // a size is never negative
+	} else if err := world.CheckSaveZip(root, up.Temp); err != nil {
+		// ImportSave checks it again; checking first keeps the save's header
+		// from being read out of a zip that is refused.
 		_ = root.Remove(up.Temp)
 		return "", f, false, "", err
 	}

@@ -68,15 +68,33 @@ async function watch(page: Page, ids: string[]) {
     };
     w.frame = requestAnimationFrame(tick);
   }, ids);
-  return async () => {
+  // Waits for the requests in flight and for the finite animations to end.
+  const settle = async () => {
     // Two frames first, so a request the action started has been seen here.
     await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-    if (pending.size > 0) await new Promise<void>((done) => { idle = done; });
+    if (pending.size > 0) {
+      // Its own limit, so a request that never ends says so, not as the test's overall timeout.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const stuck = new Promise<never>((_, fail) => {
+        timer = setTimeout(() => fail(new Error(`${pending.size} request(s) still in flight after 15 s: ${[...pending].map((r) => r.url()).join(", ")}`)), 15_000);
+      });
+      try {
+        await Promise.race([new Promise<void>((done) => { idle = done; }), stuck]);
+      } finally {
+        clearTimeout(timer);
+        idle = undefined;
+      }
+    }
     await page.evaluate(() => Promise.all(document.getAnimations()
       .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
       .map((a) => a.finished.catch(() => undefined))));
+  };
+  return async () => {
+    await settle();
     await page.evaluate(() => { (window as unknown as { every: number }).every = 100; });
     await page.clock.runFor(1_500);
+    // The jump may have started requests and animations (a timer's work), which must end before measuring.
+    await settle();
     page.off("request", add);
     page.off("requestfinished", drop);
     page.off("requestfailed", drop);

@@ -111,17 +111,30 @@ func (o StartOptions) auditDetail() string {
 // world's lock until the game is in game and answers over RCON, or the
 // start has failed, which can take StartTimeout; run it with a context
 // that outlives the request. A refusal by the pre-start check is a
-// *PrecheckError.
+// *PrecheckError. A stop asked from the moment the start is asked ends it
+// (see askStart).
 func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartOptions) error {
 	// A start cancels any save read of the world, and keeps new ones from
 	// beginning, before it takes the lock a read may be holding (SPEC 8.16).
 	defer c.beginStartSaveCopies(id)()
+	ctx, asked, err := c.askStart(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer asked()
+	if c.afterStartAsked != nil {
+		c.afterStartAsked(ctx)
+	}
 	c.warmNewMapCatalogue(ctx, id)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	if ctx.Err() != nil {
+		// A stop came first: nothing was done.
+		return stopAsked(ctx, ctx.Err())
+	}
 	if err := c.checkStartable(ctx, by, AuditStart, id); err != nil {
 		return err
 	}
@@ -131,26 +144,91 @@ func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartO
 	// The check runs as the first step, so a refusal shows in the step
 	// list, and is audited as a refusal rather than a start (SPEC 12.9).
 	ctx, o := c.beginOp(ctx, c.world(id), AuditStart, startSteps(opts))
+	end := func(err error) error { return o.end(stopAsked(ctx, err)) }
 	o.begin(StepCheck)
 	opts.running = IsRunning(c.Status(id).State)
 	opts.portal = true
 	if err := c.checkNetwork(ctx); err != nil {
-		return o.end(c.checkFailed(ctx, by, AuditStart, id, opts.auditDetail(), err))
+		return end(c.checkFailed(ctx, by, AuditStart, id, opts.auditDetail(), err))
 	}
 	check, err := c.precheck(ctx, id, opts)
 	o.notePortal(check)
 	if err != nil {
-		return o.end(c.checkFailed(ctx, by, AuditStart, id, opts.auditDetail(), err))
+		return end(c.checkFailed(ctx, by, AuditStart, id, opts.auditDetail(), err))
 	}
 	if err := c.audit(ctx, by, AuditStart, id, opts.auditDetail()); err != nil {
-		return o.end(err)
+		return end(err)
 	}
 	c.readPlayersBeforeStart(ctx, id)
 	o.done(StepCheck)
 	if err := c.anywaySnapshot(o, by, check); err != nil {
-		return o.end(err)
+		return end(err)
 	}
-	return o.end(c.launchLocked(ctx, o))
+	return end(c.launchLocked(ctx, o))
+}
+
+// startAsk is a Start in progress, from when it is asked until it returns.
+type startAsk struct {
+	cancel context.CancelCauseFunc
+	done   chan struct{} // closed once the start has returned and let go of the world's lock
+}
+
+// askStart records a start of world id as asked, so a stop asked from now
+// on ends it: a stop wins over a start, whichever reaches the world first,
+// and the admin's latest wish to have no game running is never lost (SPEC
+// 7.6, 7.7). The returned context ends when a stop asks, with the stop's
+// result as its cause (see stopAsked). Call the returned function once the
+// start has let go of the world's lock. A second start asked meanwhile is
+// refused as busy.
+func (c *Controller) askStart(ctx context.Context, id string) (context.Context, func(), error) {
+	w := c.world(id)
+	ctx, cancel := context.WithCancelCause(ctx)
+	s := &startAsk{cancel: cancel, done: make(chan struct{})}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.start != nil {
+		cancel(nil)
+		return nil, nil, world.ErrBusy
+	}
+	w.start = s
+	return ctx, func() {
+		w.mu.Lock()
+		w.start = nil
+		w.mu.Unlock()
+		cancel(nil)
+		close(s.done)
+	}, nil
+}
+
+// endStart ends the start of world id in progress, if there is one, with
+// cause as what the start reports, and waits until it has let go of the
+// world's lock. It reports whether there was one.
+func (c *Controller) endStart(ctx context.Context, w *worldRun, cause error) (bool, error) {
+	w.mu.Lock()
+	s := w.start
+	w.mu.Unlock()
+	if s == nil {
+		return false, nil
+	}
+	s.cancel(cause)
+	select {
+	case <-s.done:
+		return true, nil
+	case <-ctx.Done():
+		return true, ctx.Err()
+	}
+}
+
+// stopAsked returns what a start that failed with err reports: the stop
+// that ended it, when one did, else err.
+func stopAsked(ctx context.Context, err error) error {
+	if err == nil || ctx.Err() == nil {
+		return err
+	}
+	if cause := context.Cause(ctx); !errors.Is(cause, ctx.Err()) {
+		return cause
+	}
+	return err
 }
 
 // ErrWorldNotActive matches the refusal to start a world that is not the
@@ -408,22 +486,67 @@ var ErrPaused = errors.New("the game container is paused in Docker. Foreman neve
 // with a countdown, saves, then stops the container. When RCON cannot be
 // reached it stops nothing and returns ErrRCONUnreachable, so the admin can
 // choose a forced stop.
+//
+// A start in progress, from the moment it was asked, is ended first: the
+// stop wins whichever reaches the world first (SPEC 7.6). Ending it was
+// what the admin asked for, so a stop that finds no game left to stop then
+// succeeds.
 func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOptions) error {
 	countdown, err := stopCountdown(stop)
 	if err != nil {
 		return err
 	}
-	unlock, err := c.worlds.Lock(id)
+	unlock, ended, err := c.lockForStop(ctx, id, by)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	if err := c.audit(ctx, by, AuditStop, id, ""); err != nil {
-		return err
+	if !ended {
+		if err := c.audit(ctx, by, AuditStop, id, ""); err != nil {
+			return err
+		}
 	}
 	ctx, o := c.beginOp(ctx, c.world(id), AuditStop, stopSteps)
 	err = c.stopLocked(ctx, o, countdown)
+	if ended && errors.Is(err, ErrNotRunning) {
+		err = nil
+	}
 	return o.end(err)
+}
+
+// lockForStop takes world id's lock for a graceful stop, ending a start in
+// progress first. A start asked just as the stop takes the lock may win
+// the lock; it is then ended too, and the lock taken again. ended reports
+// whether a start was ended; the stop was audited before it was, so
+// nothing is done that the audit log does not show (SPEC 12.9).
+func (c *Controller) lockForStop(ctx context.Context, id string, by Actor) (unlock func(), ended bool, err error) {
+	w := c.world(id)
+	for {
+		w.mu.Lock()
+		asked := w.start != nil
+		w.mu.Unlock()
+		if asked {
+			if !ended {
+				if err := c.audit(ctx, by, AuditStop, id, ""); err != nil {
+					return nil, false, err
+				}
+			}
+			ended = true
+			if _, err := c.endStart(ctx, w, &StartError{Kind: StartStopAsked}); err != nil {
+				return nil, ended, err
+			}
+		}
+		unlock, err := c.worlds.Lock(id)
+		if errors.Is(err, world.ErrBusy) {
+			w.mu.Lock()
+			asked = w.start != nil
+			w.mu.Unlock()
+			if asked {
+				continue
+			}
+		}
+		return unlock, ended, err
+	}
 }
 
 // stopPlan is what a stop would do with the world's container.
@@ -767,10 +890,17 @@ func (c *Controller) ForceStop(ctx context.Context, id string, by Actor) error {
 	}
 	w := c.world(id)
 	w.mu.Lock()
-	cancel, done, run := w.opCancel, w.opDone, w.opRun
+	cancel, done, run, start := w.opCancel, w.opDone, w.opRun, w.start
 	w.mu.Unlock()
-	interrupted := cancel != nil
-	if interrupted {
+	named := w
+	interrupted := cancel != nil || start != nil
+	if start != nil {
+		// A start in progress, even one that has not yet begun its
+		// operation, is ended too, and waited for below: the stop wins
+		// (SPEC 7.6, 7.7).
+		start.cancel(ErrCancelled)
+	}
+	if cancel != nil {
 		// The operation's last marks are set before done closes, so the
 		// marks set below are not overwritten.
 		cancel()
@@ -783,6 +913,9 @@ func (c *Controller) ForceStop(ctx context.Context, id string, by Actor) error {
 		// step acted on, whichever world was named (SPEC 7.7, 7.9).
 		w = run.w
 	}
+	if _, err := c.endStart(ctx, named, ErrCancelled); err != nil {
+		return err
+	}
 	defer c.pokeMonitor()
 	cont, found, err := c.ourContainer(ctx, w.id)
 	if err != nil {
@@ -790,8 +923,10 @@ func (c *Controller) ForceStop(ctx context.Context, id string, by Actor) error {
 	}
 	status := cont.State.Status
 	if !found || (status != "running" && status != "restarting") {
-		if interrupted {
+		if run != nil {
 			run.noteForceStop(&ForcedStopError{World: c.worldName(w.id)})
+		}
+		if interrupted {
 			// Ending what was in progress was what the admin asked for.
 			return nil
 		}
@@ -812,7 +947,7 @@ func (c *Controller) ForceStop(ctx context.Context, id string, by Actor) error {
 		return err
 	}
 	c.refresh(ctx, w, cont.ID)
-	if interrupted {
+	if run != nil {
 		run.noteForceStop(&ForcedStopError{World: c.worldName(w.id), Stopped: true})
 	}
 	return nil
