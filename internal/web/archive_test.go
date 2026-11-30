@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/toddawhittaker/foreman/internal/game"
+	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -294,5 +295,19 @@ func TestArchivedRowOffersSavesAndUnarchive(t *testing.T) {
 	rec = r.post(withReturn(unarchivePath(id), "//evil.example"), url.Values{}, withCookie(r.cookie))
 	if loc := rec.Header().Get("Location"); !strings.HasPrefix(loc, worldPath(id)+"?archived=") {
 		t.Errorf("forged return: to %q", loc)
+	}
+}
+
+// SPEC 7.6: a start that a stop ended says so, in every language, rather
+// than that the game did not start.
+func TestStartEndedByStopHasItsOwnWords(t *testing.T) {
+	status, msg := gameError(&game.StartError{Kind: game.StartStopAsked})
+	if status != http.StatusConflict || msg.Key != "server.start.stop_asked" || !strings.Contains(inEnglish(msg), "stop was asked") {
+		t.Errorf("gameError = %d %s %q", status, msg.Key, inEnglish(msg))
+	}
+	for _, l := range i18n.Languages {
+		if got := l.Tag.Format(msg); got == "" || got == msg.Key {
+			t.Errorf("%s: %q", l.Tag, got)
+		}
 	}
 }
