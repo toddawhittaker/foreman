@@ -59,6 +59,7 @@ func TestSaveSettingsHeldTakesOneSnapshotAndOneAuditForManyFiles(t *testing.T) {
 		{File: ServerSettingsFile, Data: []byte(`{"name": "new"}`), SeenHash: seenHash(t, m, id, ServerSettingsFile)},
 		{File: ServerAdminListFile, Data: []byte(`["a","b"]`), SeenHash: seenHash(t, m, id, ServerAdminListFile)},
 	}
+	heldFor(t, m, id)
 	audits := 0
 	snap, err := m.SaveSettingsHeld(id, changes, "todd", func() error {
 		audits++
