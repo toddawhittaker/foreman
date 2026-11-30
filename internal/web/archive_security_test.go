@@ -236,7 +236,7 @@ func TestRunningArchivedWorldIsNotRelaunched(t *testing.T) {
 			mcpTwoStep(t, r.cs, "change_mods", map[string]any{"world_id": r.id, "kind": "disable", "names": []string{"alpha"}, "countdown_seconds": 0})
 		}, game.AuditMods},
 		{"update page", updateRig, func(t *testing.T, r relaunchRig) {
-			r.g.wantRedirectTo(PathServer, r.g.post(updateURL(r.id), url.Values{"game_version": {newVersion}, "countdown": {"0"}}))
+			r.g.wantRedirectTo(PathServerResult, r.g.post(updateURL(r.id), url.Values{"game_version": {newVersion}, "countdown": {"0"}}))
 		}, game.AuditUpdate},
 		{"update_game_version", updateRig, func(t *testing.T, r relaunchRig) {
 			mcpTwoStep(t, r.cs, "update_game_version", map[string]any{"world_id": r.id, "version": newVersion, "countdown_seconds": 0})
