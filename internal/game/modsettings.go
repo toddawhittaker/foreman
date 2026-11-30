@@ -500,7 +500,7 @@ func (c *Controller) runModSettings(ctx context.Context, id string, settings boo
 	if out.StarMapErr == nil {
 		// Labels in English: a page in another language takes a planet's
 		// label from Catalogue.
-		out.StarMap = out.StarMap.Labelled(labelLayers("en", sections, gameLocale)...)
+		out.StarMap = out.StarMap.Labelled(modsettings.Labeller(labelLayers("en", sections, gameLocale)...))
 	}
 	for what, err := range map[string]error{"icons": out.IconsErr, "star map": out.StarMapErr} {
 		if errors.Is(err, ErrRunFileRefused) {
@@ -624,7 +624,7 @@ func worldCatalogues(data []byte, readErr error, sections, gameLocale map[string
 	}
 	out := map[string]mapgen.Catalogue{}
 	for lang := range modsettings.FactorioLocales {
-		cat := f.Labelled(labelLayers(lang, sections, gameLocale)...)
+		cat := f.Labelled(modsettings.Labeller(labelLayers(lang, sections, gameLocale)...))
 		cat.SpaceAge = spaceAge && line != "1.1"
 		out[lang] = cat
 	}

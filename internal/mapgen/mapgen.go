@@ -84,6 +84,35 @@ var supported = []GameLine{
 		layoutChanges: []int{DispatchCooldownAddedIn, PollutionRestoreRemovedIn}},
 }
 
+// BuiltinMods lists the game's own mods on every supported line: "base",
+// then each line's always-on and Space Age mods, each once. Their art is
+// Wube's, so the icon index never serves it (SPEC 14.10).
+func BuiltinMods() []string {
+	out := []string{"base"}
+	for _, l := range supported {
+		for _, m := range slices.Concat(l.AlwaysOnMods, l.SpaceAgeMods) {
+			if !slices.Contains(out, m) {
+				out = append(out, m)
+			}
+		}
+	}
+	return out
+}
+
+// Labeller gives the text of a localised name as the game's data reports it,
+// ready to show, and false when the name does not resolve. modsettings makes
+// one from a language's locale sections. A nil Labeller resolves nothing.
+type Labeller func(loc json.RawMessage) (string, bool)
+
+func (l Labeller) label(loc json.RawMessage, name string) string {
+	if l != nil {
+		if s, ok := l(loc); ok {
+			return s
+		}
+	}
+	return name
+}
+
 // HasSpaceAge reports whether the line ships Space Age (SPEC 9.7).
 func (l GameLine) HasSpaceAge() bool { return len(l.SpaceAgeMods) > 0 }
 

@@ -110,3 +110,11 @@ func TestOnlyTheLinesWithSpaceAgeModsHaveSpaceAge(t *testing.T) {
 		}
 	}
 }
+
+// The built-in mods are base and every line's own mods, each once (SPEC 9.7).
+func TestBuiltinModsAreEveryLinesOwnMods(t *testing.T) {
+	want := []string{"base", "elevated-rails", "quality", "space-age", "recycler"}
+	if got := BuiltinMods(); !slices.Equal(got, want) {
+		t.Errorf("BuiltinMods() = %v, want %v", got, want)
+	}
+}

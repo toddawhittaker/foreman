@@ -26,7 +26,7 @@ func manyModsStarMap(t *testing.T, leaveOut ...string) mapgen.StarMap {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m = m.Labelled()
+	m = m.Labelled(nil)
 	m.Locations = slices.DeleteFunc(m.Locations, func(l mapgen.Location) bool { return slices.Contains(leaveOut, l.Name) })
 	m.Routes = slices.DeleteFunc(m.Routes, func(r mapgen.Route) bool {
 		return slices.Contains(leaveOut, r.From) || slices.Contains(leaveOut, r.To)
