@@ -407,7 +407,7 @@ func TestMCPDeleteWebhookMovedState(t *testing.T) {
 	}
 	args := map[string]any{"webhook_id": hook.ID}
 	code := askCode(t, r.cs, "delete_webhook", args)
-	if _, err := r.n.Update(ctx, hook.ID, notify.Setup{Preset: notify.Discord, Events: map[notify.Event]bool{notify.Start: true}, Lang: "en"}, "alice"); err != nil {
+	if _, err := r.n.Update(ctx, hook.ID, webhookRevision(t, r.n, hook.ID), notify.Setup{Preset: notify.Discord, Events: map[notify.Event]bool{notify.Start: true}, Lang: "en"}, "alice"); err != nil {
 		t.Fatal(err)
 	}
 	res, out := r.run(t, "delete_webhook", withCode(args, code))
@@ -757,7 +757,7 @@ func TestMCPChangeWebhookTwoSteps(t *testing.T) {
 		t.Errorf("a wrong code: %s", resultText(res))
 	}
 	// A change made after the preview makes it stale.
-	if _, err := r.n.Update(ctx, hook.ID, notify.Setup{Preset: notify.Discord, Events: map[notify.Event]bool{notify.Start: true}, Lang: "en"}, "alice"); err != nil {
+	if _, err := r.n.Update(ctx, hook.ID, webhookRevision(t, r.n, hook.ID), notify.Setup{Preset: notify.Discord, Events: map[notify.Event]bool{notify.Start: true}, Lang: "en"}, "alice"); err != nil {
 		t.Fatal(err)
 	}
 	res, out = r.run(t, "change_webhook", withCode(args, code))
@@ -794,7 +794,7 @@ func TestMCPChangeWebhookAddressMovedSameHost(t *testing.T) {
 	}
 	args := map[string]any{"webhook_id": hook.ID, "url": "https://hooks.example.org/from-chat"}
 	code := askCode(t, r.cs, "change_webhook", args)
-	if _, err := r.n.Update(ctx, hook.ID, notify.Setup{Preset: notify.Generic, URL: secret.New("https://hooks.example.org/rotated-" + hookToken), Events: defaultEvents(), Lang: "en"}, "alice"); err != nil {
+	if _, err := r.n.Update(ctx, hook.ID, webhookRevision(t, r.n, hook.ID), notify.Setup{Preset: notify.Generic, URL: secret.New("https://hooks.example.org/rotated-" + hookToken), Events: defaultEvents(), Lang: "en"}, "alice"); err != nil {
 		t.Fatal(err)
 	}
 	rotated, err := r.store.Webhook(ctx, hook.ID)
@@ -846,7 +846,7 @@ func TestMCPChangeWebhookMovedToPushover(t *testing.T) {
 	}
 	args := map[string]any{"webhook_id": hook.ID, "url": "https://hooks.example.org/from-chat", "app_token": "chatTOKEN77", "user_key": "chatUSER88"}
 	code := askCode(t, r.cs, "change_webhook", args)
-	if _, err := r.n.Update(ctx, hook.ID, notify.Setup{Preset: notify.Pushover, AppToken: secret.New("adminTOKEN1"), UserKey: secret.New("adminUSER2"), Events: defaultEvents(), Lang: "en"}, "alice"); err != nil {
+	if _, err := r.n.Update(ctx, hook.ID, webhookRevision(t, r.n, hook.ID), notify.Setup{Preset: notify.Pushover, AppToken: secret.New("adminTOKEN1"), UserKey: secret.New("adminUSER2"), Events: defaultEvents(), Lang: "en"}, "alice"); err != nil {
 		t.Fatal(err)
 	}
 	switched, err := r.store.Webhook(ctx, hook.ID)

@@ -25,6 +25,7 @@
   "notify.event.short.token_expiring": "API-Token läuft ab",
   "notify.edit": "Bearbeiten",
   "notify.edit.named": "Den {preset}-Webhook an {host} bearbeiten",
+  "notify.edit.changed": "Der Webhook hat sich geändert, seit du diese Seite geöffnet hast. Es wurde nichts gespeichert. Das Formular zeigt jetzt die aktuellen Einstellungen. Nimm deine Änderungen erneut vor.",
   "notify.delete.named": "Den {preset}-Webhook an {host} löschen",
   "notify.delete.question": "Den {preset}-Webhook an {host} löschen?",
   "notify.delete.stops": "Es werden keine Nachrichten mehr an ihn gesendet.",

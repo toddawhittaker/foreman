@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/toddawhittaker/foreman/internal/secret"
 )
@@ -104,6 +105,25 @@ type Config struct {
 // which is when the public URL is https (SPEC 12.8).
 func (c *Config) SecureCookies() bool {
 	return c.PublicURL != nil && c.PublicURL.Scheme == "https"
+}
+
+// PublicOrigin is the public URL's origin as a browser writes it in an
+// Origin header: lower case and without the scheme's default port, so
+// https://host:443 matches https://host (SPEC 12.3, 14). It is "" when
+// FOREMAN_PUBLIC_URL is unset.
+func (c *Config) PublicOrigin() string {
+	u := c.PublicURL
+	if u == nil {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	if port := u.Port(); port != "" && port != map[string]string{"http": "80", "https": "443"}[u.Scheme] {
+		host += ":" + port
+	}
+	return u.Scheme + "://" + host
 }
 
 // Load reads the configuration. getenv is os.LookupEnv in production.
@@ -314,10 +334,19 @@ func validateListen(addr string) error {
 	return nil
 }
 
+// parsePublicURL reads FOREMAN_PUBLIC_URL. The URL is kept as written,
+// since an OpenID Connect provider may compare its callback exactly.
 func parsePublicURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
 		return nil, fmt.Errorf("must be an absolute http or https URL, for example https://foreman.example.com, not %q", raw)
+	}
+	for _, r := range u.Hostname() {
+		if r > unicode.MaxASCII {
+			// A browser sends the punycode form in Origin, which Foreman
+			// does not compute: that takes IDNA mapping and a dependency.
+			return nil, fmt.Errorf("has the host name %q, which is not plain ASCII. Write the host in its punycode (xn--) form instead, as in xn--bcher-kva.example for bücher.example", u.Hostname())
+		}
 	}
 	return u, nil
 }

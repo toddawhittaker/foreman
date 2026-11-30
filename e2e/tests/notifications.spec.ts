@@ -125,6 +125,41 @@ test.describe("with a secret key", () => {
     expect(foreman.logs()).not.toContain(token);
   });
 
+  // SPEC 8.10: two tabs open the same webhook's edit form. The first save
+  // wins; the second is refused, says why and shows the current values.
+  test("a save from a form opened before another save is refused", { tag: "@looks" }, async ({ page, foreman }) => {
+    await createAdmin(page);
+    await page.goto("/settings/notifications/new");
+    await page.getByLabel("Webhook address").fill(discordURL);
+    await page.getByRole("button", { name: "Add webhook" }).click();
+    await expect(page.locator("#toasts .toast--success")).toContainText("Added the Discord webhook");
+
+    const other = await page.context().newPage();
+    await other.goto("/settings/notifications/1");
+    await page.goto("/settings/notifications/1");
+    await other.getByLabel("Language of the messages").selectOption("de");
+    await other.getByRole("button", { name: "Save webhook" }).click();
+    await expect(other.locator("#toasts .toast--success")).toContainText("Saved the Discord webhook");
+    await other.close();
+
+    await page.getByRole("checkbox", { name: "The server crashes" }).uncheck();
+    await page.getByRole("button", { name: "Save webhook" }).click();
+    const changed = page.locator("#webhook-changed");
+    await expect(changed).toHaveText("Warning: This webhook changed since you opened this page, so nothing was saved. The form now shows the current settings. Make your changes again.");
+    await expect(changed).toBeFocused();
+    await expect(page.getByLabel("Language of the messages")).toHaveValue("de");
+    await expect(page.getByRole("checkbox", { name: "The server crashes" })).toBeChecked();
+    await expectNoAddress(page);
+    await checkPage(page);
+
+    // Saving the form as it now stands works.
+    await page.getByRole("checkbox", { name: "The server crashes" }).uncheck();
+    await page.getByRole("button", { name: "Save webhook" }).click();
+    await expect(page.locator("#toasts .toast--success")).toContainText("Saved the Discord webhook");
+    await expect(page.locator("#webhook-1 dd ul.chips > li")).toHaveText(["Start", "Stop", "Crash loop", "Player joins", "Player leaves", "Scheduled restart", "Low disk"]);
+    expect(foreman.logs()).not.toContain(token);
+  });
+
   test("a refused address is not shown back and must be typed again", { tag: "@looks" }, async ({ page, foreman }) => {
     await createAdmin(page);
     await page.goto("/settings/notifications/new");

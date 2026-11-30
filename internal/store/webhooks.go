@@ -11,6 +11,10 @@ import (
 // ErrNoWebhook is returned when no webhook has the id given.
 var ErrNoWebhook = errors.New("no webhook with that id")
 
+// ErrWebhookChanged is returned when a webhook was edited since the
+// revision an update names was read (SPEC 8.10).
+var ErrWebhookChanged = errors.New("webhook changed since it was read")
+
 // Webhook is one row of the webhooks table. URL is sealed: the store never
 // sees the plain address (SPEC 14.8).
 type Webhook struct {
@@ -24,6 +28,8 @@ type Webhook struct {
 	CreatedBy string
 	UpdatedAt time.Time
 	UpdatedBy string
+	// Revision grows by one with each edit (SPEC 8.10).
+	Revision int64
 }
 
 // SealFunc seals an address for the row with the id given. The row's id is
@@ -68,35 +74,50 @@ func (s *Store) AddWebhook(ctx context.Context, w Webhook, seal SealFunc, now ti
 }
 
 // UpdateWebhook changes a webhook's events and language, and its preset,
-// host and address when sealedURL is not nil. It returns ErrNoWebhook when
-// the row is gone.
+// host and address when sealedURL is not nil, only while the row is still
+// at w.Revision, and moves it to the next revision. It returns ErrNoWebhook
+// when the row is gone and ErrWebhookChanged when another edit came first
+// (SPEC 8.10).
 func (s *Store) UpdateWebhook(ctx context.Context, w Webhook, sealedURL []byte, now time.Time) error {
 	var res sql.Result
 	var err error
 	if sealedURL != nil {
 		res, err = s.db.ExecContext(ctx,
-			`UPDATE webhooks SET preset = ?, host = ?, url = ?, events_off = ?, lang = ?, updated_at = ?, updated_by = ? WHERE id = ?`,
-			w.Preset, w.Host, sealedURL, w.EventsOff, w.Lang, now.Unix(), w.UpdatedBy, w.ID)
+			`UPDATE webhooks SET preset = ?, host = ?, url = ?, events_off = ?, lang = ?, updated_at = ?, updated_by = ?, revision = revision + 1
+			 WHERE id = ? AND revision = ?`,
+			w.Preset, w.Host, sealedURL, w.EventsOff, w.Lang, now.Unix(), w.UpdatedBy, w.ID, w.Revision)
 	} else {
 		res, err = s.db.ExecContext(ctx,
-			`UPDATE webhooks SET events_off = ?, lang = ?, updated_at = ?, updated_by = ? WHERE id = ?`,
-			w.EventsOff, w.Lang, now.Unix(), w.UpdatedBy, w.ID)
+			`UPDATE webhooks SET events_off = ?, lang = ?, updated_at = ?, updated_by = ?, revision = revision + 1
+			 WHERE id = ? AND revision = ?`,
+			w.EventsOff, w.Lang, now.Unix(), w.UpdatedBy, w.ID, w.Revision)
 	}
 	if err != nil {
 		return fmt.Errorf("update webhook: %w", err)
 	}
-	if n, err := res.RowsAffected(); err == nil && n == 0 {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("update webhook: %w", err)
+	}
+	if n == 1 {
+		return nil
+	}
+	var exists bool
+	if err := s.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM webhooks WHERE id = ?)", w.ID).Scan(&exists); err != nil {
+		return fmt.Errorf("update webhook: %w", err)
+	}
+	if !exists {
 		return ErrNoWebhook
 	}
-	return nil
+	return ErrWebhookChanged
 }
 
-const webhookColumns = "id, preset, host, url, events_off, lang, created_at, created_by, updated_at, updated_by"
+const webhookColumns = "id, preset, host, url, events_off, lang, created_at, created_by, updated_at, updated_by, revision"
 
 func scanWebhook(row interface{ Scan(...any) error }) (Webhook, error) {
 	var w Webhook
 	var created, updated int64
-	err := row.Scan(&w.ID, &w.Preset, &w.Host, &w.URL, &w.EventsOff, &w.Lang, &created, &w.CreatedBy, &updated, &w.UpdatedBy)
+	err := row.Scan(&w.ID, &w.Preset, &w.Host, &w.URL, &w.EventsOff, &w.Lang, &created, &w.CreatedBy, &updated, &w.UpdatedBy, &w.Revision)
 	w.CreatedAt, w.UpdatedAt = time.Unix(created, 0).UTC(), time.Unix(updated, 0).UTC()
 	return w, err
 }
