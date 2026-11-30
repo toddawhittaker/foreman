@@ -61,7 +61,7 @@ func TestCrashLoopStopsDoNotOverlap(t *testing.T) {
 	id := r.newWorld("Loop slow stop")
 	r.start(id)
 	r.game.SetCrashLoop(ContainerName(id), true)
-	r.waitState(id, StateCrashLooping)
+	eventually(t, func() bool { return s.peak() == 1 }, "the crash-loop stop")
 	// While the stop hangs, Docker restarts the game and this run stays up.
 	r.game.SetCrashLoop(ContainerName(id), false)
 	eventually(t, func() bool { return r.container(id).Status == "running" }, "Docker to run the game again")
@@ -71,9 +71,7 @@ func TestCrashLoopStopsDoNotOverlap(t *testing.T) {
 	}
 	s.free()
 	eventually(t, func() bool { return r.container(id).Status == "exited" }, "the container to stop")
-	if st := r.c.Status(id); st.State != StateCrashLooping {
-		t.Errorf("state %s after the stop", st.State)
-	}
+	r.waitState(id, StateCrashLooping)
 }
 
 // SPEC 8.9: the crash-loop stop gives the game only a short grace before

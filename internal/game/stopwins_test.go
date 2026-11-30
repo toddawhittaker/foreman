@@ -3,7 +3,11 @@ package game
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -144,4 +148,95 @@ func (r *rig) containerStatus(id string) string {
 		}
 	}
 	return ""
+}
+
+// The start's game is in game but RCON does not answer yet: a stop ends the
+// start and stops the game without a warning or save, since no player can
+// have joined before RCON answered (SPEC 7.6, 8.7). Before, the stop
+// planned a save over RCON that could not run, and the game kept running.
+func TestStopAskedWhileTheStartWaitsOnRCONWins(t *testing.T) {
+	for _, tc := range []struct{ name, ip string }{
+		// Docker gives no address yet, so there is no RCON client.
+		{"no address", ""},
+		// An address where nothing answers (TEST-NET-1, RFC 5737).
+		{"no answer", "192.0.2.1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t, rigOptions{})
+			r.proxyDocker(rigOptions{}, func(w http.ResponseWriter, req *http.Request, next http.Handler) {
+				if req.Method != http.MethodGet || !strings.Contains(req.URL.Path, "/containers/") || !strings.HasSuffix(req.URL.Path, "/json") ||
+					strings.HasSuffix(req.URL.Path, "/containers/json") {
+					next.ServeHTTP(w, req)
+					return
+				}
+				rec := httptest.NewRecorder()
+				next.ServeHTTP(rec, req)
+				body := ipAddress.ReplaceAll(rec.Body.Bytes(), []byte(`"IPAddress":"`+tc.ip+`"`))
+				for k, v := range rec.Header() {
+					if k != "Content-Length" {
+						w.Header()[k] = v
+					}
+				}
+				w.WriteHeader(rec.Code)
+				_, _ = w.Write(body)
+			})
+			id := r.newWorld("RCON late")
+			result := startInBackground(r, id)
+			eventually(t, func() bool {
+				op := r.c.Status(id).Operation
+				return op != nil && !op.Done && stepState(op, StepRCON) == StepProgress
+			}, "the start to wait on RCON")
+			if err := r.c.Stop(context.Background(), id, admin, StopOptions{}); err != nil {
+				t.Fatalf("Stop = %v, want nil: it ended the start", err)
+			}
+			err := <-result
+			if se, ok := errors.AsType[*StartError](err); !ok || se.Kind != StartStopAsked {
+				t.Errorf("start = %v, want it to say the stop ended it", err)
+			}
+			if s := r.containerStatus(id); s != "exited" {
+				t.Errorf("container %s after the stop, want exited", s)
+			}
+			if st := r.waitState(id, StateStopped); st.Operation == nil || st.Operation.Error != "" {
+				t.Errorf("the stop's result %+v, want it to have succeeded", st.Operation)
+			}
+		})
+	}
+}
+
+var ipAddress = regexp.MustCompile(`"IPAddress":"[^"]*"`)
+
+// A Stop that ends a second Start asked of a game already in game, whose
+// RCON answers, still warns and saves: players may be on, and the start it
+// ended made no container of its own (SPEC 8.7).
+func TestStopEndingAStartOfARunningGameStillSaves(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Already running")
+	r.start(id)
+	if st := r.waitState(id, StateRunning); st.State != StateRunning {
+		t.Fatalf("state %s, want running", st.State)
+	}
+	asked := make(chan struct{})
+	r.c.afterStartAsked = func(ctx context.Context) {
+		close(asked)
+		<-ctx.Done()
+	}
+	result := startInBackground(r, id)
+	select {
+	case <-asked:
+	case err := <-result:
+		t.Fatalf("the second start returned %v without being asked", err)
+	}
+	if err := r.c.Stop(context.Background(), id, admin, StopOptions{}); err != nil {
+		t.Fatalf("Stop = %v, want nil", err)
+	}
+	if err := <-result; err == nil {
+		t.Error("the second start = nil, want it refused or ended by the stop")
+	}
+	st := r.waitState(id, StateStopped)
+	if st.Operation == nil || st.Operation.Action != AuditStop {
+		t.Fatalf("operation %+v, want the stop", st.Operation)
+	}
+	if s := stepState(st.Operation, StepSave); s != StepDone {
+		t.Errorf("save step %s, want done: a running game was stopped without a save", s)
+	}
 }

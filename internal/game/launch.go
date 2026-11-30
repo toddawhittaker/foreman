@@ -192,6 +192,10 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 	return nil
 }
 
+// ErrLoadSaveNotReset refuses a start whose retried reset of the last
+// start's chosen save still fails (SPEC 7.11).
+var ErrLoadSaveNotReset = errors.New("could not reset which save loads to the newest after the last start")
+
 // clearStaleLoadSave resets a chosen save whose reset failed after the last
 // start reached the game. Otherwise this start would load that save again,
 // over the play saved since (SPEC 7.11), so a reset that still fails
@@ -205,12 +209,27 @@ func (c *Controller) clearStaleLoadSave(w *worldRun) error {
 		return nil
 	}
 	if err := c.clearLoadSave(w.id, name); err != nil {
-		return fmt.Errorf("could not reset which save loads to the newest after the last start, so this start would load %s again: %w", name, err)
+		return fmt.Errorf("%w, so this start would load %s again: %w. Fix that cause (usually disk space or permissions), then start again",
+			ErrLoadSaveNotReset, name, err)
 	}
 	w.mu.Lock()
 	w.uncleared = ""
 	w.mu.Unlock()
 	return nil
+}
+
+// forgetUncleared drops world id's chosen save whose reset failed, once the
+// admin has chosen a save again (world.Manager.SetOnLoadSaveChosen).
+func (c *Controller) forgetUncleared(id string) {
+	c.mu.Lock()
+	w := c.runs[id]
+	c.mu.Unlock()
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	w.uncleared = ""
+	w.mu.Unlock()
 }
 
 // stopFailedStart stops a container Docker started for a start that then

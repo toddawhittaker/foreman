@@ -588,7 +588,8 @@ func (c *Controller) stopCrashLoopLocked(w *worldRun, cid string) {
 // stopCrashLoop stops a crash-looping game, which keeps it stopped under
 // unless-stopped (SPEC 4.3, 8.9), with the short crash-loop grace (see
 // CrashLoopStopGraceSeconds). When Docker refuses, the stopping mark is
-// dropped so the next poll tries again; the state stays crash-looping.
+// dropped so the next poll tries again; the game shows as crashed until a
+// stop holds (statusLocked).
 func (c *Controller) stopCrashLoop(w *worldRun, cid string) {
 	err := c.docker.StopContainer(c.ctx, cid, CrashLoopStopGraceSeconds)
 	refused := err != nil && !errors.Is(err, docker.ErrNotModified) && !errors.Is(err, docker.ErrNotFound)

@@ -21,8 +21,9 @@ func TestServerPageStopButtonsPerState(t *testing.T) {
 		game.StateRunning:  {true, true},
 		game.StateStopping: {false, true},
 		game.StateCrashed:  {true, true},
-		// Docker may run it again until the crash-loop stop holds (SPEC 8.9).
-		game.StateCrashLooping: {false, true},
+		// Shown only once the crash-loop stop held, so no container is up;
+		// until then the game shows as crashed (SPEC 8.9).
+		game.StateCrashLooping: {false, false},
 		game.StateUnknown:      {false, false},
 	}
 	for _, s := range game.States {
@@ -141,16 +142,29 @@ func TestSettingsOfACrashedGameBeingRestartedOfferNoEdit(t *testing.T) {
 // SPEC 8.3, 8.9: while Docker refuses the crash-loop stop it runs the game
 // again between crashes, so the Settings tab of a crash-looping game whose
 // container is up offers no edit, as for a crashed one being restarted.
+// Until the stop holds the game shows as crashed, and Force stop is offered.
 func TestSettingsOfACrashLoopingGameStillUpOfferNoEdit(t *testing.T) {
 	g := newGameRig(t, image21)
 	id := g.startBanned()
+	cid := g.fake.State().Containers[0].ID
 	g.fake.Daemon().SetCallFailure("POST", "stop", 500, "daemon busy")
 	g.fake.SetCrashLoop(game.ContainerName(id), true)
-	for deadline := time.Now().Add(10 * time.Second); g.ctrl.Status(id).State != game.StateCrashLooping || !g.ctrl.ContainerUp(id); {
+	refused := func() bool {
+		for _, c := range g.fake.Daemon().Calls() {
+			if c.Method == http.MethodPost && c.Path == "/containers/"+cid+"/stop" {
+				return true
+			}
+		}
+		return false
+	}
+	for deadline := time.Now().Add(10 * time.Second); !refused() || g.ctrl.Status(id).State != game.StateCrashed || !g.ctrl.ContainerUp(id); {
 		if time.Now().After(deadline) {
-			t.Fatalf("the game never showed as crash-looping with its container up, but %s", g.ctrl.Status(id).State)
+			t.Fatalf("the game never showed as crashed with its container up after a refused crash-loop stop, but %s", g.ctrl.Status(id).State)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+	if !game.MayForceStop(g.ctrl.Status(id).State) {
+		t.Error("Force stop is not offered for a crash-looping game Docker still runs")
 	}
 	page := g.get(settingsPath(id))
 	if !strings.Contains(page, `<strong>Note:</strong> `+restartingNote) || strings.Contains(page, "Save settings") {
