@@ -262,7 +262,7 @@ func (s *server) handleGeneratePreview(w http.ResponseWriter, r *http.Request, u
 		page, file, ok := s.drawStarMap(r, in.sum.ID, in.sum.GameVersion, f.cat, in.catErr)
 		// setStarMap keeps only a drawn file within the store's limits, for a
 		// preview that is still open.
-		if kept := s.previews.setStarMap(u.ID, view.Token, file); ok && kept {
+		if s.previews.setStarMap(u.ID, view.Token, file) {
 			view.StarMap = &StarMapPicture{SVG: page, Path: PathGeneratePreview + "/" + view.Token + "/" + starMapName}
 		} else if ok {
 			s.log.Warn("star map not kept: over the size limit, or the preview ended", "world", in.sum.ID, "bytes", len(file))
