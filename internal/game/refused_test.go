@@ -16,7 +16,7 @@ import (
 // IsRefusal, so the page words it as one; faults are not.
 func TestIsRefusalIsTheAuditedRefusalList(t *testing.T) {
 	refusals := []error{
-		&PrecheckError{}, errArchived(), world.ErrModsChanged, ErrNoModFetcher,
+		&refusalError{&PrecheckError{}}, errArchived(), world.ErrModsChanged, ErrNoModFetcher,
 		ErrSwitchSame, ErrSwitchNotActive, ErrSwitchNoTarget, ErrSwitchTargetRunning,
 		ErrSwitchNoActive, ErrSwitchUnreadable, ErrSwitchNewer, ErrSwitchBusy,
 		world.ErrVersionUnsupported, world.ErrVersionNotNewer,
@@ -35,6 +35,9 @@ func TestIsRefusalIsTheAuditedRefusalList(t *testing.T) {
 		// The same errors from the stop inside an action are that action
 		// failing, as is a fault the check before it meets.
 		ErrPaused, ErrRCONUnreachable, ErrNotReady, ErrForeign, stopRefusal(errors.New("daemon down")),
+		// The pre-start check after an action has changed something, such
+		// as a mod change's, is that action failing (SPEC 17.9).
+		&PrecheckError{},
 	}
 	for _, r := range []error{ErrPaused, ErrRCONUnreachable, ErrNotReady, ErrForeign} {
 		if !errors.Is(stopRefusal(r), r) {
@@ -248,5 +251,62 @@ func TestApplyModsStopCheckFaultIsNotARefusal(t *testing.T) {
 	}
 	if done, refused := r.modAudit(); len(done) != 1 || len(refused) != 0 {
 		t.Errorf("audit entries %v, refused %v, want one plain mod change", done, refused)
+	}
+}
+
+// SPEC 7.4, 12.9, 17.9: the pre-start check of a start runs before anything
+// is done, so its problems are a refusal, audited as one.
+func TestStartPrecheckIsARefusal(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id, err := r.worlds.Create(context.Background(), "Empty", "2.1.24", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := len(r.audit.list())
+	err = r.c.Start(context.Background(), id, admin, StartOptions{})
+	if _, ok := errors.AsType[*PrecheckError](err); !ok || !IsRefusal(err) {
+		t.Fatalf("Start = %v (refusal %t), want a *PrecheckError as a refusal", err, IsRefusal(err))
+	}
+	if added := r.audit.list()[before:]; len(added) != 1 || added[0].Action != AuditStartRefused {
+		t.Errorf("audit entries %+v, want one %s", added, AuditStartRefused)
+	}
+}
+
+// SPEC 7.4, 9.4, 17.9: the pre-start check after a mod change has stopped
+// the game, taken the snapshot and applied the mods is the change failing,
+// not a refusal, as the audit log's plain mods entry says.
+func TestModsCheckAfterTheChangeIsAFailure(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Bad mod")
+	r.start(id)
+	f := newFetcher()
+	dl := r.offer(f, "oldline", "1.0.0", "1.1") // made for another game line
+	r.c.SetModFetcher(f)
+	err := r.applyMods(id, r.modOp(id, "install oldline", dl))
+	if _, ok := errors.AsType[*PrecheckError](err); !ok || IsRefusal(err) {
+		t.Fatalf("ApplyMods = %v (refusal %t), want a *PrecheckError as a failure", err, IsRefusal(err))
+	}
+	if done, refused := r.modAudit(); len(done) != 1 || len(refused) != 0 {
+		t.Errorf("audit done %v refused %v, want one plain mods entry", done, refused)
+	}
+}
+
+// SPEC 4.3, 7.8, 12.9: a container Foreman did not make, under the name of
+// the world a switch goes to, refuses the switch before it begins.
+func TestSwitchRefusesAForeignContainerAtItsDestination(t *testing.T) {
+	v := newInvRig(t, "Alpha", "Beta")
+	a, b := v.ids[0], v.ids[1]
+	v.start(a)
+	v.game.Daemon().Seed(dockertest.Container{Name: ContainerName(b), Status: "exited"})
+	before := len(v.audit.list())
+	err := v.c.Switch(context.Background(), a, b, admin, StopOptions{}, StartOptions{}, true)
+	if !errors.Is(err, ErrForeign) || !IsRefusal(err) {
+		t.Fatalf("Switch = %v (refusal %t), want ErrForeign as a refusal", err, IsRefusal(err))
+	}
+	if added := v.audit.list()[before:]; len(added) != 1 || added[0].Action != AuditSwitchRefused {
+		t.Errorf("audit entries %+v, want one %s", added, AuditSwitchRefused)
+	}
+	if st := v.c.Status(a).State; st != StateRunning {
+		t.Errorf("Alpha is %s after the refusal, want running", st)
 	}
 }
