@@ -287,6 +287,17 @@ func (g *Game) SetImage(ref string, present bool) {
 	}
 }
 
+// FailPull makes every pull of ref fail: with message inside the reply, the
+// way a registry error comes, or, when message is "", as a tag the registry
+// does not have (SPEC 10.3).
+func (g *Game) FailPull(ref, message string) {
+	if message == "" {
+		g.daemon.FailPullNotFound(ref)
+		return
+	}
+	g.daemon.FailPull(ref, message)
+}
+
 // ContainerState is what State reports about one container.
 type ContainerState struct {
 	Name         string   `json:"name"`
@@ -376,7 +387,7 @@ type hookRequest struct {
 	OOM    bool   `json:"oom"`    // crash: the out-of-memory killer did it
 	On     bool   `json:"on"`     // crash-loop, rcon-refuse, save-hangs, blank-time, image
 	Mode   string `json:"mode"`   // preview-mode
-	Text   string `json:"text"`   // chat
+	Text   string `json:"text"`   // chat; pull-fail: the daemon's message
 	Count  int    `json:"count"`  // chat-many: how many lines, text0 and up
 	Port   string `json:"port"`   // port-in-use: the host port that is taken; sidecar-port: the one published, "" for none
 }
@@ -394,6 +405,7 @@ type hookRequest struct {
 //	POST /save-hangs    name, on
 //	POST /blank-time    name, on (/time answers with an empty line)
 //	POST /image         ref, on (the image is present)
+//	POST /pull-fail     ref, text (each pull fails with it; "" fails as a missing tag)
 //	POST /chat          name, player, text
 //	POST /chat-many     name, player, text (a prefix), count
 //	POST /oom           name, on
@@ -453,6 +465,13 @@ func (g *Game) HookHandler() http.Handler {
 	hook("/sidecar-restart", func(hookRequest) error { return g.RestartSidecar() })
 	hook("/preview-mode", func(q hookRequest) error { return g.SetPreviewMode(PreviewMode(q.Mode)) })
 	mux.Handle("POST /save-players", savePlayersHook())
+	hook("/pull-fail", func(q hookRequest) error {
+		if q.Ref == "" {
+			return errors.New("a failed pull needs a ref")
+		}
+		g.FailPull(q.Ref, q.Text)
+		return nil
+	})
 	hook("/image", func(q hookRequest) error {
 		if q.Ref == "" {
 			return errors.New("an image needs a ref")

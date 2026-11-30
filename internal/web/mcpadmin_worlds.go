@@ -251,6 +251,8 @@ func (s *server) mcpRenameWorld(ctx context.Context, _ *mcp.CallToolRequest, in 
 	if err := s.worlds.Rename(ctx, sum.ID, in.Name); err != nil {
 		return nil, mcpWorldRef{}, s.mcpWorldFail("rename the world", err)
 	}
+	// An open Server page of the world shows the new name (SPEC 16.3).
+	s.runs.worldEdited(sum.ID)
 	ref := mcpWorldRef{ID: sum.ID, Name: strings.TrimSpace(in.Name)}
 	return mcpText("World %s is now named %s.", sum.Name, ref.Name), ref, nil
 }
