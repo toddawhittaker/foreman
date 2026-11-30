@@ -41,7 +41,7 @@ DOCKER_RUN := docker run --rm --init -v $(CURDIR):$(CURDIR) -w $(CURDIR) -u $(sh
 	-e GOCACHE=$(CACHE)/go-build -e GOMODCACHE=$(CACHE)/gomod \
 	-e GOLANGCI_LINT_CACHE=$(CACHE)/golangci -e npm_config_cache=$(CACHE)/npm
 
-.PHONY: verify verify-fast check-go fmt-check fmt vet lint test test-pkgs test-shards coverage-floor typecheck build build-fakegame build-fakeportal build-fakeidp image run e2e e2e-deps e2e-report \
+.PHONY: verify verify-fast check-go fmt-check fmt vet lint test test-pkgs test-shards coverage-floor typecheck build build-fakegame build-fakeportal build-fakeidp image run e2e e2e-deps e2e-report e2e-times \
 	test-game test-game-resources test-catalogue game-images e2e-game vuln ci tidy i18n-hash deploy design-export
 
 verify: check-go fmt-check vet lint test typecheck
@@ -332,15 +332,42 @@ run:
 		go run ./cmd/foreman serve
 
 # SHARD=1/12 runs the first of twelve slices of the tests (CI uses twelve); empty
-# runs them all.
+# runs them all. e2e/shards.mjs packs whole spec files into the slices by the
+# measured times in e2e/shard-times.json, and prints --shard=1/12 instead when
+# that file is unreadable (locally the slices together still run every test; in CI slice 1
+# fails its check below, so the run goes red). Spec files named in E2E_ARGS run besides the slice.
 SHARD ?=
 # E2E_ARGS passes specs or flags to Playwright, e.g. E2E_ARGS="tests/tips.spec.ts".
 E2E_ARGS ?=
 
 # e2e builds Foreman with a release version so the update check (SPEC 13.1) runs; the fake portal answers GitHub.
+# Playwright names a blob report by slice only under --shard, so each slice names its own for the report job's merge.
+# In CI, slice 1 fails unless the timings read and the slices hold exactly the spec files Playwright itself lists
+# (playwright test --list runs no test), so a broken split or a config that hides files shows.
 e2e: LDFLAGS := -X $(VERSION_PKG).Version=v0.0.0-e2e -X $(VERSION_PKG).Commit=$(FOREMAN_COMMIT)
 e2e: build build-fakegame build-fakeportal build-fakeidp e2e-deps
-	$(DOCKER_RUN) --ipc=host -e CI -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) npx --no-install playwright test $(if $(SHARD),--shard=$(SHARD)) $(E2E_ARGS)
+	$(if $(and $(CI),$(filter 1/%,$(SHARD))),$(DOCKER_RUN) -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) sh -c 'npx --no-install playwright test --list --reporter=json > /tmp/list.json && node shards.mjs --check $(lastword $(subst /, ,$(SHARD))) --playwright /tmp/list.json' && )\
+	$(if $(SHARD),slice=$$($(DOCKER_RUN) -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) node shards.mjs '$(SHARD)') || exit 1; )\
+	$(DOCKER_RUN) --ipc=host -e CI $(if $(SHARD),-e PLAYWRIGHT_BLOB_OUTPUT_NAME=report-$(subst /,-of-,$(SHARD)).zip) \
+		-w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) npx --no-install playwright test $(if $(SHARD),$$slice) $(E2E_ARGS)
+
+# Rewrites e2e/shard-times.json from green CI runs' blob reports, each spec
+# file's median time over the runs: make e2e-times RUNS="<run id> <run id> <run id>".
+# Each run's latest attempt is used: a re-run's blob reports carry its attempt number.
+RUNS ?=
+e2e-times: e2e-deps
+	@if [ -z '$(RUNS)' ]; then echo 'Name the green runs: make e2e-times RUNS="<run id> <run id> <run id>".'; exit 1; fi
+	@mkdir -p $(CACHE)
+	d=$$(mktemp -d $(CACHE)/e2e-times.XXXXXX) && trap 'rm -rf "$$d"' EXIT && \
+	for r in $(RUNS); do \
+		a=$$(gh run view "$$r" --json attempt --jq .attempt) && \
+		gh run download "$$r" -p "e2e-blob-$$a-*" -D "$$d/dl-$$r" && mkdir "$$d/$$r" && mv "$$d/dl-$$r"/*/*.zip "$$d/$$r/" && \
+		$(DOCKER_RUN) -e PLAYWRIGHT_JSON_OUTPUT_FILE="$$d/$$r.json" -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) \
+			npx --no-install playwright merge-reports --reporter=json "$$d/$$r" > /dev/null || exit 1; \
+	done && \
+	$(DOCKER_RUN) -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) sh -c "node shards.mjs --times $$d/*.json > shard-times.json.new" && \
+	mv e2e/shard-times.json.new e2e/shard-times.json
+	$(DOCKER_RUN) -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) node shards.mjs --check 12
 
 # CI's report job merges the slices' blob reports from e2e/blob-reports into one
 # HTML report (e2e/playwright-report) and e2e/report.json, which .github/ci-timing reads.

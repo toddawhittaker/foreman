@@ -8,8 +8,8 @@ const looks = /@looks/;
 export default defineConfig({
   testDir: "tests",
   forbidOnly: true,
-  // Each test starts its own Foreman (tests/foreman.ts), so tests need no order,
-  // and CI's slices split by test rather than by whole file.
+  // Each test starts its own Foreman (tests/foreman.ts), so tests need no order.
+  // CI's slices are packed by whole file, by measured time (docs/WORKFLOW.md "Checks").
   fullyParallel: true,
   retries: 0,
   // A test over 30 s fails unless tagged @slow (tests/cap.ts, docs/WORKFLOW.md "Checks").

@@ -157,7 +157,7 @@ func TestUnknownPathLeavesTheSessionIdle(t *testing.T) {
 func TestToastOutOfBand(t *testing.T) {
 	r := newTestRenderer(t)
 	var b bytes.Buffer
-	if err := r.pages[i18n.English]["error"].ExecuteTemplate(&b, "toast-oob", Toast{Error: true, Text: i18n.M("accounts.signin.busy")}); err != nil {
+	if err := pageTemplate(t, r, i18n.English, "error").ExecuteTemplate(&b, "toast-oob", Toast{Error: true, Text: i18n.M("accounts.signin.busy")}); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	got := b.String()
@@ -177,7 +177,7 @@ func TestToastWordsMayHoldALink(t *testing.T) {
 	r := newTestRenderer(t)
 	var b bytes.Buffer
 	text := i18n.M("apitokens.done.renewed", "name", i18n.English.Link("/worlds", "common.nav.worlds"))
-	if err := r.pages[i18n.English]["error"].ExecuteTemplate(&b, "toast-oob", Toast{Text: text}); err != nil {
+	if err := pageTemplate(t, r, i18n.English, "error").ExecuteTemplate(&b, "toast-oob", Toast{Text: text}); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	words := between(b.String(), "<span data-toast-text>", "</span>")

@@ -29,7 +29,29 @@ together check the same things as `make ci`, plus the image size limit:
 `make verify` is split into `vet`, `lint` and `test` jobs, the type check
 runs with `e2e`, and `image` builds the container. The `e2e` job runs the
 Playwright tests in twelve slices side by side, three workers each, so
-the whole run stays under the free plan's limit of 20 jobs at once. A test
+the whole run stays under the free plan's limit of 20 jobs at once.
+`e2e/shards.mjs` packs whole spec files into the slices so each holds
+about the same measured time, from each file's median time over a few
+green runs in `e2e/shard-times.json`. The slices stay at twelve with
+three workers each. A file is packed whole, so a file that outgrows a
+slice's share is split into several files, as `i18n.spec.ts` was. A new
+spec file counts as the median file and still runs. In CI, slice 1 also fails unless every spec
+file is in exactly one slice and the files packed are those that
+`playwright test --list` finds over all of `tests/`, so a `testMatch` or
+`testIgnore` that hides a file shows. If the timings file cannot be
+read, the slices fall back to Playwright's own `--shard` split by test
+count: locally the slices together still run every test, but in CI
+slice 1 fails its check, so an unreadable timings file turns the run
+red (slices 2 to 12 alone would run the fallback). When spec files are added, split or grow,
+refresh the timings with `make e2e-times RUNS="<run id> <run id> <run
+id>"`, from three green full runs (every slice passed, none a partial
+re-run of failed jobs; each run's latest attempt is read), within a week
+of the runs, while their blob reports are kept. The timing report
+below shows each slice's summed test time, so a drifting split shows, and
+it warns, never fails, when a spec file has no entry in the timings or,
+once each slice's runner speed is allowed for, the heaviest slice runs more
+than 20% above the mean of the twelve. A
+test
 tagged `@looks` runs in all four projects (both themes, at desktop and at
 320 px); any other test runs once, in desktop-dark (DESIGN 10).
 Each end-to-end test has 30 seconds (`e2e/tests/cap.ts`). A test that
@@ -44,7 +66,8 @@ one HTML report, the `e2e-report-<attempt>` artifact on the run's page,
 kept 14 days. Download it and open `index.html` to see every test, its
 time, and the trace of any failure. The same job writes a timing report
 to the run's summary page (`.github/ci-timing`): each job's time, the
-fastest and slowest e2e slice, and the 20 slowest tests. When the run
+fastest and slowest e2e slice, each slice's summed test time over its
+three workers, and the 20 slowest tests. When the run
 takes longer than its 15-minute budget, it adds a warning to the run; it
 never fails it. The `ci` job does not wait for it.
 
@@ -321,6 +344,9 @@ checkout can read it.
   would all conflict on it. Each one puts its proposed STATUS line (what it
   delivered, gaps left) in its pull request body instead. The closing task (the fold)
   writes the epic's STATUS section once, from those bodies.
+- The closing task also refreshes `e2e/shard-times.json` with `make
+  e2e-times` from the epic branch's green full runs when the epic added,
+  split or grew spec files, and commits it (see "Checks").
 - So `main` never holds a plan at a merge. Git history keeps it.
 
 Before a feature epic's plan is written, the architect agent designs it
