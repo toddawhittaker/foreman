@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,20 +19,32 @@ import (
 // write, so the file is edited as JSON.
 func (r *rig) writeNewerFormat(id string) {
 	r.t.Helper()
-	p := filepath.Join(r.worldDir(id), world.MetaFile)
+	writeNewerMeta(r.t, filepath.Join(r.worldDir(id), world.MetaFile))
+}
+
+// writeNewerMeta rewrites the world.json at p with a newer format_version.
+// The old file is removed first, so a snapshot's copy that shares an inode
+// with the live world is not changed through it.
+func writeNewerMeta(t *testing.T, p string) {
+	t.Helper()
 	b, err := os.ReadFile(p) //nolint:gosec // a test's own temp folder
 	if err != nil {
-		r.t.Fatal(err)
+		t.Fatal(err)
 	}
 	var m map[string]any
 	if err := json.Unmarshal(b, &m); err != nil {
-		r.t.Fatal(err)
+		t.Fatal(err)
 	}
 	m["format_version"] = world.FormatVersion + 1
 	if b, err = json.Marshal(m); err != nil {
-		r.t.Fatal(err)
+		t.Fatal(err)
 	}
-	r.writeFile(id, world.MetaFile, b)
+	if err := os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, b, 0o600); err != nil { //nolint:gosec // a test's own temp folder
+		t.Fatal(err)
+	}
 }
 
 // savesState is every file in the world's saves folder with its size and
@@ -157,11 +170,14 @@ func TestNewerFormatStartIsAuditedAsRefused(t *testing.T) {
 
 // SPEC 5.1, 8.14: a players read of a world a newer Foreman wrote keeps
 // nothing, since keeping it writes players.json into the world, and the view
-// shows no failure for it.
+// shows no failure for it. Not keeping it is expected, so nothing is logged
+// as a warning.
 func TestNewerFormatPlayersReadWritesNothing(t *testing.T) {
-	r := newSeedRig(t)
+	logs := &lockedBuffer{}
+	r := newSeedRigWith(t, rigOptions{logs: logs})
 	r.writeNewerFormat(r.id)
 	v := r.view()
+	r.waitIdle()
 	if r.count() == 0 {
 		t.Fatal("no players read ran, so nothing was tested")
 	}
@@ -170,5 +186,63 @@ func TestNewerFormatPlayersReadWritesNothing(t *testing.T) {
 	}
 	if v.State == SavePlayersTrackedOnly {
 		t.Errorf("view %+v shows a failure for a newer Foreman's world", v)
+	}
+	if strings.Contains(logs.String(), "level=WARN") {
+		t.Errorf("a warning was logged for a read that could not be kept:\n%s", logs.String())
+	}
+}
+
+// SPEC 5.1, 8.16: a read of a newer Foreman's world whose result could not
+// be kept is not run again for the same save on the next page load; only a
+// change of the save starts one.
+func TestNewerFormatPlayersReadRunsOncePerSave(t *testing.T) {
+	r := newSeedRig(t)
+	r.writeNewerFormat(r.id)
+	for range 3 {
+		r.view()
+		r.waitIdle()
+	}
+	if n := r.count(); n != 1 {
+		t.Fatalf("%d players reads for one save, want 1", n)
+	}
+	// A newer save is a new read.
+	r.putSave(r.id, "2.1.24-no-space-age.zip", "later.zip", time.Now().Add(time.Hour))
+	r.view()
+	r.waitIdle()
+	if n := r.count(); n != 2 {
+		t.Errorf("%d players reads after the save changed, want 2", n)
+	}
+}
+
+// SPEC 5.1, 6.5: a snapshot a newer Foreman made cannot be restored, so
+// asking for it is refused before anything else happens: the running game
+// keeps running and no restore is audited.
+func TestNewerFormatSnapshotRestoreLeavesTheGameRunning(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Alpha")
+	snap, err := r.worlds.TakeSnapshot(id, "from the future", admin.Username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeNewerMeta(t, filepath.Join(r.worlds.Dirs().Snapshots, id, snap.Name, world.MetaFile))
+	r.start(id)
+	audits := len(r.audit.list())
+	calls := len(r.calls("POST /containers/"))
+
+	_, err = r.c.Restore(context.Background(), id, admin, snap.Name, StopOptions{})
+	if !errors.Is(err, world.ErrNewerFormat) {
+		t.Fatalf("restore = %v, want the newer-format refusal", err)
+	}
+	if st := r.c.Status(id); st.State != StateRunning {
+		t.Errorf("game state %q after the refusal, want it still running", st.State)
+	}
+	if added := r.audit.list()[audits:]; len(added) != 0 {
+		t.Errorf("audit entries %+v for a refused restore, want none", added)
+	}
+	if n := len(r.calls("POST /containers/")) - calls; n != 0 {
+		t.Errorf("%d container calls for a refused restore, want none", n)
+	}
+	if c := r.container(id); c.Status != "running" {
+		t.Errorf("the game's container is %q, want it still running", c.Status)
 	}
 }
