@@ -53,6 +53,8 @@ func TestHeaderIdentity(t *testing.T) {
 			hdr("X-Authentik-Username", "alice", "X-Authentik-Groups", "a", "X-Authentik-Groups", "b"), HeaderNotAllowed, ""},
 		{"client's group line beside the proxy's is refused", withGroup, "10.0.0.1:1",
 			hdr("X-Authentik-Username", "alice", "X-Authentik-Groups", "users", "X-Authentik-Groups", "foreman"), HeaderNotAllowed, ""},
+		{"empty groups header twice is refused", base, "10.0.0.1:1",
+			hdr("X-Authentik-Username", "alice", "X-Authentik-Groups", "", "X-Authentik-Groups", ""), HeaderNotAllowed, ""},
 		{"user header twice is refused", base, "10.0.0.1:1",
 			hdr("X-Authentik-Username", "todd", "X-Authentik-Username", "mallory"), HeaderNotAllowed, ""},
 		{"user header twice with the same name is refused", base, "10.0.0.1:1",

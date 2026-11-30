@@ -117,6 +117,20 @@ const maxHashing = 4
 
 var hashSlots = make(chan struct{}, maxHashing)
 
+// HoldAllHashSlots takes every password-check slot and returns the
+// function that frees them. It is a test seam, so a test in another package
+// can see a check refused with ErrBusy; production code never calls it.
+func HoldAllHashSlots() (release func()) {
+	for range maxHashing {
+		hashSlots <- struct{}{}
+	}
+	return func() {
+		for range maxHashing {
+			<-hashSlots
+		}
+	}
+}
+
 // ErrBusy means too many password checks are already running and this one
 // did not run. The caller should ask the user to try again shortly.
 var ErrBusy = errors.New("auth: too many password checks at once")
