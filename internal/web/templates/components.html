@@ -23,9 +23,9 @@
 </div>
 {{- end}}
 
-{{- /* A message's bold word (DESIGN 7.3): it says the kind, so the kind never depends on colour. Its input is the kind; an unknown kind fails the render. */ -}}
+{{- /* A message's bold word (DESIGN 7.3): it says the kind, so the kind never depends on colour. Its input is the kind; an unknown kind fails the render. Each key is written out so the catalogue check can see it. */ -}}
 {{define "message-word" -}}
-<strong>{{t (messageWord .)}}</strong>
+<strong>{{if eq . "error"}}{{t "common.error.label"}}{{else if eq . "warning"}}{{t "common.label.warning"}}{{else if eq . "success"}}{{t "common.label.done"}}{{else if eq . "note"}}{{t "common.label.note"}}{{else}}{{messageWord .}}{{end}}</strong>
 {{- end}}
 
 {{- /* A one-paragraph message (DESIGN 7.3): the kind's tint, then its word before the body. Its input comes from the message function. */ -}}
