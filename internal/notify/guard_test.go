@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -369,5 +370,302 @@ func TestDialDoesNotWaitOnADeadAddress(t *testing.T) {
 	defer mu.Unlock()
 	if len(dialed) < 2 || dialed[1] != "203.0.113.9:443" {
 		t.Errorf("dialled %v, want the IPv4 address second", dialed)
+	}
+}
+
+// SPEC 14.10: an IPv6 zone, the IPv4-mapped form and the NAT64 prefix
+// 64:ff9b::/96 reach the address they carry, so each is checked as that
+// address.
+func TestRefusedAddrNormalises(t *testing.T) {
+	for _, c := range []struct {
+		addr    string
+		refused bool
+	}{
+		{"::%eth0", true},
+		{"::1%x", true},
+		{"fe80::1%x", true},
+		{"::ffff:127.0.0.1%x", true},
+		{"64:ff9b::7f00:1", true},
+		{"64:ff9b::a9fe:a9fe", true},
+		{"64:ff9b::", true},
+		{"2001:db8::1%eth0", false},
+		{"fd00::5%1", false},
+		{"64:ff9b::cb00:7109", false},
+		{"64:ff9b::ac12:5", false},
+	} {
+		if got := refusedAddr(netip.MustParseAddr(c.addr)); got != c.refused {
+			t.Errorf("%s: refused %v, want %v", c.addr, got, c.refused)
+		}
+	}
+	n, _, _ := newTest(t, testKey)
+	ctx := context.Background()
+	for _, raw := range []string{"http://[::%25eth0]/hook", "http://[::1%25x]/hook", "http://[64:ff9b::7f00:1]/hook", "http://[64:ff9b::a9fe:a9fe]/latest"} {
+		if _, err := n.Add(ctx, Setup{Preset: Generic, URL: secret.New(raw), Events: allEvents(), Lang: "en"}, "todd"); !errors.Is(err, ErrURLRefused) {
+			t.Errorf("save %s: %v, want ErrURLRefused", raw, err)
+		}
+	}
+	g := newGuard()
+	f := &fakeNet{names: map[string][]string{"zoned-unspec.ex": {"::%eth0"}}}
+	f.install(g)
+	for _, addr := range []string{"[::%eth0]:80", "zoned-unspec.ex:80", "[64:ff9b::7f00:1]:80"} {
+		if _, err := g.dialContext(ctx, "tcp", addr); !errors.Is(err, ErrAddressRefused) {
+			t.Errorf("connect %s: %v, want ErrAddressRefused", addr, err)
+		}
+	}
+	if err := g.control("tcp6", "[::%eth0]:80", nil); !errors.Is(err, ErrAddressRefused) {
+		t.Errorf("control on zoned unspecified: %v", err)
+	}
+	if len(f.dialed) != 0 {
+		t.Errorf("dialled %v", f.dialed)
+	}
+}
+
+// SPEC 14.10: through a NAT64 gateway, 64:ff9b::ac12:5 reaches 172.18.0.5,
+// so it is the Docker address when DOCKER_HOST names 172.18.0.5, and the
+// other way round.
+func TestDockerRefusalSeesNAT64(t *testing.T) {
+	ctx := context.Background()
+	n, _, _ := newTest(t, testKey)
+	n.RefuseDocker("tcp://172.18.0.5:2375")
+	if _, err := n.Add(ctx, Setup{Preset: Generic, URL: secret.New("http://[64:ff9b::ac12:5]:2375/containers/x/restart"), Events: allEvents(), Lang: "en"}, "todd"); !errors.Is(err, ErrURLRefused) {
+		t.Errorf("save the NAT64 form: %v, want ErrURLRefused", err)
+	}
+	n.RefuseDocker("tcp://[64:ff9b::ac12:5]:2375")
+	if _, err := n.Add(ctx, Setup{Preset: Generic, URL: secret.New("http://172.18.0.5:2375/containers/x/restart"), Events: allEvents(), Lang: "en"}, "todd"); !errors.Is(err, ErrURLRefused) {
+		t.Errorf("save the IPv4 form of a NAT64 DOCKER_HOST: %v, want ErrURLRefused", err)
+	}
+	g := newGuard()
+	f := &fakeNet{names: map[string][]string{"docker-proxy": {"172.18.0.5"}, "nat64.ex": {"64:ff9b::ac12:5"}}}
+	f.install(g)
+	g.setDocker("tcp://docker-proxy:2375")
+	for _, addr := range []string{"[64:ff9b::ac12:5]:2375", "nat64.ex:2375"} {
+		if _, err := g.dialContext(ctx, "tcp", addr); !errors.Is(err, ErrAddressRefused) {
+			t.Errorf("connect %s: %v, want ErrAddressRefused", addr, err)
+		}
+	}
+	if len(f.dialed) != 0 {
+		t.Errorf("dialled %v", f.dialed)
+	}
+}
+
+// SPEC 14.10: an answer that lacks an address the Docker host had, as when
+// the AAAA lookup fails and the A lookup does not, does not forget it: the
+// Docker host may still listen there.
+func TestDockerAddressesAreNeverForgotten(t *testing.T) {
+	ctx := context.Background()
+	g := newGuard()
+	var mu sync.Mutex
+	answer := []string{"172.18.0.5", "fd00::5"}
+	g.lookup = func(_ context.Context, host string) ([]netip.Addr, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		var out []netip.Addr
+		for _, s := range answer {
+			out = append(out, netip.MustParseAddr(s))
+		}
+		return out, nil
+	}
+	g.dial = func(context.Context, string, string) (net.Conn, error) { return nil, errNoConnect }
+	g.setDocker("tcp://docker-proxy:2375")
+	mu.Lock()
+	answer = []string{"172.18.0.5"}
+	mu.Unlock()
+	for range 3 {
+		if _, err := g.dialContext(ctx, "tcp", "172.18.0.5:2375"); !errors.Is(err, ErrAddressRefused) {
+			t.Errorf("the IPv4 Docker address: %v, want ErrAddressRefused", err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if _, err := g.dialContext(ctx, "tcp", "[fd00::5]:2375"); !errors.Is(err, ErrAddressRefused) {
+		t.Errorf("the IPv6 Docker address after an answer without it: %v, want ErrAddressRefused", err)
+	}
+}
+
+// SPEC 14.10: lookups of the Docker host run one at a time, and every
+// address any of them answered stays refused, whichever finished last.
+func TestDockerRefreshesRunOneAtATime(t *testing.T) {
+	ctx := context.Background()
+	g := newGuard()
+	var inFlight, most, calls atomic.Int32
+	g.lookup = func(context.Context, string) ([]netip.Addr, error) {
+		if c := inFlight.Add(1); c > most.Load() {
+			most.Store(c)
+		}
+		defer inFlight.Add(-1)
+		n := calls.Add(1)
+		if n > 1 {
+			time.Sleep(time.Duration(10*(7-min(n, 6))) * time.Millisecond)
+		}
+		return []netip.Addr{netip.AddrFrom4([4]byte{172, 18, 0, byte(min(n, 6))})}, nil
+	}
+	g.dial = func(context.Context, string, string) (net.Conn, error) { return nil, errNoConnect }
+	g.setDocker("tcp://docker-proxy:2375")
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() { _, _ = g.dialContext(ctx, "tcp", "203.0.113.9:2375") })
+	}
+	wg.Wait()
+	waitFor(t, "the lookups to finish", func() bool { return inFlight.Load() == 0 })
+	if m := most.Load(); m > 1 {
+		t.Errorf("%d lookups of the Docker host ran at once", m)
+	}
+	answered := min(calls.Load(), 6)
+	for i := int32(1); i <= answered; i++ {
+		addr := netip.AddrPortFrom(netip.AddrFrom4([4]byte{172, 18, 0, byte(i)}), 2375).String()
+		if _, err := g.dialContext(ctx, "tcp", addr); !errors.Is(err, ErrAddressRefused) {
+			t.Errorf("%s, answered by lookup %d: %v, want ErrAddressRefused", addr, i, err)
+		}
+	}
+}
+
+// SPEC 8.12: a lookup of the Docker host that hangs does not hold up a
+// delivery on the Docker port once its addresses are known; they decide.
+func TestDockerRefreshDoesNotHoldDeliveries(t *testing.T) {
+	g := newGuard()
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	var calls atomic.Int32
+	g.lookup = func(ctx context.Context, host string) ([]netip.Addr, error) {
+		if host == "docker-proxy" && calls.Add(1) > 1 {
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		return []netip.Addr{netip.MustParseAddr("172.18.0.5")}, nil
+	}
+	g.dial = func(context.Context, string, string) (net.Conn, error) { return nil, errNoConnect }
+	g.setDocker("tcp://docker-proxy:2375")
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	start := time.Now()
+	if _, err := g.dialContext(ctx, "tcp", "203.0.113.9:2375"); !errors.Is(err, errNoConnect) {
+		t.Errorf("another address on the Docker port: %v, want a dial", err)
+	}
+	if d := time.Since(start); d > 500*time.Millisecond {
+		t.Errorf("the delivery waited %v on the Docker host's lookup", d)
+	}
+	if _, err := g.dialContext(ctx, "tcp", "172.18.0.5:2375"); !errors.Is(err, ErrAddressRefused) {
+		t.Errorf("the Docker address while its lookup hangs: %v, want ErrAddressRefused", err)
+	}
+}
+
+// SPEC 8.12: an attempt's time bounds its dials too, though net/http dials
+// apart from the request: no dial starts after the attempt ends, none
+// outlasts it, and at most eight addresses are tried.
+func TestAttemptBoundsItsDials(t *testing.T) {
+	n, _, _ := newTest(t, testKey)
+	g := newGuard()
+	g.headStart = 30 * time.Millisecond
+	var addrs []netip.Addr
+	for i := 1; i <= 20; i++ {
+		addrs = append(addrs, netip.AddrFrom4([4]byte{203, 0, 113, byte(i)}))
+	}
+	g.lookup = func(context.Context, string) ([]netip.Addr, error) { return addrs, nil }
+	var mu sync.Mutex
+	var starts []time.Time
+	var active atomic.Int32
+	g.dial = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		mu.Lock()
+		starts = append(starts, time.Now())
+		mu.Unlock()
+		active.Add(1)
+		defer active.Add(-1)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(3 * time.Second):
+			return nil, errNoConnect
+		}
+	}
+	n.guard, n.client.Transport = g, g.transport()
+	n.timeout = 150 * time.Millisecond
+	raw := "https://black-hole.example/hook"
+	start := time.Now()
+	retry, problem := n.attempt(context.Background(), target{raw: raw}, request{url: raw, contentType: "application/json", body: []byte("{}")})
+	if !retry || problem == "" {
+		t.Errorf("attempt: retry %v, problem %q", retry, problem)
+	}
+	end := start.Add(n.timeout)
+	deadline := time.Now().Add(time.Second)
+	for active.Load() > 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if a := active.Load(); a > 0 {
+		t.Errorf("%d dials still wait a second after the attempt ended", a)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(starts) > 8 {
+		t.Errorf("%d addresses were dialled, want at most 8", len(starts))
+	}
+	for i, s := range starts {
+		if s.After(end.Add(20 * time.Millisecond)) {
+			t.Errorf("dial %d started %v after the attempt ended", i+1, s.Sub(end))
+		}
+	}
+}
+
+// SPEC 8.12: a slower dial that connects after another has won is closed,
+// so its connection does not stay open.
+func TestRaceClosesALateConnection(t *testing.T) {
+	g := newGuard()
+	g.headStart = 10 * time.Millisecond
+	late := make(chan struct{})
+	peerSawClose := make(chan struct{})
+	g.dial = func(_ context.Context, _, address string) (net.Conn, error) {
+		c, peer := net.Pipe()
+		if address == "203.0.113.1:443" {
+			<-late
+			go func() {
+				if _, err := peer.Read(make([]byte, 1)); err != nil {
+					close(peerSawClose)
+				}
+			}()
+		}
+		return c, nil
+	}
+	aps := []netip.AddrPort{netip.MustParseAddrPort("203.0.113.1:443"), netip.MustParseAddrPort("203.0.113.2:443")}
+	conn, err := g.race(context.Background(), "tcp", aps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	close(late)
+	select {
+	case <-peerSawClose:
+	case <-time.After(time.Second):
+		t.Error("the late connection was left open")
+	}
+}
+
+// SPEC 8.11, 14.10: a host name that is not ASCII is refused when saved:
+// it is looked up in its ASCII form when connecting, which the save-time
+// check could not see. Pushover's fixed host is checked like any other.
+func TestSaveRefusesNonASCIINamesAndChecksPushover(t *testing.T) {
+	n, _, _ := newTest(t, testKey)
+	ctx := context.Background()
+	for _, raw := range []string{"https://bücher.example/hook", "https://xn--bcher-kva.example/%C3%BC", "http://%C3%BC.example/hook"} {
+		_, err := n.Add(ctx, Setup{Preset: Generic, URL: secret.New(raw), Events: allEvents(), Lang: "en"}, "todd")
+		if strings.Contains(raw, "xn--") {
+			if err != nil {
+				t.Errorf("%s: %v, want it saved", raw, err)
+			}
+			continue
+		}
+		if !errors.Is(err, ErrURLRefused) {
+			t.Errorf("%s: %v, want ErrURLRefused", raw, err)
+		}
+	}
+	keys := Setup{Preset: Pushover, AppToken: secret.New("tok123"), UserKey: secret.New("usr456"), Events: allEvents(), Lang: "en"}
+	f := &fakeNet{names: map[string][]string{PushoverHost: {"127.0.0.1"}}}
+	f.install(n.guard)
+	if _, err := n.Add(ctx, keys, "todd"); !errors.Is(err, ErrURLRefused) {
+		t.Errorf("Pushover whose host stands for loopback: %v, want ErrURLRefused", err)
+	}
+	f.names[PushoverHost] = []string{"203.0.113.9"}
+	if _, err := n.Add(ctx, keys, "todd"); err != nil {
+		t.Errorf("Pushover: %v", err)
 	}
 }

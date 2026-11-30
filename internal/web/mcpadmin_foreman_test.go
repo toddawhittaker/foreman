@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -593,10 +594,10 @@ func TestMCPDeleteWebhookGoneStillSpendsCode(t *testing.T) {
 // keys, and no answer, log line or audit entry holds either.
 func TestMCPWebhookPushover(t *testing.T) {
 	r := newForemanRig(t, keyed)
-	const tok, usr = "mcpTOKENsecret4417", "mcpUSERsecret9921" //nolint:gosec // made up, to prove they never leak
+	const tok, usr, newUsr = "mcpTOKENsecret4417", "mcpUSERsecret9921", "newUSER5" //nolint:gosec // made up, to prove they never leak
 	check := func(where string, res *mcp.CallToolResult, out map[string]any) {
 		t.Helper()
-		for _, k := range []string{tok, usr} {
+		for _, k := range []string{tok, usr, newUsr} {
 			if strings.Contains(resultText(res), k) || strings.Contains(asJSON(out), k) || strings.Contains(r.logs.String(), k) {
 				t.Errorf("%s: a key leaked", where)
 			}
@@ -624,7 +625,7 @@ func TestMCPWebhookPushover(t *testing.T) {
 	}
 	check("add", res, out)
 	id := hook["id"]
-	res, out = r.run(t, "change_webhook", map[string]any{"webhook_id": id, "user_key": "newUSER5"})
+	res, out = r.run(t, "change_webhook", map[string]any{"webhook_id": id, "user_key": newUsr})
 	if res.IsError {
 		t.Errorf("change: %s", resultText(res))
 	}
@@ -830,5 +831,71 @@ func TestMCPWebhookRefusesNameOfRefusedAddress(t *testing.T) {
 	}
 	if list, _ := r.n.List(context.Background()); len(list) != 0 {
 		t.Fatalf("stored %+v", list)
+	}
+}
+
+// SPEC 21.8, 14.12: a change_webhook code is refused when the webhook
+// changed after its preview, even when it is now a Pushover webhook, whose
+// key changes take no confirm: the keys the preview ignored are not saved.
+func TestMCPChangeWebhookMovedToPushover(t *testing.T) {
+	r := newForemanRig(t, keyed)
+	ctx := context.Background()
+	hook, err := r.n.Add(ctx, notify.Setup{Preset: notify.Generic, URL: secret.New("https://hooks.example.org/first-" + hookToken), Events: defaultEvents(), Lang: "en"}, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := map[string]any{"webhook_id": hook.ID, "url": "https://hooks.example.org/from-chat", "app_token": "chatTOKEN77", "user_key": "chatUSER88"}
+	code := askCode(t, r.cs, "change_webhook", args)
+	if _, err := r.n.Update(ctx, hook.ID, notify.Setup{Preset: notify.Pushover, AppToken: secret.New("adminTOKEN1"), UserKey: secret.New("adminUSER2"), Events: defaultEvents(), Lang: "en"}, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	switched, err := r.store.Webhook(ctx, hook.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, out := r.run(t, "change_webhook", withCode(args, code))
+	if !res.IsError || out["done"] == true {
+		t.Errorf("a stale code was taken: %s %s", resultText(res), asJSON(out))
+	}
+	after, err := r.store.Webhook(ctx, hook.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after.URL) != string(switched.URL) {
+		t.Error("a stale code saved the keys its preview ignored")
+	}
+}
+
+// SPEC 8.11: a confirmed add_webhook or change_webhook looks the address's
+// name up once, so a slow name server holds the call up once.
+func TestMCPWebhookConfirmLooksUpOnce(t *testing.T) {
+	r := newForemanRig(t, keyed)
+	var calls atomic.Int32
+	r.n.UseResolver(func(_ context.Context, host string) ([]netip.Addr, error) {
+		if host == "count.example" {
+			calls.Add(1)
+			return []netip.Addr{netip.MustParseAddr("203.0.113.9")}, nil
+		}
+		return offlineResolver(context.Background(), host)
+	})
+	args := map[string]any{"preset": "generic", "url": "https://count.example/a"}
+	code := askCode(t, r.cs, "add_webhook", args)
+	calls.Store(0)
+	res, out := r.run(t, "add_webhook", withCode(args, code))
+	hook, _ := out["webhook"].(map[string]any)
+	if res.IsError || hook == nil {
+		t.Fatalf("add: %s %s", resultText(res), asJSON(out))
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("the confirmed add looked the name up %d times, want 1", n)
+	}
+	change := map[string]any{"webhook_id": hook["id"], "url": "https://count.example/b"}
+	code = askCode(t, r.cs, "change_webhook", change)
+	calls.Store(0)
+	if res, out := r.run(t, "change_webhook", withCode(change, code)); res.IsError || out["done"] != true {
+		t.Fatalf("change: %s %s", resultText(res), asJSON(out))
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("the confirmed change looked the name up %d times, want 1", n)
 	}
 }

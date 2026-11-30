@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/toddawhittaker/foreman/internal/notify"
@@ -549,5 +550,37 @@ func TestWebhookFormRefusesNameOfRefusedAddress(t *testing.T) {
 	nh.wantNoAddress("a refused form", rec.Body.String())
 	if list, _ := nh.n.List(context.Background()); len(list) != 0 {
 		t.Fatalf("stored %+v", list)
+	}
+}
+
+// SPEC 8.11: the form looks the address's name up once per save, so a slow
+// name server holds the page up once.
+func TestWebhookFormLooksUpOnce(t *testing.T) {
+	nh := newNotifyHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	var calls atomic.Int32
+	nh.n.UseResolver(func(_ context.Context, host string) ([]netip.Addr, error) {
+		if host == "count.example" {
+			calls.Add(1)
+			return []netip.Addr{netip.MustParseAddr("203.0.113.9")}, nil
+		}
+		return offlineResolver(context.Background(), host)
+	})
+	c := nh.signIn()
+	if rec := nh.post(PathNotifications+"/new", hookForm("generic", "https://count.example/a"), withCookie(c)); rec.Code != http.StatusSeeOther {
+		t.Fatalf("add: %d\n%s", rec.Code, rec.Body.String())
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("the add looked the name up %d times, want 1", n)
+	}
+	list, _ := nh.n.List(context.Background())
+	if len(list) != 1 {
+		t.Fatalf("stored %+v", list)
+	}
+	calls.Store(0)
+	if rec := nh.post(webhookPath(list[0].ID), hookForm("generic", "https://count.example/b"), withCookie(c)); rec.Code != http.StatusSeeOther {
+		t.Fatalf("edit: %d\n%s", rec.Code, rec.Body.String())
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("the edit looked the name up %d times, want 1", n)
 	}
 }

@@ -651,12 +651,14 @@ func TestKeyChangeMakesAddressesUnreadable(t *testing.T) {
 	}
 }
 
-// SPEC 14.8: a malformed redirect is refused without its Location in the
-// log, even when the Location holds the address's secret.
+// SPEC 14.8, 8.12: a malformed redirect is a redirect: it is not followed
+// or retried, and is logged without its Location, even when the Location
+// holds the address's secret.
 func TestMalformedRedirectLogsNoAddress(t *testing.T) {
 	n, st, logs := newTest(t, testKey)
-	n.backoff = nil
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	var h hits
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.record(r)
 		w.Header().Set("Location", "%zz"+token)
 		w.WriteHeader(http.StatusFound)
 	}))
@@ -665,7 +667,15 @@ func TestMalformedRedirectLogsNoAddress(t *testing.T) {
 	run(t, n)
 	n.Emit(Message{Event: Crash, World: world})
 	waitFor(t, "the failure to be logged", func() bool { return strings.Contains(logs.String(), "webhook delivery failed") })
-	if out := logs.String(); strings.Contains(out, token) || strings.Contains(out, "Location") {
+	time.Sleep(100 * time.Millisecond)
+	out := logs.String()
+	if strings.Contains(out, token) || strings.Contains(out, "Location") {
 		t.Errorf("the log holds the address or the Location:\n%s", out)
+	}
+	if got := h.n.Load(); got != 1 {
+		t.Errorf("the target was sent %d requests, want 1", got)
+	}
+	if !strings.Contains(out, "a redirect") || !strings.Contains(out, "will_retry=false") || strings.Count(out, "webhook delivery failed") != 1 {
+		t.Errorf("log:\n%s", out)
 	}
 }
