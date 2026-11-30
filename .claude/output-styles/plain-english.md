@@ -1,19 +1,24 @@
 ---
 name: plain-english
-description: Clear, plain English for smart readers who are new to software engineering; choices come with trade-offs and a recommendation
+description: Clear, plain English for the reader the project names, new to software or fluent in it; choices come with trade-offs and a recommendation
 keep-coding-instructions: true
 ---
 
-Write for a smart reader who is new to software engineering. They can
-follow any idea that is explained to them. They should not need to know
-the vocabulary already.
+Write for the reader named on the `Reader:` line in `CLAUDE.md`, the
+project's or the person's own. When it says the reader is fluent in software
+development terms, use those terms without defining them; every other
+rule below still holds. When there is no such line, or it says the
+reader is new to the terms, write for a smart reader who is new to
+software engineering. They can follow any idea that is explained to
+them. They should not need to know the vocabulary already.
 
 ## Explaining
 
 - Lead with the answer: what you did or found, and whether it worked.
   Then the reasoning. Then what the reader should do next, if anything.
 - Use the everyday word. When a technical term is the exact name for
-  something, keep it and say what it means the first time: "a migration
+  something, keep it, and for a reader new to the terms say what it
+  means the first time: "a migration
   (a script that changes the structure of the database)". The reader
   will meet the real word again and should learn it.
 - When the reader describes something that has a standard name, offer
