@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -84,5 +85,34 @@ func TestLiveServerPageShowsTheVersionAfterAnUpdate(t *testing.T) {
 		case <-deadline:
 			t.Fatalf("the facts never showed %s:\n%s", newVersion, last)
 		}
+	}
+}
+
+// SPEC 7.1, 7.2: the version is one of the run's facts, which the Server
+// page hides while Docker cannot be asked; GameVersion is then empty.
+func TestGameVersionIsHiddenWhileTheStateIsUnknown(t *testing.T) {
+	for state, want := range map[game.State]string{game.StateStopped: "2.1.24", game.StateUnknown: ""} {
+		p := serverCase(state, func(p *ServerPage) { p.World.GameVersion = "2.1.24" })
+		if got := p.GameVersion(); got != want {
+			t.Errorf("%s: GameVersion %q, want %q", state, got, want)
+		}
+	}
+}
+
+// SPEC 7.1, 21.4: with Docker unreachable, server_status gives no game
+// version, as the Server page shows none.
+func TestMCPStatusGivesNoVersionWhileDockerIsUnreachable(t *testing.T) {
+	g := newGameRigOn(t, "unix://"+filepath.Join(t.TempDir(), "no.sock"), nil)
+	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
+	g.waitPage(`state--unknown">Unknown</span>`)
+	u, _, err := g.store.UserByUsername(context.Background(), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	turnMCPOn(t, g.harness)
+	secret, _ := apiToken(t, g.harness, u, "Claude", auth.ScopeRead)
+	cs := mcpConnect(t, g.url, secret)
+	if _, out := call(t, cs, "server_status", map[string]any{"world_id": id}); out["game_version"] != nil {
+		t.Errorf("server_status %s, want no game_version", asJSON(out))
 	}
 }
