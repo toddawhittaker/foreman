@@ -282,3 +282,33 @@ func TestLiveStreamOfADeletedWorldLoadsThePageAgain(t *testing.T) {
 		t.Errorf("moved event %q, want the active world named", data)
 	}
 }
+
+// SPEC 7.2, 16.3: a stream looks at every status waiting for an
+// operation's end, not only the newest, so an end followed at once by
+// another operation's beginning still reads the world again. Operation
+// IDs only grow, so an end already seen never counts twice.
+func TestLiveStreamSeesAnEndFollowedByABeginning(t *testing.T) {
+	op := func(id uint64, done bool) game.Update {
+		return game.Update{Kind: game.UpdateStatus, Status: game.Status{Operation: &game.Operation{ID: id, Done: done}}}
+	}
+	updates := make(chan game.Update, 4)
+	for _, up := range []game.Update{op(7, false), op(7, true), op(8, false)} {
+		updates <- up
+	}
+	ends := opEnds{}
+	ends.see(op(6, true).Status)
+	ended := 0
+	if !drain(updates, func(up game.Update) {
+		if ends.see(up.Status) {
+			ended++
+		}
+	}) {
+		t.Fatal("drain saw the updates close")
+	}
+	if ended != 1 {
+		t.Errorf("%d ends seen, want the one of operation 7", ended)
+	}
+	if ends.see(op(7, true).Status) || ends.see(op(6, true).Status) {
+		t.Error("an end already seen, or an older one, counted again")
+	}
+}

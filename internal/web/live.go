@@ -34,6 +34,19 @@ const reconnectAfter = 2 * time.Second
 // is no longer signed in, when the page falls too far behind, and first of
 // all at shutdown.
 func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.User) {
+	// A world that is not there gets no record of its own in the
+	// controller, which Watch would make.
+	id := r.PathValue("id")
+	if err := s.worldThere(id); err != nil {
+		s.notFoundOrFail(w, r, u, "read world", err)
+		return
+	}
+	view, updates, stop := s.game.Watch(id)
+	defer stop()
+	// The world is read after the watch begins, so an operation that ends
+	// meanwhile either is already in the first status, and the row read
+	// after it is current, or comes as an update, which reads it again
+	// (SPEC 7.2).
 	sum, ok := s.findWorld(w, r, u)
 	if !ok {
 		return
@@ -53,8 +66,6 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	out.shown = shownState(r)
 	out.toasted = func(keys []string) { s.runs.streamToasts(sum.ID, keys, out.toastSeq) }
 
-	view, updates, stop := s.game.Watch(sum.ID)
-	defer stop()
 	results := s.runs.watch()
 	scheduled := s.scheduleChanged()
 	beat := time.NewTicker(heartbeatEvery)
@@ -67,18 +78,21 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	// is read again only when an operation on this world ends, as an update
 	// or restore may have changed the version a stopped game shows (SPEC
 	// 7.2); the results of other worlds' actions wake every stream, and
-	// reading a world sums its disk use.
+	// reading a world sums its disk use. Every status is looked at for an
+	// end, not only the newest, since another operation may begin before
+	// the stream looks.
 	var snaps []world.Snapshot
 	snapsFailed, reread, rereadWorld, warned := false, true, false, false
-	var endedOp uint64
-	if o := st.Operation; o != nil && o.Done {
-		endedOp = o.ID
+	ends := opEnds{}
+	ends.see(st)
+	see := func(next game.Status) {
+		st = next
+		if ends.see(next) {
+			reread, rereadWorld = true, true
+		}
 	}
 	for {
 		if changed {
-			if o := st.Operation; o != nil && o.Done && o.ID != endedOp {
-				reread, rereadWorld, endedOp = true, true, o.ID
-			}
 			if reread {
 				snaps, snapsFailed = s.recentSnapshots(sum.ID)
 				reread = false
@@ -91,7 +105,7 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 					sum = fresh
 				case errors.Is(err, fs.ErrNotExist):
 					// The page loads again, to show what a page load would.
-					_ = out.reload(s.goneSentence(r.Context()))
+					_ = out.reload(s.goneSentence(r.Context(), sum.ID))
 					return
 				case !warned:
 					// The page goes on with the row it has.
@@ -118,27 +132,40 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 			}
 			changed = wakesServerPage(up.Kind)
 			if up.Kind == game.UpdateStatus {
-				st = up.Status
+				see(up.Status)
 			}
 			// Only the newest status waiting is sent, so a slow send (the
 			// player list asks the game over RCON) never falls behind.
 			if !drain(updates, func(up game.Update) {
 				if up.Kind == game.UpdateStatus {
-					st = up.Status
+					see(up.Status)
 				}
 				changed = changed || wakesServerPage(up.Kind)
 			}) {
 				return
 			}
 		case <-results:
+			// A delete wakes every stream too, so its world's page loads
+			// again at once.
+			if s.worldGone(sum.ID) {
+				_ = out.reload(s.goneSentence(r.Context(), sum.ID))
+				return
+			}
 			results, reread = s.runs.watch(), true
-			st = s.game.Status(sum.ID)
+			see(s.game.Status(sum.ID))
 		case <-scheduled:
 			// The schedule's wait, countdown, skip or next time changed
 			// (DESIGN 8.15).
 			scheduled = s.scheduleChanged()
 		case <-beat.C:
 			if !s.heartbeat(r, opened, out) {
+				return
+			}
+			// A folder moved away outside Foreman ends no operation, so
+			// the heartbeat looks for it, cheaply, without reading the
+			// world (SPEC 17.9).
+			if s.worldGone(sum.ID) {
+				_ = out.reload(s.goneSentence(r.Context(), sum.ID))
 				return
 			}
 			changed = false
@@ -155,13 +182,45 @@ var streamWorld = func(s *server, ctx context.Context, id string) (world.Summary
 // an operation there.
 var streamOpenRead = func() {}
 
-// goneSentence is read out after the page of a world that is gone loads
-// again: the world the page now shows, or that none is active.
-func (s *server) goneSentence(ctx context.Context) i18n.Msg {
-	if sum, found, err := s.activeWorld(ctx); err == nil && found {
+// goneSentence is read out after the page of world gone loads again: the
+// world the page now shows, or that none is active. The world gone is
+// never named as the active one.
+func (s *server) goneSentence(ctx context.Context, gone string) i18n.Msg {
+	if sum, found, err := s.activeWorld(ctx); err == nil && found && sum.ID != gone {
 		return i18n.M("server.switch.moved", "world", sum.Name)
 	}
 	return i18n.M("server.none.heading")
+}
+
+// worldThere opens world id's folder and closes it again: a check that
+// it exists without reading it.
+func (s *server) worldThere(id string) error {
+	root, err := s.worlds.OpenWorld(id)
+	if err != nil {
+		return err
+	}
+	return root.Close()
+}
+
+// worldGone says whether world id's folder is no longer there. Any other
+// fault reading it is left to the next read of the world.
+func (s *server) worldGone(id string) bool {
+	err := s.worldThere(id)
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, world.ErrNotFolder)
+}
+
+// opEnds notes the operations a stream has seen end, by their IDs, which
+// only grow.
+type opEnds struct{ last uint64 }
+
+// see reports whether st shows an operation that ended after every one
+// seen before.
+func (e *opEnds) see(st game.Status) bool {
+	if o := st.Operation; o != nil && o.Done && o.ID > e.last {
+		e.last = o.ID
+		return true
+	}
+	return false
 }
 
 // wakesServerPage says whether an update of this kind makes a live Server
