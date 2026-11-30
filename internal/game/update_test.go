@@ -464,20 +464,64 @@ func TestUpdateDownloadsAMissingImageBeforeTheStop(t *testing.T) {
 	}
 }
 
+// SPEC 10.3, 17.9: a failed download is an *ImageDownloadError, so the page
+// words it as a download, and says when Docker Hub has no such image.
 func TestUpdateFailedDownloadKeepsTheGameRunning(t *testing.T) {
-	r := newRig(t, rigOptions{})
-	id := r.versionWorld("No download", "2.0.77", "2.0.77-no-space-age.zip")
-	target := ImageRef("2.1.20")
-	r.game.SetImage(target, false)
-	r.game.Daemon().FailPull(target, "manifest unknown")
-	r.start(id)
-	u := r.record(id, true)
-	if err := r.c.Update(context.Background(), id, "2.1.20", admin, StopOptions{}, StartOptions{}); err == nil {
-		t.Fatal("the update went on without its image")
+	for _, tc := range []struct {
+		name     string
+		notFound bool
+	}{{"registry error", false}, {"no such tag", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t, rigOptions{})
+			id := r.versionWorld("No download", "2.0.77", "2.0.77-no-space-age.zip")
+			target := ImageRef("2.1.20")
+			r.game.SetImage(target, false)
+			if tc.notFound {
+				r.game.Daemon().FailPullNotFound(target)
+			} else {
+				r.game.Daemon().FailPull(target, "toomanyrequests")
+			}
+			r.start(id)
+			u := r.record(id, true)
+			err := r.c.Update(context.Background(), id, "2.1.20", admin, StopOptions{}, StartOptions{})
+			if err == nil {
+				t.Fatal("the update went on without its image")
+			}
+			de, ok := errors.AsType[*ImageDownloadError](err)
+			if !ok || de.Image != target || de.NotFound != tc.notFound {
+				t.Errorf("Update = %v (%T), want an ImageDownloadError for %s with NotFound %v", err, err, target, tc.notFound)
+			}
+			u.pulls++ // the attempt itself
+			u.check("update whose download failed")
+			if v := r.metaVersion(id); v != "2.0.77" {
+				t.Errorf("world at %s", v)
+			}
+		})
 	}
-	u.pulls++ // the attempt itself
-	u.check("update whose download failed")
-	if v := r.metaVersion(id); v != "2.0.77" {
+}
+
+// SPEC 7.2, 10.3: what the status says about a run (its version, image and
+// save) is about a live game only. A world updated while stopped no longer
+// reports the version of the run before the update.
+func TestStatusOfAStoppedWorldNamesNoOldRun(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.versionWorld("Stopped update", "2.0.77", "2.0.77-no-space-age.zip")
+	r.game.SetImage(ImageRef("2.1.24"), true)
+	r.start(id)
+	if st := r.c.Status(id); st.GameVersion != "2.0.77" || st.Image != ImageRef("2.0.77") {
+		t.Fatalf("running status %q %q, want the run's version and image", st.GameVersion, st.Image)
+	}
+	if err := r.c.Stop(context.Background(), id, admin, StopOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.c.Update(context.Background(), id, "2.1.24", admin, StopOptions{}, StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	st := r.c.Status(id)
+	if st.GameVersion != "" || st.Image != "" || st.Save != "" {
+		t.Errorf("stopped status says version %q, image %q, save %q; want none of the old run", st.GameVersion, st.Image, st.Save)
+	}
+	if v := r.metaVersion(id); v != "2.1.24" {
 		t.Errorf("world at %s", v)
 	}
 }
@@ -582,8 +626,17 @@ func TestUpdateRefusesAPausedGameBeforeTheDownload(t *testing.T) {
 	r.game.SetImage(ImageRef("2.1.24"), false)
 	r.game.Daemon().Seed(dockertest.Container{Name: ContainerName(id), Status: "paused",
 		Spec: docker.ContainerSpec{Labels: map[string]string{LabelWorld: id, LabelInstall: r.data}}})
-	if err := r.c.Update(context.Background(), id, "2.1.24", admin, StopOptions{}, StartOptions{}); !errors.Is(err, ErrPaused) {
+	before := len(r.audit.list())
+	err := r.c.Update(context.Background(), id, "2.1.24", admin, StopOptions{}, StartOptions{})
+	if !errors.Is(err, ErrPaused) {
 		t.Fatalf("Update = %v, want ErrPaused", err)
+	}
+	// The page and the audit log agree it was refused (SPEC 12.9, 17.9).
+	if !IsRefusal(err) {
+		t.Error("IsRefusal is false for a paused game's update")
+	}
+	if added := r.audit.list()[before:]; len(added) != 1 || added[0].Action != AuditUpdateRefused {
+		t.Errorf("audit entries %+v, want one %s", added, AuditUpdateRefused)
 	}
 	r.noPull("paused game")
 	if v := r.metaVersion(id); v != "2.0.77" {

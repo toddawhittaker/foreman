@@ -59,7 +59,9 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	// The snapshot card is read when the stream opens and again when an
 	// operation ends, an action stores its result, or a snapshot is taken
 	// or deleted inline on the Snapshots page, as each may follow a
-	// snapshot (SPEC 6.1).
+	// snapshot (SPEC 6.1). The world's own row is read again then too, as an
+	// update or restore may have changed the version a stopped game shows
+	// (SPEC 7.2).
 	var snaps []world.Snapshot
 	snapsFailed, reread, snapsOp := false, true, uint64(0)
 	for {
@@ -69,6 +71,9 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 			}
 			if reread {
 				snaps, snapsFailed = s.recentSnapshots(sum.ID)
+				if fresh, err := s.worlds.Get(r.Context(), sum.ID); err == nil {
+					sum = fresh
+				}
 				reread = false
 			}
 			p := s.serverPage(r.Context(), sum, st)

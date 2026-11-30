@@ -170,11 +170,15 @@ func TestSwitchFailedDownloadLeavesTheOldWorldRunning(t *testing.T) {
 	a := r.newWorld("Alpha")
 	old := r.versionWorld("Old", "2.0.77", "2.0.77-no-space-age.zip")
 	r.game.SetImage(image20, false)
-	r.game.Daemon().FailPull(image20, "manifest unknown")
+	r.game.Daemon().FailPullNotFound(image20)
 	r.start(a)
 	err := r.c.Switch(context.Background(), a, old, admin, StopOptions{}, StartOptions{}, true)
 	if err == nil || !strings.Contains(err.Error(), "download "+image20) {
 		t.Fatalf("got %v, want the failed download", err)
+	}
+	// Docker Hub has no such tag, which the page says (SPEC 17.9).
+	if de, ok := errors.AsType[*ImageDownloadError](err); !ok || !de.NotFound {
+		t.Errorf("got %v (%T), want an ImageDownloadError with NotFound", err, err)
 	}
 	if r.active() != a || r.container(a).Status != "running" {
 		t.Error("the old world is no longer active and running")

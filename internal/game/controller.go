@@ -872,8 +872,13 @@ func (c *Controller) Lines(id string) []string {
 // statusLocked builds the status. w.mu is held.
 func (c *Controller) statusLocked(w *worldRun) Status {
 	st := Status{
-		World: w.id, LastCrash: w.lastCrash, GameVersion: w.gameVersion, Image: w.image,
-		Save: w.run.save, Operation: w.op.clone(), Download: w.download.clone(),
+		World: w.id, LastCrash: w.lastCrash, Operation: w.op.clone(), Download: w.download.clone(),
+	}
+	// The run's facts outlive it, so they are shown only while a game is
+	// live: a world updated or restored while stopped is not the old run
+	// (SPEC 7.2).
+	if gameLive(w.dockerStatus) {
+		st.GameVersion, st.Image, st.Save = w.gameVersion, w.image, w.run.save
 	}
 	if w.notice != nil {
 		n := *w.notice
@@ -1068,15 +1073,60 @@ var refusedActions = map[string]string{
 	AuditUpdate: AuditUpdateRefused, AuditMods: AuditModsRefused,
 }
 
+// refusals are errors only a check makes before anything is done: the world
+// or the game as it is refuses the action (SPEC 12.9). An error that can also
+// come from inside an action, once it has begun, is not listed: such an
+// error is a refusal only when the check before the action wraps it in a
+// refusalError. ErrSwitchUnsettled is left out on purpose: like a stop the
+// game is not ready for, it is audited as the switch, which then failed.
+var refusals = []error{
+	// Switch (SPEC 7.8, 7.9).
+	ErrSwitchSame, ErrSwitchNotActive, ErrSwitchNoTarget, ErrSwitchTargetRunning,
+	ErrSwitchNoActive, ErrSwitchUnreadable, ErrSwitchNewer, ErrSwitchBusy,
+	// Update target (SPEC 10.3).
+	world.ErrVersionUnsupported, world.ErrVersionNotNewer,
+	// Mod change (SPEC 9.4).
+	world.ErrModsChanged, ErrNoModFetcher,
+}
+
+// refusalError marks an error a check made before anything was done. The
+// same error from inside an action, such as ErrRCONUnreachable from a
+// stop's save, is that action failing.
+type refusalError struct{ err error }
+
+func (e *refusalError) Error() string { return e.err.Error() }
+func (e *refusalError) Unwrap() error { return e.err }
+
+// stopRefusal marks the error of the check an update or mod change makes,
+// before it begins, that its stop would go ahead: a paused game, one RCON
+// cannot reach, one not yet in game, or a container Foreman did not make.
+// Any other error, such as Docker failing, is returned as it is.
+func stopRefusal(err error) error {
+	for _, r := range []error{ErrPaused, ErrRCONUnreachable, ErrNotReady, ErrForeign} {
+		if errors.Is(err, r) {
+			return &refusalError{err}
+		}
+	}
+	return err
+}
+
 // IsRefusal reports whether err is a check refusing the world as it is,
 // rather than a fault such as Docker or the disk failing: the pre-start
-// check (SPEC 7.4) or a switch refusal.
+// check (SPEC 7.4), an archived world, a refusalError, or one of refusals.
+// It is the one test both the audit log and the pages use (SPEC 12.9, 17.9).
 func IsRefusal(err error) bool {
-	var pe *PrecheckError
-	return errors.As(err, &pe) || isArchived(err) ||
-		errors.Is(err, ErrSwitchSame) || errors.Is(err, ErrSwitchNotActive) ||
-		errors.Is(err, ErrSwitchNoTarget) || errors.Is(err, ErrSwitchTargetRunning) ||
-		errors.Is(err, world.ErrModsChanged)
+	if _, ok := errors.AsType[*PrecheckError](err); ok || isArchived(err) {
+		return true
+	}
+	if _, ok := errors.AsType[*refusalError](err); ok {
+		return true
+	}
+	for _, r := range refusals {
+		if errors.Is(err, r) {
+			return true
+		}
+	}
+	return false
 }
 
 // checkFailed handles an error from the checks a start, restart or switch
