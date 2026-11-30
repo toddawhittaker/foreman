@@ -1463,7 +1463,7 @@ the block padding is `--space-2` so a two-line label is not cramped.
   shows on the radio's own ring, not on the card. A card that opens a page
   with its main choice, as Import's three ways in do (7.12), adds
   `.choice-card--large`: 16 by 24 px padding and the name at `text-lg`,
-  since the card stands for the form under it. Nothing else changes. The save that loads next (SPEC 7.11) is chosen with a "Load next" button on each row of the saves table (DESIGN 8.3).
+  since the card stands for the form under it. Nothing else changes.
 - **File inputs** are native, inside the same 44 px box as other
   fields. `::file-selector-button` is styled as a secondary button (7.1):
   transparent face, text `text`, weight 600, `secondary-hover` on hover, `padding-inline: var(--space-4)`, a 1px `border` rule on its

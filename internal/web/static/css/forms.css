@@ -174,7 +174,7 @@
 /* The description lines up with the name, past the radio. */
 .choice-card__hint {
   margin: 0;
-  padding-inline-start: calc(1.25rem + var(--space-2));
+  padding-inline-start: calc(1.25rem + var(--space-3));
 }
 
 /* The large card opens a page with its main choice (Import's three ways in):
