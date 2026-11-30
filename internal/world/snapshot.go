@@ -196,8 +196,9 @@ func (m *Manager) issued(id string, s Snapshot) Snapshot {
 
 // checkSnapshotFirst refuses unless before is a snapshot this manager took
 // of world id, in the operation now holding the world, for the change about
-// to be written. A writer with no lock held refuses every snapshot. One kept from an earlier operation is refused: the world
-// may have changed since it was taken.
+// to be written. A writer with no lock held refuses every snapshot. One kept
+// from an earlier operation is refused: the world may have changed since it
+// was taken.
 func (m *Manager) checkSnapshotFirst(id string, before Snapshot) error {
 	// A hold of 0 is a snapshot taken with no lock held, which belongs to no
 	// operation, so no writer follows it.
