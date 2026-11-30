@@ -72,6 +72,35 @@ func TestFlowModSettingsSaveGoesOnToTheMap(t *testing.T) {
 	}
 }
 
+// SPEC 9.6, 17.8: step 3 refuses as the mod settings page does: a refused
+// value comes back in its field, and a form drawn from other files saves
+// nothing.
+func TestFlowModSettingsSaveRefuses(t *testing.T) {
+	g := newModsRig(t, false)
+	id := g.flowWorld()
+	fakeDefs(t, fmtestSettingDefs(t), nil)
+	intID := fieldOf("fm-sta-int", modsettings.Startup)
+	_, v := g.flowForm(id)
+	g.writeSettingsFile(id, gameFile(t, "2.0.77"))
+	v.Set(intID, "9")
+	rep := g.post(flowModSettingsPath(id), v)
+	if rep.StatusCode != http.StatusConflict {
+		t.Fatalf("stale form: status %d", rep.StatusCode)
+	}
+	wantIn(t, "stale", rep.body, "The settings changed since you opened this page")
+
+	_, v = g.flowForm(id)
+	v.Set(intID, "42")
+	rep = g.post(flowModSettingsPath(id), v)
+	if rep.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("refused value: status %d", rep.StatusCode)
+	}
+	wantIn(t, "refusal", rep.body, `href="#`+intID+`"`, `value="42"`)
+	if g.modSnapshots(id) != 0 {
+		t.Error("a refused save changed the world")
+	}
+}
+
 // SPEC 5.6: with no startup setting the step passes on to step 4: a world
 // with only built-in mods at once, otherwise once the settings are read.
 func TestFlowModSettingsSkipsItselfWhenThereIsNothing(t *testing.T) {
