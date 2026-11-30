@@ -497,8 +497,10 @@ func (s *server) modsTab(ctx context.Context, sum world.Summary, run *runState) 
 	p.Running = game.IsRunning(st.State)
 	p.Busy = busyText(op, s.worldName)
 	p.ServerLink = !p.Busy.IsZero() && (sum.Active || op.Switch != nil)
-	running := run != nil && run.Running
-	if run == nil {
+	var running bool
+	if run != nil {
+		running = run.Running
+	} else {
 		running = s.runs.inFlight(sum.ID)
 	}
 	p.Working = !p.Busy.IsZero() || running
