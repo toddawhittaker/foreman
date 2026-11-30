@@ -479,7 +479,7 @@ func (p ServerPage) Undo() *Offer {
 // doneAnnouncement is what a live page reads out when an action that
 // shows a "Done" message finishes.
 var doneAnnouncement = map[string]i18n.Msg{
-	game.AuditRestore: i18n.M("server.done.restore_short"),
+	game.AuditRestore:  i18n.M("server.done.restore_short"),
 	game.AuditSwitch:   i18n.M("server.done.switch_short"),
 	game.AuditUpdate:   i18n.M("server.done.update_short"),
 	game.AuditRollback: i18n.M("server.done.rollback_short"),
