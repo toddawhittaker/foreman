@@ -286,29 +286,45 @@ func TestLiveStreamOfADeletedWorldLoadsThePageAgain(t *testing.T) {
 // SPEC 7.2, 16.3: a stream looks at every status waiting for an
 // operation's end, not only the newest, so an end followed at once by
 // another operation's beginning still reads the world again. Operation
-// IDs only grow, so an end already seen never counts twice.
+// IDs only grow, so an end already seen never counts twice. The updates go
+// through takeUpdates, as the stream's own do.
 func TestLiveStreamSeesAnEndFollowedByABeginning(t *testing.T) {
 	op := func(id uint64, done bool) game.Update {
 		return game.Update{Kind: game.UpdateStatus, Status: game.Status{Operation: &game.Operation{ID: id, Done: done}}}
 	}
 	updates := make(chan game.Update, 4)
-	for _, up := range []game.Update{op(7, false), op(7, true), op(8, false)} {
+	for _, up := range []game.Update{op(7, true), op(8, false), {Kind: game.UpdateLine}} {
 		updates <- up
 	}
 	ends := opEnds{}
 	ends.see(op(6, true).Status)
-	ended := 0
-	if !drain(updates, func(up game.Update) {
-		if ends.see(up.Status) {
+	ended, last := 0, game.Status{}
+	changed, open := takeUpdates(op(7, false), updates, func(st game.Status) {
+		last = st
+		if ends.see(st) {
 			ended++
 		}
-	}) {
-		t.Fatal("drain saw the updates close")
+	})
+	if !open {
+		t.Fatal("takeUpdates saw the updates close")
+	}
+	if !changed {
+		t.Error("the statuses did not wake the page")
 	}
 	if ended != 1 {
 		t.Errorf("%d ends seen, want the one of operation 7", ended)
 	}
+	if o := last.Operation; o == nil || o.ID != 8 || o.Done {
+		t.Errorf("the last status seen is %+v, want operation 8 running", o)
+	}
+	if len(updates) != 0 {
+		t.Errorf("%d updates left waiting", len(updates))
+	}
 	if ends.see(op(7, true).Status) || ends.see(op(6, true).Status) {
 		t.Error("an end already seen, or an older one, counted again")
+	}
+	close(updates)
+	if _, open := takeUpdates(op(9, false), updates, func(game.Status) {}); open {
+		t.Error("takeUpdates missed the updates closing")
 	}
 }
