@@ -312,34 +312,37 @@ func (s *server) worldBusy(id string) i18n.Msg {
 	return busyText(s.game.Status(id).Operation, s.worldName)
 }
 
-// deleteBusy is worldBusy, or, when only an action of the web layer runs,
-// that action: the busy state the Delete page, delete_world's preview and
-// the delete itself all refuse by (SPEC 5.10).
+// deleteBusy says what runs on the world by worldWork's rule, or is zero:
+// the busy state the Delete page, delete_world's preview and the delete
+// itself all refuse by (SPEC 5.10). An action of the web layer alone, such
+// as an import, holds no world lock and would store its result under the
+// id after dropWorldState (SPEC 5.2), so it is named too.
 func (s *server) deleteBusy(id string) i18n.Msg {
-	if busy := s.worldBusy(id); !busy.IsZero() {
+	work := s.worldWork(id)
+	if !work.working() {
+		return i18n.Msg{}
+	}
+	if busy := busyText(work.op, s.worldName); !busy.IsZero() {
 		return busy
 	}
-	if s.runs.inFlight(id) {
-		// An action that holds no world lock, such as an import, would
-		// store its result under the id after dropWorldState (SPEC 5.2).
-		return i18n.M("worlds.busy.operation", "action", otherAction.busy)
-	}
-	return i18n.Msg{}
+	return i18n.M("worlds.busy.operation", "action", otherAction.busy)
 }
 
 // worldWork is what runs on one world, read once for its page: the web
 // layer's actions and their last result, then the operation server control
 // has on it (SPEC 7.2, 17.9).
 type worldWork struct {
-	run runState
-	op  *game.Operation
+	run   runState
+	op    *game.Operation
+	state game.State
 }
 
 // worldWork reads the world's actions before its status, so a page with an
 // action's result never also reloads itself away from it.
 func (s *server) worldWork(id string) worldWork {
 	run := s.runs.state(id)
-	return worldWork{run: run, op: s.game.Status(id).Operation}
+	st := s.game.Status(id)
+	return worldWork{run: run, op: st.Operation, state: st.State}
 }
 
 // running reports whether server control has an operation running.

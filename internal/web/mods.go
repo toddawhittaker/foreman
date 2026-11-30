@@ -408,8 +408,8 @@ func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User
 	// neither. They are read before the list, so the list is from after the
 	// change, and before the status, so a page with the result never also
 	// reloads itself away from it.
-	run := s.runs.state(sum.ID)
-	p, err := s.modsTab(r.Context(), sum, &run)
+	work := s.worldWork(sum.ID)
+	p, err := s.modsTab(r.Context(), sum, work)
 	if err != nil {
 		s.notFoundOrFail(w, r, u, "list mods", err)
 		return
@@ -418,7 +418,7 @@ func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User
 	var ended bool
 	flowNext := r.URL.RawQuery == strings.TrimPrefix(flowResultQuery, "?")
 	if followsOwnAction(r) || flowNext {
-		res, ended = run.Result, run.Ended
+		res, ended = work.run.Result, work.run.Ended
 	}
 	// Only the activity block polls; once the action ends the page reloads
 	// whole, so the list is current.
@@ -455,18 +455,17 @@ func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User
 // modsPage reads the world's mods and what the tab offers, for a page
 // that shows no action's result.
 func (s *server) modsPage(ctx context.Context, sum world.Summary) (ModsPage, error) {
-	return s.modsTab(ctx, sum, nil)
+	return s.modsTab(ctx, sum, s.worldWork(sum.ID))
 }
 
-// modsTab reads the world's mods and what the tab offers. run is the state
-// the tab read with the result it shows, so whether an action runs comes
-// from that same reading; nil reads it as the page is built.
-func (s *server) modsTab(ctx context.Context, sum world.Summary, run *runState) (ModsPage, error) {
+// modsTab reads the world's mods and what the tab offers. work is what runs
+// on the world, read with the result the tab shows, so whether an action
+// runs comes from that same reading, by the one rule the world's page and
+// the delete check use too (SPEC 5.10, 9.13).
+func (s *server) modsTab(ctx context.Context, sum world.Summary, work worldWork) (ModsPage, error) {
 	p := ModsPage{World: sum, CountdownForm: s.countdownForm(ctx), UploadLimit: zoneLimit(s.modUploadLimit(ctx)), Ready: s.ready(ctx, sum)}
 	if sum.Newer || sum.Unreadable {
-		// Foreman reads no operation of a world it cannot read, so only the
-		// tab's own reading says an action runs.
-		p.Working = run != nil && run.Running
+		p.Working = work.working()
 		return p, nil
 	}
 	list, err := s.worlds.Mods(sum.ID)
@@ -492,18 +491,11 @@ func (s *server) modsTab(ctx context.Context, sum world.Summary, run *runState) 
 	}
 	p.HasSettings = s.hasModSettings(sum.ID)
 	p.NoAccount = !s.downloadsOn(ctx)
-	st := s.game.Status(sum.ID)
-	op := st.Operation
-	p.Running = game.IsRunning(st.State)
+	op := work.op
+	p.Running = game.IsRunning(work.state)
 	p.Busy = busyText(op, s.worldName)
 	p.ServerLink = !p.Busy.IsZero() && (sum.Active || op.Switch != nil)
-	var running bool
-	if run != nil {
-		running = run.Running
-	} else {
-		running = s.runs.inFlight(sum.ID)
-	}
-	p.Working = !p.Busy.IsZero() || running
+	p.Working = work.working()
 	p.NoModSettings = s.noModSettings(sum.ID)
 	return p, nil
 }
