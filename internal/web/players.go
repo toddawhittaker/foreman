@@ -28,7 +28,6 @@ const returnField = "return"
 func playerPath(id, action string) string { return worldPath(id) + "/players/" + action }
 
 func (s *server) playersRoutes() {
-	s.playerResults = &playerResults{byUser: map[int64]PlayerResult{}, now: s.now}
 	s.mux.HandleFunc("GET "+PathPlayerAction, s.requireUser(s.handlePlayerConfirm))
 	s.mux.HandleFunc("POST "+PathPlayerAction, s.requireUser(s.handlePlayerAction))
 }

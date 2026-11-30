@@ -550,15 +550,6 @@ func (p ServerPage) ResultToasts() []Toast {
 	return out
 }
 
-// toastKeys are the keys of ts.
-func toastKeys(ts []Toast) []string {
-	keys := make([]string, 0, len(ts))
-	for _, t := range ts {
-		keys = append(keys, t.Key)
-	}
-	return keys
-}
-
 // toasts: the plate's results, then the admin's last player action, whose
 // Undo stays under the players list (DESIGN 8.12).
 func (p ServerPage) toasts() []Toast {
