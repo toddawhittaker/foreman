@@ -514,6 +514,7 @@ func (r *Renderer) sharedFuncs() template.FuncMap {
 		"share":             share,
 		"crumbs":            crumbs,
 		"liveCrumbs":        liveCrumbs,
+		"liveCrumbID":       func() string { return liveCrumbID },
 		"tip":               tip,
 		"chatPath":          func() string { return PathChat },
 		"utc":               func(t time.Time) string { return t.UTC().Format(notify.TimeLayout) },

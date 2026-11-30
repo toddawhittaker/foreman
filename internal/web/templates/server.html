@@ -129,7 +129,7 @@
 {{- /* The heading's badge changes with the facts, so it travels with them (DESIGN 7.5). */}}
 <span id="server-title" hx-swap-oob="innerHTML">{{template "server-title" .}}</span>
 {{- /* So does the crumb's world name after a rename, on the Server, Console and Chat pages (SPEC 16.3). */}}
-<span id="crumb-current" hx-swap-oob="innerHTML">{{.World.Name}}</span>
+<span id="{{liveCrumbID}}" hx-swap-oob="innerHTML">{{.World.Name}}</span>
 <div id="plate-band" hx-swap-oob="innerHTML">{{template "server-band" .}}</div>
 <span id="nav-lamp" hx-swap-oob="innerHTML">{{template "nav-lamp" .Lamp}}</span>
 <span id="site-state" hx-swap-oob="innerHTML">{{template "nav-lamp" .Lamp}}</span>

@@ -839,7 +839,7 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 
 // dropWorldState drops what the controller and the web layer keep in memory by
 // a deleted world's id: a world made later may get the same id (SPEC 5.2),
-// and must show none of it (#1153). The actions in flight and the count of
+// and must show none of it. The actions in flight and the count of
 // edits stay, as an open stream of the world still reads them.
 func (s *server) dropWorldState(id string) {
 	if s.game != nil {

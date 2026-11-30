@@ -20,7 +20,7 @@ import (
 // can get the deleted world's id. The delete forgets what the controller
 // and the web layer keep by that id, so the new world's pages show none of
 // the old world's results, console replies, portal marks, player result or
-// last operation (#1153).
+// last operation.
 func TestDeleteForgetsTheWorldsStateForANewWorldOfTheSameID(t *testing.T) {
 	fake := fakegame.New(t, fakegame.Config{Images: []string{image21}})
 	var ctrl *game.Controller
