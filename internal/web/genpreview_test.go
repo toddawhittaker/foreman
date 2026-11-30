@@ -152,13 +152,13 @@ func TestAnInvalidAutomaticPreviewGetsAFragment(t *testing.T) {
 	hn := newGenerateHarness(t, prev)
 	c := hn.signIn()
 	hn.withActive("2.0.77")
-	rec := hn.postLong(PathGeneratePreview, generateForm("mode", "exchange", "exchange", "nonsense", "auto", "1"), c, withHeader("HX-Request", "true"))
+	rec := hn.postLong(PathGeneratePreview, generateForm("seed", "-4", "auto", "1"), c, withHeader("HX-Request", "true"))
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK || len(prev.got) != 0 {
 		t.Fatalf("status %d, %d runs", rec.Code, len(prev.got))
 	}
 	if !strings.HasPrefix(strings.TrimSpace(body), `<div id="preview" class="preview" data-preview="invalid">`) ||
-		!strings.Contains(body, "Foreman could not read this as a map exchange string.") {
+		!strings.Contains(body, "Enter the seed as a whole number") {
 		t.Errorf("body:\n%s", body)
 	}
 	for _, not := range []string{"<html", "<form", "autofocus"} {

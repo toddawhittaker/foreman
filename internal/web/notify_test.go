@@ -608,6 +608,40 @@ func TestWebhookFormLooksUpOnce(t *testing.T) {
 
 var reRevision = regexp.MustCompile(`<input type="hidden" name="revision" value="(\d+)">`)
 
+// SPEC 8.10: an edit form opened on a webhook that was then deleted must not
+// overwrite a new webhook that reused its id. SQLite frees the top id, so the
+// new row has the same id as the old one.
+func TestWebhookEditFormOfADeletedWebhookIsRefusedAfterIDReuse(t *testing.T) {
+	nh := newNotifyHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	c := nh.signIn()
+	ctx := context.Background()
+	nh.post(PathNotifications+"/new", hookForm("discord", hookURL), withCookie(c))
+	list, _ := nh.n.List(ctx)
+	id := list[0].ID
+	m := reRevision.FindStringSubmatch(nh.get(webhookPath(id), withCookie(c)).Body.String())
+	if m == nil {
+		t.Fatal("the edit form holds no revision")
+	}
+	opened := m[1]
+	if err := nh.n.Delete(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	nh.post(PathNotifications+"/new", hookForm("ntfy", "https://ntfy.sh/"+hookToken), withCookie(c))
+	list, _ = nh.n.List(ctx)
+	if len(list) != 1 || list[0].ID != id {
+		t.Fatalf("the new webhook did not reuse id %d: %+v", id, list)
+	}
+	stale := hookForm("generic", "https://hooks.example.org/"+hookToken, "crash")
+	stale.Set("revision", opened)
+	if rec := nh.post(webhookPath(id), stale, withCookie(c)); rec.Code != http.StatusConflict {
+		t.Errorf("a stale form posted to the reused id: status %d, want 409", rec.Code)
+	}
+	got, _ := nh.n.Get(ctx, id)
+	if got.Preset != notify.Ntfy || got.Host != "ntfy.sh" {
+		t.Errorf("the new webhook was overwritten: %+v", got)
+	}
+}
+
 // SPEC 8.10: two admins open the same webhook's edit form and both save a
 // new address. The first is saved; the second is refused with a 409 that
 // says the webhook changed since it was opened and shows the current

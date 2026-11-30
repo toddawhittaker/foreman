@@ -101,7 +101,6 @@ type APITokenStore interface {
 	APITokensDueReminder(ctx context.Context, notBefore, first, second time.Time) ([]store.APIToken, error)
 	SetAPITokenReminded(ctx context.Context, id int64, periodStart time.Time, n int) error
 	TouchAPIToken(ctx context.Context, id int64, now time.Time) error
-	UserByID(ctx context.Context, id int64) (store.User, bool, error)
 }
 
 // APITokens creates, checks, renews and revokes API tokens (SPEC 12.10).
@@ -204,11 +203,8 @@ func (m *APITokens) Check(ctx context.Context, secret string) (store.APIToken, e
 	case TokenExpired:
 		return store.APIToken{}, ErrTokenExpired
 	}
-	owner, found, err := m.store.UserByID(ctx, t.UserID)
-	if err != nil {
-		return store.APIToken{}, fmt.Errorf("auth: look up API token owner: %w", err)
-	}
-	if t.Scope = capScope(t.Scope, owner.Role); !found || t.Scope == "" {
+	t.Scope = capScope(t.Scope, t.OwnerRole)
+	if t.Scope == "" {
 		return store.APIToken{}, ErrTokenUnknown
 	}
 	if t.LastUsedAt.IsZero() || now.Sub(t.LastUsedAt) >= touchEvery {

@@ -1,13 +1,11 @@
 package web
 
 import (
-	"archive/zip"
 	"errors"
 	"io"
 	"net/http"
 	"os"
 	"path"
-	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -19,10 +17,6 @@ import (
 // MaxSaveUpload is the default size limit of a save upload; the General
 // setting replaces it (SPEC 14.6).
 const MaxSaveUpload = 1 << 30
-
-// maxZipRatio caps a zip's stated unpacked size at this many times its own
-// size; every caller of checkZip passes that cap.
-const maxZipRatio = 50
 
 // maxUploads is how many uploads may run at once across the whole server;
 // each holds a disk reserve and a temp file (SPEC 14.6).
@@ -175,34 +169,4 @@ func partError(err error, limit int64) error {
 		return err
 	}
 	return uploadError{i18n.M("worlds.upload.unreadable")}
-}
-
-// checkZip reads only a zip's directory, never unpacking it, and refuses
-// one that is not a zip, has an entry name that would leave its folder, or
-// states a total unpacked size over maxUnpacked.
-func checkZip(root *os.Root, name string, maxUnpacked uint64) error {
-	f, err := root.Open(name)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil {
-		return err
-	}
-	zr, err := zip.NewReader(f, info.Size())
-	if err != nil {
-		return uploadError{i18n.M("worlds.upload.not_zip")}
-	}
-	var total uint64
-	for _, e := range zr.File {
-		if !filepath.IsLocal(e.Name) {
-			return uploadError{i18n.M("worlds.upload.unsafe_entry")}
-		}
-		total += e.UncompressedSize64
-		if total > maxUnpacked || total < e.UncompressedSize64 {
-			return uploadError{i18n.M("worlds.upload.unpack_limit", "limit", i18n.Size(maxUnpacked))}
-		}
-	}
-	return nil
 }

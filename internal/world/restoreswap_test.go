@@ -132,3 +132,49 @@ func TestRestoreRefusesAnUnreadableWorldJSON(t *testing.T) {
 	sameDisk(t, "the world", diskTree(t, w), live)
 	noLeftovers(t, m)
 }
+
+// SPEC 6.5: a restore whose swap worked but could not remove the copy it set
+// aside leaves that copy for startup recovery. A second restore of the world
+// before the restart is refused with ErrRestoreInterrupted, and the copy is
+// kept, so nothing set aside by one restore is lost to the next.
+func TestRestoreRefusesWhileASetAsideCopyRemains(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root removes a folder whatever its mode")
+	}
+	m, _ := newTestManager(t)
+	id := seedWorld(t, m)
+	snap, err := m.TakeSnapshot(id, "target", "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var old string
+	// The copy cannot be emptied, so RemoveAll(old) after the swap fails.
+	m.midSwap = func() error {
+		matches, err := filepath.Glob(filepath.Join(m.dirs.Worlds, PrefixRestoreOld+id+"-*"))
+		if err != nil || len(matches) != 1 {
+			return errors.New("the test found no set-aside copy")
+		}
+		old = matches[0]
+		return os.Chmod(filepath.Join(old, SavesDir), 0o500) //nolint:gosec // makes removal fail
+	}
+	if _, err := m.Restore(t.Context(), id, snap.Name, "alice"); err != nil {
+		t.Fatalf("the first restore = %v, want it to work", err)
+	}
+	m.midSwap = nil
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(old, SavesDir), 0o750) }) //nolint:gosec // lets the temp folder go
+	set := diskTree(t, old)
+	live := diskTree(t, filepath.Join(m.dirs.Worlds, id))
+	snapshots, err := m.Snapshots(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := m.Restore(t.Context(), id, snap.Name, "alice"); !errors.Is(err, ErrRestoreInterrupted) {
+		t.Fatalf("the second restore = %v, want ErrRestoreInterrupted", err)
+	}
+	sameDisk(t, "the set-aside copy", diskTree(t, old), set)
+	sameDisk(t, "the live world", diskTree(t, filepath.Join(m.dirs.Worlds, id)), live)
+	if again, _ := m.Snapshots(id); len(again) != len(snapshots) {
+		t.Errorf("the refused restore took a snapshot: %d, was %d", len(again), len(snapshots))
+	}
+}

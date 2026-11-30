@@ -9,7 +9,7 @@ const AuditNewMap = "new-map"
 // world's game version. The page and set_new_map both write it.
 func newMapDetail(f MapForm, version string) string {
 	switch {
-	case f.Mode == modeExchange:
+	case f.FromExchange:
 		return "map exchange string, " + version
 	case f.Modified:
 		return "preset " + f.Preset + ", modified, " + version

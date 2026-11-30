@@ -3,7 +3,9 @@ package web
 import (
 	"net/http"
 
+	"github.com/toddawhittaker/foreman/internal/mapgen"
 	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/world"
 )
 
 // previewCarrier is step 4's page holding a preview's answer, for the
@@ -18,7 +20,18 @@ func previewCarrier(in previewInput, view *PreviewView) NewMapPage {
 }
 
 // previewPage is a preview's whole page, for a browser without script: step
-// 3 with the pictures under its form (SPEC 5.6).
+// 3 with the pictures under its form (SPEC 5.6). It carries what the
+// scripted page keeps around its preview: the step bar's (none) and the
+// note on controls the world's mods no longer add.
 func (s *server) previewPage(w http.ResponseWriter, r *http.Request, u store.User, status int, in previewInput, view *PreviewView) {
-	s.page(w, r, status, u.Username, previewCarrier(in, view))
+	p := previewCarrier(in, view)
+	p.NoModSettings = s.noModSettings(in.sum.ID)
+	c, err := s.worlds.ReadConfig(in.sum.ID, world.MapGenSettingsFile)
+	if err != nil {
+		// The note is a hint; the preview stands without it.
+		s.log.Warn("read the world's map settings for a map preview", "world", in.sum.ID, "error", err)
+	} else {
+		p.Gone = mapgen.StaleControls(c.Data, in.f.cat)
+	}
+	s.page(w, r, status, u.Username, p)
 }

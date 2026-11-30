@@ -308,19 +308,22 @@ func TestOwnedByListsOnlyTheUsersTokens(t *testing.T) {
 	}
 }
 
-// ownerAs is a real store whose owner lookup answers with a chosen user, or
-// none, so a role the v1 schema cannot hold can be tried (SPEC 12.1).
+// ownerAs is a real store whose token lookup answers with a chosen owner
+// role, or no token, so a role the v1 schema cannot hold can be tried
+// (SPEC 12.1).
 type ownerAs struct {
 	*store.Store
 	role  string
 	found bool
 }
 
-func (o ownerAs) UserByID(_ context.Context, id int64) (store.User, bool, error) {
+func (o ownerAs) APITokenByHash(ctx context.Context, hash string) (store.APIToken, bool, error) {
+	t, found, err := o.Store.APITokenByHash(ctx, hash)
 	if !o.found {
-		return store.User{}, false, nil
+		return store.APIToken{}, false, err
 	}
-	return store.User{ID: id, Username: "ann", Role: o.role}, true, nil
+	t.OwnerRole = o.role
+	return t, found, err
 }
 
 // SPEC 12.10: a token never does more than its owner may do at the time of

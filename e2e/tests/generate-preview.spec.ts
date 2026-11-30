@@ -2,7 +2,7 @@ import { test, expect, checkPage, createAdmin, seedWorld, image21, tabTo } from 
 import { openNewMap, newMapPath, planetPictures } from "./newmap.js";
 import { typeBadSeed } from "./newmaperror.js";
 import type { Page, Request } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // SPEC 5.6, DESIGN 8.8: the map preview, on step 3 of the guided Generate, draws by itself, for the planet
@@ -864,6 +864,23 @@ test.describe("without script", () => {
     const href = await link.getAttribute("href");
     await link.click();
     await expect(page).toHaveURL(href!);
+  });
+
+  // SPEC 5.6: the page Preview map answers with carries what the page around
+  // the preview said: step 3 skipped as (none), and the controls the world's
+  // mods no longer add.
+  test("Preview map keeps the step bar and the gone controls", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    const id = await openNewMap(page);
+    writeFileSync(join(foreman.dataDir, "worlds", id, "config", "map-gen-settings.json"), JSON.stringify({ autoplace_controls: { "fake-ore": { frequency: 1, size: 1, richness: 1 } } }));
+    await page.goto(newMapPath(id));
+    await expect(page.locator("#newmap-gone")).toContainText("fake-ore", { timeout: 60_000 });
+    await expect(page.locator("#flow-steps")).toContainText("Mod settings (none)");
+    await page.getByRole("button", { name: "Preview map" }).click();
+    await expect(planetPictures(page).first()).toBeVisible();
+    await expect(page.locator("#newmap-gone")).toContainText("fake-ore");
+    await expect(page.locator("#flow-steps")).toContainText("Mod settings (none)");
+    // axe needs script, so the page's looks are checked with script elsewhere.
   });
 });
 

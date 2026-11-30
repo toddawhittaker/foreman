@@ -23,7 +23,6 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/config"
 	"github.com/toddawhittaker/foreman/internal/game"
-	"github.com/toddawhittaker/foreman/internal/mapexchange"
 	"github.com/toddawhittaker/foreman/internal/mapgen"
 	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/world"
@@ -316,9 +315,6 @@ func TestGenerateRefusals(t *testing.T) {
 		{"unknown preset", generateForm("preset", "../etc"), "Choose one of the presets in the list."},
 		{"bad seed", generateForm("seed", "-4"), "Enter the seed as a whole number from 0 to 4294967295"},
 		{"seed too large", generateForm("seed", "4294967296"), "Enter the seed as a whole number"},
-		{"empty exchange", generateForm("mode", "exchange"), "Paste a map exchange string"},
-		{"garbage exchange", generateForm("mode", "exchange", "exchange", ">>>not a string<<<"), "Foreman could not read this as a map exchange string."},
-		{"huge exchange", generateForm("mode", "exchange", "exchange", strings.Repeat("A", mapexchange.MaxInputBytes+1)), "This text is too long"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -364,45 +360,25 @@ func fixture(t *testing.T, name string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// SPEC 5.6: an exchange string writes both decoded files and the seed in it.
-func TestGenerateExchangeStringWritesBothFiles(t *testing.T) {
-	fixedSeed(t, 31337)
+// SPEC 5.6: step 1 names no map settings, so a posted map exchange string
+// is not read: the world takes the preset, and nothing is refused for it.
+// Only MCP's tools make a map from a string; the page fills step 4 from one.
+func TestGenerateStepOneReadsNoExchangeString(t *testing.T) {
 	hn := newGenerateHarness(t, nil)
 	c := hn.signIn()
 	hn.withActive("2.0.77")
-	rec := hn.postLong(PathGenerate, generateForm("mode", "exchange", "exchange", fixture(t, "2.0.77.txt")), c)
-	id := idFromLocation(t, rec)
-	want, err := mapexchange.Decode(fixture(t, "2.0.77.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := hn.config(id, world.MapGenSettingsFile); !got.Found || string(got.Data) != string(want.MapGenSettings) {
-		t.Errorf("map-gen-settings.json %q", got.Data)
-	}
-	if got := hn.config(id, world.MapSettingsFile); !got.Found || string(got.Data) != string(want.MapSettings) {
-		t.Errorf("map-settings.json %q", got.Data)
-	}
-	if m := hn.meta(id); m.NewMap == nil || m.NewMap.Seed == nil {
-		t.Errorf("new_map %+v", m.NewMap)
-	}
-}
-
-// SPEC 5.6: a string from another line, or newer than the world, is refused with both versions.
-func TestGenerateExchangeStringMustFitTheWorld(t *testing.T) {
-	hn := newGenerateHarness(t, nil)
-	c := hn.signIn()
-	hn.withActive("2.0.77")
-	other := hn.postLong(PathGenerate, generateForm("mode", "exchange", "exchange", fixture(t, "2.1.24.txt")), c)
-	if other.Code != http.StatusBadRequest || !strings.Contains(other.Body.String(), "made by Factorio 2.1.24, but this world uses 2.0.77") {
-		t.Errorf("other line: %d", other.Code)
-	}
-	// 2.0.77's string on a 2.0.66 world is newer than the world.
-	newer := hn.postLong(PathGenerate, generateForm("mode", "exchange", "exchange", fixture(t, "2.0.77.txt"), "game_version_typed", "2.0.66"), c)
-	if newer.Code != http.StatusBadRequest || !strings.Contains(newer.Body.String(), "game version 2.0.66") {
-		t.Errorf("newer: %d", newer.Code)
-	}
-	if n := hn.worldCount(); n != 1 {
-		t.Errorf("%d worlds, want only the active one", n)
+	for _, str := range []string{fixture(t, "2.0.77.txt"), ">>>not a string<<<"} {
+		rec := hn.postLong(PathGenerate, generateForm("name", "From "+str[:5], "mode", "exchange", "exchange", str), c)
+		if rec.Code != http.StatusSeeOther {
+			t.Fatalf("status %d", rec.Code)
+		}
+		id := idFromLocation(t, rec)
+		// The default preset unchanged writes neither file.
+		for _, file := range []string{world.MapGenSettingsFile, world.MapSettingsFile} {
+			if got := hn.config(id, file); got.Found {
+				t.Errorf("%s was written: %q", file, got.Data)
+			}
+		}
 	}
 }
 
@@ -818,11 +794,6 @@ func TestGenerateCustomProblemsAreShownAndNothingIsMade(t *testing.T) {
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `href="#mg-width"`) || hn.worldCount() != 1 {
 		t.Errorf("status %d, %d worlds\n%s", rec.Code, hn.worldCount(), rec.Body.String())
 	}
-	// The same problem in the other way's hidden fields is not shown.
-	rec = hn.postLong(PathGenerate, generateForm("mode", "exchange", "exchange", fixture(t, "2.0.77.txt"), "mg.width", "wide"), c)
-	if rec.Code != http.StatusSeeOther {
-		t.Errorf("an exchange string refused for a settings problem: %d", rec.Code)
-	}
 }
 
 // SPEC 5.6, DESIGN 8.8: the preview asks for every planet of the line and Space Age, with the filled seed.
@@ -900,32 +871,6 @@ func TestPreviewKeepsTheFilledSeedForCustomMode(t *testing.T) {
 	}
 }
 
-// An exchange string carries its own seed; preview and world both use it.
-func TestExchangeStringSeedIsUsedByPreviewAndWorld(t *testing.T) {
-	prev := &fakePreviewer{}
-	hn := newGenerateHarness(t, prev)
-	c := hn.signIn()
-	hn.withActive("2.0.77")
-	form := generateForm("mode", "exchange", "exchange", fixture(t, "2.0.77.txt"))
-	hn.postLong(PathGeneratePreview, form, c)
-	form.Set("name", "Made")
-	id := idFromLocation(t, hn.postLong(PathGenerate, form, c))
-	if m := hn.meta(id); m.NewMap == nil || m.NewMap.Seed == nil || *m.NewMap.Seed != prev.got[0].Seed {
-		t.Errorf("seed %+v, previewed %d", m.NewMap, prev.got[0].Seed)
-	}
-}
-
-func TestPreviewOfAnExchangeStringSendsBothFiles(t *testing.T) {
-	prev := &fakePreviewer{}
-	hn := newGenerateHarness(t, prev)
-	c := hn.signIn()
-	hn.withActive("2.0.77")
-	hn.postLong(PathGeneratePreview, generateForm("mode", "exchange", "exchange", fixture(t, "2.0.77.txt")), c)
-	if len(prev.got) != 1 || len(prev.got[0].MapGenSettings) == 0 || len(prev.got[0].MapSettings) == 0 {
-		t.Fatalf("requests %+v", prev.got)
-	}
-}
-
 // A bad form makes no preview; for htmx, step 3's preview slot shows the
 // errors and the form stays as it is.
 func TestPreviewRefusesABadFormWithoutCallingTheGame(t *testing.T) {
@@ -933,7 +878,7 @@ func TestPreviewRefusesABadFormWithoutCallingTheGame(t *testing.T) {
 	hn := newGenerateHarness(t, prev)
 	c := hn.signIn()
 	hn.withActive("2.0.77")
-	form := generateForm("mode", "exchange", "exchange", "nonsense")
+	form := generateForm("seed", "-4")
 	rec := hn.postLong(PathGeneratePreview, form, c)
 	if rec.Code != http.StatusBadRequest || len(prev.got) != 0 {
 		t.Errorf("plain: status %d, %d previews", rec.Code, len(prev.got))
@@ -942,7 +887,7 @@ func TestPreviewRefusesABadFormWithoutCallingTheGame(t *testing.T) {
 	if rec.Code != http.StatusOK || rec.Header().Get("HX-Retarget") != "" || len(prev.got) != 0 {
 		t.Errorf("htmx: status %d, headers %v", rec.Code, rec.Header())
 	}
-	if !strings.Contains(rec.Body.String(), "Foreman could not read this as a map exchange string.") {
+	if !strings.Contains(rec.Body.String(), "Enter the seed as a whole number") {
 		t.Error("htmx answer lacks the error")
 	}
 }
@@ -995,23 +940,6 @@ func TestPreviewFailuresSayWhatToDo(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// SPEC 5.6: a string whose settings layout the world's version cannot read is refused on the form, with the versions that would work.
-func TestGenerateRefusesAnExchangeStringWithAnotherLayout(t *testing.T) {
-	hn := newGenerateHarness(t, nil)
-	c := hn.signIn()
-	hn.withActive("2.1.24")
-	rec := hn.postLong(PathGenerate, generateForm("mode", "exchange", "exchange", fixture(t, "2.1.9.txt"), "game_version_typed", "2.1.24", "map_key", "2.1|1"), c)
-	body := rec.Body.String()
-	if rec.Code != http.StatusBadRequest || !strings.Contains(body, "map settings do not fit Factorio 2.1.24") || !strings.Contains(body, "up to, but not including,") || hn.worldCount() != 1 {
-		t.Errorf("status %d, %d worlds\n%s", rec.Code, hn.worldCount(), body)
-	}
-	// A string made by the world's own version is fine.
-	rec = hn.postLong(PathGenerate, generateForm("mode", "exchange", "exchange", fixture(t, "2.1.24.txt"), "game_version_typed", "2.1.24", "map_key", "2.1|1"), c)
-	if rec.Code != http.StatusSeeOther {
-		t.Errorf("own version: %d", rec.Code)
 	}
 }
 
@@ -1094,5 +1022,24 @@ func TestNoStylesheetNamesGenActions(t *testing.T) {
 		if strings.Contains(string(css), ".gen-actions") {
 			t.Errorf("static/css/%s still names .gen-actions", p.File)
 		}
+	}
+}
+
+// SPEC 5.12: a favorites list Foreman cannot read is logged, and step 1
+// says so where the chooser stands, never that there are no favorites.
+func TestGenerateSaysTheFavoritesCouldNotBeRead(t *testing.T) {
+	hn, _ := newFavoritesHarness(t)
+	c := hn.signIn()
+	lockFolder(t, favoritesFolder(t))
+	rec := hn.get(PathGenerate, withCookie(c))
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, `id="favorite-chooser-unreadable"`) || !strings.Contains(body, "Foreman could not read the favorites") {
+		t.Errorf("status %d\n%s", rec.Code, body)
+	}
+	if strings.Contains(body, `id="favorite-chooser-empty"`) {
+		t.Error("the page says there are no favorites")
+	}
+	if !strings.Contains(hn.logs.String(), "list favorites") {
+		t.Errorf("the failed read is not logged:\n%s", hn.logs.String())
 	}
 }

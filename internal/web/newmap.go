@@ -363,7 +363,7 @@ func (s *server) handleNewMap(w http.ResponseWriter, r *http.Request, u store.Us
 	cat, why, fix := s.catalogue(r.Context(), r, p.World)
 	p.Builtin, p.BuiltinFix = why, fix
 	in := newMapInput(p.World, cat)
-	f := MapForm{cat: cat, Mode: modeSettings, Preset: defaultPreset, Line: in.Line,
+	f := MapForm{cat: cat, Preset: defaultPreset, Line: in.Line,
 		Presets: mapgen.Presets(in.Line), MapKey: in.MapKey, Tab: tabResources}
 	seed := MapGenText{}
 	meta, err := s.readWorldMeta(p.World.ID)

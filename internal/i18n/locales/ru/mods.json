@@ -525,6 +525,7 @@
   "mods.builtin.space_age": "Space Age",
   "mods.builtin.quality": "Качество",
   "mods.builtin.elevated_rails": "Надземные рельсы",
+  "mods.builtin.recycler": "Переработчик",
   "mods.hit.clash.label": "Почему {mod} может здесь не работать",
   "mods.hit.clash.dlc_on": "{mod} не может работать вместе с {dlc}. Выключите Space Age для этого мира или выберите другой мод.",
   "mods.hit.clash.dlc_off": "Для {mod} нужен {dlc}, который входит в Space Age. Включите Space Age для этого мира или выберите другой мод.",
