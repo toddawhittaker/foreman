@@ -399,14 +399,15 @@ func TestMCPNewMapRefusesAWorldThatCannotTakeIt(t *testing.T) {
 	for _, c := range []struct {
 		name, id, set, get string
 	}{
-		{"with a save", made, "already has a save", "already has a save"},
-		{"not waiting for a map", plain, "not waiting for a new map", "not waiting for a new map"},
-		{"archived", archived, "archived", ""},
+		// set_new_map words a refusal as step 3 does; get_new_map keeps its own.
+		{"with a save", made, inEnglish(i18n.M("newmap.why.made")), "already has a save"},
+		{"not waiting for a map", plain, inEnglish(i18n.M("newmap.why.made")), "not waiting for a new map"},
+		{"archived", archived, inEnglish(i18n.M("newmap.why.archived")), ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			tree, audits := dataStat(t, r.worlds.Dirs()), len(r.audit())
 			res, _ := call(t, r.cs, "set_new_map", map[string]any{"world_id": c.id, "preset": "rich-resources"})
-			if !res.IsError || !strings.Contains(resultText(res), c.set) {
+			if !res.IsError || resultText(res) != c.set {
 				t.Errorf("set_new_map: %q, want %q", resultText(res), c.set)
 			}
 			res, _ = call(t, r.cs, "get_new_map", map[string]any{"world_id": c.id})
@@ -480,8 +481,8 @@ func TestMCPSetNewMapRefusedWhileTheServerRuns(t *testing.T) {
 	r.startStillWaiting(id)
 	tree, audits := dataStat(t, r.worlds.Dirs()), len(r.audit())
 	res, _ := call(t, r.cs, "set_new_map", map[string]any{"world_id": id, "preset": "rich-resources"})
-	if !res.IsError || !strings.Contains(resultText(res), "running or starting") {
-		t.Errorf("set_new_map: %q", resultText(res))
+	if want := inEnglish(i18n.M("newmap.error.running")); !res.IsError || resultText(res) != want {
+		t.Errorf("set_new_map: %q, want %q", resultText(res), want)
 	}
 	if diff := diffStat(tree, dataStat(t, r.worlds.Dirs())); diff != "" || len(r.audit()) != audits {
 		t.Errorf("a refusal changed something: %s", diff)
@@ -503,8 +504,8 @@ func TestMCPSetNewMapRefusedAfterACrashAndWhileBusy(t *testing.T) {
 	r.waitState(id, game.StateCrashed)
 	tree, audits := dataStat(t, r.worlds.Dirs()), len(r.audit())
 	res, _ := call(t, r.cs, "set_new_map", map[string]any{"world_id": id, "preset": "marathon"})
-	if !res.IsError || !strings.Contains(resultText(res), "running or starting") {
-		t.Errorf("after a crash (%s): %q", r.ctrl.Status(id).State, resultText(res))
+	if want := inEnglish(i18n.M("newmap.error.running")); !res.IsError || resultText(res) != want {
+		t.Errorf("after a crash (%s): %q, want %q", r.ctrl.Status(id).State, resultText(res), want)
 	}
 	if diff := diffStat(tree, dataStat(t, r.worlds.Dirs())); diff != "" || len(r.audit()) != audits {
 		t.Errorf("a refusal changed something: %s", diff)
@@ -517,8 +518,8 @@ func TestMCPSetNewMapRefusedAfterACrashAndWhileBusy(t *testing.T) {
 	}
 	defer unlock()
 	res, _ = call(t, r.cs, "set_new_map", map[string]any{"world_id": busy, "preset": "marathon"})
-	if !res.IsError || resultText(res) != inEnglish(msgBusy()) {
-		t.Errorf("busy world: %q, want %q", resultText(res), inEnglish(msgBusy()))
+	if want := inEnglish(i18n.M("newmap.error.busy")); !res.IsError || resultText(res) != want {
+		t.Errorf("busy world: %q, want %q", resultText(res), want)
 	}
 }
 
@@ -593,8 +594,8 @@ func TestMCPSetNewMapRefusedWhenTheStateIsUnknown(t *testing.T) {
 	r.waitState(id, game.StateUnknown)
 	tree, audits := dataStat(t, r.worlds.Dirs()), len(r.audit())
 	res, _ := call(t, r.cs, "set_new_map", map[string]any{"world_id": id, "preset": "marathon"})
-	if !res.IsError || resultText(res) != errNewMapServerUp.Error() {
-		t.Errorf("set_new_map: %q", resultText(res))
+	if want := inEnglish(i18n.M("newmap.error.running")); !res.IsError || resultText(res) != want {
+		t.Errorf("set_new_map: %q, want %q", resultText(res), want)
 	}
 	if diff := diffStat(tree, dataStat(t, r.worlds.Dirs())); diff != "" || len(r.audit()) != audits {
 		t.Errorf("a refusal changed something: %s", diff)
@@ -609,8 +610,8 @@ func TestMCPSetNewMapSaysTheMapIsMadeBeforeTheServerRuns(t *testing.T) {
 	r.startStillWaiting(id)
 	r.copySave(id, "2.1.24-no-space-age.zip")
 	res, _ := call(t, r.cs, "set_new_map", map[string]any{"world_id": id, "preset": "marathon"})
-	if !res.IsError || !strings.Contains(resultText(res), "already has a save") {
-		t.Errorf("set_new_map: %q", resultText(res))
+	if want := inEnglish(i18n.M("newmap.why.made")); !res.IsError || resultText(res) != want {
+		t.Errorf("set_new_map: %q, want %q", resultText(res), want)
 	}
 }
 
