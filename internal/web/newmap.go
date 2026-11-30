@@ -29,7 +29,7 @@ const setupDoneQuery = "setup"
 // the note that says why (SPEC 5.6).
 const newMapSkippedQuery = "skipped"
 
-// NewMapPage is step 3 of the guided Generate: the map settings and preview
+// NewMapPage is step 4 of the guided Generate: the map settings and preview
 // of a world whose map is not made yet, laid out from the planets its mods
 // add (SPEC 5.6).
 type NewMapPage struct {
@@ -168,7 +168,7 @@ var newMapSaveIdle = func(s *server, id string) error {
 	return s.newMapIdle(id)
 }
 
-// NewMapForm is the map part of step 3, with the world it is for.
+// NewMapForm is the map part of step 4, with the world it is for.
 type NewMapForm struct {
 	MapForm
 	ID       string
@@ -177,7 +177,7 @@ type NewMapForm struct {
 	SpaceAge bool
 }
 
-// RefreshPath is where step 3's settings are redrawn.
+// RefreshPath is where step 4's settings are redrawn.
 func (f NewMapForm) RefreshPath() string { return newMapPath(f.ID) + "/refresh" }
 
 func (NewMapPage) templateName() string { return "newmap" }
@@ -287,7 +287,7 @@ func flowSteps(id string, current int, noModSettings bool) []FlowStep {
 	return steps
 }
 
-// newMapRoutes registers step 3. The preview endpoints stay Generate's.
+// newMapRoutes registers step 4. The preview endpoints stay Generate's.
 func (s *server) newMapRoutes() {
 	s.flowModSettingsRoutes()
 	s.handleLong("GET "+PathNewMap, s.requireUser(s.handleNewMap))
@@ -295,9 +295,9 @@ func (s *server) newMapRoutes() {
 	s.handleUpload("POST "+PathNewMap+"/refresh", fixedLimit(generateFormLimit), s.requireUser(s.handleNewMapRefresh))
 }
 
-// newMapWorld reads the world of a step 3 request, and the page that says
+// newMapWorld reads the world of a step 4 request, and the page that says
 // why its map cannot be set, if it cannot: only an Unfinished world, one
-// with new_map and no save, has step 3 (SPEC 5.6).
+// with new_map and no save, has step 4 (SPEC 5.6).
 func (s *server) newMapWorld(w http.ResponseWriter, r *http.Request, u store.User) (NewMapPage, bool) {
 	sum, ok := s.findWorld(w, r, u)
 	if !ok {
@@ -338,13 +338,13 @@ func (s *server) catalogue(ctx context.Context, r *http.Request, sum world.Summa
 	return cat, why, fix
 }
 
-// newMapInput is what step 3's map form is laid out for.
+// newMapInput is what step 4's map form is laid out for.
 func newMapInput(sum world.Summary, cat mapgen.Catalogue) mapInput {
 	line, _ := mapgen.Line(sum.GameVersion)
 	return mapInput{Line: line, Cat: cat, MapKey: mapKey(line, cat.SpaceAge), Version: sum.GameVersion}
 }
 
-// handleNewMap shows step 3. Without wait the page comes at once, and its
+// handleNewMap shows step 4. Without wait the page comes at once, and its
 // script loads the form, which waits for the world's planet list; without
 // script the page reloads itself with wait (SPEC 5.6, 17.19).
 func (s *server) handleNewMap(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -446,7 +446,7 @@ func newMapForm(sum world.Summary, f MapForm) NewMapForm {
 	return NewMapForm{MapForm: f, ID: sum.ID, Name: sum.Name, Version: sum.GameVersion, SpaceAge: f.cat.SpaceAge}
 }
 
-// readNewMap reads a posted step 3 form with the world's own catalogue.
+// readNewMap reads a posted step 4 form with the world's own catalogue.
 func (s *server) readNewMap(r *http.Request, p *NewMapPage, kind readKind) (world.NewMapFiles, bool) {
 	cat, why, fix := s.catalogue(r.Context(), r, p.World)
 	p.Builtin, p.BuiltinFix = why, fix
@@ -459,7 +459,7 @@ func (s *server) readNewMap(r *http.Request, p *NewMapPage, kind readKind) (worl
 	return files, ok
 }
 
-// handleNewMapRefresh redraws step 3's settings for a changed preset or the
+// handleNewMapRefresh redraws step 4's settings for a changed preset or the
 // reset; the browser swaps in only the parts that change.
 func (s *server) handleNewMapRefresh(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !s.readForm(w, r) {
@@ -506,7 +506,7 @@ func fillFromExchange(f *NewMapForm) bool {
 	return true
 }
 
-// handleNewMapSave saves step 3's map settings (SPEC 5.6). It takes no
+// handleNewMapSave saves step 4's map settings (SPEC 5.6). It takes no
 // snapshot, as the world has no save yet (SPEC 11.3). A running or starting
 // server is refused: its first start makes the map from what it read.
 func (s *server) handleNewMapSave(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -537,32 +537,54 @@ func (s *server) handleNewMapSave(w http.ResponseWriter, r *http.Request, u stor
 		s.page(w, r, http.StatusConflict, u.Username, p)
 		return
 	}
-	// Checked under the world's lock, so a start cannot slip in between.
-	id := p.World.ID
-	files.Idle = func() error { return newMapSaveIdle(s, id) }
-	err := s.worlds.SetNewMap(r.Context(), p.World.ID, files)
-	switch {
-	case err == nil:
-	case errors.Is(err, errNewMapServerUp):
-		p.SaveError = i18n.M("newmap.error.running")
-		p.SaveLinks = []NewMapLink{{ID: "newmap-to-server", Path: PathServer, Label: i18n.M("newmap.link.server")}}
-	case errors.Is(err, world.ErrBusy):
-		p.SaveError = i18n.M("newmap.error.busy")
-	case errors.Is(err, world.ErrMapMade), errors.Is(err, world.ErrNotNewMap):
-		p.SaveError = i18n.M("newmap.why.made")
-	case errors.Is(err, world.ErrWorldArchived):
-		p.SaveError = i18n.M("newmap.why.archived")
-	case errors.Is(err, world.ErrNewerFormat):
-		p.SaveError = i18n.M("newmap.why.newer")
-	default:
+	msg, err := s.saveNewMap(r.Context(), actor(u), p.World, files, p.Form.MapForm)
+	if err != nil {
 		s.fail(w, r, "save the world's map settings", err)
 		return
 	}
-	if !p.SaveError.IsZero() {
+	if !msg.IsZero() {
+		p.SaveError = msg
+		if msg.Key == "newmap.error.running" { // the refusal while the server is up
+			p.SaveLinks = []NewMapLink{{ID: "newmap-to-server", Path: PathServer, Label: i18n.M("newmap.link.server")}}
+		}
 		s.page(w, r, http.StatusConflict, u.Username, p)
 		return
 	}
-	s.audit(r.Context(), actor(u), AuditNewMap, p.World.ID, newMapDetail(p.Form.MapForm, p.World.GameVersion))
 	// Finish ends the flow on the world's page, which says the world is Ready.
 	http.Redirect(w, r, worldPath(p.World.ID)+"?"+setupDoneQuery+"=done", http.StatusSeeOther) //nolint:gosec // the id is a world Foreman found, a local path segment
+}
+
+// newMapRefusal words a refusal of a world's map settings as step 4 shows it,
+// or is zero for an error that is not one (SPEC 5.6).
+func newMapRefusal(err error) i18n.Msg {
+	switch {
+	case errors.Is(err, errNewMapServerUp):
+		return i18n.M("newmap.error.running")
+	case errors.Is(err, world.ErrBusy):
+		return i18n.M("newmap.error.busy")
+	case errors.Is(err, world.ErrMapMade), errors.Is(err, world.ErrNotNewMap):
+		return i18n.M("newmap.why.made")
+	case errors.Is(err, world.ErrWorldArchived):
+		return i18n.M("newmap.why.archived")
+	case errors.Is(err, world.ErrNewerFormat):
+		return i18n.M("newmap.why.newer")
+	}
+	return i18n.Msg{}
+}
+
+// saveNewMap saves a world's map settings for step 4 and set_new_map, and
+// records it (SPEC 5.6, 21). A refusal comes back as the message step 4
+// shows; any other failure as the error. The server check runs under the
+// world's lock, so a start cannot slip in between.
+func (s *server) saveNewMap(ctx context.Context, by game.Actor, sum world.Summary, files world.NewMapFiles, f MapForm) (i18n.Msg, error) {
+	id := sum.ID
+	files.Idle = func() error { return newMapSaveIdle(s, id) }
+	if err := s.worlds.SetNewMap(ctx, id, files); err != nil {
+		if msg := newMapRefusal(err); !msg.IsZero() {
+			return msg, nil
+		}
+		return i18n.Msg{}, err
+	}
+	s.audit(ctx, by, AuditNewMap, id, newMapDetail(f, sum.GameVersion))
+	return i18n.Msg{}, nil
 }

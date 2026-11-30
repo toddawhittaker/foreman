@@ -17,7 +17,7 @@ var (
 	ErrWorldArchived = errors.New("this world is archived. Unarchive it first")
 )
 
-// NewMapFiles is what step 3 of the guided flow saves (SPEC 5.6): the
+// NewMapFiles is what step 4 of the guided flow saves (SPEC 5.6): the
 // game's preset name and seed, and the two map settings files, complete
 // under ADR 0010. Empty file data means no file, as for an unchanged
 // preset.
@@ -33,7 +33,7 @@ type NewMapFiles struct {
 	Idle func() error
 }
 
-// SetNewMap saves step 3 for a world that has new_map and no save: it
+// SetNewMap saves step 4 for a world that has new_map and no save: it
 // writes or removes config/map-gen-settings.json and
 // config/map-settings.json through the writer Generate uses, and sets the
 // preset and seed in new_map. It takes the world's lock, so a busy world

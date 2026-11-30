@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"html"
 	"image"
 	"image/color"
 	"image/png"
@@ -152,6 +154,8 @@ func TestTerritoryRefusalsAreWorded(t *testing.T) {
 		{"memory", vulcanusForm(), &game.PreviewError{ExitCode: 137, OOM: true}, "The game ran out of memory finding the demolisher territories.", 1, true},
 		{"game failed", vulcanusForm(), &game.PreviewError{ExitCode: 1}, "The game could not find the demolisher territories.", 1, true},
 		{"other", vulcanusForm(), errors.New("docker is gone"), "The game could not find the demolisher territories.", 1, true},
+		{"control mod taken", vulcanusForm(), fmt.Errorf("%w: x", game.ErrControlModTaken), html.EscapeString(i18n.English.T("mapgen.preview.control_mod_taken")), 1, false},
+		{"invalid request", vulcanusForm(), fmt.Errorf("%w: x", game.ErrPreviewInvalid), "The game could not find the demolisher territories.", 1, false},
 		{"above the size cap", vulcanusForm("preview_size", "3200"), nil, "The settings have problems, so the demolisher territories were not found.", 0, false},
 		{"no space age", vulcanusForm("space_age", "", "map_key", "2.1|0"), nil, "Only Space Age worlds have demolisher territories", 0, false},
 		{"bad settings", vulcanusForm("preview_size", "999"), nil, "The settings have problems, so the demolisher territories were not found.", 0, false},
@@ -170,6 +174,10 @@ func TestTerritoryRefusalsAreWorded(t *testing.T) {
 			}
 			if strings.Contains(body, "data-territory-retry") != tc.retry {
 				t.Errorf("retry offered: %v, want %v", !tc.retry, tc.retry)
+			}
+			// A refused run is not Foreman's fault (SPEC 5.6, ADR 0033).
+			if (tc.name == "control mod taken" || tc.name == "invalid request") && strings.Contains(hn.logs.String(), `"level":"ERROR"`) {
+				t.Errorf("logged as an error:\n%s", hn.logs.String())
 			}
 		})
 	}

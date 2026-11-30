@@ -163,6 +163,23 @@ type Snapshot struct {
 	Manifest
 	// manifestBytes is the size of snapshot.json, set only by a count.
 	manifestBytes uint64
+	// world is the id of the world this snapshot was just taken of, set
+	// only where Foreman takes one or reuses an open run's (SPEC 6.2). A
+	// writer that must follow a snapshot refuses any other.
+	world string
+}
+
+// errNoSnapshotFirst refuses a write to a world's files that does not follow
+// a snapshot of that world (SPEC 6.2). Only a bug in Foreman reaches it.
+var errNoSnapshotFirst = errors.New("the snapshot this change needs was not taken, so nothing was changed")
+
+// checkSnapshotFirst refuses unless before is a snapshot Foreman took of
+// world id for the change about to be written.
+func checkSnapshotFirst(id string, before Snapshot) error {
+	if before.world == "" || before.world != id {
+		return errNoSnapshotFirst
+	}
+	return nil
 }
 
 // Automatic reports whether retention may remove the snapshot (SPEC 6.6).
@@ -229,15 +246,15 @@ func (m *Manager) AutoSnapshot(id, reason, label, by string) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
-	m.pruneOrWarn(id)
+	m.pruneOrWarn(id, s.Name)
 	return s, nil
 }
 
-// pruneOrWarn applies retention after a snapshot that worked. A failure
-// leaves an extra snapshot behind, which harms nothing, so it is only
-// logged rather than failing the operation the snapshot came before.
-func (m *Manager) pruneOrWarn(id string) {
-	if err := m.prune(id); err != nil {
+// pruneOrWarn applies retention after the snapshot named taken worked. A
+// failure leaves an extra snapshot behind, which harms nothing, so it is
+// only logged rather than failing the operation the snapshot came before.
+func (m *Manager) pruneOrWarn(id, taken string) {
+	if err := m.pruneAfter(id, taken); err != nil {
 		m.log.Warn("could not remove old automatic snapshots", "world", id, "error", err)
 	}
 }
@@ -285,7 +302,7 @@ func (m *Manager) snapshot(id, reason, label, by string, viaToken bool) (Snapsho
 		_ = snaps.RemoveAll(partial)
 		return Snapshot{}, err
 	}
-	return Snapshot{Name: name, Manifest: man}, nil
+	return Snapshot{Name: name, Manifest: man, world: id}, nil
 }
 
 func (m *Manager) fillSnapshot(w, snaps *os.Root, dir string, man *Manifest) error {
@@ -659,7 +676,12 @@ func (m *Manager) TrimCount(ctx context.Context, keep int) (snapshots, worlds in
 
 // prune removes a world's automatic snapshots beyond the newest
 // KeepAutomatic. Manual and before-delete snapshots are never removed.
-func (m *Manager) prune(id string) error {
+func (m *Manager) prune(id string) error { return m.pruneAfter(id, "") }
+
+// pruneAfter is prune right after the snapshot named taken. That one is
+// never removed, whatever its time: it is the undo of the change about to
+// be made, and a clock moved back can make it sort as the oldest.
+func (m *Manager) pruneAfter(id, taken string) error {
 	list, err := m.Snapshots(id)
 	if err != nil {
 		return err
@@ -669,6 +691,11 @@ func (m *Manager) prune(id string) error {
 		return err
 	}
 	defer func() { _ = snaps.Close() }()
+	// It counts as the newest, so retention keeps the same number.
+	if i := slices.IndexFunc(list, func(s Snapshot) bool { return s.Name == taken }); i > 0 {
+		s := list[i]
+		list = slices.Insert(slices.Delete(list, i, i+1), 0, s)
+	}
 	for _, s := range automaticToRemove(list, m.KeepAutomatic()) {
 		if err := removeAside(snaps, s.Name, PrefixDeleting+randomSuffix()); err != nil {
 			return err

@@ -9,8 +9,9 @@
 <section class="confirm">
   <p>{{t "common.confirm.will"}}</p>
   <ul>
-    <li>{{t "favorites.delete.removes"}}</li>
-    <li>{{t "favorites.delete.keeps"}}</li>
+    {{- range .Will}}
+    <li>{{msgHTML .}}</li>
+    {{- end}}
   </ul>
   <form method="post" action="{{.Favorite.DeletePath}}" novalidate>
     <div class="actions">

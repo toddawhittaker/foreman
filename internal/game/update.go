@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -27,8 +26,8 @@ var updateSteps = [][]string{{StepDownload}, stopSteps, {StepSnapshotUpdate, Ste
 // stops or starts. Every check that could refuse runs before the game is
 // stopped; a missing image is downloaded before the stop too. The game is
 // stopped gracefully, the "Before update" snapshot taken, the version set,
-// and the game started again only if it was running. A refusal by the pre-start check is a
-// *PrecheckError. Run it with a context that outlives the request.
+// and the game started again only if it was running. The pre-start check's problems are a *PrecheckError: a refusal
+// before the stop, the update failing after it. Run it with a context that outlives the request.
 func (c *Controller) Update(ctx context.Context, id, version string, by Actor, stop StopOptions, opts StartOptions) error {
 	countdown, err := stopCountdown(stop)
 	if err != nil {
@@ -45,13 +44,17 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 		return err
 	}
 	detail := updateDetail(meta.GameVersion, version, opts)
-	// Not IsRefusal errors, but still refusals: nothing was done.
+	// A newer Foreman's world is never changed, so it is refused before the
+	// stop, which would save the game (SPEC 5.1).
+	if meta.Newer() {
+		return c.checkFailed(ctx, by, AuditUpdate, id, detail, Refusal(world.ErrNewerFormat))
+	}
 	if err := world.CheckUpdateTarget(meta, version); err != nil {
-		return c.refused(ctx, by, AuditUpdate, id, detail, err)
+		return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
 	}
 	// A game the stop would refuse is refused before the download.
 	if _, err := c.planStop(ctx, c.world(id)); err != nil && !errors.Is(err, ErrNotRunning) {
-		return c.refused(ctx, by, AuditUpdate, id, detail, err)
+		return c.checkFailed(ctx, by, AuditUpdate, id, detail, stopRefusal(err))
 	}
 	opts.running = IsRunning(c.Status(id).State)
 	if _, err := c.precheckReadOnly(ctx, id, version, opts); err != nil {
@@ -88,16 +91,8 @@ func updateDetail(from, to string, opts StartOptions) string {
 // updateLocked runs the update steps. The caller holds the world's lock.
 func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, version, ref string, countdown time.Duration, opts StartOptions) error {
 	id := o.w.id
-	o.begin(StepDownload)
-	if _, err := c.docker.InspectImage(ctx, ref); errors.Is(err, docker.ErrNotFound) {
-		if err := c.docker.PullImage(ctx, ref); err != nil {
-			return fmt.Errorf("download %s: %w", ref, err)
-		}
-		o.done(StepDownload)
-	} else if err != nil {
+	if err := c.downloadStep(ctx, o, ref); err != nil {
 		return err
-	} else {
-		o.skip(StepDownload)
 	}
 
 	wasRunning, err := c.stopIfRunning(ctx, o, countdown)
@@ -106,7 +101,8 @@ func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, versi
 	}
 
 	o.begin(StepSnapshotUpdate)
-	if _, err := c.worlds.AutoSnapshot(id, world.ReasonGameUpdate, world.LabelBeforeUpdate, by.Username); err != nil {
+	snap, err := c.worlds.AutoSnapshot(id, world.ReasonGameUpdate, world.LabelBeforeUpdate, by.Username)
+	if err != nil {
 		return fmt.Errorf("take the snapshot before the update: %w", err)
 	}
 	o.done(StepSnapshotUpdate)
@@ -114,7 +110,7 @@ func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, versi
 	o.begin(StepSetVersion)
 	// Once the snapshot is taken the version is set, even if a forced stop
 	// arrives, so the world never sits between versions.
-	if err := c.worlds.SetGameVersionHeld(id, version); err != nil {
+	if err := c.worlds.SetGameVersionHeld(id, snap, version); err != nil {
 		return err
 	}
 	o.done(StepSetVersion)
@@ -147,9 +143,25 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 		return world.Snapshot{}, err
 	}
 	defer unlock()
+	// A newer Foreman's world is never changed, and a newer Foreman's
+	// snapshot is never put back, so both are refused before the stop,
+	// which would save the game (SPEC 5.1). There is no refused rollback to
+	// audit.
+	meta, err := c.readMeta(id)
+	if err != nil {
+		return world.Snapshot{}, err
+	}
+	if meta.Newer() {
+		return world.Snapshot{}, Refusal(world.ErrNewerFormat)
+	}
 	snap, version, err := c.worlds.RollbackTarget(id)
 	if err != nil {
 		return world.Snapshot{}, err
+	}
+	// Checked before the audit entry and any stop, so its refusal is a
+	// refusal, not a failure.
+	if err := c.worlds.CheckSnapshotFormat(id, snap.Name); err != nil {
+		return world.Snapshot{}, Refusal(err)
 	}
 	if err := c.audit(ctx, by, AuditRollback, id, "to "+version+" from snapshot "+snap.Name); err != nil {
 		return world.Snapshot{}, err

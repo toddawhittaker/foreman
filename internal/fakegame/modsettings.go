@@ -311,9 +311,9 @@ func modVersions(mods string) map[string]string {
 	out := map[string]string{}
 	entries, _ := os.ReadDir(mods)
 	for _, e := range entries {
-		base, ok := strings.CutSuffix(e.Name(), ".zip")
-		if i := strings.LastIndexByte(base, '_'); ok && i > 0 {
-			out[base[:i]] = base[i+1:]
+		if base, ok := strings.CutSuffix(e.Name(), ".zip"); ok {
+			name, version, _ := world.SplitModFile(base)
+			out[name] = version
 		}
 	}
 	return out

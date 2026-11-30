@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/toddawhittaker/foreman/internal/game"
@@ -499,10 +500,13 @@ func modSettingsPageCases() []pageCase {
 	base := ModSettingsPage{World: w, Loaded: true, Startup: startup, Map: mapGroups, PerUser: perUser, HasFile: true, Fingerprint: "f", Seen: "s", CountdownForm: CountdownForm{Countdown: "60"}}
 	running := base
 	running.Running, running.NewMap = true, true
+	inRun := base
+	inRun.RunSnapshot = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 	return []pageCase{
 		{"mod settings loading", "todd", 200, ModSettingsPage{World: w}},
 		{"mod settings", "todd", 200, base},
 		{"mod settings new map running", "todd", 200, running},
+		{"mod settings in a run", "todd", 200, inRun},
 		{"mod settings run error", "todd", 200, ModSettingsPage{World: w, Loaded: true, HasFile: true, RunError: i18n.M("mods.settings.edit.run.no_image", "version", "2.0.77"), ImageLink: PathServer}},
 		{"mod settings empty", "todd", 200, ModSettingsPage{World: w, Loaded: true, Changed: true}},
 		{"mod settings no change", "todd", 200, ModSettingsPage{World: w, Loaded: true, NoChange: true}},
@@ -914,4 +918,53 @@ func TestModSettingsPageWithWaitHoldsTheForm(t *testing.T) {
 	if strings.Contains(page, "hx-trigger=\"load\"") {
 		t.Error("the waited page still loads the form by script")
 	}
+}
+
+// SPEC 21.8, ADR 0014: the editor's "What saving does" list says what
+// change_mod_settings says, a new snapshot or the open run's kept one.
+func TestModSettingsWillMatchesThePage(t *testing.T) {
+	for _, c := range modSettingsPageCases() {
+		p := c.page.(ModSettingsPage)
+		if !p.Loaded || len(p.Startup) == 0 {
+			continue
+		}
+		t.Run(c.name, func(t *testing.T) { wantWill(t, modSettingsWill(p), pageText(t, p)) })
+	}
+}
+
+// ADR 0014, SPEC 21.8: inside an open run of mod changes the editor's
+// summary line says the run's snapshot is kept, not that saving takes one,
+// and change_mod_settings opens with the same line.
+func TestModSettingsSummaryInARunKeepsTheSnapshot(t *testing.T) {
+	for _, c := range modSettingsPageCases() {
+		if c.name != "mod settings in a run" {
+			continue
+		}
+		p := c.page.(ModSettingsPage)
+		summary := modSettingsWill(p)[0]
+		if strings.Contains(summary, "takes a snapshot") || !strings.Contains(summary, "2026-11-02 12:00 UTC") {
+			t.Errorf("the summary in a run does not name the kept snapshot: %q", summary)
+		}
+		if words := pageText(t, p); !strings.Contains(words, summary) {
+			t.Errorf("the page lacks the summary %q:\n%s", summary, words)
+		}
+		return
+	}
+	t.Fatal("no in-a-run case")
+}
+
+// ADR 0014: on a stopped world inside an open run of mod changes, the
+// editor names the run's snapshot as kept and takes no new one.
+func TestModSettingsPageInARunKeepsTheSnapshot(t *testing.T) {
+	for _, c := range modSettingsPageCases() {
+		if c.name != "mod settings in a run" {
+			continue
+		}
+		words := pageText(t, c.page)
+		if !strings.Contains(words, "Keep the snapshot from 2026-11-02 12:00 UTC") || strings.Contains(words, "Take a snapshot of") {
+			t.Errorf("the editor in a run does not name the kept snapshot:\n%s", words)
+		}
+		return
+	}
+	t.Fatal("no in-a-run case")
 }

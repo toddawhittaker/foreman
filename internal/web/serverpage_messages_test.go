@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -15,16 +16,19 @@ var (
 	msgT1 = msgT0.Add(5 * time.Minute)
 )
 
+// refusal is the pre-start check refusing a start before it began, as
+// Start returns it.
 func refusal(anyway bool) error {
-	return &game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{
-		{Kind: world.ProblemModMissing, Text: "A mod is missing.", Mods: []string{"m"}, StartAnyway: anyway}}}}
+	return game.Refusal(&game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{
+		{Kind: world.ProblemModMissing, Text: "A mod is missing.", Mods: []string{"m"}, StartAnyway: anyway}}}})
 }
 
 // errSaveNewer is a plain refusal, with no "Start anyway": the pre-start
-// check's answer to a save newer than the world's game (SPEC 7.4).
-var errSaveNewer = &game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Kind: world.ProblemSaveNewer,
+// check's answer, before a start began, to a save newer than the world's
+// game (SPEC 7.4).
+var errSaveNewer = game.Refusal(&game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Kind: world.ProblemSaveNewer,
 	Save: "base.zip", SaveVersion: "2.1.24", GameVersion: "2.1.20",
-	Text: "The save base.zip was made by Factorio 2.1.24, newer than this world's Factorio 2.1.20. An older game cannot load it."}}}}
+	Text: "The save base.zip was made by Factorio 2.1.24, newer than this world's Factorio 2.1.20. An older game cannot load it."}}}})
 
 // SPEC 8.7: the crash message names the game's reason and links to the full
 // log on the Console page, and shows no raw log lines.
@@ -84,6 +88,18 @@ func TestStartBlocked(t *testing.T) {
 		}), true},
 		{"image missing", serverCase(game.StateStopped, func(p *ServerPage) {
 			p.Result, p.HaveResult = actionResult{Action: game.AuditStart, Err: game.ErrImageMissing}, true
+		}), false},
+		// The check after a restart's stop fails the restart rather than
+		// refusing it, and a Start is refused the same way (SPEC 7.4).
+		{"restart's check after the stop", serverCase(game.StateStopped, func(p *ServerPage) {
+			p.Result, p.HaveResult = actionResult{Action: game.AuditRestart, Err: errors.Unwrap(errSaveNewer)}, true
+		}), true},
+		{"update's check after the version", serverCase(game.StateStopped, func(p *ServerPage) {
+			p.Result, p.HaveResult = actionResult{Action: game.AuditUpdate, Version: "2.1.24", Err: errors.Unwrap(errSaveNewer)}, true
+		}), true},
+		// A refused update changed nothing, so the world's own Start may work.
+		{"refused update", serverCase(game.StateStopped, func(p *ServerPage) {
+			p.Result, p.HaveResult = actionResult{Action: game.AuditUpdate, Version: "2.1.25", Err: errSaveNewer}, true
 		}), false},
 	}
 	for _, c := range cases {

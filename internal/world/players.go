@@ -3,6 +3,7 @@ package world
 import (
 	"errors"
 	"io/fs"
+	"os"
 )
 
 // PlayersFile is the name of Foreman's record of the players of the save the
@@ -27,24 +28,23 @@ func (m *Manager) ReadPlayersRecord(id string) ([]byte, error) {
 }
 
 // WritePlayersRecord replaces the world's players.json atomically. It takes
-// no snapshot (SPEC 5.1).
+// no snapshot (SPEC 5.1). A world a newer Foreman wrote is not changed:
+// that is ErrNewerFormat.
 func (m *Manager) WritePlayersRecord(id string, b []byte) error {
 	root, err := m.OpenWorld(id)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = root.Close() }()
+	if _, err := readChangeable(root); errors.Is(err, ErrNewerFormat) {
+		return err
+	}
 	return WriteFileAtomic(root, PlayersFile, b)
 }
 
-// RemovePlayersRecord removes the world's players.json. A world without one
-// is not an error.
-func (m *Manager) RemovePlayersRecord(id string) error {
-	root, err := m.OpenWorld(id)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = root.Close() }()
+// removePlayersFile removes players.json from a world's folder; one already
+// gone is fine.
+func removePlayersFile(root *os.Root) error {
 	if err := root.Remove(PlayersFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}

@@ -12,7 +12,7 @@
 // While a "Show resource amounts" box is ticked, the large view's or the One
 // planet picture's, the amounts of the planet shown in that place are asked
 // for once the picture is there, and its patches labelled.
-// Step 3 of the guided Generate loads its form after the page (SPEC 5.6), so
+// Step 4 of the guided Generate loads its form after the page (SPEC 5.6), so
 // the script starts once the form is in; every other page starts at once.
 function startPreviewWithForm(start) {
   document.addEventListener("DOMContentLoaded", () => {
@@ -30,8 +30,8 @@ function startPreviewWithForm(start) {
 startPreviewWithForm(() => {
   const strings = JSON.parse(document.getElementById("i18n").textContent);
   const formEl = () => document.getElementById("generate-form");
-  // Generate's radio is ticked for the settings, and step 3 has the settings only, in a hidden field.
-  const settingsMode = () => formEl().querySelector('#mode-settings:checked, input[type="hidden"][name="mode"][value="settings"]');
+  // Step 4 has the settings only, in a hidden field.
+  const settingsMode = () => formEl().querySelector('input[type="hidden"][name="mode"][value="settings"]');
   const button = () => document.getElementById("preview-button");
   if (!formEl() || !button()) return;
   const path = button().getAttribute("formaction");
@@ -393,14 +393,6 @@ startPreviewWithForm(() => {
     territories(true);
   });
 
-  // A pasted exchange string is needed before there is anything to draw.
-  function nothingToDraw() {
-    const form = formEl();
-    const exchange = form.querySelector("#mode-exchange");
-    const text = form.querySelector("#exchange-string");
-    return exchange && exchange.checked && text && text.value.trim() === "";
-  }
-
   // A draw after a settings change (change true) made in the large view
   // shows a drawing line there, as the page does, not read out, and says
   // when the new map is ready.
@@ -410,11 +402,6 @@ startPreviewWithForm(() => {
     dropAsked();
     waiting = false;
     const n = sent;
-    if (nothingToDraw()) {
-      const slot = document.getElementById("preview");
-      if (slot) slot.replaceChildren();
-      return;
-    }
     // Sent as htmx sends a form, URL-encoded.
     const body = new URLSearchParams(new FormData(formEl()));
     body.set("auto", "1");
@@ -557,13 +544,11 @@ startPreviewWithForm(() => {
     const slot = el("preview-chart");
     const reply = html && new DOMParser().parseFromString(html, "text/html").getElementById("chart-reply");
     if (!reply) {
-      const msg = document.createElement("div");
-      msg.className = "message message--error";
-      const p = document.createElement("p");
-      p.textContent = box.dataset.failed;
-      msg.append(p);
-      slot.replaceChildren(msg);
-      announce(box.dataset.failed);
+      // The server sent the box, so its bold word and its words are in the
+      // page's language. An alert added after load is often missed (VoiceOver
+      // on iOS), so the announcer says the box once and the box has no role.
+      slot.replaceChildren(el("preview-chart-failed").content.cloneNode(true));
+      announce(words(slot.querySelector(".message")));
       return;
     }
     slot.replaceChildren(...reply.childNodes);
@@ -758,7 +743,7 @@ startPreviewWithForm(() => {
     known = [];
   }
 
-  // Generate and step 3 each redraw their settings at their own refresh path.
+  // Generate and step 4 each redraw their settings at their own refresh path.
   const refreshPath = /\/(generate|new-map)\/refresh$/;
   const isRefresh = (e) => refreshPath.test(e.detail.pathInfo ? e.detail.pathInfo.requestPath : "");
   document.body.addEventListener("htmx:beforeRequest", (e) => {

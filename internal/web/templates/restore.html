@@ -25,21 +25,8 @@
   {{- end}}
   <p>{{t "common.confirm.will"}}</p>
   <ul>
-    {{- if .Deleted}}
-    <li>{{tHTML "server.restore.recreate" "folder" (code (print "worlds/" .WorldID)) "count" (len .Snapshot.Files) "size" (bytes .Snapshot.Size)}}</li>
-    <li>{{t "server.restore.keep"}}</li>
-    {{- else}}
-    {{- if .Running}}
-    <li>{{t "server.restore.stop_first"}}</li>
-    <li>{{t "server.restore.then_snapshot" "world" .WorldName "label" (m "worlds.snapshot.label.before_restore")}}</li>
-    {{- else}}
-    <li>{{t "server.restore.first_snapshot" "world" .WorldName "label" (m "worlds.snapshot.label.before_restore")}}</li>
-    {{- end}}
-    <li>{{tHTML "server.restore.replace" "folder" (code (print "worlds/" .WorldID)) "count" (len .Snapshot.Files) "size" (bytes .Snapshot.Size)}}</li>
-    {{- if .Running}}
-    <li>{{t "server.restore.start"}}</li>
-    {{- end}}
-    <li>{{t "server.restore.keep_undo" "label" (m "worlds.snapshot.label.before_restore")}}</li>
+    {{- range .Will}}
+    <li>{{msgHTML .}}</li>
     {{- end}}
   </ul>
   <form method="post" action="{{.Path}}" novalidate>

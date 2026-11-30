@@ -291,10 +291,15 @@ func (d *Daemon) pull(w http.ResponseWriter, r *http.Request) {
 	d.mu.Lock()
 	d.pulls = append(d.pulls, ref)
 	msg, fail := d.pullFail[ref]
-	if !fail {
+	gone := d.pullGone[ref]
+	if !fail && !gone {
 		d.images[ref] = true
 	}
 	d.mu.Unlock()
+	if gone {
+		reply(w, http.StatusNotFound, "manifest for "+ref+" not found: manifest unknown: manifest unknown")
+		return
+	}
 	enc := json.NewEncoder(w)
 	_ = enc.Encode(map[string]string{"status": "Pulling from " + ref})
 	if fail {

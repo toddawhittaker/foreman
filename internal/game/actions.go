@@ -57,10 +57,6 @@ const (
 	LabelStartAnyway  = "Before start anyway"
 )
 
-// ActionRestore names a restore in Operation.Action. Restores are not in
-// this version's audit log (SPEC 12.9).
-const ActionRestore = "restore"
-
 // StartOptions changes how Start treats the pre-start check.
 type StartOptions struct {
 	// Anyway starts despite problems that each allow it (SPEC 7.4), after a
@@ -126,7 +122,7 @@ func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartO
 		return err
 	}
 	defer unlock()
-	if err := c.checkArchived(ctx, by, AuditStart, id); err != nil {
+	if err := c.checkStartable(ctx, by, AuditStart, id); err != nil {
 		return err
 	}
 	if err := c.checkActive(ctx, id); err != nil {
@@ -179,24 +175,34 @@ func isArchived(err error) bool {
 	return ok && se.Kind == StartArchived
 }
 
-// checkArchived refuses a start or restart of an archived world before
-// anything else runs, and records the refusal. launchLocked refuses again
-// for every other way a game is started. The caller holds the world's
-// lock, which archiving takes too, so the flag cannot change meanwhile. A
-// world.json that cannot be read is left to the pre-start check, which says
-// so.
-func (c *Controller) checkArchived(ctx context.Context, by Actor, action, id string) error {
-	if !c.archived(id) {
-		return nil
+// checkStartable refuses a start or restart of a world that may not start
+// before anything else runs, and records the refusal. launchLocked refuses
+// again for every other way a game is started. The caller holds the world's
+// lock, which archiving takes too, so world.json cannot change meanwhile.
+func (c *Controller) checkStartable(ctx context.Context, by Actor, action, id string) error {
+	if err := c.startRefusal(id); err != nil {
+		return c.refused(ctx, by, action, id, "", Refusal(err))
 	}
-	return c.refused(ctx, by, action, id, "", errArchived())
+	return nil
 }
 
-// archived reports whether the world is archived; an unreadable world.json
-// is not.
-func (c *Controller) archived(id string) bool {
+// startRefusal is why the world may not start, or nil: a newer Foreman
+// wrote it, and a start changes the world, which this Foreman may not
+// (SPEC 5.1), or it is archived (SPEC 5.9), in the same order as
+// planSwitch. A world.json that cannot be read is left to the pre-start
+// check, which says so. The error is plain: a check before an action wraps
+// it in Refusal, and launchLocked's, inside one, is that action failing.
+func (c *Controller) startRefusal(id string) error {
 	meta, err := c.readMeta(id)
-	return err == nil && meta.Archived
+	switch {
+	case err != nil:
+		return nil
+	case meta.Newer():
+		return world.ErrNewerFormat
+	case meta.Archived:
+		return errArchived()
+	}
+	return nil
 }
 
 // checkActive refuses a start of a world that is not the active one: a
@@ -881,7 +887,7 @@ func (c *Controller) Restart(ctx context.Context, id string, by Actor, stop Stop
 	// A schedule's restart of a stopped game skips on its own, so it is not
 	// refused here (SPEC 7.12).
 	if opts.running || !stop.OnlyRunning {
-		if err := c.checkArchived(ctx, by, AuditRestart, id); err != nil {
+		if err := c.checkStartable(ctx, by, AuditRestart, id); err != nil {
 			return err
 		}
 	}

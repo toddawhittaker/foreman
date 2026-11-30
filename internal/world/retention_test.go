@@ -94,3 +94,43 @@ func TestAutomaticToRemoveKeepsManualAndNewestUpdate(t *testing.T) {
 		t.Fatalf("removes %d, want 3", got)
 	}
 }
+
+// Retention never removes the snapshot it runs right after, even when the
+// clock went back and that snapshot is the oldest: it is the undo of the
+// change about to be made (SPEC 6.2, 6.6).
+func TestRetentionKeepsTheSnapshotJustTakenWhenTheClockWentBack(t *testing.T) {
+	m, _ := newTestManager(t)
+	id := seedWorld(t, m)
+	m.SetKeepAutomatic(1)
+	m.now = func() time.Time { return t0.Add(time.Hour) }
+	takeAutos(t, m, id, 1)
+	m.now = func() time.Time { return t0 }
+	s, err := m.AutoSnapshot(id, ReasonSettings, LabelBeforeSettings, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Snapshot(id, s.Name); err != nil {
+		t.Fatalf("the snapshot just taken is gone: %v", err)
+	}
+}
+
+// The same holds for the "Before restore" snapshot, the restore's undo.
+func TestRetentionKeepsTheBeforeRestoreSnapshotWhenTheClockWentBack(t *testing.T) {
+	m, _ := newTestManager(t)
+	id := seedWorld(t, m)
+	m.SetKeepAutomatic(1)
+	m.now = func() time.Time { return t0.Add(time.Hour) }
+	takeAutos(t, m, id, 1)
+	manual, err := m.TakeSnapshot(id, "mine", "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.now = func() time.Time { return t0 }
+	before, err := m.Restore(t.Context(), id, manual.Name, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Snapshot(id, before.Name); err != nil {
+		t.Fatalf("the restore's undo is gone: %v", err)
+	}
+}

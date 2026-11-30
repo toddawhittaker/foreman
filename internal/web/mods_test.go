@@ -2,6 +2,7 @@ package web
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -385,7 +386,7 @@ func TestInstallAppliesThePlanAndOffersUndo(t *testing.T) {
 	wantIn(t, "plan", plain(body), "Install alpha in Base?", "Install 2 mods", "Before mod change", "Download 2 mods")
 	wantIn(t, "plan rows", planRows(body), "beta 1.0.0 (alpha needs it)")
 	v := planValues(t, body)
-	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", v))
+	g.wantRedirectTo(PathServerResult, g.post(modsPath(id)+"/plan", v))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -409,6 +410,39 @@ func TestInstallAppliesThePlanAndOffersUndo(t *testing.T) {
 	}
 }
 
+// SPEC 9.13, 17.9; DESIGN 6, "Toasts": a mod change of the active world that
+// ends at once has its toast sent to the asking page's live stream before the
+// browser follows the answer. The Server page the answer sends the admin to
+// follows that own action, so it still shows the toast, once.
+func TestQuickModChangeToastShowsAfterItsOwnAction(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("beta", "1.0.0")
+	id := g.world20("Base")
+	_, body := g.getStatus(kindPlanPath(id, mods.KindInstall, "beta"))
+
+	resp := g.openEvents(id, true)
+	defer func() { _ = resp.Body.Close() }()
+	events := bufio.NewReader(resp.Body)
+	rep := g.post(modsPath(id)+"/plan", planValues(t, body))
+	g.wantRedirectTo(PathServerResult, rep)
+	for {
+		name, data, err := readEvent(t, events)
+		if err != nil {
+			t.Fatalf("the stream ended before the change's toast: %v", err)
+		}
+		if name == "toast" && strings.Contains(plain(data), "Installed beta in Base.") {
+			break
+		}
+	}
+
+	wantIn(t, "the load after the change", plain(g.get(rep.Header.Get("Location"))), "Installed beta in Base.")
+	for _, path := range []string{PathServerResult, PathServer} {
+		if page := g.get(path); strings.Contains(page, "data-toast-key=\"done.") {
+			t.Errorf("%s shows the change's toast again", path)
+		}
+	}
+}
+
 // SPEC 9.14, 17.8: a mods folder that changed after the plan was
 // shown applies nothing and shows the new plan.
 func TestPlanChangedAppliesNothing(t *testing.T) {
@@ -426,7 +460,7 @@ func TestPlanChangedAppliesNothing(t *testing.T) {
 		t.Error("a changed plan was applied")
 	}
 	// The new plan can be confirmed.
-	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
+	g.wantRedirectTo(PathServerResult, g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -503,7 +537,7 @@ func TestDroppingASaveModNeedsConfirmation(t *testing.T) {
 		t.Fatalf("unconfirmed drop: %d\n%s", rep.StatusCode, rep.body)
 	}
 	v.Set("confirm-drops", "1")
-	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", v))
+	g.wantRedirectTo(PathServerResult, g.post(modsPath(id)+"/plan", v))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -564,7 +598,7 @@ func TestSyncUnresolvedChoices(t *testing.T) {
 	if rep.StatusCode != http.StatusOK || !strings.Contains(rep.body, `id="act-apply"`) || !strings.Contains(rep.body, "from the uploaded zip") {
 		t.Fatalf("upload answer: %d\n%s", rep.StatusCode, rep.body)
 	}
-	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
+	g.wantRedirectTo(PathServerResult, g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -585,7 +619,7 @@ func TestModUpload(t *testing.T) {
 	if staged := planValues(t, rep.body).Get("staged"); !strings.HasPrefix(staged, world.PrefixModStaging) {
 		t.Errorf("the upload was staged as %q, want the prefix %q", staged, world.PrefixModStaging)
 	}
-	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
+	g.wantRedirectTo(PathServerResult, g.post(modsPath(id)+"/plan", planValues(t, rep.body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -603,6 +637,29 @@ func TestModUpload(t *testing.T) {
 	}
 }
 
+// SPEC 9.5: an uploaded zip removed after its plan was drawn (a restart's
+// recovery, another tab's cancel) is worded as gone on the next plan, not as
+// a failure of the server.
+func TestStagedZipRemovedMidPlanIsGone(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.world20("Base")
+	rep := g.postMultipart(modsPath(id)+"/upload", [][2]string{{"kind", "upload"}}, "mod", "whatever.zip", modZip(t, "delta", "3.2.1"))
+	if rep.StatusCode != http.StatusOK {
+		t.Fatalf("upload: %d\n%s", rep.StatusCode, rep.body)
+	}
+	v := planValues(t, rep.body)
+	staged := v.Get("staged")
+	if err := g.worlds.RemoveStaged(staged); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := g.getStatus(planPath(id, v)); code != http.StatusBadGateway || !strings.Contains(body, "no longer on the server") {
+		t.Errorf("plan page after the zip was removed: %d\n%s", code, body)
+	}
+	if rep := g.post(modsPath(id)+"/plan", v); rep.StatusCode == http.StatusSeeOther || !strings.Contains(rep.body, "no longer on the server") {
+		t.Errorf("post after the zip was removed: %d", rep.StatusCode)
+	}
+}
+
 // SPEC 9.6: mod-settings.dat goes in through the snapshotted change and
 // comes back out as a download.
 func TestModSettingsUploadAndDownload(t *testing.T) {
@@ -615,7 +672,7 @@ func TestModSettingsUploadAndDownload(t *testing.T) {
 	}
 	data := []byte("\x02\x00settings")
 	rep := g.postMultipart(modsPath(id)+"/mod-settings.dat", [][2]string{{"fingerprint", fp[1]}}, "settings", "mod-settings.dat", data)
-	g.wantRedirectTo(PathServer, rep)
+	g.wantRedirectTo(PathServerResult, rep)
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}

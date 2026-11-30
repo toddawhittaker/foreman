@@ -36,6 +36,7 @@ var (
 	ErrURLHasUser    = errors.New("the webhook address holds a user name or password")
 	ErrURLNotDiscord = errors.New("the webhook address is not a Discord webhook address")
 	ErrURLNoTopic    = errors.New("the webhook address names no ntfy topic")
+	ErrURLRefused    = errors.New("the webhook address is this machine, a link-local address or Foreman's Docker connection, which webhooks may not reach")
 	ErrKeyMissing    = errors.New("a Pushover key was not given")
 	ErrKeyInvalid    = errors.New("a Pushover key holds a character other than a letter or digit, or is too long")
 )
@@ -115,6 +116,9 @@ func CheckURL(p Preset, raw string) (string, error) {
 	host := strings.ToLower(u.Hostname())
 	if host == "" || u.Opaque != "" {
 		return "", ErrURLInvalid
+	}
+	if refusedName(u.Hostname()) {
+		return "", ErrURLRefused
 	}
 	switch p {
 	case Discord:

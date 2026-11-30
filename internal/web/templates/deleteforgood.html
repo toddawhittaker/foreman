@@ -9,9 +9,9 @@
 <section class="confirm">
   <p>{{t "common.confirm.will"}}</p>
   <ul>
-    <li>{{tHTML "worlds.deleted.forgood.removes" "count" .Count "folder" (code (printf "snapshots/%s" .World.ID)) "size" (bytes .Bytes)}}</li>
-    <li>{{t "worlds.deleted.forgood.frees" "size" (bytes .Frees)}}</li>
-    <li>{{t "worlds.deleted.forgood.undo"}}</li>
+    {{- range .Will}}
+    <li>{{msgHTML .}}</li>
+    {{- end}}
   </ul>
   <form method="post" action="{{.Path}}" novalidate>
     {{template "required-note"}}

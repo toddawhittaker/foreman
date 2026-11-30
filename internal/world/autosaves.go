@@ -202,7 +202,8 @@ func readAutosaves(root *os.Root) ([]autosave, error) {
 
 // PlanAutosaveTidyHeld works out the tidy a start makes for slots S
 // (SPEC 11.6). ok is false when there is nothing to do, including when an
-// admin chose an autosave to load next. The caller holds Lock(id) and
+// admin chose an autosave to load next; a world a newer Foreman wrote is
+// refused (SPEC 5.1). The caller holds Lock(id) and
 // keeps it until ApplyAutosaveTidyHeld, so the files do not change.
 func (m *Manager) PlanAutosaveTidyHeld(id string, slots int, loaded string) (t AutosaveTidy, ok bool, err error) {
 	root, err := m.OpenWorld(id)
@@ -210,7 +211,7 @@ func (m *Manager) PlanAutosaveTidyHeld(id string, slots int, loaded string) (t A
 		return AutosaveTidy{}, false, err
 	}
 	defer func() { _ = root.Close() }()
-	meta, err := ReadMeta(root)
+	meta, err := readChangeable(root)
 	if err != nil {
 		return AutosaveTidy{}, false, err
 	}
@@ -226,8 +227,12 @@ func (m *Manager) PlanAutosaveTidyHeld(id string, slots int, loaded string) (t A
 
 // ApplyAutosaveTidyHeld makes the tidy's file changes in order (SPEC
 // 11.6). A rename keeps the file's modification time. The caller holds
-// Lock(id), and has taken the snapshot and written the audit entry first.
-func (m *Manager) ApplyAutosaveTidyHeld(id string, t AutosaveTidy) error {
+// Lock(id) and has written the audit entry; before is the snapshot it took
+// for the tidy, and any other is refused (SPEC 6.2).
+func (m *Manager) ApplyAutosaveTidyHeld(id string, before Snapshot, t AutosaveTidy) error {
+	if err := checkSnapshotFirst(id, before); err != nil {
+		return err
+	}
 	root, err := m.OpenWorld(id)
 	if err != nil {
 		return err

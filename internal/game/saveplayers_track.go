@@ -79,7 +79,8 @@ func (c *Controller) tracked(id string) *trackedWorld {
 // writes it back, under one mutex per world (SPEC 8.14). A world without a
 // record, or with one that cannot be read, gives f a zero Record. Nothing
 // is written when f returns an error, leaves the record without a format
-// version, or changes nothing. A write tells the world's pages.
+// version, or changes nothing, or in a world a newer Foreman wrote, which
+// Foreman does not change (SPEC 5.1). A write tells the world's pages.
 func (c *Controller) updatePlayersRecord(id string, f func(*saveplayers.Record) error) error {
 	t := c.tracked(id)
 	t.mu.Lock()
@@ -117,7 +118,11 @@ func (c *Controller) updateRecordLocked(id string, f func(*saveplayers.Record) e
 	if bytes.Equal(b, old) {
 		return false, nil
 	}
-	if err := c.worlds.WritePlayersRecord(id, b); err != nil {
+	err = c.worlds.WritePlayersRecord(id, b)
+	if errors.Is(err, world.ErrNewerFormat) {
+		return false, nil
+	}
+	if err != nil {
 		return false, err
 	}
 	c.world(id).hub.Publish(Update{Kind: UpdateSavePlayers})

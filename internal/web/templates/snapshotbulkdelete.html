@@ -5,12 +5,10 @@
 {{define "content" -}}
 {{with .Page}}
 {{template "pagehead" $}}
-{{- range .Going}}
-{{- if .Rollback}}
+{{- range .RollbackWarnings}}
 <div class="message message--warning">
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "worlds.snapshots.bulk.rollback" "label" (snapLabel .Snapshot) "world" .WorldName "version" .Rollback}}</p>
+  <p>{{template "message-word" "warning"}} {{msgHTML .}}</p>
 </div>
-{{- end}}
 {{- end}}
 {{- if .Going}}
 <section class="confirm">
@@ -21,9 +19,9 @@
   </ul>
   <p>{{t "common.confirm.will"}}</p>
   <ul>
-    <li>{{tHTML "worlds.snapshots.bulk.folders" "folder" (code "snapshots")}}</li>
-    <li>{{t "worlds.snapshots.bulk.frees" "size" (bytes .Frees)}}</li>
-    <li>{{t "worlds.snapshots.bulk.leaves"}}</li>
+    {{- range .Will}}
+    <li>{{msgHTML .}}</li>
+    {{- end}}
   </ul>
   <form method="post" action="{{.Path}}" novalidate>
     {{- range .Going}}

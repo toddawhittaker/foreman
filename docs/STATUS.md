@@ -25,8 +25,10 @@ batch 17 (the Epic 12 test-drive findings) is done. Fixes batch 18 (mod icons
 from the world's zips, and the star map) is done too and closes the gap
 that Fixes batch 17 left for mod icons. Fixes batch 19 (spots of fluid tiles
 in the resource count) is done, and so is fixes batch 20 (UI consistency).
-Gate A (SPEC 19.1) passed on 2026-11-05. Gate B (SPEC 19.2) was skipped for
-now, at Todd's choice, when the Mod settings epic started; it is still owed
+Fixes batch 21, the balanced e2e slices batch and the code audit fix batch
+(defects, security fixes and refactorings from a whole-code audit) are done
+too. Gate A (SPEC 19.1) passed on 2026-11-05. Gate B (SPEC 19.2) was skipped
+for now, at my choice, when the Mod settings epic started; it is still owed
 before Gate C.
 
 Each section describes the game images pinned at its time. Since fixes
@@ -5786,3 +5788,138 @@ chance. It changes how the checks run, never what they check. The plan was
   days, so `make e2e-times` needs separate green full runs, not reruns of
   one.
 - Tests that wait on the real clock cost about 10 test-minutes (#1111).
+
+## Fixes batch: code audit
+
+Serves SPEC 5.1, 6, 7, 8, 12, 14, 17 and 21, and DESIGN 7. A whole-code
+audit (six architect reviews, one per area, and one security review of
+every place that takes outside input) found defects, security gaps and
+rules written twice that had drifted. The batch fixed the defects that
+stand in the way of Gate C and the refactorings that made wrong behaviour
+likely; the rest is filed as issues. The plan was #1118. The task pull
+requests were #1119 to #1141, #1143 to #1148 and #1183 (#1142 was
+closed); this section and the SPEC folds came in #1180. Its lasting rule on
+refusals is ADR 0039.
+
+### Delivered
+
+- **Game control and refusals (T2, #1122; T2d, #1131; T2e, #1136; T5,
+  #1127; T7, #1123; T13, #1133; T13b, #1141; T16, #1132; T8, #1134;
+  #1137).** Only a check made before an operation begins is a refusal; the
+  same error after the operation changed something is a failure, so the
+  page, the audit log and the Undo offer agree (SPEC 7.13). `IsRefusal` is
+  the one refusal list for the pages and the audit log. A failed update
+  download is an `ImageDownloadError`, including the 404 "no image" case,
+  and says what to do next: a missing image links the version picker, and
+  any other pull failure offers the same update again. An active-world
+  update lands on the Server page's result, and one that failed after
+  setting the version offers its rollback. A failed check after a
+  restart's stop or an update's new version keeps Start blocked. `Status`
+  and `server_status` report version, image and save only while a game is
+  live, so a stopped world no longer shows the old run's version. The live
+  Server stream reads its world after it starts watching, sees every
+  operation end, and reloads saying "No active world" when its world moves
+  away or is deleted. The active world is found from its one row, so an
+  unreadable other world no longer turns the Server, Console and Chat pages
+  into a 500. A refused update of a world that is not active offers the
+  same fix as the Server page, the preview, resource count, territory run
+  and real-game picture word a failed run in one place, and a mod change of
+  the active world shows its result on the Server page. The world record's
+  container facts and crash history are grouped, each reset by one
+  assignment, and the game has one stop intent (idle, should run,
+  stopping) in place of two flags. The game-state rules are named once
+  (`MayBeUp`, `MayForceStop`, `EditsGoLive` in `internal/game/states.go`),
+  and a crashed game's list changes go to the game. The Console page and
+  the console tool send through one `sendConsole`, so the reply mask
+  (SPEC 14.8) exists once.
+- **Newer-format worlds (T1, #1126; #1128; #1130; T2e, #1136).** Foreman
+  never chooses to change a world a newer Foreman wrote (SPEC 5.1). Start,
+  Restart, MCP, a scheduled restart and every relaunch refuse it before a
+  container is made, with the newer-format wording and a refusal row in
+  the audit log. Restore, rollback and the players read refuse a running
+  newer world before it is stopped, and the players record, the RCON
+  password file and startup recovery leave its files alone. A players read
+  of a newer world runs once per save.
+- **Snapshots (T3, #1139; T3b, #1145; T6a, #1120; T6b, #1143; #1146).**
+  The four world writers (mod change, game version, autosave tidy, config
+  write) take the snapshot they follow and refuse any other, so the
+  snapshot-before-write rule is held in the world layer (SPEC 6.2). A
+  restore refuses a newer or unreadable snapshot before the game stops,
+  and ends any open run of mod changes, so the next change takes a fresh
+  snapshot; a failed restore keeps the run. Retention never removes the
+  snapshot it runs right after, even when the clock moved back (SPEC 6.5,
+  6.6). The mod settings editor and `change_mod_settings` name the open
+  run's kept snapshot (ADR 0014). A restore has one name in code.
+- **Webhooks and sign-in security (T9, #1124; T10, #1121).** Webhooks
+  refuse loopback, link-local, unspecified and Docker host targets, both
+  when saved and on every connection, and use no proxy from the
+  environment (SPEC 8.11). AI clients confirm `add_webhook`, and
+  `change_webhook` with a new address (SPEC 21.8). A repeated trusted user
+  or groups header refuses the sign-in. With `FOREMAN_PUBLIC_URL` set,
+  setup is refused from any page but the public address, an IP address or
+  `localhost`. Setup's password hash runs inside the limit of 4, and the
+  unusable-hash log line names the user id. SPEC 12.5 records name
+  matching under header sign-in as an accepted risk, and the operator guide
+  warns about it.
+- **Web wording and accessibility (T11, #1125; T12, #1135; T17, #1138;
+  T18, #1119).** Every message box in the templates starts with its bold
+  word, guarded by a template scan, and a `message` partial exists. Dead
+  front-end code went (Generate's mode radios, `.plate__controls`, the
+  `#fm-refused` swap), the About and leave dialogs share one rule, and 52
+  screenshots are unchanged. Import's three ways in use the shared radio
+  card. Step 4's page and `set_new_map` share one save, so an AI client
+  reads the page's words for each refusal.
+- **Refactorings (T4, #1129; T14, #1144; #1140; #1147).** Every reader of
+  a mods folder splits `name_version` with `world.SplitModFile`, and the
+  origins take built-in mods from the game line. Stale step numbers and
+  comments state today's values, and the dead `planError` match and the
+  game layer's copy of `FactoryMapSetting` are gone. Four tests the merges
+  broke were fixed, two of them real-game tests.
+
+- **Integration fixes (T19a, #1148; T19b, #1183).** A review of the
+  whole batch closed the gaps between tasks. A mod change, like every other
+  action, refuses a newer-format world before it stops the game; the
+  newer-format error is a refusal only where a check before the operation
+  returns it, so a restore or rollback to a newer Foreman's snapshot reads
+  "Refused" and one inside an operation reads "Failed". Restore and its
+  check refuse a snapshot whose world.json is newer or unreadable by one
+  rule, with or without the game controller; a deleted world still
+  restores. An update whose check failed after it set the version says so,
+  keeps Start blocked with words for the update, and its Undo sentence and
+  button both name the rollback. The disabled Settings fields for a
+  restarting game are tied to their note for screen readers, a failed chart
+  is said once through the announcer, and the settings preview builds its
+  notes once for the page and the MCP tool.
+
+### Gaps left
+
+- Defects found and left out: the no-script preview page (#1149), the
+  recycler's title (#1150), a corrupt admin list (#1151), `generate_world`
+  favorite errors (#1152), a reused world id (#1153), a failed clear of
+  the chosen save (#1154), token scope and role (#1155), the save zip
+  checks (#1156), the favorites list read (#1157), a Stop racing a Start
+  (#1158), concurrent webhook edits (#1159), crash-looping counted as not
+  up (#1160), a public URL with a default port or a Unicode name (#1165),
+  a user zip named like a built-in mod (#1167), and the snapshot order
+  when the clock moves back (#1169).
+- Newer-format edges: a corrupt mod list can make the players read retry
+  (#1162), a hand-replaced `world.json` can race the guards (#1163), and a
+  kept or foreign `Snapshot` value passes the guard (#1164). A world
+  folder moved aside by hand looks deleted to restore (#1181), and restore
+  without the game controller accepts an unreadable live `world.json`
+  (#1182).
+- The live stream does not see a rename (#1161).
+- Four reset differences in the world record were kept as they were, to
+  be judged (#1168).
+- `get_new_map` still words two states in its own text (#1172), and
+  `mode=exchange` stays until the MCP tools stop posting it (#1174).
+- A refused restart, switch or update shows no step list (#1171).
+- No browser test covers a failed update download (#1166), and one
+  restore test cannot reach the marker put-back (#1170).
+- Structure debt, each as a checklist: web structure (#1175), scripts
+  (#1176), templates (#1177), domain (#1178), MCP and API (#1179), and CSS
+  as a comment on #1017.
+- A `DOCKER_HOST` that cannot be resolved refuses only its port until it
+  first resolves, and a Docker daemon listening on another address than
+  `DOCKER_HOST` is not known to Foreman and is not refused. SPEC 8.11
+  records the first.

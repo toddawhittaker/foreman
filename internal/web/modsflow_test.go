@@ -467,7 +467,7 @@ func TestServerPageMapNoteOnlyAfterAGoodModChange(t *testing.T) {
 		t.Error("a failed mod change has the note")
 	}
 	other := good
-	other.Result.Action = game.ActionRestore
+	other.Result.Action = game.AuditRestore
 	if other.MapNote() {
 		t.Error("a restore has the note")
 	}

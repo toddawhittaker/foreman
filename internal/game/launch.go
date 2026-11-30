@@ -25,14 +25,15 @@ type launch struct {
 
 // launchLocked starts the world's container, then waits until the game is
 // in game and answers over RCON (SPEC 7.3). The caller holds the world's
-// lock. Every start goes through here, so an archived world is refused for
-// a mod change, an update or a restore too (SPEC 5.9).
+// lock. Every start goes through here, so an archived world, or one a newer
+// Foreman wrote, is refused for a mod change, an update or a restore too
+// (SPEC 5.1, 5.9).
 func (c *Controller) launchLocked(ctx context.Context, o *opRun) error {
 	// Every start cancels the world's save reads before its container is
 	// made, whichever operation it is part of (SPEC 8.16).
 	defer c.beginStartSaveCopies(o.w.id)()
-	if c.archived(o.w.id) {
-		return errArchived()
+	if err := c.startRefusal(o.w.id); err != nil {
+		return err
 	}
 	p, err := c.prepareContainer(ctx, o)
 	if err != nil {
@@ -103,12 +104,16 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 	}
 	stale := c.dropContainerLocked(w)
 	// The container is fresh: Docker reports it created, with no restarts.
-	w.containerID, w.dockerStatus, w.logMark = cid, "created", w.logs.Mark()
-	w.seenRestarts, w.crashes, w.lastCrash = 0, nil, time.Time{}
-	w.stopping, w.crashLoop, w.crashedRun = false, false, false
+	w.containerFacts = containerFacts{
+		containerID: cid, dockerStatus: "created", logMark: w.logs.Mark(),
+		secrets: p.secrets, gameVersion: p.meta.GameVersion, image: p.image,
+	}
+	w.stopping = false
+	w.crashFacts = crashFacts{}
 	w.run = runState{save: p.save}
 	w.joins.Reset()
-	w.secrets, w.gameVersion, w.image = p.secrets, p.meta.GameVersion, p.image
+	// Kept as it was: unlike the other new-run sites, this one leaves the
+	// save count, which hears the last run ended from the map-loading line.
 	w.mu.Unlock()
 	closeRCON(stale)
 	o.show(StateStarting)

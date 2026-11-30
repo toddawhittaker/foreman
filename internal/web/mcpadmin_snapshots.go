@@ -57,34 +57,6 @@ type mcpRestoreOut struct {
 	UntrustedModSteps []string `json:"untrusted_mod_steps,omitempty"`
 }
 
-// restoreWill is the confirm page's list of what the restore does, in English
-// (SPEC 6.5).
-func restoreWill(p RestorePage) []string {
-	before := world.LabelBeforeRestore
-	size, count, folder := i18n.Size(p.Snapshot.Size()), len(p.Snapshot.Files), i18n.Code("worlds/"+p.WorldID)
-	var ms []i18n.Msg
-	switch {
-	case p.Deleted:
-		ms = append(ms, i18n.M("server.restore.recreate", "folder", folder, "count", count, "size", size), i18n.M("server.restore.keep"))
-	default:
-		if p.Running {
-			ms = append(ms, i18n.M("server.restore.stop_first"), i18n.M("server.restore.then_snapshot", "world", p.WorldName, "label", before))
-		} else {
-			ms = append(ms, i18n.M("server.restore.first_snapshot", "world", p.WorldName, "label", before))
-		}
-		ms = append(ms, i18n.M("server.restore.replace", "folder", folder, "count", count, "size", size))
-		if p.Running {
-			ms = append(ms, i18n.M("server.restore.start"))
-		}
-		ms = append(ms, i18n.M("server.restore.keep_undo", "label", before))
-	}
-	out := make([]string, len(ms))
-	for i, m := range ms {
-		out[i] = inEnglish(m)
-	}
-	return out
-}
-
 // restoreSeen is the state a restore preview shows (SPEC 21.8): the world
 // and snapshot, whether the world is gone, active or running, what the
 // snapshot holds, and the mod steps.
@@ -115,8 +87,8 @@ func (s *server) mcpRestoreSnapshot(ctx context.Context, req *mcp.CallToolReques
 		return nil, mcpRestoreOut{}, s.mcpFail("read the snapshot", err)
 	}
 	var steps []string
-	for _, m := range p.ModUndo {
-		steps = append(steps, inEnglish(m))
+	if len(p.ModUndo) > 0 {
+		steps = inEnglishAll(p.ModUndo)
 	}
 	seen := restoreSeen(p, steps)
 	preview := func() (*mcp.CallToolResult, mcpRestoreOut, error) {
@@ -124,7 +96,7 @@ func (s *server) mcpRestoreSnapshot(ctx context.Context, req *mcp.CallToolReques
 		if err != nil {
 			return nil, mcpRestoreOut{}, err
 		}
-		pv.Will = restoreWill(p)
+		pv.Will = inEnglishAll(p.Will())
 		if !p.Deleted {
 			pv.Snapshot = world.LabelBeforeRestore
 		}
@@ -152,9 +124,9 @@ func (s *server) mcpRestoreSnapshot(ctx context.Context, req *mcp.CallToolReques
 		stop = game.StopOptions{Countdown: s.stopCountdown(ctx)}
 	}
 	id, snap, by := p.WorldID, p.Snapshot.Name, mcpActor(req)
-	res, act, err := s.mcpRun(ctx, req, sum, game.ActionRestore, []string{id}, true, func(ctx context.Context) actionResult {
+	res, act, err := s.mcpRun(ctx, req, sum, game.AuditRestore, []string{id}, true, func(ctx context.Context) actionResult {
 		before, err := s.game.Restore(ctx, id, by, snap, stop)
-		res := s.finish(id, game.ActionRestore, err)
+		res := s.finish(id, game.AuditRestore, err)
 		res.Restored, res.Undo = snap, before.Name
 		return res
 	})
@@ -195,23 +167,10 @@ type mcpDeleteSnapshotsOut struct {
 	DeletedCount int `json:"deleted,omitempty"`
 }
 
-// bulkWill is the confirm page's list of what the delete does, in English
-// (SPEC 6.12).
+// bulkWill is the confirm page's rollback warnings and list of what the
+// delete does, in English (SPEC 6.12).
 func bulkWill(p SnapshotBulkDeletePage) []string {
-	var ms []i18n.Msg
-	for _, it := range p.Going() {
-		if it.Rollback != "" {
-			ms = append(ms, i18n.M("worlds.snapshots.bulk.rollback", "label", snapshotLabel(i18n.English, it.Snapshot), "world", it.WorldName, "version", it.Rollback))
-		}
-	}
-	ms = append(ms, i18n.M("worlds.snapshots.bulk.folders", "folder", i18n.Code("snapshots")),
-		i18n.M("worlds.snapshots.bulk.frees", "size", i18n.Size(p.Frees)),
-		i18n.M("worlds.snapshots.bulk.leaves"))
-	out := make([]string, len(ms))
-	for i, m := range ms {
-		out[i] = inEnglish(m)
-	}
-	return out
+	return inEnglishAll(append(p.RollbackWarnings(), p.Will()...))
 }
 
 // bulkSeen is the state the delete preview shows: what goes, what stays and

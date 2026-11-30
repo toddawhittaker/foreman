@@ -283,7 +283,7 @@ func deleteRefusal(w world.Summary, busy i18n.Msg) i18n.Msg {
 var busyActions = map[string]i18n.Msg{
 	game.AuditStart: i18n.M("worlds.busy.action.start"), game.AuditStop: i18n.M("worlds.busy.action.stop"),
 	game.AuditRestart: i18n.M("worlds.busy.action.restart"), game.AuditForceStop: i18n.M("worlds.busy.action.force_stop"),
-	game.AuditImageDownload: i18n.M("worlds.busy.action.image_download"), game.ActionRestore: i18n.M("worlds.busy.action.restore"),
+	game.AuditImageDownload: i18n.M("worlds.busy.action.image_download"), game.AuditRestore: i18n.M("worlds.busy.action.restore"),
 	game.AuditSwitch: i18n.M("worlds.busy.action.switch"), game.AuditUpdate: i18n.M("worlds.busy.action.update"),
 	game.AuditRollback: i18n.M("worlds.busy.action.rollback"), actionSnapshot: i18n.M("worlds.busy.action.snapshot"),
 	game.AuditMods: i18n.M("worlds.busy.action.mods"),
@@ -676,6 +676,16 @@ type DeletePage struct {
 	Busy i18n.Msg
 }
 
+// Will is the confirm page's list of what the delete does, which the
+// delete_world preview gives too (SPEC 5.10, 21.8).
+func (p DeletePage) Will() []i18n.Msg {
+	label, folder, size := i18n.M("worlds.snapshot.label.before_delete"), i18n.Code("worlds/"+p.World.ID), i18n.Size(p.World.DiskBytes)
+	if p.World.SizeUnknown {
+		return []i18n.Msg{i18n.M("worlds.delete.final_unknown", "label", label), i18n.M("worlds.delete.folder_unknown", "folder", folder), i18n.M("worlds.delete.keeps")}
+	}
+	return []i18n.Msg{i18n.M("worlds.delete.final", "label", label, "size", size), i18n.M("worlds.delete.folder", "folder", folder, "size", size), i18n.M("worlds.delete.keeps")}
+}
+
 func (DeletePage) templateName() string { return "delete" }
 func (DeletePage) navItem() string      { return PathWorlds }
 
@@ -794,6 +804,8 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 	if err := s.store.ClearModPlan(ctx, sum.ID); err != nil {
 		s.log.Warn("clear the mod plan of a deleted world", "world", sum.ID, "error", err)
 	}
+	// An open Server page of the world finds it gone and loads again.
+	s.runs.snapshotsChanged()
 	return nil
 }
 

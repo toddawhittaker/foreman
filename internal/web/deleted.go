@@ -138,6 +138,16 @@ type DeleteForGoodPage struct {
 	Error i18n.Msg
 }
 
+// Will is the confirm page's list of what deleting for good does, which the
+// delete_world_for_good preview gives too (SPEC 5.10, 21.8).
+func (p DeleteForGoodPage) Will() []i18n.Msg {
+	return []i18n.Msg{
+		i18n.M("worlds.deleted.forgood.removes", "count", p.Count(), "folder", i18n.Code("snapshots/"+p.World.ID), "size", i18n.Size(p.Bytes)),
+		i18n.M("worlds.deleted.forgood.frees", "size", i18n.Size(p.Frees)),
+		i18n.M("worlds.deleted.forgood.undo"),
+	}
+}
+
 func (DeleteForGoodPage) templateName() string { return "deleteforgood" }
 func (DeleteForGoodPage) navItem() string      { return PathWorlds }
 

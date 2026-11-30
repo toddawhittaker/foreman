@@ -786,7 +786,6 @@ var pageRestylesToFix = map[string]string{
 	"pages/generate.css .mod-settings-group.setting-row":                                                           "#1017",
 	"pages/generate.css .mod-settings-values.setting-row__body":                                                    "#1017",
 	"pages/generate.css .mod-settings.htmx-request .wait":                                                          "#1017",
-	"pages/generate.css .mode > .hint":                                                                             "#1017",
 	"pages/generate.css .mode-panel details > .field":                                                              "#1017",
 	"pages/generate.css .mode-panel input.mono":                                                                    "#1017",
 	"pages/generate.css .mode-panel textarea.mono":                                                                 "#1017",

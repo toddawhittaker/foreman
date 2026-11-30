@@ -45,6 +45,7 @@
   "notify.url.plain": "发往 http:// 地址的消息不加密发送。",
   "notify.url.unreadable": "无法读取已保存的地址。请重新输入地址。",
   "notify.url.user": "请输入不含用户名或密码的地址。",
+  "notify.url.refused": "请输入其他计算机上的地址。Webhook 不能访问 Foreman 所在的计算机（localhost）、链路本地地址（如 169.254.169.254）或 Foreman 使用的 Docker 连接。",
   "notify.url.discord": "请输入 Discord Webhook 地址，它以 https://discord.com/api/webhooks/ 开头。",
   "notify.url.ntfy": "请输入 ntfy 主题的地址，例如 https://ntfy.sh/your-topic。",
   "notify.url.preset": "要更改服务，请重新输入地址。",

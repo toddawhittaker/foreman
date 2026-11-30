@@ -70,7 +70,8 @@ type ServerPage struct {
 	ImageMissing bool
 	// Now is when the page was built, for the countdown's time left.
 	Now time.Time
-	// Rollback undoes an update that worked (SPEC 10.4); set only then.
+	// Rollback undoes an update that worked or that failed after setting
+	// the version (SPEC 10.4); set only then.
 	Rollback *RollbackOffer
 	// StartAnywaySnap is the newest "Before start anyway" snapshot, which a
 	// crash loop offers to restore (SPEC 17.9); set only while crash-looping.
@@ -232,9 +233,14 @@ func (p ServerPage) StateWord() i18n.Msg { return stateWord(p.Status.State) }
 // Reason says why the state is not known, or is zero.
 func (p ServerPage) Reason() i18n.Msg { return unknownMsg(p.Status.Unknown) }
 
-// GameVersion is the version the running game reports, else the world's.
+// GameVersion is the version the running game reports, else the world's,
+// or "" when the run's facts are not known, as the page and server_status
+// then show none (SPEC 7.1, 21.4).
 func (p ServerPage) GameVersion() string {
-	if p.Status.GameVersion != "" && p.FactsKnown() {
+	if !p.FactsKnown() {
+		return ""
+	}
+	if p.Status.GameVersion != "" {
 		return p.Status.GameVersion
 	}
 	return p.World.GameVersion
@@ -296,7 +302,7 @@ func loadLevel(v float64) string {
 	return ""
 }
 
-// Busy reports whether a start, stop, restart or restore is running.
+// Busy reports whether an operation is running.
 func (p ServerPage) Busy() bool { return p.Status.Operation != nil && !p.Status.Operation.Done }
 
 // The actions the page offers in the current state. An action that would
@@ -395,10 +401,42 @@ func (p ServerPage) StartBlocked() i18n.Msg {
 	if p.Status.State == game.StateCrashLooping {
 		return i18n.M("server.blocked.crash_loop", "world", p.World.Name)
 	}
-	if p.HaveResult && (p.Result.Action == game.AuditStart || p.Result.Action == game.AuditRestart) && game.IsRefusal(p.Result.Err) && !p.OffersAnyway() {
-		return i18n.M("server.blocked.refused", "world", p.World.Name)
+	if !p.startRefused() || p.OffersAnyway() {
+		return i18n.Msg{}
 	}
-	return i18n.Msg{}
+	// The last action was the update, so the line names it, and fixing the
+	// world is the way to keep its new version; the box offers the rollback.
+	if p.Result.Action == game.AuditUpdate {
+		return i18n.M("server.blocked.update", "version", p.Result.Version)
+	}
+	return i18n.M("server.blocked.refused", "world", p.World.Name)
+}
+
+// startRefused reports whether the last result is the pre-start check
+// holding the world back, so a Start now would be refused the same way: a
+// start or restart it refused, or the check a restart or update ran after
+// its stop or new version, which failed the action instead (SPEC 7.4). A
+// refused update changed nothing, so it says nothing of a Start.
+func (p ServerPage) startRefused() bool {
+	if !p.HaveResult {
+		return false
+	}
+	err := p.Result.Err
+	switch p.Result.Action {
+	case game.AuditStart, game.AuditRestart:
+		return game.IsRefusal(err) || checkFailed(err)
+	case game.AuditUpdate:
+		return checkFailed(err)
+	}
+	return false
+}
+
+// checkFailed reports whether err is the pre-start check run after the
+// action had changed something, which failed the action rather than
+// refusing it (SPEC 7.4).
+func checkFailed(err error) bool {
+	_, ok := errors.AsType[*game.PrecheckError](err)
+	return ok && !game.IsRefusal(err)
 }
 
 // OffersAnyway reports whether the last result's box offers to go ahead
@@ -496,8 +534,7 @@ func (p ServerPage) opSuperseded() bool {
 }
 
 func (p ServerPage) CanStop() bool {
-	s := p.Status.State
-	return !p.Busy() && (s == game.StateRunning || s == game.StateCrashed)
+	return !p.Busy() && game.IsRunning(p.Status.State)
 }
 
 func (p ServerPage) CanRestart() bool {
@@ -565,13 +602,7 @@ func (p ServerPage) SnapshotLeads() bool {
 	return p.runControls() && p.Status.State != game.StateCrashed
 }
 
-func (p ServerPage) CanForceStop() bool {
-	switch p.Status.State {
-	case game.StateStopped, game.StateCrashLooping, game.StateUnknown:
-		return false
-	}
-	return true
-}
+func (p ServerPage) CanForceStop() bool { return game.MayForceStop(p.Status.State) }
 
 // ActionsNote explains the actions left out, or is zero.
 func (p ServerPage) ActionsNote() i18n.Msg {
@@ -625,7 +656,7 @@ func (p ServerPage) OperationHeading() i18n.Msg {
 			return i18n.M("server.op.scheduled_restart")
 		}
 		return choose(failed, i18n.M("server.op.restart_failed"), i18n.M("server.op.restart"))
-	case game.ActionRestore:
+	case game.AuditRestore:
 		return choose(failed, i18n.M("server.op.restore_failed"), i18n.M("server.op.restore"))
 	case game.AuditUpdate:
 		return choose(failed, i18n.M("server.op.update_failed"), i18n.M("server.op.update"))
@@ -779,6 +810,12 @@ type Failure struct {
 	// UndoLabel names the snapshot Undo restores when it is not a "Before
 	// restore" one.
 	UndoLabel i18n.Msg
+	// UndoButton, when set, is the Undo button's whole label, so an action
+	// undone the same way after success and after failure reads the same.
+	UndoButton i18n.Msg
+	// UndoText, when set, is the sentence before the Undo button, matching
+	// UndoButton.
+	UndoText i18n.Msg
 	// Fix is the main fix a refusal offers first, such as matching the
 	// world's mods to its save (SPEC 9.8, 17.9), or nil.
 	Fix *Offer
@@ -835,6 +872,13 @@ func (p ServerPage) Failure() *Failure {
 	if p.Result.Action == game.AuditMods {
 		f.UndoLabel = i18n.M("worlds.snapshot.label.before_mods")
 	}
+	// An update that failed after setting the version is undone by its
+	// rollback, which puts the old version back with the save (SPEC 10.4).
+	if r := p.Rollback; r != nil && p.Result.Action == game.AuditUpdate {
+		f.Undo, f.UndoPath, f.UndoLabel = r.Snapshot.Name, r.Path, i18n.M("worlds.snapshot.label.before_update")
+		f.UndoButton = i18n.M("server.undo.update", "version", r.Version)
+		f.UndoText = i18n.M("server.failure.undo_update_text", "label", f.UndoLabel, "version", r.Version)
+	}
 	if p.Crashed() && p.CrashLeads() {
 		f.Earlier = p.Result.At
 	}
@@ -847,20 +891,23 @@ func (p ServerPage) Failure() *Failure {
 		if switching {
 			name = p.WorldNames[p.Result.Target]
 		}
-		f.Message = precheckLeadFor(pe.Check, switching, name)
+		lead := precheckLeadFor(pe.Check, switching, name)
 		if p.Result.Action == game.AuditUpdate {
-			f.Message = updatePrecheckLead(pe.Check, p.World.Name, p.Result.Version)
+			lead = updatePrecheckLead(pe.Check, p.World.Name, p.Result.Version)
+			// The check after the new version was set failed the start
+			// that follows it, so the update itself is done (SPEC 10.3).
+			if checkFailed(err) {
+				lead = i18n.M("server.precheck.update_set", "world", p.World.Name, "version", p.Result.Version)
+			}
 		}
-		if pe.Changed {
-			f.Message = join(changedLead, f.Message)
-		}
-		f.Problems = problemMsgs(pe.Check.Problems)
+		f.setPrecheck(pe, lead, p.resultWorldID())
 		if pe.Check.CanStartAnyway() {
 			f.Anyway = p.anyway(pe.Check)
 		}
-		f.Fix = precheckFix(pe.Check, p.resultWorldID())
 	case errors.Is(err, world.ErrModsChanged):
 		f.Message, f.Next = failureText(err), &Offer{Path: modsPath(p.World.ID), Label: i18n.M("mods.changed.next")}
+	case errors.As(err, &de) && p.Result.Action == game.AuditUpdate:
+		f.Message, f.Next, f.Fix = updateDownloadFailure(de, p.World.ID, p.Result.Version)
 	case errors.As(err, &de):
 		if !de.NotFound {
 			f.Message = downloadFailure(de, p.Result.Action == game.AuditSwitch)

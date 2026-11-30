@@ -340,7 +340,7 @@ func TestBuiltinSpaceAge(t *testing.T) {
 }
 
 // SPEC 5.6, 7.4: the controls saved settings name that the mods no longer
-// add are listed in order, for step 3 and the pre-start check alike; a file
+// add are listed in order, for step 4 and the pre-start check alike; a file
 // that is not JSON names none.
 func TestStaleControls(t *testing.T) {
 	cat := Builtin("2.0", true)

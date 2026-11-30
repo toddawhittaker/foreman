@@ -445,7 +445,7 @@ func builtinTitle(name string) i18n.Msg {
 	switch name {
 	case world.ModBase:
 		return i18n.M("mods.builtin.base")
-	case "space-age":
+	case world.ModSpaceAge:
 		return i18n.M("mods.builtin.space_age")
 	case "quality":
 		return i18n.M("mods.builtin.quality")
@@ -1270,6 +1270,39 @@ type ModPlanPage struct {
 	Have []world.InstalledMod
 	// facts are the titles and offered mods' details, by mod name.
 	facts map[string]ModFacts
+}
+
+// PlanStep is one of the plan page's "This will:" steps; Flip keys its
+// place for the redraw's motion (listmotion.js).
+type PlanStep struct {
+	Flip string
+	Text i18n.Msg
+}
+
+// Will is the plan page's numbered steps, which the change_mods preview
+// gives too, or none when the page shows none: a plan with a conflict, a
+// favorite's version, or nothing to do (SPEC 9.2, 17.8, 21.8).
+func (p ModPlanPage) Will() []PlanStep {
+	if len(p.Plan.Conflicts) > 0 || p.Form.FavoriteVersion != "" || p.Nothing() {
+		return nil
+	}
+	var will []PlanStep
+	if n := p.Downloads(); n > 0 {
+		will = append(will, PlanStep{"step-download", i18n.M("mods.plan.step.download", "count", n)})
+	}
+	if p.Running {
+		will = append(will, PlanStep{"step-stop", i18n.M("mods.plan.step.stop", "world", p.World.Name)})
+	}
+	if p.RunSnapshot.IsZero() {
+		will = append(will, PlanStep{"step-snapshot", i18n.M("mods.plan.step.snapshot", "label", i18n.M("worlds.snapshot.label.before_mods"))})
+	} else {
+		will = append(will, PlanStep{"step-snapshot", i18n.M("mods.plan.step.snapshot_kept", "time", momentUTC(p.RunSnapshot))})
+	}
+	change := i18n.M("mods.plan.step.change_stopped", "world", p.World.Name)
+	if p.Running {
+		change = i18n.M("mods.plan.step.change_start", "world", p.World.Name)
+	}
+	return append(will, PlanStep{"step-change", change})
 }
 
 // FromPicks says the plan installs mods the admin picked on the Mods tab,
@@ -2310,7 +2343,7 @@ func (s *server) planError(id string, err error) i18n.Msg {
 	case errors.Is(err, modportal.ErrUnreachable):
 		s.portalTrouble("make a mod plan", id, err)
 		return i18n.M("mods.error.portal")
-	case errors.Is(err, errStagedGone), errors.Is(err, os.ErrNotExist) && strings.Contains(err.Error(), world.PrefixPartial):
+	case errors.Is(err, errStagedGone):
 		return i18n.M("mods.error.staged_gone")
 	case errors.Is(err, world.ErrModZip), errors.Is(err, world.ErrModName), errors.Is(err, world.ErrModTooBig):
 		return modZipError(err)
@@ -2497,11 +2530,18 @@ func (s *server) applyMods(w http.ResponseWriter, r *http.Request, u store.User,
 // applyModsThen is applyMods that runs done when the change ended without
 // an error, so a failed install keeps the picks it did not install (SPEC 9.14).
 func (s *server) applyModsThen(w http.ResponseWriter, r *http.Request, u store.User, sum world.Summary, op game.ModOp, stop game.StopOptions, unused string, shown modResult, done func(context.Context)) bool {
-	to := PathServer
-	if !sum.Active {
-		to = modsPath(sum.ID) + ownResultQuery
+	return s.beginTo(w, r, modResultPath(sum), []string{sum.ID}, true, s.modActionThen(sum.ID, actor(u), op, stop, unused, shown, done))
+}
+
+// modResultPath is where a mod change of sum shows its result: the Server
+// page for the active world, the Mods tab for any other. Both say they follow
+// the asking page's action, so a result the page's stream took is shown
+// again (SPEC 9.13, 17.9).
+func modResultPath(sum world.Summary) string {
+	if sum.Active {
+		return PathServerResult
 	}
-	return s.beginTo(w, r, to, []string{sum.ID}, true, s.modActionThen(sum.ID, actor(u), op, stop, unused, shown, done))
+	return modsPath(sum.ID) + ownResultQuery
 }
 
 // modAction is a mod change's background work, for the Mods pages and the

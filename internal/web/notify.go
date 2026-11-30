@@ -200,6 +200,12 @@ type WebhookDeletePage struct {
 	Hook WebhookView
 }
 
+// Will is the confirm page's list of what the delete does, which the
+// delete_webhook preview gives too (SPEC 21.8).
+func (WebhookDeletePage) Will() []i18n.Msg {
+	return []i18n.Msg{i18n.M("notify.delete.stops"), i18n.M("notify.delete.readd")}
+}
+
 func (WebhookDeletePage) templateName() string { return "notificationdelete" }
 func (WebhookDeletePage) navItem() string      { return generalPath() }
 
@@ -513,8 +519,36 @@ func urlProblem(err error) i18n.Msg {
 		return i18n.M("notify.url.discord")
 	case errors.Is(err, notify.ErrURLNoTopic):
 		return i18n.M("notify.url.ntfy")
+	case errors.Is(err, notify.ErrURLRefused):
+		return i18n.M("notify.url.refused")
 	}
 	return i18n.M("notify.url.invalid")
+}
+
+// checkHook is checkSetup plus the notifier's own refusal of an address
+// that names Foreman's Docker connection as written, which only the
+// notifier knows (SPEC 8.11, 14.10). It looks nothing up: Add and Update
+// refuse a name that stands for a refused address, and refusedHook turns
+// that into the form's problem, so a save makes one lookup.
+func (s *server) checkHook(st notify.Setup, kept *notify.Webhook) WebhookFormPage {
+	p := checkSetup(st, kept)
+	if p.hasErrors() || st.Preset == notify.Pushover || st.URL.Reveal() == "" {
+		return p
+	}
+	if err := s.notifier.CheckWritten(st.URL.Reveal()); err != nil {
+		p.URLError = urlProblem(err)
+	}
+	return p
+}
+
+// refusedHook makes a store refusal of the address the form's problem on
+// p, the page checkHook passed.
+func refusedHook(p WebhookFormPage, err error) (WebhookFormPage, bool) {
+	if !errors.Is(err, notify.ErrURLRefused) {
+		return p, false
+	}
+	p.URLError = urlProblem(err)
+	return p, true
 }
 
 func webhookAudit(w notify.Webhook) string {
@@ -525,10 +559,14 @@ func webhookAudit(w notify.Webhook) string {
 // under by. The page returned holds the form's problems when the setup is
 // refused, and nothing is stored then.
 func (s *server) addWebhook(ctx context.Context, by game.Actor, st notify.Setup) (notify.Webhook, WebhookFormPage, error) {
-	if p := checkSetup(st, nil); p.hasErrors() {
+	p := s.checkHook(st, nil)
+	if p.hasErrors() {
 		return notify.Webhook{}, p, nil
 	}
 	hook, err := s.notifier.Add(ctx, st, by.Username)
+	if p, refused := refusedHook(p, err); refused {
+		return notify.Webhook{}, p, nil
+	}
 	if err != nil {
 		return notify.Webhook{}, WebhookFormPage{}, err
 	}
@@ -593,10 +631,14 @@ func (s *server) handleWebhookEditForm(w http.ResponseWriter, r *http.Request, u
 // is refused, and nothing is stored then. The error is notify.ErrNoWebhook
 // when the webhook is gone.
 func (s *server) changeWebhook(ctx context.Context, by game.Actor, hook notify.Webhook, st notify.Setup) (notify.Webhook, WebhookFormPage, error) {
-	if p := checkSetup(st, &hook); p.hasErrors() {
+	p := s.checkHook(st, &hook)
+	if p.hasErrors() {
 		return notify.Webhook{}, p, nil
 	}
 	saved, err := s.notifier.Update(ctx, hook.ID, st, by.Username)
+	if p, refused := refusedHook(p, err); refused {
+		return notify.Webhook{}, p, nil
+	}
 	if err != nil {
 		return notify.Webhook{}, WebhookFormPage{}, err
 	}

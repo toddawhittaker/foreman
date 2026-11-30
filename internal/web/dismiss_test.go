@@ -112,8 +112,8 @@ func TestOnlyDoneBoxesHaveACloseButton(t *testing.T) {
 	}
 	form := []string{`action="/worlds/base/dismiss-result"`, `hx-post="/worlds/base/dismiss-result"`, `data-dismiss-result`,
 		`name="at" value="` + strconv.FormatInt(at.UnixNano(), 10) + `"`, `id="act-dismiss"`, `<span class="visually-hidden">Dismiss the undo offer</span>`}
-	wantAll(t, "a restore", withResult(actionResult{Action: game.ActionRestore, Undo: "before"}), form...)
-	wantNone(t, "a restore with no undo", withResult(actionResult{Action: game.ActionRestore}), "act-dismiss")
+	wantAll(t, "a restore", withResult(actionResult{Action: game.AuditRestore, Undo: "before"}), form...)
+	wantNone(t, "a restore with no undo", withResult(actionResult{Action: game.AuditRestore}), "act-dismiss")
 	wantNone(t, "a snapshot", withResult(actionResult{Action: actionSnapshot, Taken: "Manual"}), "act-dismiss")
 	wantNone(t, "a cancelled stop", withResult(actionResult{Action: game.AuditStop, Err: game.ErrStopCancelled}), "act-dismiss")
 	wantNone(t, "a failed update", withResult(actionResult{Action: game.AuditUpdate, Err: errors.New("boom")}), "act-dismiss", "dismiss-result")

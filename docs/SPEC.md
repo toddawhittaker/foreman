@@ -461,7 +461,12 @@ is plain JSON with snake_case keys and a `format_version` (1 today). Fields
 are only ever added. Foreman keeps fields it does not know when it
 rewrites the file. A world whose `format_version` is newer than Foreman
 knows is listed but cannot be changed, and the page says a newer Foreman
-wrote it. (P0)
+wrote it. Foreman never chooses to change such a world: start, restart,
+update, rollback, restore and a mod change refuse it before they stop its
+game, and Foreman writes none of its files (the players record, the mod
+list, the password file's permissions, the autosave tidy). What its running
+game writes is accepted: its autosaves, live admin commands such as a ban,
+and the save that Stop or a switch away asks for. (P0)
 
 5.2. The data directory holds `worlds/<world-id>/`, `snapshots/`,
 `favorites/` (5.12) and the app database. A world's id is a
@@ -1601,7 +1606,10 @@ undoes it. A restore of the active world, or of a world whose game may be
 running, runs in the background and shows on the Server page (17.7). The
 page to come back to travels in the confirmation's address and must be one
 of Foreman's own paths (14.17); any other comes back to the world's
-Snapshots page. (P0)
+Snapshots page. Restore refuses a snapshot whose `world.json` is newer than
+Foreman knows (5.1) or cannot be read, before it stops the game. A restore
+ends any open run of mod changes (6.2), so the next mod change takes a
+fresh snapshot; a restore that fails keeps the run. (P0)
 
 6.6. **Retention** is an app setting, set on the General tab (13.1): keep
 the newest *n* automatic snapshots per world, from 1 to 100 (default 10).
@@ -1626,7 +1634,9 @@ snapshot in the count. The same single counting pass, by inode, gives the
 space a selection of snapshots frees, each world's figure and the total, so
 they always agree. A file held only by snapshots of two different worlds
 counts for neither world's figure but is in the total, so the worlds'
-figures can add up to less than the total. (P0)
+figures can add up to less than the total. Retention never removes the
+snapshot it was called right after taking, even when the clock has moved
+back. (P0)
 
 6.7. **How snapshots are stored.** A snapshot is a plain directory,
 `snapshots/<world-id>/<time>/`, with the same shape as the world, plus a
@@ -1992,6 +2002,16 @@ chosen time zone). It runs only when nobody is online. (P1)
   online, sends the scheduled-restart webhook (8.10). The restart's own
   start sends the start webhook too.
 
+### Refused or failed
+
+7.13. A **refusal** is a check made before an operation begins, and it
+changes nothing. It is audited as the action's `-refused` entry (such as
+`start-refused`, 12.9), and the page says "Refused". The same error after
+the operation has changed something (stopped the game, taken a snapshot,
+applied files) is a **failure**: it is audited as the action itself, and
+the page says "Failed". The page, the audit log and any Undo offer
+therefore agree on whether anything changed (ADR 0039). (P0)
+
 ## 8. Live operations
 
 ### Players
@@ -2058,6 +2078,10 @@ including one that is not running, on the world's Settings tab.
   with the switch on. A change to the switch is audited as
   `whitelist-switch` before it is made; if the audit write fails, it is
   not made. (P1)
+- **A crashed game.** The Settings tab follows the game controller. With
+  no container up it offers file edits, as for a stopped game. While a
+  container is up (Docker restarting it, or no game loaded), it shows a
+  note that the game is restarting and offers no edit.
 
 ### Console and chat
 
@@ -2261,7 +2285,28 @@ it.
   with a warning that messages then go unencrypted. It has a host, no user
   name or password, no space or control character, and at most 2,048
   characters. A Discord address is on discord.com (or discordapp.com) under
-  `/api/webhooks/`; an ntfy address names a topic. Webhook addresses and
+  `/api/webhooks/`; an ntfy address names a topic. An address that is or
+  resolves to loopback (`localhost` included), a link-local address
+  (169.254.169.254 included), the unspecified address, or the host and port
+  of a `tcp://` `DOCKER_HOST` is refused when saved and again on every
+  connection, so a name that resolves elsewhere later cannot pass; private
+  RFC 1918 and ULA addresses are allowed. An address is checked as the
+  address it reaches: without an IPv6 zone, an IPv4-mapped address as
+  IPv4, and a NAT64 address (`64:ff9b::/96`) as the IPv4 address it
+  carries. An IPv4-compatible address (`::/96`) and one in the local-use
+  NAT64 prefix (`64:ff9b:1::/48`) are refused outright. A NAT64 prefix the
+  operator's network chose for itself cannot be known, so an address in
+  one is checked as written: an accepted risk. A host name that is not
+  ASCII, as typed, is refused when saved; the admin enters its punycode
+  (`xn--`) form. A name that cannot be looked up
+  within 2 seconds when saved is still saved and checked on each
+  connection. Every address the Docker host's name has resolved to stays
+  refused, so an answer that lacks one or a name that stops resolving
+  forgets nothing, and until it first resolves, its port is refused on
+  every address. A connection on that port looks the name up again first,
+  so a socket proxy that moves is refused at its new address at once; if
+  that lookup gets no answer within the attempt, the connection is
+  refused. Webhook addresses and
   Pushover keys are secrets (14.8). (P1)
 
 8.12. **Delivery.** Emitting an event never blocks or delays a server
@@ -3150,7 +3195,19 @@ users, Foreman shows a one-time setup page to create the first admin; the
 page is reachable only until an admin exists. When `local` is not an
 enabled sign-in method there is no setup page, and the first user to
 arrive through trusted headers (12.5) becomes the admin. The setup page
-reports every problem with its fields at once. (P0)
+reports every problem with its fields at once. When `FOREMAN_PUBLIC_URL`
+is set, a setup post is accepted only when its `Origin` names that URL's
+host (letters in any case, any port, one trailing dot ignored), a literal
+IP address or `localhost`, or when it carries neither `Origin` nor
+`Sec-Fetch-Site`, as a client outside a browser does. Any other post,
+including an `Origin` of `null`, gets a 403 page that says setup must be
+opened at the address in `FOREMAN_PUBLIC_URL`. A page that rebinds its own
+name to Foreman's address sends that name as its `Origin`, and a proxy
+rewrites `Host` but not `Origin`, so such a page cannot create the first
+admin. A browser too old to send either header (Firefox before version 70)
+passes as a client outside a browser does; that risk is accepted, because
+refusing every post without an `Origin` would refuse setup from `curl`.
+(P0)
 
 12.4. Passwords are stored with a slow, salted password hash, chosen in
 docs/STACK.md. A password has at least 12 characters. Sign-in failures
@@ -3166,8 +3223,16 @@ form) and on `,`, and a required group that contains either is refused at
 startup. A user outside the group gets a 403 page.
 Foreman honours these headers **only** on requests whose direct peer address is
 inside `FOREMAN_TRUSTED_PROXIES` (a list of address ranges). From any
-other address the headers are ignored. A user seen for the first time is
-created automatically. (P0)
+other address the headers are ignored. A user header or a groups header
+that arrives more than once is refused like a user outside the group,
+because a proxy that appends rather than replaces passes the client's own
+copy along. This catches separate header lines only: a proxy that joins
+the client's forged line and its own into one comma-separated line is not
+detected, so the proxy must remove the user and groups headers a client
+sent before it adds its own. A user seen for the first time is created automatically, and
+a returning one is matched by name. **Accepted risk:** if the identity
+provider lets people rename themselves, a group member who takes another
+user's name signs in as the Foreman user with that name. (P0)
 
 12.6. Sign-in methods are turned on with `FOREMAN_AUTH_METHODS` (3.2). If
 trusted headers are enabled and `FOREMAN_TRUSTED_PROXIES` is empty,
@@ -4744,6 +4809,7 @@ The two-step tools are `delete_world`, `delete_world_for_good`, `delete_favorite
 `restore_snapshot`, `delete_snapshots`, `force_stop`, `kick_player`,
 `ban_player`, `run_console_command`, `change_mods`, `change_mod_settings`,
 `change_game_settings`, `update_game_version`, `rollback_game_version`,
+`add_webhook`, `change_webhook` when it changes the address,
 `delete_webhook` and `set_foreman_settings`. Each carries `DestructiveHint: true`. The tools that
 change nothing carry `ReadOnlyHint: true` instead, and every other admin
 tool sets `DestructiveHint` to `false` explicitly. A two-step tool requires `world_id` where it acts on a

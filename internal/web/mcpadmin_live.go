@@ -59,21 +59,6 @@ type mcpForceStopOut struct {
 	mcpActionOut
 }
 
-// forceStopWill is the confirm page's list of what the stop does, in English
-// (SPEC 7.7). Who is online goes in untrusted_online, not in a sentence.
-func forceStopWill(p ForceStopPage) []string {
-	lose := i18n.M("server.force.lose")
-	if !p.World.LastPlayed.IsZero() {
-		lose = i18n.M("server.force.lose_since", "time", momentUTC(p.World.LastPlayed))
-	}
-	ms := []i18n.Msg{i18n.M("server.force.at_once"), lose, i18n.M("server.force.interrupt"), i18n.M("server.force.no_snapshot")}
-	out := make([]string, len(ms))
-	for i, m := range ms {
-		out[i] = inEnglish(m)
-	}
-	return out
-}
-
 func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in mcpForceStopIn) (*mcp.CallToolResult, mcpForceStopOut, error) {
 	// The code is spent before any check, so a refused confirm spends it too.
 	was, err := s.spendIfCode(req, in)
@@ -84,10 +69,8 @@ func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in 
 	if err != nil {
 		return nil, mcpForceStopOut{}, err
 	}
-	// The Server page offers a forced stop only while a game exists to stop.
 	state := s.game.Status(sum.ID).State
-	switch state {
-	case game.StateStopped, game.StateCrashLooping, game.StateUnknown:
+	if !game.MayForceStop(state) {
 		return nil, mcpForceStopOut{}, fmt.Errorf("the game on %s is %s, so there is nothing to force stop", sum.Name, inEnglish(stateWord(state)))
 	}
 	online := s.online(ctx, sum.ID)
@@ -97,7 +80,7 @@ func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in 
 		if err != nil {
 			return nil, mcpForceStopOut{}, err
 		}
-		pv.Will, pv.UntrustedOnline = forceStopWill(ForceStopPage{World: sum, Online: online}), online.Names
+		pv.Will, pv.UntrustedOnline = inEnglishAll(ForceStopPage{World: sum, Online: online}.Will()), online.Names
 		out := mcpForceStopOut{mcpPreview: pv}
 		out.World, out.Action = worldRef(sum), game.AuditForceStop
 		return mcpText("Nothing has changed yet. Call force_stop again with the same arguments and confirm_code to stop %s at once, "+
@@ -149,25 +132,6 @@ type mcpPlayerOut struct {
 	// UntrustedReply is the game's own answer: why it refused, or what it
 	// said when it did the action (often nothing).
 	UntrustedReply string `json:"untrusted_reply,omitempty"`
-}
-
-// playerWill is the confirm page's list of what a kick or ban does, in
-// English (SPEC 8.2).
-func playerWill(p PlayerActionPage) []string {
-	var ms []i18n.Msg
-	if p.IsBan() {
-		if !p.Gone {
-			ms = append(ms, i18n.M("players.ban.will_disconnect", "name", p.Name))
-		}
-		ms = append(ms, i18n.M("players.ban.will_list", "name", p.Name), i18n.M("players.ban.no_snapshot"))
-	} else {
-		ms = append(ms, i18n.M("players.kick.will_disconnect", "name", p.Name), i18n.M("players.kick.no_snapshot"))
-	}
-	out := make([]string, len(ms))
-	for i, m := range ms {
-		out[i] = inEnglish(m)
-	}
-	return out
 }
 
 // playerCheck words a name or reason the console would misread
@@ -233,7 +197,7 @@ func (s *server) mcpKickBan(ctx context.Context, req *mcp.CallToolRequest, in mc
 		if err != nil {
 			return nil, mcpPlayerOut{}, err
 		}
-		pv.Will = playerWill(p)
+		pv.Will = inEnglishAll(p.Will())
 		return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to go ahead.", mcpTool(req)),
 			mcpPlayerOut{mcpPreview: pv, World: worldRef(sum), Action: string(action)}, nil
 	}
@@ -337,21 +301,14 @@ func (s *server) mcpConsole(ctx context.Context, req *mcp.CallToolRequest, in mc
 	if was.moved(seen) {
 		return mcpRetryPreview(preview, "The game on %s changed state since the preview, so nothing was sent. Here is a fresh preview and code.", sum.Name)
 	}
-	shown, reply, err := s.game.Console(ctx, sum.ID, mcpActor(req), in.Command, shown)
-	switch {
-	case err == nil:
-	case errors.Is(err, game.ErrNotRunning):
-		return nil, mcpConsoleOut{}, errors.New(inEnglish(i18n.M("server.console.not_running")))
-	case errors.Is(err, game.ErrRCONUnreachable):
-		return nil, mcpConsoleOut{}, errors.New(inEnglish(i18n.M("server.console.unreachable")))
-	default:
+	sent, failure, err := s.sendConsole(ctx, sum.ID, mcpActor(req), in.Command)
+	if err != nil {
 		return nil, mcpConsoleOut{}, s.mcpFail("send the console command", err)
 	}
-	if hidesReply(in.Command) {
-		reply = game.Mask
+	if !failure.IsZero() {
+		return nil, mcpConsoleOut{}, errors.New(inEnglish(failure))
 	}
-	s.console.add(sum.ID, consoleEntry{Command: shown, Reply: reply})
-	out := mcpConsoleOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), Command: shown, UntrustedReply: reply}
-	out.UntrustedReply, out.ReplyCut = cutUTF8(reply, maxReplyBytes)
+	out := mcpConsoleOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), Command: sent.Command}
+	out.UntrustedReply, out.ReplyCut = cutUTF8(sent.Reply, maxReplyBytes)
 	return mcpText("The command was sent to %s; the game's answer is in untrusted_reply.", sum.Name), out, nil
 }

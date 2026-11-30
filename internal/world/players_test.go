@@ -10,15 +10,11 @@ import (
 )
 
 // The players record is a plain file in the world folder: it reads back what
-// was written, a missing one is fs.ErrNotExist, and removing one is no error
-// when there is none (SPEC 5.1, 8.14).
+// was written, and a missing one is fs.ErrNotExist (SPEC 5.1, 8.14).
 func TestPlayersRecordFile(t *testing.T) {
 	m, id, dir := checkWorld(t, "2.0.77", false)
 	if _, err := m.ReadPlayersRecord(id); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("read of none: %v", err)
-	}
-	if err := m.RemovePlayersRecord(id); err != nil {
-		t.Fatalf("remove of none: %v", err)
 	}
 	want := []byte(`{"format_version":1}`)
 	if err := m.WritePlayersRecord(id, want); err != nil {
@@ -30,7 +26,7 @@ func TestPlayersRecordFile(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, PlayersFile)); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.RemovePlayersRecord(id); err != nil {
+	if err := os.Remove(filepath.Join(dir, PlayersFile)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.ReadPlayersRecord(id); !errors.Is(err, fs.ErrNotExist) {
@@ -56,5 +52,21 @@ func TestPlayersRecordIsUntrusted(t *testing.T) {
 	}
 	if _, err := m.ReadPlayersRecord(id); err == nil {
 		t.Fatal("read a file over the limit")
+	}
+}
+
+// SPEC 5.1: Foreman does not write players.json into a world a newer
+// Foreman wrote.
+func TestWritePlayersRecordRefusesANewerWorld(t *testing.T) {
+	m, id, dir := checkWorld(t, "2.0.77", false)
+	body := `{"format_version":2,"name":"Check","game_version":"2.0.77","space_age":false,"created_at":"2026-11-03T14:25:01Z"}`
+	if err := os.WriteFile(filepath.Join(dir, MetaFile), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.WritePlayersRecord(id, []byte(`{"format_version":1}`)); !errors.Is(err, ErrNewerFormat) {
+		t.Errorf("got %v, want ErrNewerFormat", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, PlayersFile)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("players.json was written (stat: %v)", err)
 	}
 }

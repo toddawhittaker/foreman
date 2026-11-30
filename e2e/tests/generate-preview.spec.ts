@@ -689,6 +689,25 @@ test.describe("with script", () => {
     });
   }
 
+  // DESIGN 7.3: when the real-game picture cannot be drawn, its error box starts with its bold word, which
+  // the server sent with the page, so the kind never depends on the colour. It came without a page load, so
+  // it is an alert, and a screen reader hears its word with it.
+  test("a failed real-game picture says Error: before what went wrong", async ({ page }) => {
+    await openNewMap(page, { name: "Mega base" });
+    await expect(page.locator("#preview-chart-button")).toBeVisible();
+    const path = await page.locator("#preview-chart-box").getAttribute("data-path");
+    await page.route((url) => url.pathname === path, (route) => route.abort());
+    await page.locator("#preview-chart-button").click();
+    const box = page.locator("#preview-chart .message--error");
+    await expect(box).toHaveText("Error: Foreman could not draw this planet from a real game.");
+    await expect(box.locator("strong")).toHaveText("Error:");
+    // An alert added after load is often missed (VoiceOver on iOS), so the
+    // announcer says the box once and the box has no role to say it twice.
+    await expect(box).not.toHaveAttribute("role", "alert");
+    await expect(page.locator("#announcer")).toHaveText("Error: Foreman could not draw this planet from a real game.");
+    await checkPage(page);
+  });
+
   // DESIGN 7.7: each (i) tip in the preview opens wholly inside the window, is not clipped by the pane or
   // its card, and opening it adds no scroll bar to any box around it nor moves its button.
   for (const [name, size] of [["a wide window", { width: 1920, height: 950 }], ["the project's window", null]] as const) {

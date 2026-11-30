@@ -94,9 +94,10 @@ type ModOp struct {
 // running and the world untouched. Then a running game is warned and
 // stopped, the "Before mod change" snapshot is taken, the change applied
 // and the pre-start check run, and the game is started again only if it was
-// running. A plan that no longer fits the mods folder is refused with
-// world.ErrModsChanged before the stop. A refusal by the pre-start check,
-// after the change, is a *PrecheckError; the world then stays stopped with
+// running. A world a newer Foreman wrote is refused with
+// world.ErrNewerFormat, and a plan that no longer fits the mods folder with
+// world.ErrModsChanged, both before the stop. The pre-start check's problems, after the change, are a
+// *PrecheckError and the change failing; the world then stays stopped with
 // the snapshot to undo. Run it with a context that outlives the request.
 func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModOp, stop StopOptions) error {
 	countdown, err := stopCountdown(stop)
@@ -108,7 +109,8 @@ func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModO
 		return err
 	}
 	defer unlock()
-	if _, err := c.readMeta(id); err != nil {
+	meta, err := c.readMeta(id)
+	if err != nil {
 		return err
 	}
 	// Whatever the outcome, no staged file outlives the operation; the
@@ -123,6 +125,11 @@ func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModO
 	if len(op.ConfirmedDrops) > 0 {
 		detail += "; confirmed the game deletes " + strings.Join(slices.Sorted(slices.Values(op.ConfirmedDrops)), ", ")
 	}
+	// A newer Foreman's world is never changed, so it is refused before the
+	// stop, which would save the game and take the snapshot (SPEC 5.1).
+	if meta.Newer() {
+		return c.refused(ctx, by, AuditMods, id, detail, Refusal(world.ErrNewerFormat))
+	}
 	if got, err := c.worlds.ModsFingerprint(id); err != nil {
 		return err
 	} else if got != op.Fingerprint {
@@ -130,7 +137,7 @@ func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModO
 	}
 	// A game the stop would refuse is refused before the download.
 	if _, err := c.planStop(ctx, c.world(id)); err != nil && !errors.Is(err, ErrNotRunning) {
-		return c.refused(ctx, by, AuditMods, id, detail, err)
+		return c.checkFailed(ctx, by, AuditMods, id, detail, stopRefusal(err))
 	}
 	// Only a game started again joins the network.
 	if IsRunning(c.Status(id).State) {
@@ -203,7 +210,7 @@ func (c *Controller) modsLocked(ctx context.Context, o *opRun, by Actor, op ModO
 			return staged, err
 		}
 	}
-	if err := c.worlds.ApplyModsHeld(id, change, fingerprint); err != nil {
+	if err := c.worlds.ApplyModsHeld(id, snap, change, fingerprint); err != nil {
 		return staged, err
 	}
 	o.done(StepApplyMods)

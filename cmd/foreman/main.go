@@ -217,6 +217,7 @@ func serve(cfg *config.Config) error {
 	if err != nil {
 		return err
 	}
+	notifier.RefuseDocker(cfg.DockerHost)
 	notifyCtx, stopNotify := context.WithCancel(context.Background())
 	var notifying sync.WaitGroup
 	notifying.Go(func() { notifier.Run(notifyCtx) })

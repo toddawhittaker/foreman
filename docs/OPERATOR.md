@@ -281,6 +281,14 @@ Add these settings to Foreman's `environment`, with your own names:
   through would become an admin. Group lists are split on `|` and `,`.
 - With `local` left out, there is no setup page: the first user who
   arrives through the headers becomes the admin.
+- Foreman matches a returning user by name. If your identity provider
+  lets people rename themselves, a member of the required group who takes
+  another user's name signs in as the Foreman user with that name (SPEC
+  12.5 records this as an accepted risk). Turn off self-service renaming at
+  the provider, or keep the group to people you trust with every account.
+- Make the proxy remove the user and groups headers a client sent before
+  it adds its own. Foreman refuses a header that arrives on two lines, but
+  it cannot see a client's value that the proxy joined into its own line.
 - Foreman honours the headers only from addresses in
   `FOREMAN_TRUSTED_PROXIES`, and never from the game network. Make it the
   proxy's own single address, as a `/32`.
@@ -536,6 +544,16 @@ account**. Enter a username and a password of at least 12 characters, type
 the password again under **Confirm password**, and choose **Create admin
 account**. The page closes for good once the account exists.
 
+With `FOREMAN_PUBLIC_URL` set (section 6), setup is accepted only from a
+page at that address, at an IP address such as `http://192.168.1.20:8080`,
+or at `localhost`. Opened under any other name, such as `http://nas.lan:8080`,
+the post is refused with a 403 page that says so; open the address in
+`FOREMAN_PUBLIC_URL` instead. This keeps a web page that points its own
+name at Foreman from creating the admin before you do. If your proxy adds
+`Referrer-Policy: no-referrer` to every page, browsers send `Origin: null`
+with the setup post and it is refused; use `strict-origin-when-cross-origin`
+for Foreman, at least until setup is done.
+
 ## 8. Generate a Space Age world
 
 1. Choose **Worlds** in the menu, then **Generate a world**.
@@ -785,6 +803,15 @@ allowed, but the message and the address then travel unencrypted. After
 you save, the page shows only the service and the host name, never the
 rest of the address, and the address is never logged. A few services put
 the secret in the host name itself; for those the secret is shown.
+
+**Addresses a webhook cannot reach.** Foreman refuses a webhook address on
+loopback (`localhost` included), a link-local address such as
+169.254.169.254, or the host and port of a `tcp://` `DOCKER_HOST`, when you
+save it and again on every delivery. Private addresses such as
+192.168.1.20 are allowed. Webhooks do not use an `HTTP_PROXY` or
+`HTTPS_PROXY` from Foreman's environment: a proxy would make the
+connection itself, where Foreman's address check cannot see it. A webhook
+must be able to reach its service directly.
 
 **Events.** Each webhook has its own list of events, all on by default
 except `token-expiring`. Each event has a stable id, which the generic
@@ -1711,7 +1738,7 @@ variable stops Foreman at startup.
 | `FOREMAN_GAME_NETWORK` | none | The Docker network the game joins. Required when Foreman runs in a container or uses a VPN sidecar (section 5). |
 | `FOREMAN_GAME_NETWORK_CONTAINER` | none | The VPN sidecar whose network the game shares (section 16). |
 | `FOREMAN_LISTEN` | `:8080` | The address and port Foreman listens on, inside its container. |
-| `FOREMAN_PUBLIC_URL` | none | The address people use to reach Foreman, such as `https://factorio.example.com`. An `https://` address makes the sign-in cookie secure. Required for OpenID Connect, and checked by MCP (sections 6 and 17). |
+| `FOREMAN_PUBLIC_URL` | none | The address people use to reach Foreman, such as `https://factorio.example.com`. An `https://` address makes the sign-in cookie secure. Required for OpenID Connect, and checked by MCP (sections 6 and 17). When it is set, the first-run setup is accepted only from a page at this address, an IP address or `localhost` (section 7). |
 | `FOREMAN_PUBLIC_ADDRESS` | none | The host name or IP address players type into Factorio, with an optional port. Shown on the Server page; without it, no join address is shown (section 5). |
 | `FOREMAN_AUTH_METHODS` | `local` | Which sign-in methods are on: a comma-separated list of `local`, `headers` and `oidc` (sections 6 and 17). |
 | `FOREMAN_AUTH_USER_HEADER` | none | The header that names the user. Required with `headers` (section 6). |

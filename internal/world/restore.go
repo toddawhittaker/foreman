@@ -90,11 +90,16 @@ func (m *Manager) RestoreHeld(ctx context.Context, id, name, by string) (Snapsho
 		}
 	}
 	var old string
-	err = m.commitStaged(ctx, worlds, staging, id, snap, func() (err error) {
-		old, err = swapIn(worlds, staging, id)
-		return err
+	err = m.commitStaged(ctx, worlds, staging, id, snap, func() error {
+		return m.endingModRun(id, func() (err error) {
+			old, err = swapIn(worlds, staging, id)
+			return err
+		})
 	})
 	if err != nil {
+		// The staged copy is never the live world, so a failure before or
+		// in the swap leaves nothing that needs it.
+		_ = worlds.RemoveAll(staging)
 		return before, err
 	}
 	m.forgetDeleteRecord(id)
@@ -107,7 +112,7 @@ func (m *Manager) RestoreHeld(ctx context.Context, id, name, by string) (Snapsho
 	}
 	// Retention runs last, so it can never remove the snapshot being
 	// restored while its files are still needed.
-	m.pruneOrWarn(id)
+	m.pruneOrWarn(id, before.Name)
 	return before, nil
 }
 
@@ -132,16 +137,37 @@ func (m *Manager) checkRestore(ctx context.Context, id string, snap Snapshot) (r
 	return release, nil
 }
 
-// checkRestoreName refuses a snapshot written by a newer Foreman and one
-// whose world name another world now has (SPEC 5.2).
-func (m *Manager) checkRestoreName(ctx context.Context, id string, snap Snapshot) error {
-	// A snapshot whose world.json cannot be read restores under the id.
-	meta, err := m.snapshotMeta(id, snap.Name)
+// CheckSnapshotFormat refuses, with ErrNewerFormat, a snapshot whose
+// world.json a newer Foreman wrote, which no restore may put back (SPEC 5.1).
+// A caller checks it before it stops a game for a restore, so the refusal
+// kicks no one. A snapshot whose world.json cannot be read is refused with
+// the read's error: the check cannot tell it is safe to put back, and a
+// refusal found only after the stop would kick everyone for nothing.
+func (m *Manager) CheckSnapshotFormat(id, name string) error {
+	_, err := m.restorableMeta(id, name)
+	return err
+}
+
+// restorableMeta is the snapshot's world.json when a restore may put it
+// back, and CheckSnapshotFormat's refusal when not.
+func (m *Manager) restorableMeta(id, name string) (Meta, error) {
+	meta, err := m.snapshotMeta(id, name)
 	if err != nil {
-		return nil //nolint:nilerr // nothing to compare; the id is the name
+		return Meta{}, err
 	}
 	if meta.Newer() {
-		return ErrNewerFormat
+		return Meta{}, ErrNewerFormat
+	}
+	return meta, nil
+}
+
+// checkRestoreName refuses, as CheckSnapshotFormat does, a snapshot whose
+// world.json cannot be read or a newer Foreman wrote, and one whose world
+// name another world now has (SPEC 5.1, 5.2).
+func (m *Manager) checkRestoreName(ctx context.Context, id string, snap Snapshot) error {
+	meta, err := m.restorableMeta(id, snap.Name)
+	if err != nil {
+		return err
 	}
 	if _, err := m.checkName(ctx, id, meta.Name); errors.Is(err, ErrNameTaken) {
 		return ErrRestoreNameTaken
@@ -194,7 +220,7 @@ func (m *Manager) restoreDeleted(ctx context.Context, id string, snap Snapshot) 
 		return err
 	}
 	err = m.commitStaged(ctx, worlds, staging, id, snap, func() error {
-		return worlds.Rename(staging, id)
+		return m.endingModRun(id, func() error { return worlds.Rename(staging, id) })
 	})
 	if err != nil {
 		_ = worlds.RemoveAll(staging)

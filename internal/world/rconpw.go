@@ -26,16 +26,28 @@ const maxRCONPassword = 1024
 var errRCONPasswordEmpty = errors.New("the world's RCON password file is empty")
 
 // RCONPassword returns the world's RCON password, creating the file with a
-// random password when it is missing (SPEC 14.8). The value leaves this
-// package only as a secret.Secret.
+// random password when it is missing (SPEC 14.8). A file already there is
+// only read, after narrowing its mode. A world a newer Foreman wrote is not
+// changed (SPEC 5.1): its file is read as it is, and a missing one is
+// ErrNewerFormat. The value leaves this package only as a secret.Secret.
 func (m *Manager) RCONPassword(id string) (secret.Secret, error) {
 	root, err := m.OpenWorld(id)
 	if err != nil {
 		return secret.Secret{}, err
 	}
 	defer func() { _ = root.Close() }()
-	if err := createRCONPassword(root); err != nil {
-		return secret.Secret{}, err
+	_, metaErr := readChangeable(root)
+	newer := errors.Is(metaErr, ErrNewerFormat)
+	if _, err := root.Lstat(RCONPasswordFile); errors.Is(err, fs.ErrNotExist) {
+		if newer {
+			return secret.Secret{}, metaErr
+		}
+		if err := createRCONPassword(root); err != nil {
+			return secret.Secret{}, err
+		}
+	}
+	if newer {
+		return readRCONPassword(root)
 	}
 	if err := narrowRCONPassword(root); err != nil {
 		return secret.Secret{}, fmt.Errorf("narrow the RCON password file to 0640: %w", err)

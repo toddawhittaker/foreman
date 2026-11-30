@@ -222,21 +222,21 @@ func TestRunningArchivedWorldIsNotRelaunched(t *testing.T) {
 	}{
 		{"restore page", restoreRig, func(t *testing.T, r relaunchRig) {
 			r.g.wantRedirectHome(r.g.post(restorePath(r.id, r.snap), url.Values{"countdown": {"0"}}))
-		}, game.ActionRestore},
+		}, game.AuditRestore},
 		{"restore_snapshot", restoreRig, func(t *testing.T, r relaunchRig) {
 			mcpTwoStep(t, r.cs, "restore_snapshot", map[string]any{"world_id": r.id, "snapshot": r.snap, "countdown_seconds": 0})
-		}, game.ActionRestore},
+		}, game.AuditRestore},
 		{"mods page", modRig, func(t *testing.T, r relaunchRig) {
 			v := planValues(t, r.g.get(kindPlanPath(r.id, mods.KindDisable, "alpha")))
 			v.Set("countdown", "0")
 			v.Set("confirm-drops", "1")
-			r.g.wantRedirectTo(PathServer, r.g.post(modsPath(r.id)+"/plan", v))
+			r.g.wantRedirectTo(PathServerResult, r.g.post(modsPath(r.id)+"/plan", v))
 		}, game.AuditMods},
 		{"change_mods", modRig, func(t *testing.T, r relaunchRig) {
 			mcpTwoStep(t, r.cs, "change_mods", map[string]any{"world_id": r.id, "kind": "disable", "names": []string{"alpha"}, "countdown_seconds": 0})
 		}, game.AuditMods},
 		{"update page", updateRig, func(t *testing.T, r relaunchRig) {
-			r.g.wantRedirectTo(PathServer, r.g.post(updateURL(r.id), url.Values{"game_version": {newVersion}, "countdown": {"0"}}))
+			r.g.wantRedirectTo(PathServerResult, r.g.post(updateURL(r.id), url.Values{"game_version": {newVersion}, "countdown": {"0"}}))
 		}, game.AuditUpdate},
 		{"update_game_version", updateRig, func(t *testing.T, r relaunchRig) {
 			mcpTwoStep(t, r.cs, "update_game_version", map[string]any{"world_id": r.id, "version": newVersion, "countdown_seconds": 0})

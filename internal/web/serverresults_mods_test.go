@@ -181,7 +181,7 @@ func TestFailedInstallOffersTryAgain(t *testing.T) {
 	g.portal.SetMode(g.portal.AddZip("alpha", "1.0.0"), modportaltest.WrongSHA1)
 	id := g.world20("Base")
 	_, body := g.getStatus(kindPlanPath(id, mods.KindInstall, "alpha"))
-	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, body)))
+	g.wantRedirectTo(PathServerResult, g.post(modsPath(id)+"/plan", planValues(t, body)))
 	if err := g.waitResult(id, game.AuditMods); !errors.Is(err, modportal.ErrChecksum) {
 		t.Fatalf("result %v, want a checksum failure", err)
 	}

@@ -140,7 +140,7 @@ type StarMapLocation struct {
 
 // starMapFile is what the "starmap-svg" template draws: one star map, on
 // the page or as a file. The template is in the map preview's partial, so
-// it is drawn with the template set of step 3, the page that shows it.
+// it is drawn with the template set of step 4, the page that shows it.
 type starMapFile struct{ StarMapView }
 
 func (starMapFile) templateName() string { return NewMapPage{}.templateName() }

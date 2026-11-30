@@ -265,9 +265,9 @@ func (s *server) resources(w http.ResponseWriter, r *http.Request, u store.User,
 	}
 	res, err := s.previewer.Resources(r.Context(), req, planet)
 	if err != nil {
-		// A missing image, or a count the game wrote wrongly, is the same on a second try.
-		retry := !errors.Is(err, game.ErrPreviewImageMissing) && !errors.Is(err, resource.ErrInvalid)
-		return &ResourceView{Error: s.controlModFailure(r, req.GameVersion, err, "resource count", resourceMsgs), Retry: retry}
+		msg, retry := s.runFailure(r, req.GameVersion, err, "resource count", resourceMsgs)
+		// A count the game wrote wrongly is the same on a second try.
+		return &ResourceView{Error: msg, Retry: retry && !errors.Is(err, resource.ErrInvalid)}
 	}
 	token, err := s.previews.addResources(u.ID, key, name, strconv.FormatUint(uint64(req.Seed), 10), planet, res)
 	if err != nil {
@@ -327,34 +327,43 @@ var resourceMsgs = failureMsgs{
 	failed:  i18n.M("worlds.generate.resources.failed"),
 }
 
-// failureMsgs is how a failed control-mod run (a resource count or a
-// territory run) is worded. Whole messages, not a key prefix, so that every
-// catalogue key stays a literal the key check can find.
+// failureMsgs is how a failed game run (a preview, a resource count, a
+// territory run or a real-game picture) is worded. Whole messages, not a key
+// prefix, so that every catalogue key stays a literal the key check can find.
 type failureMsgs struct{ busy, timeout, oom, failed i18n.Msg }
 
-// controlModFailure words why a control-mod run, called what in the log,
-// gave nothing, and logs what is Foreman's fault. Nothing from the game's
-// file is logged (SPEC 14.1).
-func (s *server) controlModFailure(r *http.Request, version string, err error, what string, m failureMsgs) i18n.Msg {
+// runFailure words why a game run, called what in the log, gave nothing,
+// and logs what is Foreman's fault. retry is whether a second try could go
+// otherwise: a missing image, a mod named like Foreman's helper and a request
+// the game does not take stay the same (SPEC 5.6, ADR 0033). Nothing from the
+// game's file is logged (SPEC 14.1).
+func (s *server) runFailure(r *http.Request, version string, err error, what string, m failureMsgs) (msg i18n.Msg, retry bool) {
 	pf, failure := errors.AsType[*game.PreviewError](err)
 	switch {
 	case errors.Is(err, game.ErrPreviewImageMissing):
-		return i18n.M("worlds.generate.preview.no_image", "version", version)
+		return i18n.M("worlds.generate.preview.no_image", "version", version), false
 	case errors.Is(err, game.ErrPreviewBusy):
-		return m.busy
+		return m.busy, true
 	case errors.Is(err, game.ErrPreviewTimeout):
-		return m.timeout
+		return m.timeout, true
 	case failure:
 		s.log.Warn(what+" failed", "version", version, "oom", pf.OOM)
 		if pf.OOM {
-			return m.oom
+			return m.oom, true
 		}
+	case errors.Is(err, errPreviewNotKept):
+	case errors.Is(err, game.ErrControlModTaken):
+		s.log.Warn(what+" refused", "version", version, "error", err)
+		return i18n.M("mapgen.preview.control_mod_taken"), false
+	case errors.Is(err, game.ErrPreviewInvalid):
+		s.log.Warn(what+" refused", "version", version, "error", err)
+		return m.failed, false
 	default:
 		if r.Context().Err() == nil {
 			s.log.Error(what, "version", version, "error", err)
 		}
 	}
-	return m.failed
+	return m.failed, true
 }
 
 // handleGenerateResources answers the large view's request for the amounts

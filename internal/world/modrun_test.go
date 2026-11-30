@@ -24,7 +24,7 @@ func stoppedChange(t *testing.T, m *Manager, id string, change ModChange) Snapsh
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.ApplyModsHeld(id, change, fingerprint(t, m, id)); err != nil {
+	if err := m.ApplyModsHeld(id, s, change, fingerprint(t, m, id)); err != nil {
 		t.Fatal(err)
 	}
 	m.ContinueModRunHeld(id, s)
@@ -200,7 +200,7 @@ func TestAPlayersRecordWrittenBetweenModChangesKeepsTheRun(t *testing.T) {
 	if err := m.WritePlayersRecord(id, []byte(`{"format_version":1,"inexact":true}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.RemovePlayersRecord(id); err != nil {
+	if err := os.Remove(filepath.Join(dir, PlayersFile)); err != nil {
 		t.Fatal(err)
 	}
 	if s := stoppedChange(t, m, id, settingsChange("three")); s.Name != first.Name {
@@ -224,5 +224,67 @@ func TestAPlayersRecordDoesNotHideARealChangeFromTheRun(t *testing.T) {
 	writeAt(t, filepath.Join(dir, SavesDir, "b.zip"), "newer save", t0.Add(time.Hour))
 	if _, ok := m.ModRunSnapshot(id); ok {
 		t.Fatal("a new save must still end the run")
+	}
+}
+
+// A restore ends any open run, even of a snapshot taken during the run:
+// the restored files match the run's marker, so the next mod change would
+// otherwise reuse the pre-run snapshot and its undo would also reverse the
+// change made before the restore (SPEC 6.2, 9.4, ADR 0014).
+func TestARestoreOfASnapshotTakenDuringTheRunEndsTheRun(t *testing.T) {
+	m, id, dir := modRunWorld(t)
+	clock := t0
+	m.now = func() time.Time { clock = clock.Add(time.Second); return clock }
+	first := stoppedChange(t, m, id, settingsChange("one"))
+	manual, err := m.TakeSnapshot(id, "mine", "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeAt(t, filepath.Join(dir, ConfigDir, "server-settings.json"), "{}", t0.Add(time.Hour))
+	if _, err := m.Restore(t.Context(), id, manual.Name, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := m.ModRunSnapshot(id); ok {
+		t.Fatal("the restore left the run open")
+	}
+	second := stoppedChange(t, m, id, settingsChange("two"))
+	if second.Name == first.Name {
+		t.Fatal("the change after a restore reused the snapshot from before the run")
+	}
+	if _, err := m.Restore(t.Context(), id, second.Name, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, ModsDir, ModSettingsFile)) //nolint:gosec // the test's own temp folder
+	if err != nil || string(b) != "one" {
+		t.Fatalf("the undo reversed the change made before the restore: %q %v", b, err)
+	}
+}
+
+// A restore that fails leaves the run as it was.
+func TestAFailedRestoreKeepsTheRun(t *testing.T) {
+	m, id, _ := modRunWorld(t)
+	clock := t0
+	m.now = func() time.Time { clock = clock.Add(time.Second); return clock }
+	first := stoppedChange(t, m, id, settingsChange("one"))
+	manual, err := m.TakeSnapshot(id, "mine", "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Another world taking the snapshot's name refuses the restore at the swap.
+	m.afterStage = func() {
+		if err := os.Rename(filepath.Join(m.Dirs().Worlds, id), filepath.Join(m.Dirs().Worlds, id+"-gone")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := m.Restore(t.Context(), id, manual.Name, "alice"); err == nil {
+		t.Fatal("the restore worked; the test needs it to fail at the swap")
+	}
+	m.afterStage = nil
+	if err := os.Rename(filepath.Join(m.Dirs().Worlds, id+"-gone"), filepath.Join(m.Dirs().Worlds, id)); err != nil {
+		t.Fatal(err)
+	}
+	run, ok := m.ModRunSnapshot(id)
+	if !ok || run.Name != first.Name {
+		t.Fatalf("a failed restore ended the run: %q %v", run.Name, ok)
 	}
 }

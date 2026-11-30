@@ -172,7 +172,7 @@ test.describe("with the fake game", () => {
     await page.getByRole("button", { name: "Update game version" }).click();
 
     await expect.poll(() => diskVersion(foreman, "base"), live).toBe("2.1.25");
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL(/:\d+\/(\?result=1)?$/); // the toast drops ?result once shown
     await expect(badge(page)).toHaveText("Stopped");
     // The image is fetched as a step, then nothing is started.
     expect(await hasImage(g, image2125)).toBe(true);
@@ -222,7 +222,7 @@ test.describe("with the fake game", () => {
     await page.getByRole("button", { name: "Update game version" }).click();
 
     // The countdown holds the first step open, so the list can be seen.
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL(/:\d+\/(\?result=1)?$/); // the toast drops ?result once shown
     await expect(page.getByRole("listitem").filter({ hasText: "Warn players" })).toContainText("In progress", live);
     await expect(page.getByRole("listitem").filter({ hasText: "Take the snapshot before the update" })).toContainText("Waiting");
     await checkPage(page);
@@ -357,7 +357,12 @@ test.describe("with the fake game", () => {
     await checkPage(page);
 
     await refusal.locator("summary", { hasText: "Or update anyway" }).click();
+    // The update lands on the Server page's result, the URL the page is
+    // already on, so wait for that load itself: the next page must not be
+    // cut off by it.
+    const landed = page.waitForEvent("load");
     await refusal.getByRole("button", { name: "Update anyway" }).click();
+    await landed;
     await expect.poll(() => diskVersion(foreman, "base"), live).toBe("2.1.25");
     expect(await snapshotLabels(page, "base")).toContain("Before update");
   });

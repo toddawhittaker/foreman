@@ -1,5 +1,5 @@
 // Package chart holds the control-only mod that draws one planet from a real
-// game, for the real-game picture of Generate's step 3 (SPEC 5.6, 14.3).
+// game, for the real-game picture of Generate's step 4 (SPEC 5.6, 14.3).
 package chart
 
 import _ "embed"

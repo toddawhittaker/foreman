@@ -151,6 +151,7 @@
   "mods.settings.edit.back": "返回模组",
   "mods.settings.edit.summary": "保存时会先创建快照，再写入更改过的设置。撤销会恢复该快照。",
   "mods.settings.edit.summary_running": "保存时会先创建快照，然后提醒玩家并重启服务器。撤销会恢复该快照。",
+  "mods.settings.edit.summary_kept": "保存时会写入更改过的设置，并保留 {time} 的快照，它已涵盖此次更改。撤销会恢复该快照。",
   "mods.settings.edit.details": "保存时会发生什么",
   "mods.settings.edit.fixed": "Foreman 无法编辑此类设置。",
   "mods.settings.edit.locked": "该模组只允许此值。",

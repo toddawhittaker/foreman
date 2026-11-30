@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -147,6 +148,10 @@ type ModSettingsPage struct {
 	// drawn from (SPEC 9.13).
 	Fingerprint, Seen string
 	Running           bool
+	// RunSnapshot is when the snapshot of an open run of mod changes was
+	// taken, on a stopped world: saving keeps it and takes no new one
+	// (ADR 0014). Zero when saving takes a snapshot.
+	RunSnapshot time.Time
 	CountdownForm
 	// RunError says why the settings could not be read; Changed that the
 	// file changed after the page opened; NoChange that the post changed
@@ -159,6 +164,36 @@ type ModSettingsPage struct {
 	// Fragment says the form part is answered on its own, so it tells
 	// screen readers that it loaded (WCAG 4.1.3).
 	Fragment bool
+}
+
+// WillSummary is the line that says what saving does, and Will the full
+// list folded under it; the change_mod_settings preview gives both, so the
+// page and the tool name the same snapshot (SPEC 9.6, 21.8, ADR 0014).
+func (p ModSettingsPage) WillSummary() i18n.Msg {
+	switch {
+	case p.Running:
+		return i18n.M("mods.settings.edit.summary_running")
+	case !p.RunSnapshot.IsZero():
+		return i18n.M("mods.settings.edit.summary_kept", "time", momentUTC(p.RunSnapshot))
+	}
+	return i18n.M("mods.settings.edit.summary")
+}
+
+func (p ModSettingsPage) Will() []i18n.Msg {
+	var will []i18n.Msg
+	if p.Running {
+		will = append(will, i18n.M("mods.plan.warn_stop"))
+	}
+	if p.RunSnapshot.IsZero() {
+		will = append(will, i18n.M("mods.plan.snapshot", "world", p.World.Name, "label", i18n.M("worlds.snapshot.label.before_mods")))
+	} else {
+		will = append(will, i18n.M("mods.plan.step.snapshot_kept", "time", momentUTC(p.RunSnapshot)))
+	}
+	will = append(will, i18n.M("mods.settings.edit.write", "file", i18n.Code(p.SettingsFile())))
+	if p.Running {
+		will = append(will, i18n.M("mods.plan.start"))
+	}
+	return append(will, i18n.M("mods.plan.undo"))
 }
 
 func (ModSettingsPage) templateName() string { return "modsettings" }
@@ -304,6 +339,11 @@ type settingsState struct {
 func (s *server) modSettingsPage(ctx context.Context, lang string, sum world.Summary, startupOnly bool) (ModSettingsPage, settingsState, error) {
 	p := ModSettingsPage{World: sum, Loaded: true, CountdownForm: s.countdownForm(ctx)}
 	p.Running = game.IsRunning(s.game.Status(sum.ID).State)
+	if !p.Running {
+		if run, ok := s.worlds.ModRunSnapshot(sum.ID); ok {
+			p.RunSnapshot = run.TakenAt
+		}
+	}
 	p.HasFile = s.hasModSettings(sum.ID)
 	var st settingsState
 	var err error

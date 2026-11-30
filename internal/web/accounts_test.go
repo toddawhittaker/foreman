@@ -345,3 +345,108 @@ func TestSweepOnceRemovesIdleSessions(t *testing.T) {
 		t.Errorf("sweep did not log its count: %s", hn.logs.String())
 	}
 }
+
+// SPEC 12.3: with FOREMAN_PUBLIC_URL set, setup is accepted only from a
+// page at the public URL's host, a literal IP address or localhost, so a
+// page that rebinds its own name to Foreman's address cannot create the
+// first admin. The browser's Origin carries the page's own name, and a
+// proxy does not rewrite it, so the check reads Origin and never Host.
+func TestSetupChecksOriginWhenPublicURLIsSet(t *testing.T) {
+	form := url.Values{"username": {"alice"}, "password": {testPassword}, "confirm": {testPassword}}
+	const pub = "https://foreman.example.org"
+	cases := []struct {
+		name, public, host, origin, fetchSite string
+		ok                                    bool
+	}{
+		{"public origin, Host rewritten to the backend", pub, "foreman:8080", "https://foreman.example.org", "same-origin", true},
+		{"public origin on the public Host", pub, "foreman.example.org", "https://foreman.example.org", "same-origin", true},
+		{"public origin in capitals", pub, "foreman:8080", "https://Foreman.Example.ORG", "same-origin", true},
+		{"public origin with a trailing dot", pub, "foreman:8080", "https://foreman.example.org.", "same-origin", true},
+		{"public URL with a trailing dot", "https://foreman.example.org.", "foreman:8080", "https://foreman.example.org", "same-origin", true},
+		{"public origin on another port", pub, "foreman:8080", "https://foreman.example.org:8443", "same-origin", true},
+		{"IPv4 origin", pub, "192.168.1.20:8080", "http://192.168.1.20:8080", "same-origin", true},
+		{"IPv6 origin", pub, "[2001:db8::20]:8080", "http://[2001:db8::20]:8080", "same-origin", true},
+		{"localhost origin", pub, "localhost:8080", "http://localhost:8080", "same-origin", true},
+		{"no Origin and no fetch metadata", pub, "foreman:8080", "", "", true},
+		{"rebound name", pub, "attacker.example", "http://attacker.example", "same-origin", false},
+		{"rebound name, Host rewritten to an IP", pub, "10.0.0.5:8080", "http://attacker.example:8080", "same-origin", false},
+		{"rebound name, Host rewritten to the backend", pub, "foreman:8080", "http://attacker.example", "same-origin", false},
+		{"public host as a prefix of the origin", pub, "foreman:8080", "https://foreman.example.org.attacker.example", "same-origin", false},
+		{"null origin", pub, "foreman:8080", "null", "same-origin", false},
+		{"origin with no host", pub, "foreman:8080", "https://", "same-origin", false},
+		{"no Origin but fetch metadata", pub, "foreman:8080", "", "same-origin", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			hn := newHarness(t, map[string]string{"FOREMAN_PUBLIC_URL": c.public})
+			rec := hn.post(PathSetup, form, func(r *http.Request) {
+				r.Host = c.host
+				if c.origin != "" {
+					r.Header.Set("Origin", c.origin)
+				}
+				if c.fetchSite != "" {
+					r.Header.Set("Sec-Fetch-Site", c.fetchSite)
+				}
+			})
+			has, _ := hn.store.HasUsers(context.Background())
+			if c.ok {
+				if rec.Code != http.StatusSeeOther || !has {
+					t.Fatalf("got %d, users=%v; want the admin created", rec.Code, has)
+				}
+				return
+			}
+			if rec.Code != http.StatusForbidden || has || sessionCookie(rec) != nil {
+				t.Fatalf("got %d, users=%v; want 403 and no user", rec.Code, has)
+			}
+			if !strings.Contains(rec.Body.String(), "FOREMAN_PUBLIC_URL") {
+				t.Errorf("the refusal does not say why: %s", rec.Body.String())
+			}
+		})
+	}
+}
+
+// SPEC 12.3: setup's hash shares the sign-in's slots, so while every slot
+// is taken a setup post is told to retry and creates no account.
+func TestSetupBusyWhileHashSlotsAreTaken(t *testing.T) {
+	hn := newHarness(t, nil)
+	form := url.Values{"username": {"alice"}, "password": {testPassword}, "confirm": {testPassword}}
+	release := auth.HoldAllHashSlots()
+	rec := hn.post(PathSetup, form)
+	release()
+	if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") == "" {
+		t.Fatalf("got %d, Retry-After %q; want 503 with Retry-After", rec.Code, rec.Header().Get("Retry-After"))
+	}
+	if has, _ := hn.store.HasUsers(context.Background()); has {
+		t.Fatal("a busy setup created the admin")
+	}
+	hn.wantRedirect(hn.post(PathSetup, form), PathWorlds)
+}
+
+// Without FOREMAN_PUBLIC_URL Foreman cannot know its own name, so setup
+// takes any host.
+func TestSetupTakesAnyHostWithoutPublicURL(t *testing.T) {
+	hn := newHarness(t, nil)
+	form := url.Values{"username": {"alice"}, "password": {testPassword}, "confirm": {testPassword}}
+	rec := hn.post(PathSetup, form, func(r *http.Request) { r.Host = "foreman.lan:8080" })
+	hn.wantRedirect(rec, PathWorlds)
+}
+
+// SPEC 14.14: an unusable stored hash is logged with the user id, never
+// the username.
+func TestUnusableHashLogsUserIDNotName(t *testing.T) {
+	hn := newHarness(t, nil)
+	u := hn.addUser("alice", testPassword)
+	if err := hn.store.SetPasswordHash(context.Background(), u.ID, "not-a-hash"); err != nil {
+		t.Fatal(err)
+	}
+	if rec := hn.post(PathSignIn, signInForm("alice", testPassword)); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("got %d, want 401", rec.Code)
+	}
+	logs := hn.logs.String()
+	if !strings.Contains(logs, "stored password hash is unusable") || !strings.Contains(logs, fmt.Sprintf(`"user_id":%d`, u.ID)) {
+		t.Errorf("no unusable-hash line with the user id: %s", logs)
+	}
+	if strings.Contains(logs, `"username"`) || strings.Contains(logs, "alice") {
+		t.Errorf("the log names the user: %s", logs)
+	}
+}

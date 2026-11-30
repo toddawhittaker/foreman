@@ -97,6 +97,27 @@ type RestorePage struct {
 	CountdownForm
 }
 
+// Will is the confirm page's list of what the restore does, which the
+// restore_snapshot preview gives too (SPEC 6.5, 21.8).
+func (p RestorePage) Will() []i18n.Msg {
+	before := i18n.M("worlds.snapshot.label.before_restore")
+	size, count, folder := i18n.Size(p.Snapshot.Size()), len(p.Snapshot.Files), i18n.Code("worlds/"+p.WorldID)
+	if p.Deleted {
+		return []i18n.Msg{i18n.M("server.restore.recreate", "folder", folder, "count", count, "size", size), i18n.M("server.restore.keep")}
+	}
+	var will []i18n.Msg
+	if p.Running {
+		will = append(will, i18n.M("server.restore.stop_first"), i18n.M("server.restore.then_snapshot", "world", p.WorldName, "label", before))
+	} else {
+		will = append(will, i18n.M("server.restore.first_snapshot", "world", p.WorldName, "label", before))
+	}
+	will = append(will, i18n.M("server.restore.replace", "folder", folder, "count", count, "size", size))
+	if p.Running {
+		will = append(will, i18n.M("server.restore.start"))
+	}
+	return append(will, i18n.M("server.restore.keep_undo", "label", before))
+}
+
 func (SnapshotsPage) templateName() string { return "snapshots" }
 func (SnapshotsPage) navItem() string      { return PathWorlds }
 
@@ -369,12 +390,9 @@ func (s *server) restorePage(ctx context.Context, id, snapName string) (RestoreP
 	if found {
 		p.ModUndo = s.modUndo(id, snap)
 	}
-	if found && s.game != nil {
-		switch s.game.Status(id).State {
-		case game.StateRunning, game.StateStarting, game.StateStopping, game.StateCrashed:
-			p.Running = true
-			p.Online = s.online(ctx, id)
-		}
+	if found && s.game != nil && game.MayBeUp(s.game.Status(id).State) {
+		p.Running = true
+		p.Online = s.online(ctx, id)
 	}
 	return p, nil
 }
@@ -420,7 +438,7 @@ func (s *server) handleRestore(w http.ResponseWriter, r *http.Request, u store.U
 		id, snap, by := p.WorldID, p.Snapshot.Name, actor(u)
 		s.begin(w, r, id, true, func(ctx context.Context) actionResult {
 			before, err := s.game.Restore(ctx, id, by, snap, stop)
-			res := s.finish(id, game.ActionRestore, err)
+			res := s.finish(id, game.AuditRestore, err)
 			res.Restored, res.Undo = snap, before.Name
 			return res
 		})

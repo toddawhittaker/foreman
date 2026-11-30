@@ -217,7 +217,7 @@ func (g *gameRig) finished(rep reply, id, action string) error {
 	if rep.StatusCode != http.StatusSeeOther {
 		g.t.Fatalf("got %d, want a redirect\n%s", rep.StatusCode, rep.body)
 	}
-	if rep.Header.Get("Location") == PathServer {
+	if loc := rep.Header.Get("Location"); loc == PathServer || loc == PathServerResult {
 		return g.waitResult(id, action)
 	}
 	return nil
@@ -235,7 +235,7 @@ func (g *gameRig) updateStopped(id, version string) {
 // the game to be running again.
 func (g *gameRig) updateRunning(id, version string) {
 	g.t.Helper()
-	g.wantRedirectTo(PathServer, g.post(updateURL(id), url.Values{"game_version": {version}, "countdown": {"0"}}))
+	g.wantRedirectTo(PathServerResult, g.post(updateURL(id), url.Values{"game_version": {version}, "countdown": {"0"}}))
 	if err := g.waitResult(id, game.AuditUpdate); err != nil {
 		g.t.Fatal(err)
 	}
@@ -459,6 +459,32 @@ func TestUpdateOfAnInactiveWorldShowsARefusalOnItsPage(t *testing.T) {
 	g.wantContains("world page", page, "Bravo", `id="world-result"`)
 	g.wantMissing("world page", page, "The game version is updated.")
 	g.wantUnchanged("a refused update of an inactive world", b, oldVersion, save, 0)
+}
+
+// SPEC 10.3, 7.4, 17.9: a refused update of a world that is not active
+// offers the same fix as the same refusal of the active world's start: step 3
+// of Generate for map settings the mods no longer match, and the gone mod's
+// update.
+func TestUpdateOfAnInactiveWorldOffersThePrecheckFix(t *testing.T) {
+	g := newUpdateRig(t, &fakeReleases{})
+	srv := g.h.(*Handler).srv
+	sum := world.Summary{ID: "bravo", Name: "Bravo"}
+	gone := []world.GoneMod{{Name: "visible-planets", Version: "1.5.5", Update: "1.7.2"}}
+	for _, tc := range []struct {
+		name    string
+		problem world.Problem
+		want    string
+	}{
+		{"stale controls", world.Problem{Kind: world.ProblemStaleControls, Names: []string{"moon-rock"}}, newMapPath(sum.ID)},
+		{"gone mod", world.Problem{Kind: world.ProblemModGone, Gone: gone}, goneFix(sum.ID, gone).Path},
+	} {
+		run := runState{Ended: true, Result: actionResult{Action: game.AuditUpdate, Version: newVersion,
+			Err: &game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{tc.problem}}}}}
+		_, f := srv.updateOutcome(t.Context(), sum, run)
+		if f == nil || f.Fix == nil || f.Fix.Path != tc.want {
+			t.Errorf("%s: fix %+v, want %s", tc.name, f, tc.want)
+		}
+	}
 }
 
 // SPEC 10.3, 7.4, 17.9: when every problem allows it, a refused update of a
@@ -808,7 +834,7 @@ func TestUpdateRunningWorldRestarts(t *testing.T) {
 	}
 	g.waitPage(`<tr role="row" id="pr-bob" data-flip="bob">`)
 
-	g.wantRedirectTo(PathServer, g.post(updateURL(id), url.Values{"game_version": {newVersion}, "countdown": {"1"}}))
+	g.wantRedirectTo(PathServerResult, g.post(updateURL(id), url.Values{"game_version": {newVersion}, "countdown": {"1"}}))
 	if err := g.waitResult(id, game.AuditUpdate); err != nil {
 		t.Fatal(err)
 	}
@@ -864,7 +890,7 @@ func TestUpdateAnyway(t *testing.T) {
 	g.addImage(newVersion)
 	save := g.readSave(id)
 
-	g.wantRedirectTo(PathServer, g.post(updateURL(id), url.Values{"game_version": {newVersion}}))
+	g.wantRedirectTo(PathServerResult, g.post(updateURL(id), url.Values{"game_version": {newVersion}}))
 	body := g.waitPage("Update anyway")
 	g.wantContains("server page", body, `action="`+updateURL(id)+`"`, `name="anyway" value="1"`, `name="seen"`)
 	g.wantMissing("server page", body, "Fix the world first")
@@ -875,11 +901,11 @@ func TestUpdateAnyway(t *testing.T) {
 		t.Errorf("the box does not carry the version: %v", box)
 	}
 
-	g.wantRedirectTo(PathServer, g.post(updateURL(id), withFields(box, "seen", "stale")))
+	g.wantRedirectTo(PathServerResult, g.post(updateURL(id), withFields(box, "seen", "stale")))
 	g.waitPage("changed since the page showed it")
 	g.wantUnchanged("a stale update anyway", id, oldVersion, save, 0)
 
-	g.wantRedirectTo(PathServer, g.post(updateURL(id), box))
+	g.wantRedirectTo(PathServerResult, g.post(updateURL(id), box))
 	if err := g.waitResult(id, game.AuditUpdate); err != nil {
 		t.Fatal(err)
 	}
@@ -899,7 +925,7 @@ func TestUpdateAnywayNeedsAFingerprint(t *testing.T) {
 	g.addImage(newVersion)
 	save := g.readSave(id)
 
-	g.wantRedirectTo(PathServer, g.post(updateURL(id), url.Values{"game_version": {newVersion}, "anyway": {"1"}}))
+	g.wantRedirectTo(PathServerResult, g.post(updateURL(id), url.Values{"game_version": {newVersion}, "anyway": {"1"}}))
 	g.waitPage("changed since the page showed it")
 	g.wantUnchanged("an update anyway with no fingerprint", id, oldVersion, save, 0)
 }

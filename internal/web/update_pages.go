@@ -38,6 +38,22 @@ type UpdatePage struct {
 	Refusal i18n.Msg
 }
 
+// Will is the confirm page's list of what the update does, which the
+// update_game_version preview gives too (SPEC 10.3, 21.8).
+func (p UpdatePage) Will() []i18n.Msg {
+	will := []i18n.Msg{i18n.M("server.update.download")}
+	if p.Running {
+		will = append(will, i18n.M("server.update.warn"))
+	}
+	will = append(will, i18n.M("server.update.snapshot", "world", p.World.Name, "label", i18n.M("worlds.snapshot.label.before_update")), i18n.M("server.update.set"))
+	if p.Running {
+		will = append(will, i18n.M("server.update.start"))
+	} else {
+		will = append(will, i18n.M("server.anyway.leave_stopped"))
+	}
+	return append(will, i18n.M("server.update.undo"))
+}
+
 // RollbackPage confirms going back to the version before the last update
 // (SPEC 10.4).
 type RollbackPage struct {
@@ -50,6 +66,22 @@ type RollbackPage struct {
 	// Return is the page the rollback was begun on, which a rollback that
 	// ends at once and Cancel go back to (SPEC 10.4).
 	Return string
+}
+
+// Will is the confirm page's list of what the rollback does, which the
+// rollback_game_version preview gives too (SPEC 10.4, 21.8).
+func (p RollbackPage) Will() []i18n.Msg {
+	var will []i18n.Msg
+	if p.Running {
+		will = append(will, i18n.M("server.update.warn"))
+	}
+	before := i18n.M("worlds.snapshot.label.before_restore")
+	will = append(will, i18n.M("server.rollback.snapshot", "world", p.World.Name, "label", before),
+		i18n.M("server.rollback.restore", "label", snapshotLabelArg(p.Snapshot), "time", momentUTC(p.Snapshot.TakenAt), "version", p.Version))
+	if p.Running {
+		will = append(will, i18n.M("server.rollback.start", "version", p.Version))
+	}
+	return append(will, i18n.M("server.rollback.undo", "label", before))
 }
 
 // RollbackOffer is what the world page shows to offer a rollback: the

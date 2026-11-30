@@ -1,7 +1,10 @@
 package web
 
 import (
+	"context"
+	"errors"
 	"html"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"slices"
@@ -31,10 +34,35 @@ const reconnectAfter = 2 * time.Second
 // is no longer signed in, when the page falls too far behind, and first of
 // all at shutdown.
 func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.User) {
+	// A world that is not there gets no record of its own in the
+	// controller, which Watch would make.
+	id := r.PathValue("id")
+	if err := s.worldThere(id); err != nil {
+		// A world moved away after its page was drawn, or while its
+		// stream reconnects, sends the page to load again; a "not found"
+		// would only have the browser ask again for as long as it is open.
+		// A restore swaps the folder in two renames, so a miss counts only
+		// when it is seen twice and no action runs on the world. Only the
+		// active world, whose page this stream is, gets this; any other id
+		// is "not found", so the address tells nothing (SPEC 14).
+		if world.ValidID(id) && goneErr(err) && s.isActiveWorld(r.Context(), id) && s.stillGone(r.Context(), id) {
+			s.streamGone(w, r, id)
+			return
+		}
+		s.notFoundOrFail(w, r, u, "read world", err)
+		return
+	}
+	view, updates, stop := s.game.Watch(id)
+	defer stop()
+	// The world is read after the watch begins, so an operation that ends
+	// meanwhile either is already in the first status, and the row read
+	// after it is current, or comes as an update, which reads it again
+	// (SPEC 7.2).
 	sum, ok := s.findWorld(w, r, u)
 	if !ok {
 		return
 	}
+	streamOpenRead()
 	if !s.trackStream(w, r) {
 		return
 	}
@@ -49,8 +77,6 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	out.shown = shownState(r)
 	out.toasted = func(keys []string) { s.runs.streamToasts(sum.ID, keys, out.toastSeq) }
 
-	view, updates, stop := s.game.Watch(sum.ID)
-	defer stop()
 	results := s.runs.watch()
 	scheduled := s.scheduleChanged()
 	beat := time.NewTicker(heartbeatEvery)
@@ -59,17 +85,61 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	// The snapshot card is read when the stream opens and again when an
 	// operation ends, an action stores its result, or a snapshot is taken
 	// or deleted inline on the Snapshots page, as each may follow a
-	// snapshot (SPEC 6.1).
+	// snapshot (SPEC 6.1). The world's own row, read as the stream opened,
+	// is read again only when an operation on this world ends, as an update
+	// or restore may have changed the version a stopped game shows (SPEC
+	// 7.2); the results of other worlds' actions wake every stream, and
+	// reading a world sums its disk use. Every status is looked at for an
+	// end, not only the newest, since another operation may begin before
+	// the stream looks.
 	var snaps []world.Snapshot
-	snapsFailed, reread, snapsOp := false, true, uint64(0)
+	snapsFailed, reread, rereadWorld, warned := false, true, false, false
+	ends := opEnds{}
+	ends.see(st)
+	see := func(next game.Status) {
+		st = next
+		if ends.see(next) {
+			reread, rereadWorld = true, true
+		}
+	}
+	// A folder found missing is looked for again soon after, and the page
+	// loads again only when it is still missing and no operation runs on
+	// the world: a restore's two renames leave it missing for a moment
+	// (SPEC 6.5), and a reload then would find no world to show.
+	missed := false
+	var recheck <-chan time.Time
+	gone := func() bool {
+		if !s.worldGone(sum.ID) || s.opRunning(sum.ID) {
+			missed, recheck = false, nil
+			return false
+		}
+		if missed {
+			return true
+		}
+		missed, recheck = true, time.After(goneRecheck)
+		return false
+	}
 	for {
 		if changed {
-			if o := st.Operation; o != nil && o.Done && o.ID != snapsOp {
-				reread, snapsOp = true, o.ID
-			}
 			if reread {
 				snaps, snapsFailed = s.recentSnapshots(sum.ID)
 				reread = false
+			}
+			if rereadWorld {
+				rereadWorld = false
+				fresh, err := streamWorld(s, r.Context(), sum.ID)
+				switch {
+				case err == nil:
+					sum = fresh
+				case errors.Is(err, fs.ErrNotExist):
+					// The page loads again, to show what a page load would.
+					_ = out.reload(s.goneSentence(r.Context(), sum.ID))
+					return
+				case !warned:
+					// The page goes on with the row it has.
+					s.log.Warn("read the live Server page's world again", "world", sum.ID, "error", err)
+					warned = true
+				}
 			}
 			p := s.serverPage(r.Context(), sum, st)
 			p.Admin = isAdmin(u)
@@ -88,23 +158,20 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 			if !open {
 				return
 			}
-			changed = wakesServerPage(up.Kind)
-			if up.Kind == game.UpdateStatus {
-				st = up.Status
-			}
 			// Only the newest status waiting is sent, so a slow send (the
 			// player list asks the game over RCON) never falls behind.
-			if !drain(updates, func(up game.Update) {
-				if up.Kind == game.UpdateStatus {
-					st = up.Status
-				}
-				changed = changed || wakesServerPage(up.Kind)
-			}) {
+			if changed, open = takeUpdates(up, updates, see); !open {
 				return
 			}
 		case <-results:
+			// A delete wakes every stream too, so its world's page loads
+			// again soon after.
+			if gone() {
+				_ = out.reload(s.goneSentence(r.Context(), sum.ID))
+				return
+			}
 			results, reread = s.runs.watch(), true
-			st = s.game.Status(sum.ID)
+			see(s.game.Status(sum.ID))
 		case <-scheduled:
 			// The schedule's wait, countdown, skip or next time changed
 			// (DESIGN 8.15).
@@ -113,9 +180,131 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 			if !s.heartbeat(r, opened, out) {
 				return
 			}
+			// A folder moved away outside Foreman ends no operation, so
+			// the heartbeat looks for it, cheaply, without reading the
+			// world (SPEC 17.9).
+			if gone() {
+				_ = out.reload(s.goneSentence(r.Context(), sum.ID))
+				return
+			}
+			changed = false
+		case <-recheck:
+			if gone() {
+				_ = out.reload(s.goneSentence(r.Context(), sum.ID))
+				return
+			}
 			changed = false
 		}
 	}
+}
+
+// streamWorld reads a live Server page's world again; tests count the reads.
+var streamWorld = func(s *server, ctx context.Context, id string) (world.Summary, error) {
+	return s.worlds.Get(ctx, id)
+}
+
+// streamOpenRead runs once a stream opening has read its world; tests run
+// an operation there.
+var streamOpenRead = func() {}
+
+// goneSentence is read out after the page of world gone loads again: the
+// world the page now shows, or that none is active. The world gone is
+// never named as the active one.
+func (s *server) goneSentence(ctx context.Context, gone string) i18n.Msg {
+	if sum, found, err := s.activeWorld(ctx); err == nil && found && sum.ID != gone {
+		return i18n.M("server.switch.moved", "world", sum.Name)
+	}
+	return i18n.M("server.none.heading")
+}
+
+// worldThere opens world id's folder and closes it again: a check that
+// it exists without reading it.
+func (s *server) worldThere(id string) error {
+	root, err := s.worlds.OpenWorld(id)
+	if err != nil {
+		return err
+	}
+	return root.Close()
+}
+
+// isActiveWorld says whether id is the world the store has as active.
+func (s *server) isActiveWorld(ctx context.Context, id string) bool {
+	active, found, err := s.store.ActiveWorld(ctx)
+	return err == nil && found && active == id
+}
+
+// worldGone says whether world id's folder is no longer there. Any other
+// fault reading it is left to the next read of the world.
+func (s *server) worldGone(id string) bool {
+	return goneErr(streamFolderThere(s, id))
+}
+
+// streamFolderThere is the live stream's check for its world's folder;
+// tests make it miss.
+var streamFolderThere = func(s *server, id string) error { return s.worldThere(id) }
+
+// goneRecheck is how soon a stream looks again for a folder it found
+// missing.
+var goneRecheck = time.Second
+
+// goneErr says whether err, from opening a world's folder, means it is not
+// there.
+func goneErr(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, world.ErrNotFolder)
+}
+
+// opRunning says whether an operation runs on world id, or an action the
+// web started there has not ended. Only a stream that watches the world
+// asks the controller, which keeps a record of every world asked about.
+func (s *server) opRunning(id string) bool {
+	if o := s.game.Status(id).Operation; o != nil && !o.Done {
+		return true
+	}
+	return s.runs.state(id).Running
+}
+
+// stillGone says whether world id's folder, found missing as a stream
+// opens, is missing again goneRecheck later, with no action running on it
+// either time. It does not ask the controller, which would keep a record
+// for any address asked about.
+func (s *server) stillGone(ctx context.Context, id string) bool {
+	if s.runs.state(id).Running {
+		return false
+	}
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(goneRecheck):
+	}
+	return s.worldGone(id) && !s.runs.state(id).Running
+}
+
+// streamGone answers the stream of a world that is not there with one
+// event, which loads the page again, and ends it.
+func (s *server) streamGone(w http.ResponseWriter, r *http.Request, id string) {
+	if !s.trackStream(w, r) {
+		return
+	}
+	defer s.runs.wg.Done()
+	out, err := s.openStream(w, localeOf(r))
+	if err != nil {
+		return
+	}
+	_ = out.reload(s.goneSentence(r.Context(), id))
+}
+
+// opEnds notes the operations a stream has seen end, by their IDs, which
+// only grow.
+type opEnds struct{ last uint64 }
+
+// see reports whether st shows an operation that ended after every one
+// seen before.
+func (e *opEnds) see(st game.Status) bool {
+	if o := st.Operation; o != nil && o.Done && o.ID > e.last {
+		e.last = o.ID
+		return true
+	}
+	return false
 }
 
 // wakesServerPage says whether an update of this kind makes a live Server
@@ -150,6 +339,21 @@ func (s *server) trackStream(w http.ResponseWriter, r *http.Request) bool {
 // signed in. It is false when the stream must end.
 func (s *server) heartbeat(r *http.Request, opened time.Time, out *liveStream) bool {
 	return s.stillSignedIn(r, opened) && out.comment() == nil
+}
+
+// takeUpdates takes up and every update already waiting after it, handing
+// each status to see, so an end followed at once by another beginning is
+// still seen (SPEC 7.2). changed says whether any wakes the page; open is
+// false when updates has closed.
+func takeUpdates(up game.Update, updates <-chan game.Update, see func(game.Status)) (changed, open bool) {
+	take := func(up game.Update) {
+		if up.Kind == game.UpdateStatus {
+			see(up.Status)
+		}
+		changed = changed || wakesServerPage(up.Kind)
+	}
+	take(up)
+	return changed, drain(updates, take)
 }
 
 // drain hands take every update already waiting, without blocking, so one
@@ -398,6 +602,15 @@ func (l *liveStream) send(p ServerPage) error {
 	}
 	if !wrote {
 		return nil
+	}
+	return l.rc.Flush()
+}
+
+// reload tells the page to load again, saying the sentence after, as it
+// does after a switch (SPEC 7.9).
+func (l *liveStream) reload(say i18n.Msg) error {
+	if err := l.event("moved", html.EscapeString(l.loc.Format(say))); err != nil {
+		return err
 	}
 	return l.rc.Flush()
 }

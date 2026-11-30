@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"maps"
 	"net/http"
 	"net/url"
@@ -137,12 +138,12 @@ func (g *gameRuns) trackLocked() bool {
 
 // runOn starts an action in the background on every world in ids; a switch
 // holds two, and each world's page shows its result. holdsLock is true for
-// the actions that take the world's lock (start, stop, restart, restore,
-// switch, force stop) and false for an image download. When no lock-holding
-// action runs on a world, a new one forgets the world's last results, so
-// the page shows only what it does. A lock-holding action asked for while
-// another runs keeps its result apart, so it never hides the first one's. A
-// download never takes the main place from a lock-holding action.
+// every action that takes the world's lock and false for an image
+// download. When no lock-holding action runs on a world, a new one forgets
+// the world's last results, so the page shows only what it does. A
+// lock-holding action asked for while another runs keeps its result apart,
+// so it never hides the first one's. A download never takes the main place
+// from a lock-holding action.
 func (g *gameRuns) runOn(ids []string, holdsLock bool, do func(ctx context.Context) actionResult) bool {
 	g.mu.Lock()
 	if !g.trackLocked() {
@@ -440,18 +441,24 @@ func (s *server) gameRoutes() {
 	s.handleLong("GET "+PathStripEvents, s.requireUser(s.handleStripEvents))
 }
 
-// activeWorld returns the active world; found is false when none is.
+// activeWorld returns the active world; found is false when none is, or
+// when its folder is gone (SPEC 7). It reads that world alone, so another
+// world's folder never slows or fails it (SPEC 16).
 func (s *server) activeWorld(ctx context.Context) (world.Summary, bool, error) {
-	list, err := s.worlds.List(ctx)
+	id, found, err := s.store.ActiveWorld(ctx)
+	if err != nil || !found {
+		return world.Summary{}, false, err
+	}
+	sum, err := s.worlds.Get(ctx, id)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, world.ErrNotFolder) {
+		return world.Summary{}, false, nil
+	}
 	if err != nil {
 		return world.Summary{}, false, err
 	}
-	for _, w := range list {
-		if w.Active {
-			return w, true, nil
-		}
-	}
-	return world.Summary{}, false, nil
+	// Get reads the active id again; a switch that ends in between leaves
+	// sum.Active false, and then this world is no longer the active one.
+	return sum, sum.Active, nil
 }
 
 // serverPage builds the server page for a world from its status, asking
@@ -478,7 +485,9 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 	p.ModsNotice = s.planner != nil
 	p.LoadsNext = s.loadsNext(sum.ID)
 	s.switchNames(&p)
-	if p.HaveResult && p.Result.Err == nil && p.Result.Action == game.AuditUpdate {
+	// An update sets the version only after its "Before update" snapshot, so
+	// one that failed with the version set has a rollback too (SPEC 10.3).
+	if p.HaveResult && p.Result.Action == game.AuditUpdate && (p.Result.Err == nil || p.Result.Version == sum.GameVersion && !game.IsRefusal(p.Result.Err)) {
 		p.Rollback = s.rollbackOffer(sum.ID, PathServer)
 	}
 	if st.State == game.StateCrashLooping {
@@ -865,6 +874,18 @@ func anywayOptions(r *http.Request) game.StartOptions {
 type ForceStopPage struct {
 	World  world.Summary
 	Online Online
+}
+
+// Will is the confirm page's list of what the stop does, which the
+// force_stop preview gives too (SPEC 7.7, 21.8). The page adds who is
+// disconnected to the second line, which forcestop.html finds by its index,
+// so the lose line stays second; the preview lists them apart, as untrusted.
+func (p ForceStopPage) Will() []i18n.Msg {
+	lose := i18n.M("server.force.lose")
+	if !p.World.LastPlayed.IsZero() {
+		lose = i18n.M("server.force.lose_since", "time", momentUTC(p.World.LastPlayed))
+	}
+	return []i18n.Msg{i18n.M("server.force.at_once"), lose, i18n.M("server.force.interrupt"), i18n.M("server.force.no_snapshot")}
 }
 
 func (ForceStopPage) templateName() string { return "forcestop" }

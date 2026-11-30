@@ -184,25 +184,16 @@
     </div>
     {{- end}}
     {{- /* A plan with a conflict cannot be applied, so it does not say what applying does (SPEC 17.8). */}}
-    {{- if not (or .Plan.Conflicts .Form.FavoriteVersion .Nothing)}}
+    {{- with .Will}}
     <div class="confirm__side">
     <p id="plan-steps">{{t "common.confirm.will"}}</p>
     <ol class="plan-steps">
-      {{- with .Downloads}}
-      <li data-flip="step-download">{{t "mods.plan.step.download" "count" .}}</li>
+      {{- range .}}
+      <li data-flip="{{.Flip}}">{{msgHTML .Text}}</li>
       {{- end}}
-      {{- if .Running}}
-      <li data-flip="step-stop">{{t "mods.plan.step.stop" "world" .World.Name}}</li>
-      {{- end}}
-      {{- if .RunSnapshot.IsZero}}
-      <li data-flip="step-snapshot">{{t "mods.plan.step.snapshot" "label" (m "worlds.snapshot.label.before_mods")}}</li>
-      {{- else}}
-      <li data-flip="step-snapshot">{{tHTML "mods.plan.step.snapshot_kept" "time" (momentUTC .RunSnapshot)}}</li>
-      {{- end}}
-      <li data-flip="step-change">{{if .Running}}{{t "mods.plan.step.change_start" "world" .World.Name}}{{else}}{{t "mods.plan.step.change_stopped" "world" .World.Name}}{{end}}</li>
     </ol>
     {{- /* In step 2 the install goes on to step 3, so no Undo is offered with a result. */}}
-    <p data-flip="steps-fails">{{t "mods.plan.step.fails"}}{{if not .StepFoot}} {{t "mods.plan.undo"}}{{end}}</p>
+    <p data-flip="steps-fails">{{t "mods.plan.step.fails"}}{{if not $.Page.StepFoot}} {{t "mods.plan.undo"}}{{end}}</p>
     </div>
     {{- end}}
     {{- if or (and .Running .CanApply) (not .StepFoot)}}

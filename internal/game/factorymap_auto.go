@@ -107,7 +107,7 @@ func (c *Controller) markStopped(ids []string, now time.Time) []string {
 func (c *Controller) factoryMapDue(id string) bool {
 	meta, err := c.readMeta(id)
 	if err != nil || meta.Archived || !factoryMapSupported(meta.GameVersion) ||
-		factoryMapModeOf(meta).Mode != world.FactoryMapAutomatic {
+		meta.FactoryMapSetting().Mode != world.FactoryMapAutomatic {
 		return false
 	}
 	target, found, err := c.worlds.LoadTarget(id)

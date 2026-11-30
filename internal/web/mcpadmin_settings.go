@@ -255,50 +255,10 @@ func settingsSeen(sw settingsWorld) string {
 // notes, then its steps.
 func settingsWill(p SettingsPreviewPage) []string {
 	var will []string
-	if p.Restart() {
-		will = append(will, inEnglish(i18n.M("settings.preview.restart")))
+	for _, n := range p.Notes() {
+		will = append(will, inEnglish(n.Text))
 	}
-	if p.TidyKept > 0 {
-		tidy := inEnglish(i18n.M("settings.preview.autosave_keep", "count", p.TidyKept))
-		if p.TidyRemoved > 0 {
-			tidy += " " + inEnglish(i18n.M("settings.preview.autosave_remove", "count", p.TidyRemoved))
-		}
-		will = append(will, tidy+" "+inEnglish(i18n.M("settings.preview.autosave_snapshot")))
-	}
-	if p.AdminsLive() {
-		will = append(will, inEnglish(i18n.M("settings.preview.admins_live")))
-	}
-	if p.Running {
-		will = append(will, inEnglish(i18n.M("settings.preview.step_save_game")))
-	}
-	will = append(will, inEnglish(i18n.M("settings.preview.step_snapshot", "world", p.WorldName)))
-	write := func(file string) string { return inEnglish(i18n.M("settings.preview.step_write", "file", file)) }
-	if len(p.Settings) > 0 {
-		will = append(will, write(p.File()))
-	}
-	if p.Admins() {
-		if p.Running {
-			will = append(will, inEnglish(i18n.M("settings.preview.step_admins_live", "file", p.AdminFile())))
-		} else {
-			will = append(will, write(p.AdminFile()))
-		}
-	}
-	live := func(file string) string { return inEnglish(i18n.M("settings.preview.step_list_live", "file", file)) }
-	if p.Bans() {
-		if p.BansLive {
-			will = append(will, live(p.BanFile()))
-		} else {
-			will = append(will, write(p.BanFile()))
-		}
-	}
-	if p.WhitelistChanged() {
-		if p.WhitelistLive {
-			will = append(will, live(p.WhitelistFile()))
-		} else {
-			will = append(will, write(p.WhitelistFile()))
-		}
-	}
-	return will
+	return append(will, inEnglishAll(p.Will())...)
 }
 
 // settingsPreviewOut fills a change's preview from the page the UI would

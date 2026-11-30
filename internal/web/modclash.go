@@ -57,7 +57,7 @@ func (s *server) rowClashes(ctx context.Context, sum world.Summary, plan PlanPan
 		for _, c := range mods.Clashes(w, plan.planned, name, mods.NewestDeps(r.Mod, line)) {
 			dlc := slices.Contains(spaceAge, c.Other)
 			switch {
-			case c.Code == mods.ConflictSpaceAgeOff && c.Other == "space-age":
+			case c.Code == mods.ConflictSpaceAgeOff && c.Other == world.ModSpaceAge:
 				texts = append(texts, i18n.M("mods.hit.clash.space_age_off", "mod", mod))
 			case c.Code == mods.ConflictSpaceAgeOff:
 				texts = append(texts, i18n.M("mods.hit.clash.dlc_off", "mod", mod, "dlc", modArg(c.Other, "")))

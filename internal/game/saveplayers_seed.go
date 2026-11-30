@@ -77,6 +77,10 @@ type seedState struct {
 	gameTime func(id string) (d time.Duration, at time.Time, ok bool)
 	// noAuto is Config.NoAutoPlayersRead: only a click starts a read.
 	noAuto bool
+	// unkept is, by world id, the save a read finished on whose result could
+	// not be kept, as the world is a newer Foreman's (SPEC 5.1). No read
+	// starts by itself again for that save while the world stays newer.
+	unkept map[string]saveplayers.Basis
 }
 
 // SavePlayersView is what the web layer shows of a world's players record.
@@ -136,7 +140,7 @@ func (c *Controller) SavePlayers(ctx context.Context, id string) (SavePlayersVie
 	reading := c.seedRunning(id)
 	// A record from a newer Foreman is replaced only on a click, so a
 	// downgrade does not lose it.
-	if !reading && due && !newer && !c.seeds.noAuto && c.noGameRuns() {
+	if !reading && due && !newer && !c.seeds.noAuto && !c.seedUnkept(id, target) && c.noGameRuns() {
 		reading = c.startSeed(id)
 	}
 	v := SavePlayersView{State: SavePlayersNone, Save: target.Name}
@@ -360,6 +364,16 @@ func (c *Controller) keepSeed(ctx context.Context, id string) {
 		c.log.Info("the save changed during the players read, so the result is not kept", "world", id)
 		return
 	}
+	if meta, err := c.readMeta(id); err == nil && meta.Newer() {
+		c.log.Info("a newer Foreman wrote this world, so the players read is not kept", "world", id)
+		c.seeds.mu.Lock()
+		if c.seeds.unkept == nil {
+			c.seeds.unkept = map[string]saveplayers.Basis{}
+		}
+		c.seeds.unkept[id] = rec.Basis
+		c.seeds.mu.Unlock()
+		return
+	}
 	err = c.updatePlayersRecord(id, func(r *saveplayers.Record) error {
 		keepLastSeen(&rec, *r)
 		*r = rec
@@ -415,6 +429,25 @@ func (c *Controller) readSavePlayers(ctx context.Context, id string) (saveplayer
 		return err
 	})
 	return basis, out, err
+}
+
+// seedUnkept reports whether a read of target already finished and could
+// not be kept, and the world is still a newer Foreman's. A world no longer
+// newer forgets it, so its next view reads again.
+func (c *Controller) seedUnkept(id string, target world.Save) bool {
+	c.seeds.mu.Lock()
+	b, ok := c.seeds.unkept[id]
+	c.seeds.mu.Unlock()
+	if !ok || !sameSave(b, target) {
+		return false
+	}
+	if meta, err := c.readMeta(id); err == nil && meta.Newer() {
+		return true
+	}
+	c.seeds.mu.Lock()
+	delete(c.seeds.unkept, id)
+	c.seeds.mu.Unlock()
+	return false
 }
 
 // seedFailure maps a run's error to its failure id, or "" for an error that

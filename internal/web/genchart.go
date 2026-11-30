@@ -14,7 +14,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/store"
 )
 
-// The real-game picture (SPEC 5.6, 14.3): on step 3 of a 2.1 world, one
+// The real-game picture (SPEC 5.6, 14.3): on step 4 of a 2.1 world, one
 // planet drawn from a throwaway map a real game makes with the world's mods,
 // asked for by the person, never as they type. It is kept in memory by what
 // makes its map, until the store needs the room or the world's map is made.
@@ -84,7 +84,7 @@ func (s *server) chartRoutes() {
 	s.mux.HandleFunc("GET "+pathChartPicture, s.requireUser(s.handleChartPicture))
 }
 
-// handleGenerateChart draws one planet of step 3's settings from a real game
+// handleGenerateChart draws one planet of step 4's settings from a real game
 // (SPEC 5.6, 14.3) and answers with the "generate-chart" fragment. The world
 // must be Unfinished and on a line that can make one; the planet must be one
 // of the world's own, from its catalogue alone (SPEC 14.6).
@@ -168,7 +168,8 @@ func (s *server) chartFailure(r *http.Request, version string, err error) i18n.M
 		s.log.Warn("real-game picture refused", "version", version)
 		return chartMsgs.failed
 	}
-	return s.controlModFailure(r, version, err, "real-game picture", chartMsgs)
+	msg, _ := s.runFailure(r, version, err, "real-game picture", chartMsgs)
+	return msg
 }
 
 // chartKey is what makes a planet's real-game picture (SPEC 5.6): the

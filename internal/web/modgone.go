@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"net/http"
 
+	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/mods"
 	"github.com/toddawhittaker/foreman/internal/store"
@@ -70,9 +71,22 @@ func (s *server) handlePlanGone(w http.ResponseWriter, r *http.Request, u store.
 // goneTitle is how a gone mod is named in a label: its title, or its name.
 func goneTitle(g world.GoneMod) string { return cmp.Or(g.Title, g.Name) }
 
+// setPrecheck words a refusal by the pre-start check, the same wherever it
+// shows (SPEC 7.4, 17.9): lead, after the note that the problems changed
+// when they did, the problems, and the fix offered first for the world id.
+// Whether to offer to go ahead anyway is the caller's.
+func (f *Failure) setPrecheck(pe *game.PrecheckError, lead i18n.Msg, id string) {
+	f.Message = lead
+	if pe.Changed {
+		f.Message = join(changedLead, lead)
+	}
+	f.Problems = problemMsgs(pe.Check.Problems)
+	f.Fix = precheckFix(pe.Check, id)
+}
+
 // precheckFix is the main fix a refused start or switch offers first
 // (SPEC 17.9): matching the mods to the save, since otherwise the game
-// deletes content, then step 3 of Generate for map settings the mods no
+// deletes content, then step 4 of Generate for map settings the mods no
 // longer match (SPEC 7.4), or else updating the mods players cannot download.
 func precheckFix(check world.PreCheck, id string) *Offer {
 	if o := syncOffer(check, id); o != nil {

@@ -123,15 +123,16 @@ type placed struct {
 }
 
 // ApplyModsHeld applies a mod change to the world's mods folder. The caller
-// holds Lock(id), has stopped or saved the game and has taken the snapshot
-// with ReasonMods (SPEC 6.2). It refuses, changing nothing, when the folder
+// holds Lock(id) and has stopped or saved the game; before is the snapshot
+// ModSnapshotHeld gave, and any other is refused (SPEC 6.2, 9.4). It
+// refuses, changing nothing, when the folder
 // no longer matches fingerprint, for a built-in mod, and for a change that
 // would replace a folder mod. Then it places the new zips, writes
 // mod-list.json keeping what the game wrote that Foreman does not know,
 // removes the replaced zips and writes mod-settings.dat. Each step leaves
 // a folder the game can load, and an error says which step failed. The
 // staged files are removed whatever happens.
-func (m *Manager) ApplyModsHeld(id string, change ModChange, fingerprint string) error {
+func (m *Manager) ApplyModsHeld(id string, before Snapshot, change ModChange, fingerprint string) error {
 	worlds, err := m.OpenWorlds()
 	if err != nil {
 		return err
@@ -144,6 +145,9 @@ func (m *Manager) ApplyModsHeld(id string, change ModChange, fingerprint string)
 			}
 		}
 	}()
+	if err := checkSnapshotFirst(id, before); err != nil {
+		return err
+	}
 	root, err := openDir(worlds, id)
 	if err != nil {
 		return err

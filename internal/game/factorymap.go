@@ -136,15 +136,6 @@ type FactoryMapView struct {
 	Running, PlayersOnline bool
 }
 
-// factoryMapModeOf is the world's mode; a world without one is manual and
-// skips while players are online (SPEC 5.16).
-func factoryMapModeOf(meta world.Meta) world.FactoryMapMode {
-	if meta.FactoryMap == nil || meta.FactoryMap.Mode == "" {
-		return world.FactoryMapMode{Mode: world.FactoryMapManual, SkipOnline: true}
-	}
-	return *meta.FactoryMap
-}
-
 // factoryMapSupported is whether the world's game can be read for a map.
 func factoryMapSupported(gameVersion string) bool {
 	if _, ok := world.ParseGameVersion(gameVersion); !ok {
@@ -160,7 +151,7 @@ func (c *Controller) FactoryMap(id string) (FactoryMapView, error) {
 	if err != nil {
 		return FactoryMapView{}, err
 	}
-	v := FactoryMapView{Mode: factoryMapModeOf(meta), Running: c.anyGameRunning()}
+	v := FactoryMapView{Mode: meta.FactoryMapSetting(), Running: c.anyGameRunning()}
 	v.PlayersOnline = c.playersSeenOnline(id)
 	store, err := c.factoryMapStore(id)
 	if err != nil {
@@ -211,7 +202,7 @@ func (c *Controller) DrawFactoryMap(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	mode := factoryMapModeOf(meta)
+	mode := meta.FactoryMapSetting()
 	switch {
 	case meta.Archived:
 		return ErrFactoryMapArchived

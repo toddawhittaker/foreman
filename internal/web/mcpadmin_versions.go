@@ -9,8 +9,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/toddawhittaker/foreman/internal/game"
-	"github.com/toddawhittaker/foreman/internal/i18n"
-	"github.com/toddawhittaker/foreman/internal/notify"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -87,23 +85,6 @@ type mcpVersionOut struct {
 	mcpActionOut
 }
 
-// updateWill is the update page's list in English.
-func updateWill(p UpdatePage) []string {
-	will := []string{inEnglish(i18n.M("server.update.download"))}
-	if p.Running {
-		will = append(will, inEnglish(i18n.M("server.update.warn")))
-	}
-	will = append(will,
-		inEnglish(i18n.M("server.update.snapshot", "world", p.World.Name, "label", world.LabelBeforeUpdate)),
-		inEnglish(i18n.M("server.update.set")))
-	if p.Running {
-		will = append(will, inEnglish(i18n.M("server.update.start")))
-	} else {
-		will = append(will, inEnglish(i18n.M("server.anyway.leave_stopped")))
-	}
-	return append(will, inEnglish(i18n.M("server.update.undo")))
-}
-
 // mcpUpdateGameVersion moves a world to a newer game version in two steps
 // (SPEC 21.8, 10.3). The seen state is the world, its version and target,
 // and whether its game runs.
@@ -142,7 +123,7 @@ func (s *server) mcpUpdateGameVersion(ctx context.Context, req *mcp.CallToolRequ
 		if err != nil {
 			return nil, mcpVersionOut{}, err
 		}
-		pv.Will, pv.Snapshot = updateWill(p), world.LabelBeforeUpdate
+		pv.Will, pv.Snapshot = inEnglishAll(p.Will()), world.LabelBeforeUpdate
 		if p.Running {
 			pv.UntrustedOnline = s.online(ctx, sum.ID).Names
 		}
@@ -171,23 +152,6 @@ type mcpRollbackIn struct {
 	mcpConfirmIn
 	WorldID          string `json:"world_id" jsonschema:"the world's id from list_worlds"`
 	CountdownSeconds *int   `json:"countdown_seconds,omitempty" jsonschema:"seconds players are warned before a running game stops, 0 to 600; the app's default when left out"`
-}
-
-// rollbackWill is the rollback page's list in English.
-func rollbackWill(p RollbackPage) []string {
-	var will []string
-	if p.Running {
-		will = append(will, inEnglish(i18n.M("server.update.warn")))
-	}
-	before := world.LabelBeforeRestore
-	will = append(will,
-		inEnglish(i18n.M("server.rollback.snapshot", "world", p.World.Name, "label", before)),
-		inEnglish(i18n.M("server.rollback.restore", "label", snapshotLabelArg(p.Snapshot),
-			"time", p.Snapshot.TakenAt.UTC().Format(notify.TimeLayout), "version", p.Version)))
-	if p.Running {
-		will = append(will, inEnglish(i18n.M("server.rollback.start", "version", p.Version)))
-	}
-	return append(will, inEnglish(i18n.M("server.rollback.undo", "label", before)))
 }
 
 // mcpRollbackGameVersion restores a world's "Before update" snapshot in two
@@ -223,7 +187,7 @@ func (s *server) mcpRollbackGameVersion(ctx context.Context, req *mcp.CallToolRe
 		if err != nil {
 			return nil, mcpVersionOut{}, err
 		}
-		pv.Will, pv.Snapshot = rollbackWill(p), world.LabelBeforeRestore
+		pv.Will, pv.Snapshot = inEnglishAll(p.Will()), world.LabelBeforeRestore
 		if p.Running {
 			pv.UntrustedOnline = s.online(ctx, sum.ID).Names
 		}

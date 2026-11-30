@@ -181,6 +181,7 @@
   "mods.settings.edit.back": "Zpět na mody",
   "mods.settings.edit.summary": "Při uložení se nejprve pořídí snímek a potom se zapíší změněná nastavení. Vrácení změny tento snímek obnoví.",
   "mods.settings.edit.summary_running": "Při uložení se hráči upozorní a server se restartuje, předtím se pořídí snímek. Vrácení změny tento snímek obnoví.",
+  "mods.settings.edit.summary_kept": "Při uložení se zapíší změněná nastavení a ponechá se snímek z {time}, který tuto změnu již pokrývá. Vrácení změny tento snímek obnoví.",
   "mods.settings.edit.details": "Co se při uložení stane",
   "mods.settings.edit.fixed": "Foreman tento druh nastavení upravit nemůže.",
   "mods.settings.edit.locked": "Mod povoluje jen tuto hodnotu.",

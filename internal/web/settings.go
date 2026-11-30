@@ -140,11 +140,14 @@ func (h *settingsHandlers) loadWorld(ctx context.Context, sum world.Summary) (se
 			sw.admins, sw.adminsBroken = nil, true
 		}
 	}
+	restarting := false
 	if s.game != nil {
-		switch s.game.Status(sum.ID).State {
-		case game.StateRunning, game.StateStarting:
-			sw.running = true
-		}
+		// A crashed game follows its container: with none up the files are
+		// edited; with one up no game takes a change and a file written now
+		// may be one the game keeps (SPEC 7.6, 8.3, 11).
+		state := s.game.Status(sum.ID).State
+		sw.running = game.EditsGoLive(state)
+		restarting = state == game.StateCrashed && s.game.ContainerUp(sum.ID)
 	}
 	if sw.lists, err = h.loadLists(ctx, sum, sw.running); err != nil {
 		return settingsWorld{}, fmt.Errorf("read player lists: %w", err)
@@ -154,6 +157,8 @@ func (h *settingsHandlers) loadWorld(ctx context.Context, sum world.Summary) (se
 		sw.readOnly = i18n.M("worlds.error.newer_format")
 	case sum.Unreadable:
 		sw.readOnly = i18n.M("settings.readonly.unreadable")
+	case restarting:
+		sw.readOnly = i18n.M("settings.readonly.restarting")
 	}
 	return sw, nil
 }
@@ -713,6 +718,73 @@ type SettingsPreviewPage struct {
 	// would keep and remove; both 0 when the change sets off no tidy
 	// (SPEC 11.6).
 	TidyKept, TidyRemoved int
+}
+
+// PreviewNote is one note the settings preview shows before its steps. ID,
+// when set, is the note box's id.
+type PreviewNote struct {
+	ID   string
+	Text i18n.Msg
+}
+
+// Notes is the preview page's notes, which the change_game_settings preview
+// gives before its steps (SPEC 11.3, 11.6, 21.8): the restart the change
+// needs, the autosave tidy it sets off, and admins changed in the running
+// game.
+func (p SettingsPreviewPage) Notes() []PreviewNote {
+	var notes []PreviewNote
+	if p.Restart() {
+		notes = append(notes, PreviewNote{Text: i18n.M("settings.preview.restart")})
+	}
+	if p.TidyKept > 0 {
+		parts := []i18n.Msg{i18n.M("settings.preview.autosave_keep", "count", p.TidyKept)}
+		if p.TidyRemoved > 0 {
+			parts = append(parts, i18n.M("settings.preview.autosave_remove", "count", p.TidyRemoved))
+		}
+		parts = append(parts, i18n.M("settings.preview.autosave_snapshot"))
+		notes = append(notes, PreviewNote{ID: "autosave-tidy", Text: join(parts[0], parts[1:]...)})
+	}
+	if p.AdminsLive() {
+		notes = append(notes, PreviewNote{Text: i18n.M("settings.preview.admins_live")})
+	}
+	return notes
+}
+
+// Will is the preview page's numbered steps, which the change_game_settings
+// preview gives after the page's notes (SPEC 11.3, 21.8).
+func (p SettingsPreviewPage) Will() []i18n.Msg {
+	write := func(file string) i18n.Msg { return i18n.M("settings.preview.step_write", "file", i18n.Code(file)) }
+	live := func(file string) i18n.Msg { return i18n.M("settings.preview.step_list_live", "file", i18n.Code(file)) }
+	var will []i18n.Msg
+	if p.Running {
+		will = append(will, i18n.M("settings.preview.step_save_game"))
+	}
+	will = append(will, i18n.M("settings.preview.step_snapshot", "world", p.WorldName))
+	if len(p.Settings) > 0 {
+		will = append(will, write(p.File()))
+	}
+	if p.Admins() {
+		if p.Running {
+			will = append(will, i18n.M("settings.preview.step_admins_live", "file", i18n.Code(p.AdminFile())))
+		} else {
+			will = append(will, write(p.AdminFile()))
+		}
+	}
+	if p.Bans() {
+		if p.BansLive {
+			will = append(will, live(p.BanFile()))
+		} else {
+			will = append(will, write(p.BanFile()))
+		}
+	}
+	if p.WhitelistChanged() {
+		if p.WhitelistLive {
+			will = append(will, live(p.WhitelistFile()))
+		} else {
+			will = append(will, write(p.WhitelistFile()))
+		}
+	}
+	return will
 }
 
 // ChangeRow is one key that differs.

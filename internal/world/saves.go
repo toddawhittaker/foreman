@@ -260,7 +260,7 @@ func (m *Manager) AddSave(id, name, temp string) error {
 	// the save, so a players record could pass as the new save's own. The
 	// record goes first: a lost record is only read again, and a failed
 	// commit costs nothing else (SPEC 8.14).
-	if err := root.Remove(PlayersFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := removePlayersFile(root); err != nil {
 		return err
 	}
 	return Commit(root, temp, final)
@@ -329,8 +329,9 @@ var ErrSaveInFuture = errors.New("another save in this world has a modification 
 // PrepareLoad makes the world's chosen save the one the game loads, by
 // setting its modification time to now (SPEC 7.11). It never sets a time
 // in the future. With no chosen save it does nothing. It returns the name
-// of the save that will load, empty when the world has none. The caller
-// holds Lock(id) and the game is stopped.
+// of the save that will load, empty when the world has none, and refuses a
+// world a newer Foreman wrote (SPEC 5.1). The caller holds Lock(id) and the
+// game is stopped.
 func (m *Manager) PrepareLoad(id string) (string, error) {
 	// A game that launches ends the run of mod changes (SPEC 9.4).
 	m.endModRun(id)
@@ -339,7 +340,7 @@ func (m *Manager) PrepareLoad(id string) (string, error) {
 		return "", err
 	}
 	defer func() { _ = root.Close() }()
-	meta, err := ReadMeta(root)
+	meta, err := readChangeable(root)
 	if err != nil {
 		return "", err
 	}

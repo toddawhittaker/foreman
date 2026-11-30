@@ -50,7 +50,7 @@ const (
 	// over RCON (SPEC 7.3).
 	StartTimeout = 5 * time.Minute
 	// StopCountdown is how long players are warned before a graceful stop
-	// (SPEC 7.6: a constant until the settings page).
+	// (SPEC 7.6). It is the default of the Settings stop countdown.
 	StopCountdown = 60 * time.Second
 	// StopGraceSeconds is how long Docker waits for the game to save and
 	// exit after SIGTERM before it kills it (SPEC 7.6).
@@ -139,8 +139,10 @@ func pullError(ref string, err error) error {
 	return &ImageDownloadError{Image: ref, NotFound: errors.Is(err, docker.ErrNotFound), Err: err}
 }
 
-// PrecheckError is a start refused by the pre-start check (SPEC 7.4). The
-// caller may offer "Start anyway" when Check.CanStartAnyway() (SPEC 7.4).
+// PrecheckError is a start stopped by the pre-start check (SPEC 7.4): a
+// refusal when the check ran before the action began, a failure once it had
+// changed something (see IsRefusal). The caller may offer "Start anyway"
+// when Check.CanStartAnyway() (SPEC 7.4).
 type PrecheckError struct {
 	Check world.PreCheck
 	// Changed is set when a go-ahead anyway was refused because the
@@ -263,9 +265,9 @@ type Controller struct {
 	// Save reads and the factory map (SPEC 8.14 to 8.16, 5.16). Each state
 	// type is defined in the file of the task that builds it, and works as
 	// its zero value.
-	saveCopies  saveCopyState //nolint:unused // built by A1 (savecopy.go)
-	seeds       seedState     //nolint:unused // built by A4 (saveplayers_seed.go)
-	records     recordState   //nolint:unused // built by A5 (saveplayers_track.go)
+	saveCopies  saveCopyState
+	seeds       seedState
+	records     recordState
 	factoryMaps factoryMapState
 
 	// previewSlot holds a token while a map preview runs: one at a time
@@ -395,64 +397,29 @@ type worldRun struct {
 	logs       *LogBuffer
 	joins      *JoinTimes
 
-	mu          sync.Mutex
-	containerID string // "" when there is no container
-	// logMark is where the current container's lines begin in logs, so a
-	// crash reason is never taken from an older container (SPEC 8.7).
-	logMark       uint64
-	dockerStatus  string // Docker's State.Status at the last look; "" without a container
-	inspectErr    error  // the last inspect failed
-	startedAt     time.Time
-	seenRestarts  int  // Docker's restart count at the last look
-	expectRunning bool // the game should be running: an exit nobody asked for is a crash
-	stopping      bool // Foreman asked the container to stop: its exit is never a crash (SPEC 7.6)
-	crashLoop     bool
-	crashStopping bool        // a crash-loop stop is waiting on Docker; one at a time (SPEC 8.9)
-	crashes       []time.Time // crashes seen within the crash-loop window
-	lastCrash     time.Time
-	crashedRun    bool // Docker restarted the game after a crash and it is not back in game
-	// oomKilled is whether Docker said the newest exit a look saw was an
-	// out-of-memory kill (SPEC 8.7), and exitAt is Docker's FinishedAt of
-	// that exit. Looks race (the poll's inspect can be older than the one
-	// taken when the log ended), so a look at an exit no newer than exitAt
-	// is not taken in. An exit no look saw changes nothing; the game coming
-	// back in game clears oomKilled and moves exitAt to that line's time.
-	oomKilled bool
-	exitAt    time.Time
-	// lastDie is Docker's time of the newest die event for this container,
-	// zero without one (SPEC 8.7).
-	lastDie time.Time
-	// crashLog is the container's log as read when a look found Docker had
-	// restarted the game: the runs between two looks can end before the
-	// follower reads them (SPEC 8.7, ADR 0016). nil until then, and after
-	// the game is back in game.
-	crashLog *crashLog
-	// runStarts is Docker's time of each line the follower kept that began
-	// a run, by its place in logs, oldest first and at most maxRunStarts.
-	runStarts []runStart
-	run       runState
-	save      saveCount
-	changed   chan struct{} // closed and replaced whenever the game's state moves
-	rc        *rcon.Client
-	secrets   []secret.Secret // removed from every relayed line (SPEC 8.6)
-	// noSecrets is set when the container was taken on while stopped,
-	// without its world's passwords; it is taken on again before its log
-	// is followed.
-	noSecrets   bool
-	gameVersion string
-	image       string
-	usage       usage
-	// lanUnpublished is Status.LANUnpublished for the current container.
-	lanUnpublished string
+	mu sync.Mutex
+	// containerFacts is what is known of the current container; forgetting
+	// the container clears it (dropContainerLocked).
+	containerFacts
+	inspectErr    error // the last inspect failed
+	expectRunning bool  // the game should be running: an exit nobody asked for is a crash
+	stopping      bool  // Foreman asked the container to stop: its exit is never a crash (SPEC 7.6)
+	// crashFacts is the crash history since a container was last started;
+	// taking one on keeps lastCrash. It outlives the container (SPEC 8.7,
+	// 8.9).
+	crashFacts
+	crashStopping bool // a crash-loop stop is waiting on Docker; one at a time (SPEC 8.9)
+	run           runState
+	save          saveCount
+	changed       chan struct{} // closed and replaced whenever the game's state moves
 
-	following    bool
-	followGen    int
-	followCancel context.CancelFunc
-	// followDone is closed when the current follower has handled its last
-	// line, the players record's part too (followLocked).
-	followDone  chan struct{}
-	followedRun time.Time // the run the follower reads
-	lastLineAt  time.Time // Docker's time for the last line read, to resume from
+	// followGen counts the followers started, and followDone is closed
+	// when the current follower has handled its last line, the players
+	// record's part too (followLocked). Both outlive a container: a
+	// follower that ends late clears following only while followGen is
+	// still its own, so followGen keeps rising across containers.
+	followGen  int
+	followDone chan struct{}
 
 	op       *Operation // the operation running now, or the last one
 	opState  State      // what the operation shows while it runs; "" to let the container decide
@@ -487,6 +454,67 @@ type worldRun struct {
 	crashEvent *pendingCrash
 }
 
+// containerFacts is what is known of the world's current container. Each
+// field is cleared when the container is forgotten, unless
+// dropContainerLocked says why it keeps it.
+type containerFacts struct {
+	containerID string // "" when there is no container
+	// logMark is where the current container's lines begin in logs, so a
+	// crash reason is never taken from an older container (SPEC 8.7).
+	logMark      uint64
+	dockerStatus string // Docker's State.Status at the last look; "" without a container
+	startedAt    time.Time
+	seenRestarts int // Docker's restart count at the last look
+	// oomKilled is whether Docker said the newest exit a look saw was an
+	// out-of-memory kill (SPEC 8.7), and exitAt is Docker's FinishedAt of
+	// that exit. Looks race (the poll's inspect can be older than the one
+	// taken when the log ended), so a look at an exit no newer than exitAt
+	// is not taken in. An exit no look saw changes nothing; the game coming
+	// back in game clears oomKilled and moves exitAt to that line's time.
+	oomKilled bool
+	exitAt    time.Time
+	// lastDie is Docker's time of the newest die event for this container,
+	// zero without one (SPEC 8.7).
+	lastDie time.Time
+	// crashLog is the container's log as read when a look found Docker had
+	// restarted the game: the runs between two looks can end before the
+	// follower reads them (SPEC 8.7, ADR 0016). nil until then, and after
+	// the game is back in game.
+	crashLog *crashLog
+	// runStarts is Docker's time of each line the follower kept that began
+	// a run, by its place in logs, oldest first and at most maxRunStarts.
+	runStarts []runStart
+	rc        *rcon.Client
+	secrets   []secret.Secret // removed from every relayed line (SPEC 8.6)
+	// noSecrets is set when the container was taken on while stopped,
+	// without its world's passwords; it is taken on again before its log
+	// is followed.
+	noSecrets   bool
+	gameVersion string
+	image       string
+	usage       usage
+	// lanUnpublished is Status.LANUnpublished for the current container.
+	lanUnpublished string
+
+	following    bool
+	followCancel context.CancelFunc
+	followedRun  time.Time // the run the follower reads
+	lastLineAt   time.Time // Docker's time for the last line read, to resume from
+}
+
+// crashFacts is the crash history of the game since a container was last
+// started or taken on (SPEC 8.7, 8.9). Forgetting a container keeps it, so
+// a crash loop still shows once the container has gone.
+type crashFacts struct {
+	crashLoop bool
+	crashes   []time.Time // crashes seen within the crash-loop window
+	lastCrash time.Time
+	// crashedRun is set when Docker restarted the game after a crash and it
+	// is not back in game. It spans the runs of that restart, so it is not
+	// part of runState.
+	crashedRun bool
+}
+
 // crashLog is one read of the container's log; mark is where the lines
 // the follower added after it began in logs.
 type crashLog struct {
@@ -505,7 +533,11 @@ type runStart struct {
 // no known time, so Docker's out-of-memory flag is not overruled by it.
 const maxRunStarts = 64
 
-// runState is what the log said about the current run of the game.
+// runState is what the log said about the current run of the game. A new
+// run replaces it whole. The players seen (joins) and the save count
+// (save) are not in it, since the save count keeps counting across runs:
+// every new run tells the players it ended, and every one but a start
+// tells the save count, which a start leaves to the map-loading line.
 type runState struct {
 	inGame     bool
 	loadFailed bool
@@ -872,8 +904,13 @@ func (c *Controller) Lines(id string) []string {
 // statusLocked builds the status. w.mu is held.
 func (c *Controller) statusLocked(w *worldRun) Status {
 	st := Status{
-		World: w.id, LastCrash: w.lastCrash, GameVersion: w.gameVersion, Image: w.image,
-		Save: w.run.save, Operation: w.op.clone(), Download: w.download.clone(),
+		World: w.id, LastCrash: w.lastCrash, Operation: w.op.clone(), Download: w.download.clone(),
+	}
+	// The run's facts outlive it, so they are shown only while a game is
+	// live: a world updated or restored while stopped is not the old run
+	// (SPEC 7.2).
+	if gameLive(w.dockerStatus) {
+		st.GameVersion, st.Image, st.Save = w.gameVersion, w.image, w.run.save
 	}
 	if w.notice != nil {
 		n := *w.notice
@@ -1068,21 +1105,78 @@ var refusedActions = map[string]string{
 	AuditUpdate: AuditUpdateRefused, AuditMods: AuditModsRefused,
 }
 
+// refusals are errors only a check makes before anything is done: the world
+// or the game as it is refuses the action (SPEC 12.9). An error that can also
+// come from inside an action, once it has begun, is not listed: such an
+// error is a refusal only when the check before the action wraps it in a
+// refusalError; world.ErrNewerFormat is one, which launchLocked and every
+// world writer return too (SPEC 5.1). ErrSwitchUnsettled is left out on purpose: like a stop the
+// game is not ready for, it is audited as the switch, which then failed.
+var refusals = []error{
+	// Switch (SPEC 7.8, 7.9).
+	ErrSwitchSame, ErrSwitchNotActive, ErrSwitchNoTarget, ErrSwitchTargetRunning,
+	ErrSwitchNoActive, ErrSwitchUnreadable, ErrSwitchNewer, ErrSwitchBusy,
+	// Update target (SPEC 10.3).
+	world.ErrVersionUnsupported, world.ErrVersionNotNewer,
+	// Mod change (SPEC 9.4).
+	world.ErrModsChanged, ErrNoModFetcher,
+}
+
+// refusalError marks an error a check made before anything was done. The
+// same error from inside an action, such as ErrRCONUnreachable from a
+// stop's save, is that action failing.
+type refusalError struct{ err error }
+
+func (e *refusalError) Error() string { return e.err.Error() }
+func (e *refusalError) Unwrap() error { return e.err }
+
+// Refusal marks err as found by a check before an action began, as
+// checkFailed marks the pre-start check before a start; IsRefusal then
+// reports it. The pages' tests use it to stand in for such a result.
+func Refusal(err error) error { return &refusalError{err} }
+
+// stopRefusal marks the error of the check an update or mod change makes,
+// before it begins, that its stop would go ahead: a paused game, one RCON
+// cannot reach, one not yet in game, or a container Foreman did not make.
+// Any other error, such as Docker failing, is returned as it is.
+func stopRefusal(err error) error {
+	for _, r := range []error{ErrPaused, ErrRCONUnreachable, ErrNotReady, ErrForeign} {
+		if errors.Is(err, r) {
+			return &refusalError{err}
+		}
+	}
+	return err
+}
+
 // IsRefusal reports whether err is a check refusing the world as it is,
-// rather than a fault such as Docker or the disk failing: the pre-start
-// check (SPEC 7.4) or a switch refusal.
+// rather than a fault such as Docker or the disk failing: an archived world,
+// a refusalError, or one of refusals. A *PrecheckError is a refusal only
+// when checkFailed wraps it, from the check before an action begins; the
+// check after a stop, a snapshot or new files is the action failing. It is
+// the one test both the audit log and the pages use (SPEC 12.9, 17.9).
 func IsRefusal(err error) bool {
-	var pe *PrecheckError
-	return errors.As(err, &pe) || isArchived(err) ||
-		errors.Is(err, ErrSwitchSame) || errors.Is(err, ErrSwitchNotActive) ||
-		errors.Is(err, ErrSwitchNoTarget) || errors.Is(err, ErrSwitchTargetRunning) ||
-		errors.Is(err, world.ErrModsChanged)
+	if isArchived(err) {
+		return true
+	}
+	if _, ok := errors.AsType[*refusalError](err); ok {
+		return true
+	}
+	for _, r := range refusals {
+		if errors.Is(err, r) {
+			return true
+		}
+	}
+	return false
 }
 
 // checkFailed handles an error from the checks a start, restart or switch
-// runs before it does anything. A refusal is recorded as such; any other
-// error is audited as the action itself, which then failed.
+// runs before it does anything. A refusal is recorded as such, the pre-start
+// check's among them; any other error is audited as the action itself,
+// which then failed.
 func (c *Controller) checkFailed(ctx context.Context, by Actor, action, id, detail string, err error) error {
+	if _, ok := errors.AsType[*PrecheckError](err); ok && !IsRefusal(err) {
+		err = Refusal(err)
+	}
 	if IsRefusal(err) {
 		return c.refused(ctx, by, action, id, detail, err)
 	}

@@ -41,7 +41,7 @@ func TestReviewOfTwoModsOneSnapshot(t *testing.T) {
 	// One confirm: both mods and the library, one snapshot.
 	_, both := g.getStatus(plan + "?kind=install&name=aai-industry&name=aai-containers")
 	wantIn(t, "plan of two", both, `hx-params="none"`, `id="mod-aai-industry-remove"`, `id="mod-aai-containers-remove"`, "Install 3 mods")
-	g.wantRedirectTo(PathServer, g.post(plan, planValues(t, both)))
+	g.wantRedirectTo(PathServerResult, g.post(plan, planValues(t, both)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestAcceptedInstallClearsSavedPicks(t *testing.T) {
 		t.Errorf("a refused install left picks %v, want both kept", got)
 	}
 
-	g.wantRedirectTo(PathServer, g.post(plan, v))
+	g.wantRedirectTo(PathServerResult, g.post(plan, v))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestAcceptedUpdateKeepsSavedPicks(t *testing.T) {
 	g.pick(id, "aai-industry")
 
 	_, body := g.getStatus(planPath(id, url.Values{"kind": {"update"}, "name": {"beta"}}))
-	g.wantRedirectTo(PathServer, g.post(modsPath(id)+"/plan", planValues(t, body)))
+	g.wantRedirectTo(PathServerResult, g.post(modsPath(id)+"/plan", planValues(t, body)))
 	if got := g.picks(id); len(got) != 1 {
 		t.Errorf("an accepted update left picks %v, want kept", got)
 	}
@@ -252,7 +252,7 @@ func TestAcceptedInstallKeepsOtherSavedPicks(t *testing.T) {
 
 	// Installing a mod that was never picked leaves both picks.
 	_, body := g.getStatus(planPath(id, url.Values{"kind": {"install"}, "name": {"mod-c"}}))
-	g.wantRedirectTo(PathServer, g.post(plan, planValues(t, body)))
+	g.wantRedirectTo(PathServerResult, g.post(plan, planValues(t, body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestAcceptedInstallKeepsOtherSavedPicks(t *testing.T) {
 
 	// Installing one pick takes out that one only.
 	_, body = g.getStatus(planPath(id, url.Values{"kind": {"install"}, "name": {"mod-a"}}))
-	g.wantRedirectTo(PathServer, g.post(plan, planValues(t, body)))
+	g.wantRedirectTo(PathServerResult, g.post(plan, planValues(t, body)))
 	if err := g.waitResult(id, game.AuditMods); err != nil {
 		t.Fatal(err)
 	}

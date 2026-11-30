@@ -2,7 +2,9 @@ package game
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/rcon"
@@ -262,6 +264,21 @@ func (c *Controller) Restore(ctx context.Context, id string, by Actor, name stri
 	if err != nil {
 		return world.Snapshot{}, err
 	}
+	// So is a world a newer Foreman wrote, which a restore may not change,
+	// and a snapshot one wrote, which a restore may not put back (SPEC 5.1):
+	// stopping the game first would kick its players for nothing. A
+	// world.json that cannot be read cannot be shown safe to change, so it
+	// is refused too, as Rollback does. A deleted world has no folder; the
+	// restore makes it again (SPEC 6.6). An archived world is left to the
+	// world package's own checks.
+	if err := c.restoreRefusal(id); err != nil {
+		return world.Snapshot{}, err
+	}
+	// The snapshot is checked before anything changes, so its refusal is a
+	// refusal, not a failure.
+	if err := c.worlds.CheckSnapshotFormat(id, name); err != nil {
+		return world.Snapshot{}, Refusal(err)
+	}
 	detail := snap.Name
 	if snap.Label != "" {
 		detail += " (" + snap.Label + ")"
@@ -269,9 +286,30 @@ func (c *Controller) Restore(ctx context.Context, id string, by Actor, name stri
 	if err := c.audit(ctx, by, AuditRestore, id, detail); err != nil {
 		return world.Snapshot{}, err
 	}
-	ctx, o := c.beginOp(ctx, c.world(id), ActionRestore, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
+	ctx, o := c.beginOp(ctx, c.world(id), AuditRestore, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
 	before, err := c.restoreLocked(ctx, o, by, name, countdown)
 	return before, o.end(err)
+}
+
+// restoreRefusal is why Restore may not change the world, or nil: its
+// world.json cannot be read, or a newer Foreman wrote it.
+func (c *Controller) restoreRefusal(id string) error {
+	root, err := c.worlds.OpenWorld(id)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	meta, err := world.ReadMeta(root)
+	if err != nil {
+		return err
+	}
+	if meta.Newer() {
+		return Refusal(world.ErrNewerFormat)
+	}
+	return nil
 }
 
 func (c *Controller) restoreLocked(ctx context.Context, o *opRun, by Actor, name string, countdown time.Duration) (world.Snapshot, error) {

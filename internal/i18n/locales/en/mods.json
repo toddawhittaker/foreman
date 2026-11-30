@@ -166,6 +166,7 @@
   "mods.settings.edit.back": "Back to the mods",
   "mods.settings.edit.summary": "Saving takes a snapshot first, then writes the settings you changed. Undo restores that snapshot.",
   "mods.settings.edit.summary_running": "Saving warns the players and restarts the server, with a snapshot first. Undo restores that snapshot.",
+  "mods.settings.edit.summary_kept": "Saving writes the settings you changed and keeps the snapshot from {time}, which already covers this change. Undo restores that snapshot.",
   "mods.settings.edit.details": "What saving does",
   "mods.settings.edit.fixed": "Foreman cannot edit this kind of setting.",
   "mods.settings.edit.locked": "The mod allows only this value.",
