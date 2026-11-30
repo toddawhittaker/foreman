@@ -41,7 +41,7 @@ func worldError(err error) (int, i18n.Msg) {
 	case errors.Is(err, world.ErrRestoreNameTaken):
 		return http.StatusConflict, i18n.M("worlds.error.restore_name_taken")
 	case errors.Is(err, world.ErrRestoreInterrupted):
-		// SPEC 6.5: the files set aside are put back when Foreman starts.
+		// SPEC 6.5: Foreman finishes an interrupted restore when it starts.
 		return http.StatusConflict, i18n.M("worlds.error.restore_interrupted")
 	case errors.Is(err, game.ErrFolderMissing):
 		// SPEC 6.6: a folder moved aside is not a deleted world.
