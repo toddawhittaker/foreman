@@ -358,6 +358,9 @@ test.describe("with the fake game", () => {
 
     await refusal.locator("summary", { hasText: "Or update anyway" }).click();
     await refusal.getByRole("button", { name: "Update anyway" }).click();
+    // The update lands on the Server page's result; wait for that load, so
+    // the next page is not cut off by it.
+    await expect(page).toHaveURL(/\/(\?result=1)?$/);
     await expect.poll(() => diskVersion(foreman, "base"), live).toBe("2.1.25");
     expect(await snapshotLabels(page, "base")).toContain("Before update");
   });
