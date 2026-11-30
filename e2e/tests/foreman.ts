@@ -527,6 +527,26 @@ export const version20 = image20.split(":")[1];
 // What the Server page and the click budgets read: the state badge, the "Done:" box, and the wait for a slow step.
 export const live = { timeout: 20_000 };
 export const stateBadge = (page: Page) => page.locator("main h1 .state");
+
+// Records every sentence #announcer and #alerts read from now on, for
+// said() to return in order (DESIGN 7.5). A page load drops the record.
+export async function recordSaid(page: Page) {
+  await page.evaluate(() => {
+    const said: string[] = [];
+    (window as unknown as { foremanSaid: string[] }).foremanSaid = said;
+    for (const id of ["announcer", "alerts"]) {
+      const region = document.getElementById(id);
+      if (!region) continue;
+      new MutationObserver(() => {
+        const text = region.textContent!.trim();
+        if (text) said.push(text);
+      }).observe(region, { childList: true, characterData: true, subtree: true });
+    }
+  });
+}
+
+// What the live regions read since recordSaid, in order.
+export const said = (page: Page) => page.evaluate(() => (window as unknown as { foremanSaid: string[] }).foremanSaid);
 // A Done message: a toast where the page has moved onto them (DESIGN 6), else an in-page box.
 export const doneBox = (page: Page) => page.locator(".message--success, #toasts .toast--success").filter({ hasText: "Done:" });
 

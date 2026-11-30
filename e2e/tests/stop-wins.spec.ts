@@ -1,24 +1,9 @@
-import { test, expect, checkPage, createAdmin, seedWorld, stateBadge, live, image21 } from "./foreman.js";
-import type { Page } from "@playwright/test";
+import { test, expect, checkPage, createAdmin, seedWorld, stateBadge, live, image21, recordSaid, said } from "./foreman.js";
 
 // SPEC 7.6, 17.9, DESIGN 7.3, 7.5: a Stop asked while a start runs wins. The
 // admin chose it, so the start's result is a note under its own heading,
 // never a failed start in red, and the Stop's success is said as done.
 test.use({ fakeGameOn: true, fakeGameLoadDelay: "8s" });
-
-// Every sentence #announcer reads, in order, from now on.
-async function recordAnnouncer(page: Page) {
-  await page.evaluate(() => {
-    const said: string[] = [];
-    (window as unknown as { said: string[] }).said = said;
-    const region = document.getElementById("announcer")!;
-    new MutationObserver(() => {
-      const text = region.textContent!.trim();
-      if (text) said.push(text);
-    }).observe(region, { childList: true, characterData: true, subtree: true });
-  });
-}
-const said = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
 
 test("a stop during a start reads as a note, and the stop as done", async ({ page, foreman, fakeGame }) => {
   await createAdmin(page);
@@ -31,7 +16,7 @@ test("a stop during a start reads as a note, and the stop as done", async ({ pag
   await expect(page.getByRole("heading", { name: "Starting the server", level: 2 })).toBeVisible(live);
   await expect(page.locator("ol.steps [aria-current=step]")).toContainText("Wait for the game to load", live);
   // The Start button's post loaded the page again; the stop comes after.
-  await recordAnnouncer(page);
+  await recordSaid(page);
   expect((await page.request.post("/worlds/base/stop", { form: { countdown: "0" }, maxRedirects: 0 })).status()).toBe(303);
 
   await expect(stateBadge(page)).toHaveText("Stopped", live);
