@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/docker/dockertest"
 	"github.com/toddawhittaker/foreman/internal/fakegame"
@@ -83,7 +84,7 @@ func (r *modSettingsRig) workDir(c dockertest.Container) string {
 	if !ok {
 		r.t.Fatalf("container name %q", c.Name)
 	}
-	return filepath.Join(r.data, previewDir, folder)
+	return filepath.Join(datadir.Previews(r.data), folder)
 }
 
 // finish writes the files a good run leaves and ends the container.
@@ -239,7 +240,7 @@ func TestModSettingDefsMountsZipsReadOnly(t *testing.T) {
 	folder := strings.TrimPrefix(c.Name, "foreman-modsettings-")
 	want := []docker.BindMount{{
 		Type:     "bind",
-		Source:   filepath.Join(r.c.hostData, previewDir, folder, world.ModsDir, "fmtest_1.0.0.zip"),
+		Source:   filepath.Join(datadir.Previews(r.c.hostData), folder, world.ModsDir, "fmtest_1.0.0.zip"),
 		Target:   gameenv.PreviewMount + "/" + world.ModsDir + "/fmtest_1.0.0.zip",
 		ReadOnly: true,
 	}}
@@ -784,7 +785,7 @@ func TestAddControlModRefusesATakenName(t *testing.T) {
 		"a zip":          func(mods string) { writeTestFile(t, filepath.Join(mods, resourceMod.dir+".zip"), "PK") },
 		"a zip of other": func(mods string) { writeTestFile(t, filepath.Join(mods, resourceMod.name+"_2.0.0.zip"), "PK") },
 		"a folder": func(mods string) {
-			if err := os.MkdirAll(filepath.Join(mods, resourceMod.name), 0o750); err != nil {
+			if err := os.MkdirAll(filepath.Join(mods, resourceMod.name), 0o750); err != nil { //nolint:gosec // a test's own temp folder
 				t.Fatal(err)
 			}
 		},
@@ -819,7 +820,7 @@ func TestAddControlModRefusesATakenName(t *testing.T) {
 
 func writeTestFile(t *testing.T, p, text string) {
 	t.Helper()
-	if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+	if err := os.WriteFile(p, []byte(text), 0o600); err != nil { //nolint:gosec // a test's own temp folder
 		t.Fatal(err)
 	}
 }

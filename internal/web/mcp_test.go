@@ -23,7 +23,7 @@ const initMessage = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"pr
 // turnMCPOn sets the admin setting that opens /mcp (SPEC 21.2).
 func turnMCPOn(t *testing.T, hn *harness) {
 	t.Helper()
-	if err := hn.store.SetAppSetting(context.Background(), SettingMCP, MCPOn, "alice", hn.clock.Now()); err != nil {
+	if err := hn.store.SetAppSetting(context.Background(), SettingMCP, settingOn, "alice", hn.clock.Now()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -56,6 +56,7 @@ func (ls *liveServer) mcpPost(method, body string, header http.Header) reply {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(resp.Body)
+	recordHTTP(ls.t, method, PathMCP, body, resp.StatusCode, resp.Header, string(b))
 	return reply{StatusCode: resp.StatusCode, Header: resp.Header, body: string(b)}
 }
 
@@ -171,7 +172,7 @@ func TestMCPToolsFollowScope(t *testing.T) {
 		t.Errorf("admin scope lists %q, want %q", got, admin)
 	}
 	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
-	res, err := reader.CallTool(context.Background(), &mcp.CallToolParams{Name: "start_server", Arguments: map[string]any{"world_id": id}})
+	res, err := callTool(t, context.Background(), reader, "start_server", map[string]any{"world_id": id})
 	if err == nil || !strings.Contains(err.Error(), "unknown tool") {
 		t.Errorf("a read token's start_server: %+v %v", res, err)
 	}

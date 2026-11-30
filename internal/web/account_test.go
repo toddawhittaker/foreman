@@ -46,7 +46,7 @@ func (ah *accountHarness) rebuild(env map[string]string) {
 	if err != nil {
 		ah.t.Fatal(err)
 	}
-	h, err := NewHandler(Deps{Config: cfg, Store: ah.store, Worlds: ah.worlds, Account: svc, Log: ah.slog, Now: ah.clock.Now})
+	h, err := NewHandler(Deps{Config: cfg, Store: ah.store, Worlds: ah.worlds, Game: ah.game, Account: svc, Log: ah.slog, Now: ah.clock.Now})
 	if err != nil {
 		ah.t.Fatal(err)
 	}

@@ -42,7 +42,7 @@ func TestSnapshotRefusesAFileSwappedForAPipe(t *testing.T) {
 			defer func() { _ = snaps.Close() }()
 			man := Manifest{Files: files}
 			partial := PrefixPartial + "x"
-			err = withTimeout(t, func() error { return m.fillSnapshot(w, snaps, partial, &man) })
+			err = withTimeout(t, func() error { return m.fillSnapshot(w, snaps, partial, &man, prevSnapshot{}) })
 			if err == nil {
 				t.Fatal("a pipe was snapshotted as a file")
 			}
@@ -127,7 +127,7 @@ func TestSnapshotRefusesAFolderSwappedForAPipe(t *testing.T) {
 	defer func() { _ = snaps.Close() }()
 	man := Manifest{Files: files}
 	partial := PrefixPartial + "x"
-	err = withTimeout(t, func() error { return m.fillSnapshot(w, snaps, partial, &man) })
+	err = withTimeout(t, func() error { return m.fillSnapshot(w, snaps, partial, &man, prevSnapshot{}) })
 	if err == nil {
 		t.Fatal("a pipe was snapshotted as a folder")
 	}

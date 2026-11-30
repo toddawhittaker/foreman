@@ -6,8 +6,10 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -117,9 +119,14 @@ var autosaveName = regexp.MustCompile(`^_autosave[0-9]+\.zip$`)
 // zone the server knows; the suffix says so.
 const downloadTimeLayout = "2006-01-02-15-04-05UTC"
 
+// saveHref is a save's download, built from the pattern its handler is
+// registered on, as worldURL builds the others.
 func saveHref(id, name string) string {
-	return "/worlds/" + url.PathEscape(id) + "/saves/" + url.PathEscape(name)
+	return strings.Replace(worldURL(patternSave, url.PathEscape(id)), "{name}", url.PathEscape(name), 1)
 }
+
+// loadSavePath is where choosing the save that loads next posts.
+func loadSavePath(id string) string { return worldURL(patternLoadSave, id) }
 
 // buildSavesPage reads a world and lays out its page. all shows every save
 // instead of the newest maxListRows.
@@ -128,12 +135,11 @@ func (s *server) buildSavesPage(id string, all bool) (SavesPage, error) {
 	if err != nil {
 		return SavesPage{}, err
 	}
-	base := "/worlds/" + id
 	p := SavesPage{
 		WorldName: list.WorldName,
-		WorldHref: base,
-		SavesHref: base + "/saves",
-		LoadHref:  base + "/load-save",
+		WorldHref: worldPath(id),
+		SavesHref: savesPath(id),
+		LoadHref:  loadSavePath(id),
 		Newer:     list.Newer,
 		LoadSave:  list.LoadSave,
 	}
@@ -227,38 +233,29 @@ func (s *server) handleSaveUpload(w http.ResponseWriter, r *http.Request, u stor
 		}
 	}
 
-	root, err := s.worlds.OpenWorld(id)
-	if err != nil {
+	if err := s.worlds.FolderThere(id); err != nil {
 		s.notFoundOrFail(w, r, u, "open world", err)
 		return
 	}
-	defer func() { _ = root.Close() }()
 	if list, err := s.worlds.Saves(id); err == nil && list.Newer {
 		refuse(world.ErrNewerFormat)
 		return
 	}
 
-	up, err := receiveFile(r, root, world.SavesDir, saveUploadField, root.Name(), s.saveUploadLimit(r.Context()))
+	create := func() (*os.File, string, error) { return s.worlds.CreateSaveTemp(id) }
+	remove := func(temp string) error { return s.worlds.RemoveSaveTemp(id, temp) }
+	up, err := receiveInto(r, create, remove, saveUploadField, s.worlds.Dirs().Worlds, s.saveUploadLimit(r.Context()), nil)
 	if err != nil {
 		refuse(err)
 		return
 	}
-	// AddSave takes over the temp file once it is called.
-	if !world.ValidSaveName(up.FileName) {
-		_ = root.Remove(up.Temp)
-		refuse(world.ErrSaveName)
-		return
-	}
-	if err := checkZip(root, up.Temp, maxZipRatio*uint64(up.Size)); err != nil { //nolint:gosec // a file size is never negative
-		_ = root.Remove(up.Temp)
-		refuse(err)
-		return
-	}
+	// AddSave checks the name and the zip, and removes the temp file
+	// whatever happens (SPEC 14.5, 14.6).
 	if err := s.worlds.AddSave(id, up.FileName, up.Temp); err != nil {
 		refuse(err)
 		return
 	}
-	http.Redirect(w, r, "/worlds/"+id+"/saves?uploaded="+url.QueryEscape(up.FileName), http.StatusSeeOther)
+	http.Redirect(w, r, savesPath(id)+"?uploaded="+url.QueryEscape(up.FileName), http.StatusSeeOther)
 }
 
 // handleSaveDownload sends a save as a file, with the read and write
@@ -321,5 +318,5 @@ func (s *server) handleLoadSave(w http.ResponseWriter, r *http.Request, u store.
 		s.showSaves(w, r, u, status, func(p *SavesPage) { p.LoadError = msg })
 		return
 	}
-	http.Redirect(w, r, "/worlds/"+id+"/saves?chosen=1", http.StatusSeeOther)
+	http.Redirect(w, r, savesPath(id)+"?chosen=1", http.StatusSeeOther)
 }

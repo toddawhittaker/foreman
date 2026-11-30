@@ -214,14 +214,11 @@ func isTwoStep(tool *mcp.Tool) bool {
 // two-step tool whatever its hint says.
 func takesCode(t *testing.T, tool *mcp.Tool) bool {
 	t.Helper()
-	var schema struct {
-		Properties map[string]any `json:"properties"`
-	}
+	var schema map[string]any
 	if err := json.Unmarshal([]byte(asJSON(tool.InputSchema)), &schema); err != nil {
 		t.Fatal(err)
 	}
-	_, ok := schema.Properties[confirmCodeKey]
-	return ok
+	return takesConfirmCode(schema)
 }
 
 // gateClient is an admin client on a rig that registers every admin tool:
@@ -407,7 +404,7 @@ func sweep(t *testing.T, cs *mcp.ClientSession, calls []sweepCall, ran map[strin
 	var texts []string
 	for _, c := range calls {
 		args := c.args()
-		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: c.tool, Arguments: args})
+		res, err := callTool(t, context.Background(), cs, c.tool, args)
 		if err != nil {
 			t.Errorf("%s %s: %v", c.tool, asJSON(args), err)
 			continue
@@ -581,7 +578,7 @@ func TestMCPAdminGateLowerScopesRefused(t *testing.T) {
 		cs := mcpConnect(t, g.url, secretValue)
 		tree, audits := dataStat(t, g.worlds.Dirs()), auditDump(t, g.harness)
 		for _, name := range adminToolNames {
-			_, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: map[string]any{"world_id": id}})
+			_, err := callTool(t, context.Background(), cs, name, map[string]any{"world_id": id})
 			if err == nil || !strings.Contains(err.Error(), "unknown tool") {
 				t.Errorf("%s token's %s: %v", scope, name, err)
 			}

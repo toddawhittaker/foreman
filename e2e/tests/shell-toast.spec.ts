@@ -558,3 +558,35 @@ test("closing the toast that held focus scrolls the control back into view only 
     )
     .toBe(true);
 });
+
+// DESIGN 7.5: toasts read through the one announcer, foremanSay, so a
+// toast's words and a page's sentence never run on two timings that
+// overwrite each other. Two toasts that land together are read together; a
+// toast a live update already read in its own sentence (data-said) is not
+// read again, and the sentence is what the announcer keeps.
+test("toasts read through the one announcer, together, and never twice", async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/worlds");
+  await page.evaluate((html) => {
+    const t = document.createElement("template");
+    t.innerHTML = html;
+    const region = document.getElementById("toasts")!;
+    // Newest first in the region, as htmx puts them; read in the order they came.
+    for (const toast of Array.from(t.content.querySelectorAll("[data-toast]"))) region.prepend(toast);
+  }, toastOOB("success", "First.") + toastOOB("success", "Second."));
+  await expect(page.locator("#announcer")).toHaveText("Done: First. Done: Second.");
+
+  // A live update: its toast is marked as said, and its sentence carries
+  // the toast's words and then the state, as one.
+  await page.evaluate((html) => {
+    const t = document.createElement("template");
+    t.innerHTML = html;
+    const toast = t.content.querySelector("[data-toast]")!;
+    toast.setAttribute("data-said", "");
+    document.getElementById("toasts")!.prepend(toast);
+    (window as unknown as { foremanSay: (s: string) => void }).foremanSay("Done: Restored. Server is now stopped");
+  }, toastOOB("success", "Restored."));
+  await expect(page.locator("#announcer")).toHaveText("Done: Restored. Server is now stopped");
+  await page.waitForTimeout(200);
+  await expect(page.locator("#announcer")).toHaveText("Done: Restored. Server is now stopped");
+});

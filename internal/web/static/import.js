@@ -28,8 +28,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Text from the page's #i18n block, with {name} placeholders filled in.
-  const strings = JSON.parse(document.getElementById("i18n").textContent);
-  const t = (key, args = {}) => strings[key].replace(/\{(\w+)\}/g, (_, name) => args[name]);
+  const t = window.foremanText;
 
   // Keeps a name field filled with suggestions until the admin types in it,
   // and returns the sentence to read out, or "".
@@ -56,7 +55,7 @@ document.addEventListener("DOMContentLoaded", () => {
     file.addEventListener("change", () => {
       if (file.files.length !== 1) return;
       const said = suggestUploadName(file.files[0].name.replace(/\.zip$/i, ""));
-      if (said) window.foremanLive?.announce(said);
+      if (said) window.foremanSay(said);
     });
   }
 
@@ -103,7 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!el) return;
     el.addEventListener(el === typed ? "input" : "change", () => {
       const said = showWarning();
-      if (said) window.foremanLive?.announce(said);
+      if (said) window.foremanSay(said);
     });
   });
 
@@ -164,7 +163,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       said.push(showWarning());
       const text = said.filter((s) => s).join(" ");
-      if (text) window.foremanLive?.announce(text);
+      if (text) window.foremanSay(text);
     });
   });
 });

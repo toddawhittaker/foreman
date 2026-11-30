@@ -4,15 +4,7 @@
 // hand is.
 (() => {
   "use strict";
-  const say = (text) => {
-    const announcer = document.getElementById("announcer");
-    if (!announcer || !text) return;
-    // Emptied first and filled on the next frame, so the same words are read out again (DESIGN 7.5).
-    announcer.textContent = "";
-    requestAnimationFrame(() => {
-      announcer.textContent = text;
-    });
-  };
+  const say = window.foremanSay;
   const markError = (on) => {
     const box = document.getElementById("mod-search");
     if (!box) return;
@@ -135,7 +127,9 @@
     const results = document.getElementById("results");
     if (results && e.detail.target?.id === "results") {
       markError(!!document.getElementById("mod-search-error"));
-      say(results.querySelector("#mod-search-error, #results-count, .empty, .message")?.textContent.trim());
+      // Only a found sentence is read: an empty one would silence one queued.
+      const found = results.querySelector("#mod-search-error, #results-count, .empty, .message")?.textContent.trim();
+      if (found) say(found);
       // A page control's own place is gone, so focus goes to the new page's
       // heading. listmotion.js puts it there at the swap (the pager's
       // data-focus), before the slides start, so focusing it again here

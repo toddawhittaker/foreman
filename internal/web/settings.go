@@ -49,8 +49,7 @@ type settingsHandlers struct {
 }
 
 func (s *server) settingsRoutes() {
-	h := &settingsHandlers{s: s, pending: newPendingStore(s.now)}
-	s.settings = h
+	h := s.settings
 	s.mux.HandleFunc("GET "+PathSettings, s.requireUser(h.handleForm))
 	s.mux.HandleFunc("POST "+PathSettings, s.requireUser(h.handlePreview))
 	s.mux.HandleFunc("GET "+PathSettingsRaw, s.requireUser(h.handleRawForm))
@@ -140,15 +139,12 @@ func (h *settingsHandlers) loadWorld(ctx context.Context, sum world.Summary) (se
 			sw.admins, sw.adminsBroken = nil, true
 		}
 	}
-	restarting := false
-	if s.game != nil {
-		// A crashed game follows its container: with none up the files are
-		// edited; with one up no game takes a change and a file written now
-		// may be one the game keeps (SPEC 7.6, 8.3, 11).
-		state := s.game.Status(sum.ID).State
-		sw.running = game.EditsGoLive(state)
-		restarting = state == game.StateCrashed && s.game.ContainerUp(sum.ID)
-	}
+	// A crashed or crash-looping game follows its container: with none up
+	// the files are edited; with one up no game takes a change and a file
+	// written now may be one the game keeps (SPEC 7.6, 8.3, 8.9, 11).
+	state := s.game.Status(sum.ID).State
+	sw.running = game.EditsGoLive(state)
+	restarting := game.CrashedContainerUp(state, s.game.ContainerUp(sum.ID))
 	if sw.lists, err = h.loadLists(ctx, sum, sw.running); err != nil {
 		return settingsWorld{}, fmt.Errorf("read player lists: %w", err)
 	}
@@ -164,10 +160,9 @@ func (h *settingsHandlers) loadWorld(ctx context.Context, sum world.Summary) (se
 }
 
 // askOS asks Docker which system the game runs on, once. The answer stays ""
-// when there is no server control, the daemon does not say or it does not
-// answer in time.
+// when the daemon does not say or does not answer in time.
 func (h *settingsHandlers) askOS(ctx context.Context, sw *settingsWorld) {
-	if sw.osAsked || h.s.game == nil {
+	if sw.osAsked {
 		return
 	}
 	sw.osAsked = true
@@ -291,7 +286,7 @@ func (h *settingsHandlers) handleForm(w http.ResponseWriter, r *http.Request, u 
 // the form (SPEC 11.1, 8.1). It is empty when the game is not running, when
 // nobody is on, and when the game cannot say.
 func (h *settingsHandlers) connected(ctx context.Context, sw settingsWorld, adminsText string) []string {
-	if h.s.game == nil || !sw.running || sw.adminsBroken || !sw.readOnly.IsZero() {
+	if !sw.running || sw.adminsBroken || !sw.readOnly.IsZero() {
 		return nil
 	}
 	return connected(h.s.online(ctx, sw.sum.ID).Names, adminsText)
@@ -649,10 +644,9 @@ func settingsError(err error) (int, i18n.Msg) {
 	return gameError(err)
 }
 
-// save writes the files of a change. With server control the game layer does
-// it, because a running game must be saved first and told of an admin change
-// (SPEC 6.10, 11.3). With none there is no game to save, so Foreman takes the
-// lock and runs the same world function.
+// save writes the files of a change. The game layer does it, because a
+// running game must be saved first and told of an admin change (SPEC 6.10,
+// 11.3).
 func (h *settingsHandlers) save(ctx context.Context, by game.Actor, id string, files []pendingFile) (game.SettingsResult, error) {
 	res, err := h.saveFiles(ctx, by, id, files)
 	if err == nil {
@@ -664,30 +658,11 @@ func (h *settingsHandlers) save(ctx context.Context, by game.Actor, id string, f
 }
 
 func (h *settingsHandlers) saveFiles(ctx context.Context, by game.Actor, id string, files []pendingFile) (game.SettingsResult, error) {
-	s := h.s
-	if s.game != nil {
-		changes := make([]game.SettingsChange, len(files))
-		for i, f := range files {
-			changes[i] = game.SettingsChange{File: f.File, Data: f.New, SeenHash: f.Hash}
-		}
-		return s.game.SaveSettings(ctx, id, by, changes)
-	}
-	unlock, err := s.worlds.Lock(id)
-	if err != nil {
-		return game.SettingsResult{}, err
-	}
-	defer unlock()
-	changes := make([]world.ConfigChange, len(files))
+	changes := make([]game.SettingsChange, len(files))
 	for i, f := range files {
-		changes[i] = world.ConfigChange{File: f.File, Data: f.New, SeenHash: f.Hash}
+		changes[i] = game.SettingsChange{File: f.File, Data: f.New, SeenHash: f.Hash}
 	}
-	snap, err := s.worlds.SaveSettingsHeld(id, changes, by.Username, func() error {
-		if err := s.addAudit(ctx, by, game.AuditSettingsSave, id, strings.Join(fileNames(files), ", ")); err != nil {
-			return fmt.Errorf("record settings save: %w", err)
-		}
-		return nil
-	})
-	return game.SettingsResult{Snapshot: snap}, err
+	return h.s.game.SaveSettings(ctx, id, by, changes)
 }
 
 // SettingsPreviewPage shows what a settings change would do, before it is
@@ -851,7 +826,7 @@ func (p SettingsPreviewPage) Restart() bool { return p.Running && len(p.Settings
 // AdminsLive is true when a running game takes the admin change at once.
 func (p SettingsPreviewPage) AdminsLive() bool { return p.Running && p.Admins() }
 
-func (p SettingsPreviewPage) RestartPath() string { return gamePath(p.WorldID, "restart") }
+func (p SettingsPreviewPage) RestartPath() string { return worldURL(PathGameRestart, p.WorldID) }
 
 // previewPage works out the diff of change against the files as they are now.
 func (h *settingsHandlers) previewPage(sw settingsWorld, change pendingChange) SettingsPreviewPage {

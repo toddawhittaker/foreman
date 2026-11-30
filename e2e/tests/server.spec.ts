@@ -168,6 +168,9 @@ test.describe("with the fake game", () => {
     await expect(crash).toBeVisible();
     await expect(page.locator("main pre")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Start server" })).toHaveCount(0);
+    // Crash-looping shows once the crash-loop stop held, so no container is
+    // up and Force stop has nothing to kill (SPEC 7.7, 8.9).
+    await expect(page.locator("#act-force-stop")).toHaveCount(0);
     // One box says what happened and what to do; no second note repeats it (SPEC 17.9).
     await expect(crash).toContainText("then try to start it again");
     await expect(page.locator(".message--note")).toHaveCount(0);

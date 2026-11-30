@@ -1136,6 +1136,23 @@ func TestModsTabAfterTheChangeShowsTheResultOrWaits(t *testing.T) {
 	})
 }
 
+// SPEC 9.13, 17.9: with nothing running on the world the tab does not
+// reload its activity block, and that block's reload asks for the whole
+// page, so the list is current.
+func TestModsTabIdleAsksForTheWholePage(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.world20("Base", "alpha_1.0.0")
+	head := http.Header{"Cookie": {g.cookie.String()}}
+	plainRep := g.do(http.MethodGet, modsPath(id), nil, head)
+	if plainRep.Header.Get("HX-Refresh") != "" || strings.Contains(plainRep.body, `hx-trigger="every`) {
+		t.Errorf("an idle tab reloads: %v", plainRep.Header)
+	}
+	head.Set("HX-Request", "true")
+	if poll := g.do(http.MethodGet, modsPath(id), nil, head); poll.Header.Get("HX-Refresh") != "true" {
+		t.Errorf("the activity block's reload did not ask for the page: %v", poll.Header)
+	}
+}
+
 // SPEC 9.1: the tab's "Mods matching" panel is always there; the box asks the
 // search page for its results while typing and keeps the tab's address;
 // without script the box's form goes to the search page. The plan panel
@@ -1180,5 +1197,77 @@ func TestPlanFormReadsUntickedOrphansAsKept(t *testing.T) {
 	g, ok := d.get(d.keep("", 1, "w", f), 1, "w")
 	if !ok || len(g.Kept) != 1 || g.Kept[0] != "b" {
 		t.Fatalf("round trip kept = %v", g.Kept)
+	}
+}
+
+// SPEC 9.7, 22.3: every mod a supported game ships is named in the reader's
+// language, never by its raw name; the recycler is built in from 2.1.
+func TestEveryBuiltinModHasATitle(t *testing.T) {
+	for _, v := range []string{"1.1.110", "2.0.77", "2.1.24"} {
+		for _, name := range world.BuiltinMods(v) {
+			if builtinTitle(name).IsZero() {
+				t.Errorf("%s: the built-in mod %q has no title", v, name)
+			}
+		}
+	}
+	for lang, want := range map[string]string{"en": "Recycler", "de": "Wiederverwerter", "zh-Hans": "回收机"} {
+		l, _ := i18n.Parse(lang)
+		if got := l.Format(builtinTitle("recycler")); got != want {
+			t.Errorf("%s: recycler is %q, want the game's own %q", lang, got, want)
+		}
+	}
+}
+
+// SPEC 9.7, 14.10: a zip whose info.json names a mod the game ships is
+// refused by its plan, which says the mod is built in and offers no apply,
+// so the zip never poses as the built-in mod in the list.
+func TestModUploadRefusesABuiltinName(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.world20("Base")
+	for _, name := range []string{"space-age", "base", "quality", "elevated-rails"} {
+		rep := g.postMultipart(modsPath(id)+"/upload", [][2]string{{"kind", "upload"}}, "mod", name+"_2.0.0.zip", modZip(t, name, "2.0.0"))
+		if rep.StatusCode != http.StatusConflict || !strings.Contains(rep.body, "is built into the game") || strings.Contains(rep.body, `id="act-apply"`) {
+			t.Errorf("%s: %d\n%s", name, rep.StatusCode, rep.body)
+		}
+		if rep := g.post(modsPath(id)+"/plan", planValues(t, rep.body)); rep.StatusCode == http.StatusSeeOther {
+			t.Errorf("%s: the plan was applied", name)
+		}
+		if g.hasFile(id, name+"_2.0.0.zip") {
+			t.Errorf("%s: the zip was placed", name)
+		}
+	}
+}
+
+// SPEC 9.6, 14.5: the mod-settings.dat download answers 404 when the file is
+// missing, a folder, or a link, and does not follow a link out of the world.
+func TestModSettingsDownloadRefusesWhatIsNotTheFile(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.world20("Base", "alpha_1.0.0")
+	file := filepath.Join(g.worlds.Dirs().Worlds, id, world.ModsDir, world.ModSettingsFile)
+	get := func() int {
+		return g.do(http.MethodGet, modsPath(id)+"/mod-settings.dat", nil, http.Header{"Cookie": {g.cookie.String()}}).StatusCode
+	}
+	_ = os.Remove(file)
+	if code := get(); code != http.StatusNotFound {
+		t.Errorf("no file: %d", code)
+	}
+	if err := os.Mkdir(file, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if code := get(); code != http.StatusNotFound {
+		t.Errorf("a folder: %d", code)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside")
+	if err := os.WriteFile(outside, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, file); err != nil {
+		t.Fatal(err)
+	}
+	if code := get(); code != http.StatusNotFound {
+		t.Errorf("a link out of the world: %d", code)
 	}
 }

@@ -9,8 +9,6 @@ import (
 	"regexp"
 	"slices"
 	"unicode/utf8"
-
-	"github.com/toddawhittaker/foreman/internal/modsettings"
 )
 
 // Limits on a world's planet file (SPEC 14.6). A file
@@ -181,7 +179,8 @@ func StaleControls(mapGen []byte, cat Catalogue) []string {
 // for each. Labels are the control names; it returns an empty catalogue
 // for an unknown line.
 func Builtin(line string, spaceAge bool) Catalogue {
-	c := Catalogue{NoPlanets: line == "1.1", Controls: map[string]CatalogueControl{}, SpaceAge: spaceAge && line != "1.1"}
+	l, _ := named(line)
+	c := Catalogue{NoPlanets: l.onePlanet, Controls: map[string]CatalogueControl{}, SpaceAge: spaceAge && l.HasSpaceAge()}
 	for _, name := range Planets(line, spaceAge) {
 		p := Planet{Name: name, Label: name}
 		for _, ctl := range Controls(line, name) {
@@ -323,7 +322,8 @@ func DecodeWorldPlanets(line string, data []byte) (PlanetFile, error) {
 			return PlanetFile{}, errPlanetsCount
 		}
 	}
-	c := Catalogue{NoPlanets: line == "1.1", Controls: map[string]CatalogueControl{}}
+	l, _ := named(line)
+	c := Catalogue{NoPlanets: l.onePlanet, Controls: map[string]CatalogueControl{}}
 	f := PlanetFile{planetLoc: map[string]json.RawMessage{}, controlLoc: map[string]json.RawMessage{}, resourceLoc: map[string]json.RawMessage{}}
 	defined := map[string]CatalogueControl{}
 	var order []string
@@ -409,33 +409,25 @@ func DecodeWorldPlanets(line string, data []byte) (PlanetFile, error) {
 	return f, nil
 }
 
-// Labelled returns the catalogue with labels resolved from the locale
-// sections, stripped of rich text and cut to 100 characters; a name that does
-// not resolve is its own label. Results share no slice or map they change.
-func (f PlanetFile) Labelled(sections ...modsettings.LocaleSections) Catalogue {
-	label := func(loc json.RawMessage, name string) string {
-		if s, ok := modsettings.ResolveLocalised(loc, sections...); ok {
-			if s = modsettings.StripRichText(s); s != "" {
-				return s
-			}
-		}
-		return name
-	}
+// Labelled returns the catalogue with each label from label; a name that
+// does not resolve is its own label. Results share no slice or map they
+// change.
+func (f PlanetFile) Labelled(label Labeller) Catalogue {
 	c := f.cat
 	c.Planets = slices.Clone(c.Planets)
 	for i, p := range c.Planets {
 		if loc, ok := f.planetLoc[p.Name]; ok {
-			c.Planets[i].Label = label(loc, p.Name)
+			c.Planets[i].Label = label.label(loc, p.Name)
 		}
 	}
 	c.Controls = make(map[string]CatalogueControl, len(f.cat.Controls))
 	for n, cc := range f.cat.Controls {
-		cc.Label = label(f.controlLoc[n], n)
+		cc.Label = label.label(f.controlLoc[n], n)
 		c.Controls[n] = cc
 	}
 	c.Resources = slices.Clone(c.Resources)
 	for i, r := range c.Resources {
-		c.Resources[i].Label = label(f.resourceLoc[r.Name], r.Name)
+		c.Resources[i].Label = label.label(f.resourceLoc[r.Name], r.Name)
 	}
 	return c
 }

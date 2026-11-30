@@ -25,9 +25,9 @@ batch 17 (the Epic 12 test-drive findings) is done. Fixes batch 18 (mod icons
 from the world's zips, and the star map) is done too and closes the gap
 that Fixes batch 17 left for mod icons. Fixes batch 19 (spots of fluid tiles
 in the resource count) is done, and so is fixes batch 20 (UI consistency).
-Fixes batch 21, the balanced e2e slices batch and the code audit fix batch
-(defects, security fixes and refactorings from a whole-code audit) are done
-too. Gate A (SPEC 19.1) passed on 2026-11-05. Gate B (SPEC 19.2) was skipped
+Fixes batch 21, the balanced e2e slices batch, the code audit fix batch
+(defects, security fixes and refactorings from a whole-code audit) and the
+code audit follow-ups batch (the issues it left) are done too. Gate A (SPEC 19.1) passed on 2026-11-05. Gate B (SPEC 19.2) was skipped
 for now, at my choice, when the Mod settings epic started; it is still owed
 before Gate C.
 
@@ -5923,3 +5923,157 @@ refusals is ADR 0039.
   first resolves, and a Docker daemon listening on another address than
   `DOCKER_HOST` is not known to Foreman and is not refused. SPEC 8.11
   records the first.
+
+## Fixes batch: code audit follow-ups
+
+Serves SPEC 5, 6, 7, 8, 9, 12, 14, 16, 17, 21 and 23, and DESIGN 7. The
+code audit batch left 30 issues: defects, questions, five debt lists and
+the last `mode=exchange`. This batch took all of them, plus the Server
+stream's reconnect gap (#1109) and the e2e tests on the real clock
+(#1111). As in the audit batch, a task never mixed kinds: defects began with
+a failing test, rulings were pinned by a test, and refactorings pinned the
+behaviour first. The plan was #1185. The task pull requests were #1186 to
+#1214 and the integration fixes #1216 (#1195 and #1202 were rebuilt as #1201 and #1206); this section and the SPEC
+folds came in the fold's pull request. Its lasting rule on snapshot order
+is ADR 0040.
+
+### Delivered
+
+- **Snapshots and restore (T2, #1186; #1190; #1200; #1197).** Each world
+  lock hands out a token, and the four world writers refuse a snapshot taken
+  in another operation, by another manager or with no lock held (SPEC 6.2).
+  Snapshots are ordered by a number that only grows, kept beside the time,
+  so Rollback's pick and retention follow the order they were taken in
+  when the clock moves back (SPEC 6.4, 6.6, ADR 0040). A restore refuses a
+  missing folder of a world that is running, and one with a set-aside copy
+  beside it; recovery keeps a set-aside copy unless the world folder carries
+  its swap mark; an unreadable live `world.json` refuses a restore (SPEC
+  6.5). Retention's dead move-to-front is gone. Two tests now hold the
+  world's lock where they apply a change by hand.
+- **Game controller (T1, #1192; T1f, #1207; #1209).** A Stop or Force stop
+  asked while a start is in progress wins, whichever reaches the controller
+  first, and the start says so. A stop that ends a start before RCON
+  answered stops without a warning or save; a game whose RCON answers is
+  warned and saved as usual (SPEC 7.6, 8.7). The controller can forget a
+  deleted world's record. A failed reset of the chosen save is retried by
+  the next start, which refuses while it fails; choosing a save again keeps
+  it from the old reset's retry. A crash-looping game shows as crashed,
+  counts as may-be-up (Restore stops it first, Force stop is offered,
+  Settings refuses file edits) while its container may still be up, and
+  shows as crash-looping once Foreman's stop holds (SPEC 7.7, 8.3, 8.9). A
+  take-on clears the last crash's time, and a run's facts show only beside
+  their container.
+- **Save zips and newer-format guards (T3, #1191; #1199).** `AddSave` and
+  `ImportSave` run the entry-name, size and zip checks themselves, and a
+  save zip over 100,000 entries is refused, counted before its directory is
+  built (SPEC 14.5, 14.6). The autosave tidy, the players record and the
+  RCON password file read `world.json` as their last step before a write
+  (SPEC 5.1). A players read of a newer world that fails is remembered per
+  save, so page loads do not run it again (SPEC 8.16).
+- **Tokens, webhooks, origins (T4, #1187; #1193).** An API token is capped
+  at its owner's current role at use (SPEC 12.10). Webhook edits carry a
+  revision, a new webhook starts at its creation time in nanoseconds so a
+  reused id never meets an old form, and a stale save is refused with the
+  current values (SPEC 8.10, migration 0013). The origin from
+  `FOREMAN_PUBLIC_URL` drops a default port and writes an IPv6 literal in
+  its short form, and a non-ASCII host refuses startup with the punycode
+  hint (SPEC 12.3).
+- **Small web defects (T5, #1189).** The no-script preview keeps step 3's
+  "(none)" and the gone-controls note, the 2.1 recycler has the game's own
+  title in all eight languages, `generate_world` tells a gone favorite from
+  a failed read, step 1 says when the favorites cannot be read,
+  `get_new_map` uses step 4's words, and `mode=exchange` is gone (SPEC 5.6,
+  5.12, 21.7). A zip named like a built-in mod is refused by the mod plan
+  and a test pins it.
+- **Server page (T6, #1194; #1213).** Every refused start, restart, switch,
+  update and mod change lists the check that ran (SPEC 7.3, 17.9). A failure
+  that lands while the stream reconnects is read out with its reason. An
+  unreadable admin list is logged and said in the players panel, and the
+  rows tie to its note for screen readers. A rename refreshes an open Server
+  page, closing the gap between the stream's read and its listening. The
+  fake game fails image pulls on demand, and e2e tests cover a failed update
+  download. `ErrLoadSaveNotReset` has its own words in all eight languages.
+- **Fake-clock e2e tests (T7, #1188; #1196).** The tests that waited on the
+  page's clock use the fake clock, saving about 225 test-seconds. The two
+  restart-schedule tests and `server-invariants` stay on the real clock
+  because it is the server's.
+- **Mods and Generate shape (T8, #1201; #1203; T11, #1198; #1205).** The
+  mods pages are split by page, the two mod-settings saves share one check
+  (step 3 now refuses a hand-made `map=1` post as the settings page does),
+  and the Mods tab works out its busy state once. The preview store lives
+  in one file with one eviction rule and a byte cap that the star map
+  counts toward; a star map it does not keep is logged. `MapGenForm.file()`
+  replaces four calls, and step 1 reads its favorite once. A favorite with
+  damaged map files no longer blocks `generate_world` with a map exchange
+  string (SPEC 5.6, 5.12, 9).
+- **Server actions and routes (T9, #1206).** One action table replaces the
+  seven switches. Each world URL is built from its route pattern, a test
+  pins each pattern to its builder, and the way back is `?return=`
+  everywhere (`?from=` is still read). Deleting a world forgets its state in
+  the controller and the web layer. A start ended by Stop, an interrupted
+  restore and a missing world folder each have their own words (SPEC 5.2,
+  6.5, 7.6, 14.17, 16.3).
+- **MCP and REST shape (T10, #1208).** The 17 two-step MCP handlers share
+  one skeleton, `two_step` comes from the input schema, and MCP and the REST
+  API share one access switch, one `Retry-After` helper and one countdown
+  range check. Every reply the tests make is pinned in
+  `testdata/mcp_golden.json` (SPEC 21, 23).
+- **Scripts and templates (T12, #1210; #1212).** Every message box goes
+  through the message partials, and the template scan refuses one written by
+  hand (DESIGN 7.3). Scripts share `foremanText`, `foremanSay`, the Generate
+  plumbing in `generateshared.js` and one newest-request tracker. A Generate
+  row's all-set change is said again (DESIGN 7.5).
+- **Domain (T13, #1204).** The per-line facts sit on `mapgen.GameLine`,
+  `world.Reason` is a type, the data directory's layout is in `datadir`,
+  `cmd/foreman` starts its six workers one way, the store has one
+  transaction helper, one rule says whether a line has Space Age, and
+  `mapgen` no longer imports `modsettings` (SPEC 5.6, 6.7, 9.7).
+- **World reads through the manager (T14, #1211; #1214).** `OpenWorld` is
+  called only inside `internal/world`, and a test fails if it is called
+  elsewhere. Web code always has a game controller, so every fallback for a
+  missing one is gone. A missing world is an error, not a missing file. A
+  delete is refused while an action runs on the world, and the delete page,
+  its post and the MCP preview agree (SPEC 5.2, 7, 14.5, 14.8).
+- **Integration review fixes (TI, #1216).** A Stop that ends a start
+  reads as a note headed "The start was stopped", with the Stop's own
+  "The server is stopped." as its Done, never as a failed start. Toasts
+  read through `foremanSay`, and a live update that has a sentence reads
+  its toasts' words first in it, so a Done is never overwritten. A
+  refused mod change is headed "Mod change refused". The admin-list note
+  describes each player action. The Mods tab and the delete check use the
+  world page's `worldWork` rule. The Saves page's links come from the
+  route patterns, the live-lost note is cloned from the message partial,
+  and `ForgetWorld` drops the unkept players read. e2e tests cover a Stop
+  during a start, silent renames and a world recreated under a deleted
+  world's name (SPEC 5.2, 7.3, 7.6, 16.3, 17, 17.9; DESIGN 7.3, 7.5).
+
+### Gaps left
+
+- A host-edited `snapshot.json` with a huge `seq` can wrap the next number.
+  An import of snapshots inside world files (SPEC 5.15, not built) must
+  reset `seq`.
+- Making an API token does not check its scope against the owner's role;
+  the cap applies at use. This matters only once a role other than admin
+  exists.
+- A `world.json` swapped by hand during the final rename of a guarded write
+  is not caught; closing it needs a file lock.
+- The retry mark for a failed reset of the chosen save lives in memory, so a
+  Foreman restart in between loses it.
+- A Settings file write can race a container that Docker restarts in the
+  same moment. The window is small, and the snapshot comes first.
+- The delete page's "action in flight" refusal is not atomic with starting
+  an action.
+- Some texts are still written twice, in a template and in an MCP tool: the
+  General trim lines, the settings preview notes and force stop's
+  "disconnected" sentence. Tests pin them (#1143).
+- Issue #1176 stays open for moving the Generate large view out of
+  `preview.js`; it needs a shared state object first.
+- Issue #1111 stays open for the e2e tests that wait on the server's own
+  clock (the restart schedule and the monitor).
+- A crash loop that Docker keeps refusing to stop shows as crashed, not
+  crash-looping.
+- Foreman does not compute punycode: an operator with a non-ASCII public
+  host writes its punycode form by hand.
+- `e2e/shard-times.json` was not refreshed. The epic branch has no three
+  green full CI runs within a week, because each was superseded by the next
+  merge.

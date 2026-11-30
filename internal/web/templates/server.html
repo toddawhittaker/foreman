@@ -9,7 +9,7 @@
      world exists; the world's name and state; where players join; the
      Server tabs. Focus comes to the title after an operation (DESIGN 7.5),
      through the span, since the header's h1 is the partial's. */}}
-{{define "head-crumb"}}{{with .Page}}{{if .HasWorld}}{{template "crumb" (crumbs "" (t "common.nav.server") "" .World.Name)}}{{else}}<p class="eyebrow">{{t "common.nav.server"}}</p>{{end}}{{end}}{{end}}
+{{define "head-crumb"}}{{with .Page}}{{if .HasWorld}}{{template "crumb" (liveCrumbs "" (t "common.nav.server") "" .World.Name)}}{{else}}<p class="eyebrow">{{t "common.nav.server"}}</p>{{end}}{{end}}{{end}}
 {{define "head-title"}}{{with .Page}}{{if .HasWorld}}<span id="control-heading" tabindex="-1"><span id="server-title">{{template "server-title" .}}</span></span>{{else}}{{t "server.title"}}{{end}}{{end}}{{end}}
 {{define "head-actions"}}{{with .Page}}{{if .HasWorld}}{{template "server-join" .JoinAddress}}{{end}}{{end}}{{end}}
 {{define "head-nav"}}{{template "server-tabs" "overview"}}{{end}}
@@ -128,6 +128,8 @@
 {{- if .Live}}
 {{- /* The heading's badge changes with the facts, so it travels with them (DESIGN 7.5). */}}
 <span id="server-title" hx-swap-oob="innerHTML">{{template "server-title" .}}</span>
+{{- /* So does the crumb's world name after a rename, on the Server, Console and Chat pages (SPEC 16.3). */}}
+<span id="{{liveCrumbID}}" hx-swap-oob="innerHTML">{{.World.Name}}</span>
 <div id="plate-band" hx-swap-oob="innerHTML">{{template "server-band" .}}</div>
 <span id="nav-lamp" hx-swap-oob="innerHTML">{{template "nav-lamp" .Lamp}}</span>
 <span id="site-state" hx-swap-oob="innerHTML">{{template "nav-lamp" .Lamp}}</span>
@@ -225,15 +227,12 @@
 {{define "server-disk" -}}
 <div>
   {{- if .ShowLANUnpublished}}
-  <div class="message message--warning" id="lan-unpublished">
-    <p><strong>{{t "common.label.warning"}}</strong> {{msg .LANUnpublished}}</p>
-  </div>
+  {{template "message" (message "warning" (msg .LANUnpublished) "id" "lan-unpublished")}}
   {{- end}}
   {{- if .ShowLowDisk}}
-  <div class="message message--warning">
-    <p><strong>{{t "common.label.warning"}}</strong> {{msg .LowDisk}}</p>
+  {{template "message-open" (message "warning" (msg .LowDisk))}}
     <div class="actions"><a href="{{.SnapshotsAllPath}}" class="button" id="act-disk-snapshots">{{t "server.disk.snapshots"}}</a></div>
-  </div>
+  {{template "message-close"}}
   {{- end}}
 </div>
 {{- end}}
@@ -273,16 +272,18 @@
 <details class="player-actions disclosure" name="player-actions" id="{{.DetailsID}}">
   {{- /* The save's total for the player sits in the summary's own line, so opening the actions below never moves it (DESIGN 8.12). */}}
   <summary id="{{.SummaryID}}"><span class="player-actions__name" translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}} <span class="badge badge--online">{{t "server.players.online"}}</span>{{if $row.HavePlayTime}} <span class="hint player-actions__total">{{msg $row.TotalText}}</span>{{end}}<span class="visually-hidden">{{t "server.players.actions_hidden"}}</span></summary>
+  {{- /* While the admin list cannot be read, the panel's note says why Make admin is missing; each action is described by it, so a screen reader hears why with the button rather than a bare "grouping" (SPEC 17). */}}
+  {{- $note := .AdminListUnreadable}}
   <div class="actions">
     {{- range .AtOnce}}
     <form method="post" action="{{.Path}}">
       <input type="hidden" name="name" value="{{.Name}}">
       <input type="hidden" name="return" value="{{.Return}}">
-      <button type="submit" class="button" id="{{.ID}}">{{msg .Word}}<span class="visually-hidden"> {{.Name}}</span></button>
+      <button type="submit" class="button" id="{{.ID}}"{{if $note}} aria-describedby="server-players-adminlist"{{end}}>{{msg .Word}}<span class="visually-hidden"> {{.Name}}</span></button>
     </form>
     {{- end}}
-    <a href="{{.KickPath}}" class="button button--risky" id="{{.KickID}}">{{t "server.players.kick"}}<span class="visually-hidden"> {{.Name}}</span></a>
-    <a href="{{.BanPath}}" class="button button--risky" id="{{.BanID}}">{{t "server.players.ban"}}<span class="visually-hidden"> {{.Name}}</span></a>
+    <a href="{{.KickPath}}" class="button button--risky" id="{{.KickID}}"{{if $note}} aria-describedby="server-players-adminlist"{{end}}>{{t "server.players.kick"}}<span class="visually-hidden"> {{.Name}}</span></a>
+    <a href="{{.BanPath}}" class="button button--risky" id="{{.BanID}}"{{if $note}} aria-describedby="server-players-adminlist"{{end}}>{{t "server.players.ban"}}<span class="visually-hidden"> {{.Name}}</span></a>
   </div>
 </details>
 {{- else}}<span translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}} <span class="badge badge--online">{{t "server.players.online"}}</span>{{if $row.HavePlayTime}}<br><span class="hint">{{msg $row.TotalText}}</span>{{end}}{{end}}
@@ -310,6 +311,10 @@
     {{- end}}
   </tbody>
 </table>
+{{- /* Rows offer no Make admin or Remove admin while the admin list cannot be read; this says why (SPEC 8.2, 8.3). */}}
+{{- if .AdminListUnreadable}}
+<p class="hint server-players__note" id="server-players-adminlist" data-flip="adminlist">{{t "server.players.admin_list_unreadable"}}</p>
+{{- end}}
 {{- if .PlayersInexact}}
 <p class="hint server-players__note" data-flip="inexact">{{t "server.players.inexact"}}</p>
 {{- end}}
@@ -356,8 +361,8 @@
      action's result leads the page, the crash is marked as earlier. After a
      crash loop the same box offers the ways to recover (SPEC 17.9). */}}
 {{define "server-crash" -}}
-<div class="message message--warning">
-  <p><strong>{{t "common.label.warning"}}</strong> {{msgHTML .CrashMessage}}
+{{template "message-open" (message "warning" nil)}}
+  <p>{{template "message-word" "warning"}} {{msgHTML .CrashMessage}}
     {{- if .Status.Crash.IsZero}} {{t "server.crash.no_reason"}}{{end}}</p>
   {{- with .CrashCause}}{{if not .IsZero}}
   <p class="crash-cause">{{msg .}}</p>
@@ -379,7 +384,7 @@
   {{- end}}
   {{- end}}
   <p><a href="{{.ConsolePath}}" id="act-console">{{t "server.crash.console"}}</a></p>
-</div>
+{{template "message-close"}}
 {{- end}}
 
 {{/* One step list (DESIGN 7.6). Takes the page, the operation and where a
@@ -479,9 +484,7 @@
 </div>
 {{- end}}
 {{- if .PortalUnchecked}}
-<div class="message message--note" id="portal-unchecked">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "server.portal_unchecked"}}</p>
-</div>
+{{template "message" (message "note" (t "server.portal_unchecked") "id" "portal-unchecked")}}
 {{- end}}
 {{- if .ShowOperation}}
 <h2 class="op-heading">{{msg .OperationHeading}}</h2>
@@ -491,9 +494,7 @@
 <p>{{msg .SwitchNote}}</p>
 {{- end}}
 {{- if not .Notice.IsZero}}
-<div class="message message--warning">
-  <p><strong>{{t "common.label.warning"}}</strong> {{msg .Notice}}</p>
-</div>
+{{template "message" (message "warning" (msg .Notice))}}
 {{- end}}
 {{- with .LoneSwitchBack}}
 <div class="actions"><a href="{{.Path}}" class="button" id="act-switch-back">{{t "server.switch_back" "world" .Name}}</a></div>
@@ -506,26 +507,20 @@
 {{template "server-crash" .}}
 {{- end}}
 {{- if not .CrashLooping}}{{if not .StartBlocked.IsZero}}
-<div class="message message--note">
-  <p><strong>{{t "common.label.note"}}</strong> {{msg .StartBlocked}}</p>
-</div>
+{{template "message" (message "note" (msg .StartBlocked))}}
 {{- end}}{{end}}
 {{- if not .ImageNote.IsZero}}
-<div class="message message--note">
-  <p><strong>{{t "common.label.note"}}</strong> {{msg .ImageNote}}</p>
-</div>
+{{template "message" (message "note" (msg .ImageNote))}}
 {{- end}}
 {{- /* The restart schedule's wait and skip are notes with the way to the schedule (DESIGN 8.15, SPEC 17.9). */}}
 {{- if .ScheduleWaiting}}
-<div class="message message--note" id="schedule-waiting">
-  <p><strong>{{t "common.label.note"}}</strong> {{msgHTML .ScheduleWait}}</p>
+{{template "message-open" (message "note" (msgHTML .ScheduleWait) "id" "schedule-waiting")}}
   <div class="actions"><a href="{{schedulePath}}" id="act-schedule-note">{{t "common.menu.schedule"}}</a></div>
-</div>
+{{template "message-close"}}
 {{- else}}{{with .ScheduleSkipped}}{{if not .IsZero}}
-<div class="message message--note" id="schedule-skipped">
-  <p><strong>{{t "common.label.note"}}</strong> {{msgHTML .}}</p>
+{{template "message-open" (message "note" (msgHTML .) "id" "schedule-skipped")}}
   <div class="actions"><a href="{{schedulePath}}" id="act-schedule-note">{{t "common.menu.schedule"}}</a></div>
-</div>
+{{template "message-close"}}
 {{- end}}{{end}}
 {{- end}}
 {{- if not .ActionsNote.IsZero}}
@@ -545,19 +540,17 @@
      Takes ModNotice. */}}
 {{define "mods-notice" -}}
 {{- if eq .Errors 1}}
-<div class="message message--warning">
-  <p><strong>{{t "common.label.warning"}}</strong> {{tHTML "mods.notice.one" "mod" (ident (or .Title .Mod)) "version" .Version}}</p>
+{{template "message-open" (message "warning" (tHTML "mods.notice.one" "mod" (ident (or .Title .Mod)) "version" .Version))}}
   {{- if .Fix.Path}}
   <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</a>{{end}}</div>
   {{- end}}
-</div>
+{{template "message-close"}}
 {{- else if .Errors}}
-<div class="message message--warning">
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "mods.notice" "count" .Errors "world" .World.Name}}</p>
+{{template "message-open" (message "warning" (t "mods.notice" "count" .Errors "world" .World.Name))}}
   {{- if .Fix.Path}}
   <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</a>{{end}}</div>
   {{- end}}
-</div>
+{{template "message-close"}}
 {{- end}}
 {{- end}}
 

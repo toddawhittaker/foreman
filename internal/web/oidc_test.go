@@ -165,7 +165,7 @@ func TestOIDCSignInCreatesUser(t *testing.T) {
 		t.Errorf("user-create entries %q", got)
 	}
 	// A second sign-in finds the same user and creates nothing.
-	o.wantRedirect(o.signIn(""), PathWorlds)
+	o.wantRedirect(o.signIn(""), PathServer)
 	if got := o.audits(AuditUserCreate); len(got) != 1 {
 		t.Errorf("user-create entries after a second sign-in %q", got)
 	}
@@ -176,11 +176,11 @@ func TestOIDCSignInCreatesUser(t *testing.T) {
 // provider keeps the same account.
 func TestOIDCMatchesBySubjectNotName(t *testing.T) {
 	o := newOIDCHarness(t, "oidc", nil)
-	o.wantRedirect(o.signIn(""), PathWorlds)
+	o.wantRedirect(o.signIn(""), PathServer)
 	c := idp.DefaultClaims()
 	c.Username = "renamed"
 	o.idp.SetNext(c)
-	o.wantRedirect(o.signIn(""), PathWorlds)
+	o.wantRedirect(o.signIn(""), PathServer)
 	u, _, _ := o.store.UserByOIDC(context.Background(), o.idp.URL, idp.Subject)
 	if u.Username != idp.Username {
 		t.Errorf("user is now %q", u.Username)
@@ -251,7 +251,7 @@ func TestOIDCCallbackNeedsItsBrowserOnce(t *testing.T) {
 
 	authorize, bind = o.begin("")
 	cb = o.approve(authorize)
-	o.wantRedirect(o.get(cb, withCookie(bind)), PathWorlds)
+	o.wantRedirect(o.get(cb, withCookie(bind)), PathServer)
 	if rec := o.get(cb, withCookie(bind)); rec.Code != http.StatusBadRequest || sessionCookie(rec) != nil {
 		t.Errorf("replayed callback: %d", rec.Code)
 	}
@@ -271,7 +271,7 @@ func TestOIDCCallbackNeedsItsBrowserOnce(t *testing.T) {
 func TestOIDCForeignNextGoesHome(t *testing.T) {
 	o := newOIDCHarness(t, "oidc", nil)
 	for _, next := range []string{"//evil.example.com/x", "https://evil.example.com/", "/\\evil.example.com"} {
-		o.wantRedirect(o.signIn(next), PathWorlds)
+		o.wantRedirect(o.signIn(next), PathServer)
 	}
 }
 
@@ -319,8 +319,8 @@ func TestOIDCForgedCallbacksAreFree(t *testing.T) {
 		t.Errorf("forged callbacks made %d calls to the provider", n)
 	}
 	o.addUser("alice", testPassword)
-	o.wantRedirect(o.post(PathSignIn, signInForm("alice", testPassword)), PathWorlds)
-	o.wantRedirect(o.signIn(""), PathWorlds)
+	o.wantRedirect(o.post(PathSignIn, signInForm("alice", testPassword)), PathServer)
+	o.wantRedirect(o.signIn(""), PathServer)
 }
 
 // SPEC 12.7: one address may start only so many sign-ins a minute, so it
@@ -359,7 +359,7 @@ func TestOIDCBadUsernameIsNotCounted(t *testing.T) {
 	}
 	o.clock.Advance(auth.OIDCStartWindow)
 	o.idp.SetNext(idp.DefaultClaims())
-	o.wantRedirect(o.signIn(""), PathWorlds)
+	o.wantRedirect(o.signIn(""), PathServer)
 }
 
 // SPEC 12.7, 12.9: callbacks racing for one new subject make one user, and
@@ -409,7 +409,7 @@ func TestOIDCDiscoveryRetriedAfterFailure(t *testing.T) {
 		t.Errorf("right after a failure: %d with %d calls", rec.Code, o.tr.calls.Load()-calls)
 	}
 	o.clock.Advance(11 * time.Second)
-	o.wantRedirect(o.signIn(""), PathWorlds)
+	o.wantRedirect(o.signIn(""), PathServer)
 	before := o.tr.calls.Load()
 	o.begin("")
 	if after := o.tr.calls.Load(); after != before {
@@ -435,7 +435,7 @@ func TestOIDCNameClashWithPasswordUser(t *testing.T) {
 // SPEC 12.7: a second subject with a linked user's name is refused too.
 func TestOIDCNameClashWithLinkedUser(t *testing.T) {
 	o := newOIDCHarness(t, "oidc", nil)
-	o.wantRedirect(o.signIn(""), PathWorlds)
+	o.wantRedirect(o.signIn(""), PathServer)
 	c := idp.DefaultClaims()
 	c.Subject = "another-subject"
 	o.idp.SetNext(c)
@@ -459,7 +459,7 @@ func TestOIDCLinksHeaderUser(t *testing.T) {
 		t.Errorf("user-create after headers %q", got)
 	}
 	header, _, _ := o.store.UserByUsername(context.Background(), idp.Username)
-	o.wantRedirect(o.signIn(""), PathWorlds)
+	o.wantRedirect(o.signIn(""), PathServer)
 	linked, found, _ := o.store.UserByOIDC(context.Background(), o.idp.URL, idp.Subject)
 	if !found || linked.ID != header.ID {
 		t.Fatalf("linked %+v, want the header user %d", linked, header.ID)

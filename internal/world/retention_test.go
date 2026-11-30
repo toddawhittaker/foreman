@@ -86,7 +86,7 @@ func TestAutomaticToRemoveKeepsManualAndNewestUpdate(t *testing.T) {
 	// Newest first: two automatic, a manual, the update snapshot, two more
 	// automatic, a before-delete and one more automatic.
 	var list []Snapshot
-	for _, r := range []string{ReasonSwitch, ReasonSwitch, ReasonManual, ReasonGameUpdate, ReasonSwitch, ReasonSwitch, ReasonBeforeDelete, ReasonSwitch} {
+	for _, r := range []Reason{ReasonSwitch, ReasonSwitch, ReasonManual, ReasonGameUpdate, ReasonSwitch, ReasonSwitch, ReasonBeforeDelete, ReasonSwitch} {
 		list = append(list, Snapshot{Manifest: Manifest{Reason: r}})
 	}
 	// Keep 2 of the five ordinary automatic ones; the update one is extra.

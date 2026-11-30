@@ -122,6 +122,7 @@ var refusals = []struct {
 	{game.ErrDownloading, i18n.M("server.error.downloading")},
 	{game.ErrForeign, i18n.M("server.error.foreign")},
 	{game.ErrPaused, i18n.M("server.error.paused")},
+	{game.ErrLoadSaveNotReset, i18n.M("server.error.load_save_not_reset")},
 	{game.ErrNetwork, i18n.M("server.error.network")},
 	{world.ErrSaveInFuture, i18n.M("server.error.save_in_future")},
 	{game.ErrSwitchSame, i18n.M("server.error.switch_same")},
@@ -180,6 +181,9 @@ func startErrorMsg(e *game.StartError) i18n.Msg {
 		return i18n.M("server.start.rcon_refused")
 	case game.StartArchived:
 		return i18n.M("worlds.archive.refused")
+	case game.StartStopAsked:
+		// The stop's own result says what it stopped (SPEC 7.6).
+		return i18n.M("server.start.stop_asked")
 	}
 	return i18n.M("server.error.start_failed")
 }

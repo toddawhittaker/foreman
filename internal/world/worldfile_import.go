@@ -359,7 +359,7 @@ func (wf *worldFile) checkContent(formatEntry, metaEntry, serverEntry *zip.File)
 	}
 	meta := &wf.meta
 	if meta.FormatVersion < 1 || !SupportedGameVersion(meta.GameVersion) ||
-		(meta.SpaceAge && strings.HasPrefix(meta.GameVersion, "1.")) {
+		(meta.SpaceAge && !HasSpaceAge(meta.GameVersion)) {
 		return ErrWorldFileBad
 	}
 	if fm := meta.FactoryMap; fm != nil && fm.Mode != FactoryMapManual && fm.Mode != FactoryMapAutomatic && fm.Mode != FactoryMapOff {

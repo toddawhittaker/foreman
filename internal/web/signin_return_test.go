@@ -49,7 +49,7 @@ func TestSignInIgnoresOffSiteReturnPaths(t *testing.T) {
 		}
 		f := signInForm("alice", testPassword)
 		f.Set("next", next)
-		hn.wantRedirect(hn.post(PathSignIn, f), PathWorlds)
+		hn.wantRedirect(hn.post(PathSignIn, f), PathServer)
 	}
 }
 

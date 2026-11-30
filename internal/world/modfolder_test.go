@@ -1,17 +1,15 @@
-package web
+package world
 
 import (
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/toddawhittaker/foreman/internal/world"
 )
 
-// TestReadModStateFileNameEdges pins which mod and version the undo reads
+// TestReadModFolderFileNameEdges pins which mod and version the undo reads
 // from a lone zip at the edges of the name_version rule.
-func TestReadModStateFileNameEdges(t *testing.T) {
+func TestReadModFolderFileNameEdges(t *testing.T) {
 	want := map[string]string{
 		"foo.zip":               "foo=",
 		"foo_1.zip":             "foo_1=",
@@ -27,7 +25,7 @@ func TestReadModStateFileNameEdges(t *testing.T) {
 	}
 	for file, w := range want {
 		dir := t.TempDir()
-		mods := filepath.Join(dir, world.ModsDir)
+		mods := filepath.Join(dir, ModsDir)
 		if err := os.MkdirAll(mods, 0o750); err != nil {
 			t.Fatal(err)
 		}
@@ -38,13 +36,13 @@ func TestReadModStateFileNameEdges(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		st, err := readModState(root)
+		st, err := readModFolder(root)
 		_ = root.Close()
 		if err != nil {
 			t.Fatal(err)
 		}
 		var got []string
-		for name, version := range st.zips {
+		for name, version := range st.Zips {
 			got = append(got, name+"="+version)
 		}
 		if g := strings.Join(got, ","); g != w {

@@ -180,9 +180,6 @@ type PublicMod struct {
 // Only the active world is asked about, so a visitor cannot make the
 // controller keep a record for any id they choose.
 func (s *server) runningWorld(ctx context.Context) (world.Summary, bool, error) {
-	if s.game == nil {
-		return world.Summary{}, false, nil
-	}
 	id, found, err := s.store.ActiveWorld(ctx)
 	if err != nil || !found {
 		return world.Summary{}, false, err
@@ -304,6 +301,14 @@ type marksEntry struct {
 
 func newPortalMarks(now func() time.Time, runs *gameRuns, check func(context.Context, string) ([]mods.Flag, error)) *portalMarks {
 	return &portalMarks{now: now, check: check, runs: runs, wait: marksWait, byWorld: map[string]*marksEntry{}}
+}
+
+// forget drops a deleted world's marks. A check still running keeps its own
+// entry, which is no longer listed.
+func (p *portalMarks) forget(id string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.byWorld, id)
 }
 
 // get returns the flags for the world's mods as fp names them. ok is false

@@ -160,13 +160,8 @@ func (s *server) installedMods(id string) []world.InstalledMod {
 func (p NewMapPage) ModsPath() string { return modsPath(p.World.ID) }
 
 // newMapSaveIdle checks the world's server is down before a save; tests
-// replace it. A mode without server control runs no server.
-var newMapSaveIdle = func(s *server, id string) error {
-	if s.game == nil {
-		return nil
-	}
-	return s.newMapIdle(id)
-}
+// replace it.
+var newMapSaveIdle = func(s *server, id string) error { return s.newMapIdle(id) }
 
 // NewMapForm is the map part of step 4, with the world it is for.
 type NewMapForm struct {
@@ -363,10 +358,10 @@ func (s *server) handleNewMap(w http.ResponseWriter, r *http.Request, u store.Us
 	cat, why, fix := s.catalogue(r.Context(), r, p.World)
 	p.Builtin, p.BuiltinFix = why, fix
 	in := newMapInput(p.World, cat)
-	f := MapForm{cat: cat, Mode: modeSettings, Preset: defaultPreset, Line: in.Line,
+	f := MapForm{cat: cat, Preset: defaultPreset, Line: in.Line,
 		Presets: mapgen.Presets(in.Line), MapKey: in.MapKey, Tab: tabResources}
 	seed := MapGenText{}
-	meta, err := s.readWorldMeta(p.World.ID)
+	meta, err := s.worlds.Meta(p.World.ID)
 	if err != nil {
 		s.fail(w, r, "read the world's new map", err)
 		return
@@ -399,10 +394,8 @@ func (s *server) handleNewMap(w http.ResponseWriter, r *http.Request, u store.Us
 		p.Gone = mapgen.StaleControls(files.MapGenSettings, cat)
 		files.MapGenSettings = withoutControls(files.MapGenSettings, p.Gone)
 		// The files are laid over the preset; damaged ones leave the preset.
-		g := GenerateForm{Version: in.Version, MapForm: f}
-		g.fillFromFiles(files)
-		if g.FavoriteError.IsZero() {
-			f = g.MapForm
+		if filled := f; filled.fillFromFiles(in.Version, files) {
+			f = filled
 			if f.MapGen.Seed.Value == "" {
 				f.MapGen.Seed.Value = seed.Value
 			}
@@ -491,17 +484,16 @@ func fillFromExchange(f *NewMapForm) bool {
 	if !ok {
 		return false
 	}
-	g := GenerateForm{Version: f.Version, MapForm: f.MapForm}
-	g.fillFromFiles(world.FavoriteFiles{MapGenSettings: res.MapGenSettings, MapSettings: res.MapSettings})
-	if !g.FavoriteError.IsZero() {
+	filled := f.MapForm
+	if !filled.fillFromFiles(f.Version, world.FavoriteFiles{MapGenSettings: res.MapGenSettings, MapSettings: res.MapSettings}) {
 		f.ExchangeError = i18n.M("worlds.generate.error.exchange_unreadable")
 		return false
 	}
-	f.MapForm = g.MapForm
+	f.MapForm = filled
 	f.Exchange = ""
 	rules, _ := mapgen.AchievementRules(f.Version)
 	f.MapGen.markAchievements(rules)
-	mapGen, _ := buildMapGen(f.MapGen, rawOrEmpty(f.MapGen.Raw.Value))
+	mapGen, _ := f.MapGen.file()
 	f.reasons(f.Version, mapGen, nil, rules)
 	return true
 }

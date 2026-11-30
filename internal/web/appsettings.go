@@ -92,9 +92,9 @@ func readBoolSetting(ctx context.Context, st *store.Store, d boolSetting) (on, o
 		return d.Default, false
 	case !found:
 		return d.Default, true
-	case v == "on":
+	case v == settingOn:
 		return true, true
-	case v == "off":
+	case v == settingOff:
 		return false, true
 	}
 	return d.Default, false
@@ -468,7 +468,10 @@ func (s *server) handleGeneralSave(w http.ResponseWriter, r *http.Request, u sto
 		s.page(w, r, http.StatusOK, u.Username, confirm)
 		return
 	}
-	switches := map[string]bool{settingUpdateCheck.Key: p.UpdateCheck, settingWikiIcons.Key: p.WikiIcons}
+	switches := map[string]bool{}
+	for _, d := range generalSwitches {
+		switches[d.Key] = r.PostFormValue(d.Key) == "on"
+	}
 	if err := s.saveGeneral(ctx, actor(u), want, switches); err != nil {
 		s.fail(w, r, "save the general settings", err)
 		return

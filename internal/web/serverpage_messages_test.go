@@ -178,7 +178,10 @@ func TestLatestMessageLeads(t *testing.T) {
 		p.Result, p.HaveResult = actionResult{Action: game.AuditSwitch, Err: game.ErrSwitchTargetRunning, Target: "second", At: msgT1}, true
 	})
 	html = controlHTML(t, stale)
-	if strings.Contains(html, "The switch") || strings.Contains(html, "Nothing was switched") || strings.Contains(html, `class="steps"`) {
+	// The refusal shows its own one-step list (SPEC 7.3), so look for the
+	// superseded operation's failure and its Load step instead of any list.
+	if strings.Contains(html, "The switch") || strings.Contains(html, "Nothing was switched") ||
+		strings.Contains(html, "the game did not start") || strings.Contains(html, game.StepLoad) {
 		t.Errorf("the superseded failed switch is still shown:\n%s", html)
 	}
 	if !strings.Contains(html, "already has a game running") {

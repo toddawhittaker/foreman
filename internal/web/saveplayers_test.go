@@ -336,23 +336,16 @@ func TestSavePlayersInEveryLanguage(t *testing.T) {
 }
 
 // SPEC 8.14: the world page renders the panel with the page, so it works
-// without script: the heading and the content, with no request for them. With no game
-// on this Foreman the page has no panel.
+// without script: the heading and the content, with no request for them.
 func TestWorldPageRendersThePlayersPanel(t *testing.T) {
 	g := newGameRig(t, image21)
 	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
 	page := g.get(worldPath(id))
 	mustHave(t, page, `<div id="save-players-live" class="visually-hidden" role="status"></div>`, `<section class="panel" id="save-players"`, `id="save-players-heading"`, "Players in this save")
 	mustNotHave(t, page, `hx-get="/worlds/`+id+`/players"`)
-
-	hn := newHarness(t, nil)
-	c := hn.signIn()
-	none := hn.seedSnapshotWorld()
-	mustNotHave(t, hn.get(worldPath(none), withCookie(c)).Body.String(), `id="save-players"`, "Players in this save")
 }
 
-// SPEC 8.14: the panel and its button are the signed-in admin's; without a
-// game on this Foreman the panel says so and the button is not there.
+// SPEC 8.14: the panel and its button are the signed-in admin's.
 func TestSavePlayersHandlers(t *testing.T) {
 	hn := newHarness(t, nil)
 	id := hn.seedSnapshotWorld()
@@ -370,8 +363,8 @@ func TestSavePlayersHandlers(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("panel: %d\n%s", rec.Code, rec.Body)
 	}
-	mustHave(t, rec.Body.String(), `id="save-players-heading"`, "cannot be shown right now")
-	mustNotHave(t, rec.Body.String(), "<button", "<html")
+	mustHave(t, rec.Body.String(), `id="save-players-heading"`, `id="save-players-read"`)
+	mustNotHave(t, rec.Body.String(), "<html")
 
 	if rec := hn.get(playersPath(id), withCookie(c)); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != worldPath(id)+"#save-players" {
 		t.Errorf("without script: %d %q", rec.Code, rec.Header().Get("Location"))
@@ -381,10 +374,6 @@ func TestSavePlayersHandlers(t *testing.T) {
 	}
 	if rec := hn.post(playersReadPath("nope"), url.Values{}, withCookie(c), hx); rec.Code != http.StatusNotFound {
 		t.Errorf("read of an unknown world: %d", rec.Code)
-	}
-	// No game on this Foreman: nothing to read with.
-	if rec := hn.post(playersReadPath(id), url.Values{}, withCookie(c), hx); rec.Code != http.StatusNotFound {
-		t.Errorf("read without a game: %d", rec.Code)
 	}
 }
 

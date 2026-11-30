@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	mrand "math/rand/v2"
 	"net/http"
 	"net/url"
@@ -40,11 +41,8 @@ const generatedQuery = "generated"
 // three bytes for each of its characters (SPEC 14.6).
 const generateFormLimit = 4 * mapexchange.MaxInputBytes
 
-// The two ways to make the map (SPEC 5.6, DESIGN 8.6).
-const (
-	modeSettings = "settings"
-	modeExchange = "exchange"
-)
+// mapFormErrorID is the id of the map form's own error, above its settings.
+const mapFormErrorID = "map-form-error"
 
 // favoriteChoiceID is the id of Generate's favorite select.
 const favoriteChoiceID = "favorite-choice"
@@ -65,6 +63,9 @@ type GeneratePage struct {
 	// (SPEC 5.12).
 	FavoritesOn bool
 	Favorites   []world.Favorite
+	// FavoritesUnreadable says the favorites could not be listed, so the
+	// chooser says so instead of offering none.
+	FavoritesUnreadable bool
 }
 
 // FavoritesPath is the favorites list.
@@ -90,12 +91,14 @@ type GenerateForm struct {
 	DefaultVersion string
 	SpaceAge       bool
 	Download       bool
-	CanDownload    bool
 
 	// Favorite is the favorite the form started from, or nil (SPEC 5.12);
 	// FavoriteError says it cannot be used, on the chooser.
 	Favorite      *world.Favorite
 	FavoriteError i18n.Msg
+	// favoriteFiles are Favorite's files, kept from step 1's one read of it
+	// for the world to be made from.
+	favoriteFiles world.FavoriteFiles
 
 	NameError, VersionError, SpaceAgeError i18n.Msg
 
@@ -103,24 +106,26 @@ type GenerateForm struct {
 }
 
 // MapForm is the map settings part of a form: the preset and the settings,
-// or a map exchange string, laid out from a catalogue of planets and
-// controls (SPEC 5.6).
+// laid out from a catalogue of planets and controls (SPEC 5.6).
 type MapForm struct {
 	// cat is the planets and controls the settings are laid out from.
 	cat mapgen.Catalogue
 
-	Mode    string
-	Preset  string
-	Presets []string
+	// FromExchange says the map is a map exchange string's own files, which
+	// only MCP's tools make (useExchange); the settings are then not used.
+	FromExchange bool
+	Preset       string
+	Presets      []string
 	// FilledFrom is the preset the settings were filled from. A page without
 	// script posts a new preset with the old preset's values; the two differ
 	// then, and the settings are filled again before anything is made.
 	FilledFrom string
 	// Tab is the settings tab shown.
 	Tab string
-	// FilledSeed carries the random seed an exchange-string preview used, so
-	// the world matches it.
-	FilledSeed  string
+	// FilledSeed carries the random seed a preview used, so the world
+	// matches it.
+	FilledSeed string
+	// Exchange is the map exchange string step 4 fills its settings from.
 	Exchange    string
 	MapGen      MapGenForm
 	MapSettings MapSettingsForm
@@ -166,9 +171,9 @@ func (f MapForm) Problems() []Problem {
 	all := []Problem{
 		{presetSelectID, f.PresetError},
 		{"exchange-string", f.ExchangeError},
-		{"mode-" + f.Mode, f.FormError},
+		{mapFormErrorID, f.FormError},
 	}
-	if f.Mode == modeSettings {
+	if !f.FromExchange {
 		all = append(all, f.SettingsProblems...)
 	}
 	all = append(all, Problem{previewSizeID, f.PreviewSizeError})
@@ -222,11 +227,14 @@ func (s *server) activeVersion(ctx context.Context) string {
 }
 
 func (s *server) generatePage(ctx context.Context, f GenerateForm) GeneratePage {
-	f.CanDownload = s.game != nil
 	p := GeneratePage{Form: f, FavoritesOn: s.favorites != nil}
 	if s.favorites != nil {
-		// A list that cannot be read leaves only the chooser out.
-		p.Favorites, _ = s.favorites.List(ctx)
+		var err error
+		if p.Favorites, err = s.favorites.List(ctx); err != nil {
+			// The rest of step 1 works without them (SPEC 5.12).
+			s.log.Warn("list favorites for Generate", "error", err)
+			p.FavoritesUnreadable = true
+		}
 	}
 	return p
 }
@@ -235,26 +243,30 @@ func (s *server) generatePage(ctx context.Context, f GenerateForm) GeneratePage 
 // favorite's files: it has them, the map is made from the settings, and the
 // world is on the favorite's game line, which the files were written for.
 func (f GenerateForm) favoriteMap() bool {
-	if f.Favorite == nil || !f.Favorite.HasMapSettings || f.Mode != modeSettings {
+	if f.Favorite == nil || !f.Favorite.HasMapSettings || f.FromExchange {
 		return false
 	}
 	line, ok := mapgen.Line(f.Favorite.GameVersion)
 	return ok && line == f.Line
 }
 
-// readFavorite reads the favorite a form names; a missing or damaged one
-// is a form error.
-func (s *server) readFavorite(f *GenerateForm, id string) world.FavoriteFiles {
+// readFavorite reads the favorite a form names: nil when it names none or
+// favorites are off. A missing or broken one is gone; any other failure is
+// logged and worded as one, so a disk or permission fault does not read as
+// a deleted favorite (SPEC 5.12). Either is a form error.
+func (s *server) readFavorite(id string) (*world.Favorite, world.FavoriteFiles, i18n.Msg) {
 	if id == "" || s.favorites == nil {
-		return world.FavoriteFiles{}
+		return nil, world.FavoriteFiles{}, i18n.Msg{}
 	}
 	fav, files, err := s.favorites.Get(id)
-	if err != nil {
-		f.FavoriteError = i18n.M("favorites.error.gone")
-		return world.FavoriteFiles{}
+	switch {
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, world.ErrFavoriteBroken):
+		return nil, world.FavoriteFiles{}, i18n.M("favorites.error.gone")
+	case err != nil:
+		s.log.Error("read the favorite", "favorite", id, "error", err)
+		return nil, world.FavoriteFiles{}, i18n.M("favorites.error.unreadable")
 	}
-	f.Favorite = &fav
-	return files
+	return &fav, files, i18n.Msg{}
 }
 
 // mapKey names the game line and Space Age setting the map options are for.
@@ -273,17 +285,17 @@ func (s *server) handleGenerateForm(w http.ResponseWriter, r *http.Request, u st
 	if !ok {
 		line = mapgen.Lines[len(mapgen.Lines)-1]
 	}
-	spaceAge := lineHasSpaceAge(line)
+	spaceAge := world.HasSpaceAge(line)
 	f := GenerateForm{
 		Version: version, DefaultVersion: version, SpaceAge: spaceAge, Download: true,
 		MapForm: MapForm{
-			cat: mapgen.Builtin(line, spaceAge), Mode: modeSettings, Preset: defaultPreset, Line: line,
+			cat: mapgen.Builtin(line, spaceAge), Preset: defaultPreset, Line: line,
 			Presets: mapgen.Presets(line), MapKey: mapKey(line, spaceAge), Tab: tabResources,
 		},
 	}
 	var files world.FavoriteFiles
 	if id := r.URL.Query().Get(favoriteQuery); id != "" {
-		files = s.readFavorite(&f, id)
+		f.Favorite, files, f.FavoriteError = s.readFavorite(id)
 		if fav := f.Favorite; fav != nil {
 			f.startFrom(*fav)
 			version = f.Version
@@ -317,7 +329,7 @@ func (f *GenerateForm) startFrom(fav world.Favorite) {
 	if fav.GameVersion != f.DefaultVersion {
 		f.Typed = fav.GameVersion
 	}
-	f.SpaceAge = fav.SpaceAge && lineHasSpaceAge(line)
+	f.SpaceAge = fav.SpaceAge && world.HasSpaceAge(line)
 	f.cat = mapgen.Builtin(line, f.SpaceAge)
 	f.Presets = mapgen.Presets(line)
 	f.Preset = defaultPreset
@@ -352,12 +364,12 @@ var errGenerateForm = errors.New("the generate form has errors")
 // with errors returns errGenerateForm with them on f; a refusal from the
 // world maker comes back as it is, for the caller to word.
 func (s *server) generateWorld(ctx context.Context, by game.Actor, f *GenerateForm, nw world.NewWorld, ok bool, form url.Values) (string, error) {
-	files := s.readFavorite(f, form.Get(favoriteQuery))
+	files := f.favoriteFiles
 	if f.favoriteMap() {
 		// Damaged files are refused here too, as the filled form refused them.
-		check := *f
-		check.fillFromFiles(files)
-		f.FavoriteError = check.FavoriteError
+		if check := f.MapForm; !check.fillFromFiles(f.Version, files) {
+			f.FavoriteError = i18n.M("favorites.error.map_damaged")
+		}
 	}
 	if !ok || !f.FavoriteError.IsZero() {
 		return "", errGenerateForm
@@ -372,8 +384,8 @@ func (s *server) generateWorld(ctx context.Context, by game.Actor, f *GenerateFo
 	if err != nil {
 		return "", err
 	}
-	how := f.Mode
-	if f.Mode == modeSettings {
+	how := "exchange"
+	if !f.FromExchange {
 		how = "preset " + f.Preset
 		if f.Modified {
 			how += ", modified"
@@ -402,7 +414,7 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 	if !s.readForm(w, r) {
 		return
 	}
-	f, nw, ok := s.readStepOne(r.Context(), r.PostForm, true)
+	f, nw, ok := s.readStepOne(r.Context(), r.PostForm, true, false)
 	id, err := s.generateWorld(r.Context(), actor(u), &f, nw, ok, r.PostForm)
 	switch {
 	case errors.Is(err, errGenerateForm):
@@ -438,15 +450,23 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 // the preset's, or a favorite's own files for a favorite on the world's
 // line (SPEC 5.6, 5.12). MCP's generate_world reads its arguments through
 // it too; favSeed, for the page, takes a favorite's seed when none is posted.
-func (s *server) readStepOne(ctx context.Context, form url.Values, favSeed bool) (f GenerateForm, nw world.NewWorld, ok bool) {
-	id := form.Get(favoriteQuery)
-	var fav world.Favorite
-	var files world.FavoriteFiles
-	if id != "" && s.favorites != nil {
-		fav, files, _ = s.favorites.Get(id)
-	}
+// exchange is true when a map exchange string makes the map instead, so the
+// favorite's map files are not read: damaged ones do not refuse it (SPEC 5.6, 21.7).
+func (s *server) readStepOne(ctx context.Context, form url.Values, favSeed, exchange bool) (f GenerateForm, nw world.NewWorld, ok bool) {
+	fav, files, favErr := s.readFavorite(form.Get(favoriteQuery))
+	return s.readStepOneWith(ctx, form, favSeed, exchange, fav, files, favErr)
+}
+
+// readStepOneWith is readStepOne with the favorite the form names already
+// read, so generate_world, which reads it first for its defaults, reads it
+// once.
+func (s *server) readStepOneWith(ctx context.Context, form url.Values, favSeed, exchange bool,
+	fav *world.Favorite, files world.FavoriteFiles, favErr i18n.Msg) (f GenerateForm, nw world.NewWorld, ok bool) {
 	version := cmp.Or(chosenVersion(form.Get("game_version"), form.Get("game_version_typed")), s.activeVersion(ctx))
-	favLine, _ := mapgen.Line(fav.GameVersion)
+	var favLine string
+	if fav != nil {
+		favLine, _ = mapgen.Line(fav.GameVersion)
+	}
 	line, _ := mapgen.Line(version)
 	// The seed is part of the favorite's map files, which are written only on its own game line (SPEC 5.12).
 	if favSeed && favLine != "" && favLine == line && strings.TrimSpace(form.Get(mgSeed)) == "" && len(files.MapGenSettings) > 0 {
@@ -459,19 +479,17 @@ func (s *server) readStepOne(ctx context.Context, form url.Values, favSeed bool)
 	}
 	preset := cmp.Or(form.Get("preset"), defaultPreset)
 	// A favorite's map settings file stands in for the fields its values would fill.
-	if len(files.MapSettings) > 0 {
+	if !exchange && len(files.MapSettings) > 0 {
 		for k, v := range mapSettingsValues(version, preset, files.MapSettings) {
 			form[k] = v
 		}
 	}
 	f, nw, ok = s.readGenerateValues(ctx, form)
-	if ok && id != "" {
-		s.readFavorite(&f, id)
-		if f.favoriteMap() {
-			f.fillFromFiles(files)
-			if nw.Seed != nil {
-				f.MapGen = f.MapGen.WithSeed(*nw.Seed)
-			}
+	f.Favorite, f.favoriteFiles, f.FavoriteError = fav, files, favErr
+	if ok && !exchange && f.favoriteMap() {
+		f.fillFromFiles(files)
+		if nw.Seed != nil {
+			f.MapGen = f.MapGen.WithSeed(*nw.Seed)
 		}
 	}
 	return f, nw, ok
@@ -570,9 +588,7 @@ func (f *MapForm) checkSeed() {
 	s := strings.TrimSpace(f.MapGen.Seed.Value)
 	if _, err := strconv.ParseUint(s, 10, 32); s != "" && err != nil {
 		f.MapGen.Seed.Error = i18n.M("mapgen.err.seed", "max", strconv.FormatUint(mgMaxNumber, 10))
-		if f.Mode == modeSettings {
-			f.SettingsProblems = append(f.SettingsProblems, Problem{FieldID: mgSeedID, Message: f.MapGen.Seed.Error})
-		}
+		f.SettingsProblems = append(f.SettingsProblems, Problem{FieldID: mgSeedID, Message: f.MapGen.Seed.Error})
 	}
 }
 
@@ -595,11 +611,10 @@ func (f MapForm) tabOf(id string) string {
 // is the posted preset's as it is (SPEC 5.6).
 func (s *server) readGenerateValues(ctx context.Context, form url.Values) (f GenerateForm, nw world.NewWorld, ok bool) {
 	f = GenerateForm{
-		Name:        form.Get("name"),
-		Typed:       chosenVersion(form.Get("game_version"), form.Get("game_version_typed")),
-		SpaceAge:    form.Get("space_age") == "on",
-		Download:    form.Get("download") == "on",
-		CanDownload: s.game != nil,
+		Name:     form.Get("name"),
+		Typed:    chosenVersion(form.Get("game_version"), form.Get("game_version_typed")),
+		SpaceAge: form.Get("space_age") == "on",
+		Download: form.Get("download") == "on",
 	}
 	f.DefaultVersion = s.activeVersion(ctx)
 	f.Version = f.Typed
@@ -620,7 +635,7 @@ func (s *server) readGenerateValues(ctx context.Context, form url.Values) (f Gen
 			f.VersionError = msgBadGameVersion()
 		}
 	}
-	if versionOK && !lineHasSpaceAge(line) && f.SpaceAge {
+	if versionOK && !world.HasSpaceAge(line) && f.SpaceAge {
 		f.SpaceAgeError = msgSpaceAgeOld()
 	}
 	if versionOK && f.Typed != "" && f.Typed != f.DefaultVersion && f.SpaceAgeError.IsZero() {
@@ -631,7 +646,7 @@ func (s *server) readGenerateValues(ctx context.Context, form url.Values) (f Gen
 	if !versionOK {
 		line = mapgen.Lines[len(mapgen.Lines)-1]
 	}
-	mapSpaceAge := f.SpaceAge && lineHasSpaceAge(line)
+	mapSpaceAge := f.SpaceAge && world.HasSpaceAge(line)
 	in := mapInput{Line: line, Cat: mapgen.Builtin(line, mapSpaceAge), MapKey: mapKey(line, mapSpaceAge)}
 	if versionOK {
 		in.Version = f.Version
@@ -667,14 +682,13 @@ type mapInput struct {
 }
 
 // readMapForm reads and checks the map part of a posted form: the preset
-// and the settings, or the map exchange string. It always returns the form
+// and the settings. It always returns the form
 // to show again. ok is true when the map files can be made; files then
 // holds them, with the seed. Reset and Refilled say the settings were
 // filled again from the preset.
 func readMapForm(form url.Values, kind readKind, in mapInput) (f MapForm, files world.NewMapFiles, ok bool) {
 	f = MapForm{
 		cat:        in.Cat,
-		Mode:       form.Get("mode"),
 		Preset:     form.Get("preset"),
 		FilledFrom: form.Get("filled_from"),
 		Tab:        form.Get("tab"),
@@ -684,9 +698,6 @@ func readMapForm(form url.Values, kind readKind, in mapInput) (f MapForm, files 
 		MapKey:     in.MapKey,
 		Presets:    mapgen.Presets(in.Line),
 	}
-	if f.Mode != modeExchange {
-		f.Mode = modeSettings
-	}
 	f.readPreviewSize(form.Get(previewSizeField), kind)
 	if !slices.Contains(f.Tabs(), f.Tab) {
 		f.Tab = tabResources
@@ -694,7 +705,7 @@ func readMapForm(form url.Values, kind readKind, in mapInput) (f MapForm, files 
 	// A post that never showed the settings (no settingsShown), such as a preset
 	// and a seed alone, means the preset as it is.
 	shown := form.Get(settingsShown) != ""
-	f.Reset = in.Stale && f.Mode == modeSettings
+	f.Reset = in.Stale
 	if !slices.Contains(f.Presets, f.Preset) {
 		if kind == kindRefresh || f.Preset == "" {
 			f.Preset = defaultPreset
@@ -717,25 +728,23 @@ func readMapForm(form url.Values, kind readKind, in mapInput) (f MapForm, files 
 	mismatch := f.PresetError.IsZero() && f.FilledFrom != f.Preset
 	refill := in.Stale || form.Get("reset") != "" || mismatch || !shown
 	if refill {
-		f.Refilled = kind == kindGenerate && shown && mismatch && !in.Stale && f.Mode == modeSettings && form.Get("reset") == ""
+		f.Refilled = kind == kindGenerate && shown && mismatch && !in.Stale && form.Get("reset") == ""
 		f.fill(layoutVersion, &seed)
 		f.checkSeed()
 		if f.Refilled {
 			f.Tab = tabResources
 		}
-		mapGen, _ = buildMapGen(f.MapGen, rawOrEmpty(f.MapGen.Raw.Value))
+		mapGen, _ = f.MapGen.file()
 	} else {
 		var probs, msProbs []Problem
 		f.MapGen, mapGen, probs = parseMapGenIn(form, in.Line, in.Cat)
 		f.MapGen.withPreset(mapGenFormForPreset(in.Line, in.Cat, f.Preset))
 		f.MapSettings, overrides, msProbs = readMapSettings(layoutVersion, f.Preset, form)
-		if f.Mode == modeSettings {
-			f.SettingsProblems = append(probs, msProbs...)
-			// The seed is in no tab: keep the tab the page was on.
-			if len(f.SettingsProblems) > 0 {
-				if t := f.tabOf(f.SettingsProblems[0].FieldID); t != "" {
-					f.Tab = t
-				}
+		f.SettingsProblems = append(probs, msProbs...)
+		// The seed is in no tab: keep the tab the page was on.
+		if len(f.SettingsProblems) > 0 {
+			if t := f.tabOf(f.SettingsProblems[0].FieldID); t != "" {
+				f.Tab = t
 			}
 		}
 	}
@@ -751,7 +760,7 @@ func readMapForm(form url.Values, kind readKind, in mapInput) (f MapForm, files 
 	}
 	if kind == kindRefresh {
 		if mapGen == nil {
-			mapGen, _ = buildMapGen(f.MapGen, rawOrEmpty(f.MapGen.Raw.Value))
+			mapGen, _ = f.MapGen.file()
 		}
 		f.reasons(layoutVersion, mapGen, overrides, rules)
 		return f, files, false
@@ -761,15 +770,7 @@ func readMapForm(form url.Values, kind readKind, in mapInput) (f MapForm, files 
 		return f, files, false
 	}
 
-	switch f.Mode {
-	case modeSettings:
-		files.Seed = f.settingsFiles(&files, in.Version, mapGen, overrides)
-	case modeExchange:
-		if res, decoded := decodeExchange(&f, in.Version, generateOtherLine); decoded {
-			files.MapGenSettings, files.MapSettings = res.MapGenSettings, res.MapSettings
-			files.Seed = settingsSeed(&f, res.MapGenSettings)
-		}
-	}
+	files.Seed = f.settingsFiles(&files, in.Version, mapGen, overrides)
 	f.reasons(in.Version, mapGen, overrides, rules)
 	return f, files, files.Seed != nil && len(f.Problems()) == 0
 }
@@ -872,6 +873,23 @@ func settingsSeed(f *MapForm, mapGen []byte) *uint32 {
 	return &v
 }
 
+// useExchange makes the map from a map exchange string instead of the
+// settings: the string's own two files and its seed, with no preset (SPEC
+// 5.6, 21.7). Only MCP's generate_world and set_new_map take a string so;
+// the page fills step 4's settings from one instead. otherLine words a
+// string of another game line, as for decodeExchange. ok is true when the
+// files can be written.
+func (f *MapForm) useExchange(text, version string, otherLine func(made, game string) i18n.Msg) (files world.NewMapFiles, ok bool) {
+	f.FromExchange, f.Exchange = true, text
+	res, decoded := decodeExchange(f, version, otherLine)
+	if !decoded {
+		return files, false
+	}
+	files.MapGenSettings, files.MapSettings = res.MapGenSettings, res.MapSettings
+	files.Seed = settingsSeed(f, res.MapGenSettings)
+	return files, files.Seed != nil && len(f.Problems()) == 0
+}
+
 // decodeExchange reads the map exchange string and checks it fits the
 // world's game version: same line, and not newer (SPEC 5.6).
 // otherLine words a string of another game line, made by made for a world
@@ -925,9 +943,3 @@ func generateOtherLine(made, game string) i18n.Msg {
 // versionText is the first three numbers of a version; the fourth is the
 // build.
 func versionText(v [4]uint16) string { return fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]) }
-
-// lineHasSpaceAge reports whether a game line ("2.0") can have Space Age.
-func lineHasSpaceAge(line string) bool {
-	l, ok := mapgen.LineOf(line)
-	return ok && len(l.SpaceAgeMods) > 0
-}

@@ -35,7 +35,7 @@ func planetsRun(t *testing.T, image, modList string, settings ...[]byte) mapgen.
 	if err != nil {
 		t.Fatalf("the planet file does not parse: %v\n%s", err, b)
 	}
-	c := f.Labelled()
+	c := f.Labelled(nil)
 	if c.Dropped != 0 {
 		t.Errorf("%d entries dropped", c.Dropped)
 	}

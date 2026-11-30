@@ -16,11 +16,13 @@ import (
 // and Force stop to any game whose container may be up.
 func TestServerPageStopButtonsPerState(t *testing.T) {
 	want := map[game.State]struct{ stop, force bool }{
-		game.StateStopped:      {false, false},
-		game.StateStarting:     {false, true},
-		game.StateRunning:      {true, true},
-		game.StateStopping:     {false, true},
-		game.StateCrashed:      {true, true},
+		game.StateStopped:  {false, false},
+		game.StateStarting: {false, true},
+		game.StateRunning:  {true, true},
+		game.StateStopping: {false, true},
+		game.StateCrashed:  {true, true},
+		// Shown only once the crash-loop stop held, so no container is up;
+		// until then the game shows as crashed (SPEC 8.9).
 		game.StateCrashLooping: {false, false},
 		game.StateUnknown:      {false, false},
 	}
@@ -130,6 +132,47 @@ func TestSettingsOfACrashedGameBeingRestartedOfferNoEdit(t *testing.T) {
 	form := formValues(t, page)
 	form.Set("bans", "")
 	if rep := g.post(settingsPath(id), form); rep.StatusCode != http.StatusConflict || !strings.Contains(rep.body, restartingNote) {
+		t.Errorf("a posted edit got %d:\n%s", rep.StatusCode, rep.body)
+	}
+	if cfg, err := g.worlds.ReadConfig(id, world.ServerBanListFile); err != nil || !strings.Contains(string(cfg.Data), "bob") {
+		t.Errorf("the ban file changed: %q %v", cfg.Data, err)
+	}
+}
+
+// SPEC 8.3, 8.9: while Docker refuses the crash-loop stop it runs the game
+// again between crashes, so the Settings tab of a crash-looping game whose
+// container is up offers no edit, as for a crashed one being restarted.
+// Until the stop holds the game shows as crashed, and Force stop is offered.
+func TestSettingsOfACrashLoopingGameStillUpOfferNoEdit(t *testing.T) {
+	g := newGameRig(t, image21)
+	id := g.startBanned()
+	cid := g.fake.State().Containers[0].ID
+	g.fake.Daemon().SetCallFailure("POST", "stop", 500, "daemon busy")
+	g.fake.SetCrashLoop(game.ContainerName(id), true)
+	refused := func() bool {
+		for _, c := range g.fake.Daemon().Calls() {
+			if c.Method == http.MethodPost && c.Path == "/containers/"+cid+"/stop" {
+				return true
+			}
+		}
+		return false
+	}
+	for deadline := time.Now().Add(10 * time.Second); !refused() || g.ctrl.Status(id).State != game.StateCrashed || !g.ctrl.ContainerUp(id); {
+		if time.Now().After(deadline) {
+			t.Fatalf("the game never showed as crashed with its container up after a refused crash-loop stop, but %s", g.ctrl.Status(id).State)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !game.MayForceStop(g.ctrl.Status(id).State) {
+		t.Error("Force stop is not offered for a crash-looping game Docker still runs")
+	}
+	page := g.get(settingsPath(id))
+	if !strings.Contains(page, `<strong>Note:</strong> `+restartingNote) || strings.Contains(page, "Save settings") {
+		t.Errorf("the page of a crash-looping game still up offers an edit:\n%s", page)
+	}
+	form := formValues(t, page)
+	form.Set("bans", "")
+	if rep := g.post(settingsPath(id), form); rep.StatusCode != http.StatusConflict {
 		t.Errorf("a posted edit got %d:\n%s", rep.StatusCode, rep.body)
 	}
 	if cfg, err := g.worlds.ReadConfig(id, world.ServerBanListFile); err != nil || !strings.Contains(string(cfg.Data), "bob") {

@@ -142,7 +142,7 @@ func TestLanguageMenu(t *testing.T) {
 		`alt="" width="20" height="15" loading="lazy"> <span class="menu__name">简体中文</span></button>`,
 		`<input type="hidden" name="return" value="/signin?next=%2Fworlds">`,
 		`<script type="application/json" id="i18n">{`,
-		`"common.label.note":"Hinweis:"`,
+		`"common.dropzone.chosen":"Gewählt: {file}, {size}"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %s", want)

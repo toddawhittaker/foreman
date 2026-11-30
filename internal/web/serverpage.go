@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -127,6 +128,9 @@ func (p ServerPage) liveURL() string {
 	if p.ToastSeq > 0 {
 		q.Set(toastSeqParam, strconv.FormatUint(p.ToastSeq, 10))
 	}
+	// It reads out a failure the page does not show, with its reason
+	// (DESIGN 7.5).
+	q.Set(shownFailureParam, p.failureKey())
 	return gameEventsURL(p.World.ID, p.Status.State, q)
 }
 
@@ -134,13 +138,13 @@ func (p ServerPage) liveURL() string {
 func (p ServerPage) WorldPath() string     { return worldPath(p.World.ID) }
 func (p ServerPage) SavesPath() string     { return savesPath(p.World.ID) }
 func (p ServerPage) SnapshotsPath() string { return snapshotsPath(p.World.ID) }
-func (p ServerPage) StartPath() string     { return gamePath(p.World.ID, "start") }
-func (p ServerPage) StopPath() string      { return gamePath(p.World.ID, "stop") }
-func (p ServerPage) RestartPath() string   { return gamePath(p.World.ID, "restart") }
-func (p ServerPage) ForceStopPath() string { return gamePath(p.World.ID, "force-stop") }
-func (p ServerPage) PullPath() string      { return gamePath(p.World.ID, "pull-image") }
+func (p ServerPage) StartPath() string     { return worldURL(PathGameStart, p.World.ID) }
+func (p ServerPage) StopPath() string      { return worldURL(PathGameStop, p.World.ID) }
+func (p ServerPage) RestartPath() string   { return worldURL(PathGameRestart, p.World.ID) }
+func (p ServerPage) ForceStopPath() string { return worldURL(PathGameForce, p.World.ID) }
+func (p ServerPage) PullPath() string      { return worldURL(PathGamePull, p.World.ID) }
 func (p ServerPage) ConsolePath() string   { return consolePath(p.World.ID, "") }
-func (p ServerPage) SnapshotPath() string  { return gamePath(p.World.ID, "take-snapshot") }
+func (p ServerPage) SnapshotPath() string  { return worldURL(PathGameSnapshot, p.World.ID) }
 
 // ShowPlayTime is true when the page says something about the save's play
 // time: its figure, or that the save is being read (SPEC 8.15). With no
@@ -374,8 +378,9 @@ func (p ServerPage) switchRefused() bool {
 	if !p.HaveResult || p.Result.Action != game.AuditSwitch || p.Result.Err == nil {
 		return false
 	}
+	// A refusal shows in the step list too, with the check it ran.
 	f := p.Failure()
-	return f != nil && f.In != "operation"
+	return f != nil && (f.In != "operation" || p.refusedBeforeOp())
 }
 
 // StartLabel is the Start button's words. After a refused switch the
@@ -479,7 +484,7 @@ func (p ServerPage) CancelStopPath() string {
 	if o.Switch != nil {
 		id = o.Switch.From
 	}
-	return gamePath(id, "cancel-stop")
+	return worldURL(PathGameCancel, id)
 }
 
 // PlayerTable is the player list the page shows. Live is true when it is
@@ -622,7 +627,40 @@ func (p ServerPage) ActionsNote() i18n.Msg {
 // ShowOperation reports whether the step list is shown: while the
 // operation runs, and after it failed.
 func (p ServerPage) ShowOperation() bool {
-	return showOp(p.Status.Operation) && !p.opSuperseded() && !p.cancelled()
+	return showOp(p.shownOp()) && !p.opSuperseded() && !p.cancelled()
+}
+
+// shownOp is the operation the step list shows: the controller's, or, for a
+// start, restart, switch, update or mod change the checks refused before the controller
+// began one, the check that refused it. Every refusal then lists what ran,
+// with the refusal in it, through the same list (SPEC 7.3, 17.9).
+func (p ServerPage) shownOp() *game.Operation {
+	if !p.refusedBeforeOp() {
+		return p.Status.Operation
+	}
+	o := &game.Operation{Action: p.Result.Action, Done: true, Error: p.Result.Err.Error(), Err: p.Result.Err,
+		Version: p.Result.Version, Steps: []game.Step{{Name: game.StepCheck, State: game.StepFailed}}}
+	if o.Action == game.AuditSwitch {
+		o.Switch = &game.SwitchInfo{From: cmp.Or(p.Result.From, p.World.ID), To: p.Result.Target}
+	}
+	return o
+}
+
+// refusedBeforeOp reports whether the last result is a start, restart,
+// switch, update or mod change the checks refused before the controller began an
+// operation for it, so the status holds none. An operation running now
+// shows instead.
+func (p ServerPage) refusedBeforeOp() bool {
+	if !p.HaveResult || p.Result.Err == nil || !game.IsRefusal(p.Result.Err) || p.Busy() {
+		return false
+	}
+	switch p.Result.Action {
+	case game.AuditStart, game.AuditRestart, game.AuditSwitch, game.AuditUpdate, game.AuditMods:
+	default:
+		return false
+	}
+	o := p.Status.Operation
+	return o == nil || o.Error != p.Result.Err.Error()
 }
 
 // ShowDownload is ShowOperation for the image download.
@@ -634,52 +672,41 @@ func showOp(o *game.Operation) bool { return o != nil && (!o.Done || o.Error != 
 // mod portal, so it went ahead without knowing whether players can download
 // the world's mods (SPEC 7.4).
 func (p ServerPage) PortalUnchecked() bool {
-	o := p.Status.Operation
+	o := p.shownOp()
 	// A failed or refused action has its own message to read first.
 	return o != nil && o.PortalUnchecked && o.Error == "" && !p.opSuperseded() && !p.cancelled()
 }
 
 // OperationHeading names the operation in the step list.
 func (p ServerPage) OperationHeading() i18n.Msg {
-	o := p.Status.Operation
+	o := p.shownOp()
 	failed := o.Done && o.Error != ""
-	switch o.Action {
-	case game.AuditStart:
-		if f := p.Failure(); failed && f != nil && f.Refused && f.In == "operation" {
-			return i18n.M("server.op.start_refused")
-		}
-		return choose(failed, i18n.M("server.op.start_failed"), i18n.M("server.op.start"))
-	case game.AuditStop:
-		return choose(failed, i18n.M("server.op.stop_failed"), i18n.M("server.op.stop"))
-	case game.AuditRestart:
-		if p.ScheduleCountdown() {
-			return i18n.M("server.op.scheduled_restart")
-		}
-		return choose(failed, i18n.M("server.op.restart_failed"), i18n.M("server.op.restart"))
-	case game.AuditRestore:
-		return choose(failed, i18n.M("server.op.restore_failed"), i18n.M("server.op.restore"))
-	case game.AuditUpdate:
-		return choose(failed, i18n.M("server.op.update_failed"), i18n.M("server.op.update"))
-	case game.AuditRollback:
-		return choose(failed, i18n.M("server.op.rollback_failed"), i18n.M("server.op.rollback"))
-	case game.AuditMods:
-		return choose(failed, i18n.M("server.op.mods_failed"), i18n.M("server.op.mods"))
-	case game.AuditSwitch:
-		if sw := o.Switch; sw != nil {
-			from, to := p.name(sw.From), p.name(sw.To)
-			return choose(failed, i18n.M("server.op.switch_named_failed", "from", from, "to", to),
-				i18n.M("server.op.switch_named", "from", from, "to", to))
-		}
-		return choose(failed, i18n.M("server.op.switch_failed"), i18n.M("server.op.switch"))
+	f := p.Failure()
+	refused := failed && f != nil && f.Refused && f.In == "operation"
+	if failed && f != nil && f.Stopped && f.In == "operation" {
+		return i18n.M("server.op.start_stopped")
 	}
-	return choose(failed, i18n.M("server.op.other_failed"), i18n.M("server.op.other"))
-}
-
-func choose[T any](cond bool, yes, no T) T {
-	if cond {
-		return yes
+	if o.Action == game.AuditRestart && p.ScheduleCountdown() {
+		return i18n.M("server.op.scheduled_restart")
 	}
-	return no
+	if sw := o.Switch; o.Action == game.AuditSwitch && sw != nil {
+		from, to := p.name(sw.From), p.name(sw.To)
+		switch {
+		case refused:
+			return i18n.M("server.op.switch_named_refused", "from", from, "to", to)
+		case failed:
+			return i18n.M("server.op.switch_named_failed", "from", from, "to", to)
+		}
+		return i18n.M("server.op.switch_named", "from", from, "to", to)
+	}
+	a := serverActionOf(o.Action)
+	switch {
+	case refused:
+		return a.refused
+	case failed:
+		return a.failed
+	}
+	return a.heading
 }
 
 // stepList is one step list and the failure that may sit in it.
@@ -692,7 +719,7 @@ type stepList struct {
 
 // OperationList and DownloadList are the two step lists the page shows.
 func (p ServerPage) OperationList() stepList {
-	return stepList{Page: p, Op: p.Status.Operation, Failure: p.Failure(), In: "operation"}
+	return stepList{Page: p, Op: p.shownOp(), Failure: p.Failure(), In: "operation"}
 }
 
 func (p ServerPage) DownloadList() stepList {
@@ -758,8 +785,15 @@ func (l stepList) refused() bool {
 	return l.Failure != nil && l.Failure.Refused && l.Failure.In == l.In
 }
 
+// stopped reports whether this list's failed step is the one a stop the
+// admin asked for ended (SPEC 7.6).
+func (l stepList) stopped() bool {
+	return l.Failure != nil && l.Failure.Stopped && l.Failure.In == l.In
+}
+
 // StepWord is the word beside a step (DESIGN 7.6). A step the pre-start
-// check refused reads "Refused", since nothing went wrong.
+// check refused reads "Refused", and one a stop ended "Stopped", since
+// nothing went wrong.
 func (l stepList) StepWord(s game.StepState) i18n.Msg {
 	switch s {
 	case game.StepDone:
@@ -769,6 +803,9 @@ func (l stepList) StepWord(s game.StepState) i18n.Msg {
 	case game.StepFailed:
 		if l.refused() {
 			return i18n.M("server.step.refused")
+		}
+		if l.stopped() {
+			return i18n.M("server.step.stopped")
 		}
 		return i18n.M("server.step.failed")
 	case game.StepSkipped:
@@ -782,6 +819,9 @@ func (l stepList) StepWord(s game.StepState) i18n.Msg {
 func (l stepList) StepClass(s game.StepState) string {
 	if s == game.StepFailed && l.refused() && l.Failure.Anyway != nil {
 		return "step-state--warning"
+	}
+	if s == game.StepFailed && l.stopped() {
+		return ""
 	}
 	switch s {
 	case game.StepDone, game.StepProgress, game.StepFailed:
@@ -799,6 +839,9 @@ type Failure struct {
 	Problems []i18n.Msg
 	// Refused is true when the pre-start check refused the action.
 	Refused bool
+	// Stopped is true when a stop the admin asked for ended the start,
+	// which is what they chose, so the message is a note (SPEC 7.6).
+	Stopped bool
 	// Anyway offers to go ahead past the problems, when every problem
 	// allows it. The box is then the confirmation (SPEC 7.4, 17.5).
 	Anyway *Anyway
@@ -832,18 +875,24 @@ type Failure struct {
 // Word is the message's leading word. A refusal that offers a choice is a
 // warning, not an error: going ahead is the admin's call (DESIGN 7.3).
 func (f *Failure) Word() i18n.Msg {
+	if f.Stopped {
+		return i18n.M("common.label.note")
+	}
 	if f.Anyway != nil {
 		return i18n.M("common.label.warning")
 	}
 	return i18n.M("common.error.label")
 }
 
-// Class is the message's kind class, matching Word.
-func (f *Failure) Class() string {
-	if f.Anyway != nil {
-		return "message--warning"
+// Kind is the message's kind, matching Word.
+func (f *Failure) Kind() string {
+	if f.Stopped {
+		return "note"
 	}
-	return "message--error"
+	if f.Anyway != nil {
+		return "warning"
+	}
+	return "error"
 }
 
 // changedLead says why a go-ahead anyway did not run: what the box showed
@@ -926,6 +975,7 @@ func (p ServerPage) Failure() *Failure {
 		f.Message = failureText(err)
 	}
 	f.Refused = game.IsRefusal(err)
+	f.Stopped = stopAsked(err)
 	text := err.Error()
 	// A forced stop that interrupted a switch says in the operation's own
 	// error which world it stopped.
@@ -936,7 +986,7 @@ func (p ServerPage) Failure() *Failure {
 		text = o.Error
 	}
 	switch {
-	case p.Status.Operation != nil && p.Status.Operation.Done && p.Status.Operation.Error == text:
+	case p.refusedBeforeOp(), p.Status.Operation != nil && p.Status.Operation.Done && p.Status.Operation.Error == text:
 		f.In = "operation"
 	case p.Status.Download != nil && p.Status.Download.Done && p.Status.Download.Error == text:
 		f.In = "download"
@@ -1017,9 +1067,11 @@ func durationISO(d time.Duration) string {
 // keeps it. A list that cannot be read offers no button that depends on it.
 type PlayerLists struct {
 	// Admins holds the admin list's names, lower-cased; AdminsKnown is
-	// false when the list could not be read.
-	Admins      map[string]bool
-	AdminsKnown bool
+	// false when the list was not read or could not be. AdminsUnreadable
+	// says it could not be, which the players panel says (SPEC 8.2, 8.3).
+	Admins           map[string]bool
+	AdminsKnown      bool
+	AdminsUnreadable bool
 	// WhitelistKept is true when the running game keeps the whitelist, so
 	// the rows offer its buttons (DESIGN 8.13). Whitelisted holds
 	// its names, lower-cased.
@@ -1040,6 +1092,10 @@ type PlayerRow struct {
 	// Whitelist is true when the whitelist buttons show, Whitelisted
 	// whether the name is on it.
 	Whitelist, Whitelisted bool
+	// AdminListUnreadable is true when the admin list could not be read, so
+	// the panel's note says why Make admin is missing and the row's actions
+	// are described by it (SPEC 17).
+	AdminListUnreadable bool
 	// World is the world's id, for the action paths.
 	World string
 }
@@ -1050,12 +1106,18 @@ func (t PlayerTable) rows(p ServerPage) []PlayerRow {
 	rows := make([]PlayerRow, 0, len(t.Players))
 	for _, pl := range t.Players {
 		key := strings.ToLower(pl.Name)
-		r := PlayerRow{Player: pl, World: p.World.ID, AdminKnown: p.Lists.AdminsKnown, Admin: p.Lists.Admins[key]}
+		r := PlayerRow{Player: pl, World: p.World.ID, AdminKnown: p.Lists.AdminsKnown, AdminListUnreadable: p.Lists.AdminsUnreadable, Admin: p.Lists.Admins[key]}
 		r.Actions = actions && gamesettings.ValidateAdminName(pl.Name) == nil
 		r.Whitelist, r.Whitelisted = p.Lists.WhitelistKept, p.Lists.Whitelisted[key]
 		rows = append(rows, r)
 	}
 	return rows
+}
+
+// AdminListUnreadable says the players panel's rows offer no Make admin or
+// Remove admin because the admin list could not be read (SPEC 8.2, 8.3).
+func (p ServerPage) AdminListUnreadable() bool {
+	return p.Lists.AdminsUnreadable && slices.ContainsFunc(p.PlayerRows(), func(r PlayerRow) bool { return r.Actions })
 }
 
 // PlayerRows are the rows of the table the page shows.
@@ -1133,9 +1195,8 @@ func (ServerPage) PlayerReturn() string { return PathServer }
 // writes itself while it runs (SPEC 8.3).
 func (s *server) readPlayerLists(ctx context.Context, id string) PlayerLists {
 	var l PlayerLists
-	if names, ok := s.readNameList(id, world.ServerAdminListFile, gamesettings.ParseAdminList); ok {
-		l.Admins, l.AdminsKnown = names, true
-	}
+	l.Admins, l.AdminsKnown = s.readNameList(id, world.ServerAdminListFile, gamesettings.ParseAdminList)
+	l.AdminsUnreadable = !l.AdminsKnown
 	kept, err := s.game.WhitelistKept(ctx, id)
 	if err != nil {
 		s.log.Warn("read whitelist switch of the running game", "world", id, "error", err)
@@ -1162,6 +1223,7 @@ func (s *server) readNameList(id, file string, parse func([]byte) ([]string, err
 	}
 	list, err := parse(read.Data)
 	if err != nil {
+		s.log.Warn("read player list", "world", id, "file", file, "error", err)
 		return nil, false
 	}
 	for _, n := range list {

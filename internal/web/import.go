@@ -116,10 +116,8 @@ type ImportForm struct {
 	SaveRead     bool
 	SaveVersion  string
 	SaveSpaceAge bool
-	// CanDownload offers the image download; Download is whether it is
-	// ticked (SPEC 3.7).
-	CanDownload bool
-	Download    bool
+	// Download is whether the image download is ticked (SPEC 3.7).
+	Download bool
 	// AskVersion asks for the typed version and puts focus there: the folder
 	// ticked by a link has a save whose version Foreman could not read.
 	AskVersion bool
@@ -278,7 +276,6 @@ func (s *server) importPageWith(w http.ResponseWriter, r *http.Request, u store.
 	}
 	folder.IDPrefix, upload.IDPrefix = "folder", "upload"
 	upload.UploadLimit = zoneLimit(s.saveUploadLimit(r.Context()))
-	folder.CanDownload, upload.CanDownload = s.game != nil, s.game != nil
 	dir := s.worlds.Dirs().Imports
 	if s.hostInbox != "" {
 		dir = s.hostInbox
@@ -297,13 +294,9 @@ func (s *server) importPageWith(w http.ResponseWriter, r *http.Request, u store.
 }
 
 // missingImages asks Docker which inbox folders' game versions have no
-// image here. Without server control, or when Docker cannot answer, none
-// are marked.
+// image here. When Docker cannot answer, none are marked.
 func (s *server) missingImages(ctx context.Context, inbox []world.InboxFolder) map[string]bool {
 	out := map[string]bool{}
-	if s.game == nil {
-		return out
-	}
 	for _, f := range inbox {
 		if !f.Read || !world.SupportedGameVersion(f.GameVersion) {
 			continue
@@ -392,7 +385,7 @@ func (f *ImportForm) fillFromSave(info world.SaveInfo, ok bool) {
 
 // checkSpaceAge refuses Space Age for a version before 2.0.
 func (f *ImportForm) checkSpaceAge() {
-	if f.SpaceAge && f.VersionError.IsZero() && strings.HasPrefix(f.GameVersion, "1.") {
+	if f.SpaceAge && f.VersionError.IsZero() && !world.HasSpaceAge(f.GameVersion) {
 		f.SpaceAgeError = msgSpaceAgeOld()
 		if f.SpaceAgeChoice != "" {
 			f.SpaceAgeError = i18n.M("worlds.import.space_age_old_choice")
@@ -421,10 +414,8 @@ func (f *ImportForm) place(err error, msg i18n.Msg) {
 // Hub cannot be asked, it is let through and unchecked is true.
 func (s *server) checkTypedVersion(ctx context.Context, f *ImportForm) (unchecked bool) {
 	v := f.GameVersion
-	if s.game != nil {
-		if has, err := s.game.HasImage(ctx, v); err == nil && has {
-			return false
-		}
+	if has, err := s.game.HasImage(ctx, v); err == nil && has {
+		return false
 	}
 	if s.releases == nil {
 		return true
@@ -564,9 +555,6 @@ func (s *server) logUnlessCancelled(what, folder string, err error) {
 // download action, so it is audited and shown like one. It returns the
 // versions it started, sorted by version.
 func (s *server) downloadFor(ctx context.Context, worlds map[string]string, by game.Actor) []string {
-	if s.game == nil {
-		return nil
-	}
 	var started []string
 	for version, id := range worlds {
 		if has, err := s.game.HasImage(ctx, version); err != nil || has {
@@ -619,7 +607,7 @@ func (s *server) handleImportUpload(w http.ResponseWriter, r *http.Request, u st
 // the save needs mods the world lacks; "" when it needs none, its mods
 // cannot be read, or Foreman has no portal (SPEC 9.8, 17.9).
 func (s *server) importSync(id string) string {
-	if s.planner == nil || s.game == nil {
+	if s.planner == nil {
 		return ""
 	}
 	check, err := s.worlds.PreStartCheck(id)
@@ -656,7 +644,9 @@ func (s *server) receiveImport(r *http.Request) (id string, f ImportForm, unchec
 	f.Source = up.FileName
 	if !world.ValidSaveName(up.FileName) {
 		f.SourceError = i18n.M("worlds.upload.bad_name")
-	} else if err := checkZip(root, up.Temp, maxZipRatio*uint64(up.Size)); err != nil { //nolint:gosec // a size is never negative
+	} else if err := world.CheckSaveZip(root, up.Temp); err != nil {
+		// ImportSave checks it again; checking first keeps the save's header
+		// from being read out of a zip that is refused.
 		_ = root.Remove(up.Temp)
 		return "", f, false, "", err
 	}
@@ -701,9 +691,6 @@ func (s *server) importFacts(p *WorldPage, r *http.Request) {
 		case "off":
 			p.SpaceAgeWarning = i18n.M("worlds.import.space_age_off_warning")
 		}
-	}
-	if s.game == nil {
-		return
 	}
 	d := s.game.Status(p.World.ID).Download
 	switch {

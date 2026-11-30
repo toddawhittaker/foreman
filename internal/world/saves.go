@@ -207,7 +207,8 @@ func (m *Manager) OpenSave(id, name string) (*os.File, fs.FileInfo, error) {
 
 // AddSave moves an uploaded temp file, named relative to the world's folder
 // as the upload helper returns it, into the saves folder as name. It refuses
-// a name that already exists: no upload overwrites a save (SPEC 5.11). The
+// a bad name, a zip CheckSaveZip refuses (SPEC 14.5, 14.6), and a name that
+// already exists: no upload overwrites a save (SPEC 5.11). The
 // temp file is removed whatever happens, so the caller has nothing to clean
 // up. A busy world is waited for, up to AddSaveWait, so a finished upload is
 // not thrown away.
@@ -245,6 +246,9 @@ func (m *Manager) AddSave(id, name, temp string) error {
 	if _, err := root.Lstat(temp); errors.Is(err, fs.ErrNotExist) {
 		return ErrWorldChanged
 	} else if err != nil {
+		return err
+	}
+	if err := CheckSaveZip(root, temp); err != nil {
 		return err
 	}
 	if _, err := readChangeable(root); err != nil {
@@ -319,7 +323,26 @@ func (m *Manager) SetLoadSave(id, name string) error {
 		}
 	}
 	meta.LoadSave = name
-	return WriteMeta(root, meta)
+	if err := WriteMeta(root, meta); err != nil {
+		return err
+	}
+	m.locks.mu.Lock()
+	chosen := m.locks.chosen
+	m.locks.mu.Unlock()
+	if chosen != nil {
+		chosen(id)
+	}
+	return nil
+}
+
+// SetOnLoadSaveChosen gives SetLoadSave work to call once it has written
+// an admin's choice of save, with the world's lock still held: the game
+// controller forgets an older choice it meant to reset, so the new one is
+// kept (SPEC 7.11).
+func (m *Manager) SetOnLoadSaveChosen(chosen func(id string)) {
+	m.locks.mu.Lock()
+	defer m.locks.mu.Unlock()
+	m.locks.chosen = chosen
 }
 
 // ErrSaveInFuture is returned when PrepareLoad cannot make the chosen save

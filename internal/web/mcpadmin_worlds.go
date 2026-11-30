@@ -113,23 +113,31 @@ type mcpGenerateOut struct {
 // mcpGenerate fills the Generate form's values from the arguments and makes
 // the world through the page's own checks (SPEC 5.6, 5.12).
 func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in mcpGenerateIn) (*mcp.CallToolResult, mcpGenerateOut, error) {
-	form := url.Values{"name": {in.Name}, "game_version_typed": {in.GameVersion}, "mode": {modeSettings}, mgSeed: {in.Seed}}
-	if in.MapExchange != "" {
-		form.Set("mode", modeExchange)
-		form.Set("exchange", in.MapExchange)
+	form := url.Values{"name": {in.Name}, "game_version_typed": {in.GameVersion}}
+	if in.MapExchange == "" {
+		// A string carries its own seed.
+		form.Set(mgSeed, in.Seed)
 	}
 	if in.DownloadImage == nil || *in.DownloadImage {
 		form.Set("download", "on")
 	}
 	version, preset, spaceAge := in.GameVersion, in.Preset, in.SpaceAge
+	// Read once here, for its defaults, and handed to step 1's reader.
+	var favorite *world.Favorite
+	var favoriteFiles world.FavoriteFiles
 	if in.FavoriteID != "" {
 		if s.favorites == nil {
 			return nil, mcpGenerateOut{}, errors.New("favorites are off on this Foreman")
 		}
-		fav, _, err := s.favorites.Get(in.FavoriteID)
-		if err != nil {
+		fav, files, err := s.favorites.Get(in.FavoriteID)
+		switch {
+		case errors.Is(err, fs.ErrNotExist), errors.Is(err, world.ErrFavoriteBroken):
 			return nil, mcpGenerateOut{}, errors.New(inEnglish(i18n.M("favorites.error.gone")))
+		case err != nil:
+			// A disk or permission failure is not a deleted favorite.
+			return nil, mcpGenerateOut{}, s.mcpFail("read the favorite", err)
 		}
+		favorite, favoriteFiles = &fav, files
 		form.Set(favoriteQuery, fav.ID)
 		version = cmp.Or(version, fav.GameVersion)
 		preset = cmp.Or(preset, fav.Preset)
@@ -141,7 +149,7 @@ func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in m
 	form.Set("game_version_typed", version)
 	line, _ := mapgen.Line(version)
 	if spaceAge == nil {
-		on := lineHasSpaceAge(line)
+		on := world.HasSpaceAge(line)
 		spaceAge = &on
 	}
 	if *spaceAge {
@@ -155,7 +163,14 @@ func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in m
 		form.Set("preset", preset)
 	}
 	form.Set("filled_from", form.Get("preset"))
-	f, nw, ok := s.readStepOne(ctx, form, false)
+	f, nw, ok := s.readStepOneWith(ctx, form, false, in.MapExchange != "", favorite, favoriteFiles, i18n.Msg{})
+	if in.MapExchange != "" && nw.GameVersion != "" {
+		// Step 1 posts no map settings; the string's own files make the map
+		// (SPEC 5.6).
+		files, made := f.useExchange(in.MapExchange, nw.GameVersion, generateOtherLine)
+		nw.Preset, nw.Seed, nw.MapGenSettings, nw.MapSettings = "", files.Seed, files.MapGenSettings, files.MapSettings
+		ok = made && !f.failed()
+	}
 	by := mcpActor(req)
 	id, err := s.generateWorld(ctx, by, &f, nw, ok, form)
 	switch {
@@ -240,6 +255,8 @@ func (s *server) mcpRenameWorld(ctx context.Context, _ *mcp.CallToolRequest, in 
 	if err := s.worlds.Rename(ctx, sum.ID, in.Name); err != nil {
 		return nil, mcpWorldRef{}, s.mcpWorldFail("rename the world", err)
 	}
+	// An open Server page of the world shows the new name (SPEC 16.3).
+	s.runs.worldEdited(sum.ID)
 	ref := mcpWorldRef{ID: sum.ID, Name: strings.TrimSpace(in.Name)}
 	return mcpText("World %s is now named %s.", sum.Name, ref.Name), ref, nil
 }
@@ -294,7 +311,7 @@ type mcpDeleteWorldOut struct {
 // state is the world's id, name and size, which the preview shows.
 func (s *server) mcpDeleteWorld(ctx context.Context, req *mcp.CallToolRequest, in mcpDeleteWorldIn) (*mcp.CallToolResult, mcpDeleteWorldOut, error) {
 	// A code is spent before any check, so a refused call spends it too.
-	was, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpDeleteWorldOut{}, err
 	}
@@ -307,40 +324,36 @@ func (s *server) mcpDeleteWorld(ctx context.Context, req *mcp.CallToolRequest, i
 	if in.FinalSnapshot != nil && !*in.FinalSnapshot {
 		return nil, mcpDeleteWorldOut{}, errors.New("a delete always takes a final snapshot first; leave final_snapshot out or set it to true")
 	}
-	p := DeletePage{World: sum, Busy: s.worldBusy(sum.ID)}
+	p := DeletePage{World: sum, Busy: s.deleteBusy(sum.ID)}
 	if why := p.Refusal(); !why.IsZero() {
 		return nil, mcpDeleteWorldOut{}, errors.New(inEnglish(why))
 	}
 	seen := fmt.Sprintf("%s\n%s\n%d", sum.ID, sum.Name, sum.DiskBytes)
-	preview := func() (*mcp.CallToolResult, mcpDeleteWorldOut, error) {
-		pv, err := s.mcpAsk(req, in, seen)
-		if err != nil {
-			return nil, mcpDeleteWorldOut{}, err
-		}
-		pv.Will, pv.Snapshot = inEnglishAll(p.Will()), world.LabelBeforeDelete
-		return mcpText("Nothing has changed yet. Call delete_world again with the same arguments and confirm_code to delete %s.", sum.Name),
-			mcpDeleteWorldOut{mcpPreview: pv, World: worldRef(sum)}, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview()
-	}
-	if was.moved(seen) {
-		return mcpRetryPreview(preview, "World %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", sum.Name)
-	}
-	by := mcpActor(req)
-	finished, err := s.mcpDetached(ctx, func(ctx context.Context) error {
-		return s.deleteWorld(ctx, by, sum, sum.Name)
+	return runTwoStep(s, req, in, call, twoStepTool[mcpDeleteWorldOut]{
+		seen: seen,
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpDeleteWorldOut, error) {
+			pv.Will, pv.Snapshot = inEnglishAll(p.Will()), world.LabelBeforeDelete
+			return mcpText("Nothing has changed yet. Call delete_world again with the same arguments and confirm_code to delete %s.", sum.Name),
+				mcpDeleteWorldOut{mcpPreview: pv, World: worldRef(sum)}, nil
+		},
+		moved: fmt.Sprintf("World %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", sum.Name),
+		act: func() (*mcp.CallToolResult, mcpDeleteWorldOut, error) {
+			by := mcpActor(req)
+			finished, err := s.mcpDetached(ctx, func(ctx context.Context) error {
+				return s.deleteWorld(ctx, by, sum, sum.Name)
+			})
+			out := mcpDeleteWorldOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), Finished: finished}
+			switch {
+			case err != nil && finished:
+				return nil, mcpDeleteWorldOut{}, s.mcpWorldFail("delete the world", err)
+			case err != nil:
+				return nil, mcpDeleteWorldOut{}, err
+			case !finished:
+				return mcpText("The delete of %s is still running; list_worlds and list_deleted_worlds show it when it ends.", sum.Name), out, nil
+			}
+			return mcpText("World %s was deleted.", sum.Name), out, nil
+		},
 	})
-	out := mcpDeleteWorldOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), Finished: finished}
-	switch {
-	case err != nil && finished:
-		return nil, mcpDeleteWorldOut{}, s.mcpWorldFail("delete the world", err)
-	case err != nil:
-		return nil, mcpDeleteWorldOut{}, err
-	case !finished:
-		return mcpText("The delete of %s is still running; list_worlds and list_deleted_worlds show it when it ends.", sum.Name), out, nil
-	}
-	return mcpText("World %s was deleted.", sum.Name), out, nil
 }
 
 type mcpDeletedWorld struct {
@@ -389,7 +402,7 @@ type mcpDeleteForGoodOut struct {
 // (SPEC 5.10, 21.8). The seen state is the world's id, name and snapshots.
 func (s *server) mcpDeleteForGood(ctx context.Context, req *mcp.CallToolRequest, in mcpDeleteForGoodIn) (*mcp.CallToolResult, mcpDeleteForGoodOut, error) {
 	// A code is spent before any check, so a refused call spends it too.
-	was, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpDeleteForGoodOut{}, err
 	}
@@ -408,28 +421,24 @@ func (s *server) mcpDeleteForGood(ctx context.Context, req *mcp.CallToolRequest,
 	for _, sn := range p.World.Snapshots {
 		seen += "\n" + sn.Name
 	}
-	preview := func() (*mcp.CallToolResult, mcpDeleteForGoodOut, error) {
-		pv, err := s.mcpAsk(req, in, seen)
-		if err != nil {
-			return nil, mcpDeleteForGoodOut{}, err
-		}
-		pv.Will = inEnglishAll(p.Will())
-		return mcpText("Nothing has changed yet. Call delete_world_for_good again with the same arguments and confirm_code to delete %s for good.", p.World.Name),
-			mcpDeleteForGoodOut{mcpPreview: pv, World: ref}, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview()
-	}
-	if was.moved(seen) {
-		return mcpRetryPreview(preview, "The snapshots of %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", p.World.Name)
-	}
-	if err := s.deleteForGood(ctx, mcpActor(req), p.World.ID, p.World.Name); err != nil {
-		if reason, busy := busyReason(err); busy {
-			return nil, mcpDeleteForGoodOut{}, errors.New(inEnglish(reason))
-		}
-		return nil, mcpDeleteForGoodOut{}, s.mcpWorldFail("delete the world for good", err)
-	}
-	return mcpText("World %s was deleted for good.", p.World.Name), mcpDeleteForGoodOut{mcpPreview: mcpPreview{Done: true}, World: ref}, nil
+	return runTwoStep(s, req, in, call, twoStepTool[mcpDeleteForGoodOut]{
+		seen: seen,
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpDeleteForGoodOut, error) {
+			pv.Will = inEnglishAll(p.Will())
+			return mcpText("Nothing has changed yet. Call delete_world_for_good again with the same arguments and confirm_code to delete %s for good.", p.World.Name),
+				mcpDeleteForGoodOut{mcpPreview: pv, World: ref}, nil
+		},
+		moved: fmt.Sprintf("The snapshots of %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", p.World.Name),
+		act: func() (*mcp.CallToolResult, mcpDeleteForGoodOut, error) {
+			if err := s.deleteForGood(ctx, mcpActor(req), p.World.ID, p.World.Name); err != nil {
+				if reason, busy := busyReason(err); busy {
+					return nil, mcpDeleteForGoodOut{}, errors.New(inEnglish(reason))
+				}
+				return nil, mcpDeleteForGoodOut{}, s.mcpWorldFail("delete the world for good", err)
+			}
+			return mcpText("World %s was deleted for good.", p.World.Name), mcpDeleteForGoodOut{mcpPreview: mcpPreview{Done: true}, World: ref}, nil
+		},
+	})
 }
 
 type mcpFavoriteMod struct {
@@ -553,7 +562,7 @@ type mcpDeleteFavoriteOut struct {
 // seen state is the favorite's id and name.
 func (s *server) mcpDeleteFavorite(_ context.Context, req *mcp.CallToolRequest, in mcpDeleteFavoriteIn) (*mcp.CallToolResult, mcpDeleteFavoriteOut, error) {
 	// A code is spent before any check, so a refused call spends it too.
-	was, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpDeleteFavoriteOut{}, err
 	}
@@ -563,28 +572,24 @@ func (s *server) mcpDeleteFavorite(_ context.Context, req *mcp.CallToolRequest, 
 	}
 	ref := mcpFavoriteRef{ID: fav.ID, UntrustedName: fav.Name}
 	seen := fav.ID + "\n" + fav.Name
-	preview := func() (*mcp.CallToolResult, mcpDeleteFavoriteOut, error) {
-		pv, err := s.mcpAsk(req, in, seen)
-		if err != nil {
-			return nil, mcpDeleteFavoriteOut{}, err
-		}
-		pv.Will = inEnglishAll(FavoriteDeletePage{}.Will())
-		return mcpText("Nothing has changed yet. Call delete_favorite again with the same arguments and confirm_code to delete favorite %s.", fav.ID),
-			mcpDeleteFavoriteOut{mcpPreview: pv, Favorite: ref}, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview()
-	}
-	if was.moved(seen) {
-		return mcpRetryPreview(preview, "Favorite %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", fav.ID)
-	}
-	if err := s.favorites.Delete(fav.ID); err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, mcpDeleteFavoriteOut{}, errors.New("there is no such favorite; list_favorites lists them")
-		}
-		return nil, mcpDeleteFavoriteOut{}, s.mcpFail("delete the favorite", err)
-	}
-	return mcpText("Favorite %s was deleted.", fav.ID), mcpDeleteFavoriteOut{mcpPreview: mcpPreview{Done: true}, Favorite: ref}, nil
+	return runTwoStep(s, req, in, call, twoStepTool[mcpDeleteFavoriteOut]{
+		seen: seen,
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpDeleteFavoriteOut, error) {
+			pv.Will = inEnglishAll(FavoriteDeletePage{}.Will())
+			return mcpText("Nothing has changed yet. Call delete_favorite again with the same arguments and confirm_code to delete favorite %s.", fav.ID),
+				mcpDeleteFavoriteOut{mcpPreview: pv, Favorite: ref}, nil
+		},
+		moved: fmt.Sprintf("Favorite %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", fav.ID),
+		act: func() (*mcp.CallToolResult, mcpDeleteFavoriteOut, error) {
+			if err := s.favorites.Delete(fav.ID); err != nil {
+				if errors.Is(err, fs.ErrNotExist) {
+					return nil, mcpDeleteFavoriteOut{}, errors.New("there is no such favorite; list_favorites lists them")
+				}
+				return nil, mcpDeleteFavoriteOut{}, s.mcpFail("delete the favorite", err)
+			}
+			return mcpText("Favorite %s was deleted.", fav.ID), mcpDeleteFavoriteOut{mcpPreview: mcpPreview{Done: true}, Favorite: ref}, nil
+		},
+	})
 }
 
 type mcpSaveItem struct {

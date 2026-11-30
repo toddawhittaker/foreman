@@ -13,23 +13,18 @@ const (
 	PollutionRestoreRemovedIn = 18 // removes pollution.max_pollution_to_restore_trees
 )
 
-// layoutChanges lists, per line, the patch numbers at which the map-settings
-// layout changes, in order. A line not listed has one layout throughout.
-var layoutChanges = map[string][]int{
-	"2.1": {DispatchCooldownAddedIn, PollutionRestoreRemovedIn},
-}
-
 // splitPatch returns the line and patch of an exact patch release.
-func splitPatch(version string) (string, int, bool) {
-	line, ok := Line(version)
+func splitPatch(version string) (GameLine, int, bool) {
+	name, ok := Line(version)
 	if !ok {
-		return "", 0, false
+		return GameLine{}, 0, false
 	}
-	patch, err := strconv.Atoi(strings.TrimPrefix(version, line+"."))
+	patch, err := strconv.Atoi(strings.TrimPrefix(version, name+"."))
 	if err != nil {
-		return "", 0, false
+		return GameLine{}, 0, false
 	}
-	return line, patch, true
+	l, _ := named(name)
+	return l, patch, true
 }
 
 // MapSettingsLayout names the map-settings layout an exact game version
@@ -42,12 +37,12 @@ func MapSettingsLayout(version string) (string, bool) {
 		return "", false
 	}
 	start := 0
-	for _, c := range layoutChanges[line] {
+	for _, c := range line.layoutChanges {
 		if c <= patch {
 			start = c
 		}
 	}
-	return fmt.Sprintf("%s.%d", line, start), true
+	return fmt.Sprintf("%s.%d", line.Name, start), true
 }
 
 // MapSettingsLayoutEnd returns the first version after an exact version that
@@ -58,9 +53,9 @@ func MapSettingsLayoutEnd(version string) string {
 	if !ok {
 		return ""
 	}
-	for _, c := range layoutChanges[line] {
+	for _, c := range line.layoutChanges {
 		if c > patch {
-			return fmt.Sprintf("%s.%d", line, c)
+			return fmt.Sprintf("%s.%d", line.Name, c)
 		}
 	}
 	return ""

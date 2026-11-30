@@ -547,7 +547,6 @@ func TestBusyWorldOverHTTP(t *testing.T) {
 			return sc.ls.do("POST", "/worlds/"+sc.id+"/load-save", url.Values{"load": {"old.zip"}}, sc.cookie)
 		},
 		"snapshot": func() reply { return sc.ls.do("POST", snapshotsPath(sc.id), url.Values{"label": {"x"}}, sc.cookie) },
-		"restore":  func() reply { return sc.ls.do("POST", restorePath(sc.id, sc.snap), url.Values{}, sc.cookie) },
 	}
 	for name, do := range reqs {
 		got := do()
@@ -557,6 +556,20 @@ func TestBusyWorldOverHTTP(t *testing.T) {
 		if !strings.Contains(strings.ToLower(got.body), "another operation is running on this world") {
 			t.Errorf("%s while busy: the page does not say the world is busy", name)
 		}
+	}
+	// The active world restores in the background (SPEC 6.5): the request
+	// goes to the Server page, whose result says the world was busy.
+	got := sc.ls.do("POST", restorePath(sc.id, sc.snap), url.Values{}, sc.cookie)
+	if got.StatusCode != http.StatusSeeOther {
+		t.Fatalf("restore while busy: status %d", got.StatusCode)
+	}
+	busy := false
+	for deadline := time.Now().Add(10 * time.Second); !busy && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		page := sc.ls.do("GET", got.Header.Get("Location"), nil, sc.cookie)
+		busy = strings.Contains(strings.ToLower(page.body), "another operation is running on this world")
+	}
+	if !busy {
+		t.Error("restore while busy: the Server page does not say the world is busy")
 	}
 	sameData(t, "data folder", sc.tree(t), before)
 }

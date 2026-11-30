@@ -39,6 +39,24 @@ const (
 
 var scopeRank = map[string]int{ScopeRead: 1, ScopeOperate: 2, ScopeAdmin: 3}
 
+// roleMaxScope is the widest scope a user of each role may use. v1 has
+// only the admin role (SPEC 12.1); a role missing here allows nothing.
+var roleMaxScope = map[string]string{"admin": ScopeAdmin}
+
+// capScope returns the narrower of a token's scope and the widest its
+// owner's role allows, or "" when either allows nothing, so a token never
+// does more than its owner may do now (SPEC 12.10).
+func capScope(scope, role string) string {
+	widest := roleMaxScope[role]
+	if scopeRank[scope] == 0 || scopeRank[widest] == 0 {
+		return ""
+	}
+	if scopeRank[scope] > scopeRank[widest] {
+		return widest
+	}
+	return scope
+}
+
 // ScopeIncludes reports whether a token of scope have may do what scope
 // need allows. An unknown scope includes nothing.
 func ScopeIncludes(have, need string) bool {
@@ -161,11 +179,12 @@ func parseSecret(s string) bool {
 	return err == nil && len(raw) == tokenBytes
 }
 
-// Check returns the token for a secret, with its owner's name in Owner. A
-// malformed or unknown secret is ErrTokenUnknown; an expired or revoked
-// token is ErrTokenExpired or ErrTokenRevoked. A working token's last use
-// is recorded, at most once a minute. Any other error means the store
-// failed.
+// Check returns the token for a secret, with its owner's name in Owner and
+// its scope capped at what the owner's current role allows (SPEC 12.10). A
+// malformed or unknown secret, or a token whose owner is gone or whose
+// role allows nothing, is ErrTokenUnknown; an expired or revoked token is
+// ErrTokenExpired or ErrTokenRevoked. A working token's last use is
+// recorded, at most once a minute. Any other error means the store failed.
 func (m *APITokens) Check(ctx context.Context, secret string) (store.APIToken, error) {
 	if !parseSecret(secret) {
 		return store.APIToken{}, ErrTokenUnknown
@@ -183,6 +202,10 @@ func (m *APITokens) Check(ctx context.Context, secret string) (store.APIToken, e
 		return store.APIToken{}, ErrTokenRevoked
 	case TokenExpired:
 		return store.APIToken{}, ErrTokenExpired
+	}
+	t.Scope = capScope(t.Scope, t.OwnerRole)
+	if t.Scope == "" {
+		return store.APIToken{}, ErrTokenUnknown
 	}
 	if t.LastUsedAt.IsZero() || now.Sub(t.LastUsedAt) >= touchEvery {
 		if err := m.store.TouchAPIToken(ctx, t.ID, now); err != nil {

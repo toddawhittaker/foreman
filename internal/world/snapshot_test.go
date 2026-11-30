@@ -230,7 +230,7 @@ func TestRetentionKeepsManualAndBeforeDelete(t *testing.T) {
 		t.Fatalf("%d snapshots, want %d", len(list), DefaultKeepAutomatic+2)
 	}
 	have := map[string]bool{}
-	reasons := map[string]int{}
+	reasons := map[Reason]int{}
 	for i, s := range list {
 		have[s.Name] = true
 		reasons[s.Reason]++

@@ -87,7 +87,7 @@ func (m *Manager) ReadConfig(id, file string) (ConfigRead, error) {
 // the snapshot it took for the change, and any other is refused (SPEC 6.2,
 // 11.3). It refuses a world a newer Foreman wrote.
 func (m *Manager) writeConfigHeld(id string, before Snapshot, file string, data []byte) error {
-	if err := checkSnapshotFirst(id, before); err != nil {
+	if err := m.checkSnapshotFirst(id, before); err != nil {
 		return err
 	}
 	if !slices.Contains(ConfigFiles, file) {

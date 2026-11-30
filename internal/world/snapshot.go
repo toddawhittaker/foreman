@@ -25,15 +25,20 @@ import (
 // ManifestFile is the snapshot's record of what it holds (SPEC 6.1, 6.7).
 const ManifestFile = "snapshot.json"
 
-// Reasons a snapshot was taken (SPEC 6.7). Any other reason names the risky
-// operation it came before.
+// Reason is why a snapshot was taken, as its manifest stores it (SPEC 6.7):
+// "manual", or the risky operation an automatic snapshot came before. Each
+// automatic reason has a label, the name Foreman gives the snapshot; the
+// pairs sit together below and beside the operation that takes them.
+type Reason string
+
+// Reasons a snapshot was taken (SPEC 6.7).
 const (
-	ReasonManual        = "manual"
-	ReasonBeforeDelete  = "before-delete"
-	ReasonBeforeRestore = "before-restore"
-	ReasonSwitch        = "switch"
-	ReasonSettings      = "settings"
-	ReasonMods          = "mods"
+	ReasonManual        Reason = "manual"
+	ReasonBeforeDelete  Reason = "before-delete"
+	ReasonBeforeRestore Reason = "before-restore"
+	ReasonSwitch        Reason = "switch"
+	ReasonSettings      Reason = "settings"
+	ReasonMods          Reason = "mods"
 )
 
 // Labels of the automatic snapshots (SPEC 6.5, 5.10).
@@ -145,9 +150,14 @@ type ManifestEntry struct {
 // Manifest is snapshot.json.
 type Manifest struct {
 	Label   string    `json:"label"`
-	Reason  string    `json:"reason"`
+	Reason  Reason    `json:"reason"`
 	TakenAt time.Time `json:"taken_at"`
-	TakenBy string    `json:"taken_by"`
+	// Seq orders a world's snapshots: each is one above the highest of the
+	// world's snapshots there when it was taken, so a clock moved back
+	// cannot reorder them (ADR 0040). It is 0 in a snapshot written before
+	// snapshots were numbered.
+	Seq     uint64 `json:"seq,omitempty"`
+	TakenBy string `json:"taken_by"`
 	// ViaToken is true when an API token took the snapshot, which counts
 	// toward MaxTokenSnapshots (SPEC 21.5).
 	ViaToken bool `json:"via_token,omitempty"`
@@ -163,20 +173,36 @@ type Snapshot struct {
 	Manifest
 	// manifestBytes is the size of snapshot.json, set only by a count.
 	manifestBytes uint64
-	// world is the id of the world this snapshot was just taken of, set
-	// only where Foreman takes one or reuses an open run's (SPEC 6.2). A
-	// writer that must follow a snapshot refuses any other.
+	// world, by and hold say which world this snapshot was just taken of,
+	// by which manager, in which operation on that world (the token of the
+	// lock held then). They are set only where Foreman takes one or reuses
+	// an open run's (SPEC 6.2). A writer that must follow a snapshot refuses
+	// any other.
 	world string
+	by    *Manager
+	hold  uint64
 }
 
 // errNoSnapshotFirst refuses a write to a world's files that does not follow
 // a snapshot of that world (SPEC 6.2). Only a bug in Foreman reaches it.
 var errNoSnapshotFirst = errors.New("the snapshot this change needs was not taken, so nothing was changed")
 
-// checkSnapshotFirst refuses unless before is a snapshot Foreman took of
-// world id for the change about to be written.
-func checkSnapshotFirst(id string, before Snapshot) error {
-	if before.world == "" || before.world != id {
+// issued marks s as taken of world id by m in the operation now holding
+// the world's lock.
+func (m *Manager) issued(id string, s Snapshot) Snapshot {
+	s.world, s.by, s.hold = id, m, m.locks.holder(id)
+	return s
+}
+
+// checkSnapshotFirst refuses unless before is a snapshot this manager took
+// of world id, in the operation now holding the world, for the change about
+// to be written. A writer with no lock held refuses every snapshot. One kept
+// from an earlier operation is refused: the world may have changed since it
+// was taken.
+func (m *Manager) checkSnapshotFirst(id string, before Snapshot) error {
+	// A hold of 0 is a snapshot taken with no lock held, which belongs to no
+	// operation, so no writer follows it.
+	if before.world == "" || before.world != id || before.by != m || before.hold == 0 || before.hold != m.locks.holder(id) {
 		return errNoSnapshotFirst
 	}
 	return nil
@@ -241,20 +267,20 @@ func (m *Manager) TakeSnapshotHeld(id, label, by string, viaToken bool) (Snapsho
 // AutoSnapshot takes the automatic snapshot that comes before a risky
 // operation (SPEC 6.2), then applies retention. The caller holds Lock(id)
 // and must not run the operation if this returns an error.
-func (m *Manager) AutoSnapshot(id, reason, label, by string) (Snapshot, error) {
+func (m *Manager) AutoSnapshot(id string, reason Reason, label, by string) (Snapshot, error) {
 	s, err := m.snapshot(id, reason, label, by, false)
 	if err != nil {
 		return Snapshot{}, err
 	}
-	m.pruneOrWarn(id, s.Name)
+	m.pruneOrWarn(id)
 	return s, nil
 }
 
-// pruneOrWarn applies retention after the snapshot named taken worked. A
+// pruneOrWarn applies retention after the snapshot just taken worked. A
 // failure leaves an extra snapshot behind, which harms nothing, so it is
 // only logged rather than failing the operation the snapshot came before.
-func (m *Manager) pruneOrWarn(id, taken string) {
-	if err := m.pruneAfter(id, taken); err != nil {
+func (m *Manager) pruneOrWarn(id string) {
+	if err := m.prune(id); err != nil {
 		m.log.Warn("could not remove old automatic snapshots", "world", id, "error", err)
 	}
 }
@@ -262,7 +288,7 @@ func (m *Manager) pruneOrWarn(id, taken string) {
 // snapshot copies a world into snapshots/<id>/<time>. It builds in a
 // partial folder and renames it into place, so a failure or crash leaves
 // nothing that looks like a snapshot.
-func (m *Manager) snapshot(id, reason, label, by string, viaToken bool) (Snapshot, error) {
+func (m *Manager) snapshot(id string, reason Reason, label, by string, viaToken bool) (Snapshot, error) {
 	w, err := m.OpenWorld(id)
 	if err != nil {
 		return Snapshot{}, err
@@ -284,10 +310,15 @@ func (m *Manager) snapshot(id, reason, label, by string, viaToken bool) (Snapsho
 		return Snapshot{}, err
 	}
 	defer func() { _ = snaps.Close() }()
+	// Without the list there is no number above the others to give.
+	list, err := m.listSnapshots(snaps)
+	if err != nil {
+		return Snapshot{}, err
+	}
 
-	man := Manifest{Label: label, Reason: reason, TakenAt: m.now().UTC(), TakenBy: by, ViaToken: viaToken, Files: files}
+	man := Manifest{Label: label, Reason: reason, TakenAt: m.now().UTC(), Seq: nextSeq(list), TakenBy: by, ViaToken: viaToken, Files: files}
 	partial := PrefixPartial + randomSuffix()
-	if err := m.fillSnapshot(w, snaps, partial, &man); err != nil {
+	if err := m.fillSnapshot(w, snaps, partial, &man, previousHashes(list)); err != nil {
 		_ = snaps.RemoveAll(partial)
 		return Snapshot{}, err
 	}
@@ -302,10 +333,19 @@ func (m *Manager) snapshot(id, reason, label, by string, viaToken bool) (Snapsho
 		_ = snaps.RemoveAll(partial)
 		return Snapshot{}, err
 	}
-	return Snapshot{Name: name, Manifest: man, world: id}, nil
+	return m.issued(id, Snapshot{Name: name, Manifest: man}), nil
 }
 
-func (m *Manager) fillSnapshot(w, snaps *os.Root, dir string, man *Manifest) error {
+// nextSeq is the number for a snapshot taken after every one in list.
+func nextSeq(list []Snapshot) uint64 {
+	var top uint64
+	for _, s := range list {
+		top = max(top, s.Seq)
+	}
+	return top + 1
+}
+
+func (m *Manager) fillSnapshot(w, snaps *os.Root, dir string, man *Manifest, prev prevSnapshot) error {
 	if err := Mkdir(snaps, dir); err != nil {
 		return err
 	}
@@ -319,7 +359,6 @@ func (m *Manager) fillSnapshot(w, snaps *os.Root, dir string, man *Manifest) err
 			return err
 		}
 	}
-	prev := m.previousHashes(snaps)
 	for i, f := range man.Files {
 		copied, err := placeFile(w, dst, f)
 		if err != nil {
@@ -356,12 +395,11 @@ type prevSnapshot struct {
 	files map[string]ManifestEntry
 }
 
-// previousHashes returns the newest readable snapshot in snaps, or an empty
-// one when there is none or the list cannot be read: then every zip is
+// previousHashes returns the newest of list, a world's readable snapshots
+// newest first, or an empty one when there is none: then every zip is
 // hashed afresh.
-func (m *Manager) previousHashes(snaps *os.Root) prevSnapshot {
-	list, err := m.listSnapshots(snaps)
-	if err != nil || len(list) == 0 {
+func previousHashes(list []Snapshot) prevSnapshot {
+	if len(list) == 0 {
 		return prevSnapshot{}
 	}
 	p := prevSnapshot{name: list[0].Name, files: map[string]ManifestEntry{}}
@@ -561,7 +599,8 @@ func (m *Manager) Snapshots(id string) ([]Snapshot, error) {
 	return m.listSnapshots(snaps)
 }
 
-// listSnapshots reads every snapshot in snaps, newest first. A folder
+// listSnapshots reads every snapshot in snaps, newest first (see
+// newerFirst). A folder
 // whose snapshot.json cannot be read is logged and skipped, so one damaged
 // snapshot does not hide the rest or block new ones.
 func (m *Manager) listSnapshots(snaps *os.Root) ([]Snapshot, error) {
@@ -581,10 +620,15 @@ func (m *Manager) listSnapshots(snaps *os.Root) ([]Snapshot, error) {
 		}
 		out = append(out, Snapshot{Name: e.Name(), Manifest: man})
 	}
-	slices.SortFunc(out, func(a, b Snapshot) int {
-		return cmp.Or(b.TakenAt.Compare(a.TakenAt), cmp.Compare(b.Name, a.Name))
-	})
+	slices.SortFunc(out, newerFirst)
 	return out, nil
+}
+
+// newerFirst orders a world's snapshots newest first by number, not by the
+// clock, which can move back (ADR 0040). Snapshots from before numbering
+// have 0, so they come after every numbered one, newest first by time.
+func newerFirst(a, b Snapshot) int {
+	return cmp.Or(cmp.Compare(b.Seq, a.Seq), b.TakenAt.Compare(a.TakenAt), cmp.Compare(b.Name, a.Name))
 }
 
 // Snapshot returns one snapshot of a world.
@@ -675,13 +719,10 @@ func (m *Manager) TrimCount(ctx context.Context, keep int) (snapshots, worlds in
 }
 
 // prune removes a world's automatic snapshots beyond the newest
-// KeepAutomatic. Manual and before-delete snapshots are never removed.
-func (m *Manager) prune(id string) error { return m.pruneAfter(id, "") }
-
-// pruneAfter is prune right after the snapshot named taken. That one is
-// never removed, whatever its time: it is the undo of the change about to
-// be made, and a clock moved back can make it sort as the oldest.
-func (m *Manager) pruneAfter(id, taken string) error {
+// KeepAutomatic. Manual and before-delete snapshots are never removed. The
+// snapshot just taken under the world's lock has the highest number, so it
+// is always among the newest kept, whatever the clock did (ADR 0040).
+func (m *Manager) prune(id string) error {
 	list, err := m.Snapshots(id)
 	if err != nil {
 		return err
@@ -691,11 +732,6 @@ func (m *Manager) pruneAfter(id, taken string) error {
 		return err
 	}
 	defer func() { _ = snaps.Close() }()
-	// It counts as the newest, so retention keeps the same number.
-	if i := slices.IndexFunc(list, func(s Snapshot) bool { return s.Name == taken }); i > 0 {
-		s := list[i]
-		list = slices.Insert(slices.Delete(list, i, i+1), 0, s)
-	}
 	for _, s := range automaticToRemove(list, m.KeepAutomatic()) {
 		if err := removeAside(snaps, s.Name, PrefixDeleting+randomSuffix()); err != nil {
 			return err

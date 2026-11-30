@@ -42,7 +42,7 @@ func TestAnnouncementIsItsOwnEvent(t *testing.T) {
 	if err := l.send(failed); err != nil { // the first send fills sent and is silent
 		t.Fatal(err)
 	}
-	l.result = "" // the result sentence is new, the regions' HTML is not
+	l.result, l.fail = "", "" // the result is new, the regions' HTML is not
 	rec.Body.Reset()
 	if err := l.send(failed); err != nil {
 		t.Fatal(err)
@@ -262,5 +262,50 @@ func TestAReloadAfterASwitchShowsItsToastOnce(t *testing.T) {
 		if _, ok := g.movedFrom(moved(v)); ok {
 			t.Errorf("moved=%q went on from a page", v)
 		}
+	}
+}
+
+// DESIGN 6, 7.5: one stream update that brings a result toast and a new
+// state reads both, the toast first, as one sentence: two sentences for the
+// one live region would replace each other, and the Done would be lost. The
+// toast is marked as said, so toast.js does not read it again.
+func TestToastAndStateAreReadAsOne(t *testing.T) {
+	l := &liveStream{render: newTestRenderer(t), sent: map[string]string{}}
+	rec := httptest.NewRecorder()
+	l.w, l.rc = rec, http.NewResponseController(rec)
+	if err := l.send(serverCase(game.StateRunning, func(*ServerPage) {})); err != nil {
+		t.Fatal(err)
+	}
+	rec.Body.Reset()
+	done := serverCase(game.StateStopped, func(p *ServerPage) {
+		p.Result, p.HaveResult = actionResult{Action: game.AuditRestore, At: scheduleNow}, true
+	})
+	if err := l.send(done); err != nil {
+		t.Fatal(err)
+	}
+	body := rec.Body.String()
+	if n := strings.Count(body, "event: announce\n"); n != 1 {
+		t.Fatalf("%d announcements, want one:\n%s", n, body)
+	}
+	_, said, _ := strings.Cut(body, "event: announce\n")
+	said, _, _ = strings.Cut(said, "\n\n")
+	if !strings.Contains(said, "Done: The world is restored.") || !strings.Contains(said, "Server is now stopped") ||
+		strings.Index(said, "Done:") > strings.Index(said, "Server is now stopped") {
+		t.Errorf("the update does not read the toast, then the state:\n%s", said)
+	}
+	if !strings.Contains(body, `data-toast data-toast-key="done.`) || !strings.Contains(body, " data-said") {
+		t.Errorf("the toast is not marked as said:\n%s", body)
+	}
+
+	// A toast with no sentence beside it reads itself out.
+	rec.Body.Reset()
+	again := serverCase(game.StateStopped, func(p *ServerPage) {
+		p.Result, p.HaveResult = actionResult{Action: game.AuditRestore, At: scheduleNow.Add(time.Minute)}, true
+	})
+	if err := l.send(again); err != nil {
+		t.Fatal(err)
+	}
+	if body := rec.Body.String(); strings.Contains(body, "event: announce\n") || strings.Contains(body, "data-said") || !strings.Contains(body, "data-toast") {
+		t.Errorf("a toast on its own is not left to read itself out:\n%s", body)
 	}
 }

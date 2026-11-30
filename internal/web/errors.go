@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/world"
@@ -31,6 +32,9 @@ func worldError(err error) (int, i18n.Msg) {
 	if ce, ok := errors.AsType[world.SaveClashError](err); ok {
 		return http.StatusBadRequest, clashMsg(ce)
 	}
+	if le, ok := errors.AsType[world.UnpackLimitError](err); ok {
+		return http.StatusUnprocessableEntity, i18n.M("worlds.upload.unpack_limit", "limit", i18n.Size(le.Limit))
+	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, world.ErrNoSnapshot), errors.Is(err, world.ErrNotFolder),
 		errors.Is(err, world.ErrNotDeleted):
@@ -39,6 +43,12 @@ func worldError(err error) (int, i18n.Msg) {
 		return http.StatusConflict, i18n.M("worlds.error.world_changed")
 	case errors.Is(err, world.ErrRestoreNameTaken):
 		return http.StatusConflict, i18n.M("worlds.error.restore_name_taken")
+	case errors.Is(err, world.ErrRestoreInterrupted):
+		// SPEC 6.5: Foreman finishes an interrupted restore when it starts.
+		return http.StatusConflict, i18n.M("worlds.error.restore_interrupted")
+	case errors.Is(err, game.ErrFolderMissing):
+		// SPEC 6.6: a folder moved aside is not a deleted world.
+		return http.StatusConflict, i18n.M("worlds.error.folder_missing")
 	case errors.Is(err, world.ErrBusy):
 		return http.StatusConflict, msgBusy()
 	case errors.Is(err, world.ErrNewerFormat):
@@ -51,6 +61,12 @@ func worldError(err error) (int, i18n.Msg) {
 		return http.StatusConflict, i18n.M("worlds.error.save_exists")
 	case errors.Is(err, world.ErrUnreadable):
 		return http.StatusConflict, i18n.M("worlds.error.unreadable")
+	case errors.Is(err, world.ErrNotZip):
+		return http.StatusUnprocessableEntity, i18n.M("worlds.upload.not_zip")
+	case errors.Is(err, world.ErrUnsafeEntry):
+		return http.StatusUnprocessableEntity, i18n.M("worlds.upload.unsafe_entry")
+	case errors.Is(err, world.ErrTooManyEntries):
+		return http.StatusUnprocessableEntity, i18n.M("worlds.upload.too_many_entries")
 	case errors.Is(err, world.ErrSaveName):
 		return http.StatusUnprocessableEntity, i18n.M("worlds.error.save_name")
 	case errors.Is(err, world.ErrSaveNotFound):

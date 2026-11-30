@@ -525,6 +525,7 @@
   "mods.builtin.space_age": "Space Age",
   "mods.builtin.quality": "Kvalita",
   "mods.builtin.elevated_rails": "Vyvýšená železnice",
+  "mods.builtin.recycler": "Recyklátor",
   "mods.hit.clash.label": "Proč {mod} tu nemusí běžet",
   "mods.hit.clash.dlc_on": "{mod} nemůže běžet společně s {dlc}. Pro tento svět je třeba vypnout Space Age, nebo vybrat jiný mod.",
   "mods.hit.clash.dlc_off": "{mod} vyžaduje {dlc}, který patří k Space Age. Pro tento svět je třeba zapnout Space Age, nebo vybrat jiný mod.",

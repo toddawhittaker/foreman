@@ -17,9 +17,6 @@ import (
 // and the console (SPEC 21.7, 7.7, 3.7, 8.2, 8.4). All need server control.
 // Forced stop, kick, ban and console commands are two-step (SPEC 21.8).
 func (s *server) addLiveTools(srv *mcp.Server) {
-	if s.game == nil {
-		return
-	}
 	mcp.AddTool(srv, &mcp.Tool{Name: "force_stop", Annotations: twoStep,
 		Description: "Stop a world's game at once, without warning players and without saving, in two calls: the first returns a preview and a confirm_code " +
 			"and changes nothing; the second repeats the arguments with the code. Progress since the last save is lost, and any start, stop, restart, " +
@@ -61,7 +58,7 @@ type mcpForceStopOut struct {
 
 func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in mcpForceStopIn) (*mcp.CallToolResult, mcpForceStopOut, error) {
 	// The code is spent before any check, so a refused confirm spends it too.
-	was, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpForceStopOut{}, err
 	}
@@ -74,32 +71,27 @@ func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in 
 		return nil, mcpForceStopOut{}, fmt.Errorf("the game on %s is %s, so there is nothing to force stop", sum.Name, inEnglish(stateWord(state)))
 	}
 	online := s.online(ctx, sum.ID)
-	seen := fmt.Sprintf("%s|%s", sum.ID, state)
-	preview := func() (*mcp.CallToolResult, mcpForceStopOut, error) {
-		pv, err := s.mcpAsk(req, in, seen)
-		if err != nil {
-			return nil, mcpForceStopOut{}, err
-		}
-		pv.Will, pv.UntrustedOnline = inEnglishAll(ForceStopPage{World: sum, Online: online}.Will()), online.Names
-		out := mcpForceStopOut{mcpPreview: pv}
-		out.World, out.Action = worldRef(sum), game.AuditForceStop
-		return mcpText("Nothing has changed yet. Call force_stop again with the same arguments and confirm_code to stop %s at once, "+
-			"without saving.", sum.Name), out, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview()
-	}
-	if was.moved(seen) {
-		return mcpRetryPreview(preview, "The game on %s changed state since the preview, so nothing was stopped. Here is a fresh preview and code.", sum.Name)
-	}
-	by := mcpActor(req)
-	res, act, err := s.mcpRun(ctx, req, sum, game.AuditForceStop, []string{sum.ID}, true, func(ctx context.Context) actionResult {
-		return s.finish(sum.ID, game.AuditForceStop, s.game.ForceStop(ctx, sum.ID, by))
+	return runTwoStep(s, req, in, call, twoStepTool[mcpForceStopOut]{
+		seen: fmt.Sprintf("%s|%s", sum.ID, state),
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpForceStopOut, error) {
+			pv.Will, pv.UntrustedOnline = inEnglishAll(ForceStopPage{World: sum, Online: online}.Will()), online.Names
+			out := mcpForceStopOut{mcpPreview: pv}
+			out.World, out.Action = worldRef(sum), game.AuditForceStop
+			return mcpText("Nothing has changed yet. Call force_stop again with the same arguments and confirm_code to stop %s at once, "+
+				"without saving.", sum.Name), out, nil
+		},
+		moved: fmt.Sprintf("The game on %s changed state since the preview, so nothing was stopped. Here is a fresh preview and code.", sum.Name),
+		act: func() (*mcp.CallToolResult, mcpForceStopOut, error) {
+			by := mcpActor(req)
+			res, act, err := s.mcpRun(ctx, req, sum, game.AuditForceStop, []string{sum.ID}, true, func(ctx context.Context) actionResult {
+				return s.finish(sum.ID, game.AuditForceStop, s.game.ForceStop(ctx, sum.ID, by))
+			})
+			if err != nil {
+				return nil, mcpForceStopOut{}, err
+			}
+			return res, mcpForceStopOut{mcpPreview: mcpPreview{Done: true}, mcpActionOut: act}, nil
+		},
 	})
-	if err != nil {
-		return nil, mcpForceStopOut{}, err
-	}
-	return res, mcpForceStopOut{mcpPreview: mcpPreview{Done: true}, mcpActionOut: act}, nil
 }
 
 // mcpDownloadImage downloads the world's pinned game image as the Server
@@ -167,7 +159,7 @@ func (s *server) mcpPlayerDone(ctx context.Context, req *mcp.CallToolRequest, su
 // mcpKickBan is kick_player and ban_player; the tool's name says which.
 func (s *server) mcpKickBan(ctx context.Context, req *mcp.CallToolRequest, in mcpKickBanIn) (*mcp.CallToolResult, mcpPlayerOut, error) {
 	// The code is spent before any check, so a refused confirm spends it too.
-	was, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpPlayerOut{}, err
 	}
@@ -191,23 +183,18 @@ func (s *server) mcpKickBan(ctx context.Context, req *mcp.CallToolRequest, in mc
 	case p.Gone && !p.IsBan():
 		return nil, mcpPlayerOut{}, errors.New(inEnglish(i18n.M("players.kick.gone", "name", in.Name)))
 	}
-	seen := fmt.Sprintf("%s|%s|%s|%v", sum.ID, action, in.Name, p.Gone)
-	preview := func() (*mcp.CallToolResult, mcpPlayerOut, error) {
-		pv, err := s.mcpAsk(req, in, seen)
-		if err != nil {
-			return nil, mcpPlayerOut{}, err
-		}
-		pv.Will = inEnglishAll(p.Will())
-		return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to go ahead.", mcpTool(req)),
-			mcpPlayerOut{mcpPreview: pv, World: worldRef(sum), Action: string(action)}, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview()
-	}
-	if was.moved(seen) {
-		return mcpRetryPreview(preview, "Who is in the game changed since the preview, so nothing was sent. Here is a fresh preview and code.")
-	}
-	return s.mcpPlayerDone(ctx, req, sum, action, in.Name, in.Reason)
+	return runTwoStep(s, req, in, call, twoStepTool[mcpPlayerOut]{
+		seen: fmt.Sprintf("%s|%s|%s|%v", sum.ID, action, in.Name, p.Gone),
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpPlayerOut, error) {
+			pv.Will = inEnglishAll(p.Will())
+			return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to go ahead.", mcpTool(req)),
+				mcpPlayerOut{mcpPreview: pv, World: worldRef(sum), Action: string(action)}, nil
+		},
+		moved: "Who is in the game changed since the preview, so nothing was sent. Here is a fresh preview and code.",
+		act: func() (*mcp.CallToolResult, mcpPlayerOut, error) {
+			return s.mcpPlayerDone(ctx, req, sum, action, in.Name, in.Reason)
+		},
+	})
 }
 
 type mcpPlayerActionIn struct {
@@ -270,7 +257,7 @@ func consoleWill(sum world.Summary) []string {
 
 func (s *server) mcpConsole(ctx context.Context, req *mcp.CallToolRequest, in mcpConsoleIn) (*mcp.CallToolResult, mcpConsoleOut, error) {
 	// The code is spent before any check, so a refused confirm spends it too.
-	was, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpConsoleOut{}, err
 	}
@@ -285,30 +272,25 @@ func (s *server) mcpConsole(ctx context.Context, req *mcp.CallToolRequest, in mc
 		return nil, mcpConsoleOut{}, errors.New(inEnglish(i18n.M("server.console.not_running")))
 	}
 	shown := auditText(in.Command)
-	seen := sum.ID + "|running"
-	preview := func() (*mcp.CallToolResult, mcpConsoleOut, error) {
-		pv, err := s.mcpAsk(req, in, seen)
-		if err != nil {
-			return nil, mcpConsoleOut{}, err
-		}
-		pv.Will = consoleWill(sum)
-		return mcpText("Nothing has been sent yet. Call run_console_command again with the same arguments and confirm_code to send the command to %s.", sum.Name),
-			mcpConsoleOut{mcpPreview: pv, World: worldRef(sum), Command: shown}, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview()
-	}
-	if was.moved(seen) {
-		return mcpRetryPreview(preview, "The game on %s changed state since the preview, so nothing was sent. Here is a fresh preview and code.", sum.Name)
-	}
-	sent, failure, err := s.sendConsole(ctx, sum.ID, mcpActor(req), in.Command)
-	if err != nil {
-		return nil, mcpConsoleOut{}, s.mcpFail("send the console command", err)
-	}
-	if !failure.IsZero() {
-		return nil, mcpConsoleOut{}, errors.New(inEnglish(failure))
-	}
-	out := mcpConsoleOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), Command: sent.Command}
-	out.UntrustedReply, out.ReplyCut = cutUTF8(sent.Reply, maxReplyBytes)
-	return mcpText("The command was sent to %s; the game's answer is in untrusted_reply.", sum.Name), out, nil
+	return runTwoStep(s, req, in, call, twoStepTool[mcpConsoleOut]{
+		seen: sum.ID + "|running",
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpConsoleOut, error) {
+			pv.Will = consoleWill(sum)
+			return mcpText("Nothing has been sent yet. Call run_console_command again with the same arguments and confirm_code to send the command to %s.", sum.Name),
+				mcpConsoleOut{mcpPreview: pv, World: worldRef(sum), Command: shown}, nil
+		},
+		moved: fmt.Sprintf("The game on %s changed state since the preview, so nothing was sent. Here is a fresh preview and code.", sum.Name),
+		act: func() (*mcp.CallToolResult, mcpConsoleOut, error) {
+			sent, failure, err := s.sendConsole(ctx, sum.ID, mcpActor(req), in.Command)
+			if err != nil {
+				return nil, mcpConsoleOut{}, s.mcpFail("send the console command", err)
+			}
+			if !failure.IsZero() {
+				return nil, mcpConsoleOut{}, errors.New(inEnglish(failure))
+			}
+			out := mcpConsoleOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), Command: sent.Command}
+			out.UntrustedReply, out.ReplyCut = cutUTF8(sent.Reply, maxReplyBytes)
+			return mcpText("The command was sent to %s; the game's answer is in untrusted_reply.", sum.Name), out, nil
+		},
+	})
 }

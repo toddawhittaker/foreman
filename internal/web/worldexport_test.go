@@ -47,7 +47,7 @@ func (f *fakeExport) WriteZip(w io.Writer, _ string) error {
 // exportServer is a server with just what the export handler reads.
 func exportServer(t *testing.T, hn *harness) *server {
 	t.Helper()
-	return &server{cfg: hn.cfg, store: hn.store, worlds: hn.worlds, log: hn.slog, now: hn.clock.Now, render: mustRenderer(t)}
+	return &server{cfg: hn.cfg, store: hn.store, worlds: hn.worlds, game: hn.game, log: hn.slog, now: hn.clock.Now, render: mustRenderer(t)}
 }
 
 type exportCall struct {

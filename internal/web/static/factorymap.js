@@ -5,14 +5,6 @@
 
 (() => {
   const pollMs = 3000;
-  // The layout's JSON strings block; "Zoom {level}" is shared with the Generate page.
-  let strings = {};
-  try {
-    strings = JSON.parse(document.getElementById("i18n").textContent);
-  } catch {
-    strings = {};
-  }
-
   // One picture is watched at a time; a replaced region's observer is dropped.
   let observer = null;
 
@@ -40,7 +32,6 @@
         out: zoomBar.querySelector('[data-zoom="out"]'),
         fit: zoomBar.querySelector('[data-zoom="fit"]'),
       },
-      strings,
       say: (text) => { status.textContent = text; },
       keys: true,
     });

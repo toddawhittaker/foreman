@@ -117,7 +117,7 @@ func openAPIToolOperation(t apiTool) map[string]any {
 			"403": openAPIPlain("REST API access is off, or the request came from a web page."),
 			"404": openAPIError("No tool of this name for this token.", nil),
 			"405": openAPIPlain("The method is not POST."),
-			"413": openAPIPlain("The body is over 4 MiB."),
+			"413": openAPIPlain(fmt.Sprintf("The body is over %d MiB.", mcpMaxBody>>20)),
 			"415": openAPIError("The body is not application/json.", nil),
 			// A refusal's result, such as a preview, need not fit the output schema.
 			"422": openAPIError("The tool refused the call, or the arguments do not fit its schema. result holds what the tool gave, such as a fresh preview and confirm code.", map[string]any{}),

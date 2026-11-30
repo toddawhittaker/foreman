@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"maps"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -40,8 +39,6 @@ const (
 	PathGameDismiss = "/worlds/{id}/dismiss-result"
 )
 
-func gamePath(id, action string) string { return worldPath(id) + "/" + action }
-
 // The stop countdown field (SPEC 7.6): whole seconds from 0 to the
 // controller's limit; left empty it is the app setting, 60 until changed.
 var (
@@ -73,6 +70,7 @@ type gameRuns struct {
 	toasted   map[string]map[string]toastMark // by world id, the result toasts a page has shown, by key (DESIGN 6)
 	toastSeq  uint64                          // counts page loads and marks; see toastMark
 	followed  map[uint64]bool                 // page loads a switch's reload went on from, each honoured once
+	edited    map[string]uint64               // by world id, counts changes to the world's own record outside an action, such as a rename
 	changed   chan struct{}                   // closed and replaced when a result is stored, or when a snapshot is taken or deleted outside a task
 	closeOnce sync.Once
 }
@@ -104,7 +102,7 @@ type actionResult struct {
 
 func newGameRuns() *gameRuns {
 	g := &gameRuns{running: map[string]int{}, locking: map[string]int{}, results: map[string]actionResult{},
-		asides: map[string][]actionResult{}, cancelled: map[string]bool{}, toasted: map[string]map[string]toastMark{}, followed: map[uint64]bool{}, changed: make(chan struct{})}
+		asides: map[string][]actionResult{}, cancelled: map[string]bool{}, toasted: map[string]map[string]toastMark{}, followed: map[uint64]bool{}, edited: map[string]uint64{}, changed: make(chan struct{})}
 	g.ctx, g.cancel = context.WithCancel(context.Background())
 	return g
 }
@@ -253,6 +251,16 @@ func (g *gameRuns) state(id string) runState {
 	defer g.mu.Unlock()
 	res, ok := g.results[id]
 	return runState{Result: res, Ended: ok, Running: g.running[id] > 0}
+}
+
+// forget drops a deleted world's results, asides, cancel and toast marks.
+func (g *gameRuns) forget(id string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	delete(g.results, id)
+	delete(g.asides, id)
+	delete(g.cancelled, id)
+	delete(g.toasted, id)
 }
 
 func (g *gameRuns) result(id string) (actionResult, bool) {
@@ -407,23 +415,10 @@ func (g *gameRuns) watch() <-chan struct{} {
 
 func actor(u store.User) game.Actor { return game.Actor{UserID: u.ID, Username: u.Username} }
 
-// home is where setup and sign-in land: the Server page, or the world list
-// in a mode without server control.
-func (s *server) home() string {
-	if s.game == nil {
-		return PathWorlds
-	}
-	return PathServer
-}
+// home is where setup and sign-in land: the Server page.
+func (s *server) home() string { return PathServer }
 
 func (s *server) gameRoutes() {
-	if s.game == nil {
-		// No server control in this mode: the home page is the world list.
-		s.mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, PathWorlds, http.StatusSeeOther)
-		})
-		return
-	}
 	s.mux.HandleFunc("GET /{$}", s.requireUser(s.handleServer))
 	s.mux.HandleFunc("POST "+PathGameStart, s.requireUser(s.handleStart))
 	s.mux.HandleFunc("GET "+PathGameStop, s.requireUser(s.handleStopForm))
@@ -716,7 +711,7 @@ func (s *server) readCountdown(r *http.Request) (CountdownForm, game.StopOptions
 		return f, game.StopOptions{Countdown: s.stopCountdown(r.Context())}
 	}
 	n, err := strconv.Atoi(f.Countdown)
-	if err != nil || n < 0 || n > maxCountdownSeconds {
+	if err != nil || !countdownInRange(n) {
 		f.CountdownError = i18n.M("server.countdown.invalid", "max", maxCountdownSeconds)
 		return f, game.StopOptions{}
 	}
@@ -797,20 +792,29 @@ func (p StopPage) Problems() []Problem {
 	return problems(Problem{"countdown", p.CountdownError})
 }
 
-// fromQuery names the query value that says where a stop page's Cancel goes.
-const fromQuery = "from"
+// legacyReturnQuery is the old name of returnField on the stop and restart
+// pages, still read for links made before the rename.
+const legacyReturnQuery = "from"
+
+// stopReturn is where a stop page's Cancel goes: the page its address names
+// as returnField or, when it has none, as legacyReturnQuery; "" unless that
+// is one of Foreman's own pages (SPEC 14.17).
+func stopReturn(r *http.Request) string {
+	q := r.URL.Query()
+	if q.Has(returnField) {
+		return returnPath(q.Get(returnField))
+	}
+	return returnPath(q.Get(legacyReturnQuery))
+}
 
 // Path is where the form posts. It carries From, so a refused countdown shows
 // the page again with the same way back.
 func (p StopPage) Path() string {
-	to := gamePath(p.World.ID, "stop")
+	to := worldURL(PathGameStop, p.World.ID)
 	if p.Restart {
-		to = gamePath(p.World.ID, "restart")
+		to = worldURL(PathGameRestart, p.World.ID)
 	}
-	if p.From != "" {
-		to += "?" + fromQuery + "=" + url.QueryEscape(p.From)
-	}
-	return to
+	return withReturn(to, p.From)
 }
 
 // Back is where Cancel goes.
@@ -829,7 +833,7 @@ func (s *server) handleStopForm(w http.ResponseWriter, r *http.Request, u store.
 	restart := strings.HasSuffix(r.URL.Path, "/restart")
 	form := s.countdownForm(r.Context())
 	form.Online = s.online(r.Context(), sum.ID)
-	s.page(w, r, http.StatusOK, u.Username, StopPage{World: sum, Restart: restart, From: returnPath(r.URL.Query().Get(fromQuery)), CountdownForm: form})
+	s.page(w, r, http.StatusOK, u.Username, StopPage{World: sum, Restart: restart, From: stopReturn(r), CountdownForm: form})
 }
 
 // handleStop stops or restarts a world's game gracefully (SPEC 7.6, 7.8).
@@ -851,7 +855,7 @@ func (s *server) handleStop(w http.ResponseWriter, r *http.Request, u store.User
 	form, stop := s.readCountdown(r)
 	if !form.CountdownError.IsZero() {
 		form.Online = s.online(r.Context(), sum.ID)
-		s.page(w, r, http.StatusBadRequest, u.Username, StopPage{World: sum, Restart: restart, From: returnPath(r.URL.Query().Get(fromQuery)), CountdownForm: form})
+		s.page(w, r, http.StatusBadRequest, u.Username, StopPage{World: sum, Restart: restart, From: stopReturn(r), CountdownForm: form})
 		return
 	}
 	by, opts := actor(u), anywayOptions(r)
@@ -892,7 +896,7 @@ func (ForceStopPage) templateName() string { return "forcestop" }
 func (ForceStopPage) navItem() string      { return PathServer }
 
 // Path is where the confirmation posts.
-func (p ForceStopPage) Path() string { return gamePath(p.World.ID, "force-stop") }
+func (p ForceStopPage) Path() string { return worldURL(PathGameForce, p.World.ID) }
 
 func (s *server) handleForceStopForm(w http.ResponseWriter, r *http.Request, u store.User) {
 	sum, ok := s.findWorld(w, r, u)

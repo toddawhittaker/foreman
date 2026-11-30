@@ -426,12 +426,7 @@ func (s *server) favoriteFacts(p *WorldPage, r *http.Request) {
 // default map: it has no map settings files and no preset, as an imported
 // world has none.
 func (s *server) worldHasNoMap(id string) bool {
-	root, err := s.worlds.OpenWorld(id)
-	if err != nil {
-		return false
-	}
-	defer func() { _ = root.Close() }()
-	m, err := world.ReadMeta(root)
+	m, err := s.worlds.Meta(id)
 	if err != nil {
 		return false
 	}
@@ -441,7 +436,7 @@ func (s *server) worldHasNoMap(id string) bool {
 	}
 	hasFiles := false
 	for _, f := range []string{world.MapGenSettingsFile, world.MapSettingsFile} {
-		if _, err := root.Stat(path.Join(world.ConfigDir, f)); err == nil {
+		if _, err := s.worlds.Lstat(id, path.Join(world.ConfigDir, f)); err == nil {
 			hasFiles = true
 		}
 	}
@@ -466,28 +461,35 @@ func (FavoriteDeletePage) ListPath() string { return PathFavorites }
 // cannot read put an error on the chooser, so the form never shows other
 // settings than the world would get.
 func (f *GenerateForm) fillFromFiles(files world.FavoriteFiles) {
-	damaged := func() { f.FavoriteError = i18n.M("favorites.error.map_damaged") }
+	if !f.MapForm.fillFromFiles(f.Version, files) {
+		f.FavoriteError = i18n.M("favorites.error.map_damaged")
+	}
+}
+
+// fillFromFiles lays saved map files, a favorite's or a world's own, over
+// the preset (SPEC 5.6, 5.12). It is false when a file cannot be read; the
+// form may then be partly filled, so a caller that must keep the preset
+// fills a copy.
+func (f *MapForm) fillFromFiles(version string, files world.FavoriteFiles) bool {
 	if len(files.MapGenSettings) > 0 {
 		if _, ok := orderedMembers(files.MapGenSettings); !ok {
-			damaged()
-			return
+			return false
 		}
 		f.MapGen = mapGenFormFromFile(f.Line, f.cat, files.MapGenSettings)
 		f.MapGen.withPreset(mapGenFormForPreset(f.Line, f.cat, f.Preset))
 	}
 	if len(files.MapSettings) > 0 {
-		vals := mapSettingsValues(f.Version, f.Preset, files.MapSettings)
+		vals := mapSettingsValues(version, f.Preset, files.MapSettings)
 		if vals == nil {
-			damaged()
-			return
+			return false
 		}
 		var problems []Problem
-		if f.MapSettings, _, problems = readMapSettings(f.Version, f.Preset, vals); len(problems) > 0 {
-			damaged()
-			return
+		if f.MapSettings, _, problems = readMapSettings(version, f.Preset, vals); len(problems) > 0 {
+			return false
 		}
 	}
 	f.Modified = f.MapGen.Modified() || f.MapSettings.Modified()
+	return true
 }
 
 // mapSettingsValues is the post of the map-settings fields holding a
@@ -541,7 +543,7 @@ func mapSettingsValues(version, preset string, file []byte) url.Values {
 // cannot be made.
 func (s *server) favoriteMapFilesFrom(f *GenerateForm, nw *world.NewWorld, files world.FavoriteFiles, form url.Values) bool {
 	if nw.MapGenSettings == nil {
-		mg, ok := buildMapGen(f.MapGen, rawOrEmpty(f.MapGen.Raw.Value))
+		mg, ok := f.MapGen.file()
 		if !ok {
 			f.FormError = i18n.M("worlds.generate.error.settings")
 			return false

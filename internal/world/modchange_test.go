@@ -83,7 +83,7 @@ func TestApplyModsOnAGeneratedWorldWritesTheDefaultListFirst(t *testing.T) {
 		t.Fatal("a generated world should start with no mod list")
 	}
 	s := stage(t, m, "flib", "0.16.2")
-	if err := m.ApplyModsHeld(id, taken(id), ModChange{Add: []string{s}}, fingerprint(t, m, id)); err != nil {
+	if err := m.ApplyModsHeld(id, taken(t, m, id), ModChange{Add: []string{s}}, fingerprint(t, m, id)); err != nil {
 		t.Fatal(err)
 	}
 	got := readModListFile(t, dir)
@@ -109,7 +109,7 @@ func TestApplyModsKeepsUnknownModListKeys(t *testing.T) {
 	putModFor(t, dir, "flib", "0.16.2", "2.0")
 	writeFile(t, filepath.Join(dir, ModsDir, ModListFile),
 		`{"version":7,"mods":[{"name":"base","enabled":true,"version":"2.0.77"},{"name":"flib","enabled":true,"extra":[1]}]}`)
-	if err := m.ApplyModsHeld(id, taken(id), ModChange{Enabled: map[string]bool{"flib": false}}, fingerprint(t, m, id)); err != nil {
+	if err := m.ApplyModsHeld(id, taken(t, m, id), ModChange{Enabled: map[string]bool{"flib": false}}, fingerprint(t, m, id)); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(filepath.Join(dir, ModsDir, ModListFile)) //nolint:gosec // a test temp folder
@@ -147,7 +147,7 @@ func TestApplyModsRefusesBuiltinMods(t *testing.T) {
 		{Enabled: map[string]bool{"base": false}},
 		{Add: []string{stage(t, m, "space-age", "2.0.77")}},
 	} {
-		if err := m.ApplyModsHeld(id, taken(id), change, fingerprint(t, m, id)); !errors.Is(err, ErrBuiltinMod) {
+		if err := m.ApplyModsHeld(id, taken(t, m, id), change, fingerprint(t, m, id)); !errors.Is(err, ErrBuiltinMod) {
 			t.Fatalf("%+v: got %v, want ErrBuiltinMod", change, err)
 		}
 	}
@@ -170,7 +170,7 @@ func TestApplyModsNeverReplacesALocalMod(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(folder, "info.json"), `{"name":"mine","version":"1.0.0"}`)
 	s := stage(t, m, "mine", "1.1.0")
-	if err := m.ApplyModsHeld(id, taken(id), ModChange{Add: []string{s}}, fingerprint(t, m, id)); !errors.Is(err, ErrLocalMod) {
+	if err := m.ApplyModsHeld(id, taken(t, m, id), ModChange{Add: []string{s}}, fingerprint(t, m, id)); !errors.Is(err, ErrLocalMod) {
 		t.Fatalf("got %v, want ErrLocalMod", err)
 	}
 	if exists(filepath.Join(dir, ModsDir, "mine_1.1.0.zip")) || !exists(filepath.Join(folder, "info.json")) {
@@ -199,7 +199,7 @@ func TestApplyModsRefusesWhenTheFolderChanged(t *testing.T) {
 	fp := fingerprint(t, m, id)
 	putModFor(t, dir, "other", "1.0.0", "2.0")
 	s := stage(t, m, "flib", "0.16.2")
-	if err := m.ApplyModsHeld(id, taken(id), ModChange{Add: []string{s}}, fp); !errors.Is(err, ErrModsChanged) {
+	if err := m.ApplyModsHeld(id, taken(t, m, id), ModChange{Add: []string{s}}, fp); !errors.Is(err, ErrModsChanged) {
 		t.Fatalf("got %v, want ErrModsChanged", err)
 	}
 	if exists(filepath.Join(dir, ModsDir, "flib_0.16.2.zip")) || exists(filepath.Join(dir, ModsDir, ModListFile)) {
@@ -233,7 +233,7 @@ func TestApplyModsRefusesBeforeWritingWhenTheDiskIsFull(t *testing.T) {
 	s := stage(t, m, "flib", "0.16.2")
 	fp := fingerprint(t, m, id)
 	t.Cleanup(SetSpaceReserveForTest(1 << 62))
-	err := m.ApplyModsHeld(id, taken(id), ModChange{Add: []string{s}, Settings: []byte("x")}, fp)
+	err := m.ApplyModsHeld(id, taken(t, m, id), ModChange{Add: []string{s}, Settings: []byte("x")}, fp)
 	if !errors.Is(err, ErrNoSpace) {
 		t.Fatalf("got %v, want ErrNoSpace", err)
 	}
@@ -249,7 +249,7 @@ func TestApplyModsReplacesAndRemovesAndWritesSettings(t *testing.T) {
 	putModFor(t, dir, "gone", "1.0.0", "2.0")
 	s := stage(t, m, "flib", "0.16.2")
 	change := ModChange{Add: []string{s}, Remove: []string{"flib_0.16.1.zip", "gone_1.0.0.zip"}, Settings: []byte("settings")}
-	if err := m.ApplyModsHeld(id, taken(id), change, fingerprint(t, m, id)); err != nil {
+	if err := m.ApplyModsHeld(id, taken(t, m, id), change, fingerprint(t, m, id)); err != nil {
 		t.Fatal(err)
 	}
 	mods := filepath.Join(dir, ModsDir)
@@ -264,7 +264,7 @@ func TestApplyModsReplacesAndRemovesAndWritesSettings(t *testing.T) {
 func TestApplyModsRefusesARemoveOutsideTheModsFolder(t *testing.T) {
 	m, id, _ := checkWorld(t, "2.0.77", false)
 	for _, f := range []string{"../world.json", "x.txt", ".partial-1.zip", "missing_1.0.0.zip"} {
-		if err := m.ApplyModsHeld(id, taken(id), ModChange{Remove: []string{f}}, fingerprint(t, m, id)); !errors.Is(err, ErrModFile) {
+		if err := m.ApplyModsHeld(id, taken(t, m, id), ModChange{Remove: []string{f}}, fingerprint(t, m, id)); !errors.Is(err, ErrModFile) {
 			t.Fatalf("%s: got %v, want ErrModFile", f, err)
 		}
 	}

@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"context"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/auth"
 	"github.com/toddawhittaker/foreman/internal/config"
+	"github.com/toddawhittaker/foreman/internal/fakegame"
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/world"
@@ -72,6 +74,22 @@ type harness struct {
 	cfg    *config.Config
 	worlds *world.Manager
 	slog   *slog.Logger
+	// game is the handler's server control.
+	game *game.Controller
+}
+
+// testGame is the server control of a harness built without one: the real
+// controller over a fake Docker that holds no game images. Production
+// always has server control, so the handler does too.
+func testGame(t *testing.T, worlds *world.Manager, st *store.Store) *game.Controller {
+	t.Helper()
+	fake := fakegame.New(t, fakegame.Config{})
+	c, _ := startController(t, fake.Host(), worlds, st, io.Discard, func(c *game.Config) {
+		c.NoAutoPlayersRead = true
+		// A test's name may hold a comma, which no host path may.
+		c.HostDataDir = "/srv/foreman"
+	})
+	return c
 }
 
 // newHarness builds the handler over a real store in a temporary directory.
@@ -82,7 +100,7 @@ func newHarness(t *testing.T, env map[string]string) *harness {
 }
 
 // newHarnessWith is newHarness with server control made by makeGame, when
-// it is not nil.
+// it is not nil, else by testGame.
 func newHarnessWith(t *testing.T, env map[string]string, makeGame func(*world.Manager, *store.Store) *game.Controller) *harness {
 	t.Helper()
 	return newHarnessNets(t, env, makeGame, nil)
@@ -120,10 +138,10 @@ func newHarnessDeps(t *testing.T, env map[string]string, makeGame func(*world.Ma
 	if err != nil {
 		t.Fatalf("world manager: %v", err)
 	}
-	var ctrl *game.Controller
-	if makeGame != nil {
-		ctrl = makeGame(worlds, st)
+	if makeGame == nil {
+		makeGame = func(worlds *world.Manager, st *store.Store) *game.Controller { return testGame(t, worlds, st) }
 	}
+	ctrl := makeGame(worlds, st)
 	d := Deps{Config: cfg, Store: st, Worlds: worlds, Game: ctrl, Log: logger, Now: clock.Now}
 	edit(&d)
 	h, err := NewHandler(d)
@@ -132,7 +150,7 @@ func newHarnessDeps(t *testing.T, env map[string]string, makeGame func(*world.Ma
 	}
 	// Live pages and actions end before the store closes, as in main.
 	t.Cleanup(h.Close)
-	return &harness{t: t, h: h, store: st, clock: clock, logs: logs, cfg: cfg, worlds: worlds, slog: logger}
+	return &harness{t: t, h: h, store: st, clock: clock, logs: logs, cfg: cfg, worlds: worlds, slog: logger, game: ctrl}
 }
 
 func (hn *harness) serve(r *http.Request) *httptest.ResponseRecorder {
@@ -299,6 +317,20 @@ func TestPublicURLOriginIsTrustedForPosts(t *testing.T) {
 	}
 	if got := post(nil, "https://foreman.example.com"); got != http.StatusForbidden {
 		t.Errorf("public origin without FOREMAN_PUBLIC_URL: %d, want 403", got)
+	}
+	// A browser leaves the scheme's default port out of Origin, so a public
+	// URL that writes it still matches (SPEC 12.3, 14).
+	for raw, origin := range map[string]string{
+		"https://foreman.example.com:443/": "https://foreman.example.com",
+		"http://foreman.example.com:80":    "http://foreman.example.com",
+		"https://Foreman.Example.com":      "https://foreman.example.com",
+	} {
+		if got := post(map[string]string{"FOREMAN_PUBLIC_URL": raw}, origin); got != http.StatusSeeOther {
+			t.Errorf("origin %s with FOREMAN_PUBLIC_URL %s: %d, want 303", origin, raw, got)
+		}
+	}
+	if got := post(map[string]string{"FOREMAN_PUBLIC_URL": "https://foreman.example.com:8443"}, "https://foreman.example.com"); got != http.StatusForbidden {
+		t.Errorf("origin without a port that is not the default: %d, want 403", got)
 	}
 }
 

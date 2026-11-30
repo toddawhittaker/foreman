@@ -13,11 +13,11 @@ import (
 	"time"
 )
 
-// The automatic snapshot taken before the autosave tidy (SPEC 6.2, 11.6).
-const (
-	ReasonAutosaves      = "autosaves"
-	LabelBeforeAutosaves = "Before autosave tidy"
-)
+// The reason and label of the automatic snapshot taken before the autosave
+// tidy (SPEC 6.2, 11.6).
+const ReasonAutosaves Reason = "autosaves"
+
+const LabelBeforeAutosaves = "Before autosave tidy"
 
 const (
 	autosavePrefix     = "_autosave"
@@ -228,9 +228,10 @@ func (m *Manager) PlanAutosaveTidyHeld(id string, slots int, loaded string) (t A
 // ApplyAutosaveTidyHeld makes the tidy's file changes in order (SPEC
 // 11.6). A rename keeps the file's modification time. The caller holds
 // Lock(id) and has written the audit entry; before is the snapshot it took
-// for the tidy, and any other is refused (SPEC 6.2).
+// for the tidy, and any other is refused (SPEC 6.2). A world a newer
+// Foreman wrote is refused here too (SPEC 5.1).
 func (m *Manager) ApplyAutosaveTidyHeld(id string, before Snapshot, t AutosaveTidy) error {
-	if err := checkSnapshotFirst(id, before); err != nil {
+	if err := m.checkSnapshotFirst(id, before); err != nil {
 		return err
 	}
 	root, err := m.OpenWorld(id)
@@ -238,6 +239,10 @@ func (m *Manager) ApplyAutosaveTidyHeld(id string, before Snapshot, t AutosaveTi
 		return err
 	}
 	defer func() { _ = root.Close() }()
+	// The plan read world.json before the snapshot; read it again here.
+	if err := m.changeableNow(root); err != nil {
+		return err
+	}
 	return applyTidySteps(root, t.steps())
 }
 

@@ -150,7 +150,8 @@ func TestRetriedCrashLoopStopKeepsOutOfMemory(t *testing.T) {
 	d.Restart(cid)
 	d.SetCallFailure("POST", "stop", 500, "daemon busy")
 	r.c.tick(ctx)
-	if st := r.c.Status(id); st.State != StateCrashLooping || st.Crash.Kind != crashreasons.OutOfMemory {
+	// Crashed until the crash-loop stop holds (SPEC 8.9).
+	if st := r.c.Status(id); st.State != StateCrashed || st.Crash.Kind != crashreasons.OutOfMemory {
 		t.Fatalf("on the look that found the loop: state %s, kind %q", st.State, st.Crash.Kind)
 	}
 	stops := func() int { return len(r.calls("POST /containers/" + cid + "/stop")) }

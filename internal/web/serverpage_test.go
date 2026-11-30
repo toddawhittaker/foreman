@@ -206,11 +206,12 @@ func TestNetworkRefusalIsShown(t *testing.T) {
 
 var reAnnounce = regexp.MustCompile(`<div hx-swap-oob="innerHTML:#announcer">([^<]*)</div>`)
 
-var reToast = regexp.MustCompile(`<div class="toast toast--(\w+)" data-toast(?: data-toast-key="[^"]*")?(?: data-drop="[^"]*")?>\s*(?:data: )?<p class="toast__text"><strong>[^<]*</strong> <span data-toast-text>(.*?)</span></p>`)
+var reToast = regexp.MustCompile(`<div class="toast toast--(\w+)" data-toast(?: data-toast-key="[^"]*")?(?: data-drop="[^"]*")?(?: data-said)?>\s*(?:data: )?<p class="toast__text"><strong>[^<]*</strong> <span data-toast-text>(.*?)</span></p>`)
 
 // DESIGN 7.5, A2: a live page reads out a state change, and a failed
 // operation in its place; a finished one's result is a toast, which reads
-// itself out (DESIGN 6). The first send is silent.
+// itself out (DESIGN 6) unless the update has a sentence, which then reads
+// the toast first. The first send is silent.
 func TestLiveAnnouncements(t *testing.T) {
 	r := newTestRenderer(t)
 	var toasted string
@@ -274,7 +275,10 @@ func TestLiveAnnouncements(t *testing.T) {
 	restored := serverCase(game.StateRunning, func(p *ServerPage) {
 		p.Result, p.HaveResult = actionResult{Action: game.AuditRestore, At: msgT0}, true
 	})
-	if got := send(l, restored); got != "Server is now running" || !strings.HasPrefix(toasted, "success: The world is restored") {
+	// The toast's words go first in the update's sentence, so the state
+	// read with them does not replace them (DESIGN 7.5).
+	if got := send(l, restored); !strings.HasPrefix(got, "Done: The world is restored") || !strings.HasSuffix(got, " Server is now running") ||
+		!strings.HasPrefix(toasted, "success: The world is restored") {
 		t.Errorf("restore: said %q, toasts %q", got, toasted)
 	}
 	if got := send(l, restored); got != "" || toasted != "" {

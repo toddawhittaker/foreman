@@ -5,4 +5,4 @@ package web
 const PathNewMap = "/worlds/{id}/new-map"
 
 // newMapPath is the map settings page of the world id.
-func newMapPath(id string) string { return worldPath(id) + "/new-map" }
+func newMapPath(id string) string { return worldURL(PathNewMap, id) }

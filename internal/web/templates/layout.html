@@ -137,6 +137,10 @@
 </main>
 <div id="announcer" class="visually-hidden" aria-live="polite"></div>
 <div id="alerts" class="visually-hidden" role="alert"></div>
+{{- if .User}}
+{{- /* The note live.js shows when live updates stop, which it clones (DESIGN 7.3, SPEC 16.3). */}}
+<template id="live-lost-note">{{template "message" (message "note" (t "js.live.stopped") "id" "live-lost")}}</template>
+{{- end}}
 <script type="application/json" id="i18n">{{jsStrings}}</script>
 </body>
 </html>
@@ -153,9 +157,7 @@
 {{define "about-details" -}}
 {{- /* A newer release from the background check (SPEC 14.10, 17). */}}
 {{- if .Newer}}
-<div class="message message--note" id="about-newer">
-  <p><strong>{{t "common.label.note"}}</strong> {{tHTML "about.newer" "version" .Newer "link" (extLink .NewerURL "about.newer.link")}}</p>
-</div>
+{{template "message" (message "note" (tHTML "about.newer" "version" .Newer "link" (extLink .NewerURL "about.newer.link")) "id" "about-newer")}}
 {{- end}}
 <dl class="about__facts" id="about-facts">
   {{- /* A release version, else the commit names the build; a build with neither is a development build. */}}
@@ -204,19 +206,19 @@
 {{/* The error summary at the top of a form (DESIGN 7.2). Takes []Problem. Its heading is an h2; "summary-h3" is the same summary for a form inside a section that is already an h2. */}}
 {{define "summary" -}}
 {{with .}}
-<div class="message message--error" id="error-summary" tabindex="-1" autofocus>
+{{template "message-open" (message "error" nil "id" "error-summary" "focus" true "autofocus" true)}}
   <h2 id="error-summary-heading">{{template "summary-title" .}}</h2>
   {{template "summary-list" .}}
-</div>
+{{template "message-close"}}
 {{end}}
 {{- end}}
 
 {{define "summary-h3" -}}
 {{with .}}
-<div class="message message--error" id="error-summary" tabindex="-1" autofocus>
+{{template "message-open" (message "error" nil "id" "error-summary" "focus" true "autofocus" true)}}
   <h3 id="error-summary-heading">{{template "summary-title" .}}</h3>
   {{template "summary-list" .}}
-</div>
+{{template "message-close"}}
 {{end}}
 {{- end}}
 
@@ -288,7 +290,7 @@
      text where a link would lead to the page shown), then the page shown,
      marked current. Takes the steps from crumbs. */}}
 {{define "crumb" -}}
-<nav class="crumb" aria-label="{{t "common.crumb.label"}}"><ol role="list">{{range .}}<li>{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else if .Current}}<span aria-current="page">{{.Label}}</span>{{else}}<span>{{.Label}}</span>{{end}}</li>{{end}}</ol></nav>
+<nav class="crumb" aria-label="{{t "common.crumb.label"}}"><ol role="list">{{range .}}<li>{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else if .Current}}<span aria-current="page"{{with .ID}} id="{{.}}"{{end}}>{{.Label}}</span>{{else}}<span>{{.Label}}</span>{{end}}</li>{{end}}</ol></nav>
 {{- end}}
 
 {{/* The Worlds area's own pages: the list, Favorites and Deleted worlds

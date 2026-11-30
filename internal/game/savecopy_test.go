@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/docker/dockertest"
 	"github.com/toddawhittaker/foreman/internal/fakegame"
 	saveplayersmod "github.com/toddawhittaker/foreman/internal/game/saveplayers"
@@ -127,7 +128,7 @@ func (r *saveCopyRig) workDir(c dockertest.Container) string {
 	if !ok {
 		r.t.Fatalf("container name %q", c.Name)
 	}
-	return filepath.Join(r.data, previewDir, folder)
+	return filepath.Join(datadir.Previews(r.data), folder)
 }
 
 // finish writes the output as the helper would and ends the container.
@@ -776,4 +777,76 @@ func TestUserOperationCancelsAReadInsteadOfBeingBusy(t *testing.T) {
 			t.Errorf("%d read containers left", n)
 		}
 	})
+}
+
+// SPEC 14.8: a missing mod-settings.dat is nothing to copy, but a missing
+// world is an error, not an empty copy.
+func TestCopyModSettingsMissingWorldIsAnError(t *testing.T) {
+	r := newSaveCopyRig(t)
+	dir := r.workDirRoot(t)
+	if err := dir.Mkdir(world.ModsDir, world.DirMode); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyModSettings(r.worlds, r.id, dir); err != nil {
+		t.Fatalf("with a settings file: %v", err)
+	}
+	if err := os.Remove(filepath.Join(r.worldDir(r.id), world.ModsDir, world.ModSettingsFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyModSettings(r.worlds, r.id, dir); err != nil {
+		t.Errorf("with no settings file: %v, want nil", err)
+	}
+	if err := os.RemoveAll(r.worldDir(r.id)); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyModSettings(r.worlds, r.id, dir); !errors.Is(err, world.ErrWorldGone) {
+		t.Errorf("a missing world: err = %v, want world.ErrWorldGone", err)
+	}
+}
+
+// SPEC 14.8: only a missing save is "save not found"; a missing world or a
+// fault opening it is its own error.
+func TestLinkSaveFaults(t *testing.T) {
+	r := newSaveCopyRig(t)
+	dir := r.workDirRoot(t)
+	if _, err := r.c.linkSave(r.id, "nothere.zip", dir, "x"); !errors.Is(err, world.ErrSaveNotFound) {
+		t.Errorf("a missing save: err = %v, want ErrSaveNotFound", err)
+	}
+	if os.Geteuid() != 0 {
+		wd := r.worldDir(r.id)
+		if err := os.Chmod(wd, 0); err != nil {
+			t.Fatal(err)
+		}
+		_, err := r.c.linkSave(r.id, "base.zip", dir, "x")
+		_ = os.Chmod(wd, 0o700) //nolint:gosec // a folder needs its search bit back to be removed
+		if err == nil || errors.Is(err, world.ErrSaveNotFound) {
+			t.Errorf("a world that cannot be opened: err = %v, want its own fault", err)
+		}
+	}
+	if err := os.RemoveAll(r.worldDir(r.id)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.c.linkSave(r.id, "base.zip", dir, "x"); !errors.Is(err, world.ErrWorldGone) || errors.Is(err, world.ErrSaveNotFound) {
+		t.Errorf("a missing world: err = %v, want world.ErrWorldGone", err)
+	}
+}
+
+// workDirRoot makes a work folder under the preview folder and opens it.
+func (r *saveCopyRig) workDirRoot(t *testing.T) *os.Root {
+	t.Helper()
+	base, err := r.c.previewBase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = base.Close() })
+	name, err := newWorkDir(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := base.OpenRoot(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = dir.Close() })
+	return dir
 }

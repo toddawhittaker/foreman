@@ -11,18 +11,14 @@
 {{with .Page}}
 {{- if .Nothing}}
 {{- if .FileChanged}}
-<div class="message message--note" id="file-changed" tabindex="-1" autofocus>
-  <p><strong>{{t "common.label.note"}}</strong> {{t "settings.preview.nothing_left"}}</p>
-</div>
+{{template "message" (message "note" (t "settings.preview.nothing_left") "id" "file-changed" "focus" true "autofocus" true)}}
 {{- else}}
 <p>{{t "settings.preview.nothing"}}</p>
 {{- end}}
 <div class="actions"><a href="{{.BackPath}}" class="button">{{t "settings.preview.back_fresh"}}</a></div>
 {{- else}}
 {{- if .FileChanged}}
-<div class="message message--warning" id="file-changed" tabindex="-1" autofocus>
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "settings.preview.changed" "file" .File}}</p>
-</div>
+{{template "message" (message "warning" (t "settings.preview.changed" "file" .File) "id" "file-changed" "focus" true "autofocus" true)}}
 {{- end}}
 {{- if .Settings}}
 <section class="panel" aria-labelledby="changes-heading">
@@ -89,9 +85,7 @@
 </section>
 {{- end}}
 {{- range .Notes}}
-<div class="message message--note"{{with .ID}} id="{{.}}"{{end}}>
-  <p><strong>{{t "common.label.note"}}</strong> {{msg .Text}}</p>
-</div>
+{{template "message" (message "note" (msg .Text) "id" .ID)}}
 {{- end}}
 <form method="post" action="{{.ConfirmPath}}" class="panel" aria-labelledby="steps-heading">
   <h2 id="steps-heading">{{t "common.confirm.will"}}</h2>

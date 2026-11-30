@@ -49,7 +49,7 @@ func TestReadMapFormUsesTheCatalogue(t *testing.T) {
 	cat := moddedCatalogue()
 	field := fieldName("moshine", "moshine_ore", "size")
 	form := url.Values{
-		"mode": {modeSettings}, "preset": {defaultPreset}, "filled_from": {defaultPreset},
+		"preset": {defaultPreset}, "filled_from": {defaultPreset},
 		settingsShown: {"1"}, "map_key": {"2.1|1"}, mgSeed: {"7"}, field: {"200"},
 	}
 	f, files, ok := readMapForm(form, kindGenerate, mapInput{Line: "2.1", Cat: cat, MapKey: "2.1|1", Version: "2.1.24"})
@@ -69,7 +69,7 @@ func TestReadMapFormUsesTheCatalogue(t *testing.T) {
 
 func TestReadMapFormRefillsForAnotherCatalogue(t *testing.T) {
 	// Settings laid out for another key are filled again from the preset.
-	form := url.Values{"mode": {modeSettings}, "preset": {defaultPreset}, "filled_from": {defaultPreset}, settingsShown: {"1"}, "map_key": {"2.1|0"}}
+	form := url.Values{"preset": {defaultPreset}, "filled_from": {defaultPreset}, settingsShown: {"1"}, "map_key": {"2.1|0"}}
 	f, _, ok := readMapForm(form, kindGenerate, mapInput{Line: "2.1", Cat: moddedCatalogue(), MapKey: "2.1|1", Version: "2.1.24", Stale: true})
 	if ok || !f.Reset {
 		t.Errorf("ok %v, reset %v", ok, f.Reset)
@@ -79,10 +79,14 @@ func TestReadMapFormRefillsForAnotherCatalogue(t *testing.T) {
 	}
 }
 
-func TestReadMapFormExchangeString(t *testing.T) {
-	form := url.Values{"mode": {modeExchange}, "exchange": {""}}
-	f, _, ok := readMapForm(form, kindGenerate, mapInput{Line: "2.1", Cat: moddedCatalogue(), MapKey: "2.1|1", Version: "2.1.24"})
-	if ok || f.ExchangeError.Key != "worlds.generate.error.exchange_empty" {
+// SPEC 5.6: a map form takes no exchange string; useExchange, which only
+// MCP calls, makes the map from one, and refuses an empty one.
+func TestUseExchangeRefusesAnEmptyString(t *testing.T) {
+	f, _, ok := readMapForm(url.Values{}, kindGenerate, mapInput{Line: "2.1", Cat: moddedCatalogue(), MapKey: "2.1|1", Version: "2.1.24"})
+	if !ok || f.FromExchange {
+		t.Fatalf("the preset's form: ok %v, from exchange %v", ok, f.FromExchange)
+	}
+	if _, ok := f.useExchange("", "2.1.24", generateOtherLine); ok || f.ExchangeError.Key != "worlds.generate.error.exchange_empty" {
 		t.Errorf("ok %v, error %v", ok, f.ExchangeError)
 	}
 }

@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { countClicks, expectWithin } from "./clicks.js";
 import { openNewMap, newMapPath, oldGameStep1, planetPictures, typedVersion } from "./newmap.js";
 import type { Page } from "@playwright/test";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 // SPEC 5.6: Generate makes a world that has no save; its map is made when it
@@ -945,4 +945,24 @@ test.describe("the Generate world button in forced colours", () => {
     const results = await new AxeBuilder({ page }).include("#generate-button").withTags(wcagTags).analyze();
     expect(results.violations, "axe on the Generate world button with forced colours, dark").toEqual([]);
   });
+});
+
+// SPEC 5.12: when the favorites cannot be read, step 1 says so where the
+// chooser stands, as an error, never that there are none, and the rest of the form works.
+test("step 1 says the favorites could not be read", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+  await setUp(page, foreman, fakeGame!);
+  const dir = join(foreman.dataDir, "favorites");
+  chmodSync(dir, 0);
+  try {
+    await page.goto("/generate");
+    await expect(page.locator("#favorite-chooser-unreadable")).toContainText("Foreman could not read the favorites.");
+    // A failure, so an Error box led by its word (DESIGN 7.3).
+    await expect(page.locator("#favorite-chooser-unreadable")).toHaveClass(/\bmessage--error\b/);
+    await expect(page.locator("#favorite-chooser-unreadable strong").first()).toHaveText("Error:");
+    await expect(page.locator("#favorite-chooser-empty")).toHaveCount(0);
+    await expect(page.locator("#generate-button")).toBeVisible();
+    await checkPage(page);
+  } finally {
+    chmodSync(dir, 0o750);
+  }
 });

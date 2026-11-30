@@ -126,6 +126,13 @@ func (h *consoleHistory) add(id string, e consoleEntry) {
 	h.byWorld[id] = list
 }
 
+// forget drops a deleted world's entries.
+func (h *consoleHistory) forget(id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.byWorld, id)
+}
+
 // list returns a copy, oldest first, with the newest marked.
 func (h *consoleHistory) list(id string) []consoleEntry {
 	h.mu.Lock()
@@ -237,12 +244,6 @@ func (ConsolePage) CommandLimit() int { return maxCommandLength }
 func (ConsolePage) MaxLines() int { return game.LogBufferLines }
 
 func (s *server) consoleRoutes() {
-	if s.game == nil {
-		s.mux.HandleFunc("GET "+PathConsole, func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, PathWorlds, http.StatusSeeOther)
-		})
-		return
-	}
 	s.mux.HandleFunc("GET "+PathConsole, s.requireUser(s.handleConsole))
 	s.mux.HandleFunc("POST "+PathConsoleSend, s.requireUser(s.handleConsoleSend))
 	s.handleLong("GET "+PathConsoleEvents, s.requireUser(s.handleConsoleEvents))

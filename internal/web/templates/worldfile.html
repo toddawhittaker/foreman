@@ -22,13 +22,9 @@
     <div><dt>{{t "worldimport.fact.loads"}}</dt><dd>{{if .Info.LoadSave}}<code>{{.Info.LoadSave}}</code>{{else}}{{t "worldimport.loads.none"}}{{end}}</dd></div>
   </dl>
   {{- if .Info.GamePasswordSet}}
-  <div class="message message--warning" id="world-file-password-warning">
-    <p><strong>{{t "common.label.warning"}}</strong> {{t "worldimport.password_warning"}}</p>
-  </div>
+  {{template "message" (message "warning" (t "worldimport.password_warning") "id" "world-file-password-warning")}}
   {{- end}}
-  <div class="message message--warning" id="world-file-mods-warning">
-    <p><strong>{{t "common.label.warning"}}</strong> {{t "worldimport.mods_warning"}}</p>
-  </div>
+  {{template "message" (message "warning" (t "worldimport.mods_warning") "id" "world-file-mods-warning")}}
   {{template "required-note"}}
   <input type="hidden" name="{{.StagedField}}" value="{{.Staged}}">
   <div class="field">
@@ -40,7 +36,6 @@
     <p class="error" id="world-file-name-error"><strong>{{t "common.error.label"}}</strong> {{msg .NameError}}</p>
     {{- end}}
   </div>
-  {{- if .CanDownload}}
   {{- if .ImageHere}}
   <p id="world-file-image">{{t "worldimport.image.here" "version" .Info.GameVersion}}</p>
   {{- else}}
@@ -48,7 +43,6 @@
     <label class="check"><input type="checkbox" id="world-file-download" name="download" aria-describedby="world-file-download-hint"{{if .Download}} checked{{end}}> {{t "worlds.import.download.label"}}</label>
     <p class="hint" id="world-file-download-hint">{{tHTML "worlds.import.download.hint" "image" (code "factoriotools/factorio")}}</p>
   </div>
-  {{- end}}
   {{- end}}
   {{template "form-foot" (formFoot "submit" (t "worldimport.button") "submitID" "act-import-world-file" "cancel" .ImportPath "cancelText" (t "worlds.cancel"))}}
 </form>

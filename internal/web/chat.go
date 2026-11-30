@@ -88,12 +88,6 @@ func (p ChatPage) liveURL() string {
 }
 
 func (s *server) chatRoutes() {
-	if s.game == nil {
-		s.mux.HandleFunc("GET "+PathChat, func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, PathWorlds, http.StatusSeeOther)
-		})
-		return
-	}
 	s.mux.HandleFunc("GET "+PathChat, s.requireUser(s.handleChat))
 	s.mux.HandleFunc("POST "+PathChatSend, s.requireUser(s.handleChatSend))
 	s.handleLong("GET "+PathChatEvents, s.requireUser(s.handleChatEvents))

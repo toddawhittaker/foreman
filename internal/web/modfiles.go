@@ -90,17 +90,12 @@ func (s *server) stagedInfo(name string) (world.ModInfo, error) {
 // change may read and remove and no other upload's temp file can be taken for.
 func (s *server) receiveStaged(r *http.Request, worlds *os.Root, field string, limit int64, values map[string]string) (uploaded, error) {
 	create := func() (*os.File, string, error) { return world.CreateModTemp(worlds) }
-	return receiveInto(r, worlds, create, field, s.worlds.Dirs().Worlds, limit, values)
+	return receiveInto(r, create, worlds.Remove, field, s.worlds.Dirs().Worlds, limit, values)
 }
 
 // hasModSettings reports whether the world has a mod-settings.dat.
 func (s *server) hasModSettings(id string) bool {
-	root, err := s.worlds.OpenWorld(id)
-	if err != nil {
-		return false
-	}
-	defer func() { _ = root.Close() }()
-	st, err := root.Lstat(path.Join(world.ModsDir, world.ModSettingsFile))
+	st, err := s.worlds.Lstat(id, path.Join(world.ModsDir, world.ModSettingsFile))
 	return err == nil && st.Mode().IsRegular()
 }
 
@@ -247,19 +242,13 @@ func (s *server) handleSettingsUpload(w http.ResponseWriter, r *http.Request, u 
 
 // handleSettingsDownload sends the world's mod-settings.dat (SPEC 9.6).
 func (s *server) handleSettingsDownload(w http.ResponseWriter, r *http.Request, u store.User) {
-	root, err := s.worlds.OpenWorld(r.PathValue("id"))
-	if err != nil {
-		s.notFoundOrFail(w, r, u, "open world", err)
-		return
-	}
-	defer func() { _ = root.Close() }()
+	id := r.PathValue("id")
 	name := path.Join(world.ModsDir, world.ModSettingsFile)
-	st, err := root.Lstat(name)
-	if err != nil || !st.Mode().IsRegular() {
+	f, st, err := s.worlds.OpenFile(id, name)
+	if errors.Is(err, world.ErrNotRegular) {
 		s.notFound(w, r, u)
 		return
 	}
-	f, err := root.Open(name)
 	if err != nil {
 		s.notFoundOrFail(w, r, u, "open mod-settings.dat", err)
 		return

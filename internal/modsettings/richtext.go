@@ -1,13 +1,31 @@
 package modsettings
 
 import (
+	"encoding/json"
 	"html"
 	"html/template"
 	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/toddawhittaker/foreman/internal/mapgen"
 )
+
+// Labeller resolves a localised name from the sections, as ResolveLocalised
+// does, then strips its rich text and cuts it as StripRichText does. A name
+// that does not resolve, or is empty once stripped, gives false, so the
+// caller shows the name itself.
+func Labeller(sections ...LocaleSections) mapgen.Labeller {
+	return func(loc json.RawMessage) (string, bool) {
+		s, ok := ResolveLocalised(loc, sections...)
+		if !ok {
+			return "", false
+		}
+		s = StripRichText(s)
+		return s, s != ""
+	}
+}
 
 // MaxLabelChars is the longest label, in characters, Foreman shows for a name
 // a mod supplies, such as a planet or autoplace control (SPEC 14.6).

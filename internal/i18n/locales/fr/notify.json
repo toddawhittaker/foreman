@@ -25,6 +25,7 @@
   "notify.event.short.token_expiring": "expiration d’un jeton d’API",
   "notify.edit": "Modifier",
   "notify.edit.named": "Modifier le webhook {preset} vers {host}",
+  "notify.edit.changed": "Ce webhook a changé depuis l’ouverture de cette page, donc rien n’a été enregistré. Le formulaire affiche maintenant les réglages actuels. Refaites vos modifications.",
   "notify.delete.named": "Supprimer le webhook {preset} vers {host}",
   "notify.delete.question": "Supprimer le webhook {preset} vers {host} ?",
   "notify.delete.stops": "Ne plus lui envoyer de messages.",

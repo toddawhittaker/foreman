@@ -227,7 +227,7 @@ func TestNewHandlerAppliesSavedRetention(t *testing.T) {
 	if err := hn.store.SetAppSetting(context.Background(), settingSnapshotRetention.Name, "7", "alice", hn.clock.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewHandler(Deps{Config: hn.cfg, Store: hn.store, Worlds: hn.worlds, Log: hn.slog, Now: hn.clock.Now}); err != nil {
+	if _, err := NewHandler(Deps{Config: hn.cfg, Store: hn.store, Worlds: hn.worlds, Game: hn.game, Log: hn.slog, Now: hn.clock.Now}); err != nil {
 		t.Fatal(err)
 	}
 	if hn.worlds.KeepAutomatic() != 7 {

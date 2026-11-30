@@ -15,6 +15,10 @@ import (
 // MountinfoPath is where Foreman finds its own container ID.
 const MountinfoPath = docker.MountinfoPath
 
+// FactoryMapsDir is the data directory's folder of factory map pictures, one
+// folder per world (SPEC 5.16), for a caller that opens it under a root.
+const FactoryMapsDir = "factorymaps"
+
 // Database returns the path of the app database inside dataDir.
 func Database(dataDir string) string { return filepath.Join(dataDir, "foreman.db") }
 
@@ -29,6 +33,14 @@ func Imports(dataDir string) string { return filepath.Join(dataDir, "import") }
 
 // Favorites returns the folder that holds the favorites (SPEC 5.12).
 func Favorites(dataDir string) string { return filepath.Join(dataDir, "favorites") }
+
+// FactoryMaps returns the folder that holds each world's factory map
+// pictures, never in a world or a snapshot (SPEC 5.16).
+func FactoryMaps(dataDir string) string { return filepath.Join(dataDir, FactoryMapsDir) }
+
+// Previews returns the folder that holds a preview's work folder while the
+// preview runs (SPEC 5.6).
+func Previews(dataDir string) string { return filepath.Join(dataDir, "previews") }
 
 // Inspector reads a container's mounts. *docker.Client satisfies it.
 type Inspector interface {

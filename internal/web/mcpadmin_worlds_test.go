@@ -15,6 +15,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/toddawhittaker/foreman/internal/auth"
+	"github.com/toddawhittaker/foreman/internal/i18n"
+	"github.com/toddawhittaker/foreman/internal/mapexchange"
 	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
@@ -528,5 +530,142 @@ func TestRefusedDeleteWritesNoAudit(t *testing.T) {
 	}
 	if got := r.auditOf(AuditWorldDelete); len(got) != 0 {
 		t.Errorf("refused deletes were audited: %+v", got)
+	}
+}
+
+// SPEC 5.6, 21.7: generate_world with a map exchange string writes the
+// string's two files and its seed, passes no preset, and audits the way.
+func TestMCPGenerateWorldFromAnExchangeString(t *testing.T) {
+	r := newWorldsRig(t)
+	str := fixture(t, "2.0.77.txt")
+	res, out := call(t, r.cs, "generate_world", map[string]any{"name": "Exchanged", "game_version": "2.0.77", "map_exchange_string": str, "seed": "not a seed"})
+	if res.IsError {
+		t.Fatalf("generate: %s", resultText(res))
+	}
+	id := out["world"].(map[string]any)["id"].(string)
+	want, err := mapexchange.Decode(str)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.config(id, world.MapGenSettingsFile); !got.Found || string(got.Data) != string(want.MapGenSettings) {
+		t.Errorf("map-gen-settings.json %q", got.Data)
+	}
+	if got := r.config(id, world.MapSettingsFile); !got.Found || string(got.Data) != string(want.MapSettings) {
+		t.Errorf("map-settings.json %q", got.Data)
+	}
+	if m := r.meta(id); m.NewMap == nil || m.NewMap.Seed == nil || m.NewMap.Preset != "" {
+		t.Errorf("new_map %+v", m.NewMap)
+	}
+	if got := r.auditOf(AuditGenerate); len(got) != 1 || got[0].Detail != "exchange, 2.0.77, space age true" {
+		t.Errorf("audit: %+v", got)
+	}
+}
+
+// SPEC 5.6, 21.7: generate_world refuses a string it cannot use, with the
+// page's words, and makes no world.
+func TestMCPGenerateWorldRefusesAnExchangeStringThatDoesNotFit(t *testing.T) {
+	r := newWorldsRig(t)
+	before := r.worldCount()
+	for _, c := range []struct {
+		version, str, want string
+	}{
+		{"2.0.77", ">>>not a string<<<", "Foreman could not read this as a map exchange string."},
+		{"2.0.77", strings.Repeat("A", mapexchange.MaxInputBytes+1), "This text is too long"},
+		{"2.0.77", fixture(t, "2.1.24.txt"), "made by Factorio 2.1.24, but this world uses 2.0.77"},
+		{"2.0.66", fixture(t, "2.0.77.txt"), "game version 2.0.66"},
+		{"2.1.24", fixture(t, "2.1.9.txt"), "map settings do not fit Factorio 2.1.24"},
+	} {
+		res, _ := call(t, r.cs, "generate_world", map[string]any{"name": "X", "game_version": c.version, "map_exchange_string": c.str})
+		if !res.IsError || !strings.Contains(resultText(res), c.want) {
+			t.Errorf("%s on %s: %s, want %q", c.str[:min(len(c.str), 20)], c.version, resultText(res), c.want)
+		}
+	}
+	if res, _ := call(t, r.cs, "generate_world", map[string]any{"name": "Own", "game_version": "2.1.24", "map_exchange_string": fixture(t, "2.1.24.txt")}); res.IsError {
+		t.Errorf("the world's own version: %s", resultText(res))
+	}
+	if after := r.worldCount(); after != before+1 {
+		t.Errorf("%d worlds, was %d", after, before)
+	}
+}
+
+// favoritesFolder is the folder newFavoritesHarness made for this test's
+// favorites: one of the test's temp folders.
+func favoritesFolder(t *testing.T) string {
+	t.Helper()
+	found, err := filepath.Glob(filepath.Join(filepath.Dir(t.TempDir()), "*", "favorites"))
+	if err != nil || len(found) != 1 {
+		t.Fatalf("favorites folders %v: %v", found, err)
+	}
+	return found[0]
+}
+
+// lockFolder makes dir unreadable until the test ends; a test running as
+// root, who reads it anyway, is skipped.
+func lockFolder(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o750) }) //nolint:gosec // a test temp folder
+	if _, err := os.ReadDir(dir); err == nil {
+		t.Skip("an unreadable folder still reads here (running as root?)")
+	}
+}
+
+// SPEC 5.12, 21.7: generate_world says a favorite that is not there is
+// gone; a favorite it cannot read is a failure to read, logged, and no
+// world is made.
+func TestMCPGenerateWorldTellsAGoneFavoriteFromAFailedRead(t *testing.T) {
+	r := newWorldsRig(t)
+	src := favSource(t, r.harness)
+	favID, err := r.favs.Make(context.Background(), src, "Club")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := inEnglish(i18n.M("favorites.error.gone"))
+	res, _ := call(t, r.cs, "generate_world", map[string]any{"name": "X", "favorite_id": "f000000000000000"})
+	if !res.IsError || resultText(res) != gone {
+		t.Errorf("a favorite that is not there: %q", resultText(res))
+	}
+	before := r.worldCount()
+	lockFolder(t, filepath.Join(favoritesFolder(t), favID))
+	res, _ = call(t, r.cs, "generate_world", map[string]any{"name": "X", "favorite_id": favID})
+	if !res.IsError || resultText(res) == gone || !strings.Contains(resultText(res), "could not read the favorite") {
+		t.Errorf("an unreadable favorite: %q", resultText(res))
+	}
+	if !strings.Contains(r.logs.String(), "read the favorite") {
+		t.Errorf("the failed read is not logged:\n%s", r.logs.String())
+	}
+	if r.worldCount() != before {
+		t.Error("a world was made")
+	}
+}
+
+// SPEC 5.6, 5.12, 21.7: with a map exchange string the string's files make
+// the map, so a favorite whose own map files are damaged still gives its
+// version and mods, and the world is made from the string.
+func TestMCPGenerateWorldFromAFavoriteWithDamagedMapFilesAndAString(t *testing.T) {
+	r := newWorldsRig(t)
+	src, err := r.worlds.Generate(context.Background(), world.NewWorld{Name: "Odd", GameVersion: favVersion, SpaceAge: true,
+		MapSettings: []byte(`{"enemy_expansion":{"enabled":"yes"}}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	favID, err := r.favs.Make(context.Background(), src, "Odd start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	str := fixture(t, "2.0.77.txt")
+	res, out := call(t, r.cs, "generate_world", map[string]any{"name": "Exchanged", "favorite_id": favID, "map_exchange_string": str})
+	if res.IsError {
+		t.Fatalf("generate: %s", resultText(res))
+	}
+	want, err := mapexchange.Decode(str)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := out["world"].(map[string]any)["id"].(string)
+	if got := r.config(id, world.MapSettingsFile); !got.Found || string(got.Data) != string(want.MapSettings) {
+		t.Errorf("map-settings.json %q", got.Data)
 	}
 }

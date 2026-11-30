@@ -432,13 +432,16 @@ var linkFile = os.Link
 func (c *Controller) linkSave(id, save string, dir *os.Root, name string) (saveplayers.Basis, error) {
 	// The save as the world's root sees it: a link anywhere in the path that
 	// leads out of the world is refused here.
-	root, err := c.worlds.OpenWorld(id)
+	// Only a missing save is "not found": a missing world, or a fault
+	// opening it, is its own error.
+	want, err := c.worlds.Lstat(id, path.Join(world.SavesDir, save))
+	if errors.Is(err, fs.ErrNotExist) && !errors.Is(err, world.ErrWorldGone) {
+		return saveplayers.Basis{}, world.ErrSaveNotFound
+	}
 	if err != nil {
 		return saveplayers.Basis{}, err
 	}
-	want, err := root.Lstat(path.Join(world.SavesDir, save))
-	_ = root.Close()
-	if err != nil || !want.Mode().IsRegular() {
+	if !want.Mode().IsRegular() {
 		return saveplayers.Basis{}, world.ErrSaveNotFound
 	}
 	src := filepath.Join(c.worlds.Dirs().Worlds, id, world.SavesDir, save)
@@ -482,16 +485,11 @@ func (c *Controller) linkSave(id, save string, dir *os.Root, name string) (savep
 
 // copyModSettings copies the world's mod-settings.dat into the work folder's
 // mods folder, when there is one. It is a new file, never a link: the game
-// rewrites it.
+// rewrites it. A missing world is an error, not a world with no settings.
 func copyModSettings(worlds *world.Manager, id string, dir *os.Root) error {
-	src, err := worlds.OpenWorld(id)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = src.Close() }()
 	p := path.Join(world.ModsDir, world.ModSettingsFile)
-	b, err := world.ReadSmallFile(src, p, world.MaxModSettings)
-	if errors.Is(err, fs.ErrNotExist) {
+	b, err := worlds.ReadFile(id, p, world.MaxModSettings)
+	if errors.Is(err, fs.ErrNotExist) && !errors.Is(err, world.ErrWorldGone) {
 		return nil
 	}
 	if err != nil {
@@ -535,15 +533,10 @@ func (c *Controller) enabledMods(id string) ([]saveplayers.Mod, error) {
 // when it has one. Nothing is written: the run's work folder gets the same
 // default list (LinkModsInto), so the game loads the mods it names.
 func (c *Controller) defaultModList(id string) (map[string]bool, error) {
-	root, err := c.worlds.OpenWorld(id)
-	if err != nil {
+	if has, err := c.worlds.HasModList(id); has || err != nil {
 		return nil, err
 	}
-	defer func() { _ = root.Close() }()
-	if _, err := root.Lstat(path.Join(world.ModsDir, world.ModListFile)); !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
-	}
-	meta, err := world.ReadMeta(root)
+	meta, err := c.worlds.Meta(id)
 	if err != nil {
 		return nil, err
 	}

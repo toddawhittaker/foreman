@@ -20,9 +20,7 @@
 {{- /* tabindex="-1": focus lands here when the read button it held is replaced (DESIGN 8.12). */}}
 <h2 id="save-players-heading" tabindex="-1">{{t "saveplayers.heading"}}</h2>
 {{- if not .Refused.IsZero}}
-<div class="message message--warning" id="save-players-refused" role="alert">
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "saveplayers.refused"}} {{msg .Refused}}</p>
-</div>
+{{template "message" (message "warning" (print (t "saveplayers.refused") " " (msg .Refused)) "id" "save-players-refused" "role" "alert")}}
 {{- end}}
 {{- if and (eq .Kind "reading") (not .Kept)}}
 <div id="save-players-status">{{template "working" (t "saveplayers.reading")}}</div>
@@ -36,17 +34,13 @@
 {{- else if eq .Kind "unsupported"}}
 <p data-flip="unsupported">{{t "saveplayers.unsupported"}}</p>
 {{- else if .ShowsFailure}}
-<div class="message message--note" id="save-players-tracked">
-  <p><strong>{{t "common.label.note"}}</strong> {{msg .Failure}}</p>
-</div>
+{{template "message" (message "note" (msg .Failure) "id" "save-players-tracked")}}
 {{- end}}
 {{- if .ShowsTrackedSince}}
 <p data-flip="tracked">{{tHTML "saveplayers.tracked_since" "when" (momentUTC .TrackedSince)}}</p>
 {{- end}}
 {{- if .ShowsInexact}}
-<div class="message message--note" id="save-players-inexact">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "saveplayers.inexact"}}</p>
-</div>
+{{template "message" (message "note" (t "saveplayers.inexact") "id" "save-players-inexact")}}
 {{- end}}
 {{- if .TotalKnown}}
 <p data-flip="total">{{t "saveplayers.total" "time" (msg .Total)}}</p>

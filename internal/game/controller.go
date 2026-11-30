@@ -294,6 +294,12 @@ type Controller struct {
 	eventsFrom time.Time
 	// freeBytes reads the free space on a folder's filesystem; tests change it.
 	freeBytes func(dir string) (uint64, error)
+	// clearLoadSave resets which save loads once a start reached the game
+	// (world.Manager.ClearLoadSave); tests change it.
+	clearLoadSave func(id, name string) error
+	// afterStartAsked runs once a start is asked, before it takes the
+	// world's lock. Only tests set it, to hold a start there.
+	afterStartAsked func(context.Context)
 	// crashSettle is how long a crash event waits for its reason to reach
 	// the log; zero means two polls.
 	crashSettle time.Duration
@@ -369,12 +375,15 @@ func New(cfg Config) (*Controller, error) {
 		// Docker's clock, not the injected one, stamps the log lines this
 		// is compared with.
 		events: make(chan notify.Message, eventBuffer), eventsFrom: time.Now(),
-		freeBytes: world.FreeBytes,
-		seeds:     seedState{noAuto: cfg.NoAutoPlayersRead},
+		freeBytes: world.FreeBytes, clearLoadSave: cfg.Worlds.ClearLoadSave,
+		seeds: seedState{noAuto: cfg.NoAutoPlayersRead},
 	}
 	// Every operation that takes a world's lock first cancels that world's
 	// save reads, so it is never refused because of one (SPEC 8.16).
 	cfg.Worlds.SetLockYield(c.beginStartSaveCopies)
+	// A save chosen again is the admin's latest wish: the retried reset of
+	// an older choice must not wipe it (SPEC 7.11).
+	cfg.Worlds.SetOnLoadSaveChosen(c.forgetUncleared)
 	return c, nil
 }
 
@@ -404,9 +413,8 @@ type worldRun struct {
 	inspectErr    error // the last inspect failed
 	expectRunning bool  // the game should be running: an exit nobody asked for is a crash
 	stopping      bool  // Foreman asked the container to stop: its exit is never a crash (SPEC 7.6)
-	// crashFacts is the crash history since a container was last started;
-	// taking one on keeps lastCrash. It outlives the container (SPEC 8.7,
-	// 8.9).
+	// crashFacts is the crash history since a container was last started
+	// or taken on. It outlives the container (SPEC 8.7, 8.9).
 	crashFacts
 	crashStopping bool // a crash-loop stop is waiting on Docker; one at a time (SPEC 8.9)
 	run           runState
@@ -437,6 +445,14 @@ type worldRun struct {
 	countdownCancel context.CancelCauseFunc
 	download        *Operation
 	notice          *SwitchNotice // an unfinished switch found at startup; cleared by the next operation
+	// start is the Start in progress, from when it is asked until it
+	// returns; nil when none. A stop ends it (SPEC 7.6, 7.7).
+	start *startAsk
+	// uncleared is a chosen save whose one-time choice could not be reset
+	// once its start reached the game; the next start resets it before it
+	// loads anything (SPEC 7.11). "" when none. A save the admin chooses
+	// again clears it (forgetUncleared).
+	uncleared string
 
 	attachFailed string // a container whose world's secrets could not be read, warned about once
 	attachErr    error  // why that container could not be taken on
@@ -565,6 +581,28 @@ func (c *Controller) world(id string) *worldRun {
 		c.runs[id] = w
 	}
 	return w
+}
+
+// ForgetWorld drops what the controller knows of a deleted world's game: its
+// log, last operation and crash, and the memory of a players read it could
+// not keep. Ids come from names (SPEC 5.2), so a new world can get the id
+// of one deleted before it, and must not show its record. Call it once the
+// world and its container are gone.
+func (c *Controller) ForgetWorld(id string) {
+	c.seeds.mu.Lock()
+	delete(c.seeds.unkept, id)
+	c.seeds.mu.Unlock()
+	c.mu.Lock()
+	w := c.runs[id]
+	delete(c.runs, id)
+	c.mu.Unlock()
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	old := c.dropContainerLocked(w)
+	w.mu.Unlock()
+	closeRCON(old)
 }
 
 // allRuns returns every world record known so far.
@@ -908,8 +946,9 @@ func (c *Controller) statusLocked(w *worldRun) Status {
 	}
 	// The run's facts outlive it, so they are shown only while a game is
 	// live: a world updated or restored while stopped is not the old run
-	// (SPEC 7.2).
-	if gameLive(w.dockerStatus) {
+	// (SPEC 7.2). They describe the container that ran it, so a container
+	// up that could not be taken on does not show them.
+	if w.containerID != "" && gameLive(w.dockerStatus) {
 		st.GameVersion, st.Image, st.Save = w.gameVersion, w.image, w.run.save
 	}
 	if w.notice != nil {
@@ -917,6 +956,13 @@ func (c *Controller) statusLocked(w *worldRun) Status {
 		st.Notice = &n
 	}
 	st.State, st.Unknown = c.stateLocked(w)
+	if st.State == StateCrashLooping && (w.dockerStatus == "running" || w.dockerStatus == "restarting") {
+		// The crash-loop stop has not held yet, or Docker refused it, so
+		// Docker may run the game again at any moment: until the stop holds
+		// it shows as crashed, a game that may be up (SPEC 6.5, 7.7, 8.9).
+		// Its events still name the crash loop from the look that found it.
+		st.State = StateCrashed
+	}
 	st.Reason = st.Unknown.Text()
 	if st.State == StateRunning || st.State == StateStarting || st.State == StateStopping || st.State == StateCrashed {
 		if w.dockerStatus == "running" && !w.startedAt.IsZero() {

@@ -1,6 +1,7 @@
 package world
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -201,8 +202,15 @@ func TestOpenSave(t *testing.T) {
 	}
 }
 
-// uploadTemp puts a partial file in the saves folder as the upload helper does.
+// uploadTemp puts a partial file in the saves folder as the upload helper
+// does: a save zip holding content (saveZip).
 func uploadTemp(t *testing.T, m *Manager, id, content string) string {
+	t.Helper()
+	return uploadTempBytes(t, m, id, saveZip(t, content))
+}
+
+// uploadTempBytes is uploadTemp with the file's bytes as they are.
+func uploadTempBytes(t *testing.T, m *Manager, id string, body []byte) string {
 	t.Helper()
 	root, err := m.OpenWorld(id)
 	if err != nil {
@@ -213,7 +221,7 @@ func uploadTemp(t *testing.T, m *Manager, id, content string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.WriteString(content); err != nil {
+	if _, err := f.Write(body); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.Close(); err != nil {
@@ -249,7 +257,7 @@ func TestAddSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(filepath.Join(dir, SavesDir, "up.zip")) //nolint:gosec // a test temp file
-	if err != nil || string(b) != "new data" {
+	if err != nil || !bytes.Equal(b, saveZip(t, "new data")) {
 		t.Fatalf("saved %q, %v", b, err)
 	}
 	if mode(t, filepath.Join(dir, SavesDir, "up.zip")) != FileMode {
@@ -264,7 +272,7 @@ func TestAddSave(t *testing.T) {
 		t.Errorf("duplicate: %v", err)
 	}
 	b, _ = os.ReadFile(filepath.Join(dir, SavesDir, "up.zip")) //nolint:gosec // a test temp file
-	if string(b) != "new data" {
+	if !bytes.Equal(b, saveZip(t, "new data")) {
 		t.Errorf("save overwritten: %q", b)
 	}
 	assertSavesFolder(t, dir, "up.zip")

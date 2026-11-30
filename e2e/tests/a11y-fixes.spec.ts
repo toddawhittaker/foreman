@@ -30,12 +30,14 @@ test.describe("stop countdown", () => {
   test.use({ fakeGameOn: true });
 
   test("the time left counts down in place, and the buttons stay put", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await page.clock.install();
     await stopWithAlice(page, foreman, fakeGame!);
 
     // The text changes each second without the step or its list being replaced.
     const step = await warn(page).elementHandle();
     const first = await warn(page).innerText();
-    await expect(warn(page)).not.toHaveText(first, { timeout: 3000 });
+    await page.clock.runFor(1_000);
+    await expect(warn(page)).not.toHaveText(first);
     expect(await step!.evaluate((el) => el.isConnected)).toBe(true);
     // Not a live region: a screen reader is not told every second.
     expect(await page.locator("[data-until]").evaluate((el) => el.closest("[aria-live], [role=status], [role=alert]"))).toBeNull();
@@ -44,14 +46,19 @@ test.describe("stop countdown", () => {
     const cancel = page.getByRole("button", { name: "Cancel stop" });
     await cancel.focus();
     const held = await cancel.elementHandle();
-    await page.waitForTimeout(3000);
+    await page.clock.runFor(3_000);
     expect(await held!.evaluate((el) => el.isConnected && document.activeElement === el)).toBe(true);
     await checkPage(page);
 
-    // A slow tap that spans more than a second still cancels the stop.
+    // A slow tap that spans more than a second still cancels the stop. The faked clock gives the
+    // server no time, but the server also pushes the step list on its own, real clock, and a push
+    // that replaced the button would break the tap. So one real wait of 1.2 s spans the tap, and the
+    // same button must still be in the page and hold focus after it (the connected check).
     await cancel.hover();
     await page.mouse.down();
-    await page.waitForTimeout(1500);
+    await page.clock.runFor(1_500);
+    await page.waitForTimeout(1_200);
+    expect(await held!.evaluate((el) => el.isConnected && document.activeElement === el)).toBe(true);
     await page.mouse.up();
     await expect(done(page)).toContainText("The stop was canceled.", live);
     await expect(badge(page)).toHaveText("Running");

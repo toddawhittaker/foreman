@@ -13,7 +13,7 @@
 {{- with .Result}}
 {{- /* The toast says how many were imported; the way to each new world stays here. */}}
 {{- if .Imported}}
-<div class="message message--note" id="import-result">
+{{template "message-open" (message "note" nil "id" "import-result")}}
   {{- /* The list's name is the lead's words, without the box's word. */}}
   <p>{{template "message-word" "note"}} <span id="import-result-lead">{{t "worlds.import.result.imported" "count" (len .Imported)}}</span></p>
   <ul aria-labelledby="import-result-lead">
@@ -24,17 +24,16 @@
   {{- with .Downloads}}
   <p>{{tHTML "worlds.import.result.downloads" "versions" (codes .)}}</p>
   {{- end}}
-</div>
+{{template "message-close"}}
 {{- end}}
 {{- with .Skipped}}
-<div class="message message--warning" id="import-skipped">
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "worlds.import.result.skipped" "count" (len .)}}</p>
+{{template "message-open" (message "warning" (t "worlds.import.result.skipped" "count" (len .)) "id" "import-skipped")}}
   <ul>
     {{- range .}}
     <li><code>{{.Folder}}</code>: {{msg .Reason}}{{if .Alone}} <a href="{{.AlonePath}}">{{tHTML "worlds.import.result.alone" "folder" (code .Folder)}}</a>{{end}}</li>
     {{- end}}
   </ul>
-</div>
+{{template "message-close"}}
 {{- end}}
 {{- end}}
 
@@ -207,11 +206,9 @@
   {{- end}}
 </div>
 {{- end}}
-{{- if .CanDownload}}
 <div class="field">
   <label class="check"><input type="checkbox" id="{{.IDPrefix}}-download" name="download" aria-describedby="{{.IDPrefix}}-download-hint"{{if .Download}} checked{{end}}> {{t "worlds.import.download.label"}}</label>
   <p class="hint" id="{{.IDPrefix}}-download-hint">{{tHTML "worlds.import.download.hint" "image" (code "factoriotools/factorio")}}</p>
 </div>
-{{- end}}
 {{- end}}
 

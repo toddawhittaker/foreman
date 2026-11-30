@@ -22,21 +22,21 @@
 {{- /* While a mod change of this world runs, this block reloads until it ends, as on the world page (DESIGN 7.6). */}}
 <div id="world-activity"{{if .Working}} hx-get="{{.Path}}" hx-trigger="every 2s" hx-select="#world-activity" hx-swap="outerHTML"{{end}}>
 {{- if not .Busy.IsZero}}
-<div class="message message--note">
+{{template "message-open" (message "note" nil)}}
   {{- if .Working}}
-  {{- /* The working bar, so a long install does not look stuck; its words carry the meaning. */}}
+  {{- /* The word, then the working bar, so a long install does not look stuck; its words carry the meaning (DESIGN 7.3, 7.6). */}}
+  <p>{{template "message-word" "note"}}</p>
   {{template "working" (msg .Busy)}}
   {{- else}}
-  <p><strong>{{t "common.label.note"}}</strong> {{msg .Busy}}</p>
+  <p>{{template "message-word" "note"}} {{msg .Busy}}</p>
   {{- end}}
   {{- if .ServerLink}}
   <div class="actions"><a href="{{serverPath}}" id="world-server-link">{{t "worlds.world.server_link"}}</a></div>
   {{- end}}
-</div>
+{{template "message-close"}}
 {{- end}}
 {{- if not .Done.IsZero}}
-<div class="message message--success" id="world-result" tabindex="-1"{{if not .Problems}} autofocus{{end}}>
-  <p><strong>{{t "common.label.done"}}</strong> {{msg .Done}}</p>
+{{template "message-open" (message "success" (msg .Done) "id" "world-result" "focus" true "autofocus" (not .Problems))}}
   {{- /* Step 4's controls come from the mods, so a change after it was saved may leave them stale (SPEC 5.6). */}}
   {{- if .MapNote}}
   <p>{{t "mods.ready.changed"}} <a href="{{.MapSettingsPath}}" id="act-check-map">{{t "mods.ready.changed.link"}}</a></p>
@@ -48,7 +48,7 @@
     {{- with .Undo}}<a href="{{.Path}}" class="button" id="act-undo">{{msgHTML .Label}}</a>{{end}}
   </div>
   {{- end}}
-</div>
+{{template "message-close"}}
 {{- end}}
 {{- with .Failure}}
 <div id="world-result" tabindex="-1"{{if not $.Page.Problems}} autofocus{{end}}>
@@ -60,9 +60,9 @@
 {{- end}}
 </div>
 {{- if .NoAccount}}
-<div class="message message--note">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "mods.no_account"}} <a href="{{.AccountPath}}" id="act-account">{{t "mods.no_account.link"}}</a></p>
-</div>
+{{template "message-open" (message "note" nil)}}
+  <p>{{template "message-word" "note"}} {{t "mods.no_account"}} <a href="{{.AccountPath}}" id="act-account">{{t "mods.no_account.link"}}</a></p>
+{{template "message-close"}}
 {{- end}}
 
 {{- /* Two views of the tab, as one segmented control (DESIGN 8.11): Installed mods (the default, but Find a mod in the guided Generate, where mods are picked) holds Match mods to the save, the list and the tools; Find a mod holds the results. The search box sits in the switch's row in both, so typing from either view shows the results right under it. The plan is alone in the rail beside both. The switch is CSS only, so nothing reloads. */}}
@@ -281,21 +281,21 @@
      the out-of-band slots. Takes ModStatus. */}}
 {{define "mod-status" -}}
 {{- if .Unreachable}}
-<div class="message message--warning">
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "mods.status.unreachable"}}</p>
+{{template "message-open" (message "warning" (t "mods.status.unreachable"))}}
   <div class="actions"><a href="{{.Path}}" class="button">{{t "mods.status.retry"}}</a></div>
-</div>
+{{template "message-close"}}
 {{- else}}
 {{- $errors := .Count "error"}}
 {{- if or $errors (.Count "warning") (.Count "note") .Updates .Current}}
-<div class="mod-status__line{{if $errors}} message message--error{{end}}">
-  <p>
-    {{- if $errors}}<strong>{{t "common.error.label"}}</strong> {{t "mods.status.errors" "count" $errors}}{{end}}
-    {{- with .Count "warning"}} <span class="mod-count mod-count--warning">{{t "mods.status.warnings" "count" .}}</span>{{end}}
-    {{- with .Count "note"}} <span class="mod-count mod-count--note">{{t "mods.status.notes" "count" .}}</span>{{end}}
-    {{- if .Updates}} <span class="mod-count mod-count--update">{{t "mods.status.updates" "count" (len .Updates)}}</span>
-    {{- else if .Current}} <span class="mod-count mod-count--ok">{{t "mods.status.current" "count" .Current}}</span>{{end}}</p>
+{{- if $errors}}
+{{template "message-open" (message "error" nil "class" "mod-status__line")}}
+  <p>{{template "message-word" "error"}} {{t "mods.status.errors" "count" $errors}}{{template "mod-status-counts" .}}</p>
+{{template "message-close"}}
+{{- else}}
+<div class="mod-status__line">
+  <p>{{template "mod-status-counts" .}}</p>
 </div>
+{{- end}}
 {{- end}}
 {{- if .Updates}}
 <span id="mod-update-all" class="group__action" hx-swap-oob="true"><a href="{{.UpdateAllPath}}" class="button" id="act-update-all">{{t "mods.status.update_all"}} <span class="count" aria-hidden="true">{{len .Updates}}</span></a></span>
@@ -320,4 +320,12 @@
 {{- end}}
 {{- end}}
 {{- end}}
+{{- end}}
+
+{{- /* The status line's counts, each after a space. Takes ModStatus. */}}
+{{define "mod-status-counts" -}}
+{{- with .Count "warning"}} <span class="mod-count mod-count--warning">{{t "mods.status.warnings" "count" .}}</span>{{end}}
+{{- with .Count "note"}} <span class="mod-count mod-count--note">{{t "mods.status.notes" "count" .}}</span>{{end}}
+{{- if .Updates}} <span class="mod-count mod-count--update">{{t "mods.status.updates" "count" (len .Updates)}}</span>
+{{- else if .Current}} <span class="mod-count mod-count--ok">{{t "mods.status.current" "count" .Current}}</span>{{end}}
 {{- end}}

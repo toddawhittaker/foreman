@@ -6,11 +6,20 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 )
 
 // PrefixRestoreOld names a live world moved aside during a restore's swap
 // (SPEC 6.5). Startup recovery finishes or reverses the swap.
 const PrefixRestoreOld = ".restore-old-"
+
+// ErrRestoreInterrupted is returned when restoring a world while a copy an
+// earlier restore set aside is still beside it: with the world's folder
+// gone, the world was not deleted and startup recovery puts the copy back;
+// with the folder there, the live world is already the restored one and
+// recovery removes the copy. A restart finishes the earlier restore in both
+// cases (SPEC 6.5).
+var ErrRestoreInterrupted = errors.New("an earlier restore of this world did not finish. Restart Foreman so it can finish it, then try again")
 
 // ErrRestoreNameTaken is returned when restoring a deleted world whose name
 // another world now has (SPEC 5.2).
@@ -29,7 +38,8 @@ var ErrRestoreNameTaken = errors.New("another world now has this world's name. R
 //
 // When the world's folder is gone (a deleted world) there is nothing to
 // snapshot, so the returned snapshot is empty. The world is recreated and
-// becomes active only if no world is.
+// becomes active only if no world is. A world whose live world.json cannot
+// be read is refused: nothing shows it is safe to change (SPEC 5.1).
 func (m *Manager) Restore(ctx context.Context, id, name, by string) (Snapshot, error) {
 	unlock, err := m.Lock(id)
 	if err != nil {
@@ -54,22 +64,29 @@ func (m *Manager) RestoreHeld(ctx context.Context, id, name, by string) (Snapsho
 	if err != nil {
 		return Snapshot{}, err
 	}
-	liveMeta, liveErr := readChangeable(live)
+	liveMeta, err := readChangeable(live)
 	_ = live.Close()
-	if errors.Is(liveErr, ErrNewerFormat) {
-		return Snapshot{}, liveErr
+	if err != nil {
+		return Snapshot{}, err
+	}
+	worlds, err := openFolder(m.dirs.Worlds)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	defer func() { _ = worlds.Close() }()
+	// A copy an earlier restore set aside and could not remove stays until
+	// startup recovery does; a second swap beside it would leave two copies
+	// for recovery to tell apart.
+	if aside, err := setAside(worlds, id); err != nil {
+		return Snapshot{}, err
+	} else if aside {
+		return Snapshot{}, ErrRestoreInterrupted
 	}
 	release, err := m.checkRestore(ctx, id, snap)
 	if err != nil {
 		return Snapshot{}, err
 	}
 	defer release()
-
-	worlds, err := openFolder(m.dirs.Worlds)
-	if err != nil {
-		return Snapshot{}, err
-	}
-	defer func() { _ = worlds.Close() }()
 
 	// The automatic snapshot comes first: staging sets times on zips that
 	// share an inode with the live world (SPEC 6.2, 6.9).
@@ -82,19 +99,17 @@ func (m *Manager) RestoreHeld(ctx context.Context, id, name, by string) (Snapsho
 		_ = worlds.RemoveAll(staging)
 		return before, err
 	}
-	// A live world.json that cannot be read leaves the snapshot's flag.
-	if liveErr == nil {
-		if err := keepArchived(worlds, staging, liveMeta.Archived); err != nil {
-			_ = worlds.RemoveAll(staging)
-			return before, err
-		}
+	if err := keepArchived(worlds, staging, liveMeta.Archived); err != nil {
+		_ = worlds.RemoveAll(staging)
+		return before, err
 	}
-	var old string
+	old := PrefixRestoreOld + id + "-" + randomSuffix()
+	if err := WriteFileAtomic(worlds, path.Join(staging, swapMark(old)), nil); err != nil {
+		_ = worlds.RemoveAll(staging)
+		return before, err
+	}
 	err = m.commitStaged(ctx, worlds, staging, id, snap, func() error {
-		return m.endingModRun(id, func() (err error) {
-			old, err = swapIn(worlds, staging, id)
-			return err
-		})
+		return m.endingModRun(id, func() error { return swapIn(worlds, staging, id, old, m.midSwap) })
 	})
 	if err != nil {
 		// The staged copy is never the live world, so a failure before or
@@ -106,13 +121,16 @@ func (m *Manager) RestoreHeld(ctx context.Context, id, name, by string) (Snapsho
 	if err := syncDir(worlds, "."); err != nil {
 		m.log.Warn("restore: could not sync the worlds folder", "world", id, "error", err)
 	}
-	// Startup recovery removes the old copy if this fails.
+	// Startup recovery removes the old copy if this fails; the mark stays
+	// so it knows the copy may go.
 	if err := worlds.RemoveAll(old); err != nil {
 		m.log.Warn("restore: could not remove the replaced world", "world", id, "error", err)
+	} else if err := worlds.Remove(path.Join(id, swapMark(old))); err != nil {
+		m.log.Warn("restore: could not remove the swap's mark", "world", id, "error", err)
 	}
 	// Retention runs last, so it can never remove the snapshot being
 	// restored while its files are still needed.
-	m.pruneOrWarn(id, before.Name)
+	m.pruneOrWarn(id)
 	return before, nil
 }
 
@@ -196,18 +214,25 @@ func (m *Manager) commitStaged(ctx context.Context, worlds *os.Root, staging, id
 }
 
 // restoreDeleted recreates a deleted world from a snapshot. The checks come
-// first and nothing is written until they pass.
+// first and nothing is written until they pass. A folder that is gone while
+// a copy an unfinished restore set aside is beside it is not a deleted
+// world, so it is refused: recreating it would let recovery remove the copy.
 func (m *Manager) restoreDeleted(ctx context.Context, id string, snap Snapshot) error {
-	release, err := m.checkRestore(ctx, id, snap)
-	if err != nil {
-		return err
-	}
-	defer release()
 	worlds, err := openFolder(m.dirs.Worlds)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = worlds.Close() }()
+	if aside, err := setAside(worlds, id); err != nil {
+		return err
+	} else if aside {
+		return ErrRestoreInterrupted
+	}
+	release, err := m.checkRestore(ctx, id, snap)
+	if err != nil {
+		return err
+	}
+	defer release()
 	staging := PrefixStaging + id + "-" + randomSuffix()
 	if err := m.stage(worlds, staging, id, snap); err != nil {
 		_ = worlds.RemoveAll(staging)
@@ -330,22 +355,51 @@ func keepArchived(worlds *os.Root, staging string, archived bool) error {
 	return WriteMeta(dst, meta)
 }
 
-// swapIn moves the live world aside and renames the staged one into its
-// place. It returns the old world's name for the caller to remove. On
-// failure the live world is put back and the staged one removed.
-func swapIn(worlds *os.Root, staging, id string) (old string, err error) {
-	old = PrefixRestoreOld + id + "-" + randomSuffix()
+// setAside reports whether the worlds folder holds a copy of world id that
+// a restore's swap set aside.
+func setAside(worlds *os.Root, id string) (bool, error) {
+	entries, err := fs.ReadDir(worlds.FS(), ".")
+	if err != nil {
+		return false, err
+	}
+	for _, e := range entries {
+		if got, ok := restoreOldID(e.Name()); ok && got == id {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// swapMark names the empty file a restore puts in its staged world to
+// record that the world moved aside as old is the one it replaces. Startup
+// recovery removes old only when the world's folder holds it, so a folder
+// made again some other way never costs the copy (SPEC 6.5). It is a
+// leftover, so no snapshot keeps it and recovery removes it.
+func swapMark(old string) string { return PrefixDeleting + old }
+
+// swapIn moves the live world aside as old and renames the staged one into
+// its place; the caller removes old. mid, when not nil, runs between the
+// two renames, and its error fails the swap there. On failure the live
+// world is put back and the staged one removed.
+func swapIn(worlds *os.Root, staging, id, old string, mid func() error) error {
 	if err := worlds.Rename(id, old); err != nil {
 		_ = worlds.RemoveAll(staging)
-		return "", err
+		return err
 	}
-	if err := worlds.Rename(staging, id); err != nil {
+	var err error
+	if mid != nil {
+		err = mid()
+	}
+	if err == nil {
+		err = worlds.Rename(staging, id)
+	}
+	if err != nil {
 		// Put the live world back; recovery does the same after a crash.
 		if berr := worlds.Rename(old, id); berr != nil {
-			return "", fmt.Errorf("swap in the restored world: %w; put the old one back: %w", err, berr)
+			return fmt.Errorf("swap in the restored world: %w; put the old one back: %w", err, berr)
 		}
 		_ = worlds.RemoveAll(staging)
-		return "", err
+		return err
 	}
-	return old, nil
+	return nil
 }

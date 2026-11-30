@@ -43,8 +43,8 @@ type Deps struct {
 	Worlds *world.Manager
 	// Favorites holds the favorites (SPEC 5.12); nil offers none.
 	Favorites *world.Favorites
-	// Game runs the game servers; nil means this mode has no server
-	// control, and "/" shows the world list.
+	// Game runs the game servers. It is required: Foreman always has
+	// server control (SPEC 7).
 	Game *game.Controller
 	// GameNets gives the game networks, whose addresses may not
 	// sign in by trusted headers (SPEC 12.6). Game answers when it is nil.
@@ -161,6 +161,9 @@ func (h *Handler) Close() { h.runs.close() }
 
 // NewHandler returns the HTTP handler for the whole app.
 func NewHandler(d Deps) (*Handler, error) {
+	if d.Game == nil {
+		return nil, errors.New("web: the handler needs server control (Deps.Game)")
+	}
 	renderer, err := sharedRenderer()
 	if err != nil {
 		return nil, err
@@ -195,12 +198,15 @@ func NewHandler(d Deps) (*Handler, error) {
 		confirms:  newConfirmStore(now),
 		gameNets:  d.GameNets,
 		console:   newConsoleHistory(),
-		log:       d.Log,
-		now:       now,
-		render:    renderer,
-		sessions:  auth.NewSessionManager(d.Store, d.Config.SessionIdle, d.Config.SecureCookies(), now),
-		limiter:   auth.NewLimiter(now),
-		tokens:    auth.NewAPITokens(d.Store, now),
+		// The player results and the settings handlers are read outside
+		// their own routes, so they exist before any route does.
+		playerResults: &playerResults{byUser: map[int64]PlayerResult{}, now: now},
+		log:           d.Log,
+		now:           now,
+		render:        renderer,
+		sessions:      auth.NewSessionManager(d.Store, d.Config.SessionIdle, d.Config.SecureCookies(), now),
+		limiter:       auth.NewLimiter(now),
+		tokens:        auth.NewAPITokens(d.Store, now),
 		headers: auth.HeaderConfig{
 			UserHeader:    d.Config.UserHeader,
 			GroupsHeader:  d.Config.GroupsHeader,
@@ -214,17 +220,16 @@ func NewHandler(d Deps) (*Handler, error) {
 
 		oidcTransport: d.OIDCTransport,
 	}
-	if s.gameNets == nil && d.Game != nil {
+	if s.gameNets == nil {
 		s.gameNets = d.Game
 	}
 	if d.Portal != nil {
 		s.portal, s.planner = d.Portal, &mods.Planner{Worlds: d.Worlds, Portal: d.Portal}
-		if d.Game != nil {
-			d.Game.SetModFetcher(accountFetcher{account: account, portal: d.Portal, limit: s.modUploadLimit, log: s.log})
-			d.Game.SetModCheck(s.planner)
-		}
+		d.Game.SetModFetcher(accountFetcher{account: account, portal: d.Portal, limit: s.modUploadLimit, log: s.log})
+		d.Game.SetModCheck(s.planner)
 		s.marks = newPortalMarks(now, s.runs, s.checkPortalForPublic)
 	}
+	s.settings = &settingsHandlers{s: s, pending: newPendingStore(now)}
 	s.applyRetention(context.Background())
 	s.routes()
 
@@ -232,9 +237,9 @@ func NewHandler(d Deps) (*Handler, error) {
 	cop.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.page(w, r, http.StatusForbidden, "", ErrorPage{Status: http.StatusForbidden})
 	}))
-	// Behind a proxy that rewrites Host, the browser's Origin is the public URL.
-	if u := s.cfg.PublicURL; u != nil {
-		if err := cop.AddTrustedOrigin(u.Scheme + "://" + u.Host); err != nil {
+	// Behind a proxy that rewrites Host, the browser's Origin is the public URL's.
+	if origin := s.cfg.PublicOrigin(); origin != "" {
+		if err := cop.AddTrustedOrigin(origin); err != nil {
 			return nil, fmt.Errorf("trust FOREMAN_PUBLIC_URL as an origin: %w", err)
 		}
 	}
@@ -387,10 +392,10 @@ func (s *server) page(w http.ResponseWriter, r *http.Request, status int, user s
 }
 
 // lamp is the active world's server state for the main navigation, shown
-// only to a signed-in user and only with server control. It makes no Docker
+// only to a signed-in user. It makes no Docker
 // call (game.Controller.Status); a failed lookup shows no lamp.
 func (s *server) lamp(r *http.Request, user string) LiveState {
-	if user == "" || s.game == nil || s.store == nil {
+	if user == "" || s.store == nil {
 		return LiveState{}
 	}
 	id, found, err := s.store.ActiveWorld(r.Context())

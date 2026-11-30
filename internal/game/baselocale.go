@@ -30,7 +30,8 @@ const (
 
 // gamePackages are the folders under the game's data folder that hold locale
 // text, in the order their files merge: a later package wins a shared key.
-var gamePackages = []string{"base", "elevated-rails", "quality", "space-age"}
+// The recycler is a package of its own from 2.1.
+var gamePackages = []string{"base", "elevated-rails", "quality", "recycler", "space-age"}
 
 // baseLocaleCopy is the shell the definitions run adds after the game exits.
 // Each language's .cfg files go to baseLocaleDir/<code>/<package>-<file>. A

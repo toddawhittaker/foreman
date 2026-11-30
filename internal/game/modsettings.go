@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/docker"
 	modsettingsmod "github.com/toddawhittaker/foreman/internal/game/modsettings"
 	"github.com/toddawhittaker/foreman/internal/gameenv"
@@ -499,7 +500,7 @@ func (c *Controller) runModSettings(ctx context.Context, id string, settings boo
 	if out.StarMapErr == nil {
 		// Labels in English: a page in another language takes a planet's
 		// label from Catalogue.
-		out.StarMap = out.StarMap.Labelled(labelLayers("en", sections, gameLocale)...)
+		out.StarMap = out.StarMap.Labelled(modsettings.Labeller(labelLayers("en", sections, gameLocale)...))
 	}
 	for what, err := range map[string]error{"icons": out.IconsErr, "star map": out.StarMapErr} {
 		if errors.Is(err, ErrRunFileRefused) {
@@ -590,12 +591,7 @@ func (c *Controller) enabledModNames(id string) (map[string]bool, error) {
 	for _, m := range mods {
 		out[m.Name] = true
 	}
-	root, err := c.worlds.OpenWorld(id)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = root.Close() }()
-	states, err := world.ModListStates(root)
+	states, err := c.worlds.ModListStates(id)
 	if err != nil {
 		return nil, err
 	}
@@ -621,10 +617,11 @@ func worldCatalogues(data []byte, readErr error, sections, gameLocale map[string
 	if err != nil {
 		return builtin, fmt.Errorf("%w: %w", ErrPlanetsRefused, err)
 	}
+	l, _ := mapgen.LineOf(line)
 	out := map[string]mapgen.Catalogue{}
 	for lang := range modsettings.FactorioLocales {
-		cat := f.Labelled(labelLayers(lang, sections, gameLocale)...)
-		cat.SpaceAge = spaceAge && line != "1.1"
+		cat := f.Labelled(modsettings.Labeller(labelLayers(lang, sections, gameLocale)...))
+		cat.SpaceAge = spaceAge && l.HasSpaceAge()
 		out[lang] = cat
 	}
 	return out, nil
@@ -761,7 +758,7 @@ func (c *Controller) readOnlyZipMounts(base *os.Root, dir string) ([]docker.Bind
 func (c *Controller) readOnlyMount(rel, target string) docker.BindMount {
 	return docker.BindMount{
 		Type:     "bind",
-		Source:   filepath.Join(c.hostData, previewDir, rel),
+		Source:   filepath.Join(datadir.Previews(c.hostData), rel),
 		Target:   target,
 		ReadOnly: true,
 	}

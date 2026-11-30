@@ -23,13 +23,14 @@ import (
 // The worked example of a two-step tool (SPEC 21.8). Each two-step admin
 // tool follows exampleDelete's shape:
 //
-//  1. Without confirm_code: run the page's checks, build the preview from
-//     the same page struct the UI's confirm page uses, and return it with
-//     s.mcpAsk's code. Nothing changes.
-//  2. With confirm_code: spend the code first (s.spendIfCode), before any
-//     check, so a wrong or refused use spends it too. Run every check
-//     again. If the state the preview showed has moved, refuse with a
-//     fresh preview and code. Otherwise act.
+//  1. Spend the code first (s.spendIfCode), before any check, so a wrong
+//     or refused use spends it too.
+//  2. Run the page's checks, on both calls.
+//  3. Hand runTwoStep the state the preview shows, the preview built from
+//     the same page struct the UI's confirm page uses, the answer for a
+//     state that moved, and the action. Without confirm_code it returns
+//     the preview with a code and nothing changes; with one, it refuses a
+//     moved state with a fresh preview and code, or acts.
 //
 // The tool is registered with Annotations: twoStep.
 //
@@ -58,42 +59,30 @@ type exampleDeleteOut struct {
 // exampleDelete deletes a note in two steps; the note's text is the state
 // the preview shows.
 func (s *server) exampleDelete(notes *exampleNotes) mcp.ToolHandlerFor[exampleDeleteIn, exampleDeleteOut] {
-	preview := func(req *mcp.CallToolRequest, in exampleDeleteIn, text string) (*mcp.CallToolResult, exampleDeleteOut, error) {
-		p, err := s.mcpAsk(req, in, text)
-		if err != nil {
-			return nil, exampleDeleteOut{}, err
-		}
-		p.Will, p.Snapshot = []string{"Note " + in.Name + " will be deleted."}, "Before delete"
-		return mcpText("Nothing has changed yet. Call "+mcpTool(req)+" again with the same arguments and confirm_code to delete %s.", in.Name),
-			exampleDeleteOut{mcpPreview: p, Name: in.Name}, nil
-	}
 	return func(_ context.Context, req *mcp.CallToolRequest, in exampleDeleteIn) (*mcp.CallToolResult, exampleDeleteOut, error) {
 		notes.mu.Lock()
 		defer notes.mu.Unlock()
-		// The code is spent first, before any check, so a refused confirm
-		// spends it too.
-		seen, err := s.spendIfCode(req, in)
+		call, err := s.spendIfCode(req, in)
 		if err != nil {
 			return nil, exampleDeleteOut{}, err
 		}
-		// The page's checks run on both calls.
 		text, ok := notes.notes[in.Name]
 		if !ok {
 			return nil, exampleDeleteOut{}, fmt.Errorf("there is no note %s", in.Name)
 		}
-		if in.ConfirmCode == "" {
-			return preview(req, in, text)
-		}
-		if seen.moved(text) {
-			res, out, err := preview(req, in, text)
-			if res != nil {
-				res = mcpText("Note %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", in.Name)
-				res.IsError = true
-			}
-			return res, out, err
-		}
-		delete(notes.notes, in.Name)
-		return mcpText("Note %s was deleted.", in.Name), exampleDeleteOut{mcpPreview: mcpPreview{Done: true}, Name: in.Name}, nil
+		return runTwoStep(s, req, in, call, twoStepTool[exampleDeleteOut]{
+			seen: text,
+			preview: func(p mcpPreview) (*mcp.CallToolResult, exampleDeleteOut, error) {
+				p.Will, p.Snapshot = []string{"Note " + in.Name + " will be deleted."}, "Before delete"
+				return mcpText("Nothing has changed yet. Call "+mcpTool(req)+" again with the same arguments and confirm_code to delete %s.", in.Name),
+					exampleDeleteOut{mcpPreview: p, Name: in.Name}, nil
+			},
+			moved: fmt.Sprintf("Note %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", in.Name),
+			act: func() (*mcp.CallToolResult, exampleDeleteOut, error) {
+				delete(notes.notes, in.Name)
+				return mcpText("Note %s was deleted.", in.Name), exampleDeleteOut{mcpPreview: mcpPreview{Done: true}, Name: in.Name}, nil
+			},
+		})
 	}
 }
 

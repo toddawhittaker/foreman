@@ -1,24 +1,41 @@
 package mapgen
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/toddawhittaker/foreman/internal/modsettings"
 )
 
 // ParseWorldPlanets decodes a planet file and labels it in one call, as most
 // of these tests want.
-func ParseWorldPlanets(line string, data []byte, sections ...modsettings.LocaleSections) (Catalogue, error) {
+func ParseWorldPlanets(line string, data []byte, label ...Labeller) (Catalogue, error) {
 	f, err := DecodeWorldPlanets(line, data)
 	if err != nil {
 		return Catalogue{}, err
 	}
-	return f.Labelled(sections...), nil
+	var l Labeller
+	if len(label) > 0 {
+		l = label[0]
+	}
+	return f.Labelled(l), nil
+}
+
+// labels resolves plain ["section.key"] names from a table, enough for these
+// tests. The game's own resolution, rich text and length cut are
+// modsettings.Labeller's, tested there.
+func labels(table map[string]string) Labeller {
+	return func(loc json.RawMessage) (string, bool) {
+		var key []string
+		if json.Unmarshal(loc, &key) != nil || len(key) != 1 {
+			return "", false
+		}
+		s, ok := table[key[0]]
+		return s, ok
+	}
 }
 
 // One decode serves every language: each labelled copy has its own labels
@@ -31,8 +48,8 @@ func TestDecodeOnceLabelPerLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	en := f.Labelled(modsettings.LocaleSections{"space-location-name": {"moon": "Moon"}, "autoplace-control-names": {"rock": "Rock"}, "entity-name": {"rock": "Rock ore"}})
-	de := f.Labelled(modsettings.LocaleSections{"space-location-name": {"moon": "Mond"}})
+	en := f.Labelled(labels(map[string]string{"space-location-name.moon": "Moon", "autoplace-control-names.rock": "Rock", "entity-name.rock": "Rock ore"}))
+	de := f.Labelled(labels(map[string]string{"space-location-name.moon": "Mond"}))
 	if en.Planets[0].Label != "Moon" || en.Controls["rock"].Label != "Rock" || en.Resources[0].Label != "Rock ore" {
 		t.Errorf("English labels %+v", en)
 	}
@@ -42,7 +59,7 @@ func TestDecodeOnceLabelPerLanguage(t *testing.T) {
 	if en.Planets[0].Label != "Moon" {
 		t.Error("labelling German changed the English copy")
 	}
-	want, _ := ParseWorldPlanets("2.1", data, modsettings.LocaleSections{"space-location-name": {"moon": "Mond"}})
+	want, _ := ParseWorldPlanets("2.1", data, labels(map[string]string{"space-location-name.moon": "Mond"}))
 	if !reflect.DeepEqual(want, de) {
 		t.Error("ParseWorldPlanets differs from decode then label")
 	}
@@ -99,10 +116,10 @@ const twoX = `{
 }`
 
 func TestParseWorldPlanets2x(t *testing.T) {
-	sec := modsettings.LocaleSections{
-		"space-location-name":     {"vulcanus": "[planet=vulcanus] Vulcanus"},
-		"autoplace-control-names": {"calcite": "[entity=calcite] Calcite"},
-	}
+	sec := labels(map[string]string{
+		"space-location-name.vulcanus":    "Vulcanus",
+		"autoplace-control-names.calcite": "Calcite",
+	})
 	c, err := ParseWorldPlanets("2.0", []byte(twoX), sec)
 	if err != nil {
 		t.Fatal(err)
@@ -208,12 +225,6 @@ func TestParseWorldPlanetsHostile(t *testing.T) {
 		`"`+res+`},{"name":"ok"`+res+`},{"name":"ok"`+res+`},{"name":"<script>"`+res+`},{"name":""`+res+`}]}`))
 	if err != nil || c.Dropped != 4 || len(c.Controls) != 1 {
 		t.Errorf("bad names: err=%v dropped=%d controls=%d", err, c.Dropped, len(c.Controls))
-	}
-	// A long localised name is cut.
-	c, err = ParseWorldPlanets("1.1", []byte(`{"autoplace_controls":[{"name":"a","category":"resource","localised_name":["s.a"]}]}`),
-		modsettings.LocaleSections{"s": {"a": strings.Repeat("x", 300)}})
-	if err != nil || len([]rune(c.Controls["a"].Label)) != modsettings.MaxLabelChars {
-		t.Errorf("long label: err=%v label len=%d", err, len(c.Controls["a"].Label))
 	}
 }
 

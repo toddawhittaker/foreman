@@ -238,8 +238,8 @@ func (APITokenRevokePage) BackPath() string { return PathAPITokens }
 func (s *server) apiTokenRoutes() {
 	s.mux.HandleFunc("GET "+PathAPITokens, s.requireUser(s.handleAPITokens))
 	s.mux.HandleFunc("POST "+PathAPITokens, s.requireUser(s.handleAPITokenCreate))
-	s.mux.HandleFunc("POST "+pathAPITokenMCP, s.requireUser(s.handleMCPSet))
-	s.mux.HandleFunc("POST "+pathAPITokenAPI, s.requireUser(s.handleAPISet))
+	s.mux.HandleFunc("POST "+pathAPITokenMCP, s.requireUser(s.handleAccessSet(mcpAccess)))
+	s.mux.HandleFunc("POST "+pathAPITokenAPI, s.requireUser(s.handleAccessSet(apiAccess)))
 	s.mux.HandleFunc("POST "+pathAPIToken+"/renew", s.requireUser(s.handleAPITokenRenew))
 	s.mux.HandleFunc("GET "+pathAPIToken+"/revoke", s.requireUser(s.handleAPITokenRevokeAsk))
 	s.mux.HandleFunc("POST "+pathAPIToken+"/revoke", s.requireUser(s.handleAPITokenRevoke))
@@ -260,7 +260,7 @@ func (s *server) tokensPage(ctx context.Context, u store.User, f TokenForm) (API
 		return APITokensPage{}, err
 	}
 	now := s.now()
-	p := APITokensPage{Admin: isAdmin(u), Form: f, MCPOn: s.mcpOn(ctx), MCPForced: s.cfg.MCPForcedOff, APIOn: s.apiOn(ctx), APIForced: s.cfg.APIForcedOff}
+	p := APITokensPage{Admin: isAdmin(u), Form: f, MCPOn: s.accessOn(ctx, mcpAccess), MCPForced: s.cfg.MCPForcedOff, APIOn: s.accessOn(ctx, apiAccess), APIForced: s.cfg.APIForcedOff}
 	for _, t := range all {
 		row := tokenRow(t, u.ID, now)
 		if row.Mine {
@@ -342,7 +342,7 @@ func (s *server) handleAPITokenCreate(w http.ResponseWriter, r *http.Request, u 
 	// cached or shown again (SPEC 14.19).
 	s.page(w, r, http.StatusOK, u.Username, APITokenCreatedPage{
 		Token: tokenRow(t, u.ID, s.now()), Secret: secret, Endpoint: s.publicAddress(r, PathMCP), APIBase: s.publicAddress(r, path.Dir(PathAPITools)),
-		AccessOn: s.mcpOn(r.Context()) || s.apiOn(r.Context()), MCPForced: s.cfg.MCPForcedOff, APIForced: s.cfg.APIForcedOff, Admin: isAdmin(u),
+		AccessOn: s.accessOn(r.Context(), mcpAccess) || s.accessOn(r.Context(), apiAccess), MCPForced: s.cfg.MCPForcedOff, APIForced: s.cfg.APIForcedOff, Admin: isAdmin(u),
 	})
 }
 
@@ -493,60 +493,6 @@ func (s *server) handleAPITokenRevoke(w http.ResponseWriter, r *http.Request, u 
 	}
 	s.audit(r.Context(), actor(u), AuditTokenRevoke, "", tokenAudit(t))
 	http.Redirect(w, r, doneURL(tokenDoneRevoked, t.Name), http.StatusSeeOther)
-}
-
-// handleMCPSet turns MCP access on or off; FOREMAN_MCP=off refuses it
-// (SPEC 21.2).
-func (s *server) handleMCPSet(w http.ResponseWriter, r *http.Request, u store.User) {
-	if !s.readForm(w, r) {
-		return
-	}
-	if !isAdmin(u) {
-		s.page(w, r, http.StatusForbidden, u.Username, ErrorPage{Status: http.StatusForbidden})
-		return
-	}
-	if s.cfg.MCPForcedOff {
-		s.page(w, r, http.StatusConflict, u.Username, ErrorPage{Status: http.StatusConflict, Detail: i18n.M("apitokens.mcp.forced")})
-		return
-	}
-	v := r.PostFormValue("mcp")
-	if v != MCPOn && v != MCPOff {
-		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
-		return
-	}
-	if err := s.setMCP(r.Context(), v, u.Username); err != nil {
-		s.fail(w, r, "save the MCP setting", err)
-		return
-	}
-	s.audit(r.Context(), actor(u), AuditMCPSet, "", v)
-	http.Redirect(w, r, PathAPITokens+"?done=mcp-"+v, http.StatusSeeOther)
-}
-
-// handleAPISet turns REST API access on or off; FOREMAN_API=off refuses it
-// (SPEC 23.8).
-func (s *server) handleAPISet(w http.ResponseWriter, r *http.Request, u store.User) {
-	if !s.readForm(w, r) {
-		return
-	}
-	if !isAdmin(u) {
-		s.page(w, r, http.StatusForbidden, u.Username, ErrorPage{Status: http.StatusForbidden})
-		return
-	}
-	if s.cfg.APIForcedOff {
-		s.page(w, r, http.StatusConflict, u.Username, ErrorPage{Status: http.StatusConflict, Detail: i18n.M("apitokens.api.forced")})
-		return
-	}
-	v := r.PostFormValue("api")
-	if v != APIOn && v != APIOff {
-		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
-		return
-	}
-	if err := s.setAPI(r.Context(), v, u.Username); err != nil {
-		s.fail(w, r, "save the REST API setting", err)
-		return
-	}
-	s.audit(r.Context(), actor(u), AuditAPISet, "", v)
-	http.Redirect(w, r, PathAPITokens+"?done=api-"+v, http.StatusSeeOther)
 }
 
 // tokenBanner is the expiry banner's tokens for the signed-in user, on

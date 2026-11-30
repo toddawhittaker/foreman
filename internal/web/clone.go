@@ -68,7 +68,7 @@ func (p ClonePage) Problems() []Problem {
 }
 
 // Paths the form uses.
-func (p ClonePage) Path() string      { return worldPath(p.World.ID) + "/clone" }
+func (p ClonePage) Path() string      { return worldURL(PathClone, p.World.ID) }
 func (p ClonePage) WorldPath() string { return worldPath(p.World.ID) }
 
 // Tabs are the world's pages; Clone is reached from Overview (DESIGN 6).
@@ -79,7 +79,7 @@ func (p ClonePage) Tabs() WorldTabs {
 }
 
 // ClonePath is where a world's Clone button goes.
-func (p WorldPage) ClonePath() string { return worldPath(p.World.ID) + "/clone" }
+func (p WorldPage) ClonePath() string { return worldURL(PathClone, p.World.ID) }
 
 func (s *server) cloneRoutes() {
 	s.mux.HandleFunc("GET "+PathClone, s.requireUser(s.handleCloneForm))
@@ -134,7 +134,7 @@ func (s *server) clonePage(sum world.Summary, name, choice string) (ClonePage, e
 	}
 	// A running game writes its save now and then, so the copy may be a
 	// little behind what players see.
-	if s.game != nil && sum.Active {
+	if sum.Active {
 		switch s.game.Status(sum.ID).State {
 		case game.StateRunning, game.StateStarting, game.StateStopping:
 			p.RunningNote = true

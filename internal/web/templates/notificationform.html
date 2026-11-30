@@ -8,8 +8,14 @@
 {{template "pagehead" $}}
 {{with .Page}}
 {{template "summary" .Problems}}
+{{- if .Changed}}
+{{template "message" (message "warning" (t "notify.edit.changed") "id" "webhook-changed" "focus" true "autofocus" true)}}
+{{- end}}
 {{- /* The address is write-only: it is never put back in a value attribute (DESIGN 8.16). */}}
 <form method="post" action="{{.Path}}" class="panel webhook-form" novalidate>
+  {{- if .Edit}}
+  <input type="hidden" name="revision" value="{{.Revision}}">
+  {{- end}}
   {{- if .URLRequired}}
   {{template "required-note"}}
   {{- end}}

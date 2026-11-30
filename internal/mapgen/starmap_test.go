@@ -6,8 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/toddawhittaker/foreman/internal/modsettings"
 )
 
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
@@ -260,7 +258,7 @@ func TestStarMapLabelled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	loc := modsettings.LocaleSections{"space-location-name": {"nauvis": "[planet=nauvis] Nauvis"}}
+	loc := labels(map[string]string{"space-location-name.nauvis": "Nauvis"})
 	got := m.Labelled(loc)
 	want := map[string]string{"nauvis": "Nauvis", "vulcanus": "vulcanus", "plain": "plain"}
 	for _, l := range got.Locations {

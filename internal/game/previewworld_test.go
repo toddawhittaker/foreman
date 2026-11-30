@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/docker/dockertest"
 	"github.com/toddawhittaker/foreman/internal/fakegame"
@@ -58,7 +59,7 @@ func capturePreviewWith(t *testing.T, r *rig, kind string, run func(ctx context.
 	if !ok {
 		t.Fatalf("container name %q", c.Name)
 	}
-	dir := filepath.Join(r.data, previewDir, folder)
+	dir := filepath.Join(datadir.Previews(r.data), folder)
 	files := map[string]string{}
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {

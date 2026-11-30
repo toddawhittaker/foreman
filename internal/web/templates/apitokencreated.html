@@ -17,9 +17,7 @@
   <div class="exchange">
   <div class="field">
     <label for="token-secret">{{t "apitokens.created.secret"}}</label>
-    <div class="message message--warning" id="secret-once">
-      <p><strong>{{t "common.label.warning"}}</strong> {{t "apitokens.created.once"}}</p>
-    </div>
+    {{template "message" (message "warning" (t "apitokens.created.once") "id" "secret-once")}}
     <div class="copy-field">
       <textarea id="token-secret" class="exchange__value" readonly rows="1" spellcheck="false" autocomplete="off" translate="no" aria-describedby="secret-once">{{.Secret}}</textarea>
       <button type="button" class="button button--primary" id="token-secret-copy" data-copy-from="token-secret" data-done="token-secret-done" hidden>{{t "apitokens.created.copy_secret"}}</button>
@@ -55,15 +53,14 @@
   </div>
   </div>
   {{- if not .AccessOn}}
-  <div class="message message--note" id="access-off-note">
-    <p><strong>{{t "common.label.note"}}</strong> {{t "apitokens.both_off"}}</p>
+  {{template "message-open" (message "note" (t "apitokens.both_off") "id" "access-off-note")}}
     {{- if and .Admin (or (not .MCPForced) (not .APIForced))}}
     <div class="actions">
       {{- if not .MCPForced}}<a href="{{.BackPath}}#mcp-access">{{t "apitokens.mcp.turn_on"}}</a>{{end}}
       {{- if not .APIForced}}<a href="{{.BackPath}}#api-access">{{t "apitokens.api.turn_on"}}</a>{{end}}
     </div>
     {{- end}}
-  </div>
+  {{template "message-close"}}
   {{- end}}
 </div>
 </div>

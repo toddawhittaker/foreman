@@ -1,6 +1,7 @@
 package world
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -41,7 +42,7 @@ func TestImportSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, err := os.ReadFile(filepath.Join(m.dirs.Worlds, id, "saves", "up.zip")); err != nil || string(b) != "uploaded" { //nolint:gosec // a test file
+	if b, err := os.ReadFile(filepath.Join(m.dirs.Worlds, id, "saves", "up.zip")); err != nil || !bytes.Equal(b, saveZip(t, "uploaded")) { //nolint:gosec // a test file
 		t.Errorf("save not moved in: %q %v", b, err)
 	}
 	if meta, err := readMetaAt(m, id); err != nil || meta.Name != "Uploaded" || meta.GameVersion != "1.1.110" {
@@ -59,9 +60,16 @@ func TestImportSave(t *testing.T) {
 	noLeftovers(t, m)
 }
 
-// worldsTemp writes body to an upload temp file in the worlds folder, as
-// the import upload does, and returns its name there.
-func worldsTemp(t *testing.T, m *Manager, body string) string {
+// worldsTemp writes a save zip holding content (saveZip) to an upload temp
+// file in the worlds folder, as the import upload does, and returns its name
+// there.
+func worldsTemp(t *testing.T, m *Manager, content string) string {
+	t.Helper()
+	return worldsTempBytes(t, m, saveZip(t, content))
+}
+
+// worldsTempBytes is worldsTemp with the file's bytes as they are.
+func worldsTempBytes(t *testing.T, m *Manager, body []byte) string {
 	t.Helper()
 	root, err := os.OpenRoot(m.dirs.Worlds)
 	if err != nil {
@@ -72,7 +80,7 @@ func worldsTemp(t *testing.T, m *Manager, body string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.WriteString(body); err != nil {
+	if _, err := f.Write(body); err != nil {
 		t.Fatal(err)
 	}
 	_ = f.Close()

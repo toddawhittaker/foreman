@@ -11,9 +11,7 @@
 {{template "pagehead" $}}
 {{template "summary" .Problems}}
 {{- if .Newer}}
-<div class="message message--note">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "worlds.saves.newer"}}</p>
-</div>
+{{template "message" (message "note" (t "worlds.saves.newer"))}}
 {{- end}}
 
 {{- /* The list leads; uploading one, the rarer task, sits in the rail beside it on a wide screen. */}}
@@ -29,9 +27,7 @@
   <h2 id="saves-heading">{{t "worlds.saves.heading"}}</h2>
   {{- end}}
   {{- if .LoadMissing}}
-  <div class="message message--note">
-    <p><strong>{{t "common.label.note"}}</strong> {{tHTML "worlds.saves.load.missing" "file" (code .LoadSave)}}</p>
-  </div>
+  {{template "message" (message "note" (tHTML "worlds.saves.load.missing" "file" (code .LoadSave)))}}
   {{- end}}
   {{- if not .LoadError.IsZero}}
   <p class="error" id="load-save-error" tabindex="-1"><strong>{{t "common.error.label"}}</strong> {{msg .LoadError}}</p>

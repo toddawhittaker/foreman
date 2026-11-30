@@ -41,11 +41,12 @@ func (hn *harness) seedSnapshotWorld() string {
 
 func TestSnapshotTakeListAndRestore(t *testing.T) {
 	// Taking and restoring lift the server's deadlines, which needs a real
-	// connection.
+	// connection. A world that is not the active one restores before the
+	// reply (SPEC 6.5).
 	ls := newLiveServer(t, nil)
 	hn := ls.harness
 	c := hn.signIn()
-	id := hn.seedSnapshotWorld()
+	_, id := hn.seedTwo()
 
 	rec := ls.do(http.MethodPost, snapshotsPath(id), url.Values{"label": {"  First  "}}, http.Header{"Cookie": {c.String()}})
 	if rec.StatusCode != http.StatusSeeOther {
@@ -62,7 +63,7 @@ func TestSnapshotTakeListAndRestore(t *testing.T) {
 	}
 	snap := list[0].Name
 
-	save := filepath.Join(hn.worlds.Dirs().Worlds, id, "saves", "base.zip")
+	save := filepath.Join(hn.worlds.Dirs().Worlds, id, "saves", "second.zip")
 	if err := os.Remove(save); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestSnapshotTakeListAndRestore(t *testing.T) {
 	if resp.StatusCode != http.StatusSeeOther || !strings.Contains(resp.Header.Get("Location"), "undo=") {
 		t.Fatalf("restore: status %d %q\n%s", resp.StatusCode, resp.Header.Get("Location"), resp.body)
 	}
-	if b, _ := os.ReadFile(save); string(b) != "save one" { //nolint:gosec // a test temp file
+	if b, _ := os.ReadFile(save); string(b) != "second" { //nolint:gosec // a test temp file
 		t.Errorf("save after restore %q", b)
 	}
 	body = hn.get(resp.Header.Get("Location"), withCookie(c)).Body.String()

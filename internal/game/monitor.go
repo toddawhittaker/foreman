@@ -270,8 +270,9 @@ func (c *Controller) takeRunLocked(w *worldRun, cont *docker.Container, read *cr
 		}
 		w.lastCrash = now
 		w.crashedRun = true
-		// Kept as it was: the players are reset only below, once the look
-		// shows the new run's start time.
+		// The players are reset below, in this look once it shows the new
+		// run's start time; until then the game is not running, and nothing
+		// reads them then (playersSeenOnline, Online).
 		w.run = runState{}
 		w.save.runEnded()
 		// Docker clears the out-of-memory flag when it restarts the game,
@@ -505,9 +506,9 @@ func (c *Controller) attach(w *worldRun, cont docker.Container, ops uint64) {
 	}
 	w.expectRunning = cont.State.Status == "running" || cont.State.Status == "restarting"
 	w.stopping = false
-	// Kept as it was: a start clears the last crash's time, taking a
-	// container on keeps it.
-	w.crashFacts = crashFacts{lastCrash: w.lastCrash}
+	// As a start does, the last crash's time goes too: it was another
+	// container's, and the page would date a crash of this one by it.
+	w.crashFacts = crashFacts{}
 	w.run = runState{}
 	w.save.runEnded()
 	w.joins.Reset()
@@ -563,8 +564,8 @@ func (c *Controller) dropContainerLocked(w *worldRun) *rcon.Client {
 		// A crash event still waiting for its reason reads it from this
 		// container's lines, redacted with its secrets (ADR 0016).
 		logMark: w.logMark, secrets: w.secrets,
-		// Kept as it was: read only beside a container, and the next
-		// container sets them before then.
+		// Kept: read only beside a container (statusLocked, planStop,
+		// catchUp), and the next container sets them before then.
 		seenRestarts: w.seenRestarts, gameVersion: w.gameVersion, image: w.image,
 	}
 	// Without a container nothing can crash. The stop mark and the crash
@@ -587,7 +588,8 @@ func (c *Controller) stopCrashLoopLocked(w *worldRun, cid string) {
 // stopCrashLoop stops a crash-looping game, which keeps it stopped under
 // unless-stopped (SPEC 4.3, 8.9), with the short crash-loop grace (see
 // CrashLoopStopGraceSeconds). When Docker refuses, the stopping mark is
-// dropped so the next poll tries again; the state stays crash-looping.
+// dropped so the next poll tries again; the game shows as crashed until a
+// stop holds (statusLocked).
 func (c *Controller) stopCrashLoop(w *worldRun, cid string) {
 	err := c.docker.StopContainer(c.ctx, cid, CrashLoopStopGraceSeconds)
 	refused := err != nil && !errors.Is(err, docker.ErrNotModified) && !errors.Is(err, docker.ErrNotFound)

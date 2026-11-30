@@ -55,7 +55,7 @@ func TestWorldsPageInGerman(t *testing.T) {
 // person typed shows as written, even when it matches an English label
 // word for word under another reason (SPEC 22.3).
 func TestSnapshotLabelsAreTranslatedOnlyWhenForemanNamedThem(t *testing.T) {
-	snap := func(reason, label string) world.Snapshot {
+	snap := func(reason world.Reason, label string) world.Snapshot {
 		return world.Snapshot{Manifest: world.Manifest{Reason: reason, Label: label}}
 	}
 	for _, c := range []struct {

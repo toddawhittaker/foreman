@@ -300,12 +300,8 @@ func (s *server) handleTakeSnapshot(w http.ResponseWriter, r *http.Request, u st
 	label, problem := checkLabel(r.PostFormValue("label"))
 	var snap world.Snapshot
 	var err error
-	switch {
-	case !problem.IsZero():
-	case s.game != nil:
+	if problem.IsZero() {
 		snap, err = s.game.Snapshot(r.Context(), id, actor(u), label)
-	default:
-		snap, err = s.worlds.TakeSnapshot(id, label, u.Username)
 	}
 	if problem.IsZero() && err == nil {
 		s.runs.snapshotsChanged()
@@ -390,7 +386,7 @@ func (s *server) restorePage(ctx context.Context, id, snapName string) (RestoreP
 	if found {
 		p.ModUndo = s.modUndo(id, snap)
 	}
-	if found && s.game != nil && game.MayBeUp(s.game.Status(id).State) {
+	if found && game.MayBeUp(s.game.Status(id).State) {
 		p.Running = true
 		p.Online = s.online(ctx, id)
 	}
@@ -406,8 +402,7 @@ func (s *server) handleRestoreForm(w http.ResponseWriter, r *http.Request, u sto
 }
 
 // handleRestore restores a snapshot (SPEC 6.5). A deleted world's snapshot
-// recreates the world. With server control, a world whose game may be
-// running, and the active world, restore in the background and the server
+// recreates the world. A world whose game may be running, and the active world, restore in the background and the server
 // page follows them; a running game is stopped gracefully first and started
 // again after. Any other restore is done before the reply.
 func (s *server) handleRestore(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -421,8 +416,6 @@ func (s *server) handleRestore(w http.ResponseWriter, r *http.Request, u store.U
 	var before world.Snapshot
 	var err error
 	switch {
-	case s.game == nil:
-		before, err = s.worlds.Restore(r.Context(), p.WorldID, p.Snapshot.Name, u.Username)
 	case p.Running || p.Active:
 		// A stopped game has nobody to warn, so it takes the default countdown.
 		stop := game.StopOptions{Countdown: s.stopCountdown(r.Context())}

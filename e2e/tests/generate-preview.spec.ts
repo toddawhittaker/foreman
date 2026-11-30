@@ -2,7 +2,7 @@ import { test, expect, checkPage, createAdmin, seedWorld, image21, tabTo } from 
 import { openNewMap, newMapPath, planetPictures } from "./newmap.js";
 import { typeBadSeed } from "./newmaperror.js";
 import type { Page, Request } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // SPEC 5.6, DESIGN 8.8: the map preview, on step 3 of the guided Generate, draws by itself, for the planet
@@ -35,19 +35,76 @@ async function runs(fakeGame: Hooks) {
   return (await fakeGame.state()).calls.filter((c) => c.includes("/containers/create")).length;
 }
 
-// The most any of the elements moves, in px, over 1.5 s of animation frames from now.
-function still(page: Page, ids: string[]) {
-  return page.evaluate((ids) => new Promise<number>((done) => {
+// Measures the elements on every animation frame from now until the returned function is awaited. That
+// waits for the requests the action sent and the animations it started to end, then runs 1.5 s of the
+// page's faked clock, so a move a timer would cause still shows without the test waiting for it. The
+// returned function gives the most any element moved, in px. The page's clock must be installed.
+async function watch(page: Page, ids: string[]) {
+  const pending = new Set<Request>();
+  let idle: (() => void) | undefined;
+  const add = (r: Request) => void pending.add(r);
+  const drop = (r: Request) => {
+    pending.delete(r);
+    if (pending.size === 0) idle?.();
+  };
+  page.on("request", add);
+  page.on("requestfinished", drop);
+  page.on("requestfailed", drop);
+  await page.evaluate((ids) => {
+    const w = window as unknown as { most: number; frame: number; every: number; measure: () => void };
     const at = () => ids.map((id) => { const r = document.querySelector(id)!.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
     const base = at();
-    let most = 0;
-    const end = performance.now() + 1500;
+    w.most = 0;
+    w.every = 0;
+    w.measure = () => at().forEach((b, i) => b.forEach((v, j) => { w.most = Math.max(w.most, Math.abs(v - base[i][j])); }));
+    let last = -Infinity;
     const tick = () => {
-      at().forEach((b, i) => b.forEach((v, j) => { most = Math.max(most, Math.abs(v - base[i][j])); }));
-      if (performance.now() < end) requestAnimationFrame(tick); else done(most);
+      // While the faked clock runs ahead, a frame comes every 16 ms of its time; measuring each costs real time.
+      if (performance.now() - last >= w.every) {
+        last = performance.now();
+        w.measure();
+      }
+      w.frame = requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
-  }), ids);
+    w.frame = requestAnimationFrame(tick);
+  }, ids);
+  // Waits for the requests in flight and for the finite animations to end.
+  const settle = async () => {
+    // Two frames first, so a request the action started has been seen here.
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    if (pending.size > 0) {
+      // Its own limit, so a request that never ends says so, not as the test's overall timeout.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const stuck = new Promise<never>((_, fail) => {
+        timer = setTimeout(() => fail(new Error(`${pending.size} request(s) still in flight after 15 s: ${[...pending].map((r) => r.url()).join(", ")}`)), 15_000);
+      });
+      try {
+        await Promise.race([new Promise<void>((done) => { idle = done; }), stuck]);
+      } finally {
+        clearTimeout(timer);
+        idle = undefined;
+      }
+    }
+    await page.evaluate(() => Promise.all(document.getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+      .map((a) => a.finished.catch(() => undefined))));
+  };
+  return async () => {
+    await settle();
+    await page.evaluate(() => { (window as unknown as { every: number }).every = 100; });
+    await page.clock.runFor(1_500);
+    // The jump may have started requests and animations (a timer's work), which must end before measuring.
+    await settle();
+    page.off("request", add);
+    page.off("requestfinished", drop);
+    page.off("requestfailed", drop);
+    return page.evaluate(() => {
+      const w = window as unknown as { most: number; frame: number; measure: () => void };
+      w.measure();
+      cancelAnimationFrame(w.frame);
+      return w.most;
+    });
+  };
 }
 
 // The real-game button, its info icon and the one-planet and zip download links are four separate boxes, none
@@ -494,10 +551,8 @@ test.describe("with script", () => {
   // DESIGN 8.8: the large view's header keeps one height on every planet of the map,
   // so paging with the arrow keys never moves the planet controls.
   for (const width of [1920, 390]) {
-    test(`paging planets in the large view keeps the controls still at ${width} px`, { tag: ["@looks", "@slow"] }, async ({ page }, info) => {
-      // @slow: about seventeen 1.5 s samples of stillness take 28 s on a quiet machine,
-      // too close to the 30 s default for a loaded one.
-      test.slow();
+    test(`paging planets in the large view keeps the controls still at ${width} px`, { tag: "@looks" }, async ({ page }, info) => {
+      await page.clock.install();
       await page.setViewportSize({ width, height: width > 600 ? 950 : 800 });
       await openNewMap(page);
       await expect(planetPictures(page)).toHaveCount(1);
@@ -531,18 +586,18 @@ test.describe("with script", () => {
           await page.keyboard.press("ArrowRight");
           await expect(page.getByRole("dialog", { name: "Star map" })).toBeVisible();
         }
-        const sampling = still(page, watched);
+        const stillness = await watch(page, watched);
         await page.keyboard.press("ArrowRight");
-        const moved = await sampling;
+        const moved = await stillness();
         if (!fromStar) expect(moved, planet).toBeLessThanOrEqual(0.5);
         if (planet === "Vulcanus" || planet === "Nauvis") {
           // Ticking and unticking either box moves nothing either, as counting or finding starts and ends.
           const boxesHere = planet === "Vulcanus" ? ["#large-amounts", "#large-territories"] : ["#large-amounts"];
           for (const id of boxesHere) {
             for (let i = 0; i < 4; i++) {
-              const moving = still(page, watched);
+              const stillness = await watch(page, watched);
               await dialog.locator(id).click();
-              expect(await moving, `${planet} ${id} toggle ${i}`).toBeLessThanOrEqual(0.5);
+              expect(await stillness(), `${planet} ${id} toggle ${i}`).toBeLessThanOrEqual(0.5);
             }
           }
         }
@@ -827,6 +882,23 @@ test.describe("without script", () => {
     const href = await link.getAttribute("href");
     await link.click();
     await expect(page).toHaveURL(href!);
+  });
+
+  // SPEC 5.6: the page Preview map answers with carries what the page around
+  // the preview said: step 3 skipped as (none), and the controls the world's
+  // mods no longer add.
+  test("Preview map keeps the step bar and the gone controls", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    const id = await openNewMap(page);
+    writeFileSync(join(foreman.dataDir, "worlds", id, "config", "map-gen-settings.json"), JSON.stringify({ autoplace_controls: { "fake-ore": { frequency: 1, size: 1, richness: 1 } } }));
+    await page.goto(newMapPath(id));
+    await expect(page.locator("#newmap-gone")).toContainText("fake-ore", { timeout: 60_000 });
+    await expect(page.locator("#flow-steps")).toContainText("Mod settings (none)");
+    await page.getByRole("button", { name: "Preview map" }).click();
+    await expect(planetPictures(page).first()).toBeVisible();
+    await expect(page.locator("#newmap-gone")).toContainText("fake-ore");
+    await expect(page.locator("#flow-steps")).toContainText("Mod settings (none)");
+    // axe needs script, so the page's looks are checked with script elsewhere.
   });
 });
 

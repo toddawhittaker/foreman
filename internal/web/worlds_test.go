@@ -25,9 +25,10 @@ func (hn *harness) signIn() *http.Cookie {
 	return c
 }
 
-func TestRootRedirectsToWorlds(t *testing.T) {
+// The home page is the Server page, which needs sign-in like the rest.
+func TestRootNeedsSignIn(t *testing.T) {
 	hn := newHarness(t, nil)
-	hn.wantRedirect(hn.get("/"), PathWorlds)
+	hn.wantRedirect(hn.get("/"), PathSetup)
 }
 
 func TestWorldListNeedsSignIn(t *testing.T) {

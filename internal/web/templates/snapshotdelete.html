@@ -7,9 +7,7 @@
 {{template "pagehead" $}}
 <section class="confirm">
   {{- with .Rollback}}
-  <div class="message message--warning">
-    <p><strong>{{t "common.label.warning"}}</strong> {{t "worlds.snapshots.delete.rollback" "world" $.Page.WorldName "version" .}}</p>
-  </div>
+  {{template "message" (message "warning" (t "worlds.snapshots.delete.rollback" "world" $.Page.WorldName "version" .))}}
   {{- end}}
   <p>{{t "common.confirm.will"}}</p>
   <ul>

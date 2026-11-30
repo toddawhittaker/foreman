@@ -14,7 +14,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -67,297 +66,6 @@ type MapPreviewer interface {
 	Preview(ctx context.Context, req game.PreviewRequest) ([]game.PNG, error)
 	Territories(ctx context.Context, req game.PreviewRequest) (territory.Result, error)
 	Resources(ctx context.Context, req game.PreviewRequest, planet string) (resource.Result, error)
-}
-
-// previewTTL is how long a preview's pictures are kept (SPEC 5.6).
-const previewTTL = 15 * time.Minute
-
-// The pictures held at once: 8 users' previews and 160 MiB in all, so a few
-// admins cannot fill the memory (SPEC 5.6, 14.3). One user's Space Age set at
-// the largest size is about 35 MB, so a second user does not evict it; a
-// world's mods can add planets, hence the room above that.
-const (
-	maxPreviews     = 8
-	maxPreviewBytes = 160 << 20
-)
-
-// previewEntry is one user's current preview: the pictures drawn so far
-// from one set of settings, under a random token, and Vulcanus's demolisher
-// territories once they are read, and each planet's resource amounts once
-// counted. bytes counts them all.
-type previewEntry struct {
-	token       string
-	key         previewKey // the settings drawn
-	name        string     // the world name typed, for download names
-	seed        string
-	expires     time.Time
-	planets     []string // in the order drawn
-	images      map[string][]byte
-	territories *territory.Result
-	size        int                         // the side, in pixels, of the pictures the territories are read for
-	resources   map[string]*resource.Result // by planet
-	// starmap is the world's star map as its SVG file, or nil for none.
-	starmap []byte
-	bytes   int
-}
-
-// previewStore holds each user's current preview (SPEC 5.6). Nothing else
-// is served from it, and only to the user it belongs to.
-type previewStore struct {
-	mu     sync.Mutex
-	now    func() time.Time
-	byUser map[int64]*previewEntry
-	order  []int64 // least recently added to first
-	// charts are the real-game pictures, oldest first, kept apart from the
-	// previews: no time limit drops them (SPEC 5.6).
-	charts []*chartEntry
-	// charting are the users whose real-game picture is being drawn (SPEC 14.3).
-	charting map[int64]bool
-}
-
-func newPreviewStore(now func() time.Time) *previewStore {
-	return &previewStore{now: now, byUser: map[int64]*previewEntry{}}
-}
-
-// missing returns the planets the user's current preview lacks for these
-// settings, and the preview's token when it has all of them. A picture of
-// other settings counts when its planet's share of them is the same; the
-// preview then moves to these settings. It renames the preview, since the
-// name is not part of the key.
-func (p *previewStore) missing(user int64, key previewKey, name string, planets []string) (string, []string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.sweepLocked()
-	e, ok := p.byUser[user]
-	if !ok {
-		return "", planets
-	}
-	var out []string
-	for _, pl := range planets {
-		if _, ok := e.images[pl]; !ok || e.key.planet(pl) != key.planet(pl) {
-			out = append(out, pl)
-		}
-	}
-	if len(out) > 0 {
-		return "", out
-	}
-	if e.key.all != key.all {
-		return p.keepLocked(user, p.joinLocked(user, key, e.seed), name), nil
-	}
-	e.name = name
-	e.expires = p.now().Add(previewTTL)
-	return e.token, nil
-}
-
-// add keeps new pictures and returns the preview's token. Pictures of the
-// same settings join the user's current preview; other settings replace
-// it. Other users' previews go, oldest first, to keep the limits. The
-// planets are kept in order, the world's planet order (its catalogue's), so
-// a planet drawn again after a change of its own settings keeps its place.
-func (p *previewStore) add(user int64, key previewKey, name, seed string, images []game.PNG, order []string) (string, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	e := p.joinLocked(user, key, seed)
-	grown := e.bytes
-	for _, im := range images {
-		if len(im.Data) > game.MaxPreviewPNG {
-			return "", fmt.Errorf("the picture of %s is too large", im.Planet)
-		}
-		grown += len(im.Data) - len(e.images[im.Planet])
-	}
-	if grown > maxPreviewBytes {
-		return "", errors.New("the preview pictures are too large")
-	}
-	for _, im := range images {
-		if _, had := e.images[im.Planet]; !had {
-			e.planets = append(e.planets, im.Planet)
-		}
-		e.images[im.Planet] = im.Data
-	}
-	// A planet not in order goes last; the sort is stable, so a nil order changes nothing.
-	at := func(pl string) int {
-		if i := slices.Index(order, pl); i >= 0 {
-			return i
-		}
-		return len(order)
-	}
-	slices.SortStableFunc(e.planets, func(a, b string) int { return at(a) - at(b) })
-	e.bytes = grown
-	return p.keepLocked(user, e, name), nil
-}
-
-// addTerritories keeps the territories read for pictures of size pixels, as
-// add keeps pictures, and returns the preview's token. Territories of
-// settings other than the user's current preview are not kept, and the
-// token is blank.
-func (p *previewStore) addTerritories(user int64, key previewKey, name, seed string, size int, res territory.Result) (string, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.otherLocked(user, key) {
-		return "", nil
-	}
-	e := p.joinLocked(user, key, seed)
-	grown := e.bytes - territoryBytes(e.territories) + territoryBytes(&res)
-	if grown > maxPreviewBytes {
-		return "", errors.New("the map preview is too large")
-	}
-	e.territories, e.size, e.bytes = &res, size, grown
-	return p.keepLocked(user, e, name), nil
-}
-
-// territoriesOf returns the territories the user's preview holds for these
-// settings, and keeps the preview another 15 minutes.
-func (p *previewStore) territoriesOf(user int64, key previewKey) (territory.Result, bool) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.sweepLocked()
-	e, ok := p.byUser[user]
-	if !ok || e.key.all != key.all || e.territories == nil {
-		return territory.Result{}, false
-	}
-	e.expires = p.now().Add(previewTTL)
-	return *e.territories, true
-}
-
-// setStarMap keeps the world's star map file with the user's preview under
-// token, in place of the one it had; nil removes it.
-func (p *previewStore) setStarMap(user int64, token string, svg []byte) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	e, ok := p.byUser[user]
-	if !ok || e.token != token {
-		return
-	}
-	e.bytes += len(svg) - len(e.starmap)
-	e.starmap = svg
-}
-
-// territoryBytes is about what a territory result holds in memory: two
-// ints a chunk, and a string and a slice header a territory.
-func territoryBytes(r *territory.Result) int {
-	if r == nil {
-		return 0
-	}
-	n := 0
-	for _, t := range r.Territories {
-		n += 40 + 16*len(t.Chunks)
-	}
-	return n
-}
-
-// otherLocked is true when the user's current preview is of other settings:
-// the person moved on while a run went, so its result must not replace the
-// newer preview.
-func (p *previewStore) otherLocked(user int64, key previewKey) bool {
-	p.sweepLocked()
-	e, ok := p.byUser[user]
-	return ok && e.key.all != key.all
-}
-
-// joinLocked returns the entry new results of these settings go into: a
-// copy of the user's current one when its settings are the same, else a
-// new one that keeps the pictures, counts and territories of each planet
-// whose share of the settings is the same (SPEC 5.6).
-func (p *previewStore) joinLocked(user int64, key previewKey, seed string) *previewEntry {
-	p.sweepLocked()
-	e, ok := p.byUser[user]
-	if !ok {
-		return &previewEntry{token: newToken(), key: key, seed: seed, images: map[string][]byte{}}
-	}
-	if e.key.all != key.all {
-		n := &previewEntry{token: newToken(), key: key, seed: seed, images: map[string][]byte{}}
-		same := func(pl string) bool { return e.key.planet(pl) == key.planet(pl) }
-		for _, pl := range e.planets {
-			if same(pl) {
-				n.planets = append(n.planets, pl)
-				n.images[pl] = e.images[pl]
-				n.bytes += len(e.images[pl])
-			}
-		}
-		for pl, r := range e.resources {
-			if same(pl) {
-				if n.resources == nil {
-					n.resources = map[string]*resource.Result{}
-				}
-				n.resources[pl] = r
-				n.bytes += resourceBytes(r)
-			}
-		}
-		if e.territories != nil && same(territoryPlanet) {
-			n.territories, n.size = e.territories, e.size
-			n.bytes += territoryBytes(e.territories)
-		}
-		return n
-	}
-	// entry() hands copies of the stored entry to handlers that read the
-	// map and slice after the lock is gone, so they are never written in
-	// place. The picture bytes, territories and counts are shared; they never change.
-	c := *e
-	c.images, c.planets, c.resources = maps.Clone(e.images), slices.Clone(e.planets), maps.Clone(e.resources)
-	return &c
-}
-
-// keepLocked makes e the user's preview, the newest, and drops other users'
-// previews, oldest first, to keep the limits. It returns e's token.
-func (p *previewStore) keepLocked(user int64, e *previewEntry, name string) string {
-	e.name = name
-	e.expires = p.now().Add(previewTTL)
-	p.dropLocked(user)
-	for len(p.order) > 0 && (len(p.order) >= maxPreviews || p.totalLocked()+e.bytes > maxPreviewBytes) {
-		p.dropLocked(p.order[0])
-	}
-	for len(p.charts) > 0 && p.totalLocked()+e.bytes > maxPreviewBytes {
-		p.charts = p.charts[1:]
-	}
-	p.byUser[user] = e
-	p.order = append(p.order, user)
-	return e.token
-}
-
-// entry returns a copy of the user's preview under token, if it has not
-// expired.
-func (p *previewStore) entry(token string, user int64) (previewEntry, bool) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.sweepLocked()
-	e, ok := p.byUser[user]
-	if !ok || e.token != token {
-		return previewEntry{}, false
-	}
-	return *e, true
-}
-
-// get returns a planet's picture when the token is the user's and has not
-// expired.
-func (p *previewStore) get(token string, user int64, planet string) ([]byte, bool) {
-	e, ok := p.entry(token, user)
-	if !ok {
-		return nil, false
-	}
-	png, ok := e.images[planet]
-	return png, ok
-}
-
-func (p *previewStore) sweepLocked() {
-	now := p.now()
-	for _, u := range slices.Clone(p.order) {
-		if !now.Before(p.byUser[u].expires) {
-			p.dropLocked(u)
-		}
-	}
-}
-
-func (p *previewStore) dropLocked(user int64) {
-	delete(p.byUser, user)
-	p.order = slices.DeleteFunc(p.order, func(u int64) bool { return u == user })
-}
-
-func (p *previewStore) totalLocked() int {
-	n := p.chartBytesLocked()
-	for _, e := range p.byUser {
-		n += e.bytes
-	}
-	return n
 }
 
 // PreviewView is the Map preview section. Error holds why no pictures
@@ -552,9 +260,12 @@ func (s *server) handleGeneratePreview(w http.ResponseWriter, r *http.Request, u
 		// The star map comes from the world's mods, not the settings, so it is
 		// drawn again on each reply; the zip holds it too (SPEC 5.6).
 		page, file, ok := s.drawStarMap(r, in.sum.ID, in.sum.GameVersion, f.cat, in.catErr)
-		s.previews.setStarMap(u.ID, view.Token, file)
-		if ok {
+		// setStarMap keeps only a drawn file within the store's limits, for a
+		// preview that is still open.
+		if s.previews.setStarMap(u.ID, view.Token, file) {
 			view.StarMap = &StarMapPicture{SVG: page, Path: PathGeneratePreview + "/" + view.Token + "/" + starMapName}
+		} else if ok {
+			s.log.Warn("star map not kept: over the size limit, or the preview ended", "world", in.sum.ID, "bytes", len(file))
 		}
 	} else {
 		view.Token = ""
@@ -598,13 +309,8 @@ type previewInput struct {
 }
 
 // worldCatalogue is a world's planets and controls, from its mod-settings
-// run (SPEC 5.6); tests replace it. A mode that runs no games has no mods to
-// read the planets of, so the world gets the built-in ones.
+// run (SPEC 5.6); tests replace it.
 var worldCatalogue = func(s *server, ctx context.Context, sum world.Summary, loc i18n.Locale) (mapgen.Catalogue, error) {
-	if s.game == nil {
-		line, _ := mapgen.Line(sum.GameVersion)
-		return mapgen.Builtin(line, sum.SpaceAge), nil
-	}
 	return s.game.WorldCatalogue(ctx, sum.ID, loc.String())
 }
 

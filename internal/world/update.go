@@ -5,12 +5,11 @@ import (
 	"fmt"
 )
 
-// The automatic snapshot taken before a game version update (SPEC 6.2,
-// 10.3). Rollback restores it (SPEC 10.4).
-const (
-	ReasonGameUpdate  = "game-update"
-	LabelBeforeUpdate = "Before update"
-)
+// The reason and label of the automatic snapshot taken before a game version
+// update (SPEC 6.2, 10.3). Rollback restores it (SPEC 10.4).
+const ReasonGameUpdate Reason = "game-update"
+
+const LabelBeforeUpdate = "Before update"
 
 // Update and rollback refusals. The text is shown to the admin.
 var (
@@ -35,7 +34,7 @@ func CheckUpdateTarget(meta Meta, target string) error {
 // caller holds Lock(id); before is the snapshot it took for the update, and
 // any other is refused (SPEC 6.2).
 func (m *Manager) SetGameVersionHeld(id string, before Snapshot, version string) error {
-	if err := checkSnapshotFirst(id, before); err != nil {
+	if err := m.checkSnapshotFirst(id, before); err != nil {
 		return err
 	}
 	if !SupportedGameVersion(version) {

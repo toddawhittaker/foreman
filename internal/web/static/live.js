@@ -13,22 +13,9 @@
   // can drop apart, and the note stays while either is down.
   const down = new Set();
 
-  // Text from the page's #i18n block, in the page's language.
-  const strings = JSON.parse(document.getElementById("i18n").textContent);
-  const t = (key) => strings[key];
-
-  // Reads a sentence out through #announcer. Other scripts call it as
-  // window.foremanLive.announce. The region is emptied first and
-  // filled a moment later, so a sentence the same as the last one is still
-  // read (DESIGN 7.5).
-  function announce(said) {
-    const announcer = document.getElementById("announcer");
-    if (!announcer) return;
-    announcer.textContent = "";
-    setTimeout(() => {
-      announcer.textContent = said;
-    }, 50);
-  }
+  // Text and speech come from text.js.
+  const t = window.foremanText;
+  const announce = window.foremanSay;
 
   // Called when a live connection drops; shows the note once it has
   // stayed down for the grace period, and reads it out once.
@@ -37,17 +24,11 @@
     if (timer !== null || document.getElementById("live-lost")) return;
     timer = setTimeout(() => {
       timer = null;
-      const note = document.createElement("div");
-      note.className = "message message--note";
-      note.id = "live-lost";
-      const p = document.createElement("p");
-      const word = document.createElement("strong");
-      word.textContent = t("common.label.note");
-      const stopped = t("js.live.stopped");
-      p.append(word, " " + stopped);
-      note.append(p);
-      document.querySelector("main h1")?.after(note);
-      announce(stopped);
+      // The note is the message partial the layout sent in a <template>
+      // (DESIGN 7.3), so it reads and looks as every other note does.
+      const note = document.getElementById("live-lost-note")?.content.firstElementChild?.cloneNode(true);
+      if (note) document.querySelector("main h1")?.after(note);
+      announce(t("js.live.stopped"));
     }, graceMs);
   }
 
@@ -60,27 +41,34 @@
     document.getElementById("live-lost")?.remove();
   }
 
-  window.foremanLive = { lost, back, announce };
+  window.foremanLive = { lost, back };
 
   document.addEventListener("htmx:sseError", () => lost());
   document.addEventListener("htmx:sseOpen", () => back());
 
-  // Each event of a page's stream names the state it sent as its id, and the
-  // browser sends the last one back when it reconnects, so the stream reads
-  // out only a change the page has not shown (DESIGN 7.5). A stream refused
-  // on a reconnect, as during a restart, is closed for good, and htmx opens
-  // a new one from sse-connect with no id; so that address's "shown" follows
-  // the state the page shows now. A message the page drops (the
-  // announcement) is still one it has had, so this listens before the drop;
-  // one that only triggers a load (the mods notice) has no "before".
+  // Each event of a page's stream names the state it sent as its id, then
+  // the failure it sent after a space, and the browser sends the last one
+  // back when it reconnects, so the stream reads out only a change the page
+  // has not shown (DESIGN 7.5). A stream refused on a reconnect, as during a
+  // restart, is closed for good, and htmx opens a new one from sse-connect
+  // with no id; so that address's "shown" and "failed" follow what the page
+  // shows now. A message the page drops (the announcement) is still one it
+  // has had, so this listens before the drop; one that only triggers a load
+  // (the mods notice) has no "before".
   function follow(e) {
-    const state = e.detail?.lastEventId;
+    const id = e.detail?.lastEventId;
     const stream = e.target.closest?.("[sse-connect]");
     const address = stream?.getAttribute("sse-connect");
-    if (!state || !address) return;
+    if (!id || !address) return;
+    const space = id.indexOf(" ");
+    const state = space < 0 ? id : id.slice(0, space);
+    const failed = space < 0 ? "" : id.slice(space + 1);
     const next = new URL(address, location.href);
-    if (!next.searchParams.has("shown") || next.searchParams.get("shown") === state) return;
+    if (!next.searchParams.has("shown")) return;
+    const before = next.search;
     next.searchParams.set("shown", state);
+    if (next.searchParams.has("failed")) next.searchParams.set("failed", failed);
+    if (next.search === before) return;
     stream.setAttribute("sse-connect", next.pathname + next.search);
   }
   document.addEventListener("htmx:sseBeforeMessage", follow);

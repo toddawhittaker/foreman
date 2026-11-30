@@ -172,6 +172,7 @@ func TestRecoverHalfDoneSwap(t *testing.T) {
 			t.Fatal(err)
 		}
 		writeAt(t, filepath.Join(staging, "saves/new.zip"), "new", t0)
+		markSwap(t, staging, old)
 		if liveThere {
 			if err := os.Rename(staging, world); err != nil {
 				t.Fatal(err)

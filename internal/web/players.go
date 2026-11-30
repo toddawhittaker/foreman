@@ -25,10 +25,11 @@ const PathPlayerAction = "/worlds/{id}/players/{action}"
 // goes back to (checked as SPEC 14.17).
 const returnField = "return"
 
-func playerPath(id, action string) string { return worldPath(id) + "/players/" + action }
+func playerPath(id, action string) string {
+	return strings.Replace(worldURL(PathPlayerAction, id), "{action}", action, 1)
+}
 
 func (s *server) playersRoutes() {
-	s.playerResults = &playerResults{byUser: map[int64]PlayerResult{}, now: s.now}
 	s.mux.HandleFunc("GET "+PathPlayerAction, s.requireUser(s.handlePlayerConfirm))
 	s.mux.HandleFunc("POST "+PathPlayerAction, s.requireUser(s.handlePlayerAction))
 }
@@ -134,6 +135,17 @@ func (p *playerResults) put(userID int64, r PlayerResult) {
 	p.byUser[userID] = r
 }
 
+// forget drops every result of a deleted world.
+func (p *playerResults) forget(worldID string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for user, r := range p.byUser {
+		if r.WorldID == worldID {
+			delete(p.byUser, user)
+		}
+	}
+}
+
 // take returns and forgets the user's result for the world when it went back
 // to path and is under a minute old, or returns nil.
 func (p *playerResults) take(userID int64, worldID, path string) *PlayerResult {
@@ -208,7 +220,7 @@ func (PlayerActionPage) MaxReason() int { return gamesettings.MaxReasonChars }
 // confirmation.
 func (s *server) playerAction(w http.ResponseWriter, r *http.Request, u store.User, confirm bool) (game.PlayerAction, bool) {
 	a := game.PlayerAction(r.PathValue("action"))
-	if !a.Known() || (confirm && !a.TakesReason()) || s.game == nil {
+	if !a.Known() || (confirm && !a.TakesReason()) {
 		s.notFound(w, r, u)
 		return "", false
 	}

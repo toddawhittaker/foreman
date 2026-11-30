@@ -85,9 +85,6 @@ func (s *server) noModSettings(id string) bool {
 	if !modded {
 		return true
 	}
-	if s.game == nil {
-		return false
-	}
 	defs, ok := s.game.CachedModSettingDefs(id)
 	return ok && !hasStartupSettings(defs)
 }
@@ -190,34 +187,13 @@ func (s *server) handleFlowModSettingsSave(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	r = s.withWorldIcons(r, np.World.ID)
-	if !p.RunError.IsZero() {
-		s.page(w, r, http.StatusBadGateway, u.Username, p)
-		return
-	}
-	// The form was drawn from other files, or for a game that has since
-	// started or stopped (SPEC 17.8): show the current form.
-	if r.PostFormValue("fingerprint") != p.Fingerprint || r.PostFormValue("seen") != p.Seen ||
-		(r.PostFormValue("running") == "1") != p.Running {
-		p.Changed = true
-		s.page(w, r, http.StatusConflict, u.Username, p)
-		return
-	}
-	changes := p.readChanges(func(f *SettingField) (settingChange, bool) { return readField(r, f) })
-	p.Countdown = countdown.Countdown
-	if p.Running {
-		p.CountdownError = countdown.CountdownError
-	}
-	if p.hasErrors() {
-		s.page(w, r, http.StatusUnprocessableEntity, u.Username, p)
+	changes, status := s.checkModSettingsSave(r, &p.ModSettingsPage, countdown)
+	if status != 0 {
+		s.page(w, r, status, u.Username, p)
 		return
 	}
 	if len(changes) == 0 {
 		http.Redirect(w, r, p.SkipPath(), http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
-		return
-	}
-	if busy := s.worldBusy(p.World.ID); !busy.IsZero() {
-		p.Busy = busy
-		s.page(w, r, http.StatusConflict, u.Username, p)
 		return
 	}
 	op, err := modSettingsOp(p.ModSettingsPage, st, changes)

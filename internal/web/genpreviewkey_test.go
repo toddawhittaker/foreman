@@ -9,6 +9,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/mapgen"
 	"github.com/toddawhittaker/foreman/internal/resource"
+	"github.com/toddawhittaker/foreman/internal/world"
 )
 
 // SPEC 5.6: after a change to Nauvis's own controls only Nauvis is drawn
@@ -194,5 +195,5 @@ func TestLateCountJoinsANewerPreviewOfTheSamePlanet(t *testing.T) {
 // builtinKey is the key of a request without a world, as the handlers make it.
 func builtinKey(req game.PreviewRequest) previewKey {
 	line, _ := mapgen.Line(req.GameVersion)
-	return settingsKey(req, mapgen.Builtin(line, req.SpaceAge && lineHasSpaceAge(line)), "")
+	return settingsKey(req, mapgen.Builtin(line, req.SpaceAge && world.HasSpaceAge(line)), "")
 }

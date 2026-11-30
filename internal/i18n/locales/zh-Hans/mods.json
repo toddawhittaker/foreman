@@ -445,6 +445,7 @@
   "mods.builtin.space_age": "太空时代",
   "mods.builtin.quality": "品质等级",
   "mods.builtin.elevated_rails": "高架铁路",
+  "mods.builtin.recycler": "回收机",
   "mods.hit.clash.label": "为何 {mod} 可能无法在此运行",
   "mods.hit.clash.dlc_on": "{mod} 无法与 {dlc} 一起运行。请为此世界关闭太空时代，或选择其他模组。",
   "mods.hit.clash.dlc_off": "{mod} 需要 {dlc}，它随太空时代提供。请为此世界开启太空时代，或选择其他模组。",

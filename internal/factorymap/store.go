@@ -23,6 +23,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/saveplayers"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
@@ -46,7 +47,7 @@ type Store struct {
 var ErrInvalid = errors.New("factory map store: invalid")
 
 const (
-	storeDir     = "factorymaps"
+	storeDir     = datadir.FactoryMapsDir
 	factsFile    = "factorymap.json"
 	factsFormat  = 1
 	maxFactsSize = 1 << 20

@@ -32,7 +32,7 @@ func TestSetupCreatesAdminAndSignsIn(t *testing.T) {
 		t.Fatalf("setup form: %d", rec.Code)
 	}
 	rec := hn.post(PathSetup, url.Values{"username": {"  alice "}, "password": {testPassword}, "confirm": {testPassword}})
-	hn.wantRedirect(rec, PathWorlds)
+	hn.wantRedirect(rec, PathServer)
 	c := sessionCookie(rec)
 	if c == nil || c.Value == "" {
 		t.Fatal("setup set no session cookie")
@@ -116,7 +116,7 @@ func TestSignInSucceeds(t *testing.T) {
 		t.Fatalf("sign-in form: %d", rec.Code)
 	}
 	rec := hn.post(PathSignIn, signInForm(" alice ", testPassword))
-	hn.wantRedirect(rec, PathWorlds)
+	hn.wantRedirect(rec, PathServer)
 	c := sessionCookie(rec)
 	if c == nil || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode {
 		t.Fatalf("cookie: %+v", c)
@@ -185,7 +185,7 @@ func TestSignInRateLimitReturns429(t *testing.T) {
 		t.Error("a failed or refused sign-in logged the username")
 	}
 	hn.clock.Advance(auth.LimitWindow + time.Minute)
-	hn.wantRedirect(hn.post(PathSignIn, signInForm("alice", testPassword)), PathWorlds)
+	hn.wantRedirect(hn.post(PathSignIn, signInForm("alice", testPassword)), PathServer)
 }
 
 // SPEC 12.4: a burst of parallel guesses cannot check more passwords than
@@ -266,7 +266,7 @@ func TestSignInRehashesOldHash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hn.wantRedirect(hn.post(PathSignIn, signInForm("alice", testPassword)), PathWorlds)
+	hn.wantRedirect(hn.post(PathSignIn, signInForm("alice", testPassword)), PathServer)
 	got, _, _ := hn.store.UserByID(context.Background(), u.ID)
 	if got.PasswordHash == weak {
 		t.Fatal("the weak hash was not replaced")
@@ -320,7 +320,7 @@ func TestCrossOriginPostsAreRefused(t *testing.T) {
 		t.Fatalf("foreign origin: %d", rec.Code)
 	}
 	same := withHeader("Sec-Fetch-Site", "same-origin")
-	hn.wantRedirect(hn.post(PathSignIn, signInForm("alice", testPassword), same), PathWorlds)
+	hn.wantRedirect(hn.post(PathSignIn, signInForm("alice", testPassword), same), PathServer)
 }
 
 func TestSweepOnceRemovesIdleSessions(t *testing.T) {
@@ -419,7 +419,7 @@ func TestSetupBusyWhileHashSlotsAreTaken(t *testing.T) {
 	if has, _ := hn.store.HasUsers(context.Background()); has {
 		t.Fatal("a busy setup created the admin")
 	}
-	hn.wantRedirect(hn.post(PathSetup, form), PathWorlds)
+	hn.wantRedirect(hn.post(PathSetup, form), PathServer)
 }
 
 // Without FOREMAN_PUBLIC_URL Foreman cannot know its own name, so setup
@@ -428,7 +428,7 @@ func TestSetupTakesAnyHostWithoutPublicURL(t *testing.T) {
 	hn := newHarness(t, nil)
 	form := url.Values{"username": {"alice"}, "password": {testPassword}, "confirm": {testPassword}}
 	rec := hn.post(PathSetup, form, func(r *http.Request) { r.Host = "foreman.lan:8080" })
-	hn.wantRedirect(rec, PathWorlds)
+	hn.wantRedirect(rec, PathServer)
 }
 
 // SPEC 14.14: an unusable stored hash is logged with the user id, never

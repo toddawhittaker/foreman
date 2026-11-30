@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/fakegame"
 	"github.com/toddawhittaker/foreman/internal/game/territories"
 	"github.com/toddawhittaker/foreman/internal/gameenv"
@@ -85,7 +86,7 @@ func TestTerritoriesWorkFolderAndContainer(t *testing.T) {
 	if !ok {
 		t.Fatalf("container name %q", c.Name)
 	}
-	dir := filepath.Join(r.data, previewDir, folder)
+	dir := filepath.Join(datadir.Previews(r.data), folder)
 	read := func(rel string) []byte {
 		b, err := os.ReadFile(filepath.Join(dir, rel)) //nolint:gosec // the test's own work folder
 		if err != nil {

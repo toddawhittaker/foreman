@@ -8,8 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const zones = () => document.querySelectorAll("[data-dropzone]");
 
   // Text from the page's #i18n block, with {name} placeholders filled in.
-  const strings = JSON.parse(document.getElementById("i18n").textContent);
-  const t = (key, args) => strings[key].replace(/\{(\w+)\}/g, (_, k) => args[k] ?? "");
+  const t = window.foremanText;
 
   // A size in the server's words and 1024-based units, as the limits are: "512 B", "1.5 MB".
   function size(n) {
@@ -76,7 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
       input.setAttribute("aria-describedby", ids);
       if (text || serverInvalid) input.setAttribute("aria-invalid", "true");
       else input.removeAttribute("aria-invalid");
-      if (text) window.foremanLive?.announce(text);
+      if (text) window.foremanSay(text);
     }
 
     function showChosen() {
@@ -133,7 +132,7 @@ document.addEventListener("DOMContentLoaded", () => {
       input.value = "";
       input.dispatchEvent(new Event("change", { bubbles: true }));
       input.focus();
-      window.foremanLive?.announce(zone.dataset.cleared);
+      window.foremanSay(zone.dataset.cleared);
     });
   }
 

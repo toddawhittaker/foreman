@@ -20,17 +20,17 @@ type TerrainKeys struct {
 	MoistureScale, AuxScale, MoistureBias, AuxBias string
 }
 
-// TerrainKeysOf returns a line's keys, as its example file names them, and
-// false for an unknown line. The sliders' steps are not in the game's data;
-// they were observed in the game's map generator on every line by the owner,
-// 2026-11-06.
+// The terrain keys of 1.1 and of the 2.x lines, as their example files name
+// them. The sliders' steps are not in the game's data; they were observed in
+// the game's map generator on every line by the owner, 2026-11-06.
+var (
+	terrainKeys11 = TerrainKeys{"control-setting:moisture:frequency:multiplier", "control-setting:aux:frequency:multiplier",
+		"control-setting:moisture:bias", "control-setting:aux:bias"}
+	terrainKeys2x = TerrainKeys{"control:moisture:frequency", "control:aux:frequency", "control:moisture:bias", "control:aux:bias"}
+)
+
+// TerrainKeysOf returns a line's keys, and false for an unknown line.
 func TerrainKeysOf(line string) (TerrainKeys, bool) {
-	switch line {
-	case "1.1":
-		return TerrainKeys{"control-setting:moisture:frequency:multiplier", "control-setting:aux:frequency:multiplier",
-			"control-setting:moisture:bias", "control-setting:aux:bias"}, true
-	case "2.0", "2.1":
-		return TerrainKeys{"control:moisture:frequency", "control:aux:frequency", "control:moisture:bias", "control:aux:bias"}, true
-	}
-	return TerrainKeys{}, false
+	l, ok := named(line)
+	return l.terrain, ok
 }
