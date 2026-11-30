@@ -33,6 +33,40 @@ func emptyState(thing string, text any, id ...string) (Empty, error) {
 	return e, nil
 }
 
+// messageWords are the locale keys of each message kind's bold word
+// (DESIGN 7.3).
+var messageWords = map[string]string{
+	"error":   "common.error.label",
+	"warning": "common.label.warning",
+	"success": "common.label.done",
+	"note":    "common.label.note",
+}
+
+// messageWord is the locale key of a message kind's word.
+func messageWord(kind string) (string, error) {
+	key, ok := messageWords[kind]
+	if !ok {
+		return "", fmt.Errorf("message: no kind %q", kind)
+	}
+	return key, nil
+}
+
+// Message is the message partial's input: its kind and its body, a string
+// or HTML.
+type Message struct {
+	Kind string
+	Body any
+}
+
+// message makes the message partial's input:
+// {{template "message" (message "note" (t "x.note"))}}.
+func message(kind string, body any) (Message, error) {
+	if _, err := messageWord(kind); err != nil {
+		return Message{}, err
+	}
+	return Message{Kind: kind, Body: body}, nil
+}
+
 // workingWords is the working partial's words. The bar alone says nothing,
 // and under reduced motion it stands still, so the words are required
 // (DESIGN 7.6).

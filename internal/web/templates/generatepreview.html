@@ -114,6 +114,8 @@
     <div class="js-only" id="preview-chart-box" data-planet="{{.}}" data-path="{{$.Preview.ChartPath}}" data-ready="{{t "mapgen.chart.ready"}}" data-failed="{{t "mapgen.chart.failed"}}">
       <div id="preview-chart-wait" hidden>{{template "working" (t "mapgen.chart.drawing")}}</div>
       <div id="preview-chart"></div>
+      {{- /* The box the script shows when the chart fails, so its word comes from here (DESIGN 7.3). */}}
+      <template id="preview-chart-failed">{{template "message" (message "error" (t "mapgen.chart.failed"))}}</template>
     </div>
     {{- end}}
     {{- /* Under the list, not in a card, so the cards keep the height the pane gives them (DESIGN 8.8). */}}
@@ -377,9 +379,7 @@
   {{- end}}
 </details>
 {{- else}}
-<div class="message message--note">
-  <p>{{msg .None}}</p>
-</div>
+{{template "message" (message "note" (msg .None))}}
 {{- end}}
 {{- end}}
 

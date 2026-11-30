@@ -238,8 +238,9 @@ func TestConfirmationsDoNotRepeatTheirHeading(t *testing.T) {
 	}
 }
 
-// The list of imported worlds has a visible lead-in that names it.
+// The list of imported worlds has a visible lead-in that names it, after
+// the box's bold word, which stays out of the list's name (DESIGN 7.3).
 func TestImportResultListHasALeadIn(t *testing.T) {
 	body := pageHTML(t, ImportPage{Result: &BulkResult{Imported: []BulkImported{{Folder: "a", WorldID: "a", WorldName: "A"}}}})
-	wantIn(t, "import result", body, `<p id="import-result-lead">Imported 1 folder.</p>`, `<ul aria-labelledby="import-result-lead">`)
+	wantIn(t, "import result", body, `<p><strong>Note:</strong> <span id="import-result-lead">Imported 1 folder.</span></p>`, `<ul aria-labelledby="import-result-lead">`)
 }
