@@ -63,6 +63,8 @@
   "worlds.error.nospace": "未做任何更改：可用磁盘空间不足。此操作需要 {need}（其中包含为游戏保留的 {reserve}），但只有 {free} 可用。请释放一些空间后重试。",
   "worlds.error.operation_running": "此世界上正在运行操作。请等待其完成后重试。",
   "worlds.error.restore_name_taken": "另一个世界现在使用了此世界的名称。请先重命名那个世界，再恢复此快照。",
+  "worlds.error.restore_interrupted": "此世界之前的一次恢复没有完成，它的文件被暂放在世界文件夹中。请重启 Foreman 让它把文件放回原处，然后重试。",
+  "worlds.error.folder_missing": "此世界的文件夹不见了，而它的游戏可能正在运行，因此 Foreman 不会把它当作已删除的世界恢复。请停止游戏，把文件夹放回原处，然后重试。",
   "worlds.error.save_clash": "存档 {name} 同时存在于该文件夹及其 saves 文件夹中，无法确定要导入哪一个。请删除其中一个或重命名。",
   "worlds.error.save_exists": "此世界已有同名存档。请重命名文件后重新上传。",
   "worlds.error.save_name": "存档名称必须以 .zip 结尾，不能以点开头，也不能包含斜杠。",
