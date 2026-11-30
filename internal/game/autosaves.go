@@ -50,14 +50,15 @@ func (c *Controller) tidyAutosavesErr(ctx context.Context, w *worldRun) error {
 	if err != nil || !ok {
 		return err
 	}
-	if _, err := c.worlds.AutoSnapshot(id, world.ReasonAutosaves, world.LabelBeforeAutosaves, tidyActor.Username); err != nil {
+	snap, err := c.worlds.AutoSnapshot(id, world.ReasonAutosaves, world.LabelBeforeAutosaves, tidyActor.Username)
+	if err != nil {
 		return fmt.Errorf("take the snapshot before the tidy: %w", err)
 	}
 	detail := fmt.Sprintf("kept %d, renamed %d, removed %d", plan.Kept, len(plan.Moves), plan.Removed)
 	if err := c.audit(ctx, tidyActor, AuditAutosaveTidy, id, detail); err != nil {
 		return err
 	}
-	err = c.worlds.ApplyAutosaveTidyHeld(id, plan)
+	err = c.worlds.ApplyAutosaveTidyHeld(id, snap, plan)
 	// The loaded file may now have another name, or none; after a tidy cut
 	// short, the newest file stands in for it.
 	w.mu.Lock()

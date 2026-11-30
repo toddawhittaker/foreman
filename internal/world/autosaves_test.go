@@ -239,7 +239,7 @@ func TestApplyAutosaveTidy(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if err := m.ApplyAutosaveTidyHeld(id, plan); err != nil {
+	if err := m.ApplyAutosaveTidyHeld(id, taken(id), plan); err != nil {
 		t.Fatal(err)
 	}
 	after := dirState(t, dir)
@@ -283,7 +283,7 @@ func TestAutosaveTidyResumesAfterEveryStep(t *testing.T) {
 				t.Fatal(ok, err)
 			}
 			steps := plan.steps()
-			if err := m.ApplyAutosaveTidyHeld(id, plan); err != nil {
+			if err := m.ApplyAutosaveTidyHeld(id, taken(id), plan); err != nil {
 				t.Fatal(err)
 			}
 			want := dirState(t, dir)
@@ -303,7 +303,7 @@ func TestAutosaveTidyResumesAfterEveryStep(t *testing.T) {
 				if err != nil || !ok {
 					t.Fatalf("cut after %d of %d (%v): ok %v err %v", cut, len(steps), steps[cut-1], ok, err)
 				}
-				if err := m.ApplyAutosaveTidyHeld(id, plan); err != nil {
+				if err := m.ApplyAutosaveTidyHeld(id, taken(id), plan); err != nil {
 					t.Fatal(err)
 				}
 				if got := dirState(t, dir); !maps.Equal(got, want) {

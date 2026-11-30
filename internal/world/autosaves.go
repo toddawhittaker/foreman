@@ -227,8 +227,12 @@ func (m *Manager) PlanAutosaveTidyHeld(id string, slots int, loaded string) (t A
 
 // ApplyAutosaveTidyHeld makes the tidy's file changes in order (SPEC
 // 11.6). A rename keeps the file's modification time. The caller holds
-// Lock(id), and has taken the snapshot and written the audit entry first.
-func (m *Manager) ApplyAutosaveTidyHeld(id string, t AutosaveTidy) error {
+// Lock(id) and has written the audit entry; before is the snapshot it took
+// for the tidy, and any other is refused (SPEC 6.2).
+func (m *Manager) ApplyAutosaveTidyHeld(id string, before Snapshot, t AutosaveTidy) error {
+	if err := checkSnapshotFirst(id, before); err != nil {
+		return err
+	}
 	root, err := m.OpenWorld(id)
 	if err != nil {
 		return err

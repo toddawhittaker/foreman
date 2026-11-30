@@ -13,10 +13,10 @@ import (
 func TestWriteConfigHeldWritesAtomicallyAt0640(t *testing.T) {
 	m, id, dir := checkWorld(t, "2.0.77", false)
 	p := filepath.Join(dir, ConfigDir, ServerSettingsFile)
-	if err := m.WriteConfigHeld(id, ServerSettingsFile, []byte(`{"name":"one"}`)); err != nil {
+	if err := m.writeConfigHeld(id, taken(id), ServerSettingsFile, []byte(`{"name":"one"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.WriteConfigHeld(id, ServerSettingsFile, []byte(`{"name":"two"}`)); err != nil {
+	if err := m.writeConfigHeld(id, taken(id), ServerSettingsFile, []byte(`{"name":"two"}`)); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(p) //nolint:gosec // a test temp folder
@@ -35,11 +35,11 @@ func TestWriteConfigHeldWritesAtomicallyAt0640(t *testing.T) {
 func TestWriteConfigHeldRefusesOtherNames(t *testing.T) {
 	m, id, dir := checkWorld(t, "2.0.77", false)
 	for _, name := range []string{"rconpw", "../world.json", "config/server-settings.json", "", "extra.json", "server-settings.json/"} {
-		if err := m.WriteConfigHeld(id, name, []byte("{}")); !errors.Is(err, ErrConfigFile) {
+		if err := m.writeConfigHeld(id, taken(id), name, []byte("{}")); !errors.Is(err, ErrConfigFile) {
 			t.Errorf("%q: got %v, want ErrConfigFile", name, err)
 		}
 	}
-	if err := m.WriteConfigHeld(id, ServerSettingsFile, make([]byte, maxConfigFile+1)); !errors.Is(err, ErrConfigTooBig) {
+	if err := m.writeConfigHeld(id, taken(id), ServerSettingsFile, make([]byte, maxConfigFile+1)); !errors.Is(err, ErrConfigTooBig) {
 		t.Errorf("too big: %v", err)
 	}
 	entries, _ := os.ReadDir(filepath.Join(dir, ConfigDir))
@@ -54,7 +54,7 @@ func TestWriteConfigHeldRefusesANewerWorld(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, MetaFile), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.WriteConfigHeld(id, ServerSettingsFile, []byte("{}")); !errors.Is(err, ErrNewerFormat) {
+	if err := m.writeConfigHeld(id, taken(id), ServerSettingsFile, []byte("{}")); !errors.Is(err, ErrNewerFormat) {
 		t.Errorf("got %v, want ErrNewerFormat", err)
 	}
 }
@@ -65,7 +65,7 @@ func TestReadConfigReturnsBytesAndHash(t *testing.T) {
 	if err != nil || got.Found || got.Hash != "" || got.Data != nil {
 		t.Fatalf("missing file: %+v, %v", got, err)
 	}
-	if err := m.WriteConfigHeld(id, ServerSettingsFile, []byte(`{"a":1}`)); err != nil {
+	if err := m.writeConfigHeld(id, taken(id), ServerSettingsFile, []byte(`{"a":1}`)); err != nil {
 		t.Fatal(err)
 	}
 	got, err = m.ReadConfig(id, ServerSettingsFile)
@@ -74,7 +74,7 @@ func TestReadConfigReturnsBytesAndHash(t *testing.T) {
 		t.Fatalf("%+v, %v", got, err)
 	}
 	// An empty file is found, and differs from a missing one.
-	if err := m.WriteConfigHeld(id, ServerSettingsFile, nil); err != nil {
+	if err := m.writeConfigHeld(id, taken(id), ServerSettingsFile, nil); err != nil {
 		t.Fatal(err)
 	}
 	empty, err := m.ReadConfig(id, ServerSettingsFile)
@@ -82,7 +82,7 @@ func TestReadConfigReturnsBytesAndHash(t *testing.T) {
 		t.Errorf("empty file: %+v, %v", empty, err)
 	}
 	// A change shows as a different hash.
-	if err := m.WriteConfigHeld(id, ServerSettingsFile, []byte(`{"a":2}`)); err != nil {
+	if err := m.writeConfigHeld(id, taken(id), ServerSettingsFile, []byte(`{"a":2}`)); err != nil {
 		t.Fatal(err)
 	}
 	if again, _ := m.ReadConfig(id, ServerSettingsFile); again.Hash == got.Hash {
