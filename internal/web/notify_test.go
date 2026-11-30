@@ -45,7 +45,7 @@ func newNotifyHarness(t *testing.T, env map[string]string) *notifyHarness {
 		t.Fatal(err)
 	}
 	n.UseResolver(offlineResolver)
-	h, err := NewHandler(Deps{Config: hn.cfg, Store: hn.store, Worlds: hn.worlds, Notifier: n, Log: hn.slog, Now: hn.clock.Now})
+	h, err := NewHandler(Deps{Config: hn.cfg, Store: hn.store, Worlds: hn.worlds, Game: hn.game, Notifier: n, Log: hn.slog, Now: hn.clock.Now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +348,7 @@ func TestWebhookUnreadableAfterKeyChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	other.UseResolver(offlineResolver)
-	h, err := NewHandler(Deps{Config: nh.cfg, Store: nh.store, Worlds: nh.worlds, Notifier: other, Log: nh.slog, Now: nh.clock.Now})
+	h, err := NewHandler(Deps{Config: nh.cfg, Store: nh.store, Worlds: nh.worlds, Game: nh.game, Notifier: other, Log: nh.slog, Now: nh.clock.Now})
 	if err != nil {
 		t.Fatal(err)
 	}

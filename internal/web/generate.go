@@ -228,7 +228,7 @@ func (s *server) activeVersion(ctx context.Context) string {
 }
 
 func (s *server) generatePage(ctx context.Context, f GenerateForm) GeneratePage {
-	f.CanDownload = s.game != nil
+	f.CanDownload = true
 	p := GeneratePage{Form: f, FavoritesOn: s.favorites != nil}
 	if s.favorites != nil {
 		var err error
@@ -617,7 +617,7 @@ func (s *server) readGenerateValues(ctx context.Context, form url.Values) (f Gen
 		Typed:       chosenVersion(form.Get("game_version"), form.Get("game_version_typed")),
 		SpaceAge:    form.Get("space_age") == "on",
 		Download:    form.Get("download") == "on",
-		CanDownload: s.game != nil,
+		CanDownload: true,
 	}
 	f.DefaultVersion = s.activeVersion(ctx)
 	f.Version = f.Typed

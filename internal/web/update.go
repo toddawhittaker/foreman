@@ -166,10 +166,6 @@ func updateTargetError(err error) i18n.Msg {
 }
 
 func (s *server) handleUpdateForm(w http.ResponseWriter, r *http.Request, u store.User) {
-	if s.game == nil {
-		s.notFound(w, r, u)
-		return
-	}
 	sum, ok := s.findWorld(w, r, u)
 	if !ok {
 		return
@@ -183,10 +179,6 @@ func (s *server) handleUpdateForm(w http.ResponseWriter, r *http.Request, u stor
 // world's own page follows any other world's, since the Server page shows
 // only the active world. "anyway" comes from the refusal box (SPEC 7.4).
 func (s *server) handleUpdate(w http.ResponseWriter, r *http.Request, u store.User) {
-	if s.game == nil {
-		s.notFound(w, r, u)
-		return
-	}
 	if !s.readForm(w, r) {
 		return
 	}
@@ -229,7 +221,7 @@ func (s *server) handleUpdate(w http.ResponseWriter, r *http.Request, u store.Us
 // 17.9). Both are empty when the world's last action was not an update.
 // run is the world's actions as read before the page.
 func (s *server) updateOutcome(ctx context.Context, sum world.Summary, run runState) (i18n.Msg, *Failure) {
-	if s.game == nil || sum.Active || sum.Unreadable || sum.Newer {
+	if sum.Active || sum.Unreadable || sum.Newer {
 		return i18n.Msg{}, nil
 	}
 	res := run.Result
@@ -271,10 +263,6 @@ func updateDownloadFailure(de *game.ImageDownloadError, id, version string) (msg
 // rollbackPageFor builds the rollback confirmation for the world in the
 // path, or answers the request itself and returns false.
 func (s *server) rollbackPageFor(w http.ResponseWriter, r *http.Request, u store.User) (RollbackPage, bool) {
-	if s.game == nil {
-		s.notFound(w, r, u)
-		return RollbackPage{}, false
-	}
 	sum, ok := s.findWorld(w, r, u)
 	if !ok {
 		return RollbackPage{}, false
@@ -289,7 +277,7 @@ func (s *server) rollbackPageFor(w http.ResponseWriter, r *http.Request, u store
 }
 
 // rollbackPage builds the rollback confirmation; Error says why there is
-// none. It needs server control.
+// none.
 func (s *server) rollbackPage(ctx context.Context, sum world.Summary) (RollbackPage, error) {
 	p := RollbackPage{World: sum, CountdownForm: s.countdownForm(ctx), Running: game.IsRunning(s.game.Status(sum.ID).State)}
 	snap, version, err := s.worlds.RollbackTarget(sum.ID)

@@ -27,7 +27,7 @@ func newFavoritesHarness(t *testing.T) (*harness, *world.Favorites) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHandler(Deps{Config: base.cfg, Store: base.store, Worlds: base.worlds, Favorites: favs, Log: base.slog, Now: base.clock.Now})
+	h, err := NewHandler(Deps{Config: base.cfg, Store: base.store, Worlds: base.worlds, Game: base.game, Favorites: favs, Log: base.slog, Now: base.clock.Now})
 	if err != nil {
 		t.Fatal(err)
 	}

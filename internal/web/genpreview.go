@@ -312,10 +312,6 @@ type previewInput struct {
 // run (SPEC 5.6); tests replace it. A mode that runs no games has no mods to
 // read the planets of, so the world gets the built-in ones.
 var worldCatalogue = func(s *server, ctx context.Context, sum world.Summary, loc i18n.Locale) (mapgen.Catalogue, error) {
-	if s.game == nil {
-		line, _ := mapgen.Line(sum.GameVersion)
-		return mapgen.Builtin(line, sum.SpaceAge), nil
-	}
 	return s.game.WorldCatalogue(ctx, sum.ID, loc.String())
 }
 

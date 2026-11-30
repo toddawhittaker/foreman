@@ -23,12 +23,9 @@ import (
 // set_new_map saves what step 4 of Generate saves, through the same form
 // code, so both make the same files and are refused for the same reasons.
 
-// addNewMapTools adds get_new_map and set_new_map (SPEC 21.7). Both need
-// server control, which holds the world's planet list.
+// addNewMapTools adds get_new_map and set_new_map (SPEC 21.7). Server
+// control holds the world's planet list.
 func (s *server) addNewMapTools(srv *mcp.Server) {
-	if s.game == nil {
-		return
-	}
 	mcp.AddTool(srv, &mcp.Tool{Name: "get_new_map", Annotations: readOnly,
 		Description: "Read the map settings of a world whose map is not made yet, as the map settings page of Generate shows them: " +
 			"its planets (which follow the world's saved mod settings, so call it again after change_mod_settings), each planet's controls with what each supports (richness, being switched off), and the values saved for the new map. " +

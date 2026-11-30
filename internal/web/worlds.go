@@ -41,7 +41,7 @@ type WorldsPage struct {
 	// Busy says what runs on a world, by world id, for the worlds a running
 	// operation is busy on. Switchable marks the worlds that get a Switch
 	// button. SwitchWait is set when a world has no button only because an
-	// operation is running. All are empty without server control.
+	// operation is running.
 	Busy       map[string]i18n.Msg
 	Switchable map[string]bool
 	SwitchWait bool
@@ -51,7 +51,7 @@ type WorldsPage struct {
 	SnapshotAdds map[string]uint64
 	AddsUnknown  bool
 	// ActiveState is the game's state, shown beside the active world when
-	// HaveState (only with server control, DESIGN 8.2).
+	// HaveState (DESIGN 8.2).
 	ActiveState game.State
 	HaveState   bool
 	// Continue is where each Unfinished world's set-up goes on, by world id
@@ -87,8 +87,7 @@ func (WorldsPage) UnarchivePath(id string) string {
 }
 
 // LiveState is the server's state beside the active world's name on each
-// of its pages (DESIGN 7.5). Have is false for any other world, or without
-// server control.
+// of its pages (DESIGN 7.5). Have is false for any other world.
 type LiveState struct {
 	State game.State
 	Have  bool
@@ -102,7 +101,7 @@ func (l LiveState) Word() i18n.Msg { return stateWord(l.State) }
 
 // liveState reads the server's state for the active world.
 func (s *server) liveState(id string, active bool) LiveState {
-	if !active || s.game == nil {
+	if !active {
 		return LiveState{}
 	}
 	return LiveState{State: s.game.Status(id).State, Have: true}
@@ -181,8 +180,8 @@ type WorldPage struct {
 	NameError i18n.Msg
 	// ArchiveError says why an archive or unarchive was refused.
 	ArchiveError i18n.Msg
-	// CanSwitch offers "Switch to this world": this mode has server control
-	// and the world is not the active one (SPEC 7.9). SwitchBusy says an
+	// CanSwitch offers "Switch to this world": the world is not the active
+	// one (SPEC 7.9). SwitchBusy says an
 	// operation stops it, with a link to the Server page (DESIGN 7.1).
 	CanSwitch  bool
 	SwitchBusy bool
@@ -307,19 +306,15 @@ func busyText(op *game.Operation, name func(id string) string) i18n.Msg {
 	return i18n.M("worlds.busy.switch", "from", from, "to", to)
 }
 
-// worldBusy says what runs on the world now, or the zero Msg. Without
-// server control nothing runs. Only a switch reads world names, and only
-// its two.
+// worldBusy says what runs on the world now, or the zero Msg. Only a switch
+// reads world names, and only its two.
 func (s *server) worldBusy(id string) i18n.Msg {
-	if s.game == nil {
-		return i18n.Msg{}
-	}
 	return busyText(s.game.Status(id).Operation, s.worldName)
 }
 
 // worldWork is what runs on one world, read once for its page: the web
 // layer's actions and their last result, then the operation server control
-// has on it (SPEC 7.2, 17.9). Without server control nothing runs.
+// has on it (SPEC 7.2, 17.9).
 type worldWork struct {
 	run runState
 	op  *game.Operation
@@ -328,9 +323,6 @@ type worldWork struct {
 // worldWork reads the world's actions before its status, so a page with an
 // action's result never also reloads itself away from it.
 func (s *server) worldWork(id string) worldWork {
-	if s.game == nil {
-		return worldWork{}
-	}
 	run := s.runs.state(id)
 	return worldWork{run: run, op: s.game.Status(id).Operation}
 }
@@ -360,14 +352,11 @@ func (s *server) handleWorlds(w http.ResponseWriter, r *http.Request, u store.Us
 		}
 	}
 	// Each world's status is read once for the page.
-	var statuses map[string]game.Status
-	if s.game != nil {
-		statuses = make(map[string]game.Status, len(list))
-		for _, w := range list {
-			statuses[w.ID] = s.game.Status(w.ID)
-			if w.Active {
-				p.ActiveState, p.HaveState = statuses[w.ID].State, true
-			}
+	statuses := make(map[string]game.Status, len(list))
+	for _, w := range list {
+		statuses[w.ID] = s.game.Status(w.ID)
+		if w.Active {
+			p.ActiveState, p.HaveState = statuses[w.ID].State, true
 		}
 	}
 	s.markSwitching(&p, statuses)
@@ -424,11 +413,8 @@ func (s *server) markSnapshotAdds(p *WorldsPage) {
 // an operation is busy on. While one runs on the active world or the row's
 // world, the button is left off and the page says why, as switchBusy does
 // for one world.
-// statuses are the worlds' statuses, nil without server control.
+// statuses are the worlds' statuses.
 func (s *server) markSwitching(p *WorldsPage, statuses map[string]game.Status) {
-	if statuses == nil {
-		return
-	}
 	p.Busy = map[string]i18n.Msg{}
 	p.Switchable = map[string]bool{}
 	activeBusy := false
@@ -575,12 +561,12 @@ func (s *server) worldPageWith(ctx context.Context, sum world.Summary, name stri
 		ex := s.worldExchange(ctx, sum)
 		p.Exchange = &ex
 	}
-	if s.game != nil && !sum.Unreadable && !sum.Newer {
+	if !sum.Unreadable && !sum.Newer {
 		p.ReleasesPath = releasesPath(sum.ID)
 		p.Rollback = s.rollbackOffer(sum.ID, worldPath(sum.ID))
 	}
 	switch {
-	case s.game == nil || sum.Unreadable || sum.Newer || sum.Active || sum.Archived:
+	case sum.Unreadable || sum.Newer || sum.Active || sum.Archived:
 	case work.running():
 		// Busy already says what runs on this world.
 	case s.activeBusy(ctx):
@@ -824,10 +810,8 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 		return err
 	}
 	// No factory map outlives its world (SPEC 5.16).
-	if s.game != nil {
-		if err := s.game.ForgetFactoryMap(sum.ID); err != nil {
-			s.log.Warn("remove the factory map of a deleted world", "world", sum.ID, "error", err)
-		}
+	if err := s.game.ForgetFactoryMap(sum.ID); err != nil {
+		s.log.Warn("remove the factory map of a deleted world", "world", sum.ID, "error", err)
 	}
 	s.dropWorldState(sum.ID)
 	// A deleted world's unfinished mod plan goes with it (SPEC 3.4).
@@ -845,9 +829,7 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 // none stores a result after this. The count of edits stays, as an open
 // stream of the world still reads it.
 func (s *server) dropWorldState(id string) {
-	if s.game != nil {
-		s.game.ForgetWorld(id)
-	}
+	s.game.ForgetWorld(id)
 	s.runs.forget(id)
 	s.console.forget(id)
 	s.playerResults.forget(id)

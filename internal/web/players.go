@@ -220,7 +220,7 @@ func (PlayerActionPage) MaxReason() int { return gamesettings.MaxReasonChars }
 // confirmation.
 func (s *server) playerAction(w http.ResponseWriter, r *http.Request, u store.User, confirm bool) (game.PlayerAction, bool) {
 	a := game.PlayerAction(r.PathValue("action"))
-	if !a.Known() || (confirm && !a.TakesReason()) || s.game == nil {
+	if !a.Known() || (confirm && !a.TakesReason()) {
 		s.notFound(w, r, u)
 		return "", false
 	}

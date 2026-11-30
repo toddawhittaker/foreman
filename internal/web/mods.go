@@ -137,7 +137,7 @@ func (s *server) modRoutes() {
 // modsWorld finds the world in the path when Foreman can change its mods,
 // or answers the request itself.
 func (s *server) modsWorld(w http.ResponseWriter, r *http.Request, u store.User) (world.Summary, bool) {
-	if s.game == nil || s.planner == nil {
+	if s.planner == nil {
 		s.notFound(w, r, u)
 		return world.Summary{}, false
 	}

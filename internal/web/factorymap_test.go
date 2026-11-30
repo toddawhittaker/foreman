@@ -485,35 +485,6 @@ func TestUnknownWorldIs404(t *testing.T) {
 	}
 }
 
-func TestMapRoutesWithoutServerControl(t *testing.T) {
-	hn := newHarness(t, nil) // no controller
-	cookie := hn.signIn()
-	id, err := hn.worlds.Create(context.Background(), "W", "2.1.24", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The real routes answer 404 for the pages (the draw button's route is a
-	// long one, which a recorder cannot take, so it is tried below).
-	for _, p := range []string{"/map", "/map/1.png", "/map/1/download"} {
-		if rec := hn.get("/worlds/"+id+p, withCookie(cookie)); rec.Code != http.StatusNotFound {
-			t.Errorf("GET %s: %d, want 404", p, rec.Code)
-		}
-	}
-	mux := http.NewServeMux()
-	(&factoryMapHandlers{s: hn.h.(*Handler).srv}).routes(mux, func(p string, f http.HandlerFunc) { mux.HandleFunc(p, f) })
-	for _, p := range []string{"/map/draw", "/map/mode"} {
-		r := httptest.NewRequest(http.MethodPost, "/worlds/"+id+p, strings.NewReader("mode=off"))
-		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		r.RemoteAddr = peerUntrusted
-		r.AddCookie(cookie)
-		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, r)
-		if rec.Code != http.StatusNotFound {
-			t.Errorf("POST %s: %d, want 404", p, rec.Code)
-		}
-	}
-}
-
 func TestMapPageData(t *testing.T) {
 	m := newMapRig(t)
 	h := &factoryMapHandlers{s: m.hn.h.(*Handler).srv, b: m.be}

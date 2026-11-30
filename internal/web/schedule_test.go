@@ -38,7 +38,7 @@ func newScheduleHarness(t *testing.T) (*harness, *schedule.Scheduler) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHandler(Deps{Config: hn.cfg, Store: hn.store, Worlds: hn.worlds, Scheduler: sc, Log: hn.slog, Now: hn.clock.Now})
+	h, err := NewHandler(Deps{Config: hn.cfg, Store: hn.store, Worlds: hn.worlds, Game: hn.game, Scheduler: sc, Log: hn.slog, Now: hn.clock.Now})
 	if err != nil {
 		t.Fatal(err)
 	}

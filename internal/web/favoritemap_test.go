@@ -248,7 +248,7 @@ func TestGenerateFromAFavoriteKeepsItsWholeMap(t *testing.T) {
 func TestGenerateFormFillsTheFavoritesMapAndPreviewUsesIt(t *testing.T) {
 	prev := &fakePreviewer{}
 	hn, favs := newFavoritesHarness(t)
-	h, err := NewHandler(Deps{Config: hn.cfg, Store: hn.store, Worlds: hn.worlds, Favorites: favs, Previewer: prev, Log: hn.slog, Now: hn.clock.Now})
+	h, err := NewHandler(Deps{Config: hn.cfg, Store: hn.store, Worlds: hn.worlds, Game: hn.game, Favorites: favs, Previewer: prev, Log: hn.slog, Now: hn.clock.Now})
 	if err != nil {
 		t.Fatal(err)
 	}

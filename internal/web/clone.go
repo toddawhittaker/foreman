@@ -134,7 +134,7 @@ func (s *server) clonePage(sum world.Summary, name, choice string) (ClonePage, e
 	}
 	// A running game writes its save now and then, so the copy may be a
 	// little behind what players see.
-	if s.game != nil && sum.Active {
+	if sum.Active {
 		switch s.game.Status(sum.ID).State {
 		case game.StateRunning, game.StateStarting, game.StateStopping:
 			p.RunningNote = true

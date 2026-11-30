@@ -160,13 +160,8 @@ func (s *server) installedMods(id string) []world.InstalledMod {
 func (p NewMapPage) ModsPath() string { return modsPath(p.World.ID) }
 
 // newMapSaveIdle checks the world's server is down before a save; tests
-// replace it. A mode without server control runs no server.
-var newMapSaveIdle = func(s *server, id string) error {
-	if s.game == nil {
-		return nil
-	}
-	return s.newMapIdle(id)
-}
+// replace it.
+var newMapSaveIdle = func(s *server, id string) error { return s.newMapIdle(id) }
 
 // NewMapForm is the map part of step 4, with the world it is for.
 type NewMapForm struct {

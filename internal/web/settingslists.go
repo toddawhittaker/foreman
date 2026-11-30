@@ -64,7 +64,7 @@ func (h *settingsHandlers) loadLists(ctx context.Context, sum world.Summary, run
 			l.whitelist, l.wlBroken = nil, true
 		}
 	}
-	if running && s.game != nil {
+	if running {
 		// The save asks again, so a page shown in the wrong mode cannot make
 		// Foreman write a file the game keeps.
 		if l.kept, err = s.game.WhitelistKept(ctx, sum.ID); err != nil {
