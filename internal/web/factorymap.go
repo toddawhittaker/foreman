@@ -189,7 +189,8 @@ type factoryMapBackend interface {
 	RunningMemory(id string) uint64
 }
 
-// liveFactoryMap is the backend of a server with server control.
+// liveFactoryMap is the backend: it reads the world's files and runs the
+// game to draw its map.
 type liveFactoryMap struct {
 	c *game.Controller
 	w *world.Manager
@@ -222,8 +223,8 @@ func (l liveFactoryMap) RunningMemory(id string) uint64 {
 	return 0
 }
 
-// factoryMapHandlers serves the factory map pages. b is nil without server
-// control, and every route then answers as an unknown path.
+// factoryMapHandlers serves the factory map pages. b is the backend; tests
+// replace it.
 type factoryMapHandlers struct {
 	s *server
 	b factoryMapBackend

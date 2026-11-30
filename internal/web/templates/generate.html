@@ -101,12 +101,10 @@
       {{- end}}
     </div>
   </div>
-  {{- if .CanDownload}}
   <div class="field">
     <label class="check"><input type="checkbox" id="generate-download" name="download" aria-describedby="generate-download-hint"{{if .Download}} checked{{end}}> {{t "worlds.import.download.label"}}</label>
     <p class="hint" id="generate-download-hint">{{tHTML "worlds.generate.download.hint" "image" (code "factoriotools/factorio")}}</p>
   </div>
-  {{- end}}
   {{- if not .PresetError.IsZero}}
   <p class="error" id="generate-preset" tabindex="-1"><strong>{{t "common.error.label"}}</strong> {{msg .PresetError}}</p>
   {{- end}}

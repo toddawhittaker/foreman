@@ -206,11 +206,9 @@
   {{- end}}
 </div>
 {{- end}}
-{{- if .CanDownload}}
 <div class="field">
   <label class="check"><input type="checkbox" id="{{.IDPrefix}}-download" name="download" aria-describedby="{{.IDPrefix}}-download-hint"{{if .Download}} checked{{end}}> {{t "worlds.import.download.label"}}</label>
   <p class="hint" id="{{.IDPrefix}}-download-hint">{{tHTML "worlds.import.download.hint" "image" (code "factoriotools/factorio")}}</p>
 </div>
-{{- end}}
 {{- end}}
 

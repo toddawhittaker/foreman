@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -32,5 +33,31 @@ func TestDeleteRefusedWhileAnUnlockedActionRuns(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(hn.worlds.Dirs().Worlds, id)); err != nil {
 		t.Errorf("the world folder went: %v", err)
+	}
+}
+
+// The Delete page and delete_world's preview refuse while an action runs on
+// the world, as the delete itself does, so neither offers what is then
+// refused (SPEC 5.10, 21.8).
+func TestDeletePageAndMCPPreviewRefuseWhileAnActionRuns(t *testing.T) {
+	r := newWorldsRig(t)
+	_, id := r.seedTwo()
+	runs := r.h.(*Handler).runs
+	release := make(chan struct{})
+	if !runs.runOn([]string{id}, false, func(context.Context) actionResult {
+		<-release
+		return actionResult{}
+	}) {
+		t.Fatal("the action did not start")
+	}
+	t.Cleanup(func() { close(release) })
+
+	body := r.get(deletePath(id), withCookie(r.cookie)).Body.String()
+	if !strings.Contains(body, "cannot be deleted until it ends") || strings.Contains(body, `name="confirm_name"`) {
+		t.Errorf("the Delete page offers a delete while an action runs:\n%s", body)
+	}
+	res, _ := call(t, r.cs, "delete_world", map[string]any{"world_id": id})
+	if !res.IsError || !strings.Contains(resultText(res), "cannot be deleted until it ends") {
+		t.Errorf("the preview did not refuse: %s", resultText(res))
 	}
 }

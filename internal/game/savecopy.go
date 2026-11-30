@@ -432,11 +432,16 @@ var linkFile = os.Link
 func (c *Controller) linkSave(id, save string, dir *os.Root, name string) (saveplayers.Basis, error) {
 	// The save as the world's root sees it: a link anywhere in the path that
 	// leads out of the world is refused here.
+	// Only a missing save is "not found": a missing world, or a fault
+	// opening it, is its own error.
 	want, err := c.worlds.Lstat(id, path.Join(world.SavesDir, save))
-	if errors.Is(err, fs.ErrNotExist) && c.worlds.FolderThere(id) != nil {
+	if errors.Is(err, fs.ErrNotExist) && !errors.Is(err, world.ErrWorldGone) {
+		return saveplayers.Basis{}, world.ErrSaveNotFound
+	}
+	if err != nil {
 		return saveplayers.Basis{}, err
 	}
-	if err != nil || !want.Mode().IsRegular() {
+	if !want.Mode().IsRegular() {
 		return saveplayers.Basis{}, world.ErrSaveNotFound
 	}
 	src := filepath.Join(c.worlds.Dirs().Worlds, id, world.SavesDir, save)
@@ -480,11 +485,11 @@ func (c *Controller) linkSave(id, save string, dir *os.Root, name string) (savep
 
 // copyModSettings copies the world's mod-settings.dat into the work folder's
 // mods folder, when there is one. It is a new file, never a link: the game
-// rewrites it.
+// rewrites it. A missing world is an error, not a world with no settings.
 func copyModSettings(worlds *world.Manager, id string, dir *os.Root) error {
 	p := path.Join(world.ModsDir, world.ModSettingsFile)
 	b, err := worlds.ReadFile(id, p, world.MaxModSettings)
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) && !errors.Is(err, world.ErrWorldGone) {
 		return nil
 	}
 	if err != nil {

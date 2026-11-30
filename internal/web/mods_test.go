@@ -1237,3 +1237,37 @@ func TestModUploadRefusesABuiltinName(t *testing.T) {
 		}
 	}
 }
+
+// SPEC 9.6, 14.5: the mod-settings.dat download answers 404 when the file is
+// missing, a folder, or a link, and does not follow a link out of the world.
+func TestModSettingsDownloadRefusesWhatIsNotTheFile(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.world20("Base", "alpha_1.0.0")
+	file := filepath.Join(g.worlds.Dirs().Worlds, id, world.ModsDir, world.ModSettingsFile)
+	get := func() int {
+		return g.do(http.MethodGet, modsPath(id)+"/mod-settings.dat", nil, http.Header{"Cookie": {g.cookie.String()}}).StatusCode
+	}
+	_ = os.Remove(file)
+	if code := get(); code != http.StatusNotFound {
+		t.Errorf("no file: %d", code)
+	}
+	if err := os.Mkdir(file, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if code := get(); code != http.StatusNotFound {
+		t.Errorf("a folder: %d", code)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside")
+	if err := os.WriteFile(outside, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, file); err != nil {
+		t.Fatal(err)
+	}
+	if code := get(); code != http.StatusNotFound {
+		t.Errorf("a link out of the world: %d", code)
+	}
+}

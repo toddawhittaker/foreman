@@ -116,10 +116,8 @@ type ImportForm struct {
 	SaveRead     bool
 	SaveVersion  string
 	SaveSpaceAge bool
-	// CanDownload offers the image download; Download is whether it is
-	// ticked (SPEC 3.7).
-	CanDownload bool
-	Download    bool
+	// Download is whether the image download is ticked (SPEC 3.7).
+	Download bool
 	// AskVersion asks for the typed version and puts focus there: the folder
 	// ticked by a link has a save whose version Foreman could not read.
 	AskVersion bool
@@ -278,7 +276,6 @@ func (s *server) importPageWith(w http.ResponseWriter, r *http.Request, u store.
 	}
 	folder.IDPrefix, upload.IDPrefix = "folder", "upload"
 	upload.UploadLimit = zoneLimit(s.saveUploadLimit(r.Context()))
-	folder.CanDownload, upload.CanDownload = true, true
 	dir := s.worlds.Dirs().Imports
 	if s.hostInbox != "" {
 		dir = s.hostInbox

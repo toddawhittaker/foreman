@@ -250,7 +250,7 @@ func (s *server) handleSaveUpload(w http.ResponseWriter, r *http.Request, u stor
 		refuse(err)
 		return
 	}
-	http.Redirect(w, r, "/worlds/"+id+"/saves?uploaded="+url.QueryEscape(up.FileName), http.StatusSeeOther)
+	http.Redirect(w, r, savesPath(id)+"?uploaded="+url.QueryEscape(up.FileName), http.StatusSeeOther)
 }
 
 // handleSaveDownload sends a save as a file, with the read and write
@@ -313,5 +313,5 @@ func (s *server) handleLoadSave(w http.ResponseWriter, r *http.Request, u store.
 		s.showSaves(w, r, u, status, func(p *SavesPage) { p.LoadError = msg })
 		return
 	}
-	http.Redirect(w, r, "/worlds/"+id+"/saves?chosen=1", http.StatusSeeOther)
+	http.Redirect(w, r, savesPath(id)+"?chosen=1", http.StatusSeeOther)
 }

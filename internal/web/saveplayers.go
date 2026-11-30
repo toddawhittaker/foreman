@@ -302,7 +302,7 @@ func panelOf(sum world.Summary, v game.SavePlayersView, hasSave, running bool, m
 }
 
 // fillSavePlayers puts the panel on a world's page: only a world this
-// Foreman can read, and only with server control (SPEC 8.14).
+// Foreman can read (SPEC 8.14).
 func (s *server) fillSavePlayers(ctx context.Context, p *WorldPage) {
 	if p.World.Newer || p.World.Unreadable {
 		return

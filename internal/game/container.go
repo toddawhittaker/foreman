@@ -635,10 +635,11 @@ func (c *Controller) hasRCONPassword(id string) error {
 // settingsSecrets reads the secrets in the world's server settings: the
 // game password and the factorio.com username, password and token
 // (gamesettings.SecretKeys, SPEC 14.8). It returns none when the file or
-// the fields are missing or empty.
+// the fields are missing or empty. A missing world is an error, not a world
+// with no secrets (SPEC 14.8).
 func (c *Controller) settingsSecrets(id string) ([]secret.Secret, error) {
 	b, err := c.worlds.ReadFile(id, serverSettings, maxSettings)
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) && !errors.Is(err, world.ErrWorldGone) {
 		return nil, nil
 	}
 	if err != nil {

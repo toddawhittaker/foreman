@@ -309,8 +309,7 @@ type previewInput struct {
 }
 
 // worldCatalogue is a world's planets and controls, from its mod-settings
-// run (SPEC 5.6); tests replace it. A mode that runs no games has no mods to
-// read the planets of, so the world gets the built-in ones.
+// run (SPEC 5.6); tests replace it.
 var worldCatalogue = func(s *server, ctx context.Context, sum world.Summary, loc i18n.Locale) (mapgen.Catalogue, error) {
 	return s.game.WorldCatalogue(ctx, sum.ID, loc.String())
 }
