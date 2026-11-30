@@ -116,9 +116,11 @@ func TestStartClearsTheLastCrash(t *testing.T) {
 	}
 }
 
-// Taking on a container clears the crash history and the stop marks but
-// keeps the time of the last crash (SPEC 3.8, 8.7).
-func TestAttachKeepsOnlyTheLastCrash(t *testing.T) {
+// Taking on a container clears the crash history, the time of the last
+// crash too, and the stop marks, as a start does: the crash was another
+// container's, and a crash of the one taken on would show that time
+// (SPEC 3.8, 8.7).
+func TestAttachClearsTheCrashHistory(t *testing.T) {
 	r := newRig(t, rigOptions{})
 	id := r.newWorld("Taken on")
 	t0 := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
@@ -133,8 +135,8 @@ func TestAttachKeepsOnlyTheLastCrash(t *testing.T) {
 	r.c.attach(w, docker.Container{ID: "other", State: docker.State{Status: "exited"}}, ops)
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if !w.lastCrash.Equal(t0) {
-		t.Errorf("last crash %v, want %v kept", w.lastCrash, t0)
+	if !w.lastCrash.IsZero() {
+		t.Errorf("last crash %v kept from the container before, want none", w.lastCrash)
 	}
 	if w.crashes != nil || w.crashLoop || w.crashedRun {
 		t.Errorf("crashes %v, crash loop %v, crashed run %v; want all cleared", w.crashes, w.crashLoop, w.crashedRun)
@@ -144,5 +146,30 @@ func TestAttachKeepsOnlyTheLastCrash(t *testing.T) {
 	}
 	if w.run != (runState{}) || w.evState != "" {
 		t.Errorf("run %+v, event state %q; want both cleared", w.run, w.evState)
+	}
+}
+
+// The facts of a run are shown only beside the container that ran it. A
+// container that could not be taken on, after the last one was forgotten,
+// is up but is not the one those facts describe (SPEC 7.2, 8.7).
+func TestStatusShowsRunFactsOnlyBesideTheirContainer(t *testing.T) {
+	r := newRig(t, rigOptions{noRun: true})
+	id := r.newWorld("Facts")
+	w := r.c.world(id)
+	w.mu.Lock()
+	w.containerID, w.dockerStatus = "cid", "running"
+	w.gameVersion, w.image, w.run = "2.0.77", "img:2.0.77", runState{inGame: true, save: "a.zip"}
+	w.mu.Unlock()
+	if st := r.c.Status(id); st.GameVersion != "2.0.77" || st.Image != "img:2.0.77" || st.Save != "a.zip" {
+		t.Fatalf("a running container's facts not shown: %q %q %q", st.GameVersion, st.Image, st.Save)
+	}
+	w.mu.Lock()
+	old := r.c.dropContainerLocked(w)
+	// The next look finds another container up that could not be taken on.
+	w.dockerStatus = "running"
+	w.mu.Unlock()
+	closeRCON(old)
+	if st := r.c.Status(id); st.GameVersion != "" || st.Image != "" || st.Save != "" {
+		t.Errorf("the forgotten container's facts shown beside another: version %q, image %q, save %q", st.GameVersion, st.Image, st.Save)
 	}
 }
