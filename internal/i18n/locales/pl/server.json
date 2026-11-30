@@ -406,6 +406,7 @@
   "server.error.downloading": "Obraz gry jest już pobierany.",
   "server.error.foreign": "Kontener Dockera o nazwie kontenera tego świata już istnieje, ale nie utworzył go Foreman. Należy zmienić nazwę tego kontenera lub go usunąć, a potem spróbować ponownie.",
   "server.error.paused": "Kontener gry jest wstrzymany w Dockerze. Foreman nigdy go nie wstrzymuje; należy go wznowić w Dockerze, a potem spróbować ponownie.",
+  "server.error.load_save_not_reset": "Podczas ostatniego uruchomienia nie udało się zresetować wyboru wczytywanego zapisu, więc to uruchomienie wczytałoby ten sam zapis ponownie, nadpisując grę zapisaną od tamtej pory. Należy usunąć tę przyczynę (zwykle brak miejsca na dysku lub uprawnienia), a potem uruchomić ponownie. Szczegóły są w dzienniku Foremana.",
   "server.error.network": "Nie można użyć sieci gry.",
   "server.error.save_in_future": "Inny zapis w tym świecie ma czas modyfikacji w przyszłości, więc wybranego zapisu nie można ustawić jako wczytywanego. Należy poprawić zegar komputera albo usunąć ten zapis.",
   "server.error.switch_same": "To już jest aktywny świat.",

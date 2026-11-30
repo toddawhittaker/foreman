@@ -304,3 +304,28 @@ func TestSaveFailedHasItsOwnWords(t *testing.T) {
 		}
 	}
 }
+
+// SPEC 7.11: a start refused because the reset of the chosen save still
+// fails says so, and what to fix, in every language, not the generic "could
+// not finish this". The error is wrapped as clearStaleLoadSave wraps it.
+func TestLoadSaveNotResetIsWorded(t *testing.T) {
+	err := fmt.Errorf("start: %w, so this start would load old.zip again: %w. Fix that cause (usually disk space or permissions), then start again",
+		game.ErrLoadSaveNotReset, errors.New("no space left on device"))
+	status, msg := gameErrorText(err)
+	if status != 409 {
+		t.Errorf("status %d, want 409", status)
+	}
+	unfinished := english(i18n.M("server.error.unfinished"))
+	if msg == unfinished || !strings.Contains(msg, "Fix that cause (usually disk space or permissions), then start again") {
+		t.Errorf("worded as %q", msg)
+	}
+	if strings.Contains(msg, "no space left") {
+		t.Errorf("the raw cause reached the page: %q", msg)
+	}
+	_, m := gameError(err)
+	for _, l := range i18n.Languages {
+		if got := l.Tag.Format(m); l.Tag != i18n.English && got == msg {
+			t.Errorf("%s is not translated: %q", l.Tag, got)
+		}
+	}
+}

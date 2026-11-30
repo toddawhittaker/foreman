@@ -391,6 +391,7 @@
   "server.error.downloading": "Das Spiel-Image wird bereits heruntergeladen.",
   "server.error.foreign": "Es gibt einen Docker-Container mit dem Container-Namen dieser Welt, den Foreman aber nicht erstellt hat. Benenne diesen Container um oder entferne ihn, und versuche es dann erneut.",
   "server.error.paused": "Der Spiel-Container ist in Docker pausiert. Foreman pausiert ihn nie; hebe die Pause mit Docker auf und versuche es dann erneut.",
+  "server.error.load_save_not_reset": "Beim letzten Start konnte nicht zurückgesetzt werden, welcher Speicherstand geladen wird, daher würde dieser Start denselben Speicherstand erneut laden und den seitdem gespeicherten Spielfortschritt überschreiben. Behebe diese Ursache (meist Speicherplatz oder Berechtigungen) und starte dann erneut. Die Einzelheiten stehen in Foremans Protokoll.",
   "server.error.network": "Das Spielnetzwerk kann nicht verwendet werden.",
   "server.error.save_in_future": "Ein anderer Speicherstand in dieser Welt hat eine Änderungszeit in der Zukunft, daher kann der gewählte Speicherstand nicht zum ladenden gemacht werden. Korrigiere die Uhr des Computers oder entferne diesen Speicherstand.",
   "server.error.switch_same": "Das ist bereits die aktive Welt.",

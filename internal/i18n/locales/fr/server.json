@@ -391,6 +391,7 @@
   "server.error.downloading": "L’image du jeu est déjà en cours de téléchargement.",
   "server.error.foreign": "Un conteneur Docker portant le nom de conteneur de ce monde existe, mais Foreman ne l’a pas créé. Renommez ou supprimez ce conteneur, puis réessayez.",
   "server.error.paused": "Le conteneur du jeu est en pause dans Docker. Foreman ne le met jamais en pause ; reprenez-le avec Docker, puis réessayez.",
+  "server.error.load_save_not_reset": "Au dernier démarrage, la sauvegarde à charger n’a pas pu être réinitialisée, donc ce démarrage rechargerait cette même sauvegarde par-dessus la partie enregistrée depuis. Corrigez cette cause (le plus souvent l’espace disque ou les droits d’accès), puis démarrez de nouveau. Les détails figurent dans le journal de Foreman.",
   "server.error.network": "Le réseau du jeu ne peut pas être utilisé.",
   "server.error.save_in_future": "Une autre sauvegarde de ce monde a une date de modification dans le futur, donc la sauvegarde choisie ne peut pas devenir celle qui se charge. Corrigez l’horloge de l’ordinateur ou supprimez cette sauvegarde.",
   "server.error.switch_same": "C’est déjà le monde actif.",

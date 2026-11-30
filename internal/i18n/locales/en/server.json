@@ -391,6 +391,7 @@
   "server.error.downloading": "The game image is already being downloaded.",
   "server.error.foreign": "A Docker container with this world's container name exists, but Foreman did not create it. Rename or remove that container, then try again.",
   "server.error.paused": "The game container is paused in Docker. Foreman never pauses it; unpause it with Docker, then try again.",
+  "server.error.load_save_not_reset": "The last start could not reset which save loads, so this start would load that save again over the play saved since. Fix that cause (usually disk space or permissions), then start again. The details are in Foreman's log.",
   "server.error.network": "The game network cannot be used.",
   "server.error.save_in_future": "Another save in this world has a modification time in the future, so the chosen save cannot be made the one that loads. Fix the computer's clock or remove that save.",
   "server.error.switch_same": "This is already the active world.",

@@ -406,6 +406,7 @@
   "server.error.downloading": "Obraz hry se už stahuje.",
   "server.error.foreign": "Kontejner Dockeru s názvem kontejneru tohoto světa existuje, ale Foreman ho nevytvořil. Je třeba přejmenovat nebo odstranit tento kontejner a zkusit to znovu.",
   "server.error.paused": "Kontejner hry je v Dockeru pozastaven. Foreman ho nikdy nepozastavuje; je třeba ho obnovit v Dockeru a zkusit to znovu.",
+  "server.error.load_save_not_reset": "Při posledním spuštění se nepodařilo obnovit výběr načítané uložené hry, takže by toto spuštění znovu načetlo tutéž uloženou hru přes hru uloženou od té doby. Je třeba odstranit tuto příčinu (obvykle místo na disku nebo oprávnění) a pak server spustit znovu. Podrobnosti jsou v protokolu Foremanu.",
   "server.error.network": "Síť hry nelze použít.",
   "server.error.save_in_future": "Jiná uložená hra v tomto světě má čas změny v budoucnosti, takže zvolenou uloženou hru nelze nastavit jako načítanou. Je třeba opravit hodiny počítače nebo tu uloženou hru odstranit.",
   "server.error.switch_same": "Toto už je aktivní svět.",

@@ -155,6 +155,7 @@
   "server.error.downloading": "f05b3b65",
   "server.error.foreign": "71e4338c",
   "server.error.image_missing": "7dd5b355",
+  "server.error.load_save_not_reset": "7199ed61",
   "server.error.network": "a419cc58",
   "server.error.no_countdown": "082ceb17",
   "server.error.no_rollback": "f5ca8758",

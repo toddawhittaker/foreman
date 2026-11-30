@@ -1,9 +1,11 @@
 package web
 
 import (
+	"bufio"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,6 +28,8 @@ func TestUnreadableAdminListIsLoggedAndSaid(t *testing.T) {
 	body := g.waitPage("alice")
 	g.wantContains("server page", body, adminListUnreadableText)
 	g.wantMissing("server page", body, ">Make admin<", ">Remove admin<")
+	// The note is tied to the player's actions for a screen reader (SPEC 17).
+	g.wantContains("server page", body, `<div class="actions" role="group" aria-describedby="server-players-adminlist">`)
 	if logs := g.logs.String(); !strings.Contains(logs, world.ServerAdminListFile) {
 		t.Errorf("the unreadable admin list was not logged:\n%s", logs)
 	}
@@ -34,7 +38,7 @@ func TestUnreadableAdminListIsLoggedAndSaid(t *testing.T) {
 	g.writeConfig(id, world.ServerAdminListFile, `[]`)
 	body = g.get(PathServer)
 	g.wantContains("server page", body, ">Make admin<")
-	g.wantMissing("server page", body, adminListUnreadableText)
+	g.wantMissing("server page", body, adminListUnreadableText, "server-players-adminlist")
 }
 
 // SPEC 16.3: renaming the active world shows the new name on an open
@@ -107,6 +111,7 @@ func TestEveryRefusalListsWhatRan(t *testing.T) {
 			p.WorldNames = map[string]string{"base": "Base", "second": "Second"}
 		}},
 		{game.AuditUpdate, "Update refused", func(p *ServerPage) { p.Result.Version = "2.1.25" }},
+		{game.AuditMods, "The mod change failed", func(*ServerPage) {}},
 	} {
 		p := serverCase(game.StateRunning, func(p *ServerPage) {
 			p.Result, p.HaveResult = actionResult{Action: c.action, Err: refusal, At: scheduleNow}, true
@@ -128,5 +133,50 @@ func TestEveryRefusalListsWhatRan(t *testing.T) {
 		if strings.Contains(steps, "Skipped") || strings.Count(steps, "<li") != 1 {
 			t.Errorf("%s: the list shows steps that never ran:\n%s", c.action, steps)
 		}
+	}
+}
+
+// SPEC 16.3: a rename made after a stream read its world, and before it
+// began to listen, still reaches the page. The stream listens before it
+// reads the world, so the rename wakes it, instead of waiting for something
+// else to. The rename runs where a stream's opening read has ended
+// (streamOpenRead), the gap between the read and the listening.
+func TestRenameBetweenTheStreamsReadAndItsListening(t *testing.T) {
+	g := newGameRig(t, image21)
+	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
+	var once sync.Once
+	old := streamOpenRead
+	streamOpenRead = func() {
+		once.Do(func() {
+			if rep := g.post(worldPath(id)+"/rename", url.Values{"name": {"Renamed base"}}); rep.StatusCode != http.StatusSeeOther {
+				t.Errorf("rename: %d\n%s", rep.StatusCode, rep.body)
+			}
+		})
+	}
+	t.Cleanup(func() { streamOpenRead = old })
+	resp := g.openEvents(id, true)
+	defer func() { _ = resp.Body.Close() }()
+	r := bufio.NewReader(resp.Body)
+	done := make(chan bool, 1)
+	go func() {
+		for {
+			name, data, err := readEvent(t, r)
+			if err != nil {
+				done <- false
+				return
+			}
+			if name == "facts" && strings.Contains(data, `<span id="server-title" hx-swap-oob="innerHTML">Renamed base`) {
+				done <- true
+				return
+			}
+		}
+	}()
+	select {
+	case ok := <-done:
+		if !ok {
+			t.Fatal("the stream ended before it showed the new name")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a rename between the stream's read and its listening never showed")
 	}
 }
