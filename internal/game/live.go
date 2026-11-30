@@ -280,7 +280,7 @@ func (c *Controller) Restore(ctx context.Context, id string, by Actor, name stri
 	if err := c.audit(ctx, by, AuditRestore, id, detail); err != nil {
 		return world.Snapshot{}, err
 	}
-	ctx, o := c.beginOp(ctx, c.world(id), ActionRestore, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
+	ctx, o := c.beginOp(ctx, c.world(id), AuditRestore, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
 	before, err := c.restoreLocked(ctx, o, by, name, countdown)
 	return before, o.end(err)
 }

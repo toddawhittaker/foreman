@@ -70,7 +70,7 @@ func TestDoneOffersUndoAndItsTime(t *testing.T) {
 		label     string
 		sentences []string
 	}{
-		"restore": {res: actionResult{Action: game.ActionRestore, Undo: "20261104T100000Z"},
+		"restore": {res: actionResult{Action: game.AuditRestore, Undo: "20261104T100000Z"},
 			path: withReturn(restorePath("base", "20261104T100000Z"), PathServer), label: "Undo this restore"},
 		"rollback": {res: actionResult{Action: game.AuditRollback, Undo: "20261104T100001Z"},
 			path: withReturn(restorePath("base", "20261104T100001Z"), PathServer), label: "Undo this rollback"},

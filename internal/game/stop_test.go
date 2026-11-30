@@ -302,7 +302,7 @@ func TestRestoreRunningWorld(t *testing.T) {
 		t.Error("the game was not started again in a fresh container")
 	}
 	st := r.c.Status(id)
-	if st.State != StateRunning || st.Operation.Action != ActionRestore || st.Operation.Error != "" {
+	if st.State != StateRunning || st.Operation.Action != AuditRestore || st.Operation.Error != "" {
 		t.Errorf("state %s, op %+v", st.State, st.Operation)
 	}
 }

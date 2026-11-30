@@ -43,7 +43,7 @@ func TestControlActionsHaveStableIDs(t *testing.T) {
 		p.Result, p.HaveResult = actionResult{Action: game.AuditStart, Err: game.ErrImageMissing}, true
 	})
 	restored := serverCase(game.StateRunning, func(p *ServerPage) {
-		p.Result, p.HaveResult = actionResult{Action: game.ActionRestore}, true
+		p.Result, p.HaveResult = actionResult{Action: game.AuditRestore}, true
 	})
 	crashed := serverCase(game.StateCrashed, func(p *ServerPage) { p.Status.CrashReason = ". Factorio said: oops" })
 	cases := []struct {
@@ -272,7 +272,7 @@ func TestLiveAnnouncements(t *testing.T) {
 	l = &liveStream{render: r, sent: map[string]string{}}
 	send(l, serverCase(game.StateStopping, func(*ServerPage) {}))
 	restored := serverCase(game.StateRunning, func(p *ServerPage) {
-		p.Result, p.HaveResult = actionResult{Action: game.ActionRestore, At: msgT0}, true
+		p.Result, p.HaveResult = actionResult{Action: game.AuditRestore, At: msgT0}, true
 	})
 	if got := send(l, restored); got != "Server is now running" || !strings.HasPrefix(toasted, "success: The world is restored") {
 		t.Errorf("restore: said %q, toasts %q", got, toasted)

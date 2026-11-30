@@ -57,10 +57,6 @@ const (
 	LabelStartAnyway  = "Before start anyway"
 )
 
-// ActionRestore names a restore in Operation.Action. Restores are not in
-// this version's audit log (SPEC 12.9).
-const ActionRestore = "restore"
-
 // StartOptions changes how Start treats the pre-start check.
 type StartOptions struct {
 	// Anyway starts despite problems that each allow it (SPEC 7.4), after a

@@ -645,7 +645,7 @@ func (p ServerPage) OperationHeading() i18n.Msg {
 			return i18n.M("server.op.scheduled_restart")
 		}
 		return choose(failed, i18n.M("server.op.restart_failed"), i18n.M("server.op.restart"))
-	case game.ActionRestore:
+	case game.AuditRestore:
 		return choose(failed, i18n.M("server.op.restore_failed"), i18n.M("server.op.restore"))
 	case game.AuditUpdate:
 		return choose(failed, i18n.M("server.op.update_failed"), i18n.M("server.op.update"))
