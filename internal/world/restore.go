@@ -13,9 +13,11 @@ import (
 // (SPEC 6.5). Startup recovery finishes or reverses the swap.
 const PrefixRestoreOld = ".restore-old-"
 
-// ErrRestoreInterrupted is returned when restoring a world whose folder is
-// gone while a copy an unfinished restore set aside is still beside it: the
-// world was not deleted, and startup recovery puts the copy back (SPEC 6.5).
+// ErrRestoreInterrupted is returned when restoring a world while a copy an
+// earlier restore set aside is still beside it: with the world's folder
+// gone, the world was not deleted and startup recovery puts the copy back;
+// with the folder there, recovery removes the copy once Foreman restarts
+// (SPEC 6.5).
 var ErrRestoreInterrupted = errors.New("an earlier restore of this world did not finish, and the world's files are set aside in the worlds folder. Restart Foreman so it can put them back, then try again")
 
 // ErrRestoreNameTaken is returned when restoring a deleted world whose name
@@ -66,17 +68,24 @@ func (m *Manager) RestoreHeld(ctx context.Context, id, name, by string) (Snapsho
 	if err != nil {
 		return Snapshot{}, err
 	}
-	release, err := m.checkRestore(ctx, id, snap)
-	if err != nil {
-		return Snapshot{}, err
-	}
-	defer release()
-
 	worlds, err := openFolder(m.dirs.Worlds)
 	if err != nil {
 		return Snapshot{}, err
 	}
 	defer func() { _ = worlds.Close() }()
+	// A copy an earlier restore set aside and could not remove stays until
+	// startup recovery does; a second swap beside it would leave two copies
+	// for recovery to tell apart.
+	if aside, err := setAside(worlds, id); err != nil {
+		return Snapshot{}, err
+	} else if aside {
+		return Snapshot{}, ErrRestoreInterrupted
+	}
+	release, err := m.checkRestore(ctx, id, snap)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	defer release()
 
 	// The automatic snapshot comes first: staging sets times on zips that
 	// share an inode with the live world (SPEC 6.2, 6.9).
@@ -120,7 +129,7 @@ func (m *Manager) RestoreHeld(ctx context.Context, id, name, by string) (Snapsho
 	}
 	// Retention runs last, so it can never remove the snapshot being
 	// restored while its files are still needed.
-	m.pruneOrWarn(id, before.Name)
+	m.pruneOrWarn(id)
 	return before, nil
 }
 
