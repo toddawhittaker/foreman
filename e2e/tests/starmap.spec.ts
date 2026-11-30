@@ -206,6 +206,13 @@ test("a slow or failed planet picture leaves the plain circle until a later try 
 // The page's clock is faked, so the tries 1, 2 and 4 s apart, and the 8 s past them, take no real time.
 test("a planet picture that keeps failing is asked for four times in all, then the plain circle stays", async ({ page, foreman, fakeGame }) => {
   await page.clock.install();
+  // Count the page's own picture failures: a request reaching the route is not yet the page's
+  // error event, and the page decides on a retry only when that event runs.
+  await page.addInitScript(() => {
+    const w = window as unknown as { imageErrors: number };
+    w.imageErrors = 0;
+    document.addEventListener("error", (e) => { if (e.target instanceof SVGImageElement) w.imageErrors += 1; }, true);
+  });
   let asked = 0;
   await page.route("**/icons/starmap/fake-planet.png", (route) => {
     asked += 1;
@@ -215,6 +222,8 @@ test("a planet picture that keeps failing is asked for four times in all, then t
   const own = starmap(page).locator('g[data-location="fake-planet"]');
   // The first try, then 1, 2 and 4 seconds later: each step is long enough for the next due retry.
   await expect.poll(async () => { await page.clock.runFor(4_000); return asked; }, live).toBe(4);
+  // The page has seen the fourth failure, and so has settled that no fifth try follows.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { imageErrors: number }).imageErrors), live).toBe(4);
   // Past the next 8 s, and two frames for a fifth request to reach the route.
   await page.clock.runFor(9_000);
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
