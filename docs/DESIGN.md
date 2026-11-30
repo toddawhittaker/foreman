@@ -2190,7 +2190,7 @@ it a card or a plate alike; the class is `card` or `panel`.
 A small set of line icons helps a person scan tabs and controls.
 Words stay first (1).
 
-- **Source.** A subset of 43 icons from Lucide, under the ISC licence,
+- **Source.** A subset of 33 icons from Lucide, under the ISC licence,
   among them `info`, `alert` and `error` for messages (7.3).
   `internal/web/static/vendor/LUCIDE-LICENSE.txt` holds the licence, with
   the notice for the icons Lucide derived from Feather, and `SHA256SUMS`

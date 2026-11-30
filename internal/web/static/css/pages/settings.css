@@ -758,6 +758,10 @@
   gap: var(--space-3);
 }
 
+.token-table__head {
+  justify-content: space-between;
+}
+
 .token-table__head h2 {
   margin: 0;
 }

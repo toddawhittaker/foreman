@@ -146,10 +146,6 @@ h2.op-heading {
   }
 }
 
-.links {
-  gap: 0 var(--space-4);
-}
-
 .links > a {
   display: inline-flex;
   align-items: center;
