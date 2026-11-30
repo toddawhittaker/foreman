@@ -166,6 +166,7 @@
   "mods.settings.edit.back": "Zurück zu den Mods",
   "mods.settings.edit.summary": "Beim Speichern wird zuerst ein Snapshot erstellt, dann werden die geänderten Einstellungen geschrieben. Rückgängig machen stellt diesen Snapshot wieder her.",
   "mods.settings.edit.summary_running": "Beim Speichern werden die Spieler gewarnt und der Server wird neu gestartet, zuvor wird ein Snapshot erstellt. Rückgängig machen stellt diesen Snapshot wieder her.",
+  "mods.settings.edit.summary_kept": "Beim Speichern werden die geänderten Einstellungen geschrieben und der Snapshot von {time} behalten, der diese Änderung bereits abdeckt. Rückgängig machen stellt diesen Snapshot wieder her.",
   "mods.settings.edit.details": "Was beim Speichern passiert",
   "mods.settings.edit.fixed": "Foreman kann diese Art von Einstellung nicht bearbeiten.",
   "mods.settings.edit.locked": "Die Mod erlaubt nur diesen Wert.",

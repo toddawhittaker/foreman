@@ -30,18 +30,9 @@
     </div>
     <p>{{t "common.confirm.will"}}</p>
     <ul>
-      <li>{{t "server.update.download"}}</li>
-      {{- if .Running}}
-      <li>{{t "server.update.warn"}}</li>
+      {{- range .Will}}
+      <li>{{msgHTML .}}</li>
       {{- end}}
-      <li>{{t "server.update.snapshot" "world" .World.Name "label" (m "worlds.snapshot.label.before_update")}}</li>
-      <li>{{t "server.update.set"}}</li>
-      {{- if .Running}}
-      <li>{{t "server.update.start"}}</li>
-      {{- else}}
-      <li>{{t "server.anyway.leave_stopped"}}</li>
-      {{- end}}
-      <li>{{t "server.update.undo"}}</li>
     </ul>
     {{- if .Running}}
     {{template "countdown" .CountdownForm}}

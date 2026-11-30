@@ -59,21 +59,6 @@ type mcpForceStopOut struct {
 	mcpActionOut
 }
 
-// forceStopWill is the confirm page's list of what the stop does, in English
-// (SPEC 7.7). Who is online goes in untrusted_online, not in a sentence.
-func forceStopWill(p ForceStopPage) []string {
-	lose := i18n.M("server.force.lose")
-	if !p.World.LastPlayed.IsZero() {
-		lose = i18n.M("server.force.lose_since", "time", momentUTC(p.World.LastPlayed))
-	}
-	ms := []i18n.Msg{i18n.M("server.force.at_once"), lose, i18n.M("server.force.interrupt"), i18n.M("server.force.no_snapshot")}
-	out := make([]string, len(ms))
-	for i, m := range ms {
-		out[i] = inEnglish(m)
-	}
-	return out
-}
-
 func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in mcpForceStopIn) (*mcp.CallToolResult, mcpForceStopOut, error) {
 	// The code is spent before any check, so a refused confirm spends it too.
 	was, err := s.spendIfCode(req, in)
@@ -95,7 +80,7 @@ func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in 
 		if err != nil {
 			return nil, mcpForceStopOut{}, err
 		}
-		pv.Will, pv.UntrustedOnline = forceStopWill(ForceStopPage{World: sum, Online: online}), online.Names
+		pv.Will, pv.UntrustedOnline = inEnglishAll(ForceStopPage{World: sum, Online: online}.Will()), online.Names
 		out := mcpForceStopOut{mcpPreview: pv}
 		out.World, out.Action = worldRef(sum), game.AuditForceStop
 		return mcpText("Nothing has changed yet. Call force_stop again with the same arguments and confirm_code to stop %s at once, "+
@@ -147,25 +132,6 @@ type mcpPlayerOut struct {
 	// UntrustedReply is the game's own answer: why it refused, or what it
 	// said when it did the action (often nothing).
 	UntrustedReply string `json:"untrusted_reply,omitempty"`
-}
-
-// playerWill is the confirm page's list of what a kick or ban does, in
-// English (SPEC 8.2).
-func playerWill(p PlayerActionPage) []string {
-	var ms []i18n.Msg
-	if p.IsBan() {
-		if !p.Gone {
-			ms = append(ms, i18n.M("players.ban.will_disconnect", "name", p.Name))
-		}
-		ms = append(ms, i18n.M("players.ban.will_list", "name", p.Name), i18n.M("players.ban.no_snapshot"))
-	} else {
-		ms = append(ms, i18n.M("players.kick.will_disconnect", "name", p.Name), i18n.M("players.kick.no_snapshot"))
-	}
-	out := make([]string, len(ms))
-	for i, m := range ms {
-		out[i] = inEnglish(m)
-	}
-	return out
 }
 
 // playerCheck words a name or reason the console would misread
@@ -231,7 +197,7 @@ func (s *server) mcpKickBan(ctx context.Context, req *mcp.CallToolRequest, in mc
 		if err != nil {
 			return nil, mcpPlayerOut{}, err
 		}
-		pv.Will = playerWill(p)
+		pv.Will = inEnglishAll(p.Will())
 		return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to go ahead.", mcpTool(req)),
 			mcpPlayerOut{mcpPreview: pv, World: worldRef(sum), Action: string(action)}, nil
 	}

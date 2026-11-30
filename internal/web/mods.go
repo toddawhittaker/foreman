@@ -1272,6 +1272,39 @@ type ModPlanPage struct {
 	facts map[string]ModFacts
 }
 
+// PlanStep is one of the plan page's "This will:" steps; Flip keys its
+// place for the redraw's motion (listmotion.js).
+type PlanStep struct {
+	Flip string
+	Text i18n.Msg
+}
+
+// Will is the plan page's numbered steps, which the change_mods preview
+// gives too, or none when the page shows none: a plan with a conflict, a
+// favorite's version, or nothing to do (SPEC 9.2, 17.8, 21.8).
+func (p ModPlanPage) Will() []PlanStep {
+	if len(p.Plan.Conflicts) > 0 || p.Form.FavoriteVersion != "" || p.Nothing() {
+		return nil
+	}
+	var will []PlanStep
+	if n := p.Downloads(); n > 0 {
+		will = append(will, PlanStep{"step-download", i18n.M("mods.plan.step.download", "count", n)})
+	}
+	if p.Running {
+		will = append(will, PlanStep{"step-stop", i18n.M("mods.plan.step.stop", "world", p.World.Name)})
+	}
+	if p.RunSnapshot.IsZero() {
+		will = append(will, PlanStep{"step-snapshot", i18n.M("mods.plan.step.snapshot", "label", i18n.M("worlds.snapshot.label.before_mods"))})
+	} else {
+		will = append(will, PlanStep{"step-snapshot", i18n.M("mods.plan.step.snapshot_kept", "time", momentUTC(p.RunSnapshot))})
+	}
+	change := i18n.M("mods.plan.step.change_stopped", "world", p.World.Name)
+	if p.Running {
+		change = i18n.M("mods.plan.step.change_start", "world", p.World.Name)
+	}
+	return append(will, PlanStep{"step-change", change})
+}
+
 // FromPicks says the plan installs mods the admin picked on the Mods tab,
 // so it lists them with a way to take one out (SPEC 9.2).
 func (p ModPlanPage) FromPicks() bool { return p.Form.Kind == mods.KindInstall && p.Form.Staged == "" }

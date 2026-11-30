@@ -168,6 +168,19 @@ type PlayerActionPage struct {
 	ReasonError i18n.Msg
 }
 
+// Will is the confirm page's list of what a kick or ban does, which the
+// kick_player and ban_player previews give too (SPEC 8.2, 21.8).
+func (p PlayerActionPage) Will() []i18n.Msg {
+	if !p.IsBan() {
+		return []i18n.Msg{i18n.M("players.kick.will_disconnect", "name", p.Name), i18n.M("players.kick.no_snapshot")}
+	}
+	var will []i18n.Msg
+	if !p.Gone {
+		will = append(will, i18n.M("players.ban.will_disconnect", "name", p.Name))
+	}
+	return append(will, i18n.M("players.ban.will_list", "name", p.Name), i18n.M("players.ban.no_snapshot"))
+}
+
 func (PlayerActionPage) templateName() string { return "playeraction" }
 func (PlayerActionPage) navItem() string      { return PathServer }
 func (p PlayerActionPage) hasErrors() bool    { return !p.ReasonError.IsZero() || !p.Error.IsZero() }

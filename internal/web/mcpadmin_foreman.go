@@ -471,11 +471,6 @@ type mcpDeleteWebhookOut struct {
 	Webhook mcpWebhook `json:"webhook"`
 }
 
-// webhookDeleteWill is the delete page's sentences in English.
-func webhookDeleteWill() []string {
-	return []string{inEnglish(i18n.M("notify.delete.stops")), inEnglish(i18n.M("notify.delete.readd"))}
-}
-
 func (s *server) mcpDeleteWebhook(ctx context.Context, req *mcp.CallToolRequest, in mcpDeleteWebhookIn) (*mcp.CallToolResult, mcpDeleteWebhookOut, error) {
 	// A code is spent before any check, so a refused call spends it too.
 	was, err := s.spendIfCode(req, in)
@@ -493,7 +488,7 @@ func (s *server) mcpDeleteWebhook(ctx context.Context, req *mcp.CallToolRequest,
 		if err != nil {
 			return nil, mcpDeleteWebhookOut{}, err
 		}
-		p.Will = webhookDeleteWill()
+		p.Will = inEnglishAll(WebhookDeletePage{}.Will())
 		out.mcpPreview = p
 		return mcpText("Nothing has changed yet. Call delete_webhook again with the same arguments and confirm_code to delete webhook %d (%s, %s).", hook.ID, hook.Preset, hook.Host), out, nil
 	}
@@ -648,6 +643,18 @@ func generalSeen(v map[string]int, updateCheck, wikiIcons bool) string {
 	return b.String()
 }
 
+// trimWill is the General confirm page's trim lines in English, or none
+// when no snapshot goes. The page puts the first two sentences in one item.
+func trimWill(trim trimCount) []string {
+	if trim.Snapshots == 0 {
+		return nil
+	}
+	return []string{
+		inEnglish(i18n.M("general.trim.snapshots", "count", trim.Snapshots)) + " " + inEnglish(i18n.M("general.trim.worlds", "count", trim.Worlds)),
+		inEnglish(i18n.M("general.trim.final")),
+	}
+}
+
 func (s *server) mcpSetSettings(ctx context.Context, req *mcp.CallToolRequest, in mcpSetSettingsIn) (*mcp.CallToolResult, mcpSetSettingsOut, error) {
 	// A code is spent before any check, so a refused call spends it too.
 	was, err := s.spendIfCode(req, in)
@@ -702,11 +709,7 @@ func (s *server) mcpSetSettings(ctx context.Context, req *mcp.CallToolRequest, i
 		if err != nil {
 			return nil, mcpSetSettingsOut{}, err
 		}
-		if trim.Snapshots > 0 {
-			p.Will = append(p.Will, inEnglish(i18n.M("general.trim.snapshots", "count", trim.Snapshots))+" "+inEnglish(i18n.M("general.trim.worlds", "count", trim.Worlds)))
-			p.Will = append(p.Will, inEnglish(i18n.M("general.trim.final")))
-		}
-		p.Will = append(p.Will, fmt.Sprintf("Audit entries the next hourly sweep deletes: %d.", trim.AuditEntries))
+		p.Will = append(trimWill(trim), fmt.Sprintf("Audit entries the next hourly sweep deletes: %d.", trim.AuditEntries))
 		out.mcpPreview = p
 		return mcpText("Nothing has changed yet. Call set_foreman_settings again with the same arguments and confirm_code to save %d changed setting(s).", len(changes)), out, nil
 	}

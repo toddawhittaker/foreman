@@ -8,10 +8,10 @@
 <section class="confirm">
   <p>{{t "common.confirm.will"}}</p>
   <ul>
-    <li>{{t "server.force.at_once"}}</li>
-    <li>{{if not .World.LastPlayed.IsZero}}{{tHTML "server.force.lose_since" "time" (momentUTC .World.LastPlayed)}}{{else}}{{t "server.force.lose"}}{{end}} {{msg .Online.Disconnected}}</li>
-    <li>{{t "server.force.interrupt"}}</li>
-    <li>{{t "server.force.no_snapshot"}}</li>
+    {{- /* The second line, what is lost, also says who is disconnected; the preview lists them apart, as untrusted. */}}
+    {{- range $i, $line := .Will}}
+    <li>{{msgHTML $line}}{{if eq $i 1}} {{msg $.Page.Online.Disconnected}}{{end}}</li>
+    {{- end}}
   </ul>
   <form method="post" action="{{.Path}}">
     <div class="actions">

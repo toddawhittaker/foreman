@@ -15,9 +15,9 @@
 <section class="confirm">
   <p>{{t "common.confirm.will"}}</p>
   <ul>
-    <li>{{if .World.SizeUnknown}}{{t "worlds.delete.final_unknown" "label" (t "worlds.snapshot.label.before_delete")}}{{else}}{{t "worlds.delete.final" "label" (t "worlds.snapshot.label.before_delete") "size" (bytes .World.DiskBytes)}}{{end}}</li>
-    <li>{{if .World.SizeUnknown}}{{tHTML "worlds.delete.folder_unknown" "folder" (code (printf "worlds/%s" .World.ID))}}{{else}}{{tHTML "worlds.delete.folder" "folder" (code (printf "worlds/%s" .World.ID)) "size" (bytes .World.DiskBytes)}}{{end}}</li>
-    <li>{{t "worlds.delete.keeps"}}</li>
+    {{- range .Will}}
+    <li>{{msgHTML .}}</li>
+    {{- end}}
   </ul>
   <form method="post" action="{{.Path}}" novalidate>
     {{template "required-note"}}

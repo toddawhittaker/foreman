@@ -126,6 +126,25 @@ type SnapshotBulkDeletePage struct {
 	Error   i18n.Msg
 }
 
+// RollbackWarnings warn of each snapshot going that a rollback would
+// restore, and Will is the confirm page's list of what the delete does; the
+// delete_snapshots preview gives both (SPEC 6.12, 21.8).
+func (p SnapshotBulkDeletePage) RollbackWarnings() []i18n.Msg {
+	var out []i18n.Msg
+	for _, it := range p.Going() {
+		if it.Rollback != "" {
+			out = append(out, i18n.M("worlds.snapshots.bulk.rollback", "label", snapshotLabelArg(it.Snapshot), "world", it.WorldName, "version", it.Rollback))
+		}
+	}
+	return out
+}
+
+func (p SnapshotBulkDeletePage) Will() []i18n.Msg {
+	return []i18n.Msg{i18n.M("worlds.snapshots.bulk.folders", "folder", i18n.Code("snapshots")),
+		i18n.M("worlds.snapshots.bulk.frees", "size", i18n.Size(p.Frees)),
+		i18n.M("worlds.snapshots.bulk.leaves")}
+}
+
 func (SnapshotBulkDeletePage) templateName() string { return "snapshotbulkdelete" }
 func (p SnapshotBulkDeletePage) navItem() string {
 	if p.WorldID != "" {

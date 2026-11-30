@@ -676,6 +676,16 @@ type DeletePage struct {
 	Busy i18n.Msg
 }
 
+// Will is the confirm page's list of what the delete does, which the
+// delete_world preview gives too (SPEC 5.10, 21.8).
+func (p DeletePage) Will() []i18n.Msg {
+	label, folder, size := i18n.M("worlds.snapshot.label.before_delete"), i18n.Code("worlds/"+p.World.ID), i18n.Size(p.World.DiskBytes)
+	if p.World.SizeUnknown {
+		return []i18n.Msg{i18n.M("worlds.delete.final_unknown", "label", label), i18n.M("worlds.delete.folder_unknown", "folder", folder), i18n.M("worlds.delete.keeps")}
+	}
+	return []i18n.Msg{i18n.M("worlds.delete.final", "label", label, "size", size), i18n.M("worlds.delete.folder", "folder", folder, "size", size), i18n.M("worlds.delete.keeps")}
+}
+
 func (DeletePage) templateName() string { return "delete" }
 func (DeletePage) navItem() string      { return PathWorlds }
 

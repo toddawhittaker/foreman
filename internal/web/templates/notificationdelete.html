@@ -10,8 +10,9 @@
 <section class="confirm">
   <p>{{t "common.confirm.will"}}</p>
   <ul>
-    <li>{{t "notify.delete.stops"}}</li>
-    <li>{{t "notify.delete.readd"}}</li>
+    {{- range .Will}}
+    <li>{{msgHTML .}}</li>
+    {{- end}}
   </ul>
   <form method="post" action="{{.Hook.DeletePath}}" novalidate>
     <div class="actions">

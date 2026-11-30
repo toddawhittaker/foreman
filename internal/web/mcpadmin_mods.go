@@ -246,28 +246,16 @@ func (s *server) modsPreview(ctx context.Context, p ModPlanPage) mcpChangeModsOu
 	return out
 }
 
-// planWill is the plan page's "This will:" steps, or none when the page
-// shows none.
+// planWill is the plan page's "This will:" steps and the line under them,
+// or none when the page shows none.
 func planWill(p ModPlanPage) []string {
-	if len(p.Plan.Conflicts) > 0 || p.Form.FavoriteVersion != "" || p.Nothing() {
+	steps := p.Will()
+	if len(steps) == 0 {
 		return nil
 	}
 	var will []string
-	if n := p.Downloads(); n > 0 {
-		will = append(will, inEnglish(i18n.M("mods.plan.step.download", "count", n)))
-	}
-	if p.Running {
-		will = append(will, inEnglish(i18n.M("mods.plan.step.stop", "world", p.World.Name)))
-	}
-	if p.RunSnapshot.IsZero() {
-		will = append(will, inEnglish(i18n.M("mods.plan.step.snapshot", "label", world.LabelBeforeMods)))
-	} else {
-		will = append(will, inEnglish(i18n.M("mods.plan.step.snapshot_kept", "time", momentUTC(p.RunSnapshot))))
-	}
-	if p.Running {
-		will = append(will, inEnglish(i18n.M("mods.plan.step.change_start", "world", p.World.Name)))
-	} else {
-		will = append(will, inEnglish(i18n.M("mods.plan.step.change_stopped", "world", p.World.Name)))
+	for _, st := range steps {
+		will = append(will, inEnglish(st.Text))
 	}
 	return append(will, inEnglish(i18n.M("mods.plan.step.fails")), inEnglish(i18n.M("mods.plan.undo")))
 }
@@ -475,24 +463,7 @@ func mcpSettingsSeen(p ModSettingsPage, run time.Time) string {
 // modSettingsWill is the editor's "what saving does" text, so the page and
 // the tool name the same snapshot (SPEC 21.8).
 func modSettingsWill(p ModSettingsPage) []string {
-	summary, will := i18n.M("mods.settings.edit.summary"), []string{}
-	if p.Running {
-		summary = i18n.M("mods.settings.edit.summary_running")
-	}
-	will = append(will, inEnglish(summary))
-	if p.Running {
-		will = append(will, inEnglish(i18n.M("mods.plan.warn_stop")))
-	}
-	if p.RunSnapshot.IsZero() {
-		will = append(will, inEnglish(i18n.M("mods.plan.snapshot", "world", p.World.Name, "label", world.LabelBeforeMods)))
-	} else {
-		will = append(will, inEnglish(i18n.M("mods.plan.step.snapshot_kept", "time", momentUTC(p.RunSnapshot))))
-	}
-	will = append(will, inEnglish(i18n.M("mods.settings.edit.write", "file", i18n.Code(world.ModSettingsFile))))
-	if p.Running {
-		will = append(will, inEnglish(i18n.M("mods.plan.start")))
-	}
-	return append(will, inEnglish(i18n.M("mods.plan.undo")))
+	return inEnglishAll(append([]i18n.Msg{p.WillSummary()}, p.Will()...))
 }
 
 // mcpChangeModSettings saves changed mod settings in two steps, as
