@@ -586,12 +586,12 @@ type previewInput struct {
 	req game.PreviewRequest
 	key previewKey
 	ok  bool
-	// sum is the world the preview is of (step 3); catErr is why its
+	// sum is the world the preview is of (step 4); catErr is why its
 	// planet list could not be read.
 	sum    world.Summary
 	catErr error
 	// installed is the world's mods when catErr is set, so a failure names
-	// its mod as step 3 does (SPEC 5.6).
+	// its mod as step 4 does (SPEC 5.6).
 	installed []world.InstalledMod
 	// mods is the world's mods key, as the store's keys hold it.
 	mods string
@@ -630,7 +630,7 @@ func (s *server) previewModsKey(id string) (string, error) {
 func (s *server) readPreview(w http.ResponseWriter, r *http.Request, u store.User) (in previewInput, handled bool) {
 	id := r.PostFormValue(previewWorldField)
 	if id == "" {
-		// Only step 3 has a map form, and it always names its world (SPEC 5.6).
+		// Only step 4 has a map form, and it always names its world (SPEC 5.6).
 		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest, Detail: i18n.M("worlds.generate.preview.failed")})
 		return in, true
 	}

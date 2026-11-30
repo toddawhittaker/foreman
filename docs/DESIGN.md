@@ -5534,11 +5534,6 @@ screen does, in this document first.
 - Icons beyond the set in 7.9, the map preview's pin, the large view's
   controls (8.8) and the toggletip's (i) (7.7). No icon font, and no icon
   that stands without a name.
-- Modal dialogs other than the map preview's large view (8.8) and the
-  Generate page's leave dialog (7.4), menus,
-  tab panels and toasts. (The nav links
-  only look like tabs; they are ordinary links.) The confirmation step
-  (7.4) and the message (7.3) cover Epics 1 to 3.
 - Charts for CPU and memory. Numbers in the status `dl` are enough for
   SPEC 7.2.
 - Pagination. See 8.4.

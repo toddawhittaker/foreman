@@ -50,7 +50,7 @@ const (
 	// over RCON (SPEC 7.3).
 	StartTimeout = 5 * time.Minute
 	// StopCountdown is how long players are warned before a graceful stop
-	// (SPEC 7.6: a constant until the settings page).
+	// (SPEC 7.6). It is the default of the Settings stop countdown.
 	StopCountdown = 60 * time.Second
 	// StopGraceSeconds is how long Docker waits for the game to save and
 	// exit after SIGTERM before it kills it (SPEC 7.6).
@@ -265,9 +265,9 @@ type Controller struct {
 	// Save reads and the factory map (SPEC 8.14 to 8.16, 5.16). Each state
 	// type is defined in the file of the task that builds it, and works as
 	// its zero value.
-	saveCopies  saveCopyState //nolint:unused // built by A1 (savecopy.go)
-	seeds       seedState     //nolint:unused // built by A4 (saveplayers_seed.go)
-	records     recordState   //nolint:unused // built by A5 (saveplayers_track.go)
+	saveCopies  saveCopyState
+	seeds       seedState
+	records     recordState
 	factoryMaps factoryMapState
 
 	// previewSlot holds a token while a map preview runs: one at a time

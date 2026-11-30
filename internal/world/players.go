@@ -3,6 +3,7 @@ package world
 import (
 	"errors"
 	"io/fs"
+	"os"
 )
 
 // PlayersFile is the name of Foreman's record of the players of the save the
@@ -49,6 +50,12 @@ func (m *Manager) RemovePlayersRecord(id string) error {
 		return err
 	}
 	defer func() { _ = root.Close() }()
+	return removePlayersFile(root)
+}
+
+// removePlayersFile removes players.json from a world's folder; one already
+// gone is fine.
+func removePlayersFile(root *os.Root) error {
 	if err := root.Remove(PlayersFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}

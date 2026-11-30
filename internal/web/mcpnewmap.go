@@ -20,7 +20,7 @@ import (
 )
 
 // The map settings tools of a world that has no save yet (SPEC 21.7, 5.6).
-// set_new_map saves what step 3 of Generate saves, through the same form
+// set_new_map saves what step 4 of Generate saves, through the same form
 // code, so both make the same files and are refused for the same reasons.
 
 // addNewMapTools adds get_new_map and set_new_map (SPEC 21.7). Both need
@@ -538,7 +538,7 @@ func mcpNewMapPost(w mcpNewMapWorld, in mcpSetNewMapIn) (url.Values, error) {
 	return post, nil
 }
 
-// mcpNewMapSaveFail words a refusal of the save as step 3 does.
+// mcpNewMapSaveFail words a refusal of the save as step 4 does.
 func (s *server) mcpNewMapSaveFail(err error) error {
 	if msg := newMapRefusal(err); !msg.IsZero() {
 		return errors.New(inEnglish(msg))
@@ -554,7 +554,7 @@ func (s *server) mcpSetNewMap(ctx context.Context, req *mcp.CallToolRequest, in 
 	if sum.Archived {
 		return nil, mcpSetNewMapOut{}, s.mcpNewMapSaveFail(world.ErrWorldArchived)
 	}
-	// In step 3's order: a world with a save is told so even while its server runs.
+	// In step 4's order: a world with a save is told so even while its server runs.
 	meta, err := s.mcpNewMapMeta(sum)
 	if err != nil {
 		return nil, mcpSetNewMapOut{}, s.mcpNewMapSaveFail(err)
@@ -570,7 +570,7 @@ func (s *server) mcpSetNewMap(ctx context.Context, req *mcp.CallToolRequest, in 
 	}
 	if w.builtIn {
 		// Saving the built-in planets would drop every setting of the mods'
-		// planets, so step 3 refuses it too (SPEC 5.6).
+		// planets, so step 4 refuses it too (SPEC 5.6).
 		return nil, mcpSetNewMapOut{}, errors.New(inEnglish(i18n.M("newmap.error.builtin")))
 	}
 	post, err := mcpNewMapPost(w, in)

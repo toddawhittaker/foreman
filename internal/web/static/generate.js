@@ -9,7 +9,7 @@
 // redraw leaves the form in place. While a preview runs the buttons are
 // marked aria-disabled rather than disabled, so the one the person pressed
 // keeps focus. Leaving with unsaved settings asks first.
-// Step 3 of the guided Generate loads its form after the page (SPEC 5.6), so
+// Step 4 of the guided Generate loads its form after the page (SPEC 5.6), so
 // the script starts once the form is in; every other page starts at once.
 function startGenerateWithForm(start) {
   document.addEventListener("DOMContentLoaded", () => {
@@ -742,7 +742,7 @@ startGenerateWithForm(() => {
 
   // A field typed in while a redraw was on its way keeps what was typed.
   const textFields = () => [...document.querySelectorAll("#line-box input[type=text][name], #line-box textarea[name]")];
-  // Generate and step 3 each redraw their settings at their own refresh path.
+  // Generate and step 4 each redraw their settings at their own refresh path.
   const refreshPath = /\/(generate|new-map)\/refresh$/;
   const isRefresh = (e) => refreshPath.test(e.detail.pathInfo ? e.detail.pathInfo.requestPath : "");
   let sentValues = new Map();

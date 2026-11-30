@@ -12,7 +12,7 @@
 // While a "Show resource amounts" box is ticked, the large view's or the One
 // planet picture's, the amounts of the planet shown in that place are asked
 // for once the picture is there, and its patches labelled.
-// Step 3 of the guided Generate loads its form after the page (SPEC 5.6), so
+// Step 4 of the guided Generate loads its form after the page (SPEC 5.6), so
 // the script starts once the form is in; every other page starts at once.
 function startPreviewWithForm(start) {
   document.addEventListener("DOMContentLoaded", () => {
@@ -742,7 +742,7 @@ startPreviewWithForm(() => {
     known = [];
   }
 
-  // Generate and step 3 each redraw their settings at their own refresh path.
+  // Generate and step 4 each redraw their settings at their own refresh path.
   const refreshPath = /\/(generate|new-map)\/refresh$/;
   const isRefresh = (e) => refreshPath.test(e.detail.pathInfo ? e.detail.pathInfo.requestPath : "");
   document.body.addEventListener("htmx:beforeRequest", (e) => {

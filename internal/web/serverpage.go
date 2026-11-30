@@ -302,7 +302,7 @@ func loadLevel(v float64) string {
 	return ""
 }
 
-// Busy reports whether a start, stop, restart or restore is running.
+// Busy reports whether an operation is running.
 func (p ServerPage) Busy() bool { return p.Status.Operation != nil && !p.Status.Operation.Done }
 
 // The actions the page offers in the current state. An action that would
