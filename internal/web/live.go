@@ -43,7 +43,7 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	// 16.3).
 	edits := s.runs.edits(id)
 	results := s.runs.watch()
-	if err := s.worldThere(id); err != nil {
+	if err := s.worlds.FolderThere(id); err != nil {
 		// A world moved away after its page was drawn, or while its
 		// stream reconnects, sends the page to load again; a "not found"
 		// would only have the browser ask again for as long as it is open.
@@ -227,9 +227,6 @@ func (s *server) goneSentence(ctx context.Context, gone string) i18n.Msg {
 	return i18n.M("server.none.heading")
 }
 
-// worldThere checks that world id's folder exists without reading it.
-func (s *server) worldThere(id string) error { return s.worlds.FolderThere(id) }
-
 // isActiveWorld says whether id is the world the store has as active.
 func (s *server) isActiveWorld(ctx context.Context, id string) bool {
 	active, found, err := s.store.ActiveWorld(ctx)
@@ -244,7 +241,7 @@ func (s *server) worldGone(id string) bool {
 
 // streamFolderThere is the live stream's check for its world's folder;
 // tests make it miss.
-var streamFolderThere = func(s *server, id string) error { return s.worldThere(id) }
+var streamFolderThere = func(s *server, id string) error { return s.worlds.FolderThere(id) }
 
 // goneRecheck is how soon a stream looks again for a folder it found
 // missing.
