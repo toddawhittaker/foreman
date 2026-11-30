@@ -43,7 +43,7 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	// 16.3).
 	edits := s.runs.edits(id)
 	results := s.runs.watch()
-	if err := s.worldThere(id); err != nil {
+	if err := s.worlds.FolderThere(id); err != nil {
 		// A world moved away after its page was drawn, or while its
 		// stream reconnects, sends the page to load again; a "not found"
 		// would only have the browser ask again for as long as it is open.
@@ -227,9 +227,6 @@ func (s *server) goneSentence(ctx context.Context, gone string) i18n.Msg {
 	return i18n.M("server.none.heading")
 }
 
-// worldThere checks that world id's folder exists without reading it.
-func (s *server) worldThere(id string) error { return s.worlds.FolderThere(id) }
-
 // isActiveWorld says whether id is the world the store has as active.
 func (s *server) isActiveWorld(ctx context.Context, id string) bool {
 	active, found, err := s.store.ActiveWorld(ctx)
@@ -244,7 +241,7 @@ func (s *server) worldGone(id string) bool {
 
 // streamFolderThere is the live stream's check for its world's folder;
 // tests make it miss.
-var streamFolderThere = func(s *server, id string) error { return s.worldThere(id) }
+var streamFolderThere = func(s *server, id string) error { return s.worlds.FolderThere(id) }
 
 // goneRecheck is how soon a stream looks again for a folder it found
 // missing.
@@ -542,6 +539,31 @@ func (l *liveStream) newToasts(p ServerPage) []Toast {
 	return out
 }
 
+// sayToasts reads the update's result toasts in its sentence, before it,
+// when it has one: the two would otherwise go to #announcer apart, and the
+// later would replace the earlier before it was read (DESIGN 6, 7.5). Each
+// toast so read is marked, so toast.js does not read it again. An error
+// toast is read through #alerts, so it is left alone; and only a toast this
+// stream sends after its first send is surely new to the page, since
+// live.js drops one the page already has.
+func (l *liveStream) sayToasts(p *ServerPage, say i18n.Msg) i18n.Msg {
+	if say.IsZero() || !l.started {
+		return say
+	}
+	var done []i18n.Msg
+	for i, t := range p.LiveToasts {
+		if t.Error {
+			continue
+		}
+		p.LiveToasts[i].Said = true
+		done = append(done, labelled(i18n.M("common.label.done"), t.Text))
+	}
+	if len(done) == 0 {
+		return say
+	}
+	return join(done[0], append(done[1:], say)...)
+}
+
 // send writes each region of p that changed since the last send. A new
 // result, or else a new state, also goes to #announcer (DESIGN 7.5). A
 // failed result stays on the page, so it must not silence the state
@@ -551,9 +573,11 @@ func (l *liveStream) send(p ServerPage) error {
 	result := l.loc.Format(resultAnnouncement(p))
 	var say i18n.Msg
 	// A new result's toasts read themselves out, so only a failure, which
-	// stays on the plate, is said here (DESIGN 6, "Toasts").
+	// stays on the plate, is said here (DESIGN 6, "Toasts"). A failure
+	// already said is not said again when only the results around it
+	// change, such as the stop that ended a start (SPEC 7.6).
 	p.LiveToasts = l.newToasts(p)
-	if l.started && result != "" && result != l.result {
+	if l.started && result != "" && result != l.result && p.failureKey() != l.fail {
 		say = failureAnnouncement(p)
 	}
 	// The first send says a failure the page does not show, such as one
@@ -586,6 +610,7 @@ func (l *liveStream) send(p ServerPage) error {
 		}
 	}
 	l.online = online
+	say = l.sayToasts(&p, say)
 	// An operation that has just ended may have fixed a mod players could
 	// not download, or brought one in, so the mods notice asks again
 	// (SPEC 9.3).

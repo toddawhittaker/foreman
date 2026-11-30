@@ -166,10 +166,11 @@ export const sidecarSecret = "canary-sidecar-credential-0000";
 // so Foreman can check the game network as it does in a real install (SPEC 14.4).
 const fakeGameNetwork = "foreman-games";
 
-async function startFakeGame(sidecar?: SidecarSeed): Promise<FakeGame & { stop: () => Promise<void> }> {
+async function startFakeGame(sidecar?: SidecarSeed, loadDelay?: string): Promise<FakeGame & { stop: () => Promise<void> }> {
   const dir = mkdtempSync(join(tmpdir(), "fakegame-e2e-"));
   const sidecarArgs = sidecar ? ["-sidecar", sidecar.name, ...(sidecar.port ? ["-sidecar-port", sidecar.port] : [])] : [];
-  const proc = spawn(fakeGameBinary, ["-dir", dir, "-self-network", fakeGameNetwork, ...sidecarArgs], { stdio: ["ignore", "pipe", "pipe"] });
+  const delayArgs = loadDelay ? ["-load-delay", loadDelay] : [];
+  const proc = spawn(fakeGameBinary, ["-dir", dir, "-self-network", fakeGameNetwork, ...sidecarArgs, ...delayArgs], { stdio: ["ignore", "pipe", "pipe"] });
   let err = "";
   proc.stderr.on("data", (d) => (err += d));
   const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
@@ -390,6 +391,9 @@ export const test = base.extend<{
   // VPN sidecar on the game network, and Foreman is told its name (SPEC 4.13). To refuse a sidecar the fake does not
   // have, set FOREMAN_GAME_NETWORK_CONTAINER in foremanEnv instead.
   sidecar: SidecarSeed | undefined;
+  // Opt in with test.use({ fakeGameOn: true, fakeGameLoadDelay: "10s" }): each start then loads the map for that long, so
+  // a test can act while a start runs.
+  fakeGameLoadDelay: string | undefined;
   // Opt in with test.use({ fakePortalOn: true }): Foreman then reaches the fake mod portal through its proxy.
   fakePortalOn: boolean;
   fakePortal: FakePortal | undefined;
@@ -417,6 +421,7 @@ export const test = base.extend<{
   foremanEnv: [{}, { option: true }],
   fakeGameOn: [false, { option: true }],
   sidecar: [undefined, { option: true }],
+  fakeGameLoadDelay: [undefined, { option: true }],
   fakePortalOn: [false, { option: true }],
   portalAccountOn: [false, { option: true }],
   fakeIdPOn: [false, { option: true }],
@@ -438,12 +443,12 @@ export const test = base.extend<{
     await use(p);
     await p.stop();
   },
-  fakeGame: async ({ fakeGameOn, sidecar }, use) => {
+  fakeGame: async ({ fakeGameOn, sidecar, fakeGameLoadDelay }, use) => {
     if (!fakeGameOn) {
       await use(undefined);
       return;
     }
-    const g = await startFakeGame(sidecar);
+    const g = await startFakeGame(sidecar, fakeGameLoadDelay);
     await use(g);
     await g.stop();
   },
@@ -522,6 +527,26 @@ export const version20 = image20.split(":")[1];
 // What the Server page and the click budgets read: the state badge, the "Done:" box, and the wait for a slow step.
 export const live = { timeout: 20_000 };
 export const stateBadge = (page: Page) => page.locator("main h1 .state");
+
+// Records every sentence #announcer and #alerts read from now on, for
+// said() to return in order (DESIGN 7.5). A page load drops the record.
+export async function recordSaid(page: Page) {
+  await page.evaluate(() => {
+    const said: string[] = [];
+    (window as unknown as { foremanSaid: string[] }).foremanSaid = said;
+    for (const id of ["announcer", "alerts"]) {
+      const region = document.getElementById(id);
+      if (!region) continue;
+      new MutationObserver(() => {
+        const text = region.textContent!.trim();
+        if (text) said.push(text);
+      }).observe(region, { childList: true, characterData: true, subtree: true });
+    }
+  });
+}
+
+// What the live regions read since recordSaid, in order.
+export const said = (page: Page) => page.evaluate(() => (window as unknown as { foremanSaid: string[] }).foremanSaid);
 // A Done message: a toast where the page has moved onto them (DESIGN 6), else an in-page box.
 export const doneBox = (page: Page) => page.locator(".message--success, #toasts .toast--success").filter({ hasText: "Done:" });
 

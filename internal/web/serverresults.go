@@ -120,6 +120,9 @@ func cancelledByOperation(st game.Status, now time.Time) (actionResult, bool) {
 	return res, true
 }
 
+// stopDone says a stop that ended a start worked (SPEC 7.6).
+var stopDone = i18n.M("server.done.stop")
+
 // otherError says an action asked for during another did not finish, and
 // why.
 func otherError(action string, why i18n.Msg) i18n.Msg {
@@ -149,11 +152,36 @@ func (p ServerPage) OtherErrors() []i18n.Msg {
 	return out
 }
 
+// stopAsked reports whether err is a start a stop the admin asked for ended
+// (SPEC 7.6).
+func stopAsked(err error) bool {
+	se, ok := errors.AsType[*game.StartError](err)
+	return ok && se.Kind == game.StartStopAsked
+}
+
+// stopWon is the stop that ended the last result's start and then worked:
+// the stop wins, so its success is the page's Done (SPEC 7.6). It was asked
+// for while the start ran, so it is among the Others.
+func (p ServerPage) stopWon() (actionResult, bool) {
+	if !p.HaveResult || !stopAsked(p.Result.Err) {
+		return actionResult{}, false
+	}
+	for _, res := range p.Others {
+		if res.Action == game.AuditStop && res.Err == nil {
+			return res, true
+		}
+	}
+	return actionResult{}, false
+}
+
 // Done says what the last action did, when that is not otherwise visible,
 // or is zero.
 func (p ServerPage) Done() i18n.Msg {
 	if !p.HaveResult {
 		return i18n.Msg{}
+	}
+	if _, ok := p.stopWon(); ok {
+		return stopDone
 	}
 	a := serverActionOf(p.Result.Action)
 	if p.cancelled() {
@@ -439,10 +467,13 @@ func resultAnnouncement(p ServerPage) i18n.Msg {
 	for _, e := range p.OtherErrors() {
 		said = append(said, labelled(i18n.M("common.error.label"), e))
 	}
+	_, stopWon := p.stopWon()
 	switch {
 	case p.cancelled():
 		_, short := cancelledMsg(p.Result.Action)
 		said = append(said, short)
+	case stopWon:
+		said = append(said, stopDone)
 	case !p.Done().IsZero() && p.Result.Action == game.AuditMods:
 		// Which mods changed is the news; the snapshot is said on the page.
 		what := modsChanged(p.Result.Mods, p.World.Name)
@@ -505,13 +536,17 @@ func failureAnnouncement(p ServerPage) i18n.Msg {
 func (p ServerPage) resultToasts() []Toast {
 	var out []Toast
 	if d := p.Done(); !d.IsZero() {
-		key := resultKey("done", p.Result.At)
+		at := p.Result.At
+		if stop, ok := p.stopWon(); ok {
+			at = stop.At
+		}
+		key := resultKey("done", at)
 		if p.cancelled() {
 			key = "cancelled." + strconv.FormatUint(p.Result.Op, 10)
 		}
 		// The time is a <time> element, so time.js shows it in the
 		// browser's zone (SPEC 17.11).
-		out = append(out, Toast{Text: i18n.M("server.done.box", "message", d, "time", momentUTC(p.Result.At)), Key: key})
+		out = append(out, Toast{Text: i18n.M("server.done.box", "message", d, "time", momentUTC(at)), Key: key})
 	}
 	for _, res := range p.Others {
 		if res.Err != nil {

@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, setUpModsWorld, stateBadge, live, image21, type Foreman, type FakeGame } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, setUpModsWorld, stateBadge, live, image21, recordSaid, said, type Foreman, type FakeGame } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -177,20 +177,38 @@ test("an unreadable admin list is said in the players panel", { tag: "@looks" },
   await expect(page.locator("#ps-alice")).toBeVisible(live);
   await page.locator("#ps-alice").click();
   await expect(page.locator("#pd-alice .actions").locator("a, button")).toHaveText(["Kick alice", "Ban alice"]);
+  // Each action carries the note as its description, with no unnamed group
+  // around them (SPEC 17).
+  for (const action of await page.locator("#pd-alice .actions").locator("a, button").all()) {
+    await expect(action).toHaveAccessibleDescription(/^Foreman cannot read the admin list/);
+  }
+  await expect(page.locator("#pd-alice [role=group]")).toHaveCount(0);
   await expect(page.locator("#server-players-adminlist")).toHaveText(
     "Foreman cannot read the admin list, server-adminlist.json, so Make admin and Remove admin are not offered. The details are in Foreman's log.",
   );
   await checkPage(page);
 });
 
+// A rename an open page follows is shown, not said, and leaves focus where
+// it was (DESIGN 7.5, SPEC 16.3).
+async function renameQuietly(page: Page, held: string) {
+  await page.locator(held).focus();
+  await recordSaid(page);
+  expect((await page.request.post("/worlds/base/rename", { form: { name: "Renamed base" }, maxRedirects: 0 })).status()).toBe(303);
+  await expect(page.locator("#server-title")).toContainText("Renamed base", live);
+  await expect(page.locator('.crumb [aria-current="page"]')).toHaveText("Renamed base", live);
+  await page.waitForTimeout(300);
+  await expect(page.locator(held)).toBeFocused();
+  expect(await said(page)).toEqual([]);
+  await checkPage(page);
+}
+
 // SPEC 16.3: renaming the active world shows the new name on an open
 // Server page, without a reload.
 test("a rename shows on an open Server page", async ({ page, foreman, fakeGame }) => {
   await setUp(page, foreman, fakeGame!);
   await expect(page.locator("#server-title")).toContainText("Base");
-  expect((await page.request.post("/worlds/base/rename", { form: { name: "Renamed base" }, maxRedirects: 0 })).status()).toBe(303);
-  await expect(page.locator("#server-title")).toContainText("Renamed base", live);
-  await expect(page.locator('.crumb [aria-current="page"]')).toHaveText("Renamed base", live);
+  await renameQuietly(page, "#act-start");
 });
 
 // SPEC 16.3: the Console tab's heading and crumb follow a rename too, as it
@@ -199,7 +217,5 @@ test("a rename shows on an open Console page", async ({ page, foreman, fakeGame 
   await setUp(page, foreman, fakeGame!);
   await page.goto("/console");
   await expect(page.locator('.crumb [aria-current="page"]')).toHaveText("Base");
-  expect((await page.request.post("/worlds/base/rename", { form: { name: "Renamed base" }, maxRedirects: 0 })).status()).toBe(303);
-  await expect(page.locator("#server-title")).toContainText("Renamed base", live);
-  await expect(page.locator('.crumb [aria-current="page"]')).toHaveText("Renamed base", live);
+  await renameQuietly(page, "#log-find");
 });

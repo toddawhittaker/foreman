@@ -24,17 +24,11 @@
     if (timer !== null || document.getElementById("live-lost")) return;
     timer = setTimeout(() => {
       timer = null;
-      const note = document.createElement("div");
-      note.className = "message message--note";
-      note.id = "live-lost";
-      const p = document.createElement("p");
-      const word = document.createElement("strong");
-      word.textContent = t("common.label.note");
-      const stopped = t("js.live.stopped");
-      p.append(word, " " + stopped);
-      note.append(p);
-      document.querySelector("main h1")?.after(note);
-      announce(stopped);
+      // The note is the message partial the layout sent in a <template>
+      // (DESIGN 7.3), so it reads and looks as every other note does.
+      const note = document.getElementById("live-lost-note")?.content.firstElementChild?.cloneNode(true);
+      if (note) document.querySelector("main h1")?.after(note);
+      announce(t("js.live.stopped"));
     }, graceMs);
   }
 

@@ -127,7 +127,7 @@ var serverActions = map[string]serverAction{
 		busy:    i18n.M("worlds.busy.action.snapshot"), audit: i18n.M("audit.action.snapshot"),
 	},
 	game.AuditMods: {
-		heading: i18n.M("server.op.mods"), failed: i18n.M("server.op.mods_failed"), refused: i18n.M("server.op.mods_failed"),
+		heading: i18n.M("server.op.mods"), failed: i18n.M("server.op.mods_failed"), refused: i18n.M("server.op.mods_refused"),
 		other:     i18n.M("server.other.mods"),
 		cancelled: i18n.M("server.cancelled.mods"), cancelledSay: i18n.M("server.cancelled.mods_short"),
 		done:    func(p ServerPage) i18n.Msg { return modsDone(p.Result.Mods, p.World.Name) },

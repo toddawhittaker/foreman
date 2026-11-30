@@ -87,3 +87,31 @@ func TestNewerFormatConcurrentViewsShareTheMemory(t *testing.T) {
 		t.Fatalf("%d players reads for one save, want 1", n)
 	}
 }
+
+// SPEC 5.2, 8.16: forgetting a deleted world drops its memory of an unkept
+// players read too, so a new world that gets the same id reads its own
+// save's players.
+func TestForgetWorldDropsTheUnkeptRead(t *testing.T) {
+	r := newSeedRig(t)
+	r.countRealReads()
+	r.writeNewerFormat(r.id)
+	list := filepath.Join(r.worldDir(r.id), world.ModsDir, world.ModListFile)
+	if err := os.WriteFile(list, []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.view()
+	r.waitIdle()
+	unkept := func() bool {
+		r.c.seeds.mu.Lock()
+		defer r.c.seeds.mu.Unlock()
+		_, ok := r.c.seeds.unkept[r.id]
+		return ok
+	}
+	if !unkept() {
+		t.Fatal("the unkept read was not remembered, so the test shows nothing")
+	}
+	r.c.ForgetWorld(r.id)
+	if unkept() {
+		t.Error("the controller kept the deleted world's unkept players read")
+	}
+}

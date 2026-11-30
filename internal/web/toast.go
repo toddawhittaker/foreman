@@ -21,6 +21,9 @@ type Toast struct {
 	// "renamed" after a redirect. toast.js takes them out of the address
 	// once the toast is shown, so a reload or Back does not show it again.
 	Drop []string
+	// Said marks a toast a live update read out in its own sentence, so
+	// toast.js does not read it again (DESIGN 7.5).
+	Said bool
 }
 
 // DropParams is Drop as the toast's data-drop attribute.

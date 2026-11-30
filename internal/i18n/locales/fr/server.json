@@ -159,6 +159,7 @@
   "server.step.refused": "Refusé",
   "server.step.failed": "Échoué",
   "server.step.skipped": "Ignoré",
+  "server.step.stopped": "Arrêté",
   "server.steps.not_run": {
     "one": "{count} étape suivante n’a pas été exécutée.",
     "other": "{count} étapes suivantes n’ont pas été exécutées."
@@ -185,9 +186,11 @@
   "server.step.snapshot_mods": "Prendre l’instantané avant la modification des mods",
   "server.step.apply_mods": "Modifier les mods",
   "server.done.box": "{message} Terminé à {time}.",
+  "server.done.stop": "Le serveur est arrêté.",
   "server.cancel_stop": "Annuler l’arrêt",
   "server.op.start_refused": "Démarrage refusé",
   "server.op.start_failed": "Le démarrage a échoué",
+  "server.op.start_stopped": "Le démarrage a été arrêté",
   "server.op.start": "Démarrage du serveur",
   "server.op.stop_failed": "L’arrêt a échoué",
   "server.op.stop": "Arrêt du serveur",
@@ -200,6 +203,7 @@
   "server.op.update": "Mise à jour de la version du jeu",
   "server.op.update_refused": "Mise à jour refusée",
   "server.op.mods_failed": "La modification des mods a échoué",
+  "server.op.mods_refused": "Modification des mods refusée",
   "server.op.mods": "Modification des mods",
   "server.op.rollback_failed": "Le retour en arrière a échoué",
   "server.op.rollback": "Retour en arrière de la version du jeu",

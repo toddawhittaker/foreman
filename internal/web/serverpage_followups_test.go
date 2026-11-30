@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -28,8 +29,14 @@ func TestUnreadableAdminListIsLoggedAndSaid(t *testing.T) {
 	body := g.waitPage("alice")
 	g.wantContains("server page", body, adminListUnreadableText)
 	g.wantMissing("server page", body, ">Make admin<", ">Remove admin<")
-	// The note is tied to the player's actions for a screen reader (SPEC 17).
-	g.wantContains("server page", body, `<div class="actions" role="group" aria-describedby="server-players-adminlist">`)
+	// The note describes each of the player's actions for a screen reader
+	// (SPEC 17), not an unnamed group, which would be read as a bare
+	// "grouping".
+	described := regexp.MustCompile(`<(?:button|a) [^>]*aria-describedby="server-players-adminlist"`).FindAllString(body, -1)
+	if n := strings.Count(body, `aria-describedby="server-players-adminlist"`); n < 2 || len(described) != n {
+		t.Errorf("%d of %d descriptions are on the player's actions:\n%s", len(described), n, body)
+	}
+	g.wantMissing("server page", body, `role="group" aria-describedby="server-players-adminlist"`)
 	if logs := g.logs.String(); !strings.Contains(logs, world.ServerAdminListFile) {
 		t.Errorf("the unreadable admin list was not logged:\n%s", logs)
 	}
@@ -86,9 +93,10 @@ func TestRenameShowsOnAnOpenServerPage(t *testing.T) {
 	}
 }
 
-// SPEC 7, 7.3, 17.9: every refused start, restart, switch and update shows
-// the step list of what ran, the check that refused it, with the refusal in
-// it, whether or not the controller began an operation first.
+// SPEC 7, 7.3, 17.9: every refused start, restart, switch, update and mod
+// change is headed as refused and shows the step list of what ran, the
+// check that refused it, with the refusal in it, whether or not the
+// controller began an operation first.
 func TestEveryRefusalListsWhatRan(t *testing.T) {
 	refusal := game.Refusal(&game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Text: "The save is from a newer game."}}}})
 	for _, c := range []struct {
@@ -111,7 +119,7 @@ func TestEveryRefusalListsWhatRan(t *testing.T) {
 			p.WorldNames = map[string]string{"base": "Base", "second": "Second"}
 		}},
 		{game.AuditUpdate, "Update refused", func(p *ServerPage) { p.Result.Version = "2.1.25" }},
-		{game.AuditMods, "The mod change failed", func(*ServerPage) {}},
+		{game.AuditMods, "Mod change refused", func(*ServerPage) {}},
 	} {
 		p := serverCase(game.StateRunning, func(p *ServerPage) {
 			p.Result, p.HaveResult = actionResult{Action: c.action, Err: refusal, At: scheduleNow}, true

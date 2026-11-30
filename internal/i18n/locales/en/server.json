@@ -159,6 +159,7 @@
   "server.step.refused": "Refused",
   "server.step.failed": "Failed",
   "server.step.skipped": "Skipped",
+  "server.step.stopped": "Stopped",
   "server.steps.not_run": {
     "one": "{count} later step was not run.",
     "other": "{count} later steps were not run."
@@ -185,9 +186,11 @@
   "server.step.snapshot_mods": "Take the snapshot before the mod change",
   "server.step.apply_mods": "Change the mods",
   "server.done.box": "{message} Finished at {time}.",
+  "server.done.stop": "The server is stopped.",
   "server.cancel_stop": "Cancel stop",
   "server.op.start_refused": "Start refused",
   "server.op.start_failed": "The start failed",
+  "server.op.start_stopped": "The start was stopped",
   "server.op.start": "Starting the server",
   "server.op.stop_failed": "The stop failed",
   "server.op.stop": "Stopping the server",
@@ -200,6 +203,7 @@
   "server.op.update": "Updating the game version",
   "server.op.update_refused": "Update refused",
   "server.op.mods_failed": "The mod change failed",
+  "server.op.mods_refused": "Mod change refused",
   "server.op.mods": "Changing the mods",
   "server.op.rollback_failed": "The rollback failed",
   "server.op.rollback": "Rolling back the game version",
