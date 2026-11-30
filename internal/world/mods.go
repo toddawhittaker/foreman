@@ -135,14 +135,15 @@ func DefaultModList(gameVersion string, spaceAge bool) []byte {
 
 // EnsureModList writes mods/mod-list.json for a world that has none, so
 // the game does not enable every built-in mod, Space Age included.
-// An existing file is left as it is. The caller holds Lock(id).
+// An existing file is left as it is, and a world a newer Foreman wrote is
+// refused (SPEC 5.1). The caller holds Lock(id).
 func (m *Manager) EnsureModList(id string) error {
 	root, err := m.OpenWorld(id)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	meta, err := ReadMeta(root)
+	meta, err := readChangeable(root)
 	if err != nil {
 		return err
 	}
