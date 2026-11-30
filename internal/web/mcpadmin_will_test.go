@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -91,5 +92,54 @@ func TestWillListsMatchThePage(t *testing.T) {
 	}
 	if len(pinned) != 8 {
 		t.Errorf("only these pages had a list to check: %v", pinned)
+	}
+}
+
+// SPEC 6.6, 7.7, 21.8: the General trim lines and the force stop list are
+// built once, for the confirm page and the preview, and say these words.
+func TestConfirmLinesInEnglish(t *testing.T) {
+	english := func(lines []ConfirmLine) []string {
+		var out []string
+		for _, l := range lines {
+			out = append(out, l.English())
+		}
+		return out
+	}
+	cases := []struct {
+		name string
+		got  []string
+		want []string
+	}{
+		{"trim one", english(trimLines(trimCount{Snapshots: 1, Worlds: 1})), []string{
+			"1 automatic snapshot will be removed, at its world's next automatic snapshot. Worlds affected: 1.",
+			"Removed snapshots cannot be restored. To keep them, raise the number again before the next automatic snapshot.",
+		}},
+		{"trim preview", trimWill(trimCount{Snapshots: 3, Worlds: 2}), []string{
+			"3 automatic snapshots will be removed, each at its world's next automatic snapshot. Worlds affected: 2.",
+			"Removed snapshots cannot be restored. To keep them, raise the number again before the next automatic snapshot.",
+		}},
+		{"trim nothing", trimWill(trimCount{}), nil},
+		{"force stop page", english(ForceStopPage{World: world.Summary{ID: "base", Name: "Base"}, Online: Online{Asked: true, Names: []string{"bob"}}}.Lines()), []string{
+			"Stop the game at once, without warning players and without saving.",
+			"Lose all progress since the last save. These players are disconnected: bob.",
+			"Interrupt any start, stop, restart, restore or switch that is running now. A switch that is interrupted does not finish.",
+			"Take no snapshot: nothing in the world's folder is changed.",
+		}},
+		// The preview leaves the names out of its sentences; it lists them
+		// apart, as untrusted.
+		{"force stop preview", inEnglishAll(ForceStopPage{World: world.Summary{ID: "base", Name: "Base"}, Online: Online{Asked: true, Names: []string{"bob"}}}.Will()), []string{
+			"Stop the game at once, without warning players and without saving.",
+			"Lose all progress since the last save.",
+			"Interrupt any start, stop, restart, restore or switch that is running now. A switch that is interrupted does not finish.",
+			"Take no snapshot: nothing in the world's folder is changed.",
+		}},
+	}
+	for _, c := range cases {
+		if !slices.Equal(c.got, c.want) {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, c.got, c.want)
+		}
+	}
+	if id := trimLines(trimCount{Snapshots: 1})[0].ID; id != "general-trim" {
+		t.Errorf("first trim line id %q", id)
 	}
 }

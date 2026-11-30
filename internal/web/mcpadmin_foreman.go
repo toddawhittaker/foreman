@@ -659,15 +659,16 @@ func generalSeen(v map[string]int, sw map[string]bool) string {
 }
 
 // trimWill is the General confirm page's trim lines in English, or none
-// when no snapshot goes. The page puts the first two sentences in one item.
+// when no snapshot goes, as the page then is not shown.
 func trimWill(trim trimCount) []string {
 	if trim.Snapshots == 0 {
 		return nil
 	}
-	return []string{
-		inEnglish(i18n.M("general.trim.snapshots", "count", trim.Snapshots)) + " " + inEnglish(i18n.M("general.trim.worlds", "count", trim.Worlds)),
-		inEnglish(i18n.M("general.trim.final")),
+	var will []string
+	for _, l := range trimLines(trim) {
+		will = append(will, l.English())
 	}
+	return will
 }
 
 func (s *server) mcpSetSettings(ctx context.Context, req *mcp.CallToolRequest, in mcpSetSettingsIn) (*mcp.CallToolResult, mcpSetSettingsOut, error) {
