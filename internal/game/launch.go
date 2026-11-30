@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/docker"
@@ -77,6 +78,9 @@ func (c *Controller) prepareContainer(ctx context.Context, o *opRun) (launch, er
 	}
 	// The game is stopped and the lock held, so the files stay still.
 	c.tidyAutosaves(ctx, o.w)
+	if err := c.clearStaleLoadSave(o.w); err != nil {
+		return launch{}, err
+	}
 	save, err := c.worlds.PrepareLoad(id)
 	if err != nil {
 		return launch{}, err
@@ -112,13 +116,18 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 	w.crashFacts = crashFacts{}
 	w.run = runState{save: p.save}
 	w.joins.Reset()
-	// Kept as it was: unlike the other new-run sites, this one leaves the
-	// save count, which hears the last run ended from the map-loading line.
+	// The save count is left alone: the new run's map-loading line ends the
+	// last run's saves, and nothing waits on a save before that line.
 	w.mu.Unlock()
 	closeRCON(stale)
 	o.show(StateStarting)
 	c.noteStartSubnets(ctx, p.network)
 	if err := c.docker.StartContainer(ctx, cid); err != nil {
+		if ctx.Err() != nil {
+			// A stop ended the start; Docker may have started the game
+			// before the cancel reached it.
+			return c.stopFailedStart(ctx, w, cid, err)
+		}
 		return startRefused(err)
 	}
 	cont, err := c.docker.InspectContainer(ctx, cid)
@@ -134,7 +143,10 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 	w.mu.Lock()
 	if err := ctx.Err(); err != nil {
 		w.mu.Unlock()
-		return err
+		// A stop ended the start before it took in the run. Left running,
+		// the run's start time is unknown here, so a look would take the
+		// run for a new one after the stop and the stop's exit for a crash.
+		return c.stopFailedStart(ctx, w, cid, err)
 	}
 	// Only a container Docker started can crash.
 	w.expectRunning = true
@@ -154,10 +166,14 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 	if err := c.waitInGame(ctx, w, cid, cont.RestartCount, deadline.C); err != nil {
 		return err
 	}
-	// The chosen save applies once (SPEC 7.11).
+	// The chosen save applies once (SPEC 7.11). A reset that fails is
+	// tried again by the next start, which refuses while it still fails.
 	if p.save != "" {
-		if err := c.worlds.ClearLoadSave(id, p.save); err != nil {
-			c.log.Warn("could not reset which save loads to the newest", "world", id, "error", err)
+		if err := c.clearLoadSave(id, p.save); err != nil {
+			c.log.Warn("could not reset which save loads to the newest; the next start tries again", "world", id, "error", err)
+			w.mu.Lock()
+			w.uncleared = p.save
+			w.mu.Unlock()
 		}
 	}
 	// The map exists now, so the next start loads it (SPEC 4.3, 5.6).
@@ -173,6 +189,27 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 		return err
 	}
 	o.done(StepRCON)
+	return nil
+}
+
+// clearStaleLoadSave resets a chosen save whose reset failed after the last
+// start reached the game. Otherwise this start would load that save again,
+// over the play saved since (SPEC 7.11), so a reset that still fails
+// refuses the start before its container is made. The caller holds the
+// world's lock.
+func (c *Controller) clearStaleLoadSave(w *worldRun) error {
+	w.mu.Lock()
+	name := w.uncleared
+	w.mu.Unlock()
+	if name == "" {
+		return nil
+	}
+	if err := c.clearLoadSave(w.id, name); err != nil {
+		return fmt.Errorf("could not reset which save loads to the newest after the last start, so this start would load %s again: %w", name, err)
+	}
+	w.mu.Lock()
+	w.uncleared = ""
+	w.mu.Unlock()
 	return nil
 }
 
@@ -300,6 +337,9 @@ const (
 	// StartArchived: the world is archived, so it cannot start or be
 	// switched to (SPEC 5.9).
 	StartArchived = "archived"
+	// StartStopAsked: a graceful stop asked while the start was in progress
+	// ended it; the stop's own result says what it stopped (SPEC 7.6).
+	StartStopAsked = "stop-asked"
 )
 
 // startRefused names the reason Docker refused to start the container,
@@ -347,6 +387,8 @@ func (e *StartError) Error() string {
 		return head + ": Docker refused to start it (" + e.Detail + ")"
 	case StartArchived:
 		return head + ": the world is archived. Unarchive it first"
+	case StartStopAsked:
+		return head + ": a stop was asked while it was starting"
 	}
 	return head
 }
