@@ -58,3 +58,19 @@ func TestPlayersRecordIsUntrusted(t *testing.T) {
 		t.Fatal("read a file over the limit")
 	}
 }
+
+// SPEC 5.1: Foreman does not write players.json into a world a newer
+// Foreman wrote.
+func TestWritePlayersRecordRefusesANewerWorld(t *testing.T) {
+	m, id, dir := checkWorld(t, "2.0.77", false)
+	body := `{"format_version":2,"name":"Check","game_version":"2.0.77","space_age":false,"created_at":"2026-11-03T14:25:01Z"}`
+	if err := os.WriteFile(filepath.Join(dir, MetaFile), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.WritePlayersRecord(id, []byte(`{"format_version":1}`)); !errors.Is(err, ErrNewerFormat) {
+		t.Errorf("got %v, want ErrNewerFormat", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, PlayersFile)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("players.json was written (stat: %v)", err)
+	}
+}

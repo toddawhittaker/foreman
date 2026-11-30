@@ -78,6 +78,10 @@ func TestNewerFormatWorldIsNotStarted(t *testing.T) {
 			_, err := r.c.Restore(context.Background(), id, admin, snap, StopOptions{})
 			return err
 		}},
+		{"restore stopped", false, func(r *rig, id, snap string) error {
+			_, err := r.c.Restore(context.Background(), id, admin, snap, StopOptions{})
+			return err
+		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -105,6 +109,7 @@ func TestNewerFormatWorldIsNotStarted(t *testing.T) {
 			r.writeNewerFormat(id)
 			saves := r.savesState(id)
 			creates := len(r.calls("POST /containers/create"))
+			audits := len(r.audit.list())
 
 			err = tc.act(r, id, snap.Name)
 			if !errors.Is(err, world.ErrNewerFormat) {
@@ -118,6 +123,18 @@ func TestNewerFormatWorldIsNotStarted(t *testing.T) {
 			}
 			if got := r.savesState(id); !maps.Equal(got, saves) {
 				t.Errorf("saves folder changed:\n got %v\nwant %v", got, saves)
+			}
+			// A refused action leaves a running game running: the refusal
+			// comes before the stop, so no player is kicked for nothing.
+			if tc.running {
+				if st := r.c.Status(id); st.State != StateRunning {
+					t.Errorf("game state %q after the refusal, want it still running", st.State)
+				}
+			}
+			for _, e := range r.audit.list()[audits:] {
+				if e.Action == AuditRestore {
+					t.Errorf("a restore was audited for a world it may not change: %+v", e)
+				}
 			}
 		})
 	}
@@ -135,5 +152,23 @@ func TestNewerFormatStartIsAuditedAsRefused(t *testing.T) {
 	added := r.audit.list()[before:]
 	if len(added) != 1 || added[0].Action != AuditStartRefused {
 		t.Errorf("audit entries %+v, want one start-refused", added)
+	}
+}
+
+// SPEC 5.1, 8.14: a players read of a world a newer Foreman wrote keeps
+// nothing, since keeping it writes players.json into the world, and the view
+// shows no failure for it.
+func TestNewerFormatPlayersReadWritesNothing(t *testing.T) {
+	r := newSeedRig(t)
+	r.writeNewerFormat(r.id)
+	v := r.view()
+	if r.count() == 0 {
+		t.Fatal("no players read ran, so nothing was tested")
+	}
+	if _, ok := r.record(); ok {
+		t.Error("players.json was written into a newer Foreman's world")
+	}
+	if v.State == SavePlayersTrackedOnly {
+		t.Errorf("view %+v shows a failure for a newer Foreman's world", v)
 	}
 }

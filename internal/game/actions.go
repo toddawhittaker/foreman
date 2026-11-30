@@ -192,8 +192,9 @@ func (c *Controller) checkStartable(ctx context.Context, by Actor, action, id st
 
 // startRefusal is why the world may not start, or nil: a newer Foreman
 // wrote it, and a start changes the world, which this Foreman may not
-// (SPEC 5.1), or it is archived (SPEC 5.9). The order is the switch's. A world.json that cannot be read
-// is left to the pre-start check, which says so.
+// (SPEC 5.1), or it is archived (SPEC 5.9), in the same order as
+// planSwitch. A world.json that cannot be read is left to the pre-start
+// check, which says so.
 func (c *Controller) startRefusal(id string) error {
 	meta, err := c.readMeta(id)
 	switch {

@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -260,6 +261,12 @@ func (c *Controller) Restore(ctx context.Context, id string, by Actor, name stri
 	// A missing snapshot is refused before the game is stopped.
 	snap, err := c.worlds.Snapshot(id, name)
 	if err != nil {
+		return world.Snapshot{}, err
+	}
+	// So is a world a newer Foreman wrote, which a restore may not change
+	// (SPEC 5.1): stopping it first would kick its players for nothing. An
+	// archived world is left to the world package's own checks.
+	if err := c.startRefusal(id); errors.Is(err, world.ErrNewerFormat) {
 		return world.Snapshot{}, err
 	}
 	detail := snap.Name
