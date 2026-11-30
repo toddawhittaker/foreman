@@ -335,14 +335,14 @@ func (s *server) savePlayersPanel(ctx context.Context, sum world.Summary) SavePl
 // runningMemory says whether a game runs on this Foreman, and the memory it
 // uses now, which a read beside it needs about as much of (SPEC 8.14).
 func (s *server) runningMemory(ctx context.Context) (running bool, memory uint64, activeID string) {
-	active, found, err := s.activeWorld(ctx)
+	active, found, err := s.store.ActiveWorld(ctx)
 	if err != nil || !found {
 		return false, 0, ""
 	}
-	st := s.game.Status(active.ID)
+	st := s.game.Status(active)
 	switch st.State {
 	case game.StateRunning, game.StateStarting, game.StateStopping:
-		return true, st.MemoryBytes, active.ID
+		return true, st.MemoryBytes, active
 	}
 	return false, 0, ""
 }
