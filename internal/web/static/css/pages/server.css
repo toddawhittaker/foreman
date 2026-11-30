@@ -317,7 +317,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   position: absolute;
   inset-block-end: var(--space-3);
   inset-inline-end: var(--space-3);
-  margin: 0;
 }
 
 /* Over the log's middle, so nothing moves when lines come (DESIGN 8.5). */
@@ -429,7 +428,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
 }
 
 .terminal > .panel {
-  gap: var(--space-3);
   padding: var(--space-3) var(--card-pad);
 }
 
@@ -533,11 +531,9 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   align-items: start;
 }
 
-.shortcuts.card,
-.server-grid > .shortcuts.card {
+.shortcuts.card {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: auto;
   align-self: start;
   gap: 0;
   padding: 0;
@@ -610,10 +606,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   .shortcuts.card {
     grid-row: 1;
     grid-column: 2;
-  }
-
-  .server-grid > .shortcuts.card {
-    align-self: start;
     align-content: start;
   }
 
@@ -638,33 +630,16 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
     grid-template-rows: auto 1fr;
   }
 
-  .server-grid > .server-players-panel {
-    grid-row: 1 / span 2;
-    grid-column: 1;
-  }
-
-  .server-grid > .recent-snaps {
-    grid-row: 2;
-    grid-column: 2;
-    align-self: start;
-  }
-
-  .server-grid > .shortcuts.card {
-    grid-row: 1;
-    grid-column: 2;
+  .shortcuts.card {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-self: start;
   }
 }
 
 /* Tiles, so the players start sooner. */
 @media (max-width: 39.99rem) {
-  .shortcuts.card,
-  .server-grid > .shortcuts.card {
+  .shortcuts.card {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: auto;
     gap: var(--space-2);
-    padding: 0;
     overflow: visible;
     background: none;
     border: 0;
@@ -743,10 +718,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   font-size: var(--text-xs);
 }
 
-.recent-snaps > .actions {
-  margin: 0;
-}
-
 #act-recent-snapshots::after {
   content: "";
   display: inline-block;
@@ -798,7 +769,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
 
 .player-actions .badge {
   flex: none;
-  white-space: nowrap;
 }
 
 /* Opening a row never widens the name column (DESIGN 8.12). */
@@ -993,7 +963,6 @@ tr:has(> td > .player-actions) > td.num {
   flex: 1 1 14rem;
   min-inline-size: 0;
   max-inline-size: var(--measure);
-  margin: 0;
 }
 
 .danger-row > :is(.server-force-stop, .design-force-stop) {
@@ -1033,10 +1002,8 @@ tr:has(> td > .player-actions) > td.num {
 }
 
 .facts.stat-grid {
-  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4) 0;
-  margin: 0;
 }
 
 @container plate-facts (min-width: 40rem) {
@@ -1470,7 +1437,8 @@ tr:has(> td > .player-actions) > td.num {
 /* Server: one compact row at the plate's top; a message or steps take a full
    row under it. */
 /* Up to 40% of the row in every state, so the actions start at the same x
-   (DESIGN 6, "Controls stay put"). */
+   (DESIGN 6, "Controls stay put"); 46rem is what the widest state's actions
+   need in English (Take snapshot, Restart, Stop and Emergency while running). */
 @media (min-width: 64rem) {
   .status-card.plate {
     display: grid;
