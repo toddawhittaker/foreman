@@ -140,11 +140,14 @@ func (h *settingsHandlers) loadWorld(ctx context.Context, sum world.Summary) (se
 			sw.admins, sw.adminsBroken = nil, true
 		}
 	}
+	restarting := false
 	if s.game != nil {
-		switch s.game.Status(sum.ID).State {
-		case game.StateRunning, game.StateStarting:
-			sw.running = true
-		}
+		// A crashed game follows its container: with none up the files are
+		// edited; with one up no game takes a change and a file written now
+		// may be one the game keeps (SPEC 7.6, 8.3, 11).
+		state := s.game.Status(sum.ID).State
+		sw.running = game.EditsGoLive(state)
+		restarting = state == game.StateCrashed && s.game.ContainerUp(sum.ID)
 	}
 	if sw.lists, err = h.loadLists(ctx, sum, sw.running); err != nil {
 		return settingsWorld{}, fmt.Errorf("read player lists: %w", err)
@@ -154,6 +157,8 @@ func (h *settingsHandlers) loadWorld(ctx context.Context, sum world.Summary) (se
 		sw.readOnly = i18n.M("worlds.error.newer_format")
 	case sum.Unreadable:
 		sw.readOnly = i18n.M("settings.readonly.unreadable")
+	case restarting:
+		sw.readOnly = i18n.M("settings.readonly.restarting")
 	}
 	return sw, nil
 }

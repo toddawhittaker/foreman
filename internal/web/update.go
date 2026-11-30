@@ -212,7 +212,7 @@ func (s *server) handleUpdate(w http.ResponseWriter, r *http.Request, u store.Us
 		return
 	}
 	id, by, opts := sum.ID, actor(u), anywayOptions(r)
-	to := PathServer
+	to := PathServerResult
 	if !sum.Active {
 		to = worldPath(id) + ownResultQuery
 	}
@@ -240,6 +240,10 @@ func (s *server) updateOutcome(ctx context.Context, sum world.Summary, run runSt
 		return i18n.M("server.done.update", "label", i18n.M("worlds.snapshot.label.before_update")), nil
 	}
 	f := &Failure{Refused: game.IsRefusal(res.Err)}
+	if de, ok := errors.AsType[*game.ImageDownloadError](res.Err); ok {
+		f.Message, f.Next, f.Fix = updateDownloadFailure(de, sum.ID, res.Version)
+		return i18n.Msg{}, f
+	}
 	pe, ok := errors.AsType[*game.PrecheckError](res.Err)
 	if !ok {
 		f.Message = failureText(res.Err)
@@ -250,6 +254,18 @@ func (s *server) updateOutcome(ctx context.Context, sum world.Summary, run runSt
 		f.Anyway = updateAnyway(pe.Check, sum, res.Version, s.stopSeconds(ctx))
 	}
 	return i18n.Msg{}, f
+}
+
+// updateDownloadFailure words an update's failed image download with its
+// next step (SPEC 10.3, 17.9): a version Docker Hub has no image for links
+// the version picker, and any other failure offers the same update again,
+// through its confirmation, since nothing changed yet.
+func updateDownloadFailure(de *game.ImageDownloadError, id, version string) (msg i18n.Msg, next, retry *Offer) {
+	if de.NotFound {
+		return noImageLead(de), &Offer{Path: updatePath(id), Label: i18n.M("server.update.choose_other")}, nil
+	}
+	again := updatePath(id) + "?" + url.Values{"game_version": {version}}.Encode()
+	return i18n.M("server.download.failed_update", "image", de.Image), nil, &Offer{Path: again, Label: i18n.M("server.update.retry")}
 }
 
 // rollbackPageFor builds the rollback confirmation for the world in the

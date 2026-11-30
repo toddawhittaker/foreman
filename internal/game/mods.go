@@ -203,7 +203,7 @@ func (c *Controller) modsLocked(ctx context.Context, o *opRun, by Actor, op ModO
 			return staged, err
 		}
 	}
-	if err := c.worlds.ApplyModsHeld(id, change, fingerprint); err != nil {
+	if err := c.worlds.ApplyModsHeld(id, snap, change, fingerprint); err != nil {
 		return staged, err
 	}
 	o.done(StepApplyMods)

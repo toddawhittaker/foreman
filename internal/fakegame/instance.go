@@ -1,6 +1,7 @@
 package fakegame
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
@@ -31,6 +32,7 @@ type instance struct {
 	bind     string // the RCON endpoint a shared-namespace game was told to bind
 	save     string // file name of the save the container loads
 	password string
+	root     string // the world folder mounted at /factorio, "" when none is
 	v        *version
 
 	mu          sync.Mutex
@@ -80,7 +82,7 @@ func (g *Game) boot(id string) {
 	}
 	in := &instance{
 		g: g, id: id, name: c.Name, v: versionFor(c.Spec.Image),
-		save: saveName(c.Spec), password: rconPassword(c),
+		save: saveName(c.Spec), password: rconPassword(c), root: factorioRoot(c),
 		baseAt: time.Now(), conns: map[net.Conn]struct{}{},
 	}
 	if holder, joined := sidecarHolder(c); joined {
@@ -499,6 +501,35 @@ func saveName(spec docker.ContainerSpec) string {
 		}
 	}
 	return "save.zip"
+}
+
+// factorioRoot is the world folder mounted at /factorio, or "".
+func factorioRoot(c dockertest.Container) string {
+	for _, m := range c.Mounts {
+		if m.Destination == "/factorio" {
+			return m.Source
+		}
+	}
+	return ""
+}
+
+// gamePassword is the game_password in the world's server settings, as the
+// real game answers /config get password; "" when there is none.
+func (in *instance) gamePassword() string {
+	if in.root == "" {
+		return ""
+	}
+	b, err := os.ReadFile(filepath.Join(in.root, world.ConfigDir, "server-settings.json"))
+	if err != nil {
+		return ""
+	}
+	var s struct {
+		GamePassword string `json:"game_password"`
+	}
+	if json.Unmarshal(b, &s) != nil {
+		return ""
+	}
+	return s.GamePassword
 }
 
 // rconPassword reads the password the container's command would read from

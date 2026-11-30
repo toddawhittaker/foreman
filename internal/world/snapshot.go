@@ -163,6 +163,23 @@ type Snapshot struct {
 	Manifest
 	// manifestBytes is the size of snapshot.json, set only by a count.
 	manifestBytes uint64
+	// world is the id of the world this snapshot was just taken of, set
+	// only where Foreman takes one or reuses an open run's (SPEC 6.2). A
+	// writer that must follow a snapshot refuses any other.
+	world string
+}
+
+// errNoSnapshotFirst refuses a write to a world's files that does not follow
+// a snapshot of that world (SPEC 6.2). Only a bug in Foreman reaches it.
+var errNoSnapshotFirst = errors.New("the snapshot this change needs was not taken, so nothing was changed")
+
+// checkSnapshotFirst refuses unless before is a snapshot Foreman took of
+// world id for the change about to be written.
+func checkSnapshotFirst(id string, before Snapshot) error {
+	if before.world == "" || before.world != id {
+		return errNoSnapshotFirst
+	}
+	return nil
 }
 
 // Automatic reports whether retention may remove the snapshot (SPEC 6.6).
@@ -285,7 +302,7 @@ func (m *Manager) snapshot(id, reason, label, by string, viaToken bool) (Snapsho
 		_ = snaps.RemoveAll(partial)
 		return Snapshot{}, err
 	}
-	return Snapshot{Name: name, Manifest: man}, nil
+	return Snapshot{Name: name, Manifest: man, world: id}, nil
 }
 
 func (m *Manager) fillSnapshot(w, snaps *os.Root, dir string, man *Manifest) error {

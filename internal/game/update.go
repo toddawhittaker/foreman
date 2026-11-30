@@ -101,7 +101,8 @@ func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, versi
 	}
 
 	o.begin(StepSnapshotUpdate)
-	if _, err := c.worlds.AutoSnapshot(id, world.ReasonGameUpdate, world.LabelBeforeUpdate, by.Username); err != nil {
+	snap, err := c.worlds.AutoSnapshot(id, world.ReasonGameUpdate, world.LabelBeforeUpdate, by.Username)
+	if err != nil {
 		return fmt.Errorf("take the snapshot before the update: %w", err)
 	}
 	o.done(StepSnapshotUpdate)
@@ -109,7 +110,7 @@ func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, versi
 	o.begin(StepSetVersion)
 	// Once the snapshot is taken the version is set, even if a forced stop
 	// arrives, so the world never sits between versions.
-	if err := c.worlds.SetGameVersionHeld(id, version); err != nil {
+	if err := c.worlds.SetGameVersionHeld(id, snap, version); err != nil {
 		return err
 	}
 	o.done(StepSetVersion)

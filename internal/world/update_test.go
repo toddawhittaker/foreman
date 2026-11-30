@@ -93,15 +93,16 @@ func snapshotVersion(t *testing.T, m *Manager, id, name string) string {
 	return meta.GameVersion
 }
 
-// setVersion sets the version the way an update does, under the lock.
-func setVersion(t *testing.T, m *Manager, id, version string) {
+// setVersion sets the version the way an update does, under the lock, after
+// the snapshot before.
+func setVersion(t *testing.T, m *Manager, id string, before Snapshot, version string) {
 	t.Helper()
 	unlock, err := m.Lock(id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer unlock()
-	if err := m.SetGameVersionHeld(id, version); err != nil {
+	if err := m.SetGameVersionHeld(id, before, version); err != nil {
 		t.Fatalf("SetGameVersionHeld(%s): %v", version, err)
 	}
 }
@@ -114,7 +115,7 @@ func update(t *testing.T, m *Manager, id, version string) Snapshot {
 	if err != nil {
 		t.Fatal(err)
 	}
-	setVersion(t, m, id, version)
+	setVersion(t, m, id, snap, version)
 	return snap
 }
 
@@ -169,7 +170,7 @@ func TestSetGameVersionHeldChangesOnlyTheVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	setVersion(t, m, id, "2.1.24")
+	setVersion(t, m, id, taken(id), "2.1.24")
 	root, err = m.OpenWorld(id)
 	if err != nil {
 		t.Fatal(err)

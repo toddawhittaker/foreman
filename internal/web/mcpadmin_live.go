@@ -84,10 +84,8 @@ func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in 
 	if err != nil {
 		return nil, mcpForceStopOut{}, err
 	}
-	// The Server page offers a forced stop only while a game exists to stop.
 	state := s.game.Status(sum.ID).State
-	switch state {
-	case game.StateStopped, game.StateCrashLooping, game.StateUnknown:
+	if !game.MayForceStop(state) {
 		return nil, mcpForceStopOut{}, fmt.Errorf("the game on %s is %s, so there is nothing to force stop", sum.Name, inEnglish(stateWord(state)))
 	}
 	online := s.online(ctx, sum.ID)
@@ -337,21 +335,14 @@ func (s *server) mcpConsole(ctx context.Context, req *mcp.CallToolRequest, in mc
 	if was.moved(seen) {
 		return mcpRetryPreview(preview, "The game on %s changed state since the preview, so nothing was sent. Here is a fresh preview and code.", sum.Name)
 	}
-	shown, reply, err := s.game.Console(ctx, sum.ID, mcpActor(req), in.Command, shown)
-	switch {
-	case err == nil:
-	case errors.Is(err, game.ErrNotRunning):
-		return nil, mcpConsoleOut{}, errors.New(inEnglish(i18n.M("server.console.not_running")))
-	case errors.Is(err, game.ErrRCONUnreachable):
-		return nil, mcpConsoleOut{}, errors.New(inEnglish(i18n.M("server.console.unreachable")))
-	default:
+	sent, failure, err := s.sendConsole(ctx, sum.ID, mcpActor(req), in.Command)
+	if err != nil {
 		return nil, mcpConsoleOut{}, s.mcpFail("send the console command", err)
 	}
-	if hidesReply(in.Command) {
-		reply = game.Mask
+	if !failure.IsZero() {
+		return nil, mcpConsoleOut{}, errors.New(inEnglish(failure))
 	}
-	s.console.add(sum.ID, consoleEntry{Command: shown, Reply: reply})
-	out := mcpConsoleOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), Command: shown, UntrustedReply: reply}
-	out.UntrustedReply, out.ReplyCut = cutUTF8(reply, maxReplyBytes)
+	out := mcpConsoleOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), Command: sent.Command}
+	out.UntrustedReply, out.ReplyCut = cutUTF8(sent.Reply, maxReplyBytes)
 	return mcpText("The command was sent to %s; the game's answer is in untrusted_reply.", sum.Name), out, nil
 }
