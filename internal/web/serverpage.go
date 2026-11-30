@@ -706,13 +706,6 @@ func (p ServerPage) OperationHeading() i18n.Msg {
 	return a.heading
 }
 
-func choose[T any](cond bool, yes, no T) T {
-	if cond {
-		return yes
-	}
-	return no
-}
-
 // stepList is one step list and the failure that may sit in it.
 type stepList struct {
 	Page    ServerPage
