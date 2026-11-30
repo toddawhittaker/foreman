@@ -110,9 +110,9 @@ func parsePHC(encoded string) (phc, error) {
 }
 
 // maxHashing caps the password checks that Verify and VerifyDummy (sign-in)
-// run at once, so a burst of sign-ins cannot exhaust memory: each check
-// allocates about 19 MiB. Hash (setup and rehash) is not capped, because it
-// runs at most once per account.
+// and HashLimited (setup) run at once, so a burst of requests anyone can
+// send cannot exhaust memory: each check allocates about 19 MiB. Hash
+// (rehash and changes by a signed-in admin) is not capped.
 const maxHashing = 4
 
 var hashSlots = make(chan struct{}, maxHashing)
@@ -161,4 +161,20 @@ func VerifyDummy(pw string) error {
 	})
 	_, _, err := Verify(pw, dummyHash)
 	return err
+}
+
+// HashLimited is Hash inside the limit the sign-in checks share. It returns
+// ErrBusy, without hashing, when that limit is reached. Setup uses it,
+// because anyone can post the setup page until an admin exists.
+func HashLimited(pw string) (string, error) {
+	if err := CheckPassword(pw); err != nil {
+		return "", err
+	}
+	select {
+	case hashSlots <- struct{}{}:
+		defer func() { <-hashSlots }()
+	default:
+		return "", ErrBusy
+	}
+	return Hash(pw)
 }

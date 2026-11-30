@@ -3150,7 +3150,10 @@ users, Foreman shows a one-time setup page to create the first admin; the
 page is reachable only until an admin exists. When `local` is not an
 enabled sign-in method there is no setup page, and the first user to
 arrive through trusted headers (12.5) becomes the admin. The setup page
-reports every problem with its fields at once. (P0)
+reports every problem with its fields at once. When `FOREMAN_PUBLIC_URL`
+is set, a setup post whose `Host` is neither that URL's host nor a literal
+IP address is refused with a 403 page, so a page that rebinds its own name
+to Foreman's address cannot create the first admin. (P0)
 
 12.4. Passwords are stored with a slow, salted password hash, chosen in
 docs/STACK.md. A password has at least 12 characters. Sign-in failures
@@ -3166,8 +3169,13 @@ form) and on `,`, and a required group that contains either is refused at
 startup. A user outside the group gets a 403 page.
 Foreman honours these headers **only** on requests whose direct peer address is
 inside `FOREMAN_TRUSTED_PROXIES` (a list of address ranges). From any
-other address the headers are ignored. A user seen for the first time is
-created automatically. (P0)
+other address the headers are ignored. A user header or a groups header
+that arrives more than once is refused like a user outside the group,
+because a proxy that appends rather than replaces passes the client's own
+copy along. A user seen for the first time is created automatically, and
+a returning one is matched by name. **Accepted risk:** if the identity
+provider lets people rename themselves, a group member who takes another
+user's name signs in as the Foreman user with that name. (P0)
 
 12.6. Sign-in methods are turned on with `FOREMAN_AUTH_METHODS` (3.2). If
 trusted headers are enabled and `FOREMAN_TRUSTED_PROXIES` is empty,

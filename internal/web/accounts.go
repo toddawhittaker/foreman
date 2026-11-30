@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -67,6 +69,11 @@ func (s *server) handleSetupForm(w http.ResponseWriter, r *http.Request) {
 // create atomic, so two racing posts cannot both succeed.
 func (s *server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if !s.setupHostAllowed(r) {
+		s.log.Info("setup refused: the host is not FOREMAN_PUBLIC_URL's", "client", auth.ClientAddr(r, s.cfg.TrustedProxies))
+		s.page(w, r, http.StatusForbidden, "", ErrorPage{Status: http.StatusForbidden})
+		return
+	}
 	has, err := s.store.HasUsers(ctx)
 	if err != nil {
 		s.fail(w, r, "check for users", err)
@@ -100,7 +107,13 @@ func (s *server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hash, err := auth.Hash(password)
+	hash, err := auth.HashLimited(password)
+	if errors.Is(err, auth.ErrBusy) {
+		s.log.Info("setup refused: busy", "client", auth.ClientAddr(r, s.cfg.TrustedProxies))
+		w.Header().Set("Retry-After", "1")
+		s.page(w, r, http.StatusServiceUnavailable, "", ErrorPage{Status: http.StatusServiceUnavailable, Detail: i18n.M("accounts.signin.busy")})
+		return
+	}
 	if err != nil {
 		s.fail(w, r, "hash password", err)
 		return
@@ -121,6 +134,27 @@ func (s *server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, s.home(), http.StatusSeeOther)
+}
+
+// setupHostAllowed reports whether a setup post may go ahead (SPEC 12.3).
+// The cross-origin check accepts an Origin equal to Host, which a page
+// that rebinds its own name to Foreman's address can meet. With
+// FOREMAN_PUBLIC_URL set, only that URL's host or a literal IP address,
+// which no rebinding page can serve from, is taken.
+func (s *server) setupHostAllowed(r *http.Request) bool {
+	pub := s.cfg.PublicURL
+	if pub == nil {
+		return true
+	}
+	host := (&url.URL{Host: r.Host}).Hostname()
+	if host == "" {
+		return false
+	}
+	if strings.EqualFold(host, pub.Hostname()) {
+		return true
+	}
+	_, err := netip.ParseAddr(host)
+	return err == nil
 }
 
 func (s *server) handleSignInForm(w http.ResponseWriter, r *http.Request) {
@@ -180,7 +214,7 @@ func (s *server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.log.Error("stored password hash is unusable", "username", clip(username), "error", err)
+		s.log.Error("stored password hash is unusable", "user_id", u.ID, "error", err)
 	}
 	if err != nil || !ok {
 		s.signInFailed(w, r, pg, client)
