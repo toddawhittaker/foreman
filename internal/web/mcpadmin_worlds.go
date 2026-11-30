@@ -324,7 +324,7 @@ func (s *server) mcpDeleteWorld(ctx context.Context, req *mcp.CallToolRequest, i
 	if in.FinalSnapshot != nil && !*in.FinalSnapshot {
 		return nil, mcpDeleteWorldOut{}, errors.New("a delete always takes a final snapshot first; leave final_snapshot out or set it to true")
 	}
-	p := DeletePage{World: sum, Busy: s.worldBusy(sum.ID)}
+	p := DeletePage{World: sum, Busy: s.deleteBusy(sum.ID)}
 	if why := p.Refusal(); !why.IsZero() {
 		return nil, mcpDeleteWorldOut{}, errors.New(inEnglish(why))
 	}

@@ -91,7 +91,6 @@ type GenerateForm struct {
 	DefaultVersion string
 	SpaceAge       bool
 	Download       bool
-	CanDownload    bool
 
 	// Favorite is the favorite the form started from, or nil (SPEC 5.12);
 	// FavoriteError says it cannot be used, on the chooser.
@@ -228,7 +227,6 @@ func (s *server) activeVersion(ctx context.Context) string {
 }
 
 func (s *server) generatePage(ctx context.Context, f GenerateForm) GeneratePage {
-	f.CanDownload = true
 	p := GeneratePage{Form: f, FavoritesOn: s.favorites != nil}
 	if s.favorites != nil {
 		var err error
@@ -613,11 +611,10 @@ func (f MapForm) tabOf(id string) string {
 // is the posted preset's as it is (SPEC 5.6).
 func (s *server) readGenerateValues(ctx context.Context, form url.Values) (f GenerateForm, nw world.NewWorld, ok bool) {
 	f = GenerateForm{
-		Name:        form.Get("name"),
-		Typed:       chosenVersion(form.Get("game_version"), form.Get("game_version_typed")),
-		SpaceAge:    form.Get("space_age") == "on",
-		Download:    form.Get("download") == "on",
-		CanDownload: true,
+		Name:     form.Get("name"),
+		Typed:    chosenVersion(form.Get("game_version"), form.Get("game_version_typed")),
+		SpaceAge: form.Get("space_age") == "on",
+		Download: form.Get("download") == "on",
 	}
 	f.DefaultVersion = s.activeVersion(ctx)
 	f.Version = f.Typed

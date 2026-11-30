@@ -244,16 +244,11 @@ func (s *server) handleSettingsUpload(w http.ResponseWriter, r *http.Request, u 
 func (s *server) handleSettingsDownload(w http.ResponseWriter, r *http.Request, u store.User) {
 	id := r.PathValue("id")
 	name := path.Join(world.ModsDir, world.ModSettingsFile)
-	st, err := s.worlds.Lstat(id, name)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		s.notFoundOrFail(w, r, u, "open world", err)
-		return
-	}
-	if err != nil || !st.Mode().IsRegular() {
+	f, st, err := s.worlds.OpenFile(id, name)
+	if errors.Is(err, world.ErrNotRegular) {
 		s.notFound(w, r, u)
 		return
 	}
-	f, st, err := s.worlds.OpenFile(id, name)
 	if err != nil {
 		s.notFoundOrFail(w, r, u, "open mod-settings.dat", err)
 		return

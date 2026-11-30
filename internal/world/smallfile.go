@@ -1,6 +1,7 @@
 package world
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -15,6 +16,17 @@ const (
 	// MaxModList is the most bytes read of a mod-list.json.
 	MaxModList = 4 << 20
 )
+
+// ErrNotRegular is what a read of a small file is when the file is a link,
+// a folder or anything but a regular file. It is not fs.ErrNotExist: a
+// caller that reads a missing file as "nothing there" must not read this
+// so (SPEC 14.8).
+var ErrNotRegular = errors.New("not a regular file")
+
+type notRegularError struct{ name string }
+
+func (e notRegularError) Error() string        { return e.name + " is not a regular file" }
+func (e notRegularError) Is(target error) bool { return target == ErrNotRegular }
 
 // openRegular opens a file inside root that the game container can write,
 // for reading. A link or anything but a regular file is refused. The open
@@ -45,7 +57,7 @@ func openRegularOnce(root *os.Root, name string) (f *os.File, info fs.FileInfo, 
 		return nil, nil, false, err
 	}
 	if !linfo.Mode().IsRegular() {
-		return nil, nil, false, fmt.Errorf("%s is not a regular file", name)
+		return nil, nil, false, notRegularError{name}
 	}
 	f, err = root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
@@ -58,7 +70,7 @@ func openRegularOnce(root *os.Root, name string) (f *os.File, info fs.FileInfo, 
 	}
 	if !info.Mode().IsRegular() || !os.SameFile(info, linfo) {
 		_ = f.Close()
-		return nil, nil, info.Mode().IsRegular(), fmt.Errorf("%s is not a regular file", name)
+		return nil, nil, info.Mode().IsRegular(), notRegularError{name}
 	}
 	return f, info, false, nil
 }

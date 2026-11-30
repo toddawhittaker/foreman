@@ -66,11 +66,10 @@ type WorldFilePage struct {
 	// kept for either.
 	NameError i18n.Msg
 	Error     i18n.Msg
-	// CanDownload says Foreman can fetch game images; ImageHere says the
-	// file's game version already has one; Download is the checkbox.
-	CanDownload bool
-	ImageHere   bool
-	Download    bool
+	// ImageHere says the file's game version already has one; Download is
+	// the checkbox.
+	ImageHere bool
+	Download  bool
 }
 
 func (WorldFilePage) templateName() string { return "worldfile" }
@@ -183,7 +182,6 @@ func clipName(name string) string {
 // worldFilePreview renders the preview with what this host knows about the
 // file's game image.
 func (s *server) worldFilePreview(w http.ResponseWriter, r *http.Request, u store.User, status int, p WorldFilePage) {
-	p.CanDownload = true
 	has, err := s.game.HasImage(r.Context(), p.Info.GameVersion)
 	p.ImageHere = err == nil && has
 	s.page(w, r, status, u.Username, p)

@@ -2,6 +2,7 @@ package world
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -13,9 +14,21 @@ import (
 // of the world is refused (SPEC 14.5), and closes it again. No caller
 // outside this package opens a world's folder itself.
 
+// ErrWorldGone is wrapped by a read when the world's folder itself is
+// missing, as against a file in it: a caller that treats a missing file as
+// "nothing there" must not do so for a missing world (SPEC 14.8). The error
+// also wraps fs.ErrNotExist, so a caller that does not tell the two apart
+// is unchanged.
+var ErrWorldGone = errors.New("the world's folder is gone")
+
 // withWorld opens the world's folder as a root for read and closes it after.
+// A missing folder is ErrWorldGone, and any other fault opening it comes as
+// it is.
 func (m *Manager) withWorld(id string, read func(root *os.Root) error) error {
 	root, err := m.OpenWorld(id)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%w: %w", ErrWorldGone, err)
+	}
 	if err != nil {
 		return err
 	}

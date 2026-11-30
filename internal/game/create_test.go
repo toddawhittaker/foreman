@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -178,5 +179,21 @@ func TestSettingsSecretsIgnoreEmptyAndNonStrings(t *testing.T) {
 	}
 	if len(all) != 1 {
 		t.Errorf("%d secrets, want only the RCON password", len(all))
+	}
+}
+
+// SPEC 14.8: a world whose folder is gone is not a world with no secrets: a
+// missing server-settings.json holds none, but a missing world is an error.
+func TestSettingsSecretsMissingWorldIsAnError(t *testing.T) {
+	r := newRig(t, rigOptions{noRun: true})
+	id := r.newWorld("Secrets gone")
+	if got, err := r.c.settingsSecrets(id); err != nil || len(got) != 0 {
+		t.Errorf("a world with no settings file: %v, %v; want none", got, err)
+	}
+	if err := os.RemoveAll(r.worldDir(id)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.c.settingsSecrets(id); !errors.Is(err, world.ErrWorldGone) {
+		t.Errorf("a missing world: err = %v, want world.ErrWorldGone", err)
 	}
 }

@@ -174,10 +174,10 @@ func pageCases() []pageCase {
 		{"clone fresh only errors", "todd", 400, ClonePage{World: world.Summary{ID: "base", Name: "Base", GameVersion: "1.1.110"},
 			Name: "", Choice: cloneFresh, FreshOnlyWhy: i18n.M("worlds.clone.no_save"), NameError: msgNameEmpty(),
 			Error: msgBusy(), ErrorBusy: true}},
-		{"world file preview", "todd", 200, WorldFilePage{Staged: world.PrefixWorldFile + "0123456789abcdef", Name: longName, CanDownload: true, Download: true,
+		{"world file preview", "todd", 200, WorldFilePage{Staged: world.PrefixWorldFile + "0123456789abcdef", Name: longName, Download: true,
 			Info: world.WorldFileInfo{Name: longName, GameVersion: "2.0.77", SpaceAge: true, Saves: 3, ModFiles: 12, Bytes: 2_100_000_000,
 				LoadSave: longName + ".zip", ForemanVersion: "1.4.0", GamePasswordSet: true}}},
-		{"world file preview errors", "todd", 507, WorldFilePage{Staged: world.PrefixWorldFile + "0123456789abcdef", Name: "", ImageHere: true, CanDownload: true,
+		{"world file preview errors", "todd", 507, WorldFilePage{Staged: world.PrefixWorldFile + "0123456789abcdef", Name: "", ImageHere: true,
 			NameError: msgNameEmpty(), Error: i18n.M("worlds.error.nospace", "need", "3 GB", "reserve", "2 GB", "free", "1 GB"),
 			Info: world.WorldFileInfo{GameVersion: "2.1.24", Saves: 1}}},
 		{"chat", "todd", 200, ChatPage{}},
@@ -476,7 +476,7 @@ func TestVersionFragments(t *testing.T) {
 
 // generateCase is the Generate form as first offered, with edit applied.
 func generateCase(edit func(*GenerateForm)) GenerateForm {
-	f := GenerateForm{Version: "2.0.77", DefaultVersion: "2.0.77", SpaceAge: true, Download: true, CanDownload: true,
+	f := GenerateForm{Version: "2.0.77", DefaultVersion: "2.0.77", SpaceAge: true, Download: true,
 		Preset: "default", Presets: mapgen.Presets("2.0"), Line: "2.0", MapKey: "2.0|1", Tab: tabResources}
 	f.cat = mapgen.Builtin("2.0", true)
 	f.fill("2.0.77", &MapGenText{Value: "42"})

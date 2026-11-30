@@ -312,6 +312,21 @@ func (s *server) worldBusy(id string) i18n.Msg {
 	return busyText(s.game.Status(id).Operation, s.worldName)
 }
 
+// deleteBusy is worldBusy, or, when only an action of the web layer runs,
+// that action: the busy state the Delete page, delete_world's preview and
+// the delete itself all refuse by (SPEC 5.10).
+func (s *server) deleteBusy(id string) i18n.Msg {
+	if busy := s.worldBusy(id); !busy.IsZero() {
+		return busy
+	}
+	if s.runs.inFlight(id) {
+		// An action that holds no world lock, such as an import, would
+		// store its result under the id after dropWorldState (SPEC 5.2).
+		return i18n.M("worlds.busy.operation", "action", otherAction.busy)
+	}
+	return i18n.Msg{}
+}
+
 // worldWork is what runs on one world, read once for its page: the web
 // layer's actions and their last result, then the operation server control
 // has on it (SPEC 7.2, 17.9).
@@ -730,7 +745,7 @@ func (s *server) handleDeleteForm(w http.ResponseWriter, r *http.Request, u stor
 	if !ok {
 		return
 	}
-	s.page(w, r, http.StatusOK, u.Username, DeletePage{World: sum, Busy: s.worldBusy(sum.ID)})
+	s.page(w, r, http.StatusOK, u.Username, DeletePage{World: sum, Busy: s.deleteBusy(sum.ID)})
 }
 
 // handleDelete deletes a world after its final snapshot (SPEC 5.10). A
@@ -746,7 +761,7 @@ func (s *server) handleDelete(w http.ResponseWriter, r *http.Request, u store.Us
 	p := DeletePage{
 		World:       sum,
 		ConfirmName: r.PostFormValue("confirm_name"),
-		Busy:        s.worldBusy(sum.ID),
+		Busy:        s.deleteBusy(sum.ID),
 	}
 	err := s.deleteWorld(r.Context(), actor(u), sum, p.ConfirmName)
 	if err == nil {
@@ -790,9 +805,7 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 		return world.ErrActive
 	case typedName != sum.Name:
 		return world.ErrWrongName
-	case !s.worldBusy(sum.ID).IsZero(), s.runs.inFlight(sum.ID):
-		// An action that holds no world lock, such as an import, would
-		// store its result under the id after dropWorldState (SPEC 5.2).
+	case !s.deleteBusy(sum.ID).IsZero():
 		return world.ErrBusy
 	}
 	// A world another operation holds is refused before the record is

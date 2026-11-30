@@ -300,9 +300,7 @@ func (s *server) handleTakeSnapshot(w http.ResponseWriter, r *http.Request, u st
 	label, problem := checkLabel(r.PostFormValue("label"))
 	var snap world.Snapshot
 	var err error
-	switch {
-	case !problem.IsZero():
-	default:
+	if problem.IsZero() {
 		snap, err = s.game.Snapshot(r.Context(), id, actor(u), label)
 	}
 	if problem.IsZero() && err == nil {
