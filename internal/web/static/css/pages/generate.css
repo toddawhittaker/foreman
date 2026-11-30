@@ -387,10 +387,7 @@
   max-inline-size: calc(12ch + 2 * var(--space-3) + 2 * var(--border-width));
 }
 
-.mode-panel input.mono {
-  font-family: var(--font-mono);
-}
-
+.mode-panel input.mono,
 .mode-panel textarea.mono {
   font-family: var(--font-mono);
 }

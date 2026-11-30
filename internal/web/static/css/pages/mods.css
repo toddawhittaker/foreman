@@ -1027,7 +1027,6 @@ ol.plan-steps > li:not(:last-child)::after {
 .plan-tree .mod-ver {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
 }
 
 .plan-tree__deps {
@@ -1139,7 +1138,6 @@ ol.plan-steps > li:not(:last-child)::after {
 .mod-line > .mod-ver {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
 }
 
 @media (min-width: 64rem) {
@@ -1694,7 +1692,8 @@ a.mod-title:hover {
 }
 
 #act-apply[data-room] > [data-label],
-#act-apply[data-room]::after {
+#act-apply[data-room]::after,
+#act-apply[data-room][aria-busy="true"]::before {
   grid-area: 1 / 1;
 }
 
@@ -1706,10 +1705,6 @@ a.mod-title:hover {
 
 #act-apply[data-room][aria-busy="true"] {
   grid-template-columns: auto auto;
-}
-
-#act-apply[data-room][aria-busy="true"]::before {
-  grid-area: 1 / 1;
 }
 
 #act-apply[data-room][aria-busy="true"] > [data-label],

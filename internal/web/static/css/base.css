@@ -412,10 +412,6 @@ th {
   color: var(--color-text-muted);
 }
 
-main td time {
-  font-variant-numeric: tabular-nums;
-}
-
 /* At about 200% text on a phone each table row stacks; the header row stays for
    screen readers and data-label names each cell. */
 @container (max-width: 14rem) {

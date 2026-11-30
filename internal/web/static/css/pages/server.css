@@ -201,7 +201,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   font-size: var(--text-2xl);
   font-weight: 600;
   line-height: 1.167;
-  font-variant-numeric: tabular-nums;
 }
 
 /* DESIGN 7.5 */
@@ -730,7 +729,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
 
 .recent-snaps__list time {
   color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
   white-space: normal;
   font-size: var(--text-xs);
 }
@@ -1075,7 +1073,6 @@ tr:has(> td > .player-actions) > td.num {
   font-size: var(--text-2xl);
   font-weight: 600;
   line-height: 1.167;
-  font-variant-numeric: tabular-nums;
 }
 
 /* The version and save are values, not code. */
@@ -1086,7 +1083,6 @@ tr:has(> td > .player-actions) > td.num {
   padding: 0;
   background: none;
   border: 0;
-  font-variant-numeric: tabular-nums;
 }
 
 .facts.stat-grid dd .unit {
@@ -1203,7 +1199,6 @@ tr:has(> td > .player-actions) > td.num {
   font-family: var(--font-sans);
   font-size: 1em;
   font-weight: inherit;
-  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 39.99rem) {
@@ -1229,7 +1224,6 @@ tr:has(> td > .player-actions) > td.num {
   border-radius: 2px;
   font-size: var(--text-xs);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
   line-height: 1.54;
 }
 

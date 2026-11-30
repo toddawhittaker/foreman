@@ -274,7 +274,10 @@ input:is([type="checkbox"], [type="radio"]):hover {
   border-color: var(--color-text-muted);
 }
 
-input:is([type="checkbox"], [type="radio"]):checked {
+/* "Some of these" is filled like a ticked box, under a dash; forced colours
+   use the system control. */
+input:is([type="checkbox"], [type="radio"]):checked,
+input[type="checkbox"]:indeterminate {
   background: var(--color-heading);
   border-color: var(--color-heading);
 }
@@ -286,12 +289,6 @@ input:is([type="checkbox"], [type="radio"]):checked::before {
 input:is([type="checkbox"], [type="radio"]):disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-/* "Some of these": filled under a dash; forced colours use the system control. */
-input[type="checkbox"]:indeterminate {
-  background: var(--color-heading);
-  border-color: var(--color-heading);
 }
 
 input[type="checkbox"]:indeterminate::before {

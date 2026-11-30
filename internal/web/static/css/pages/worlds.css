@@ -95,10 +95,6 @@ time[data-age-only] .time-short {
   border-inline-start: 3px solid var(--color-selected);
 }
 
-.worlds > li .facts dd {
-  font-variant-numeric: tabular-nums;
-}
-
 /* So three columns still fit at 320 px (DESIGN 8.3). */
 @container (max-width: 24rem) {
   .snapshot-list td:not(:first-child) {
@@ -523,7 +519,8 @@ time[data-age-only] .time-short {
   }
 
   /* A phone keeps the 44 px target. */
-  .worlds > li > .facts ~ .actions .button {
+  .worlds > li > .facts ~ .actions .button,
+  #archived-worlds .worlds > li > .facts ~ .actions .button {
     inline-size: auto;
     min-inline-size: 5.5rem;
     white-space: nowrap;
@@ -532,12 +529,6 @@ time[data-age-only] .time-short {
   #archived-worlds .worlds > li > .facts ~ .actions {
     flex-wrap: nowrap;
     justify-content: flex-end;
-  }
-
-  #archived-worlds .worlds > li > .facts ~ .actions .button {
-    inline-size: auto;
-    min-inline-size: 5.5rem;
-    white-space: nowrap;
   }
 }
 
@@ -630,7 +621,6 @@ time[data-age-only] .time-short {
   color: var(--color-heading);
   font-size: var(--text-sm);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Before the list in code, so the keyboard reaches it first; order draws it
@@ -1130,12 +1120,6 @@ time[data-age-only] .time-short {
   block-size: 2rem;
   background: var(--color-text-muted);
   mask: var(--i-upload) center / contain no-repeat;
-}
-
-/* Every file name starts at the same edge; digits are tabular, as in other time
-   cells. */
-.save-label {
-  font-variant-numeric: tabular-nums;
 }
 
 .save-file {

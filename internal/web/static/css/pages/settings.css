@@ -55,10 +55,6 @@
   margin: 0;
 }
 
-.token-card time {
-  font-variant-numeric: tabular-nums;
-}
-
 /* About (DESIGN 6, "User menu"): the page and the user menu's dialog. */
 /* Shrinks with a narrow dialog. */
 .about__heading {
