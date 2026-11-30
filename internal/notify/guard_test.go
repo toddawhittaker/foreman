@@ -375,7 +375,9 @@ func TestDialDoesNotWaitOnADeadAddress(t *testing.T) {
 
 // SPEC 14.10: an IPv6 zone, the IPv4-mapped form and the NAT64 prefix
 // 64:ff9b::/96 reach the address they carry, so each is checked as that
-// address.
+// address. The deprecated IPv4-compatible form (::/96) and the local-use
+// NAT64 prefix 64:ff9b:1::/48 are refused outright; 6to4 and Teredo
+// addresses need a tunnel client on the host and stay allowed.
 func TestRefusedAddrNormalises(t *testing.T) {
 	for _, c := range []struct {
 		addr    string
@@ -388,6 +390,14 @@ func TestRefusedAddrNormalises(t *testing.T) {
 		{"64:ff9b::7f00:1", true},
 		{"64:ff9b::a9fe:a9fe", true},
 		{"64:ff9b::", true},
+		{"::7f00:1", true},
+		{"::a9fe:a9fe", true},
+		{"::cb00:7109", true},
+		{"64:ff9b:1::cb00:7109", true},
+		{"64:ff9b:1::1", true},
+		{"64:ff9b:1:ffff::1", true},
+		{"2002:cb00:7109::1", false},
+		{"2001:0:4136:e378:8000:63bf:3fff:fdd2", false},
 		{"2001:db8::1%eth0", false},
 		{"fd00::5%1", false},
 		{"64:ff9b::cb00:7109", false},
@@ -399,7 +409,8 @@ func TestRefusedAddrNormalises(t *testing.T) {
 	}
 	n, _, _ := newTest(t, testKey)
 	ctx := context.Background()
-	for _, raw := range []string{"http://[::%25eth0]/hook", "http://[::1%25x]/hook", "http://[64:ff9b::7f00:1]/hook", "http://[64:ff9b::a9fe:a9fe]/latest"} {
+	for _, raw := range []string{"http://[::%25eth0]/hook", "http://[::1%25x]/hook", "http://[64:ff9b::7f00:1]/hook", "http://[64:ff9b::a9fe:a9fe]/latest",
+		"http://[::7f00:1]/hook", "http://[64:ff9b:1::cb00:7109]/hook"} {
 		if _, err := n.Add(ctx, Setup{Preset: Generic, URL: secret.New(raw), Events: allEvents(), Lang: "en"}, "todd"); !errors.Is(err, ErrURLRefused) {
 			t.Errorf("save %s: %v, want ErrURLRefused", raw, err)
 		}
@@ -482,23 +493,21 @@ func TestDockerAddressesAreNeverForgotten(t *testing.T) {
 }
 
 // SPEC 14.10: lookups of the Docker host run one at a time, and every
-// address any of them answered stays refused, whichever finished last.
+// address any of them answered stays refused.
 func TestDockerRefreshesRunOneAtATime(t *testing.T) {
 	ctx := context.Background()
 	g := newGuard()
-	// Lookup i answers answers[i], each later one sooner, then the last.
-	answers := []string{"172.18.0.1", "172.18.0.2", "172.18.0.3", "172.18.0.4", "172.18.0.5", "172.18.0.6"}
+	// Lookup i answers 172.18.0.i, after a pause long enough for lookups to
+	// overlap if they could.
 	var inFlight, most, calls atomic.Int32
 	g.lookup = func(context.Context, string) ([]netip.Addr, error) {
 		if c := inFlight.Add(1); c > most.Load() {
 			most.Store(c)
 		}
 		defer inFlight.Add(-1)
-		i := min(int(calls.Add(1)), len(answers)) - 1
-		if i > 0 {
-			time.Sleep(time.Duration(10*(len(answers)-i)) * time.Millisecond)
-		}
-		return []netip.Addr{netip.MustParseAddr(answers[i])}, nil
+		i := calls.Add(1)
+		time.Sleep(5 * time.Millisecond)
+		return []netip.Addr{netip.AddrFrom4([4]byte{172, 18, 0, byte(i)})}, nil
 	}
 	g.dial = func(context.Context, string, string) (net.Conn, error) { return nil, errNoConnect }
 	g.setDocker("tcp://docker-proxy:2375")
@@ -507,20 +516,83 @@ func TestDockerRefreshesRunOneAtATime(t *testing.T) {
 		wg.Go(func() { _, _ = g.dialContext(ctx, "tcp", "203.0.113.9:2375") })
 	}
 	wg.Wait()
-	waitFor(t, "the lookups to finish", func() bool { return inFlight.Load() == 0 })
+	waitFor(t, "every answer to be recorded", func() bool { return len(g.dockerSet()) == int(calls.Load()) })
 	if m := most.Load(); m > 1 {
 		t.Errorf("%d lookups of the Docker host ran at once", m)
 	}
-	for i, a := range answers[:min(int(calls.Load()), len(answers))] {
-		if _, err := g.dialContext(ctx, "tcp", a+":2375"); !errors.Is(err, ErrAddressRefused) {
-			t.Errorf("%s, answered by lookup %d: %v, want ErrAddressRefused", a, i+1, err)
+	known := g.dockerSet()
+	if len(known) < 2 {
+		t.Fatalf("only %d lookups ran", len(known))
+	}
+	for _, a := range known {
+		if err := g.control("tcp4", netip.AddrPortFrom(a, 2375).String(), nil); !errors.Is(err, ErrAddressRefused) {
+			t.Errorf("%s: %v, want ErrAddressRefused", a, err)
 		}
 	}
 }
 
-// SPEC 8.12: a lookup of the Docker host that hangs does not hold up a
-// delivery on the Docker port once its addresses are known; they decide.
-func TestDockerRefreshDoesNotHoldDeliveries(t *testing.T) {
+// SPEC 14.10: a connection on the Docker port looks the Docker host up
+// again first, so once the socket proxy moves to a new address, that
+// address is refused at once, when saved and when connecting. The dialer's
+// own check refuses every Docker address on the Docker port too.
+func TestDockerRefusalFollowsAMovedProxy(t *testing.T) {
+	ctx := context.Background()
+	g := newGuard()
+	var mu sync.Mutex
+	proxy := "172.18.0.5"
+	var dialed []string
+	g.lookup = func(_ context.Context, host string) ([]netip.Addr, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if host != "docker-proxy" {
+			return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+		}
+		return []netip.Addr{netip.MustParseAddr(proxy)}, nil
+	}
+	g.dial = func(_ context.Context, _, address string) (net.Conn, error) {
+		mu.Lock()
+		dialed = append(dialed, address)
+		mu.Unlock()
+		return nil, errNoConnect
+	}
+	g.setDocker("tcp://docker-proxy:2375")
+	move := func(to string) {
+		mu.Lock()
+		proxy = to
+		mu.Unlock()
+	}
+	move("172.18.0.9")
+	if _, err := g.dialContext(ctx, "tcp", "172.18.0.9:2375"); !errors.Is(err, ErrAddressRefused) {
+		t.Errorf("connect to the proxy's new address: %v, want ErrAddressRefused", err)
+	}
+	move("172.18.0.10")
+	if err := g.checkURL(ctx, "http://172.18.0.10:2375/containers/x/restart"); !errors.Is(err, ErrURLRefused) {
+		t.Errorf("save the proxy's new address: %v, want ErrURLRefused", err)
+	}
+	if _, err := g.dialContext(ctx, "tcp", "172.18.0.9:8080"); !errors.Is(err, errNoConnect) {
+		t.Errorf("another port: %v, want a dial", err)
+	}
+	mu.Lock()
+	if len(dialed) != 1 || dialed[0] != "172.18.0.9:8080" {
+		t.Errorf("dialled %v", dialed)
+	}
+	mu.Unlock()
+	for _, a := range []string{"172.18.0.5:2375", "172.18.0.9:2375", "172.18.0.10:2375", "[::ffff:172.18.0.5]:2375"} {
+		if err := g.control("tcp", a, nil); !errors.Is(err, ErrAddressRefused) {
+			t.Errorf("control on %s: %v, want ErrAddressRefused", a, err)
+		}
+	}
+	for _, a := range []string{"172.18.0.5:8080", "172.18.0.11:2375"} {
+		if err := g.control("tcp4", a, nil); err != nil {
+			t.Errorf("control on %s: %v", a, err)
+		}
+	}
+}
+
+// SPEC 14.10, 8.12: when the Docker host's lookup does not answer within
+// the attempt, a connection on the Docker port is refused rather than let
+// through on what was known before; other ports do not wait on it.
+func TestDockerLookupThatHangsRefusesItsPort(t *testing.T) {
 	g := newGuard()
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
@@ -537,17 +609,20 @@ func TestDockerRefreshDoesNotHoldDeliveries(t *testing.T) {
 	}
 	g.dial = func(context.Context, string, string) (net.Conn, error) { return nil, errNoConnect }
 	g.setDocker("tcp://docker-proxy:2375")
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	if _, err := g.dialContext(ctx, "tcp", "203.0.113.9:2375"); !errors.Is(err, errNoConnect) {
-		t.Errorf("another address on the Docker port: %v, want a dial", err)
+	if _, err := g.dialContext(ctx, "tcp", "203.0.113.9:443"); !errors.Is(err, errNoConnect) {
+		t.Errorf("another port: %v, want a dial", err)
 	}
-	if d := time.Since(start); d > 500*time.Millisecond {
-		t.Errorf("the delivery waited %v on the Docker host's lookup", d)
+	if d := time.Since(start); d > 100*time.Millisecond {
+		t.Errorf("a connection on another port waited %v on the Docker host's lookup", d)
 	}
-	if _, err := g.dialContext(ctx, "tcp", "172.18.0.5:2375"); !errors.Is(err, ErrAddressRefused) {
-		t.Errorf("the Docker address while its lookup hangs: %v, want ErrAddressRefused", err)
+	if _, err := g.dialContext(ctx, "tcp", "203.0.113.9:2375"); !errors.Is(err, ErrAddressRefused) {
+		t.Errorf("the Docker port while its lookup hangs: %v, want ErrAddressRefused", err)
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("the refusal took %v, past the attempt", d)
 	}
 }
 
@@ -607,6 +682,30 @@ func TestAttemptBoundsItsDials(t *testing.T) {
 	}
 }
 
+// SPEC 8.12: a name with many addresses that all fail at once has only
+// its first eight dialled.
+func TestDialTriesEightAddresses(t *testing.T) {
+	g := newGuard()
+	var addrs []netip.Addr
+	for i := 1; i <= 20; i++ {
+		addrs = append(addrs, netip.AddrFrom4([4]byte{203, 0, 113, byte(i)}))
+	}
+	g.lookup = func(context.Context, string) ([]netip.Addr, error) { return addrs, nil }
+	var dials atomic.Int32
+	g.dial = func(context.Context, string, string) (net.Conn, error) {
+		dials.Add(1)
+		return nil, errNoConnect
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := g.dialContext(ctx, "tcp", "many.example:443"); !errors.Is(err, errNoConnect) {
+		t.Errorf("dial: %v, want errNoConnect", err)
+	}
+	if d := dials.Load(); d != 8 {
+		t.Errorf("%d addresses were dialled, want 8", d)
+	}
+}
+
 // SPEC 8.12: a slower dial that connects after another has won is closed,
 // so its connection does not stay open.
 func TestRaceClosesALateConnection(t *testing.T) {
@@ -646,7 +745,8 @@ func TestRaceClosesALateConnection(t *testing.T) {
 func TestSaveRefusesNonASCIINamesAndChecksPushover(t *testing.T) {
 	n, _, _ := newTest(t, testKey)
 	ctx := context.Background()
-	for _, raw := range []string{"https://bücher.example/hook", "https://xn--bcher-kva.example/%C3%BC", "http://%C3%BC.example/hook"} {
+	// U+212A, the Kelvin sign, lowercases to an ASCII k.
+	for _, raw := range []string{"https://bücher.example/hook", "https://xn--bcher-kva.example/%C3%BC", "http://%C3%BC.example/hook", "https://\u212aiwi.example/hook"} {
 		_, err := n.Add(ctx, Setup{Preset: Generic, URL: secret.New(raw), Events: allEvents(), Lang: "en"}, "todd")
 		if strings.Contains(raw, "xn--") {
 			if err != nil {
@@ -656,6 +756,12 @@ func TestSaveRefusesNonASCIINamesAndChecksPushover(t *testing.T) {
 		}
 		if !errors.Is(err, ErrURLRefused) {
 			t.Errorf("%s: %v, want ErrURLRefused", raw, err)
+		}
+		if _, err := CheckURL(Generic, raw); !errors.Is(err, ErrURLRefused) {
+			t.Errorf("CheckURL %s: %v, want ErrURLRefused", raw, err)
+		}
+		if err := n.CheckWritten(raw); !errors.Is(err, ErrURLRefused) {
+			t.Errorf("CheckWritten %s: %v, want ErrURLRefused", raw, err)
 		}
 	}
 	keys := Setup{Preset: Pushover, AppToken: secret.New("tok123"), UserKey: secret.New("usr456"), Events: allEvents(), Lang: "en"}
