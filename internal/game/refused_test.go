@@ -338,3 +338,31 @@ func TestUpdateRefusesANewerFormatWorldBeforeTheStop(t *testing.T) {
 		t.Errorf("the game is %q after the refusal, want running", cs.Status)
 	}
 }
+
+// SPEC 5.1, 10.4: a rollback of a running world a newer Foreman wrote is
+// refused before anything is done: no audit entry, as there is no refused
+// rollback to record, and the game keeps running, never asked to save.
+func TestRollbackRefusesANewerFormatWorldBeforeTheStop(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.versionWorld("Newer", "2.0.77", "2.0.77-no-space-age.zip")
+	r.game.SetImage(ImageRef("2.1.24"), true)
+	r.start(id)
+	if err := r.c.Update(context.Background(), id, "2.1.24", admin, StopOptions{}, StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	r.writeFile(id, world.MetaFile, []byte(`{"format_version": 99, "name": "Newer", "game_version": "2.1.24"}`))
+	before, saves := len(r.audit.list()), countOf(r.commands(id), "/server-save")
+	_, err := r.c.Rollback(context.Background(), id, admin, StopOptions{})
+	if !errors.Is(err, world.ErrNewerFormat) || !IsRefusal(err) {
+		t.Fatalf("Rollback = %v (refusal %t), want ErrNewerFormat as a refusal", err, IsRefusal(err))
+	}
+	if added := r.audit.list()[before:]; len(added) != 0 {
+		t.Errorf("audit entries %+v, want none", added)
+	}
+	if n := countOf(r.commands(id), "/server-save"); n != saves {
+		t.Errorf("the game was asked to save %d times before the refusal", n-saves)
+	}
+	if cs := r.container(id); cs.Status != "running" {
+		t.Errorf("the game is %q after the refusal, want running", cs.Status)
+	}
+}
