@@ -316,7 +316,8 @@ func (s *server) previewHook(ctx context.Context, st notify.Setup, kept *notify.
 
 func (s *server) mcpAddWebhook(ctx context.Context, req *mcp.CallToolRequest, in mcpAddWebhookIn) (*mcp.CallToolResult, mcpAddWebhookOut, error) {
 	// A code is spent before any check, so a refused call spends it too.
-	if _, err := s.spendIfCode(req, in); err != nil {
+	call, err := s.spendIfCode(req, in)
+	if err != nil {
 		return nil, mcpAddWebhookOut{}, err
 	}
 	if !s.notifier.CanStore() {
@@ -324,7 +325,6 @@ func (s *server) mcpAddWebhook(ctx context.Context, req *mcp.CallToolRequest, in
 	}
 	on := defaultEvents()
 	if in.Events != nil {
-		var err error
 		if on, err = mcpEvents(in.Events); err != nil {
 			return nil, mcpAddWebhookOut{}, err
 		}
@@ -334,29 +334,33 @@ func (s *server) mcpAddWebhook(ctx context.Context, req *mcp.CallToolRequest, in
 		lang = i18n.English
 	}
 	st := newSetup(notify.Preset(in.Preset), in.URL, in.AppToken, in.UserKey, on, lang)
-	if in.ConfirmCode == "" {
-		if p := s.previewHook(ctx, st, nil); p.hasErrors() {
-			return nil, mcpAddWebhookOut{}, mcpProblems("the webhook was not added", p.Problems())
-		}
-		// Nothing stored can move a new webhook's preview.
-		p, err := s.mcpAsk(req, in, "")
-		if err != nil {
-			return nil, mcpAddWebhookOut{}, err
-		}
-		host := webhookHost(st)
-		p.Will = webhookSendWill(st, host)
-		return mcpText("Nothing has changed yet. Call add_webhook again with the same arguments and confirm_code to add a %s webhook to %s.", st.Preset, host),
-			mcpAddWebhookOut{mcpPreview: p}, nil
-	}
-	hook, p, err := s.addWebhook(ctx, mcpActor(req), st)
-	if err != nil {
-		return nil, mcpAddWebhookOut{}, s.mcpFail("add the webhook", err)
-	}
-	if p.hasErrors() {
-		return nil, mcpAddWebhookOut{}, mcpProblems("the webhook was not added", p.Problems())
-	}
-	view := mcpWebhookOf(hook)
-	return mcpText("Webhook %d was added: %s, %s.", hook.ID, hook.Preset, hook.Host), mcpAddWebhookOut{mcpPreview: mcpPreview{Done: true}, Webhook: &view}, nil
+	// Nothing stored can move a new webhook's preview, so its seen state is
+	// empty and a confirm never finds it moved.
+	return runTwoStep(s, req, in, call, twoStepTool[mcpAddWebhookOut]{
+		before: func() error {
+			if p := s.previewHook(ctx, st, nil); p.hasErrors() {
+				return mcpProblems("the webhook was not added", p.Problems())
+			}
+			return nil
+		},
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpAddWebhookOut, error) {
+			host := webhookHost(st)
+			pv.Will = webhookSendWill(st, host)
+			return mcpText("Nothing has changed yet. Call add_webhook again with the same arguments and confirm_code to add a %s webhook to %s.", st.Preset, host),
+				mcpAddWebhookOut{mcpPreview: pv}, nil
+		},
+		act: func() (*mcp.CallToolResult, mcpAddWebhookOut, error) {
+			hook, p, err := s.addWebhook(ctx, mcpActor(req), st)
+			if err != nil {
+				return nil, mcpAddWebhookOut{}, s.mcpFail("add the webhook", err)
+			}
+			if p.hasErrors() {
+				return nil, mcpAddWebhookOut{}, mcpProblems("the webhook was not added", p.Problems())
+			}
+			view := mcpWebhookOf(hook)
+			return mcpText("Webhook %d was added: %s, %s.", hook.ID, hook.Preset, hook.Host), mcpAddWebhookOut{mcpPreview: mcpPreview{Done: true}, Webhook: &view}, nil
+		},
+	})
 }
 
 // errNoWebhookID is the refusal for a webhook id that names no webhook.
@@ -396,7 +400,7 @@ func webhookSeen(hook notify.Webhook) string {
 
 func (s *server) mcpChangeWebhook(ctx context.Context, req *mcp.CallToolRequest, in mcpChangeWebhookIn) (*mcp.CallToolResult, mcpChangeWebhookOut, error) {
 	// A code is spent before any check, so a refused call spends it too.
-	was, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpChangeWebhookOut{}, err
 	}
@@ -417,51 +421,52 @@ func (s *server) mcpChangeWebhook(ctx context.Context, req *mcp.CallToolRequest,
 	if in.Lang != "" {
 		st.Lang = i18n.Locale(in.Lang)
 	}
-	out := mcpChangeWebhookOut{Webhook: mcpWebhookOf(hook)}
 	seen := webhookSeen(hook)
-	preview := func() (*mcp.CallToolResult, mcpChangeWebhookOut, error) {
-		if p := s.previewHook(ctx, st, &hook); p.hasErrors() {
+	act := func() (*mcp.CallToolResult, mcpChangeWebhookOut, error) {
+		saved, p, err := s.changeWebhook(ctx, mcpActor(req), hook, st)
+		if errors.Is(err, notify.ErrNoWebhook) {
+			return nil, mcpChangeWebhookOut{}, errNoWebhookID(in.WebhookID)
+		}
+		if errors.Is(err, notify.ErrWebhookChanged) {
+			return nil, mcpChangeWebhookOut{}, fmt.Errorf("webhook %d changed while it was being saved, so nothing was saved; call change_webhook again", hook.ID)
+		}
+		if err != nil {
+			return nil, mcpChangeWebhookOut{}, s.mcpFail("save the webhook", err)
+		}
+		if p.hasErrors() {
 			return nil, mcpChangeWebhookOut{}, mcpProblems("the webhook was not changed", p.Problems())
 		}
-		p, err := s.mcpAsk(req, in, seen)
-		if err != nil {
-			return nil, mcpChangeWebhookOut{}, err
-		}
-		host := webhookHost(st)
-		p.Will = webhookSendWill(st, host)
-		out.mcpPreview = p
-		return mcpText("Nothing has changed yet. Call change_webhook again with the same arguments and confirm_code to send webhook %d to %s.", hook.ID, host), out, nil
+		return mcpText("Webhook %d was saved: %s, %s.", saved.ID, saved.Preset, saved.Host),
+			mcpChangeWebhookOut{mcpPreview: mcpPreview{Done: true}, Webhook: mcpWebhookOf(saved)}, nil
 	}
 	// A new address is what an AI client steered by chat would change, so
-	// only that takes the confirm (SPEC 14.12, 21.8).
-	confirms := st.Preset != notify.Pushover && st.URL.Reveal() != ""
-	// A code is always checked against the stored webhook, whatever the
-	// preset is now: a preset changed since the preview can turn arguments
-	// the preview ignored, such as Pushover keys, into what is saved.
-	if in.ConfirmCode != "" && was.moved(seen) {
-		if !confirms {
+	// only that takes the confirm (SPEC 14.12, 21.8). A code is still
+	// checked against the stored webhook, whatever the preset is now: a
+	// preset changed since the preview can turn arguments the preview
+	// ignored, such as Pushover keys, into what is saved.
+	if confirms := st.Preset != notify.Pushover && st.URL.Reveal() != ""; !confirms {
+		if call.confirming && call.moved(seen) {
 			return nil, mcpChangeWebhookOut{}, fmt.Errorf("webhook %d changed since the preview, so nothing was saved; call change_webhook again", hook.ID)
 		}
-		return mcpRetryPreview(preview, "Webhook %d changed since the preview, so nothing was saved. Here is a fresh preview and code.", hook.ID)
+		return act()
 	}
-	if confirms && in.ConfirmCode == "" {
-		return preview()
-	}
-	saved, p, err := s.changeWebhook(ctx, mcpActor(req), hook, st)
-	if errors.Is(err, notify.ErrNoWebhook) {
-		return nil, mcpChangeWebhookOut{}, errNoWebhookID(in.WebhookID)
-	}
-	if errors.Is(err, notify.ErrWebhookChanged) {
-		return nil, mcpChangeWebhookOut{}, fmt.Errorf("webhook %d changed while it was being saved, so nothing was saved; call change_webhook again", hook.ID)
-	}
-	if err != nil {
-		return nil, mcpChangeWebhookOut{}, s.mcpFail("save the webhook", err)
-	}
-	if p.hasErrors() {
-		return nil, mcpChangeWebhookOut{}, mcpProblems("the webhook was not changed", p.Problems())
-	}
-	return mcpText("Webhook %d was saved: %s, %s.", saved.ID, saved.Preset, saved.Host),
-		mcpChangeWebhookOut{mcpPreview: mcpPreview{Done: true}, Webhook: mcpWebhookOf(saved)}, nil
+	return runTwoStep(s, req, in, call, twoStepTool[mcpChangeWebhookOut]{
+		seen: seen,
+		before: func() error {
+			if p := s.previewHook(ctx, st, &hook); p.hasErrors() {
+				return mcpProblems("the webhook was not changed", p.Problems())
+			}
+			return nil
+		},
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpChangeWebhookOut, error) {
+			host := webhookHost(st)
+			pv.Will = webhookSendWill(st, host)
+			return mcpText("Nothing has changed yet. Call change_webhook again with the same arguments and confirm_code to send webhook %d to %s.", hook.ID, host),
+				mcpChangeWebhookOut{mcpPreview: pv, Webhook: mcpWebhookOf(hook)}, nil
+		},
+		moved: fmt.Sprintf("Webhook %d changed since the preview, so nothing was saved. Here is a fresh preview and code.", hook.ID),
+		act:   act,
+	})
 }
 
 type mcpDeleteWebhookIn struct {
@@ -476,7 +481,7 @@ type mcpDeleteWebhookOut struct {
 
 func (s *server) mcpDeleteWebhook(ctx context.Context, req *mcp.CallToolRequest, in mcpDeleteWebhookIn) (*mcp.CallToolResult, mcpDeleteWebhookOut, error) {
 	// A code is spent before any check, so a refused call spends it too.
-	was, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpDeleteWebhookOut{}, err
 	}
@@ -486,29 +491,25 @@ func (s *server) mcpDeleteWebhook(ctx context.Context, req *mcp.CallToolRequest,
 	}
 	out := mcpDeleteWebhookOut{Webhook: mcpWebhookOf(hook)}
 	seen := webhookSeen(hook)
-	preview := func() (*mcp.CallToolResult, mcpDeleteWebhookOut, error) {
-		p, err := s.mcpAsk(req, in, seen)
-		if err != nil {
-			return nil, mcpDeleteWebhookOut{}, err
-		}
-		p.Will = inEnglishAll(WebhookDeletePage{}.Will())
-		out.mcpPreview = p
-		return mcpText("Nothing has changed yet. Call delete_webhook again with the same arguments and confirm_code to delete webhook %d (%s, %s).", hook.ID, hook.Preset, hook.Host), out, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview()
-	}
-	if was.moved(seen) {
-		return mcpRetryPreview(preview, "Webhook %d changed since the preview, so nothing was deleted. Here is a fresh preview and code.", hook.ID)
-	}
-	if err := s.deleteWebhook(ctx, mcpActor(req), hook); err != nil {
-		if errors.Is(err, notify.ErrNoWebhook) {
-			return nil, mcpDeleteWebhookOut{}, errNoWebhookID(in.WebhookID)
-		}
-		return nil, mcpDeleteWebhookOut{}, s.mcpFail("delete the webhook", err)
-	}
-	out.Done = true
-	return mcpText("Webhook %d (%s, %s) was deleted.", hook.ID, hook.Preset, hook.Host), out, nil
+	return runTwoStep(s, req, in, call, twoStepTool[mcpDeleteWebhookOut]{
+		seen: seen,
+		preview: func(p mcpPreview) (*mcp.CallToolResult, mcpDeleteWebhookOut, error) {
+			p.Will = inEnglishAll(WebhookDeletePage{}.Will())
+			out.mcpPreview = p
+			return mcpText("Nothing has changed yet. Call delete_webhook again with the same arguments and confirm_code to delete webhook %d (%s, %s).", hook.ID, hook.Preset, hook.Host), out, nil
+		},
+		moved: fmt.Sprintf("Webhook %d changed since the preview, so nothing was deleted. Here is a fresh preview and code.", hook.ID),
+		act: func() (*mcp.CallToolResult, mcpDeleteWebhookOut, error) {
+			if err := s.deleteWebhook(ctx, mcpActor(req), hook); err != nil {
+				if errors.Is(err, notify.ErrNoWebhook) {
+					return nil, mcpDeleteWebhookOut{}, errNoWebhookID(in.WebhookID)
+				}
+				return nil, mcpDeleteWebhookOut{}, s.mcpFail("delete the webhook", err)
+			}
+			out.Done = true
+			return mcpText("Webhook %d (%s, %s) was deleted.", hook.ID, hook.Preset, hook.Host), out, nil
+		},
+	})
 }
 
 type mcpAccountIn struct {
@@ -671,7 +672,7 @@ func trimWill(trim trimCount) []string {
 
 func (s *server) mcpSetSettings(ctx context.Context, req *mcp.CallToolRequest, in mcpSetSettingsIn) (*mcp.CallToolResult, mcpSetSettingsOut, error) {
 	// A code is spent before any check, so a refused call spends it too.
-	was, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpSetSettingsOut{}, err
 	}
@@ -715,24 +716,20 @@ func (s *server) mcpSetSettings(ctx context.Context, req *mcp.CallToolRequest, i
 	}
 	out.SnapshotsToRemove, out.WorldsAffected, out.AuditEntriesToDelete = trim.Snapshots, trim.Worlds, trim.AuditEntries
 	seen := generalSeen(current, currentSw)
-	preview := func() (*mcp.CallToolResult, mcpSetSettingsOut, error) {
-		p, err := s.mcpAsk(req, in, seen)
-		if err != nil {
-			return nil, mcpSetSettingsOut{}, err
-		}
-		p.Will = append(trimWill(trim), fmt.Sprintf("Audit entries the next hourly sweep deletes: %d.", trim.AuditEntries))
-		out.mcpPreview = p
-		return mcpText("Nothing has changed yet. Call set_foreman_settings again with the same arguments and confirm_code to save %d changed setting(s).", len(changes)), out, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview()
-	}
-	if was.moved(seen) {
-		return mcpRetryPreview(preview, "A setting changed since the preview, so nothing was saved. Here is a fresh preview and code.")
-	}
-	if err := s.saveGeneral(ctx, mcpActor(req), want, wantSw); err != nil {
-		return nil, mcpSetSettingsOut{}, s.mcpFail("save the settings", err)
-	}
-	out.Done = true
-	return mcpText("Saved %d setting(s).", len(changes)), out, nil
+	return runTwoStep(s, req, in, call, twoStepTool[mcpSetSettingsOut]{
+		seen: seen,
+		preview: func(p mcpPreview) (*mcp.CallToolResult, mcpSetSettingsOut, error) {
+			p.Will = append(trimWill(trim), fmt.Sprintf("Audit entries the next hourly sweep deletes: %d.", trim.AuditEntries))
+			out.mcpPreview = p
+			return mcpText("Nothing has changed yet. Call set_foreman_settings again with the same arguments and confirm_code to save %d changed setting(s).", len(changes)), out, nil
+		},
+		moved: "A setting changed since the preview, so nothing was saved. Here is a fresh preview and code.",
+		act: func() (*mcp.CallToolResult, mcpSetSettingsOut, error) {
+			if err := s.saveGeneral(ctx, mcpActor(req), want, wantSw); err != nil {
+				return nil, mcpSetSettingsOut{}, s.mcpFail("save the settings", err)
+			}
+			out.Done = true
+			return mcpText("Saved %d setting(s).", len(changes)), out, nil
+		},
+	})
 }

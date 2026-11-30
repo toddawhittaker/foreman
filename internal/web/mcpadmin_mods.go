@@ -284,7 +284,7 @@ func planRefusal(p ModPlanPage) string {
 // 9.2, 9.14, 17.8, 21.8).
 func (s *server) mcpChangeMods(ctx context.Context, req *mcp.CallToolRequest, in mcpChangeModsIn) (*mcp.CallToolResult, mcpChangeModsOut, error) {
 	// Spent before any check, so a refused confirm spends it too.
-	seen, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpChangeModsOut{}, err
 	}
@@ -314,33 +314,28 @@ func (s *server) mcpChangeMods(ctx context.Context, req *mcp.CallToolRequest, in
 		res.IsError = true
 		return res, out, nil
 	}
-	preview := func(text string) (*mcp.CallToolResult, mcpChangeModsOut, error) {
-		ask, err := s.mcpAsk(req, in, mcpPlanSeen(p))
-		if err != nil {
-			return nil, mcpChangeModsOut{}, err
-		}
-		out.ConfirmCode, out.ExpiresAt = ask.ConfirmCode, ask.ExpiresAt
-		return mcpText("%s", text), out, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview(fmt.Sprintf("Nothing has changed yet. The plan changes %d mods in %s. Call %s again with the same arguments and confirm_code to apply it.",
-			p.Count(), sum.Name, mcpTool(req)))
-	}
-	if seen.moved(mcpPlanSeen(p)) {
-		return mcpRetryPreview(func() (*mcp.CallToolResult, mcpChangeModsOut, error) { return preview("") },
-			"The plan for %s changed since the preview, so nothing was applied. Here is the new plan and a fresh code.", sum.Name)
-	}
-	op, unused, err := s.planOp(p, p.Form)
-	if err != nil {
-		return nil, mcpChangeModsOut{}, s.mcpFail("turn the plan into a change", err)
-	}
-	// The picks leave once the install has installed them, not when it starts (SPEC 9.14).
-	dropPicks := func(ctx context.Context) { s.dropInstalledPicks(ctx, sum.ID, p.Form) }
-	res, act, err := s.mcpRun(ctx, req, sum, game.AuditMods, []string{sum.ID}, true, s.modActionThen(sum.ID, mcpActor(req), op, stop, unused, p.shownResult(), dropPicks))
-	if err != nil {
-		return nil, mcpChangeModsOut{}, err
-	}
-	return res, mcpChangeModsOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), UntrustedChanges: out.UntrustedChanges, Result: &act}, nil
+	return runTwoStep(s, req, in, call, twoStepTool[mcpChangeModsOut]{
+		seen: mcpPlanSeen(p),
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpChangeModsOut, error) {
+			out.ConfirmCode, out.ExpiresAt = pv.ConfirmCode, pv.ExpiresAt
+			return mcpText("Nothing has changed yet. The plan changes %d mods in %s. Call %s again with the same arguments and confirm_code to apply it.",
+				p.Count(), sum.Name, mcpTool(req)), out, nil
+		},
+		moved: fmt.Sprintf("The plan for %s changed since the preview, so nothing was applied. Here is the new plan and a fresh code.", sum.Name),
+		act: func() (*mcp.CallToolResult, mcpChangeModsOut, error) {
+			op, unused, err := s.planOp(p, p.Form)
+			if err != nil {
+				return nil, mcpChangeModsOut{}, s.mcpFail("turn the plan into a change", err)
+			}
+			// The picks leave once the install has installed them, not when it starts (SPEC 9.14).
+			dropPicks := func(ctx context.Context) { s.dropInstalledPicks(ctx, sum.ID, p.Form) }
+			res, act, err := s.mcpRun(ctx, req, sum, game.AuditMods, []string{sum.ID}, true, s.modActionThen(sum.ID, mcpActor(req), op, stop, unused, p.shownResult(), dropPicks))
+			if err != nil {
+				return nil, mcpChangeModsOut{}, err
+			}
+			return res, mcpChangeModsOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), UntrustedChanges: out.UntrustedChanges, Result: &act}, nil
+		},
+	})
 }
 
 // mcpModSettings reads a world's mod settings as the editor does, waiting
@@ -470,7 +465,7 @@ func modSettingsWill(p ModSettingsPage) []string {
 // handleModSettingsSave does (SPEC 9.6, 9.13, 21.8).
 func (s *server) mcpChangeModSettings(ctx context.Context, req *mcp.CallToolRequest, in mcpChangeModSettingsIn) (*mcp.CallToolResult, mcpChangeModSettingsOut, error) {
 	// Spent before any check, so a refused confirm spends it too.
-	seen, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpChangeModSettingsOut{}, err
 	}
@@ -519,38 +514,33 @@ func (s *server) mcpChangeModSettings(ctx context.Context, req *mcp.CallToolRequ
 		return nil, mcpChangeModSettingsOut{}, errors.New(inEnglish(busy) + " Wait for it to finish, then try again.")
 	}
 	run := p.RunSnapshot
-	preview := func(text string) (*mcp.CallToolResult, mcpChangeModSettingsOut, error) {
-		ask, err := s.mcpAsk(req, in, mcpSettingsSeen(p, run))
-		if err != nil {
-			return nil, mcpChangeModSettingsOut{}, err
-		}
-		ask.Will = modSettingsWill(p)
-		if run.IsZero() {
-			ask.Snapshot = world.LabelBeforeMods
-		}
-		if p.Running {
-			ask.UntrustedOnline = s.online(ctx, sum.ID).Names
-		}
-		out.mcpPreview = ask
-		return mcpText("%s", text), out, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview(fmt.Sprintf("Nothing has changed yet. %d settings of %s will change. Call %s again with the same arguments and confirm_code to save them.",
-			len(changes), sum.Name, mcpTool(req)))
-	}
-	if seen.moved(mcpSettingsSeen(p, run)) {
-		return mcpRetryPreview(func() (*mcp.CallToolResult, mcpChangeModSettingsOut, error) { return preview("") },
-			"The mod settings of %s changed since the preview, or the game started or stopped, so nothing was saved. Here is a fresh preview and code.", sum.Name)
-	}
-	op, err := modSettingsOp(p, st, changes)
-	if err != nil {
-		return nil, mcpChangeModSettingsOut{}, s.mcpFail("write the changed mod settings", err)
-	}
-	res, act, err := s.mcpRun(ctx, req, sum, game.AuditMods, []string{sum.ID}, true, s.modAction(sum.ID, mcpActor(req), op, stop, "", modResult{Retry: p.Path()}))
-	if err != nil {
-		return nil, mcpChangeModSettingsOut{}, err
-	}
-	return res, mcpChangeModSettingsOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), UntrustedChanges: out.UntrustedChanges, Result: &act}, nil
+	return runTwoStep(s, req, in, call, twoStepTool[mcpChangeModSettingsOut]{
+		seen: mcpSettingsSeen(p, run),
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpChangeModSettingsOut, error) {
+			pv.Will = modSettingsWill(p)
+			if run.IsZero() {
+				pv.Snapshot = world.LabelBeforeMods
+			}
+			if p.Running {
+				pv.UntrustedOnline = s.online(ctx, sum.ID).Names
+			}
+			out.mcpPreview = pv
+			return mcpText("Nothing has changed yet. %d settings of %s will change. Call %s again with the same arguments and confirm_code to save them.",
+				len(changes), sum.Name, mcpTool(req)), out, nil
+		},
+		moved: fmt.Sprintf("The mod settings of %s changed since the preview, or the game started or stopped, so nothing was saved. Here is a fresh preview and code.", sum.Name),
+		act: func() (*mcp.CallToolResult, mcpChangeModSettingsOut, error) {
+			op, err := modSettingsOp(p, st, changes)
+			if err != nil {
+				return nil, mcpChangeModSettingsOut{}, s.mcpFail("write the changed mod settings", err)
+			}
+			res, act, err := s.mcpRun(ctx, req, sum, game.AuditMods, []string{sum.ID}, true, s.modAction(sum.ID, mcpActor(req), op, stop, "", modResult{Retry: p.Path()}))
+			if err != nil {
+				return nil, mcpChangeModSettingsOut{}, err
+			}
+			return res, mcpChangeModSettingsOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), UntrustedChanges: out.UntrustedChanges, Result: &act}, nil
+		},
+	})
 }
 
 // checkSettingNames refuses a name the editor offers no control for.

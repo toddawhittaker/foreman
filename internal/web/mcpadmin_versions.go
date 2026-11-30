@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -91,7 +92,7 @@ type mcpVersionOut struct {
 func (s *server) mcpUpdateGameVersion(ctx context.Context, req *mcp.CallToolRequest, in mcpUpdateIn) (*mcp.CallToolResult, mcpVersionOut, error) {
 	// A confirm call spends its code before any check, so a refused
 	// confirm cannot be tried again with the same code.
-	was, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpVersionOut{}, err
 	}
@@ -115,34 +116,30 @@ func (s *server) mcpUpdateGameVersion(ctx context.Context, req *mcp.CallToolRequ
 		return nil, mcpVersionOut{}, s.mcpFail("check the version", err)
 	}
 	seen := strings.Join([]string{sum.ID, sum.GameVersion, target, strconv.FormatBool(p.Running)}, "\n")
-	preview := func() (*mcp.CallToolResult, mcpVersionOut, error) {
-		pv, err := s.mcpAsk(req, in, seen)
-		if err != nil {
-			return nil, mcpVersionOut{}, err
-		}
-		pv.Will, pv.Snapshot = inEnglishAll(p.Will()), world.LabelBeforeUpdate
-		if p.Running {
-			pv.UntrustedOnline = s.online(ctx, sum.ID).Names
-		}
-		out := mcpVersionOut{mcpPreview: pv, mcpActionOut: mcpActionOut{World: worldRef(sum), Action: game.AuditUpdate}}
-		return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to update %s from %s to %s.",
-			mcpTool(req), sum.Name, sum.GameVersion, target), out, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview()
-	}
-	if was.moved(seen) {
-		return mcpRetryPreview(preview, "World %s changed since the preview, so nothing was updated. Here is a fresh preview and code.", sum.Name)
-	}
-	id, by := sum.ID, mcpActor(req)
-	// Updating past the pre-start check's problems is offered only in the
-	// web UI, so no "anyway" option is passed.
-	res, act, err := s.mcpRun(ctx, req, sum, game.AuditUpdate, []string{id}, true, func(ctx context.Context) actionResult {
-		r := s.finish(id, game.AuditUpdate, s.game.Update(ctx, id, target, by, stop, game.StartOptions{}))
-		r.Version = target
-		return r
+	return runTwoStep(s, req, in, call, twoStepTool[mcpVersionOut]{
+		seen: seen,
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpVersionOut, error) {
+			pv.Will, pv.Snapshot = inEnglishAll(p.Will()), world.LabelBeforeUpdate
+			if p.Running {
+				pv.UntrustedOnline = s.online(ctx, sum.ID).Names
+			}
+			out := mcpVersionOut{mcpPreview: pv, mcpActionOut: mcpActionOut{World: worldRef(sum), Action: game.AuditUpdate}}
+			return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to update %s from %s to %s.",
+				mcpTool(req), sum.Name, sum.GameVersion, target), out, nil
+		},
+		moved: fmt.Sprintf("World %s changed since the preview, so nothing was updated. Here is a fresh preview and code.", sum.Name),
+		act: func() (*mcp.CallToolResult, mcpVersionOut, error) {
+			id, by := sum.ID, mcpActor(req)
+			// Updating past the pre-start check's problems is offered only in the
+			// web UI, so no "anyway" option is passed.
+			res, act, err := s.mcpRun(ctx, req, sum, game.AuditUpdate, []string{id}, true, func(ctx context.Context) actionResult {
+				r := s.finish(id, game.AuditUpdate, s.game.Update(ctx, id, target, by, stop, game.StartOptions{}))
+				r.Version = target
+				return r
+			})
+			return res, mcpVersionOut{mcpPreview: mcpPreview{Done: true}, mcpActionOut: act}, err
+		},
 	})
-	return res, mcpVersionOut{mcpPreview: mcpPreview{Done: true}, mcpActionOut: act}, err
 }
 
 type mcpRollbackIn struct {
@@ -157,7 +154,7 @@ type mcpRollbackIn struct {
 func (s *server) mcpRollbackGameVersion(ctx context.Context, req *mcp.CallToolRequest, in mcpRollbackIn) (*mcp.CallToolResult, mcpVersionOut, error) {
 	// A confirm call spends its code before any check, so a refused
 	// confirm cannot be tried again with the same code.
-	was, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpVersionOut{}, err
 	}
@@ -177,31 +174,27 @@ func (s *server) mcpRollbackGameVersion(ctx context.Context, req *mcp.CallToolRe
 		return nil, mcpVersionOut{}, err
 	}
 	seen := strings.Join([]string{sum.ID, sum.GameVersion, p.Snapshot.Name, p.Version, strconv.FormatBool(p.Running)}, "\n")
-	preview := func() (*mcp.CallToolResult, mcpVersionOut, error) {
-		pv, err := s.mcpAsk(req, in, seen)
-		if err != nil {
-			return nil, mcpVersionOut{}, err
-		}
-		pv.Will, pv.Snapshot = inEnglishAll(p.Will()), world.LabelBeforeRestore
-		if p.Running {
-			pv.UntrustedOnline = s.online(ctx, sum.ID).Names
-		}
-		out := mcpVersionOut{mcpPreview: pv, mcpActionOut: mcpActionOut{World: worldRef(sum), Action: game.AuditRollback}}
-		return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to roll %s back from %s to %s.",
-			mcpTool(req), sum.Name, sum.GameVersion, p.Version), out, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview()
-	}
-	if was.moved(seen) {
-		return mcpRetryPreview(preview, "World %s changed since the preview, so nothing was rolled back. Here is a fresh preview and code.", sum.Name)
-	}
-	id, by, snap := sum.ID, mcpActor(req), p.Snapshot.Name
-	res, act, err := s.mcpRun(ctx, req, sum, game.AuditRollback, []string{id}, true, func(ctx context.Context) actionResult {
-		before, err := s.game.Rollback(ctx, id, by, stop)
-		r := s.finish(id, game.AuditRollback, err)
-		r.Restored, r.Undo = snap, before.Name
-		return r
+	return runTwoStep(s, req, in, call, twoStepTool[mcpVersionOut]{
+		seen: seen,
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpVersionOut, error) {
+			pv.Will, pv.Snapshot = inEnglishAll(p.Will()), world.LabelBeforeRestore
+			if p.Running {
+				pv.UntrustedOnline = s.online(ctx, sum.ID).Names
+			}
+			out := mcpVersionOut{mcpPreview: pv, mcpActionOut: mcpActionOut{World: worldRef(sum), Action: game.AuditRollback}}
+			return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to roll %s back from %s to %s.",
+				mcpTool(req), sum.Name, sum.GameVersion, p.Version), out, nil
+		},
+		moved: fmt.Sprintf("World %s changed since the preview, so nothing was rolled back. Here is a fresh preview and code.", sum.Name),
+		act: func() (*mcp.CallToolResult, mcpVersionOut, error) {
+			id, by, snap := sum.ID, mcpActor(req), p.Snapshot.Name
+			res, act, err := s.mcpRun(ctx, req, sum, game.AuditRollback, []string{id}, true, func(ctx context.Context) actionResult {
+				before, err := s.game.Rollback(ctx, id, by, stop)
+				r := s.finish(id, game.AuditRollback, err)
+				r.Restored, r.Undo = snap, before.Name
+				return r
+			})
+			return res, mcpVersionOut{mcpPreview: mcpPreview{Done: true}, mcpActionOut: act}, err
+		},
 	})
-	return res, mcpVersionOut{mcpPreview: mcpPreview{Done: true}, mcpActionOut: act}, err
 }

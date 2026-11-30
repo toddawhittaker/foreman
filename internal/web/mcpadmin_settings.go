@@ -289,7 +289,7 @@ func (s *server) mcpChangeGameSettings(ctx context.Context, req *mcp.CallToolReq
 	h := s.settings
 	// A confirm call spends its code before any check, so a refused
 	// confirm cannot be tried again with the same code.
-	was, err := s.spendIfCode(req, in)
+	call, err := s.spendIfCode(req, in)
 	if err != nil {
 		return nil, mcpChangeSettingsOut{}, err
 	}
@@ -329,39 +329,34 @@ func (s *server) mcpChangeGameSettings(ctx context.Context, req *mcp.CallToolReq
 	if len(files) == 0 {
 		return mcpText("Nothing would change: the settings already hold these values."), mcpChangeSettingsOut{World: worldRef(sw.sum)}, nil
 	}
-	seen := settingsSeen(sw)
-	preview := func() (*mcp.CallToolResult, mcpChangeSettingsOut, error) {
-		out := settingsPreviewOut(sw, h.previewPage(sw, pendingChange{WorldID: sw.sum.ID, Files: files}))
-		p, err := s.mcpAsk(req, in, seen)
-		if err != nil {
-			return nil, mcpChangeSettingsOut{}, err
-		}
-		out.ConfirmCode, out.ExpiresAt = p.ConfirmCode, p.ExpiresAt
-		return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to save the settings of %s.", mcpTool(req), sw.sum.Name), out, nil
-	}
-	if in.ConfirmCode == "" {
-		return preview()
-	}
-	if was.moved(seen) {
-		return mcpRetryPreview(preview, "The settings of %s changed since the preview, so nothing was saved. Here is a fresh preview and code.", sw.sum.Name)
-	}
-	res, err := h.save(ctx, mcpActor(req), sw.sum.ID, files)
-	switch {
-	case errors.Is(err, world.ErrSettingsChanged):
-		return nil, mcpChangeSettingsOut{}, errors.New("a settings file changed while saving, so nothing was saved; call change_game_settings again without confirm_code for a fresh preview")
-	case err != nil:
-		if status, msg := settingsError(err); status != http.StatusInternalServerError && status != http.StatusNotFound && !msg.IsZero() {
-			return nil, mcpChangeSettingsOut{}, errors.New(inEnglish(msg))
-		}
-		return nil, mcpChangeSettingsOut{}, s.mcpFail("save the settings", err)
-	}
-	snap := snapshotItem(res.Snapshot)
-	out := mcpChangeSettingsOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sw.sum), SnapshotTaken: &snap, RestartNeeded: res.RestartNeeded}
-	text := fmt.Sprintf("The settings of %s were saved after a snapshot.", sw.sum.Name)
-	if res.RestartNeeded {
-		text += " The game is running; restart it to use the change."
-	}
-	return mcpText("%s", text), out, nil
+	return runTwoStep(s, req, in, call, twoStepTool[mcpChangeSettingsOut]{
+		seen: settingsSeen(sw),
+		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpChangeSettingsOut, error) {
+			out := settingsPreviewOut(sw, h.previewPage(sw, pendingChange{WorldID: sw.sum.ID, Files: files}))
+			out.ConfirmCode, out.ExpiresAt = pv.ConfirmCode, pv.ExpiresAt
+			return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to save the settings of %s.", mcpTool(req), sw.sum.Name), out, nil
+		},
+		moved: fmt.Sprintf("The settings of %s changed since the preview, so nothing was saved. Here is a fresh preview and code.", sw.sum.Name),
+		act: func() (*mcp.CallToolResult, mcpChangeSettingsOut, error) {
+			res, err := h.save(ctx, mcpActor(req), sw.sum.ID, files)
+			switch {
+			case errors.Is(err, world.ErrSettingsChanged):
+				return nil, mcpChangeSettingsOut{}, errors.New("a settings file changed while saving, so nothing was saved; call change_game_settings again without confirm_code for a fresh preview")
+			case err != nil:
+				if status, msg := settingsError(err); status != http.StatusInternalServerError && status != http.StatusNotFound && !msg.IsZero() {
+					return nil, mcpChangeSettingsOut{}, errors.New(inEnglish(msg))
+				}
+				return nil, mcpChangeSettingsOut{}, s.mcpFail("save the settings", err)
+			}
+			snap := snapshotItem(res.Snapshot)
+			out := mcpChangeSettingsOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sw.sum), SnapshotTaken: &snap, RestartNeeded: res.RestartNeeded}
+			text := fmt.Sprintf("The settings of %s were saved after a snapshot.", sw.sum.Name)
+			if res.RestartNeeded {
+				text += " The game is running; restart it to use the change."
+			}
+			return mcpText("%s", text), out, nil
+		},
+	})
 }
 
 // formErrorText words a refused form's field errors in English.
