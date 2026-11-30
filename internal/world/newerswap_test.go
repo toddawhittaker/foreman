@@ -24,7 +24,7 @@ func TestAutosaveTidyCatchesANewerWorldAfterThePlan(t *testing.T) {
 	}
 	before := dirState(t, dir)
 	markNewer(t, dir)
-	if err := m.ApplyAutosaveTidyHeld(id, taken(m, id), plan); !errors.Is(err, ErrNewerFormat) {
+	if err := m.ApplyAutosaveTidyHeld(id, taken(t, m, id), plan); !errors.Is(err, ErrNewerFormat) {
 		t.Fatalf("ApplyAutosaveTidyHeld = %v, want ErrNewerFormat", err)
 	}
 	if after := dirState(t, dir); !maps.Equal(after, before) {
