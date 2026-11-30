@@ -338,7 +338,10 @@ func (s *server) mcpStatus(ctx context.Context, req *mcp.CallToolRequest, in mcp
 	}
 	// The result is read before the status, so a reply never pairs an
 	// ended action's result with the state from while it ran (SPEC 21.5).
-	res, ended := s.runs.result(sum.ID)
+	// It is read with whether an action runs, so a reply that ends between
+	// the reads still has one of the two.
+	run := s.runs.state(sum.ID)
+	res, ended := run.Result, run.Ended
 	st := s.game.Status(sum.ID)
 	out := mcpStatusOut{World: worldRef(sum), Active: sum.Active, State: string(st.State), GameVersion: st.GameVersion,
 		StartedAt: mcpTime(st.StartedAt), UntrustedCrashReason: st.CrashReason}
@@ -352,7 +355,7 @@ func (s *server) mcpStatus(ctx context.Context, req *mcp.CallToolRequest, in mcp
 			out.Running.CountdownEnds = mcpTime(until)
 		}
 		lines = append(lines, fmt.Sprintf("A %s is running.", op.Action))
-	} else if s.runs.inFlight(sum.ID) {
+	} else if run.Running {
 		out.Running = &mcpRunning{Action: "unknown"}
 		lines = append(lines, "An action is running.")
 	}

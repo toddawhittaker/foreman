@@ -227,12 +227,13 @@ func (s *server) handleUpdate(w http.ResponseWriter, r *http.Request, u store.Us
 // ended, for the world's own page: what was done, or why not, with the
 // offer to go ahead anyway when the pre-start check allows it (SPEC 10.3,
 // 17.9). Both are empty when the world's last action was not an update.
-func (s *server) updateOutcome(ctx context.Context, sum world.Summary) (i18n.Msg, *Failure) {
+// run is the world's actions as read before the page.
+func (s *server) updateOutcome(ctx context.Context, sum world.Summary, run runState) (i18n.Msg, *Failure) {
 	if s.game == nil || sum.Active || sum.Unreadable || sum.Newer {
 		return i18n.Msg{}, nil
 	}
-	res, ok := s.runs.result(sum.ID)
-	if !ok || res.Action != game.AuditUpdate {
+	res := run.Result
+	if !run.Ended || res.Action != game.AuditUpdate {
 		return i18n.Msg{}, nil
 	}
 	if res.Err == nil {

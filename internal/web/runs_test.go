@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,6 +24,43 @@ func waitRuns(t *testing.T, ok func() bool) {
 	}
 	if !ok() {
 		t.Fatal("timed out waiting for the actions to end")
+	}
+}
+
+// wantResultOrWait runs the admin's own action rounds times, each started by
+// start, and has several readers load path, the page the action sent the
+// admin to, until it shows the result. Each load must show the result or
+// reload its activity block until it can: an action that ends between
+// reading its result and reading whether it runs must not leave a page with
+// neither, which then never recovers (SPEC 17.9).
+func wantResultOrWait(t *testing.T, g *gameRig, rounds int, path string, start func(round int)) {
+	t.Helper()
+	head := http.Header{"Cookie": {g.cookie.String()}}
+	for i := range rounds {
+		start(i)
+		var wg sync.WaitGroup
+		for range 16 {
+			wg.Go(func() {
+				deadline := time.Now().Add(10 * time.Second)
+				for time.Now().Before(deadline) {
+					page := g.do(http.MethodGet, path, nil, head).body
+					// The result is a box, or a toast when it is a success
+					// the page has no more to say about.
+					if strings.Contains(page, `id="world-result"`) || strings.Contains(page, `data-drop="result"`) {
+						return
+					}
+					if !strings.Contains(page, `hx-trigger="every`) {
+						t.Errorf("round %d: the page shows no result and does not wait for one:\n%s", i, page)
+						return
+					}
+				}
+				t.Errorf("round %d: the result never showed", i)
+			})
+		}
+		wg.Wait()
+		if t.Failed() {
+			return
+		}
 	}
 }
 
