@@ -123,53 +123,18 @@ func cancelledByOperation(st game.Status, now time.Time) (actionResult, bool) {
 // otherError says an action asked for during another did not finish, and
 // why.
 func otherError(action string, why i18n.Msg) i18n.Msg {
-	switch action {
-	case game.AuditStart:
-		return i18n.M("server.other.start", "why", why)
-	case game.AuditStop:
-		return i18n.M("server.other.stop", "why", why)
-	case game.AuditRestart:
-		return i18n.M("server.other.restart", "why", why)
-	case game.AuditForceStop:
-		return i18n.M("server.other.force_stop", "why", why)
-	case game.AuditImageDownload:
-		return i18n.M("server.other.download", "why", why)
-	case game.AuditRestore:
-		return i18n.M("server.other.restore", "why", why)
-	case game.AuditSwitch:
-		return i18n.M("server.other.switch", "why", why)
-	case game.AuditUpdate:
-		return i18n.M("server.other.update", "why", why)
-	case game.AuditRollback:
-		return i18n.M("server.other.rollback", "why", why)
-	case actionSnapshot:
-		return i18n.M("server.other.snapshot", "why", why)
-	case game.AuditMods:
-		return i18n.M("server.other.mods", "why", why)
-	}
-	return i18n.M("server.other.action", "why", why)
+	return i18n.M(serverActionOf(action).other.Key, "why", why)
 }
 
 // cancelledMsg says an action's stop countdown was cancelled, which changed
-// nothing, and short for a screen reader (SPEC 7.6).
+// nothing, and short for a screen reader (SPEC 7.6). A switch's msg is zero:
+// its words name the worlds, which only Done has.
 func cancelledMsg(action string) (msg, short i18n.Msg) {
-	switch action {
-	case game.AuditStop:
-		return i18n.M("server.cancelled.stop"), i18n.M("server.cancelled.stop_short")
-	case game.AuditRestart:
-		return i18n.M("server.cancelled.restart"), i18n.M("server.cancelled.restart_short")
-	case game.AuditRestore:
-		return i18n.M("server.cancelled.restore"), i18n.M("server.cancelled.restore_short")
-	case game.AuditUpdate:
-		return i18n.M("server.cancelled.update"), i18n.M("server.cancelled.update_short")
-	case game.AuditRollback:
-		return i18n.M("server.cancelled.rollback"), i18n.M("server.cancelled.rollback_short")
-	case game.AuditMods:
-		return i18n.M("server.cancelled.mods"), i18n.M("server.cancelled.mods_short")
-	case game.AuditSwitch:
-		return i18n.Msg{}, i18n.M("server.cancelled.switch_short")
+	a := serverActionOf(action)
+	if action == game.AuditSwitch {
+		return i18n.Msg{}, a.cancelledSay
 	}
-	return i18n.M("server.cancelled.action"), i18n.M("server.cancelled.action_short")
+	return a.cancelled, a.cancelledSay
 }
 
 // OtherErrors words the errors of the actions asked for while another ran.
@@ -190,32 +155,17 @@ func (p ServerPage) Done() i18n.Msg {
 	if !p.HaveResult {
 		return i18n.Msg{}
 	}
+	a := serverActionOf(p.Result.Action)
 	if p.cancelled() {
 		if p.Result.Action == game.AuditSwitch {
-			return i18n.M("server.cancelled.switch", "to", p.name(p.Result.Target), "world", p.World.Name)
+			return i18n.M(a.cancelled.Key, "to", p.name(p.Result.Target), "world", p.World.Name)
 		}
-		msg, _ := cancelledMsg(p.Result.Action)
-		return msg
+		return a.cancelled
 	}
-	if p.Result.Err != nil {
+	if p.Result.Err != nil || a.done == nil {
 		return i18n.Msg{}
 	}
-	switch p.Result.Action {
-	case game.AuditRestore:
-		return i18n.M("server.done.restore", "label", i18n.M("worlds.snapshot.label.before_restore"))
-	case game.AuditUpdate:
-		return i18n.M("server.done.update", "label", i18n.M("worlds.snapshot.label.before_update"))
-	case game.AuditRollback:
-		return i18n.M("server.done.rollback", "label", i18n.M("worlds.snapshot.label.before_restore"))
-	case game.AuditSwitch:
-		return i18n.M("server.done.switch", "from", p.name(p.Result.From), "to", p.name(p.Result.Target),
-			"label", i18n.M("worlds.snapshot.label.before_switch"))
-	case actionSnapshot:
-		return i18n.M("server.done.snapshot", "label", p.Result.Taken, "world", p.World.Name)
-	case game.AuditMods:
-		return modsDone(p.Result.Mods, p.World.Name)
-	}
-	return i18n.Msg{}
+	return a.done(p)
 }
 
 // modResult is what a mod change's result keeps from its plan: the
@@ -476,17 +426,6 @@ func (p ServerPage) Undo() *Offer {
 	return nil
 }
 
-// doneAnnouncement is what a live page reads out when an action that
-// shows a "Done" message finishes.
-var doneAnnouncement = map[string]i18n.Msg{
-	game.AuditRestore:  i18n.M("server.done.restore_short"),
-	game.AuditSwitch:   i18n.M("server.done.switch_short"),
-	game.AuditUpdate:   i18n.M("server.done.update_short"),
-	game.AuditRollback: i18n.M("server.done.rollback_short"),
-	actionSnapshot:     i18n.M("server.done.snapshot_short"),
-	game.AuditMods:     i18n.M("server.done.mods_short"),
-}
-
 // labelled puts a message's leading word, such as "Error:", before it.
 func labelled(label, text i18n.Msg) i18n.Msg {
 	return i18n.M("server.labelled", "label", label, "text", text)
@@ -508,11 +447,11 @@ func resultAnnouncement(p ServerPage) i18n.Msg {
 		// Which mods changed is the news; the snapshot is said on the page.
 		what := modsChanged(p.Result.Mods, p.World.Name)
 		if what.IsZero() {
-			what = doneAnnouncement[game.AuditMods]
+			what = serverActions[game.AuditMods].doneSay
 		}
 		said = append(said, what)
 	case !p.Done().IsZero():
-		said = append(said, doneAnnouncement[p.Result.Action])
+		said = append(said, serverActionOf(p.Result.Action).doneSay)
 	}
 	if len(said) == 0 {
 		return i18n.Msg{}
