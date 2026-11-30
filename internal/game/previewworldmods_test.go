@@ -66,7 +66,7 @@ func TestPreviewRunsLoadTheWorldsMods(t *testing.T) {
 		},
 	}
 	same := func(a, b string) (linked bool, ok bool) {
-		x, err := os.Stat(a)
+		x, err := os.Stat(a) //nolint:gosec // a test's own temp folder
 		y, err2 := os.Stat(b)
 		return err == nil && err2 == nil && os.SameFile(x, y), err == nil && err2 == nil
 	}

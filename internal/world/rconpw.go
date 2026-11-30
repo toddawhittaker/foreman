@@ -29,24 +29,22 @@ var errRCONPasswordEmpty = errors.New("the world's RCON password file is empty")
 // random password when it is missing (SPEC 14.8). A file already there is
 // only read, after narrowing its mode. A world a newer Foreman wrote is not
 // changed (SPEC 5.1): its file is read as it is, and a missing one is
-// ErrNewerFormat. The value leaves this package only as a secret.Secret.
+// ErrNewerFormat. world.json is read just before each change, so one
+// swapped in meanwhile is caught. The value leaves this package only as a
+// secret.Secret.
 func (m *Manager) RCONPassword(id string) (secret.Secret, error) {
 	root, err := m.OpenWorld(id)
 	if err != nil {
 		return secret.Secret{}, err
 	}
 	defer func() { _ = root.Close() }()
-	_, metaErr := readChangeable(root)
-	newer := errors.Is(metaErr, ErrNewerFormat)
 	if _, err := root.Lstat(RCONPasswordFile); errors.Is(err, fs.ErrNotExist) {
-		if newer {
-			return secret.Secret{}, metaErr
-		}
-		if err := createRCONPassword(root); err != nil {
+		if err := m.createRCONPassword(root); err != nil {
 			return secret.Secret{}, err
 		}
+		return readRCONPassword(root)
 	}
-	if newer {
+	if err := m.changeableNow(root); errors.Is(err, ErrNewerFormat) {
 		return readRCONPassword(root)
 	}
 	if err := narrowRCONPassword(root); err != nil {
@@ -55,8 +53,14 @@ func (m *Manager) RCONPassword(id string) (secret.Secret, error) {
 	return readRCONPassword(root)
 }
 
-// createRCONPassword writes a new password file unless one exists.
-func createRCONPassword(root *os.Root) error {
+// createRCONPassword writes a new password file unless one exists. A world
+// a newer Foreman wrote gets none: that is ErrNewerFormat.
+func (m *Manager) createRCONPassword(root *os.Root) error {
+	// Checked first so a newer world is not touched at all, and again
+	// before the link.
+	if _, err := readChangeable(root); errors.Is(err, ErrNewerFormat) {
+		return err
+	}
 	if err := Mkdir(root, ConfigDir); err != nil && !errors.Is(err, fs.ErrExist) {
 		return err
 	}
@@ -79,9 +83,13 @@ func createRCONPassword(root *os.Root) error {
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
-	if err == nil {
-		err = root.Link(temp, RCONPasswordFile)
+	if err != nil {
+		return fmt.Errorf("create the RCON password file: %w", err)
 	}
+	if err := m.changeableNow(root); errors.Is(err, ErrNewerFormat) {
+		return err
+	}
+	err = root.Link(temp, RCONPasswordFile)
 	if errors.Is(err, fs.ErrExist) {
 		return nil
 	}
