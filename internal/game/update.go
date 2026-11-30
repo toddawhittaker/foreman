@@ -49,7 +49,7 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 	}
 	// A game the stop would refuse is refused before the download.
 	if _, err := c.planStop(ctx, c.world(id)); err != nil && !errors.Is(err, ErrNotRunning) {
-		return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
+		return c.checkFailed(ctx, by, AuditUpdate, id, detail, stopRefusal(err))
 	}
 	opts.running = IsRunning(c.Status(id).State)
 	if _, err := c.precheckReadOnly(ctx, id, version, opts); err != nil {
