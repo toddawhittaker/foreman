@@ -350,7 +350,7 @@ test("a count of no patches says so where an error shows, not in an empty list",
   const none = "This picture has no resource patches.";
   await expect(toast(page).locator(".message")).toHaveText("Note: " + none);
   await expect(toast(page).locator(".message")).toBeInViewport();
-  await expect(page.locator("#large-amounts-news")).toHaveText(none);
+  await expect(page.locator("#large-amounts-news")).toHaveText("Note: " + none);
   // The count is over, so the status line no longer says it is counting.
   await expect(status(page)).not.toContainText("Counting resources");
   await expect(dialog(page).locator(".resource-text")).toHaveCount(0);
