@@ -121,7 +121,7 @@ func fixedSeed(t *testing.T, v uint32) {
 func generateForm(extra ...string) url.Values {
 	f := url.Values{
 		"name": {"Fresh start"}, "game_version_typed": {"2.0.77"}, "space_age": {"on"},
-		"mode": {"settings"}, "preset": {"default"}, "filled_from": {"default"}, "map_key": {"2.0|1"},
+		"preset": {"default"}, "filled_from": {"default"}, "map_key": {"2.0|1"},
 	}
 	filled := false
 	for i := 0; i+1 < len(extra); i += 2 {
