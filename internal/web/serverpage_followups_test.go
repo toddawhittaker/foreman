@@ -44,6 +44,13 @@ func TestRenameShowsOnAnOpenServerPage(t *testing.T) {
 	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
 	resp, r := g.eventsAfterRegions(t, id)
 	defer func() { _ = resp.Body.Close() }()
+	// The pages the stream serves name the world in the crumb's current
+	// step, which the stream replaces by its id.
+	for _, path := range []string{PathServer, PathConsole, PathChat} {
+		if page := g.get(path); !strings.Contains(page, `<span aria-current="page" id="crumb-current">Base</span>`) {
+			t.Errorf("%s: the crumb's world name has no id to replace:\n%s", path, page)
+		}
+	}
 	rep := g.post(worldPath(id)+"/rename", url.Values{"name": {"Renamed base"}})
 	if rep.StatusCode != http.StatusSeeOther {
 		t.Fatalf("rename: %d\n%s", rep.StatusCode, rep.body)
@@ -56,7 +63,10 @@ func TestRenameShowsOnAnOpenServerPage(t *testing.T) {
 				close(done)
 				return
 			}
-			if name == "facts" && strings.Contains(data, "Renamed base") {
+			// The crumb's world name travels with the heading, so the
+			// Server, Console and Chat pages all show the new name.
+			if name == "facts" && strings.Contains(data, `<span id="server-title" hx-swap-oob="innerHTML">Renamed base`) &&
+				strings.Contains(data, `<span id="crumb-current" hx-swap-oob="innerHTML">Renamed base</span>`) {
 				done <- data
 				return
 			}
