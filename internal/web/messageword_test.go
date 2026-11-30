@@ -8,22 +8,25 @@ import (
 	"testing"
 )
 
-// messageOpen finds a message box's opening tag in a template. A box whose
-// kind is a template value is skipped: the partial prints its word.
-var messageOpen = regexp.MustCompile(`<(div|p|section)\b[^>]*\bclass="message message--[a-z]+[^"]*"[^>]*>`)
+// messageOpen finds a message box's opening tag in a template: any element
+// with a message--<kind> class, wherever the class sits in the attribute. A
+// box whose kind is a template value is skipped: the partial prints its word.
+var messageOpen = regexp.MustCompile(`<(div|p|section)\b[^>]*\bclass="(?:[^"]*\s)?message--[a-z]+[^"]*"[^>]*>`)
 
 // messageLead strips what may come before a box's word: space, template
 // actions such as {{if}} or comments, and the opening tags of a paragraph,
 // a heading, a list, a list item or a form that hold it.
 var messageLead = regexp.MustCompile(`^(\s+|\{\{-? ?(if|with|range|else|/\*)[^}]*\}\}|<(p|h[1-6]|ul|li|form)\b[^>]*>)`)
 
-// messageWordLeads are the ways a box's word may be written: by hand, or by
-// the partials that print it (components.html, and the error summary's
-// title in layout.html).
-var messageWordLeads = []string{"<strong>", `{{template "message-word" `, `{{template "summary-title" `}
+// messageWordLeads are the ways a box's word may be written: by hand from
+// the shared word keys, or by the partials that print it (components.html,
+// and the error summary's title in layout.html). Any other bold text is not
+// the kind's word.
+var messageWordLeads = []string{`<strong>{{t "common.`, `{{template "message-word" `, `{{template "summary-title" `}
 
-// scriptMessage finds a script building a message box of its own.
-var scriptMessage = regexp.MustCompile(`className = "message message--`)
+// scriptMessage finds a script building a message box of its own: by its
+// class name, by adding the kind's class, or by writing its markup.
+var scriptMessage = regexp.MustCompile(`className = "[^"]*\bmessage--|classList\.add\([^)]*"message--|innerHTML\s*\+?=[^;]*message--`)
 
 // messageWordExempt are boxes this scan cannot read, each with its reason,
 // keyed by file and the start of the box's source.
@@ -37,7 +40,7 @@ var messageWordExempt = map[string]string{
 
 // Every message starts with its bold word, so the kind never depends on
 // colour (DESIGN 7.3, SPEC 17.4). Every hand-written box in a template and
-// the shared partial must open with a <strong>, and no script builds a
+// the shared partial must open with the kind's word, and no script builds a
 // box's markup of its own: it clones one the server sent.
 func TestEveryMessageStartsWithItsWord(t *testing.T) {
 	files, err := fs.Glob(templateFS, "templates/*.html")
@@ -84,7 +87,8 @@ func TestEveryMessageStartsWithItsWord(t *testing.T) {
 		}
 		src := string(b)
 		for _, loc := range scriptMessage.FindAllStringIndex(src, -1) {
-			if !strings.Contains(src[loc[1]:min(len(src), loc[1]+400)], `createElement("strong")`) {
+			after := src[loc[1]:min(len(src), loc[1]+400)]
+			if !strings.Contains(after, `createElement("strong")`) || !strings.Contains(after, `t("common.`) {
 				line := strings.Count(src[:loc[0]], "\n") + 1
 				t.Errorf("%s:%d: a script builds a message box with no bold word; clone a <template> the server sent instead", f, line)
 			}
@@ -125,5 +129,38 @@ func TestMessagePartialPrintsItsWord(t *testing.T) {
 	}
 	if got, err := renderComponent(t, "message-word", "info"); err == nil {
 		t.Errorf("a word for kind info rendered: %s", got)
+	}
+}
+
+// The scan finds a box however its class is written and refuses bold text
+// that is not the kind's word, so a box cannot pass by its markup's shape.
+func TestMessageScanReadsEveryForm(t *testing.T) {
+	for _, tag := range []string{
+		`<div class="message message--error">`,
+		`<div class="mod-status__line message message--error">`,
+		`<p class="hint message--note" id="x">`,
+	} {
+		if !messageOpen.MatchString(tag) {
+			t.Errorf("the scan misses the box %s", tag)
+		}
+	}
+	for _, tag := range []string{`<div class="message message--{{.Kind}}">`, `<div class="factorymap-message--x">`} {
+		if messageOpen.MatchString(tag) {
+			t.Errorf("the scan reads %s as a box with a fixed kind", tag)
+		}
+	}
+	if slices.ContainsFunc(messageWordLeads, func(w string) bool { return strings.HasPrefix(`<strong>{{t "factorymap.state.failed"}}</strong>`, w) }) {
+		t.Error("bold text that is not the kind's word passes as the word")
+	}
+	for _, js := range []string{
+		`note.className = "message message--note";`,
+		`box.classList.add("message", "message--error");`,
+		`box.classList.add("message--error");`,
+		`slot.innerHTML = '<div class="message message--error">' + text;`,
+		`slot.innerHTML += "<p class='message--note'>";`,
+	} {
+		if !scriptMessage.MatchString(js) {
+			t.Errorf("the scan misses a script's box: %s", js)
+		}
 	}
 }

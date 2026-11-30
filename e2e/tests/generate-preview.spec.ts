@@ -690,7 +690,8 @@ test.describe("with script", () => {
   }
 
   // DESIGN 7.3: when the real-game picture cannot be drawn, its error box starts with its bold word, which
-  // the server sent with the page, so the kind never depends on the colour.
+  // the server sent with the page, so the kind never depends on the colour. It came without a page load, so
+  // it is an alert, and a screen reader hears its word with it.
   test("a failed real-game picture says Error: before what went wrong", async ({ page }) => {
     await openNewMap(page, { name: "Mega base" });
     await expect(page.locator("#preview-chart-button")).toBeVisible();
@@ -700,6 +701,7 @@ test.describe("with script", () => {
     const box = page.locator("#preview-chart .message--error");
     await expect(box).toHaveText("Error: Foreman could not draw this planet from a real game.");
     await expect(box.locator("strong")).toHaveText("Error:");
+    await expect(box).toHaveAttribute("role", "alert");
     await checkPage(page);
   });
 
