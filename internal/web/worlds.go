@@ -802,6 +802,7 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 			s.log.Warn("remove the factory map of a deleted world", "world", sum.ID, "error", err)
 		}
 	}
+	s.dropWorldState(sum.ID)
 	// A deleted world's unfinished mod plan goes with it (SPEC 3.4).
 	if err := s.store.ClearModPlan(ctx, sum.ID); err != nil {
 		s.log.Warn("clear the mod plan of a deleted world", "world", sum.ID, "error", err)
@@ -809,6 +810,22 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 	// An open Server page of the world finds it gone and loads again.
 	s.runs.snapshotsChanged()
 	return nil
+}
+
+// dropWorldState drops what the controller and the web layer keep in memory by
+// a deleted world's id: a world made later may get the same id (SPEC 5.2),
+// and must show none of it (#1153). The actions in flight and the count of
+// edits stay, as an open stream of the world still reads them.
+func (s *server) dropWorldState(id string) {
+	if s.game != nil {
+		s.game.ForgetWorld(id)
+	}
+	s.runs.forget(id)
+	s.console.forget(id)
+	s.playerResults.forget(id)
+	if s.marks != nil {
+		s.marks.forget(id)
+	}
 }
 
 // rollbackOffer returns the rollback a page offers, or nil when there is

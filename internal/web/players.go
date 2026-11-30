@@ -134,6 +134,17 @@ func (p *playerResults) put(userID int64, r PlayerResult) {
 	p.byUser[userID] = r
 }
 
+// forget drops every result of a deleted world.
+func (p *playerResults) forget(worldID string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for user, r := range p.byUser {
+		if r.WorldID == worldID {
+			delete(p.byUser, user)
+		}
+	}
+}
+
 // take returns and forgets the user's result for the world when it went back
 // to path and is under a minute old, or returns nil.
 func (p *playerResults) take(userID int64, worldID, path string) *PlayerResult {
