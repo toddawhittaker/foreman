@@ -37,9 +37,12 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	// A world that is not there gets no record of its own in the
 	// controller, which Watch would make.
 	id := r.PathValue("id")
-	// Counted before the world is read, so a rename meanwhile is read
-	// again (SPEC 16.3).
+	// Counted, and the wake-up channel taken, before the world is read, so
+	// a rename meanwhile is read again, and one after the read wakes the
+	// stream instead of being missed in the gap before it listens (SPEC
+	// 16.3).
 	edits := s.runs.edits(id)
+	results := s.runs.watch()
 	if err := s.worldThere(id); err != nil {
 		// A world moved away after its page was drawn, or while its
 		// stream reconnects, sends the page to load again; a "not found"
@@ -81,7 +84,6 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	out.shownFail, out.failKnown = shownFailure(r)
 	out.toasted = func(keys []string) { s.runs.streamToasts(sum.ID, keys, out.toastSeq) }
 
-	results := s.runs.watch()
 	scheduled := s.scheduleChanged()
 	beat := time.NewTicker(heartbeatEvery)
 	defer beat.Stop()

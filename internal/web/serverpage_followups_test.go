@@ -1,9 +1,11 @@
 package web
 
 import (
+	"bufio"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -128,5 +130,50 @@ func TestEveryRefusalListsWhatRan(t *testing.T) {
 		if strings.Contains(steps, "Skipped") || strings.Count(steps, "<li") != 1 {
 			t.Errorf("%s: the list shows steps that never ran:\n%s", c.action, steps)
 		}
+	}
+}
+
+// SPEC 16.3: a rename made after a stream read its world, and before it
+// began to listen, still reaches the page. The stream listens before it
+// reads the world, so the rename wakes it, instead of waiting for something
+// else to. The rename runs where a stream's opening read has ended
+// (streamOpenRead), the gap between the read and the listening.
+func TestRenameBetweenTheStreamsReadAndItsListening(t *testing.T) {
+	g := newGameRig(t, image21)
+	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
+	var once sync.Once
+	old := streamOpenRead
+	streamOpenRead = func() {
+		once.Do(func() {
+			if rep := g.post(worldPath(id)+"/rename", url.Values{"name": {"Renamed base"}}); rep.StatusCode != http.StatusSeeOther {
+				t.Errorf("rename: %d\n%s", rep.StatusCode, rep.body)
+			}
+		})
+	}
+	t.Cleanup(func() { streamOpenRead = old })
+	resp := g.openEvents(id, true)
+	defer func() { _ = resp.Body.Close() }()
+	r := bufio.NewReader(resp.Body)
+	done := make(chan bool, 1)
+	go func() {
+		for {
+			name, data, err := readEvent(t, r)
+			if err != nil {
+				done <- false
+				return
+			}
+			if name == "facts" && strings.Contains(data, `<span id="server-title" hx-swap-oob="innerHTML">Renamed base`) {
+				done <- true
+				return
+			}
+		}
+	}()
+	select {
+	case ok := <-done:
+		if !ok {
+			t.Fatal("the stream ended before it showed the new name")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a rename between the stream's read and its listening never showed")
 	}
 }
