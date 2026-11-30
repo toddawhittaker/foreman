@@ -136,7 +136,7 @@ func (s *server) mcpOrigin(r *http.Request) bool {
 }
 
 func tooMany(w http.ResponseWriter, wait time.Duration, text string) {
-	w.Header().Set("Retry-After", fmt.Sprint(int(wait.Seconds())+1))
+	retryAfter(w, wait)
 	http.Error(w, text, http.StatusTooManyRequests)
 }
 

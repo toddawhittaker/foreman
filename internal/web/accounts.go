@@ -2,7 +2,6 @@ package web
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -203,7 +202,7 @@ func (s *server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 	// before any of them fails (SPEC 12.4).
 	if ok, wait := s.limiter.Allow(username, client); !ok {
 		s.log.Info("sign-in refused: too many failures", "client", client)
-		w.Header().Set("Retry-After", fmt.Sprint(int(wait.Seconds())+1))
+		retryAfter(w, wait)
 		s.page(w, r, http.StatusTooManyRequests, "", s.signInPage(SignInPage{Username: username, Next: next, RateLimited: true, RetryAfter: wait}))
 		return
 	}
