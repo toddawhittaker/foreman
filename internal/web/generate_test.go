@@ -1043,3 +1043,21 @@ func TestGenerateSaysTheFavoritesCouldNotBeRead(t *testing.T) {
 		t.Errorf("the failed read is not logged:\n%s", hn.logs.String())
 	}
 }
+
+// SPEC 5.12: a favorite that is gone is named on the chooser when step 1 is
+// posted, whether or not the rest of the form is valid, and no world is made.
+func TestGeneratePostWithAGoneFavorite(t *testing.T) {
+	hn, _ := newFavoritesHarness(t)
+	c := hn.signIn()
+	hn.withActive("2.0.77")
+	n := hn.worldCount()
+	for _, name := range []string{"Fresh start", ""} {
+		rec := hn.postLong(PathGenerate, generateForm("name", name, "favorite", "ffffffffffffffff"), c)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no longer exists") {
+			t.Errorf("name %q: status %d, no gone-favorite error", name, rec.Code)
+		}
+	}
+	if hn.worldCount() != n {
+		t.Error("a world was made from a gone favorite")
+	}
+}
