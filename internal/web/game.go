@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"maps"
 	"net/http"
 	"net/url"
@@ -440,18 +441,22 @@ func (s *server) gameRoutes() {
 	s.handleLong("GET "+PathStripEvents, s.requireUser(s.handleStripEvents))
 }
 
-// activeWorld returns the active world; found is false when none is.
+// activeWorld returns the active world; found is false when none is, or
+// when its folder is gone (SPEC 7). It reads that world alone, so another
+// world's folder never slows or fails it (SPEC 16).
 func (s *server) activeWorld(ctx context.Context) (world.Summary, bool, error) {
-	list, err := s.worlds.List(ctx)
+	id, found, err := s.store.ActiveWorld(ctx)
+	if err != nil || !found {
+		return world.Summary{}, false, err
+	}
+	sum, err := s.worlds.Get(ctx, id)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, world.ErrNotFolder) {
+		return world.Summary{}, false, nil
+	}
 	if err != nil {
 		return world.Summary{}, false, err
 	}
-	for _, w := range list {
-		if w.Active {
-			return w, true, nil
-		}
-	}
-	return world.Summary{}, false, nil
+	return sum, true, nil
 }
 
 // serverPage builds the server page for a world from its status, asking
