@@ -177,6 +177,12 @@ test("an unreadable admin list is said in the players panel", { tag: "@looks" },
   await expect(page.locator("#ps-alice")).toBeVisible(live);
   await page.locator("#ps-alice").click();
   await expect(page.locator("#pd-alice .actions").locator("a, button")).toHaveText(["Kick alice", "Ban alice"]);
+  // Each action carries the note as its description, with no unnamed group
+  // around them (SPEC 17).
+  for (const action of await page.locator("#pd-alice .actions").locator("a, button").all()) {
+    await expect(action).toHaveAccessibleDescription(/^Foreman cannot read the admin list/);
+  }
+  await expect(page.locator("#pd-alice [role=group]")).toHaveCount(0);
   await expect(page.locator("#server-players-adminlist")).toHaveText(
     "Foreman cannot read the admin list, server-adminlist.json, so Make admin and Remove admin are not offered. The details are in Foreman's log.",
   );

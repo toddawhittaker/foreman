@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -28,8 +29,14 @@ func TestUnreadableAdminListIsLoggedAndSaid(t *testing.T) {
 	body := g.waitPage("alice")
 	g.wantContains("server page", body, adminListUnreadableText)
 	g.wantMissing("server page", body, ">Make admin<", ">Remove admin<")
-	// The note is tied to the player's actions for a screen reader (SPEC 17).
-	g.wantContains("server page", body, `<div class="actions" role="group" aria-describedby="server-players-adminlist">`)
+	// The note describes each of the player's actions for a screen reader
+	// (SPEC 17), not an unnamed group, which would be read as a bare
+	// "grouping".
+	described := regexp.MustCompile(`<(?:button|a) [^>]*aria-describedby="server-players-adminlist"`).FindAllString(body, -1)
+	if n := strings.Count(body, `aria-describedby="server-players-adminlist"`); n < 2 || len(described) != n {
+		t.Errorf("%d of %d descriptions are on the player's actions:\n%s", len(described), n, body)
+	}
+	g.wantMissing("server page", body, `role="group" aria-describedby="server-players-adminlist"`)
 	if logs := g.logs.String(); !strings.Contains(logs, world.ServerAdminListFile) {
 		t.Errorf("the unreadable admin list was not logged:\n%s", logs)
 	}

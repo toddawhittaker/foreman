@@ -272,17 +272,18 @@
 <details class="player-actions disclosure" name="player-actions" id="{{.DetailsID}}">
   {{- /* The save's total for the player sits in the summary's own line, so opening the actions below never moves it (DESIGN 8.12). */}}
   <summary id="{{.SummaryID}}"><span class="player-actions__name" translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}} <span class="badge badge--online">{{t "server.players.online"}}</span>{{if $row.HavePlayTime}} <span class="hint player-actions__total">{{msg $row.TotalText}}</span>{{end}}<span class="visually-hidden">{{t "server.players.actions_hidden"}}</span></summary>
-  {{- /* While the admin list cannot be read, the panel's note says why Make admin is missing; the actions are described by it (SPEC 17). */}}
-  <div class="actions"{{if .AdminListUnreadable}} role="group" aria-describedby="server-players-adminlist"{{end}}>
+  {{- /* While the admin list cannot be read, the panel's note says why Make admin is missing; each action is described by it, so a screen reader hears why with the button rather than a bare "grouping" (SPEC 17). */}}
+  {{- $note := .AdminListUnreadable}}
+  <div class="actions">
     {{- range .AtOnce}}
     <form method="post" action="{{.Path}}">
       <input type="hidden" name="name" value="{{.Name}}">
       <input type="hidden" name="return" value="{{.Return}}">
-      <button type="submit" class="button" id="{{.ID}}">{{msg .Word}}<span class="visually-hidden"> {{.Name}}</span></button>
+      <button type="submit" class="button" id="{{.ID}}"{{if $note}} aria-describedby="server-players-adminlist"{{end}}>{{msg .Word}}<span class="visually-hidden"> {{.Name}}</span></button>
     </form>
     {{- end}}
-    <a href="{{.KickPath}}" class="button button--risky" id="{{.KickID}}">{{t "server.players.kick"}}<span class="visually-hidden"> {{.Name}}</span></a>
-    <a href="{{.BanPath}}" class="button button--risky" id="{{.BanID}}">{{t "server.players.ban"}}<span class="visually-hidden"> {{.Name}}</span></a>
+    <a href="{{.KickPath}}" class="button button--risky" id="{{.KickID}}"{{if $note}} aria-describedby="server-players-adminlist"{{end}}>{{t "server.players.kick"}}<span class="visually-hidden"> {{.Name}}</span></a>
+    <a href="{{.BanPath}}" class="button button--risky" id="{{.BanID}}"{{if $note}} aria-describedby="server-players-adminlist"{{end}}>{{t "server.players.ban"}}<span class="visually-hidden"> {{.Name}}</span></a>
   </div>
 </details>
 {{- else}}<span translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}} <span class="badge badge--online">{{t "server.players.online"}}</span>{{if $row.HavePlayTime}}<br><span class="hint">{{msg $row.TotalText}}</span>{{end}}{{end}}
