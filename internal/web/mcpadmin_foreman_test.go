@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -41,6 +42,7 @@ func newForemanRig(t *testing.T, env map[string]string) *foremanRig {
 	if err != nil {
 		t.Fatal(err)
 	}
+	n.UseResolver(offlineResolver)
 	sc, err := schedule.New(context.Background(), schedule.Config{
 		Game: noGame{}, Store: hn.store, Now: hn.clock.Now, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Active: func(context.Context) (string, string, bool, error) { return "", "", false, nil },
@@ -809,5 +811,24 @@ func TestMCPChangeWebhookAddressMovedSameHost(t *testing.T) {
 	}
 	if string(after.URL) != string(rotated.URL) {
 		t.Error("a stale code overwrote the newer address")
+	}
+}
+
+// SPEC 8.11, 14.12: add_webhook refuses a name that already stands for a
+// refused address on its first call, before any code.
+func TestMCPWebhookRefusesNameOfRefusedAddress(t *testing.T) {
+	r := newForemanRig(t, keyed)
+	r.n.UseResolver(func(_ context.Context, host string) ([]netip.Addr, error) {
+		if host == "metadata.example" {
+			return []netip.Addr{netip.MustParseAddr("169.254.169.254")}, nil
+		}
+		return offlineResolver(context.Background(), host)
+	})
+	res, out := r.run(t, "add_webhook", map[string]any{"preset": "generic", "url": "http://metadata.example/latest/meta-data"})
+	if !res.IsError || !strings.Contains(resultText(res), inEnglish(i18n.M("notify.url.refused"))) || out[confirmCodeKey] != nil {
+		t.Errorf("%s %s", resultText(res), asJSON(out))
+	}
+	if list, _ := r.n.List(context.Background()); len(list) != 0 {
+		t.Fatalf("stored %+v", list)
 	}
 }

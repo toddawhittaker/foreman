@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -66,12 +68,19 @@ func newTest(t *testing.T, key string) (*Notifier, *store.Store, *syncBuffer) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	n.UseResolver(offline)
 	tls := httptest.NewTLSServer(http.NotFoundHandler())
 	n.client.Transport = tls.Client().Transport
 	tls.Close()
 	n.timeout = 200 * time.Millisecond
 	n.backoff = []time.Duration{10 * time.Millisecond, 10 * time.Millisecond}
 	return n, st, logs
+}
+
+// offline is a name lookup that finds no name, so no test asks a real name
+// server.
+func offline(_ context.Context, host string) ([]netip.Addr, error) {
+	return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
 }
 
 // run starts delivery and stops it when the test ends.

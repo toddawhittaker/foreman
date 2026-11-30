@@ -148,7 +148,6 @@ func TestRefuseDockerByAddress(t *testing.T) {
 // refused address (DNS rebinding) connects nowhere.
 func TestGuardRefusesAtConnectTime(t *testing.T) {
 	g := newGuard()
-	g.setDocker("tcp://docker-proxy:2375")
 	f := &fakeNet{names: map[string][]string{
 		"rebind.example":  {"127.0.0.1"},
 		"mixed.example":   {"203.0.113.9", "169.254.169.254"},
@@ -165,6 +164,7 @@ func TestGuardRefusesAtConnectTime(t *testing.T) {
 		"nowhere.example": nil,
 	}}
 	f.install(g)
+	g.setDocker("tcp://docker-proxy:2375")
 	ctx := context.Background()
 	for _, addr := range []string{
 		"rebind.example:443", "mixed.example:443", "metadata.ex:80", "proxy-alias.ex:2375", "docker-proxy:2375",
@@ -312,7 +312,7 @@ func TestSaveLooksTheNameUp(t *testing.T) {
 		if _, err := n.Add(ctx, Setup{Preset: Generic, URL: secret.New(raw), Events: allEvents(), Lang: "en"}, "todd"); !errors.Is(err, ErrURLRefused) {
 			t.Errorf("%s: %v, want ErrURLRefused", raw, err)
 		}
-		if err := n.CheckTarget(raw); !errors.Is(err, ErrURLRefused) {
+		if err := n.CheckTarget(ctx, raw); !errors.Is(err, ErrURLRefused) {
 			t.Errorf("CheckTarget %s: %v, want ErrURLRefused", raw, err)
 		}
 	}

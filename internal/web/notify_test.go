@@ -2,7 +2,9 @@ package web
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
@@ -19,6 +21,12 @@ const hookToken = "hook-token-SECRET-4417" //nolint:gosec // a made-up address p
 
 var hookURL = "https://discord.com/api/webhooks/123/" + hookToken
 
+// offlineResolver finds no name, so a webhook saved in a test asks no real
+// name server.
+func offlineResolver(_ context.Context, host string) ([]netip.Addr, error) {
+	return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+}
+
 // notifyHarness is a harness whose handler has a notifier built as main
 // builds it, from the environment's secret key.
 type notifyHarness struct {
@@ -33,6 +41,7 @@ func newNotifyHarness(t *testing.T, env map[string]string) *notifyHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	n.UseResolver(offlineResolver)
 	h, err := NewHandler(Deps{Config: hn.cfg, Store: hn.store, Worlds: hn.worlds, Notifier: n, Log: hn.slog, Now: hn.clock.Now})
 	if err != nil {
 		t.Fatal(err)
@@ -316,6 +325,7 @@ func TestWebhookUnreadableAfterKeyChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	other.UseResolver(offlineResolver)
 	h, err := NewHandler(Deps{Config: nh.cfg, Store: nh.store, Worlds: nh.worlds, Notifier: other, Log: nh.slog, Now: nh.clock.Now})
 	if err != nil {
 		t.Fatal(err)
@@ -518,5 +528,26 @@ func TestWebhookFormRefusesUnreachableAddresses(t *testing.T) {
 	}
 	if got, _ := nh.n.Get(ctx, list[0].ID); got.Host != "192.168.1.20" {
 		t.Errorf("the edit saved a refused address: %+v", got)
+	}
+}
+
+// SPEC 8.11, 14.10: a name that already stands for this machine is refused
+// by the form when saved, as an address written out is.
+func TestWebhookFormRefusesNameOfRefusedAddress(t *testing.T) {
+	nh := newNotifyHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	nh.n.UseResolver(func(_ context.Context, host string) ([]netip.Addr, error) {
+		if host == "rebind.example" {
+			return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+		}
+		return offlineResolver(context.Background(), host)
+	})
+	c := nh.signIn()
+	rec := nh.post(PathNotifications+"/new", hookForm("generic", "https://rebind.example/"+hookToken), withCookie(c))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Webhooks may not reach") {
+		t.Errorf("%d\n%s", rec.Code, rec.Body.String())
+	}
+	nh.wantNoAddress("a refused form", rec.Body.String())
+	if list, _ := nh.n.List(context.Background()); len(list) != 0 {
+		t.Fatalf("stored %+v", list)
 	}
 }

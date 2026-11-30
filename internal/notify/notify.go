@@ -6,6 +6,8 @@ package notify
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -88,14 +90,22 @@ func New(rows Rows, key secret.Secret, log *slog.Logger) (*Notifier, error) {
 }
 
 // RefuseDocker makes webhooks refuse the Docker host or socket proxy that
-// dockerHost, the DOCKER_HOST value, names (SPEC 14.10). Call it before Run.
+// dockerHost, the DOCKER_HOST value, names (SPEC 14.10). It looks the name
+// up once, waiting up to two seconds. Call it before Run.
 func (n *Notifier) RefuseDocker(dockerHost string) { n.guard.setDocker(dockerHost) }
 
+// UseResolver replaces the name lookup webhooks use, when saved and when
+// connecting; tests use it to stay offline. Call it before RefuseDocker
+// and Run.
+func (n *Notifier) UseResolver(r Resolver) { n.guard.lookup = r }
+
 // CheckTarget refuses an address that names a host webhooks may not reach,
-// including the Docker connection RefuseDocker named. It looks nothing up;
-// the connection is checked again when made. The error never holds the
-// address.
-func (n *Notifier) CheckTarget(raw string) error { return n.guard.checkURL(strings.TrimSpace(raw)) }
+// including the Docker connection RefuseDocker named, or whose name stands
+// for one now. A lookup that fails refuses nothing: the connection is
+// checked again when made. The error never holds the address.
+func (n *Notifier) CheckTarget(ctx context.Context, raw string) error {
+	return n.guard.checkURL(ctx, strings.TrimSpace(raw))
+}
 
 // CanStore reports whether webhooks can be kept: a secret key is set.
 func (n *Notifier) CanStore() bool { return n != nil && n.box != nil }
@@ -111,6 +121,9 @@ type Webhook struct {
 	Unreadable bool
 	// Plain is set when the address is http://, so messages go unencrypted.
 	Plain bool
+	// Stamp is a digest of the stored row, its sealed address included, so
+	// it changes with any edit. It never holds the address.
+	Stamp string
 	off   map[Event]bool
 }
 
@@ -154,7 +167,20 @@ func (n *Notifier) view(r store.Webhook) Webhook {
 	raw, ok := n.open(r)
 	w.Unreadable = !ok
 	w.Plain = ok && isPlain(raw)
+	w.Stamp = stamp(r)
 	return w
+}
+
+// stamp digests a stored row. It hashes the sealed address, never the
+// opened one, so not even a guessable token can be tested against it.
+func stamp(r store.Webhook) string {
+	h := sha256.New()
+	for _, part := range []string{strconv.FormatInt(r.ID, 10), r.Preset, r.Host, r.EventsOff, r.Lang, r.UpdatedAt.UTC().Format(time.RFC3339Nano)} {
+		h.Write([]byte(part))
+		h.Write([]byte{0})
+	}
+	h.Write(r.URL)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // isPlain reports whether an address sends without encryption.
@@ -233,7 +259,7 @@ func (n *Notifier) Add(ctx context.Context, s Setup, by string) (Webhook, error)
 	if err := n.check(s); err != nil {
 		return Webhook{}, err
 	}
-	raw, host, err := n.address(s, "")
+	raw, host, err := n.address(ctx, s, "")
 	if err != nil {
 		return Webhook{}, err
 	}
@@ -269,7 +295,7 @@ func (n *Notifier) Update(ctx context.Context, id int64, s Setup, by string) (We
 	}
 	raw, host := "", ""
 	if s.changesAddress() {
-		if raw, host, err = n.address(s, stored); err != nil {
+		if raw, host, err = n.address(ctx, s, stored); err != nil {
 			return Webhook{}, err
 		}
 	} else if kept.Unreadable {
@@ -306,13 +332,13 @@ func (s Setup) changesAddress() bool {
 // from the two keys; a key left empty comes from stored, the opened
 // address of the same webhook when it already is Pushover. The error never
 // holds the address or a key.
-func (n *Notifier) address(s Setup, stored string) (raw, host string, err error) {
+func (n *Notifier) address(ctx context.Context, s Setup, stored string) (raw, host string, err error) {
 	if s.Preset != Pushover {
 		raw = strings.TrimSpace(s.URL.Reveal())
 		if host, err = CheckURL(s.Preset, raw); err != nil {
 			return "", "", err
 		}
-		if err := n.guard.checkURL(raw); err != nil {
+		if err := n.guard.checkURL(ctx, raw); err != nil {
 			return "", "", err
 		}
 		return raw, host, nil

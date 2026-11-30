@@ -319,7 +319,7 @@ func (s *server) mcpAddWebhook(ctx context.Context, req *mcp.CallToolRequest, in
 		lang = i18n.English
 	}
 	st := newSetup(notify.Preset(in.Preset), in.URL, in.AppToken, in.UserKey, on, lang)
-	if p := s.checkHook(st, nil); p.hasErrors() {
+	if p := s.checkHook(ctx, st, nil); p.hasErrors() {
 		return nil, mcpAddWebhookOut{}, mcpProblems("the webhook was not added", p.Problems())
 	}
 	if in.ConfirmCode == "" {
@@ -371,11 +371,12 @@ type mcpChangeWebhookOut struct {
 	Webhook mcpWebhook `json:"webhook"`
 }
 
-// webhookSeen is the state of a webhook a preview shows; a change to its
-// preset, host, language, events or address state makes the preview stale.
-// A new address on the same host does not.
+// webhookSeen is the state of a webhook a preview shows; any change to the
+// stored webhook makes the preview stale, a new address on the same host
+// included, so a confirm cannot overwrite a newer edit. The stamp is a
+// digest, never the address.
 func webhookSeen(hook notify.Webhook) string {
-	return fmt.Sprintf("%d %s %s %s %v %v %v", hook.ID, hook.Preset, hook.Host, hook.Lang, hook.OnEvents(), hook.Unreadable, hook.Plain)
+	return fmt.Sprintf("%d %s %s %s %v %v %v %s", hook.ID, hook.Preset, hook.Host, hook.Lang, hook.OnEvents(), hook.Unreadable, hook.Plain, hook.Stamp)
 }
 
 func (s *server) mcpChangeWebhook(ctx context.Context, req *mcp.CallToolRequest, in mcpChangeWebhookIn) (*mcp.CallToolResult, mcpChangeWebhookOut, error) {
@@ -405,7 +406,7 @@ func (s *server) mcpChangeWebhook(ctx context.Context, req *mcp.CallToolRequest,
 	// A new address is what an AI client steered by chat would change, so
 	// only that takes the confirm (SPEC 14.12, 21.8).
 	if st.Preset != notify.Pushover && st.URL.Reveal() != "" {
-		if p := s.checkHook(st, &hook); p.hasErrors() {
+		if p := s.checkHook(ctx, st, &hook); p.hasErrors() {
 			return nil, mcpChangeWebhookOut{}, mcpProblems("the webhook was not changed", p.Problems())
 		}
 		seen := webhookSeen(hook)

@@ -3,14 +3,15 @@ package notify
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
-	"net/url"
-	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -177,7 +178,7 @@ func (n *Notifier) attempt(ctx context.Context, t target, r request) (retry bool
 		return false, ErrAddressRefused.Error()
 	}
 	if err != nil {
-		return true, describe(err, t)
+		return true, describe(err)
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxResponseBytes))
 	_ = resp.Body.Close()
@@ -193,24 +194,25 @@ func (n *Notifier) attempt(ctx context.Context, t target, r request) (retry bool
 	}
 }
 
-// describe says why a request failed without the address: Go's errors name
-// the whole URL, so only the inner error is kept, and any trace of the
-// address in it is replaced by the host.
-func describe(err error, t target) string {
-	if errors.Is(err, context.DeadlineExceeded) {
+// describe says why a request failed in a fixed sentence. Go's errors can
+// hold the URL, its path or query, or a Location header the target sent,
+// any of which may hold the address's secret, so no error text is kept;
+// the log line names the host beside it.
+func describe(err error) string {
+	var dnsErr *net.DNSError
+	var netErr net.Error
+	var certErr *tls.CertificateVerificationError
+	var alert tls.AlertError
+	var header tls.RecordHeaderError
+	switch {
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
 		return "the target did not answer in time"
+	case errors.As(err, &dnsErr):
+		return "the target's name could not be looked up"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "the target refused the connection"
+	case errors.As(err, &certErr), errors.As(err, &alert), errors.As(err, &header):
+		return "the secure connection to the target failed"
 	}
-	var uerr *url.Error
-	if errors.As(err, &uerr) {
-		err = uerr.Err
-	}
-	msg := err.Error()
-	if u, perr := url.Parse(t.raw); perr == nil {
-		for _, s := range []string{t.raw, u.Path, u.RawQuery, u.EscapedPath()} {
-			if s != "" && s != "/" {
-				msg = strings.ReplaceAll(msg, s, "…")
-			}
-		}
-	}
-	return "the request failed: " + msg
+	return "the request failed, or the target's answer could not be read"
 }
