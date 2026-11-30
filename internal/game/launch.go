@@ -104,12 +104,16 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 	}
 	stale := c.dropContainerLocked(w)
 	// The container is fresh: Docker reports it created, with no restarts.
-	w.containerID, w.dockerStatus, w.logMark = cid, "created", w.logs.Mark()
-	w.seenRestarts, w.crashes, w.lastCrash = 0, nil, time.Time{}
-	w.stopping, w.crashLoop, w.crashedRun = false, false, false
+	w.containerFacts = containerFacts{
+		containerID: cid, dockerStatus: "created", logMark: w.logs.Mark(),
+		secrets: p.secrets, gameVersion: p.meta.GameVersion, image: p.image,
+	}
+	w.stopping = false
+	w.crashFacts = crashFacts{}
 	w.run = runState{save: p.save}
 	w.joins.Reset()
-	w.secrets, w.gameVersion, w.image = p.secrets, p.meta.GameVersion, p.image
+	// Kept as it was: unlike the other new-run sites, this one leaves the
+	// save count, which hears the last run ended from the map-loading line.
 	w.mu.Unlock()
 	closeRCON(stale)
 	o.show(StateStarting)
