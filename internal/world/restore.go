@@ -90,9 +90,11 @@ func (m *Manager) RestoreHeld(ctx context.Context, id, name, by string) (Snapsho
 		}
 	}
 	var old string
-	err = m.commitStaged(ctx, worlds, staging, id, snap, func() (err error) {
-		old, err = swapIn(worlds, staging, id)
-		return err
+	err = m.commitStaged(ctx, worlds, staging, id, snap, func() error {
+		return m.endingModRun(id, func() (err error) {
+			old, err = swapIn(worlds, staging, id)
+			return err
+		})
 	})
 	if err != nil {
 		return before, err
@@ -107,7 +109,7 @@ func (m *Manager) RestoreHeld(ctx context.Context, id, name, by string) (Snapsho
 	}
 	// Retention runs last, so it can never remove the snapshot being
 	// restored while its files are still needed.
-	m.pruneOrWarn(id)
+	m.pruneOrWarn(id, before.Name)
 	return before, nil
 }
 
@@ -211,7 +213,7 @@ func (m *Manager) restoreDeleted(ctx context.Context, id string, snap Snapshot) 
 		return err
 	}
 	err = m.commitStaged(ctx, worlds, staging, id, snap, func() error {
-		return worlds.Rename(staging, id)
+		return m.endingModRun(id, func() error { return worlds.Rename(staging, id) })
 	})
 	if err != nil {
 		_ = worlds.RemoveAll(staging)

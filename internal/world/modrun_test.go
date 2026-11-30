@@ -254,7 +254,7 @@ func TestARestoreOfASnapshotTakenDuringTheRunEndsTheRun(t *testing.T) {
 	if _, err := m.Restore(t.Context(), id, second.Name, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(dir, ModsDir, ModSettingsFile))
+	b, err := os.ReadFile(filepath.Join(dir, ModsDir, ModSettingsFile)) //nolint:gosec // the test's own temp folder
 	if err != nil || string(b) != "one" {
 		t.Fatalf("the undo reversed the change made before the restore: %q %v", b, err)
 	}
