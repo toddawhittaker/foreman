@@ -36,7 +36,13 @@ var mcpGolden struct {
 
 // mcpGoldenUnstable names the tests whose replies depend on timing, so
 // their record is not compared.
-var mcpGoldenUnstable = map[string]bool{"TestMCPActionStillRunning": true, "TestMCPActionOutlivesTheClient": true}
+var mcpGoldenUnstable = map[string]bool{
+	"TestMCPActionStillRunning":      true,
+	"TestMCPActionOutlivesTheClient": true,
+	// It polls recent_log until the last line arrives, so how many partial
+	// reads it records depends on timing.
+	"TestMCPRecentLogKeepsNewest200": true,
+}
 
 // The parts of a reply that differ from run to run.
 var mcpGoldenMasks = []struct {
