@@ -428,6 +428,7 @@
   "server.start.mods": "Hra se nespustila: {reason}.",
   "server.start.said": "Hra se nespustila. Factorio ohlásilo: {said}.",
   "server.start.stopped_loading": "Hra se nespustila: zastavila se během načítání.",
+  "server.start.stop_asked": "Spouštění skončilo, protože během spouštění bylo požádáno o zastavení. Hru je třeba spustit znovu, až má běžet.",
   "server.start.load_timeout": "Hra se nespustila: nedokončila načítání do {wait}.",
   "server.start.rcon_timeout": "Hra se nespustila: je načtená, ale neodpověděla přes RCON do {wait}.",
   "server.start.rcon_refused": "Hra se nespustila: je načtená, ale odmítla heslo RCON od Foremanu.",

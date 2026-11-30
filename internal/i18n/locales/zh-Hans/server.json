@@ -398,6 +398,7 @@
   "server.start.mods": "游戏没有启动：{reason}。",
   "server.start.said": "游戏没有启动。Factorio 报告：{said}。",
   "server.start.stopped_loading": "游戏没有启动：游戏在加载期间停止了。",
+  "server.start.stop_asked": "启动已结束，因为在游戏启动期间请求了停止。需要运行时请再次启动。",
   "server.start.load_timeout": "游戏没有启动：在 {wait} 内没有完成加载。",
   "server.start.rcon_timeout": "游戏没有启动：游戏已进入游戏状态，但在 {wait} 内没有通过 RCON 应答。",
   "server.start.rcon_refused": "游戏没有启动：游戏已进入游戏状态，但拒绝了 Foreman 的 RCON 密码。",

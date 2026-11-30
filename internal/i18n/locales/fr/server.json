@@ -413,6 +413,7 @@
   "server.start.mods": "Le jeu n’a pas démarré : {reason}.",
   "server.start.said": "Le jeu n’a pas démarré. Factorio a indiqué : {said}.",
   "server.start.stopped_loading": "Le jeu n’a pas démarré : il s’est arrêté pendant le chargement.",
+  "server.start.stop_asked": "Le démarrage a pris fin, car un arrêt a été demandé pendant que le jeu démarrait. Démarrez-le de nouveau quand vous voulez qu’il tourne.",
   "server.start.load_timeout": "Le jeu n’a pas démarré : il n’a pas fini de charger en {wait}.",
   "server.start.rcon_timeout": "Le jeu n’a pas démarré : il est chargé, mais n’a pas répondu par RCON en {wait}.",
   "server.start.rcon_refused": "Le jeu n’a pas démarré : il est chargé, mais il a refusé le mot de passe RCON de Foreman.",

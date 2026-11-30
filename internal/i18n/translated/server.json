@@ -461,6 +461,7 @@
   "server.start.rcon_refused": "4a441695",
   "server.start.rcon_timeout": "b1f732f8",
   "server.start.said": "2d2c8c3e",
+  "server.start.stop_asked": "305615cb",
   "server.start.stopped_loading": "210b23cf",
   "server.state.crash_looping": "16e414e6",
   "server.state.crashed": "4006e15c",

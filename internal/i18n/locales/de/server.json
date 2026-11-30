@@ -413,6 +413,7 @@
   "server.start.mods": "Das Spiel ist nicht gestartet: {reason}.",
   "server.start.said": "Das Spiel ist nicht gestartet. Factorio meldete: {said}.",
   "server.start.stopped_loading": "Das Spiel ist nicht gestartet: Es wurde beim Laden gestoppt.",
+  "server.start.stop_asked": "Der Start wurde beendet, weil während des Startens ein Stopp angefordert wurde. Starte das Spiel erneut, wenn es laufen soll.",
   "server.start.load_timeout": "Das Spiel ist nicht gestartet: Es wurde nicht innerhalb von {wait} fertig geladen.",
   "server.start.rcon_timeout": "Das Spiel ist nicht gestartet: Es ist geladen, hat aber nicht innerhalb von {wait} über RCON geantwortet.",
   "server.start.rcon_refused": "Das Spiel ist nicht gestartet: Es ist geladen, hat aber das RCON-Passwort von Foreman abgelehnt.",

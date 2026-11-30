@@ -413,6 +413,7 @@
   "server.start.mods": "The game did not start: {reason}.",
   "server.start.said": "The game did not start. Factorio said: {said}.",
   "server.start.stopped_loading": "The game did not start: the game stopped while it was loading.",
+  "server.start.stop_asked": "The start ended because a stop was asked while the game was starting. Start it again when you want it running.",
   "server.start.load_timeout": "The game did not start: it did not finish loading within {wait}.",
   "server.start.rcon_timeout": "The game did not start: it is in game but did not answer over RCON within {wait}.",
   "server.start.rcon_refused": "The game did not start: the game is in game, but it refused Foreman's RCON password.",
