@@ -5933,7 +5933,7 @@ stream's reconnect gap (#1109) and the e2e tests on the real clock
 (#1111). As in the audit batch, a task never mixed kinds: defects began with
 a failing test, rulings were pinned by a test, and refactorings pinned the
 behaviour first. The plan was #1185. The task pull requests were #1186 to
-#1214 (#1195 and #1202 were rebuilt as #1201 and #1206); this section and the SPEC
+#1214 and the integration fixes #1216 (#1195 and #1202 were rebuilt as #1201 and #1206); this section and the SPEC
 folds came in the fold's pull request. Its lasting rule on snapshot order
 is ADR 0040.
 
@@ -6034,7 +6034,7 @@ is ADR 0040.
   missing one is gone. A missing world is an error, not a missing file. A
   delete is refused while an action runs on the world, and the delete page,
   its post and the MCP preview agree (SPEC 5.2, 7, 14.5, 14.8).
-- **Integration review fixes (TI, #PRNUM).** A Stop that ends a start
+- **Integration review fixes (TI, #1216).** A Stop that ends a start
   reads as a note headed "The start was stopped", with the Stop's own
   "The server is stopped." as its Done, never as a failed start. Toasts
   read through `foremanSay`, and a live update that has a sentence reads
