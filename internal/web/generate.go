@@ -41,8 +41,8 @@ const generatedQuery = "generated"
 // three bytes for each of its characters (SPEC 14.6).
 const generateFormLimit = 4 * mapexchange.MaxInputBytes
 
-// modeSettingsID is the id of the map form's own error, above its settings.
-const modeSettingsID = "mode-settings"
+// mapFormErrorID is the id of the map form's own error, above its settings.
+const mapFormErrorID = "map-form-error"
 
 // favoriteChoiceID is the id of Generate's favorite select.
 const favoriteChoiceID = "favorite-choice"
@@ -172,7 +172,7 @@ func (f MapForm) Problems() []Problem {
 	all := []Problem{
 		{presetSelectID, f.PresetError},
 		{"exchange-string", f.ExchangeError},
-		{modeSettingsID, f.FormError},
+		{mapFormErrorID, f.FormError},
 	}
 	if !f.FromExchange {
 		all = append(all, f.SettingsProblems...)

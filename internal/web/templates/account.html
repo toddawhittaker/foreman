@@ -32,9 +32,9 @@
 {{- /* The state leads: whether mod downloads work is what an admin comes to learn. */}}
 {{- if not .FromEnv}}
 {{- if .Unreadable}}
-<div class="message message--warning" id="account-unreadable">
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "account.unreadable"}}{{if .CanStore}} {{t "account.unreadable.again"}}{{end}}</p>
-</div>
+{{template "message-open" (message "warning" nil "id" "account-unreadable")}}
+  <p>{{template "message-word" "warning"}} {{t "account.unreadable"}}{{if .CanStore}} {{t "account.unreadable.again"}}{{end}}</p>
+{{template "message-close"}}
 {{- else if .Stored}}
 <p class="page-intro" id="account-stored">{{tHTML "account.stored" "when" (momentUTC .UpdatedAt) "user" .UpdatedBy}}</p>
 {{- else}}
@@ -60,9 +60,7 @@
 <p>{{t "account.intro"}}</p>
 <p id="account-shared">{{t "account.shared"}}</p>
 </div>
-<div class="message message--note" id="account-nokey">
-  <p><strong>{{t "common.label.note"}}</strong> {{tHTML "account.nokey" "key" (code "FOREMAN_SECRET_KEY") "username" (code "FOREMAN_FACTORIO_USERNAME") "token" (code "FOREMAN_FACTORIO_TOKEN")}}</p>
-</div>
+{{template "message" (message "note" (tHTML "account.nokey" "key" (code "FOREMAN_SECRET_KEY") "username" (code "FOREMAN_FACTORIO_USERNAME") "token" (code "FOREMAN_FACTORIO_TOKEN")) "id" "account-nokey")}}
 {{- /* Without a secret key nothing can be stored, so the note above stands in for the form. */}}
 {{- with .Return}}
 <div class="actions"><a href="{{.}}" id="act-back">{{t "account.back"}}</a></div>
@@ -81,7 +79,7 @@
       <form method="post" action="{{.Path}}" class="panel" novalidate aria-labelledby="account-replace-summary">
         {{template "required-note"}}
         {{- if .Retype}}
-        <div class="message message--note"><p><strong>{{t "common.label.note"}}</strong> {{t "account.retype"}}</p></div>
+        {{template "message" (message "note" (t "account.retype"))}}
         {{- end}}
         {{template "account-fields" .}}
         {{- with .Return}}
@@ -125,7 +123,7 @@
   </div>
   <div class="setting-row__body">
     {{- if .Retype}}
-    <div class="message message--note"><p><strong>{{t "common.label.note"}}</strong> {{t "account.retype"}}</p></div>
+    {{template "message" (message "note" (t "account.retype"))}}
     {{- end}}
     {{template "account-fields" .}}
     {{- with .Return}}

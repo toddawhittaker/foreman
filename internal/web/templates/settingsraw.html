@@ -12,19 +12,13 @@
 {{template "pagehead" .}}
 {{with .Page}}
 {{- if not .ReadOnly.IsZero}}
-<div class="message message--note">
-  <p><strong>{{t "common.label.note"}}</strong> {{msg .ReadOnly}}</p>
-</div>
+{{template "message" (message "note" (msg .ReadOnly))}}
 {{- end}}
 {{- if .Unreadable}}
-<div class="message message--warning">
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "settings.raw.unreadable" "file" .File}}</p>
-</div>
+{{template "message" (message "warning" (t "settings.raw.unreadable" "file" .File))}}
 {{- end}}
 {{- if .Running}}
-<div class="message message--note">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "settings.note.running_raw"}}</p>
-</div>
+{{template "message" (message "note" (t "settings.note.running_raw"))}}
 {{- end}}
 <form method="post" action="{{.Path}}" class="panel" novalidate>
   {{template "summary" .Problems}}

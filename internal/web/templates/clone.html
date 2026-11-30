@@ -30,9 +30,7 @@
     {{- end}}
   </div>
   {{- if .RunningNote}}
-  <div class="message message--note">
-    <p><strong>{{t "common.label.note"}}</strong> {{t "worlds.clone.running"}}</p>
-  </div>
+  {{template "message" (message "note" (t "worlds.clone.running"))}}
   {{- end}}
   {{- if .SaveName}}
   <fieldset>

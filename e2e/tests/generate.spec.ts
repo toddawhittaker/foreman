@@ -948,7 +948,7 @@ test.describe("the Generate world button in forced colours", () => {
 });
 
 // SPEC 5.12: when the favorites cannot be read, step 1 says so where the
-// chooser stands, never that there are none, and the rest of the form works.
+// chooser stands, as an error, never that there are none, and the rest of the form works.
 test("step 1 says the favorites could not be read", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
   await setUp(page, foreman, fakeGame!);
   const dir = join(foreman.dataDir, "favorites");
@@ -956,6 +956,9 @@ test("step 1 says the favorites could not be read", { tag: "@looks" }, async ({ 
   try {
     await page.goto("/generate");
     await expect(page.locator("#favorite-chooser-unreadable")).toContainText("Foreman could not read the favorites.");
+    // A failure, so an Error box led by its word (DESIGN 7.3).
+    await expect(page.locator("#favorite-chooser-unreadable")).toHaveClass(/\bmessage--error\b/);
+    await expect(page.locator("#favorite-chooser-unreadable strong").first()).toHaveText("Error:");
     await expect(page.locator("#favorite-chooser-empty")).toHaveCount(0);
     await expect(page.locator("#generate-button")).toBeVisible();
     await checkPage(page);

@@ -28,22 +28,18 @@
       </select>
       <button type="submit" class="button" id="act-favorite-start">{{t "favorites.start.button"}}</button>
     </div>
-    {{- if not .Form.FavoriteError.IsZero}}
-    <p class="error" id="favorite-choice-error"><strong>{{t "common.error.label"}}</strong> {{msg .Form.FavoriteError}}</p>
-    {{- end}}
-  </div>
   {{- else if .FavoritesUnreadable}}
-  <div class="message message--warning" id="favorite-chooser-unreadable">
-    <p><strong>{{t "common.label.warning"}}</strong> {{t "favorites.start.unreadable"}}</p>
-  </div>
-  {{- if not .Form.FavoriteError.IsZero}}
-  <p class="error" id="favorite-choice-error"><strong>{{t "common.error.label"}}</strong> {{msg .Form.FavoriteError}}</p>
-  {{- end}}
+  {{- /* Not reading the favorites is a failure, so an Error (DESIGN 7.3). */}}
+  {{template "message" (message "error" (t "favorites.start.unreadable") "id" "favorite-chooser-unreadable")}}
   {{- else}}
   {{template "empty" (empty "worlds" (t "favorites.start.none") "favorite-chooser-empty")}}
+  {{- end}}
+  {{- /* The choice's error follows whichever stands; with a list it ends the list's field. */}}
   {{- if not .Form.FavoriteError.IsZero}}
   <p class="error" id="favorite-choice-error"><strong>{{t "common.error.label"}}</strong> {{msg .Form.FavoriteError}}</p>
   {{- end}}
+  {{- if .Favorites}}
+  </div>
   {{- end}}
   <div class="actions"><a href="{{.FavoritesPath}}" id="act-favorites">{{t "favorites.list.link"}}</a></div>
 </form>
@@ -56,12 +52,11 @@
   {{- with .Form}}
   {{- with .Favorite}}
   <input type="hidden" name="favorite" value="{{.ID}}">
-  <div class="message message--note" id="favorite-note" tabindex="-1" autofocus>
-    <p><strong>{{t "common.label.note"}}</strong> {{t "favorites.start.note" "name" .Name}}</p>
+  {{template "message-open" (message "note" (t "favorites.start.note" "name" .Name) "id" "favorite-note" "focus" true "autofocus" true)}}
     {{- if .Mods}}
     <p>{{t "favorites.start.mods" "count" (len .Mods)}}</p>
     {{- end}}
-  </div>
+  {{template "message-close"}}
   {{- end}}
   {{- /* The favorite's preset; its map files are read again when the world is made (SPEC 5.12). */}}
   {{- if .Favorite}}
@@ -116,7 +111,7 @@
   <p class="error" id="generate-preset" tabindex="-1"><strong>{{t "common.error.label"}}</strong> {{msg .PresetError}}</p>
   {{- end}}
   {{- if not .FormError.IsZero}}
-  <p class="error" id="mode-settings" tabindex="-1"><strong>{{t "common.error.label"}}</strong> {{msg .FormError}}</p>
+  <p class="error" id="map-form-error" tabindex="-1"><strong>{{t "common.error.label"}}</strong> {{msg .FormError}}</p>
   {{- end}}
   {{- end}}
   </div>

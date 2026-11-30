@@ -20,9 +20,7 @@
 {{template "pagehead" .}}
 {{with .Page}}
 {{- if not .Why.IsZero}}
-<div class="message message--note" id="newmap-why">
-  <p><strong>{{t "common.label.note"}}</strong> {{msg .Why}}</p>
-</div>
+{{template "message" (message "note" (msg .Why) "id" "newmap-why")}}
 <div class="actions"><a href="{{.WorldPath}}" class="button button--primary" id="newmap-to-world">{{t "newmap.to_world"}}</a></div>
 {{- else}}
 <p class="page-intro">{{t "newmap.intro" "name" .World.Name}}</p>
@@ -40,24 +38,22 @@
 {{- else}}
 <div id="newmap-body" data-ready="{{t "newmap.ready"}}">
 {{- if not .Builtin.IsZero}}
-<div class="message message--warning" id="newmap-builtin">
-  <p><strong>{{t "common.label.warning"}}</strong> {{msgHTML .Builtin}}</p>
+{{template "message-open" (message "warning" (msgHTML .Builtin) "id" "newmap-builtin")}}
   {{- if .BuiltinFailed}}
   <div class="actions">
     {{- with .BuiltinFix}}<a href="{{.Path}}" id="newmap-builtin-remove">{{msgHTML .Label}}</a>{{end -}}
     <a href="{{.ModsPath}}" id="newmap-builtin-mods">{{t "newmap.link.mods"}}</a></div>
   {{- end}}
-</div>
+{{template "message-close"}}
 {{- end}}
 {{- if .Gone}}
-<div class="message message--note" id="newmap-gone">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "newmap.gone.text" "count" (len .Gone)}}</p>
+{{template "message-open" (message "note" (t "newmap.gone.text" "count" (len .Gone)) "id" "newmap-gone")}}
   <ul>
     {{- range .Gone}}
     <li><code translate="no">{{.}}</code></li>
     {{- end}}
   </ul>
-</div>
+{{template "message-close"}}
 {{- end}}
 {{- /* autocomplete="off", as on Generate: Back would refill some fields and not the hidden ones (SPEC 5.6). */}}
 <form method="post" action="{{.Path}}" class="panel generate" id="generate-form" novalidate autocomplete="off" data-tab="{{.Form.Tab}}" data-ach-word="{{t "mapgen.achievement.warning"}}"{{if .Unsaved}} data-unsaved="1"{{end}}>
@@ -75,7 +71,7 @@
   <div id="map-section" class="map-section">
     <input type="hidden" id="filled-seed" name="filled_seed" value="{{.FilledSeed}}">
     {{- if not .FormError.IsZero}}
-    <p class="error" id="mode-settings" tabindex="-1"><strong>{{t "common.error.label"}}</strong> {{msg .FormError}}</p>
+    <p class="error" id="map-form-error" tabindex="-1"><strong>{{t "common.error.label"}}</strong> {{msg .FormError}}</p>
     {{- end}}
     <details class="disclosure mode-panel" id="exchange-fill"{{if not .ExchangeError.IsZero}} open{{end}}>
       <summary>{{t "newmap.exchange.summary"}}</summary>
@@ -109,9 +105,7 @@
     <template id="preview-failed">
       <section aria-labelledby="preview-failed-heading">
         <h2 id="preview-failed-heading">{{t "worlds.generate.preview.heading"}}</h2>
-        <div class="message message--error">
-          <p><strong>{{t "common.error.label"}}</strong> {{t "worlds.generate.preview.request_failed"}}</p>
-        </div>
+        {{template "message" (message "error" (t "worlds.generate.preview.request_failed"))}}
       </section>
     </template>
     {{- if .CanPreview}}
@@ -222,24 +216,22 @@
 
 {{/* As Generate's "achievements". Takes NewMapForm. */}}
 {{define "newmap-achievements" -}}
-<div class="message message--warning achievements" id="ach-summary"{{if not .Blocked}} hidden{{end}}>
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "mapgen.achievement.summary"}}</p>
+{{template "message-open" (message "warning" (t "mapgen.achievement.summary") "class" "achievements" "id" "ach-summary" "hidden" (not .Blocked))}}
   <ul>
     {{- range .Reasons}}
     <li data-reason="{{.Key}}"{{if not .Active}} hidden{{end}}>{{msg .Msg}}</li>
     {{- end}}
   </ul>
-</div>
+{{template "message-close"}}
 {{- end}}
 
 {{/* As Generate's "needs". Takes NewMapForm. */}}
 {{define "newmap-needs" -}}
-<div class="message message--warning achievements" id="need-summary"{{if not .MapGen.NeedsOff}} hidden{{end}}>
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "mapgen.need.summary"}}</p>
+{{template "message-open" (message "warning" (t "mapgen.need.summary") "class" "achievements" "id" "need-summary" "hidden" (not .MapGen.NeedsOff))}}
   <ul>
     {{- range .MapGen.Needs}}
     <li data-need-key="{{.NeedKey}}"{{if .Checked}} hidden{{end}}>{{msg .Need}}</li>
     {{- end}}
   </ul>
-</div>
+{{template "message-close"}}
 {{- end}}

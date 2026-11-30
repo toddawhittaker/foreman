@@ -17,7 +17,7 @@
   <p class="hint form-foot__note"{{with .NoteID}} id="{{.}}"{{end}}{{if .Status}} role="status"{{end}}>{{.Note}}</p>
   {{- end}}
   {{- with .Cancel}}
-  <a href="{{.}}" class="button button--ghost">{{$.CancelText}}</a>
+  <a href="{{.}}" class="button button--ghost"{{if $.DraftDrop}} data-draft-drop{{end}}>{{$.CancelText}}</a>
   {{- end}}
   <button type="submit" class="button button--primary"{{with .SubmitID}} id="{{.}}"{{end}}>{{.Submit}}</button>
 </div>
@@ -28,9 +28,18 @@
 <strong>{{if eq . "error"}}{{t "common.error.label"}}{{else if eq . "warning"}}{{t "common.label.warning"}}{{else if eq . "success"}}{{t "common.label.done"}}{{else if eq . "note"}}{{t "common.label.note"}}{{else}}{{messageWord .}}{{end}}</strong>
 {{- end}}
 
-{{- /* A one-paragraph message (DESIGN 7.3): the kind's tint, then its word before the body. Its input comes from the message function. */ -}}
+{{- /* A message box (DESIGN 7.3): the kind's tint, then its word before the body. The whole box when it holds one paragraph. Its input comes from the message function. */ -}}
 {{define "message" -}}
-<div class="message message--{{.Kind}}">
-  <p>{{template "message-word" .Kind}} {{.Body}}</p>
+{{template "message-open" .}}
 </div>
 {{- end}}
+
+{{- /* A message box's opening, for a box that holds more after its lead paragraph; message-close ends it. With no body the box writes its own lead paragraph, which starts with the message-word partial. */ -}}
+{{define "message-open" -}}
+<div class="message message--{{.Kind}}{{with .Class}} {{.}}{{end}}"{{with .ID}} id="{{.}}"{{end}}{{if .Focus}} tabindex="-1"{{end}}{{if .Autofocus}} autofocus{{end}}{{with .Role}} role="{{.}}"{{end}}{{with .Flip}} data-flip="{{.}}"{{end}}{{with .Hook}} data-hook="{{.}}"{{end}}{{if .Hidden}} hidden{{end}}>
+{{- with .Body}}
+  <p>{{template "message-word" $.Kind}} {{.}}</p>
+{{- end}}
+{{- end}}
+
+{{define "message-close"}}</div>{{end}}

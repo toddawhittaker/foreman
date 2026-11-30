@@ -149,14 +149,13 @@
 
 {{/* DESIGN 7.3 and 7.4. */}}
 {{define "design-messages" -}}
-<div class="message message--note"><p><strong>{{t "common.label.note"}}</strong> {{t "account.retype"}}</p></div>
-<div class="message message--success"><p><strong>{{t "common.label.done"}}</strong> {{t "server.done.snapshot_short"}}</p></div>
-<div class="message message--warning"><p><strong>{{t "common.label.warning"}}</strong> {{t "mapgen.achievement.warning"}}</p></div>
-<div class="message message--error"><p><strong>{{t "common.error.label"}}</strong> {{t "server.start.load_failed"}}</p></div>
-<div class="message message--warning">
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "server.disk.low" "free" "2.1 GB" "reserve" "5 GB"}}</p>
+{{template "message" (message "note" (t "account.retype"))}}
+{{template "message" (message "success" (t "server.done.snapshot_short"))}}
+{{template "message" (message "warning" (t "mapgen.achievement.warning"))}}
+{{template "message" (message "error" (t "server.start.load_failed"))}}
+{{template "message-open" (message "warning" (t "server.disk.low" "free" "2.1 GB" "reserve" "5 GB"))}}
   <div class="actions"><a href="{{snapshotsTabPath}}" class="button">{{t "server.disk.snapshots"}}</a></div>
-</div>
+{{template "message-close"}}
 {{- /* The Server plate's Undo row, as the page draws it under its actions once a Done toast has an undo. Its ids are the page's, so it is written out here. */}}
 <div class="actions result-undo">
   <a href="{{snapshotsTabPath}}" class="button">{{t "server.undo.restore"}}</a>

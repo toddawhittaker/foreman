@@ -7,20 +7,16 @@
 {{with .Page}}
 {{template "summary" .Problems}}
 {{- if not .Refusal.IsZero}}
-<div class="message message--error">
-  <p><strong>{{t "common.error.label"}}</strong> {{msgHTML .Refusal}}</p>
-</div>
+{{template "message" (message "error" (msgHTML .Refusal))}}
 <div class="actions"><a href="{{.WorldPath}}">{{t "server.back_to" "world" .To.Name}}</a></div>
 {{- else}}
 <section class="confirm">
   {{- if .Changed}}
-  <div class="message message--warning" id="action-changed" tabindex="-1" autofocus>
-    <p><strong>{{t "common.label.warning"}}</strong> {{msg .ChangedLead}}</p>
-  </div>
+  {{template "message" (message "warning" (msg .ChangedLead) "id" "action-changed" "focus" true "autofocus" true)}}
   {{- end}}
   {{- if .HasProblems}}
-  <div class="message {{if .CanAnyway}}message--warning{{else}}message--error{{end}}">
-    <p><strong>{{if .CanAnyway}}{{t "common.label.warning"}}{{else}}{{t "common.error.label"}}{{end}}</strong> {{msg .Lead}}</p>
+  {{- $kind := "error"}}{{if .CanAnyway}}{{$kind = "warning"}}{{end}}
+  {{template "message-open" (message $kind (msg .Lead))}}
     <ul>
       {{- range .CheckProblems}}
       <li>{{msgHTML .}}</li>
@@ -29,7 +25,7 @@
     {{- with .Fix}}
     <div class="actions">{{if .Post}}<form method="post" action="{{.Path}}"><button type="submit" class="button" id="act-fix">{{msg .Label}}</button></form>{{else}}<a href="{{.Path}}" class="button" id="act-fix">{{msg .Label}}</a>{{end}}</div>
     {{- end}}
-  </div>
+  {{template "message-close"}}
   {{- end}}
   <p>{{t "common.confirm.will"}}</p>
   <ul>

@@ -1002,7 +1002,7 @@ startPreviewWithForm(() => {
       e.preventDefault();
       // One download is prepared at a time; another link says so.
       // The same link says where its preparation is; another says one is on its way.
-      const news = a === prep.a ? words(prep.block.querySelector("[data-prep-failed]").hidden ? prep.block.querySelector("[data-prep-wait] .working__text") : prep.block.querySelector("[data-prep-failed]")) : strings["js.preview.prepare_busy"];
+      const news = a === prep.a ? words(prep.block.querySelector("[data-hook=prep-failed]").hidden ? prep.block.querySelector("[data-prep-wait] .working__text") : prep.block.querySelector("[data-hook=prep-failed]")) : strings["js.preview.prepare_busy"];
       // Another link is offered the Cancel of the one on its way.
       if (a !== prep.a) prep.block.querySelector("[data-prep-cancel]").focus();
       owed = news;
@@ -1059,7 +1059,7 @@ startPreviewWithForm(() => {
     const block = p.block;
     const wait = block.querySelector("[data-prep-wait]");
     const text = block.querySelector("[data-prep-wait] .working__text");
-    const failure = block.querySelector("[data-prep-failed]");
+    const failure = block.querySelector("[data-hook=prep-failed]");
     const retry = block.querySelector("[data-prep-retry]");
     const without = block.querySelector("[data-prep-without]");
     // The choice just made goes away, so focus moves to Cancel, which stays.

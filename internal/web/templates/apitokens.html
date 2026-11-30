@@ -91,9 +91,7 @@
   <form method="post" action="{{.Path}}" class="token-create" novalidate>
     {{- /* The access plates above hold the switches; here one note says what that means for this token, before it is made (SPEC 12.10). */}}
     {{- if not (or .MCPOn .APIOn)}}
-    <div class="message message--note" id="token-access-off">
-      <p><strong>{{t "common.label.note"}}</strong> {{t "apitokens.both_off"}}</p>
-    </div>
+    {{template "message" (message "note" (t "apitokens.both_off") "id" "token-access-off")}}
     {{- end}}
     {{template "required-note"}}
     <div class="field">
@@ -117,9 +115,7 @@
       {{- end}}
     </fieldset>
     {{- /* SPEC 14.19: the two-step confirm guards mistakes, not an AI steered by what it reads. */}}
-    <div class="message message--warning" id="scope-admin-warning">
-      <p><strong>{{t "common.label.warning"}}</strong> {{t "apitokens.create.admin_warning"}}</p>
-    </div>
+    {{template "message" (message "warning" (t "apitokens.create.admin_warning") "id" "scope-admin-warning")}}
     {{template "form-foot" (formFoot "submit" (t "apitokens.create.button") "submitID" "act-token-create")}}
   </form>
 </section>

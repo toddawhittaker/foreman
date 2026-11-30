@@ -10,10 +10,9 @@
 {{define "content" -}}
 {{template "pagehead" .}}
 {{- if .Page.SwitchWait}}
-<div class="message message--note">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "worlds.list.switch_wait"}}</p>
+{{template "message-open" (message "note" (t "worlds.list.switch_wait"))}}
   <div class="actions"><a href="{{serverPath}}">{{t "worlds.list.server_link"}}</a></div>
-</div>
+{{template "message-close"}}
 {{- end}}
 <section class="panel" aria-label="{{t "worlds.list.all"}}">
   {{- with .Page.Worlds}}

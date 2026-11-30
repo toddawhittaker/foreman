@@ -11,9 +11,9 @@
 {{with .Page}}
 {{template "summary" .Problems}}
 {{- if .NoAccount}}
-<div class="message message--note">
-  <p><strong>{{t "common.label.note"}}</strong> {{t "mods.no_account"}} <a href="{{.AccountPath}}" id="act-account">{{t "mods.no_account.link"}}</a></p>
-</div>
+{{template "message-open" (message "note" nil)}}
+  <p>{{template "message-word" "note"}} {{t "mods.no_account"}} <a href="{{.AccountPath}}" id="act-account">{{t "mods.no_account.link"}}</a></p>
+{{template "message-close"}}
 {{- end}}
 {{- /* The search page is the Mods tab's search without script: the same results and plan, as plain links and forms (SPEC 9.1). */}}
 <div class="split split--mods">

@@ -7,15 +7,13 @@
 {{with .Page}}
 {{template "summary" .Problems}}
 {{- if not .Error.IsZero}}
-<div class="message message--error" id="action-error" tabindex="-1" autofocus>
-  <p><strong>{{t "common.error.label"}}</strong> {{msg .Error}}</p>
+{{template "message-open" (message "error" (msg .Error) "id" "action-error" "focus" true "autofocus" true)}}
   <div class="actions"><a href="{{.Back}}">{{t "players.back"}}</a></div>
-</div>
+{{template "message-close"}}
 {{- else if and .Gone (not .IsBan)}}
-<div class="message message--note" id="player-gone" tabindex="-1" autofocus>
-  <p><strong>{{t "common.label.note"}}</strong> {{t "players.kick.gone" "name" .Name}}</p>
+{{template "message-open" (message "note" (t "players.kick.gone" "name" .Name) "id" "player-gone" "focus" true "autofocus" true)}}
   <div class="actions"><a href="{{.Back}}">{{t "players.back"}}</a></div>
-</div>
+{{template "message-close"}}
 {{- else}}
 <section class="confirm">
   <p>{{t "common.confirm.will"}}</p>

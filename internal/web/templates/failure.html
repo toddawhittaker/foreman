@@ -1,8 +1,8 @@
 {{/* The last action's error and what can be done next, on the Server page and on a world's own page. Takes *Failure. */}}
 {{define "server-failure" -}}
-<div class="message {{.Class}}">
+{{template "message-open" (message .Kind nil)}}
   {{- /* One problem reads as one sentence after the lead; several are a list (DESIGN 7.3). */}}
-  <p><strong>{{msg .Word}}</strong> {{if not .Earlier.IsZero}}{{tHTML "server.failure.earlier" "time" (momentUTC .Earlier) "message" .Message}}{{else}}{{msgHTML .Message}}{{end}}{{if eq (len .Problems) 1}} {{msgHTML (index .Problems 0)}}{{end}}{{with .Next}} <a href="{{.Path}}" id="act-failure-next">{{msg .Label}}</a>{{end}}</p>
+  <p>{{template "message-word" .Kind}} {{if not .Earlier.IsZero}}{{tHTML "server.failure.earlier" "time" (momentUTC .Earlier) "message" .Message}}{{else}}{{msgHTML .Message}}{{end}}{{if eq (len .Problems) 1}} {{msgHTML (index .Problems 0)}}{{end}}{{with .Next}} <a href="{{.Path}}" id="act-failure-next">{{msg .Label}}</a>{{end}}</p>
   {{- if gt (len .Problems) 1}}
   <ul>
     {{- range .Problems}}
@@ -79,5 +79,5 @@
   </div>
   </details>
   {{- end}}
-</div>
+{{template "message-close"}}
 {{- end}}

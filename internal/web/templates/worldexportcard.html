@@ -22,9 +22,7 @@
       <p id="export-left-out">{{t "worldfile.export.left_out"}} {{t "worldfile.export.audit"}}</p>
     </div>
     {{- /* The warning sits with the one action it is about, as the favorites export's does (DESIGN 7.11). */}}
-    <div class="message message--warning" id="export-warning">
-      <p><strong>{{t "common.label.warning"}}</strong> {{t "worldfile.export.warning"}}</p>
-    </div>
+    {{template "message" (message "warning" (t "worldfile.export.warning") "id" "export-warning")}}
     <div class="actions">
       <button type="submit" class="button" id="act-export-world" aria-describedby="export-warning export-running">{{t "worldfile.export.button"}}</button>
     </div>
