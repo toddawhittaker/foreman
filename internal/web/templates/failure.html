@@ -11,7 +11,7 @@
   </ul>
   {{- end}}
   {{- if and .Undo (not .Refused)}}
-  <p>{{t "server.failure.undo_text" "label" .UndoName}}</p>
+  <p>{{if .UndoText.IsZero}}{{t "server.failure.undo_text" "label" .UndoName}}{{else}}{{msg .UndoText}}{{end}}</p>
   {{- end}}
   {{- /* The main fix first, then the restore; going ahead anyway waits behind its own choice (SPEC 17.9). */}}
   {{- if or .Fix .Undo}}

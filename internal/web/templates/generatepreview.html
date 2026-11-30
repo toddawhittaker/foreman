@@ -115,7 +115,7 @@
       <div id="preview-chart-wait" hidden>{{template "working" (t "mapgen.chart.drawing")}}</div>
       <div id="preview-chart"></div>
       {{- /* The box the script shows when the chart fails, so its word comes from here; it comes without a page load, so it is an alert (DESIGN 7.3). */}}
-      <template id="preview-chart-failed"><div class="message message--error" role="alert">
+      <template id="preview-chart-failed"><div class="message message--error">
         <p>{{template "message-word" "error"}} {{t "mapgen.chart.failed"}}</p>
       </div></template>
     </div>

@@ -255,18 +255,8 @@ func settingsSeen(sw settingsWorld) string {
 // notes, then its steps.
 func settingsWill(p SettingsPreviewPage) []string {
 	var will []string
-	if p.Restart() {
-		will = append(will, inEnglish(i18n.M("settings.preview.restart")))
-	}
-	if p.TidyKept > 0 {
-		tidy := inEnglish(i18n.M("settings.preview.autosave_keep", "count", p.TidyKept))
-		if p.TidyRemoved > 0 {
-			tidy += " " + inEnglish(i18n.M("settings.preview.autosave_remove", "count", p.TidyRemoved))
-		}
-		will = append(will, tidy+" "+inEnglish(i18n.M("settings.preview.autosave_snapshot")))
-	}
-	if p.AdminsLive() {
-		will = append(will, inEnglish(i18n.M("settings.preview.admins_live")))
+	for _, n := range p.Notes() {
+		will = append(will, inEnglish(n.Text))
 	}
 	return append(will, inEnglishAll(p.Will())...)
 }

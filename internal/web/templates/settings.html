@@ -60,7 +60,7 @@
 </div>
 {{- end}}
 {{- if not .ReadOnly.IsZero}}
-<div class="message message--note">
+<div class="message message--note" id="settings-readonly">
   <p><strong>{{t "common.label.note"}}</strong> {{msg .ReadOnly}}</p>
 </div>
 {{- end}}
@@ -94,7 +94,7 @@
   {{- if .Edit}}
   <input type="hidden" name="edit" value="{{.Edit}}">
   {{- end}}
-  <fieldset id="settings-listing" data-section="listing"{{if not ($page.Show "listing")}} hidden{{end}}{{if not .Editable}} disabled{{end}}>
+  <fieldset id="settings-listing" data-section="listing"{{if not ($page.Show "listing")}} hidden{{end}}{{if not .Editable}} disabled aria-describedby="settings-readonly"{{end}}>
     <legend>{{t "settings.listing"}}</legend>
     <div class="setting-row__body">
     <div class="field">
@@ -120,7 +120,7 @@
     </div>
   </fieldset>
 
-  <fieldset id="settings-joining" data-section="players"{{if not ($page.Show "players")}} hidden{{end}}{{if not .Editable}} disabled{{end}}>
+  <fieldset id="settings-joining" data-section="players"{{if not ($page.Show "players")}} hidden{{end}}{{if not .Editable}} disabled aria-describedby="settings-readonly"{{end}}>
     <legend>{{t "settings.joining"}}</legend>
     <div class="setting-row__body">
     <fieldset>
@@ -177,7 +177,7 @@
     </div>
   </fieldset>
 
-  <fieldset id="settings-gameplay" data-section="gameplay"{{if not ($page.Show "gameplay")}} hidden{{end}}{{if not .Editable}} disabled{{end}}>
+  <fieldset id="settings-gameplay" data-section="gameplay"{{if not ($page.Show "gameplay")}} hidden{{end}}{{if not .Editable}} disabled aria-describedby="settings-readonly"{{end}}>
     <legend>{{t "settings.gameplay"}}</legend>
     <div class="setting-row__body">
     <div class="setting-check">
@@ -206,7 +206,7 @@
     </div>
   </fieldset>
 
-  <fieldset id="settings-saving" data-section="saving"{{if not ($page.Show "saving")}} hidden{{end}}{{if not .Editable}} disabled{{end}}>
+  <fieldset id="settings-saving" data-section="saving"{{if not ($page.Show "saving")}} hidden{{end}}{{if not .Editable}} disabled aria-describedby="settings-readonly"{{end}}>
     <legend>{{t "settings.saving"}}</legend>
     <div class="setting-row__body">
     <div class="field-pair">
@@ -243,7 +243,7 @@
     </div>
   </fieldset>
 
-  <fieldset id="settings-network" data-section="network"{{if not ($page.Show "network")}} hidden{{end}}{{if not .Editable}} disabled{{end}}>
+  <fieldset id="settings-network" data-section="network"{{if not ($page.Show "network")}} hidden{{end}}{{if not .Editable}} disabled aria-describedby="settings-readonly"{{end}}>
     <legend>{{t "settings.network"}}</legend>
     <div class="setting-row__body">
     <div class="field-pair">

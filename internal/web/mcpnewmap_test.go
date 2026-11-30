@@ -399,7 +399,7 @@ func TestMCPNewMapRefusesAWorldThatCannotTakeIt(t *testing.T) {
 	for _, c := range []struct {
 		name, id, set, get string
 	}{
-		// set_new_map words a refusal as step 3 does; get_new_map keeps its own.
+		// set_new_map words a refusal as step 4 does; get_new_map keeps its own.
 		{"with a save", made, inEnglish(i18n.M("newmap.why.made")), "already has a save"},
 		{"not waiting for a map", plain, inEnglish(i18n.M("newmap.why.made")), "not waiting for a new map"},
 		{"archived", archived, inEnglish(i18n.M("newmap.why.archived")), ""},
@@ -572,7 +572,7 @@ func TestMCPNewMapSaysWhenTheBuiltInPlanetsStandIn(t *testing.T) {
 		t.Errorf("get_new_map: %s", asJSON(out))
 	}
 	// Saving the built-in planets would drop the settings of the mods'
-	// planets, so set_new_map refuses as step 3 does, and writes nothing.
+	// planets, so set_new_map refuses as step 4 does, and writes nothing.
 	tree, audits := dataStat(t, r.worlds.Dirs()), len(r.audit())
 	res, _ := call(t, r.cs, "set_new_map", map[string]any{"world_id": id, "preset": "marathon"})
 	if want := inEnglish(i18n.M("newmap.error.builtin")); !res.IsError || resultText(res) != want {
@@ -603,7 +603,7 @@ func TestMCPSetNewMapRefusedWhenTheStateIsUnknown(t *testing.T) {
 }
 
 // SPEC 5.6: a world with a save is told its map is made even while its
-// server runs, as step 3 tells it.
+// server runs, as step 4 tells it.
 func TestMCPSetNewMapSaysTheMapIsMadeBeforeTheServerRuns(t *testing.T) {
 	r := newNMRig(t)
 	id := r.newMapWorld("Made", "2.1.24", false)

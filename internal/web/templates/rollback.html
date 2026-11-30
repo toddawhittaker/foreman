@@ -8,7 +8,7 @@
 {{template "summary" .Problems}}
 {{- if .Version}}
 <section class="confirm">
-  <p><strong>{{t "common.label.warning"}}</strong> {{t "server.rollback.warning" "from" .World.GameVersion "to" .Version}}</p>
+  <p>{{template "message-word" "warning"}} {{t "server.rollback.warning" "from" .World.GameVersion "to" .Version}}</p>
   <p>{{t "common.confirm.will"}}</p>
   <ul>
     {{- range .Will}}

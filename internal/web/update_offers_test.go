@@ -39,7 +39,7 @@ func TestUpdateDownloadFailureOffersTheNextStep(t *testing.T) {
 			`<a href="` + updatePath("base") + `" id="act-failure-next">Choose another version.</a>`}},
 		"pull failed": {updatePullFault, []string{
 			"Foreman could not download " + imageNew + ", so nothing changed. The details are in Foreman&#39;s log.",
-			`<a href="` + strings.ReplaceAll(retryUpdatePath("base"), "&", "&amp;") + `" class="button" id="act-fix">Try the update again</a>`}},
+			`<a href="` + strings.ReplaceAll(retryUpdatePath("base"), "&", "&amp;") + `" class="button" id="act-fix">Try the update to ` + newVersion + ` again</a>`}},
 	} {
 		p := serverCase(game.StateStopped, func(p *ServerPage) {
 			p.Result, p.HaveResult = actionResult{Action: game.AuditUpdate, Version: newVersion, Err: c.err}, true
@@ -141,9 +141,32 @@ func TestUpdatePullFailureOnTheServerPage(t *testing.T) {
 	}
 	retry := updatePath(id) + "?" + url.Values{"game_version": {other}}.Encode()
 	page := g.get(PathServerResult)
-	g.wantContains("pull failed", page, `<a href="`+retry+`" class="button" id="act-fix">Try the update again</a>`)
+	g.wantContains("pull failed", page, `<a href="`+retry+`" class="button" id="act-fix">Try the update to `+other+` again</a>`)
 	g.wantMissing("pull failed", page, "rate limit")
 	unchanged()
 	// The offer opens the same update's confirmation, its version filled in.
 	g.wantContains("retry", g.get(retry), `name="game_version_opened" value="`+other+`"`)
+}
+
+// SPEC 10.3, 10.4, 17.9: an update whose check before the start failed
+// after it set the new version says the version was set, and tells the two
+// ways on apart: keep the new version by fixing the world, or undo the
+// update with the rollback, whose sentence matches its button. Nothing in
+// it speaks of a start the admin never asked for.
+func TestFailedUpdateCheckWordsTheUpdateAndItsRollback(t *testing.T) {
+	afterCheck := &game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Kind: world.ProblemSaveNewer,
+		Save: "base.zip", SaveVersion: "2.1.30", GameVersion: newVersion, Text: "The save is newer."}}}}
+	p := serverCase(game.StateStopped, func(p *ServerPage) {
+		p.World.GameVersion = newVersion
+		p.Result, p.HaveResult = actionResult{Action: game.AuditUpdate, Version: newVersion, Err: afterCheck}, true
+		p.Rollback = &RollbackOffer{Snapshot: world.Snapshot{Name: "snap-1"}, Version: oldVersion, Path: rollbackPath("base")}
+	})
+	html := fragmentHTML(t, p, "server-control")
+	wantAll(t, "after the version", html,
+		" to Factorio "+newVersion+" but did not start it again:",
+		"To undo the update, roll back to "+oldVersion+": that puts Factorio "+oldVersion+" back with the save from before the update.",
+		`id="act-undo-failed">Roll back to `+oldVersion+`</a>`,
+		"<strong>Note:</strong> Foreman refused the start after the update to Factorio "+newVersion+", for the reason above. To keep Factorio "+newVersion+", fix the world first, then try to start it again.",
+		">Try to start again<")
+	wantNone(t, "after the version", html, "did not update the game version", "refused the last start", "restore that snapshot")
 }

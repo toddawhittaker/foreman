@@ -401,10 +401,15 @@ func (p ServerPage) StartBlocked() i18n.Msg {
 	if p.Status.State == game.StateCrashLooping {
 		return i18n.M("server.blocked.crash_loop", "world", p.World.Name)
 	}
-	if p.startRefused() && !p.OffersAnyway() {
-		return i18n.M("server.blocked.refused", "world", p.World.Name)
+	if !p.startRefused() || p.OffersAnyway() {
+		return i18n.Msg{}
 	}
-	return i18n.Msg{}
+	// The last action was the update, so the line names it, and fixing the
+	// world is the way to keep its new version; the box offers the rollback.
+	if p.Result.Action == game.AuditUpdate {
+		return i18n.M("server.blocked.update", "version", p.Result.Version)
+	}
+	return i18n.M("server.blocked.refused", "world", p.World.Name)
 }
 
 // startRefused reports whether the last result is the pre-start check
@@ -417,15 +422,21 @@ func (p ServerPage) startRefused() bool {
 		return false
 	}
 	err := p.Result.Err
-	_, failedCheck := errors.AsType[*game.PrecheckError](err)
-	failedCheck = failedCheck && !game.IsRefusal(err)
 	switch p.Result.Action {
 	case game.AuditStart, game.AuditRestart:
-		return game.IsRefusal(err) || failedCheck
+		return game.IsRefusal(err) || checkFailed(err)
 	case game.AuditUpdate:
-		return failedCheck
+		return checkFailed(err)
 	}
 	return false
+}
+
+// checkFailed reports whether err is the pre-start check run after the
+// action had changed something, which failed the action rather than
+// refusing it (SPEC 7.4).
+func checkFailed(err error) bool {
+	_, ok := errors.AsType[*game.PrecheckError](err)
+	return ok && !game.IsRefusal(err)
 }
 
 // OffersAnyway reports whether the last result's box offers to go ahead
@@ -802,6 +813,9 @@ type Failure struct {
 	// UndoButton, when set, is the Undo button's whole label, so an action
 	// undone the same way after success and after failure reads the same.
 	UndoButton i18n.Msg
+	// UndoText, when set, is the sentence before the Undo button, matching
+	// UndoButton.
+	UndoText i18n.Msg
 	// Fix is the main fix a refusal offers first, such as matching the
 	// world's mods to its save (SPEC 9.8, 17.9), or nil.
 	Fix *Offer
@@ -863,6 +877,7 @@ func (p ServerPage) Failure() *Failure {
 	if r := p.Rollback; r != nil && p.Result.Action == game.AuditUpdate {
 		f.Undo, f.UndoPath, f.UndoLabel = r.Snapshot.Name, r.Path, i18n.M("worlds.snapshot.label.before_update")
 		f.UndoButton = i18n.M("server.undo.update", "version", r.Version)
+		f.UndoText = i18n.M("server.failure.undo_update_text", "label", f.UndoLabel, "version", r.Version)
 	}
 	if p.Crashed() && p.CrashLeads() {
 		f.Earlier = p.Result.At
@@ -879,6 +894,11 @@ func (p ServerPage) Failure() *Failure {
 		lead := precheckLeadFor(pe.Check, switching, name)
 		if p.Result.Action == game.AuditUpdate {
 			lead = updatePrecheckLead(pe.Check, p.World.Name, p.Result.Version)
+			// The check after the new version was set failed the start
+			// that follows it, so the update itself is done (SPEC 10.3).
+			if checkFailed(err) {
+				lead = i18n.M("server.precheck.update_set", "world", p.World.Name, "version", p.Result.Version)
+			}
 		}
 		f.setPrecheck(pe, lead, p.resultWorldID())
 		if pe.Check.CanStartAnyway() {

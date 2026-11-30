@@ -545,9 +545,10 @@ startPreviewWithForm(() => {
     const reply = html && new DOMParser().parseFromString(html, "text/html").getElementById("chart-reply");
     if (!reply) {
       // The server sent the box, so its bold word and its words are in the
-      // page's language. It is an alert, which says its word and sentence
-      // once, so the announcer stays quiet (DESIGN 7.3).
+      // page's language. An alert added after load is often missed (VoiceOver
+      // on iOS), so the announcer says the box once and the box has no role.
       slot.replaceChildren(el("preview-chart-failed").content.cloneNode(true));
+      announce(words(slot.querySelector(".message")));
       return;
     }
     slot.replaceChildren(...reply.childNodes);

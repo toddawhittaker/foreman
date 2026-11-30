@@ -720,6 +720,36 @@ type SettingsPreviewPage struct {
 	TidyKept, TidyRemoved int
 }
 
+// PreviewNote is one note the settings preview shows before its steps. ID,
+// when set, is the note box's id.
+type PreviewNote struct {
+	ID   string
+	Text i18n.Msg
+}
+
+// Notes is the preview page's notes, which the change_game_settings preview
+// gives before its steps (SPEC 11.3, 11.6, 21.8): the restart the change
+// needs, the autosave tidy it sets off, and admins changed in the running
+// game.
+func (p SettingsPreviewPage) Notes() []PreviewNote {
+	var notes []PreviewNote
+	if p.Restart() {
+		notes = append(notes, PreviewNote{Text: i18n.M("settings.preview.restart")})
+	}
+	if p.TidyKept > 0 {
+		parts := []i18n.Msg{i18n.M("settings.preview.autosave_keep", "count", p.TidyKept)}
+		if p.TidyRemoved > 0 {
+			parts = append(parts, i18n.M("settings.preview.autosave_remove", "count", p.TidyRemoved))
+		}
+		parts = append(parts, i18n.M("settings.preview.autosave_snapshot"))
+		notes = append(notes, PreviewNote{ID: "autosave-tidy", Text: join(parts[0], parts[1:]...)})
+	}
+	if p.AdminsLive() {
+		notes = append(notes, PreviewNote{Text: i18n.M("settings.preview.admins_live")})
+	}
+	return notes
+}
+
 // Will is the preview page's numbered steps, which the change_game_settings
 // preview gives after the page's notes (SPEC 11.3, 21.8).
 func (p SettingsPreviewPage) Will() []i18n.Msg {

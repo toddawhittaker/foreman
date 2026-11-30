@@ -7,7 +7,7 @@
 {{template "pagehead" $}}
 {{- range .RollbackWarnings}}
 <div class="message message--warning">
-  <p><strong>{{t "common.label.warning"}}</strong> {{msgHTML .}}</p>
+  <p>{{template "message-word" "warning"}} {{msgHTML .}}</p>
 </div>
 {{- end}}
 {{- if .Going}}
