@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -52,13 +53,39 @@ func (h *webhookReceiver) got() []string {
 // SPEC 8.10, 8.12: on the real 2.1 game a start, a stop and a corrupt-save
 // crash each send one webhook, and a Foreman restart sends none again.
 // Joins and leaves need a game client, which no test has.
+// reachableAddr is an address of this machine a webhook may post to: not
+// loopback or link-local. Docker's bridge gives one wherever the game runs.
+func reachableAddr(t *testing.T) string {
+	t.Helper()
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && n.IP.IsGlobalUnicast() {
+			return n.IP.String()
+		}
+	}
+	t.Fatal("this machine has no address other than loopback for the webhook receiver")
+	return ""
+}
+
 func TestRealGameEvents(t *testing.T) {
 	e := newGameEnv(t)
 	e.requireImage(t, ImageRef("2.1.24"))
 	ctx := context.Background()
 
 	recv := &webhookReceiver{}
-	srv := httptest.NewServer(recv)
+	// Webhooks may not reach loopback (SPEC 14.10), so the receiver
+	// listens on one of this machine's other addresses.
+	ln, err := net.Listen("tcp", net.JoinHostPort(reachableAddr(t), "0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewUnstartedServer(recv)
+	_ = srv.Listener.Close()
+	srv.Listener = ln
+	srv.Start()
 	defer srv.Close()
 	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "foreman.db"))
 	if err != nil {

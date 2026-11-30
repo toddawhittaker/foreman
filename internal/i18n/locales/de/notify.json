@@ -46,6 +46,7 @@
   "notify.url.plain": "Nachrichten an eine http://-Adresse werden unverschlüsselt gesendet.",
   "notify.url.unreadable": "Die gespeicherte Adresse kann nicht gelesen werden. Gib die Adresse erneut ein.",
   "notify.url.user": "Gib eine Adresse ohne Benutzernamen und Passwort ein.",
+  "notify.url.refused": "Gib eine Adresse auf einem anderen Rechner ein. Webhooks dürfen weder Foremans eigenen Rechner (localhost) noch eine link-lokale Adresse wie 169.254.169.254 oder die Docker-Verbindung erreichen, die Foreman nutzt.",
   "notify.url.discord": "Gib eine Discord-Webhook-Adresse ein. Sie beginnt mit https://discord.com/api/webhooks/.",
   "notify.url.ntfy": "Gib die Adresse eines ntfy-Themas ein, etwa https://ntfy.sh/dein-thema.",
   "notify.url.preset": "Gib die Adresse erneut ein, um den Dienst zu ändern.",

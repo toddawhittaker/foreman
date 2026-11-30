@@ -56,6 +56,7 @@ type Notifier struct {
 	// client follows no redirect (SPEC 14.10); each attempt has its own
 	// timeout, and backoff holds the wait before each retry.
 	client  *http.Client
+	guard   *guard
 	timeout time.Duration
 	backoff []time.Duration
 }
@@ -63,12 +64,14 @@ type Notifier struct {
 // New builds a Notifier. key is FOREMAN_SECRET_KEY, empty when unset: then
 // no webhook can be stored or read. Call Run to start delivering.
 func New(rows Rows, key secret.Secret, log *slog.Logger) (*Notifier, error) {
+	g := newGuard()
 	n := &Notifier{
 		rows:  rows,
 		log:   log,
 		now:   time.Now,
 		queue: make(chan Message, QueueSize),
-		client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+		guard: g,
+		client: &http.Client{Transport: g.transport(), CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		}},
 		timeout: 5 * time.Second,
@@ -83,6 +86,16 @@ func New(rows Rows, key secret.Secret, log *slog.Logger) (*Notifier, error) {
 	}
 	return n, nil
 }
+
+// RefuseDocker makes webhooks refuse the Docker host or socket proxy that
+// dockerHost, the DOCKER_HOST value, names (SPEC 14.10). Call it before Run.
+func (n *Notifier) RefuseDocker(dockerHost string) { n.guard.setDocker(dockerHost) }
+
+// CheckTarget refuses an address that names a host webhooks may not reach,
+// including the Docker connection RefuseDocker named. It looks nothing up;
+// the connection is checked again when made. The error never holds the
+// address.
+func (n *Notifier) CheckTarget(raw string) error { return n.guard.checkURL(strings.TrimSpace(raw)) }
 
 // CanStore reports whether webhooks can be kept: a secret key is set.
 func (n *Notifier) CanStore() bool { return n != nil && n.box != nil }
@@ -296,8 +309,13 @@ func (s Setup) changesAddress() bool {
 func (n *Notifier) address(s Setup, stored string) (raw, host string, err error) {
 	if s.Preset != Pushover {
 		raw = strings.TrimSpace(s.URL.Reveal())
-		host, err = CheckURL(s.Preset, raw)
-		return raw, host, err
+		if host, err = CheckURL(s.Preset, raw); err != nil {
+			return "", "", err
+		}
+		if err := n.guard.checkURL(raw); err != nil {
+			return "", "", err
+		}
+		return raw, host, nil
 	}
 	_, token, user := pushoverKeys(stored)
 	if t := s.AppToken.Reveal(); t != "" {

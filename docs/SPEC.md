@@ -2261,7 +2261,12 @@ it.
   with a warning that messages then go unencrypted. It has a host, no user
   name or password, no space or control character, and at most 2,048
   characters. A Discord address is on discord.com (or discordapp.com) under
-  `/api/webhooks/`; an ntfy address names a topic. Webhook addresses and
+  `/api/webhooks/`; an ntfy address names a topic. An address that is or
+  resolves to loopback (`localhost` included), a link-local address
+  (169.254.169.254 included), the unspecified address, or the host and port
+  of a `tcp://` `DOCKER_HOST` is refused when saved and again on every
+  connection, so a name that resolves elsewhere later cannot pass; private
+  RFC 1918 and ULA addresses are allowed. Webhook addresses and
   Pushover keys are secrets (14.8). (P1)
 
 8.12. **Delivery.** Emitting an event never blocks or delays a server

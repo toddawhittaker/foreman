@@ -513,8 +513,23 @@ func urlProblem(err error) i18n.Msg {
 		return i18n.M("notify.url.discord")
 	case errors.Is(err, notify.ErrURLNoTopic):
 		return i18n.M("notify.url.ntfy")
+	case errors.Is(err, notify.ErrURLRefused):
+		return i18n.M("notify.url.refused")
 	}
 	return i18n.M("notify.url.invalid")
+}
+
+// checkHook is checkSetup plus the notifier's own refusal of an address
+// that names Foreman's Docker connection, which only the notifier knows.
+func (s *server) checkHook(st notify.Setup, kept *notify.Webhook) WebhookFormPage {
+	p := checkSetup(st, kept)
+	if p.hasErrors() || st.Preset == notify.Pushover || st.URL.Reveal() == "" {
+		return p
+	}
+	if err := s.notifier.CheckTarget(st.URL.Reveal()); err != nil {
+		p.URLError = urlProblem(err)
+	}
+	return p
 }
 
 func webhookAudit(w notify.Webhook) string {
@@ -525,7 +540,7 @@ func webhookAudit(w notify.Webhook) string {
 // under by. The page returned holds the form's problems when the setup is
 // refused, and nothing is stored then.
 func (s *server) addWebhook(ctx context.Context, by game.Actor, st notify.Setup) (notify.Webhook, WebhookFormPage, error) {
-	if p := checkSetup(st, nil); p.hasErrors() {
+	if p := s.checkHook(st, nil); p.hasErrors() {
 		return notify.Webhook{}, p, nil
 	}
 	hook, err := s.notifier.Add(ctx, st, by.Username)
@@ -593,7 +608,7 @@ func (s *server) handleWebhookEditForm(w http.ResponseWriter, r *http.Request, u
 // is refused, and nothing is stored then. The error is notify.ErrNoWebhook
 // when the webhook is gone.
 func (s *server) changeWebhook(ctx context.Context, by game.Actor, hook notify.Webhook, st notify.Setup) (notify.Webhook, WebhookFormPage, error) {
-	if p := checkSetup(st, &hook); p.hasErrors() {
+	if p := s.checkHook(st, &hook); p.hasErrors() {
 		return notify.Webhook{}, p, nil
 	}
 	saved, err := s.notifier.Update(ctx, hook.ID, st, by.Username)

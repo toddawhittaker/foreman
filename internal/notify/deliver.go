@@ -173,6 +173,9 @@ func (n *Notifier) attempt(ctx context.Context, t target, r request) (retry bool
 		req.Header.Set(k, v)
 	}
 	resp, err := n.client.Do(req)
+	if errors.Is(err, ErrAddressRefused) {
+		return false, ErrAddressRefused.Error()
+	}
 	if err != nil {
 		return true, describe(err, t)
 	}

@@ -46,6 +46,7 @@
   "notify.url.plain": "Los mensajes a una dirección http:// se envían sin cifrar.",
   "notify.url.unreadable": "No se puede leer la dirección guardada. Escribe de nuevo la dirección.",
   "notify.url.user": "Escribe una dirección sin nombre de usuario ni contraseña.",
+  "notify.url.refused": "Escribe una dirección de otro equipo. Los webhooks no pueden llegar al equipo de Foreman (localhost), a una dirección de enlace local como 169.254.169.254 ni a la conexión con Docker que usa Foreman.",
   "notify.url.discord": "Escribe una dirección de webhook de Discord. Empieza por https://discord.com/api/webhooks/.",
   "notify.url.ntfy": "Escribe la dirección de un tema de ntfy, como https://ntfy.sh/your-topic.",
   "notify.url.preset": "Escribe de nuevo la dirección para cambiar el servicio.",
