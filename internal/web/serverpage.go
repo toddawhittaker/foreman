@@ -232,9 +232,14 @@ func (p ServerPage) StateWord() i18n.Msg { return stateWord(p.Status.State) }
 // Reason says why the state is not known, or is zero.
 func (p ServerPage) Reason() i18n.Msg { return unknownMsg(p.Status.Unknown) }
 
-// GameVersion is the version the running game reports, else the world's.
+// GameVersion is the version the running game reports, else the world's,
+// or "" when the run's facts are not known, as the page and server_status
+// then show none (SPEC 7.1, 21.4).
 func (p ServerPage) GameVersion() string {
-	if p.Status.GameVersion != "" && p.FactsKnown() {
+	if !p.FactsKnown() {
+		return ""
+	}
+	if p.Status.GameVersion != "" {
 		return p.Status.GameVersion
 	}
 	return p.World.GameVersion
@@ -496,8 +501,7 @@ func (p ServerPage) opSuperseded() bool {
 }
 
 func (p ServerPage) CanStop() bool {
-	s := p.Status.State
-	return !p.Busy() && (s == game.StateRunning || s == game.StateCrashed)
+	return !p.Busy() && game.IsRunning(p.Status.State)
 }
 
 func (p ServerPage) CanRestart() bool {
@@ -565,13 +569,7 @@ func (p ServerPage) SnapshotLeads() bool {
 	return p.runControls() && p.Status.State != game.StateCrashed
 }
 
-func (p ServerPage) CanForceStop() bool {
-	switch p.Status.State {
-	case game.StateStopped, game.StateCrashLooping, game.StateUnknown:
-		return false
-	}
-	return true
-}
+func (p ServerPage) CanForceStop() bool { return game.MayForceStop(p.Status.State) }
 
 // ActionsNote explains the actions left out, or is zero.
 func (p ServerPage) ActionsNote() i18n.Msg {

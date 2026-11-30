@@ -2261,7 +2261,28 @@ it.
   with a warning that messages then go unencrypted. It has a host, no user
   name or password, no space or control character, and at most 2,048
   characters. A Discord address is on discord.com (or discordapp.com) under
-  `/api/webhooks/`; an ntfy address names a topic. Webhook addresses and
+  `/api/webhooks/`; an ntfy address names a topic. An address that is or
+  resolves to loopback (`localhost` included), a link-local address
+  (169.254.169.254 included), the unspecified address, or the host and port
+  of a `tcp://` `DOCKER_HOST` is refused when saved and again on every
+  connection, so a name that resolves elsewhere later cannot pass; private
+  RFC 1918 and ULA addresses are allowed. An address is checked as the
+  address it reaches: without an IPv6 zone, an IPv4-mapped address as
+  IPv4, and a NAT64 address (`64:ff9b::/96`) as the IPv4 address it
+  carries. An IPv4-compatible address (`::/96`) and one in the local-use
+  NAT64 prefix (`64:ff9b:1::/48`) are refused outright. A NAT64 prefix the
+  operator's network chose for itself cannot be known, so an address in
+  one is checked as written: an accepted risk. A host name that is not
+  ASCII, as typed, is refused when saved; the admin enters its punycode
+  (`xn--`) form. A name that cannot be looked up
+  within 2 seconds when saved is still saved and checked on each
+  connection. Every address the Docker host's name has resolved to stays
+  refused, so an answer that lacks one or a name that stops resolving
+  forgets nothing, and until it first resolves, its port is refused on
+  every address. A connection on that port looks the name up again first,
+  so a socket proxy that moves is refused at its new address at once; if
+  that lookup gets no answer within the attempt, the connection is
+  refused. Webhook addresses and
   Pushover keys are secrets (14.8). (P1)
 
 8.12. **Delivery.** Emitting an event never blocks or delays a server

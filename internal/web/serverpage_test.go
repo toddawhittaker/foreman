@@ -407,8 +407,8 @@ func TestRefusalBoxAndStepWord(t *testing.T) {
 	refused := func(anyway bool, action string, state game.State) ServerPage {
 		return serverCase(state, func(p *ServerPage) {
 			p.StopSeconds = 60
-			err := &game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Kind: world.ProblemModMissing,
-				Text: "a.zip uses m, but this world has no file for it.", Mods: []string{"m"}, StartAnyway: anyway}}}}
+			err := game.Refusal(&game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Kind: world.ProblemModMissing,
+				Text: "a.zip uses m, but this world has no file for it.", Mods: []string{"m"}, StartAnyway: anyway}}}})
 			p.Status.Operation = &game.Operation{Action: action, Done: true, Error: err.Error(), Steps: []game.Step{
 				{Name: game.StepCheck, State: game.StepFailed}, {Name: game.StepLoad, State: game.StepSkipped}}}
 			p.Result, p.HaveResult = actionResult{Action: action, Err: err}, true
@@ -478,10 +478,10 @@ func TestRefusalAnnouncementNamesTheChoice(t *testing.T) {
 	}
 }
 
-// SPEC 7.4, 17.9, DESIGN 7.4: a refused mod change states its one problem in
-// the lead, offers the main fix first and the restore second, and keeps
-// going ahead anyway, with its steps, behind its own choice. It never sends
-// the admin to copy files on the host.
+// SPEC 7.4, 17.9, DESIGN 7.4: a mod change the pre-start check stops, after
+// the change, states its one problem in the lead, offers the main fix first
+// and the restore second, and keeps going ahead anyway, with its steps,
+// behind its own choice. It never sends the admin to copy files on the host.
 func TestRefusalOrdersFixRestoreAnyway(t *testing.T) {
 	p := serverCase(game.StateRunning, func(p *ServerPage) {
 		err := &game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Kind: world.ProblemModMissing,
@@ -499,7 +499,7 @@ func TestRefusalOrdersFixRestoreAnyway(t *testing.T) {
 		}
 		at = i
 	}
-	for _, n := range []string{"<li>a.zip", "To put the world back", "cannot add mods", "on the host"} {
+	for _, n := range []string{"<li>a.zip", "cannot add mods", "on the host"} {
 		if strings.Contains(html, n) {
 			t.Errorf("has %q:\n%s", n, html)
 		}
@@ -542,5 +542,28 @@ func TestHighLoadIsWorded(t *testing.T) {
 		facts := fragmentHTML(t, p, "server-facts")
 		wantAll(t, c.name, facts, c.want...)
 		wantNone(t, c.name, facts, c.wantNone...)
+	}
+}
+
+// SPEC 7.4, 9.4, 17.9: the pre-start check after a mod change has stopped
+// the game and applied the mods is the change failing: its step reads
+// Failed, not Refused, and the fix it needs is still offered.
+func TestModsCheckAfterTheChangeReadsFailed(t *testing.T) {
+	p := serverCase(game.StateStopped, func(p *ServerPage) {
+		err := &game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Kind: world.ProblemModMissing,
+			Text: "a.zip uses m, but this world has no file for it.", Save: "a.zip", Mods: []string{"m"}, StartAnyway: true}}}}
+		p.Status.Operation = &game.Operation{Action: game.AuditMods, Done: true, Error: err.Error(), Steps: []game.Step{
+			{Name: game.StepStopContainer, State: game.StepDone}, {Name: game.StepSnapshotMods, State: game.StepDone}, {Name: game.StepApplyMods, State: game.StepDone},
+			{Name: game.StepCheck, State: game.StepFailed}, {Name: game.StepLoad, State: game.StepSkipped}}}
+		p.Result, p.HaveResult = actionResult{Action: game.AuditMods, Err: err, Undo: "20261107T100000Z"}, true
+	})
+	html := controlHTML(t, p)
+	for _, w := range []string{`step-state--failed">Failed<`, `id="act-fix"`} {
+		if !strings.Contains(html, w) {
+			t.Errorf("lacks %q:\n%s", w, html)
+		}
+	}
+	if strings.Contains(html, ">Refused<") {
+		t.Errorf("a mod change that changed the world reads Refused:\n%s", html)
 	}
 }

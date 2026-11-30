@@ -131,6 +131,27 @@ var gateCases = map[string]func(t *testing.T) gateCase{
 			}
 		}}
 	},
+	"add_webhook": func(t *testing.T) gateCase {
+		r := newForemanRig(t, keyed)
+		return gateCase{hn: r.harness, cs: r.cs, args: map[string]any{"preset": "discord", "url": hookURL}, secrets: []string{hookURL, hookToken}, still: func(t *testing.T) {
+			if list, err := r.n.List(context.Background()); err != nil || len(list) != 0 {
+				t.Errorf("the preview added a webhook: %+v %v", list, err)
+			}
+		}}
+	},
+	"change_webhook": func(t *testing.T) gateCase {
+		r := newForemanRig(t, keyed)
+		hook, err := r.n.Add(context.Background(), notify.Setup{Preset: notify.Discord, URL: secret.New(hookURL), Events: defaultEvents(), Lang: "en"}, "alice")
+		if err != nil {
+			t.Fatal(err)
+		}
+		const newURL = "https://ntfy.example.org/alerts-" + hookToken
+		return gateCase{hn: r.harness, cs: r.cs, args: map[string]any{"webhook_id": hook.ID, "preset": "ntfy", "url": newURL}, secrets: []string{hookURL, hookToken, newURL}, still: func(t *testing.T) {
+			if list, err := r.n.List(context.Background()); err != nil || len(list) != 1 || list[0].Host != "discord.com" {
+				t.Errorf("the preview changed the webhook: %+v %v", list, err)
+			}
+		}}
+	},
 	"delete_webhook": func(t *testing.T) gateCase {
 		r := newForemanRig(t, keyed)
 		hook, err := r.n.Add(context.Background(), notify.Setup{Preset: notify.Discord, URL: secret.New(hookURL), Events: defaultEvents(), Lang: "en"}, "alice")

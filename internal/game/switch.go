@@ -150,6 +150,10 @@ func (c *Controller) planSwitch(ctx context.Context, from, to string, portal boo
 		return SwitchPlan{}, err
 	}
 	cont, found, err := c.ourContainer(ctx, to)
+	if errors.Is(err, ErrForeign) {
+		// Found before anything is done, so the switch is refused.
+		return SwitchPlan{}, &refusalError{err}
+	}
 	if err != nil {
 		return SwitchPlan{}, err
 	}
