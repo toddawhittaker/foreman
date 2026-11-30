@@ -11,7 +11,7 @@ func TestStateRules(t *testing.T) {
 		StateStarting:     {true, true, true},
 		StateRunning:      {true, true, true},
 		StateStopping:     {true, true, false},
-		StateCrashed:      {true, true, false},
+		StateCrashed:      {true, true, true}, // its container may be up again at any moment
 		StateCrashLooping: {false, false, false},
 		StateUnknown:      {false, false, false},
 	}
