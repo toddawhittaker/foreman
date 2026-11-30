@@ -162,12 +162,12 @@ func updateVersion(picked, typed, opened string) string {
 }
 
 // Paths the pages link and post to.
-func (p UpdatePage) Path() string      { return worldPath(p.World.ID) + "/update" }
+func (p UpdatePage) Path() string      { return updatePath(p.World.ID) }
 func (p UpdatePage) WorldPath() string { return worldPath(p.World.ID) }
 func (p UpdatePage) VersionsPath() string {
 	return versionsPath(p.World.GameVersion, p.Target)
 }
 func (p RollbackPage) Path() string      { return withReturn(rollbackPath(p.World.ID), p.Return) }
 func (p RollbackPage) WorldPath() string { return cmp.Or(p.Return, worldPath(p.World.ID)) }
-func (p WorldPage) UpdatePath() string   { return worldPath(p.World.ID) + "/update" }
+func (p WorldPage) UpdatePath() string   { return updatePath(p.World.ID) }
 func (ImportForm) VersionsPath() string  { return versionsPath("", "") }

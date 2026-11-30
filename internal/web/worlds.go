@@ -15,10 +15,14 @@ import (
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
-// A world's own pages hang off PathWorlds/{id}.
+// A world's own pages hang off PathWorld.
 const (
-	PathWorldDelete = "/worlds/{id}/delete"
-	PathDeleted     = "/deleted"
+	PathWorld          = "/worlds/{id}"
+	PathWorldRename    = "/worlds/{id}/rename"
+	PathWorldArchive   = "/worlds/{id}/archive"
+	PathWorldUnarchive = "/worlds/{id}/unarchive"
+	PathWorldDelete    = "/worlds/{id}/delete"
+	PathDeleted        = "/deleted"
 )
 
 // WorldsPage is the world list (SPEC 5.4, DESIGN 8.2).
@@ -108,11 +112,16 @@ func (WorldsPage) templateName() string { return "worlds" }
 
 func (WorldsPage) navItem() string { return PathWorlds + navPage }
 
-func worldPath(id string) string { return PathWorlds + "/" + id }
+// worldURL is a world route's pattern with id in place of {id}, so each
+// world URL is built from the pattern its handler is registered on.
+// TestWorldURLsRouteToTheirPatterns routes each builder's URL back.
+func worldURL(pattern, id string) string { return strings.Replace(pattern, "{id}", id, 1) }
 
-func savesPath(id string) string { return worldPath(id) + "/saves" }
+func worldPath(id string) string { return worldURL(PathWorld, id) }
 
-func unarchivePath(id string) string { return worldPath(id) + "/unarchive" }
+func savesPath(id string) string { return worldURL(patternSaves, id) }
+
+func unarchivePath(id string) string { return worldURL(PathWorldUnarchive, id) }
 
 // WorldTabs are the links between a world's pages; Current is the one shown
 // ("overview", "saves", "snapshots" or "settings"), and Settings is false for
@@ -137,14 +146,14 @@ func settingsTabs(id string, under bool) WorldTabs {
 	return WorldTabs{Path: worldPath(id), Current: "settings", Settings: true, Under: under}
 }
 
-func deletePath(id string) string { return worldPath(id) + "/delete" }
+func deletePath(id string) string { return worldURL(PathWorldDelete, id) }
 
 func (s *server) worldRoutes() {
 	s.mux.HandleFunc("GET "+PathWorlds, s.requireUser(s.handleWorlds))
-	s.mux.HandleFunc("GET "+PathWorlds+"/{id}", s.requireUser(s.handleWorld))
-	s.mux.HandleFunc("POST "+PathWorlds+"/{id}/rename", s.requireUser(s.handleRename))
-	s.mux.HandleFunc("POST "+PathWorlds+"/{id}/archive", s.requireUser(s.handleArchive))
-	s.mux.HandleFunc("POST "+PathWorlds+"/{id}/unarchive", s.requireUser(s.handleUnarchive))
+	s.mux.HandleFunc("GET "+PathWorld, s.requireUser(s.handleWorld))
+	s.mux.HandleFunc("POST "+PathWorldRename, s.requireUser(s.handleRename))
+	s.mux.HandleFunc("POST "+PathWorldArchive, s.requireUser(s.handleArchive))
+	s.mux.HandleFunc("POST "+PathWorldUnarchive, s.requireUser(s.handleUnarchive))
 	s.mux.HandleFunc("GET "+PathWorldDelete, s.requireUser(s.handleDeleteForm))
 	s.mux.HandleFunc("POST "+PathWorldDelete, s.requireUser(s.handleDelete))
 	s.deletedRoutes()
@@ -245,10 +254,10 @@ func (p WorldPage) Problems() []Problem { return problems(Problem{"name", p.Name
 
 // Paths the world page links and posts to.
 func (p WorldPage) WorldPath() string     { return worldPath(p.World.ID) }
-func (p WorldPage) RenamePath() string    { return worldPath(p.World.ID) + "/rename" }
-func (p WorldPage) ArchivePath() string   { return worldPath(p.World.ID) + "/archive" }
+func (p WorldPage) RenamePath() string    { return worldURL(PathWorldRename, p.World.ID) }
+func (p WorldPage) ArchivePath() string   { return worldURL(PathWorldArchive, p.World.ID) }
 func (p WorldPage) UnarchivePath() string { return unarchivePath(p.World.ID) }
-func (p WorldPage) SnapshotsPath() string { return worldPath(p.World.ID) + "/snapshots" }
+func (p WorldPage) SnapshotsPath() string { return snapshotsPath(p.World.ID) }
 func (p WorldPage) DeletePath() string    { return deletePath(p.World.ID) }
 func (p WorldPage) SwitchPath() string    { return switchPath(p.World.ID) }
 func (p WorldPage) Tabs() WorldTabs       { return worldTabs(p.World, "overview") }

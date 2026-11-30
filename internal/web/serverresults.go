@@ -394,7 +394,7 @@ func (p ServerPage) MapNote() bool {
 func (p ServerPage) MapSettingsPath() string { return newMapPath(p.World.ID) }
 
 // DismissPath is where the Done message's close button posts.
-func (p ServerPage) DismissPath() string { return gamePath(p.World.ID, "dismiss-result") }
+func (p ServerPage) DismissPath() string { return worldURL(PathGameDismiss, p.World.ID) }
 
 // Undo offers to undo the change the Done message reports, at its own
 // confirmation page (VISION principle 1, SPEC 17.9), or is nil.
