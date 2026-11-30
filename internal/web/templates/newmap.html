@@ -1,12 +1,12 @@
 {{define "title"}}{{t "newmap.title"}}{{end}}
 
 {{define "scripts"}}
-{{- if .Page.ShowForm}}<script src="{{static "generate.js"}}" defer></script><script src="{{static "toggletip.js"}}" defer></script>
+{{- if .Page.ShowForm}}<script src="{{static "generateshared.js"}}" defer></script><script src="{{static "generate.js"}}" defer></script><script src="{{static "toggletip.js"}}" defer></script>
 {{- if .Page.CanPreview}}<script src="{{static "viewer.js"}}" defer></script><script src="{{static "preview.js"}}" defer></script>{{end}}
 {{- else if .Page.Loading}}
 {{- /* With script the form part is loaded after the page; without it the page
      reloads itself and the server waits for the planet list (SPEC 5.6). */}}
-<script src="{{static "generate.js"}}" defer></script><script src="{{static "toggletip.js"}}" defer></script>
+<script src="{{static "generateshared.js"}}" defer></script><script src="{{static "generate.js"}}" defer></script><script src="{{static "toggletip.js"}}" defer></script>
 {{- if .Page.CanPreview}}<script src="{{static "viewer.js"}}" defer></script><script src="{{static "preview.js"}}" defer></script>{{end}}
 <noscript><meta http-equiv="refresh" content="0; url={{.Page.WaitPath}}"></noscript>
 {{- end}}{{end}}
@@ -67,7 +67,6 @@
   <input type="hidden" name="name" value="{{.Name}}">
   <input type="hidden" name="game_version" value="{{.Version}}">
   {{- if .SpaceAge}}<input type="hidden" name="space_age" value="on">{{end}}
-  <input type="hidden" name="mode" value="settings">
   <div id="map-section" class="map-section">
     <input type="hidden" id="filled-seed" name="filled_seed" value="{{.FilledSeed}}">
     {{- if not .FormError.IsZero}}

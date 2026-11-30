@@ -9,41 +9,9 @@
 // redraw leaves the form in place. While a preview runs the buttons are
 // marked aria-disabled rather than disabled, so the one the person pressed
 // keeps focus. Leaving with unsaved settings asks first.
-// Step 4 of the guided Generate loads its form after the page (SPEC 5.6), so
-// the script starts once the form is in; every other page starts at once.
-function startGenerateWithForm(start) {
-  document.addEventListener("DOMContentLoaded", () => {
-    const load = document.getElementById("newmap-load");
-    if (!load) {
-      start();
-      return;
-    }
-    // The wait is said once: its text goes into the live region after the
-    // page has loaded, not with it (SPEC 17.19).
-    const status = document.getElementById("newmap-load-status");
-    if (status) setTimeout(() => { status.textContent = status.dataset.text; }, 100);
-    let focusWasIn = false;
-    document.body.addEventListener("htmx:beforeSwap", (e) => {
-      if (e.detail.target === load) focusWasIn = load.contains(document.activeElement);
-    });
-    document.body.addEventListener("htmx:afterSettle", function loaded() {
-      if (document.getElementById("newmap-load") || !document.getElementById("generate-form")) return;
-      document.body.removeEventListener("htmx:afterSettle", loaded);
-      start();
-      // Focus left inside the replaced box goes to the page's heading, which the header partial draws.
-      const heading = document.querySelector("main .pagehead > h1");
-      if (focusWasIn && heading) {
-        heading.tabIndex = -1;
-        heading.focus();
-      }
-      const body = document.getElementById("newmap-body");
-      const announcer = document.getElementById("announcer");
-      if (body && announcer) announcer.textContent = body.dataset.ready;
-    });
-  });
-}
-startGenerateWithForm(() => {
-  const strings = JSON.parse(document.getElementById("i18n").textContent);
+// It starts once the form is in (generateshared.js).
+window.foremanGenerate.whenForm(() => {
+  const { setBusy: markBusy, isBusy, refreshPath, requestPath, isRefresh } = window.foremanGenerate;
   // The whole form is swapped when it comes back with errors, so it is looked up each time.
   const formEl = () => document.getElementById("generate-form");
   if (!formEl()) return;
@@ -54,10 +22,7 @@ startGenerateWithForm(() => {
   const settingsIn = "#map-settings, #large-settings";
   function announce(said) {
     const view = document.getElementById("large-view");
-    const announcer = document.getElementById(view && view.open ? "large-status" : "announcer");
-    if (!announcer) return;
-    announcer.textContent = "";
-    setTimeout(() => { announcer.textContent = said; }, 50);
+    window.foremanSay(said, view && view.open ? "large-status" : "announcer");
   }
 
   // Tabs: the checked radio names the panel the style sheet shows.
@@ -288,7 +253,7 @@ startGenerateWithForm(() => {
     if (!targets.length) return;
     // One sentence for the whole change, after any achievement news it caused.
     const lang = document.documentElement.lang;
-    const text = strings["js.generate.all_set"];
+    const text = window.foremanText("js.generate.all_set");
     const form = text[new Intl.PluralRules(lang).select(targets.length)] ?? text.other;
     const said = form
       .replace("{setting}", labelOf(all))
@@ -364,7 +329,7 @@ startGenerateWithForm(() => {
       if (step) {
         step.toggleAttribute("data-changed", changed);
         const said = document.getElementById(el.id + "-changed");
-        const words = changed ? strings["js.generate.changed"] : "";
+        const words = changed ? window.foremanText("js.generate.changed") : "";
         if (said && said.textContent !== words) said.textContent = words;
       }
       if (!el.dataset.ach) return;
@@ -422,9 +387,9 @@ startGenerateWithForm(() => {
     if (blocked > blockedBefore) {
       const field = t && t.dataset && t.dataset.ach ? t : t && document.getElementById(t.dataset.for || "");
       const name = field ? labelOf(field) : "";
-      said = name ? strings["js.generate.ach_setting"].replace("{setting}", name) : formEl().dataset.achWord || "";
+      said = name ? window.foremanText("js.generate.ach_setting", { setting: name }) : formEl().dataset.achWord || "";
     } else if (blocked === 0 && blockedBefore > 0) {
-      said = strings["js.generate.ach_clear"];
+      said = window.foremanText("js.generate.ach_clear");
     }
     // A needed resource's box is said once each way.
     const key = t && t.dataset ? t.dataset.needKey : "";
@@ -518,7 +483,7 @@ startGenerateWithForm(() => {
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
     if (!moved.length) return;
-    const movedSaid = moved.map((el) => strings["js.generate.moved"].replace("{field}", labelOf(el)).replace("{value}", el.value)).join(" ");
+    const movedSaid = moved.map((el) => window.foremanText("js.generate.moved", { field: labelOf(el), value: el.value })).join(" ");
     announce(saidNow ? saidNow + " " + movedSaid : movedSaid);
   }
   document.addEventListener("change", (e) => {
@@ -691,17 +656,12 @@ startGenerateWithForm(() => {
   const actions = "#preview-button, #generate-button, #newmap-save, #generate-default";
   const isPreview = (e) => e.detail.elt && e.detail.elt.id === "preview-button";
 
-  function setBusy(on) {
-    document.querySelectorAll(actions).forEach((b) => {
-      if (on) b.setAttribute("aria-disabled", "true");
-      else b.removeAttribute("aria-disabled");
-    });
-  }
+  const setBusy = (on) => markBusy(actions, on);
 
   // A busy button does nothing, and also stops the Enter key's implicit submit.
   document.addEventListener("click", (e) => {
     const button = e.target.closest(actions);
-    if (button && button.getAttribute("aria-disabled") === "true") {
+    if (isBusy(button)) {
       e.preventDefault();
       e.stopImmediatePropagation();
     }
@@ -742,9 +702,6 @@ startGenerateWithForm(() => {
 
   // A field typed in while a redraw was on its way keeps what was typed.
   const textFields = () => [...document.querySelectorAll("#line-box input[type=text][name], #line-box textarea[name]")];
-  // Generate and step 4 each redraw their settings at their own refresh path.
-  const refreshPath = /\/(generate|new-map)\/refresh$/;
-  const isRefresh = (e) => refreshPath.test(e.detail.pathInfo ? e.detail.pathInfo.requestPath : "");
   let sentValues = new Map();
   let typedValues = new Map();
   // htmx skips putting back a selection that starts at 0, so typing over a
@@ -773,7 +730,7 @@ startGenerateWithForm(() => {
     }
     // Out-of-band parts swap first; the fields come back, and htmx refocuses, with the main part.
     if (isRefresh(e) && (e.target.id === "line-box" || e.target.id === "map-settings")) keepCaret();
-    const path = e.detail.pathInfo ? e.detail.pathInfo.requestPath : "";
+    const path = requestPath(e);
     // The version list's own load is also a swap; it must not touch the summary.
     if (!refreshPath.test(path) && !path.endsWith("/generate/preview")) return;
     const xhr = e.detail.xhr;
@@ -817,16 +774,38 @@ startGenerateWithForm(() => {
           undo.hidden = false;
           if (at === document.getElementById("preset-reset") || at === document.body) undo.focus();
         }
-        announce(strings["js.generate.reset"]);
+        announce(window.foremanText("js.generate.reset"));
       } else if (sender && sender.id === "preset-undo") {
         hideUndo();
         const reset = document.getElementById("preset-reset");
         if (reset && !reset.hidden) reset.focus();
-        announce(strings["js.generate.undone"]);
-      } else if (!(sender && sender.id === "generate-preset")) announce(strings["js.generate.options"]);
+        announce(window.foremanText("js.generate.undone"));
+      } else if (!(sender && sender.id === "generate-preset")) announce(window.foremanText("js.generate.options"));
     } else if (path.endsWith("/generate/preview")) {
       const failedMsg = document.querySelector("#preview .message");
-      announce(failedMsg ? failedMsg.textContent.replace(/\s+/g, " ").trim() : strings["js.generate.preview_ready"]);
+      announce(failedMsg ? failedMsg.textContent.replace(/\s+/g, " ").trim() : window.foremanText("js.generate.preview_ready"));
     }
   });
+}, {
+  waiting(load) {
+    // The wait is said once: its text goes into the live region after the
+    // page has loaded, not with it (SPEC 17.19).
+    const status = document.getElementById("newmap-load-status");
+    if (status) setTimeout(() => { status.textContent = status.dataset.text; }, 100);
+    const seen = { focusWasIn: false };
+    document.body.addEventListener("htmx:beforeSwap", (e) => {
+      if (e.detail.target === load) seen.focusWasIn = load.contains(document.activeElement);
+    });
+    return seen;
+  },
+  started(seen) {
+    // Focus left inside the replaced box goes to the page's heading, which the header partial draws.
+    const heading = document.querySelector("main .pagehead > h1");
+    if (seen.focusWasIn && heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+    const body = document.getElementById("newmap-body");
+    if (body) window.foremanSay(body.dataset.ready);
+  },
 });

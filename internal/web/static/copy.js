@@ -19,13 +19,7 @@
         return;
       }
       done.hidden = false;
-      const announcer = document.getElementById("announcer");
-      if (!announcer) return;
-      // Emptied first and filled on the next frame, so a second press is read out again (DESIGN 7.5).
-      announcer.textContent = "";
-      requestAnimationFrame(() => {
-        announcer.textContent = done.textContent;
-      });
+      window.foremanSay(done.textContent);
     });
   }
 })();

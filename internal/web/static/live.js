@@ -13,22 +13,9 @@
   // can drop apart, and the note stays while either is down.
   const down = new Set();
 
-  // Text from the page's #i18n block, in the page's language.
-  const strings = JSON.parse(document.getElementById("i18n").textContent);
-  const t = (key) => strings[key];
-
-  // Reads a sentence out through #announcer. Other scripts call it as
-  // window.foremanLive.announce. The region is emptied first and
-  // filled a moment later, so a sentence the same as the last one is still
-  // read (DESIGN 7.5).
-  function announce(said) {
-    const announcer = document.getElementById("announcer");
-    if (!announcer) return;
-    announcer.textContent = "";
-    setTimeout(() => {
-      announcer.textContent = said;
-    }, 50);
-  }
+  // Text and speech come from text.js.
+  const t = window.foremanText;
+  const announce = window.foremanSay;
 
   // Called when a live connection drops; shows the note once it has
   // stayed down for the grace period, and reads it out once.
@@ -60,7 +47,7 @@
     document.getElementById("live-lost")?.remove();
   }
 
-  window.foremanLive = { lost, back, announce };
+  window.foremanLive = { lost, back };
 
   document.addEventListener("htmx:sseError", () => lost());
   document.addEventListener("htmx:sseOpen", () => back());

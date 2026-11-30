@@ -1,6 +1,10 @@
-// Text for the page scripts from the page's #i18n block (layout.html): a
-// plural entry is picked by the page's language, {name} placeholders are
-// filled in, and numbers are written the language's way.
+// Text and speech for the page scripts. foremanText gives a string from the
+// page's #i18n block (layout.html): a plural entry is picked by the page's
+// language, {name} placeholders are filled in, and numbers are written the
+// language's way. foremanSay reads a sentence out through a live region,
+// #announcer unless another is named: the region is emptied first and filled
+// a moment later, so a sentence the same as the last one is still read, and
+// a newer sentence for the same region replaces one still waiting (DESIGN 7.5).
 (() => {
   "use strict";
 
@@ -10,6 +14,19 @@
     strings ??= JSON.parse(document.getElementById("i18n").textContent);
     let text = strings[key];
     if (typeof text === "object") text = text[new Intl.PluralRules(lang).select(args.count)] ?? text.other;
-    return text.replace(/\{(\w+)\}/g, (_, name) => (typeof args[name] === "number" ? args[name].toLocaleString(lang) : args[name]));
+    return text.replace(/\{(\w+)\}/g, (_, name) => (typeof args[name] === "number" ? args[name].toLocaleString(lang) : args[name] ?? ""));
+  };
+
+  const waiting = new Map();
+  window.foremanSay = (said, id = "announcer") => {
+    const region = document.getElementById(id);
+    if (!region) return;
+    clearTimeout(waiting.get(region));
+    region.textContent = "";
+    if (!said) return;
+    waiting.set(region, setTimeout(() => {
+      waiting.delete(region);
+      region.textContent = said;
+    }, 50));
   };
 })();

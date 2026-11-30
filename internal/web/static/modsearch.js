@@ -4,15 +4,7 @@
 // hand is.
 (() => {
   "use strict";
-  const say = (text) => {
-    const announcer = document.getElementById("announcer");
-    if (!announcer || !text) return;
-    // Emptied first and filled on the next frame, so the same words are read out again (DESIGN 7.5).
-    announcer.textContent = "";
-    requestAnimationFrame(() => {
-      announcer.textContent = text;
-    });
-  };
+  const say = window.foremanSay;
   const markError = (on) => {
     const box = document.getElementById("mod-search");
     if (!box) return;

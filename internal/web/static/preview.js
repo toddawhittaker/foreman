@@ -12,36 +12,50 @@
 // While a "Show resource amounts" box is ticked, the large view's or the One
 // planet picture's, the amounts of the planet shown in that place are asked
 // for once the picture is there, and its patches labelled.
-// Step 4 of the guided Generate loads its form after the page (SPEC 5.6), so
-// the script starts once the form is in; every other page starts at once.
-function startPreviewWithForm(start) {
-  document.addEventListener("DOMContentLoaded", () => {
-    if (!document.getElementById("newmap-load")) {
-      start();
-      return;
-    }
-    document.body.addEventListener("htmx:afterSettle", function loaded() {
-      if (document.getElementById("newmap-load") || !document.getElementById("generate-form")) return;
-      document.body.removeEventListener("htmx:afterSettle", loaded);
-      start();
-    });
-  });
-}
-startPreviewWithForm(() => {
-  const strings = JSON.parse(document.getElementById("i18n").textContent);
+// It starts once the form is in (generateshared.js).
+window.foremanGenerate.whenForm(() => {
+  const { setBusy, isBusy, isRefresh } = window.foremanGenerate;
+  const tr = window.foremanText;
   const formEl = () => document.getElementById("generate-form");
-  // Step 4 has the settings only, in a hidden field.
-  const settingsMode = () => formEl().querySelector('input[type="hidden"][name="mode"][value="settings"]');
   const button = () => document.getElementById("preview-button");
   if (!formEl() || !button()) return;
   const path = button().getAttribute("formaction");
   const pause = 800;
 
+  // One kind of request on its way at a time, the newest winning: a start
+  // or a drop aborts the one on its way, and its reply, come late, is
+  // ignored (stale). Each draw, territory read, count and chart has its own.
+  function newest() {
+    let n = 0;
+    let ctrl = null;
+    const tracker = {
+      // Whether a request is on its way.
+      get pending() { return ctrl !== null; },
+      drop() {
+        n++;
+        if (ctrl) ctrl.abort();
+        ctrl = null;
+      },
+      start() {
+        tracker.drop();
+        const mine = n;
+        const own = new AbortController();
+        ctrl = own;
+        return {
+          signal: own.signal,
+          stale: () => mine !== n,
+          // The reply is in; the tracker is free again.
+          done: () => { if (mine === n) ctrl = null; },
+        };
+      },
+    };
+    return tracker;
+  }
+
   let timer = 0;
   // A settings change waits out the pause before its draw; the picture shown meanwhile is of older settings.
   let waiting = false;
-  let sent = 0; // the number of the newest request; a reply to an older one is ignored
-  let pending = null; // the AbortController of the request on its way
+  const drawn = newest(); // the draw on its way
   let pendingInView = false; // whether that request was asked for by the large view
   let drawing = ""; // the planet the request on its way is for, or "*" for every planet
   let refreshing = 0; // htmx redraws of the settings still on their way
@@ -121,7 +135,7 @@ startPreviewWithForm(() => {
     working("preview-status", on);
     working("large-drawing-wait", on);
     // A redraw makes "Map preview ready." stale, so the large view's status line drops it, said or waiting.
-    const ready = strings["js.generate.preview_ready"];
+    const ready = tr("js.generate.preview_ready");
     const said = document.getElementById("large-status");
     if (on && said && said.textContent.startsWith(ready)) said.textContent = "";
     if (on && waitingSaid.startsWith(ready)) {
@@ -137,13 +151,11 @@ startPreviewWithForm(() => {
 
   function drop() {
     clearTimeout(timer);
-    sent++;
-    if (pending) pending.abort();
-    pending = null;
+    drawn.drop();
     // The pause's draw is dropped with it; soon() sets this again after its own drop().
     waiting = false;
     setStatus(false);
-    endPrep(strings["js.preview.prepare_canceled"]);
+    endPrep(tr("js.preview.prepare_canceled"));
     dropTerritories();
     endChart();
     clearAmounts(places.page);
@@ -155,8 +167,7 @@ startPreviewWithForm(() => {
   // request wins; a new draw, a change of settings or another planet viewed
   // drops the one on its way.
   const terrPath = path + "/territories";
-  let terrSent = 0;
-  let terrPending = null;
+  const terrAsked = newest();
 
   // The server runs one preview game at a time and refuses one that waits too
   // long (14.3), so the page sends its counts and territory reads one after
@@ -179,9 +190,7 @@ startPreviewWithForm(() => {
   const terrSlot = () => document.getElementById("territory-result");
 
   function dropTerritories() {
-    terrSent++;
-    if (terrPending) terrPending.abort();
-    terrPending = null;
+    terrAsked.drop();
     terrWorking(false);
   }
 
@@ -289,9 +298,7 @@ startPreviewWithForm(() => {
     if (!box || !box.checked || !link || !slot) return;
     // The server already showed the ones it holds for these settings.
     if (link.querySelector(".territories")) return;
-    const n = terrSent;
-    const ctrl = new AbortController();
-    terrPending = ctrl;
+    const req = terrAsked.start();
     // The working bar under the box says it is finding them; the slot under the picture waits empty.
     slot.replaceChildren();
     terrWorking(true);
@@ -301,10 +308,10 @@ startPreviewWithForm(() => {
     const body = new URLSearchParams(new FormData(formEl()));
     let html;
     try {
-      html = await inTurn(terrPath, body, ctrl.signal);
+      html = await inTurn(terrPath, body, req.signal);
     } catch {
-      if (n !== terrSent || ctrl.signal.aborted) return;
-      terrPending = null;
+      if (req.stale() || req.signal.aborted) return;
+      req.done();
       terrWorking(false);
       const failed = document.getElementById("territory-failed");
       if (failed) showTerritoryResult(slot, failed.content);
@@ -314,8 +321,8 @@ startPreviewWithForm(() => {
       if (say && why) announce(words(why));
       return;
     }
-    if (n !== terrSent) return;
-    terrPending = null;
+    if (req.stale()) return;
+    req.done();
     terrWorking(false);
     const reply = new DOMParser().parseFromString(html, "text/html").getElementById("territory-reply");
     const result = reply && reply.querySelector(".territory-result");
@@ -401,7 +408,6 @@ startPreviewWithForm(() => {
     drop();
     dropAsked();
     waiting = false;
-    const n = sent;
     // Sent as htmx sends a form, URL-encoded.
     const body = new URLSearchParams(new FormData(formEl()));
     body.set("auto", "1");
@@ -409,25 +415,24 @@ startPreviewWithForm(() => {
     if (viewing && !showAll) body.set("planet", viewing);
     const seed = formEl().querySelector("#generate-seed");
     const seedSent = seed ? seed.value : "";
-    const ctrl = new AbortController();
-    pending = ctrl;
+    const req = drawn.start();
     pendingInView = Boolean(dialog && dialog.open);
     drawing = showAll ? "*" : viewing || firstPlanet();
     setStatus(true);
     let html;
     try {
-      const res = await fetch(path, { method: "POST", body, signal: ctrl.signal, headers: { "HX-Request": "true" }, credentials: "same-origin" });
+      const res = await fetch(path, { method: "POST", body, signal: req.signal, headers: { "HX-Request": "true" }, credentials: "same-origin" });
       if (!res.ok || res.redirected) throw new Error(String(res.status));
       html = await res.text();
     } catch {
-      if (n !== sent || ctrl.signal.aborted) return;
+      if (req.stale() || req.signal.aborted) return;
       setStatus(false);
-      pending = null;
+      req.done();
       failed(say);
       return;
     }
-    if (n !== sent) return;
-    pending = null;
+    if (req.stale()) return;
+    req.done();
     setStatus(false);
     const fresh = new DOMParser().parseFromString(html, "text/html").getElementById("preview");
     if (!fresh) return;
@@ -435,7 +440,7 @@ startPreviewWithForm(() => {
     const before = terrBox();
     const ticked = before ? before.checked : null;
     // The section and its links go, so a download being prepared from them ends.
-    endPrep(strings["js.preview.prepare_canceled"]);
+    endPrep(tr("js.preview.prepare_canceled"));
     swap(fresh);
     keepPageAmounts();
     offerStarMap();
@@ -447,7 +452,7 @@ startPreviewWithForm(() => {
     // The seed used is kept, so the world made is the one previewed (SPEC 5.6).
     // It is the page's own choice, not the person's, so leaving does not warn about it.
     // A box with focus is left alone, as writing moves the caret and typing would be appended; it is filled when focus leaves.
-    if (seed && seed.value === seedSent && seedSent.trim() === "" && fresh.dataset.seed && settingsMode()) {
+    if (seed && seed.value === seedSent && seedSent.trim() === "" && fresh.dataset.seed) {
       if (document.activeElement === seed) seedToFill = fresh.dataset.seed;
       else fillSeed(seed, fresh.dataset.seed);
     }
@@ -468,11 +473,11 @@ startPreviewWithForm(() => {
       const planet = viewing || firstPlanet();
       if (!error && pictureLink(planet)) {
         show(planet);
-        announce(change ? strings["js.generate.preview_ready"] : el("large-title").textContent);
+        announce(change ? tr("js.generate.preview_ready") : el("large-title").textContent);
       } else if (error) announce(words(error));
       return;
     }
-    if (say) announce(error ? words(error) : strings["js.generate.preview_ready"]);
+    if (say) announce(error ? words(error) : tr("js.generate.preview_ready"));
   }
 
   // The real-game picture (SPEC 5.6, 14.3): one planet drawn from a real game
@@ -481,21 +486,17 @@ startPreviewWithForm(() => {
   // of settings drops it. The result is said once. It takes the fast
   // picture's place until "Back to the fast preview".
   const chartActions = "#preview-button, #generate-button, #generate-default, #newmap-save, #preview-chart-button";
-  let chartCtrl = null;
+  const charted = newest();
   function chartBusy(on) {
     const wait = el("preview-chart-wait");
     if (wait) wait.hidden = !on;
     const slot = el("preview");
     if (slot) slot.setAttribute("aria-busy", on ? "true" : "false");
-    document.querySelectorAll(chartActions).forEach((b) => {
-      if (on) b.setAttribute("aria-disabled", "true");
-      else b.removeAttribute("aria-disabled");
-    });
+    setBusy(chartActions, on);
   }
   function endChart() {
-    if (!chartCtrl) return;
-    chartCtrl.abort();
-    chartCtrl = null;
+    if (!charted.pending) return;
+    charted.drop();
     chartBusy(false);
   }
   function fastShown(on) {
@@ -507,7 +508,7 @@ startPreviewWithForm(() => {
   }
   // A busy action does nothing while the picture draws.
   document.addEventListener("click", (e) => {
-    if (chartCtrl && e.target.closest && e.target.closest(chartActions)) {
+    if (charted.pending && e.target.closest && e.target.closest(chartActions)) {
       e.preventDefault();
       e.stopImmediatePropagation();
     }
@@ -522,24 +523,23 @@ startPreviewWithForm(() => {
       if (draw) draw.focus();
       return;
     }
-    if (!e.target.closest("#preview-chart-button") || chartCtrl) return;
+    if (!e.target.closest("#preview-chart-button") || charted.pending) return;
     const box = el("preview-chart-box");
     const body = new URLSearchParams(new FormData(formEl()));
     body.set("planet", box.dataset.planet);
-    const ctrl = new AbortController();
-    chartCtrl = ctrl;
+    const req = charted.start();
     el("preview-chart").replaceChildren();
     chartBusy(true);
     const wait = el("preview-chart-wait");
     if (wait) announce(words(wait));
     let html = "";
     try {
-      html = await inTurn(box.dataset.path, body, ctrl.signal);
+      html = await inTurn(box.dataset.path, body, req.signal);
     } catch {
-      if (ctrl.signal.aborted) return;
+      if (req.signal.aborted) return;
     }
-    if (chartCtrl !== ctrl) return;
-    chartCtrl = null;
+    if (req.stale()) return;
+    req.done();
     chartBusy(false);
     const slot = el("preview-chart");
     const reply = html && new DOMParser().parseFromString(html, "text/html").getElementById("chart-reply");
@@ -574,7 +574,7 @@ startPreviewWithForm(() => {
     const value = seedToFill;
     if (seed.id !== "generate-seed") return;
     seedToFill = "";
-    if (value && seed.value.trim() === "" && settingsMode()) fillSeed(seed, value);
+    if (value && seed.value.trim() === "") fillSeed(seed, value);
   });
 
   // A new section brings the page's amounts box unticked; it shows the choice made.
@@ -679,7 +679,7 @@ startPreviewWithForm(() => {
   // A Preview map still running is older than this change or draw, so it goes
   // too: its reply would otherwise put in its own pictures and seed over the newer one's.
   function dropAsked() {
-    if (button().getAttribute("aria-disabled") === "true") htmx.trigger(button(), "htmx:abort");
+    if (isBusy(button())) htmx.trigger(button(), "htmx:abort");
   }
 
   function soon() {
@@ -743,9 +743,6 @@ startPreviewWithForm(() => {
     known = [];
   }
 
-  // Generate and step 4 each redraw their settings at their own refresh path.
-  const refreshPath = /\/(generate|new-map)\/refresh$/;
-  const isRefresh = (e) => refreshPath.test(e.detail.pathInfo ? e.detail.pathInfo.requestPath : "");
   document.body.addEventListener("htmx:beforeRequest", (e) => {
     if (isRefresh(e)) {
       refreshing++;
@@ -766,7 +763,7 @@ startPreviewWithForm(() => {
   document.body.addEventListener("htmx:afterSwap", (e) => {
     if (e.target.id !== "preview") return;
     // The section and its links are new, so a download being prepared from the old ones ends.
-    endPrep(strings["js.preview.prepare_canceled"]);
+    endPrep(tr("js.preview.prepare_canceled"));
     const all = el("preview-view-all");
     if (all) showAll = all.checked;
     keepPageAmounts();
@@ -782,7 +779,7 @@ startPreviewWithForm(() => {
     if (refreshing === 0) followSettings();
     if (refreshing === 0 && dialog && dialog.open) fillPanel(viewing || firstPlanet());
     // A redraw that ends while Preview map runs leaves that preview to finish.
-    if (refreshing === 0 && button().getAttribute("aria-disabled") !== "true") soon();
+    if (refreshing === 0 && !isBusy(button())) soon();
   });
 
   // The large view: a picture viewer over a scrolling frame (DESIGN 8.8).
@@ -814,7 +811,7 @@ startPreviewWithForm(() => {
   // shown, failed or on its way, and the labels placed on its map. "unsaid" is
   // read only for the page: it is the one place the open view can hide, so its
   // count is said when the view closes.
-  const newCount = () => ({ sent: 0, pending: null, asked: "", labelled: null, sizes: new Map(), saying: 0, unsaid: false });
+  const newCount = () => ({ counted: newest(), asked: "", labelled: null, sizes: new Map(), saying: 0, unsaid: false });
   const places = {
     large: {
       box: "large-amounts", bar: "large-amounts-bar", counting: "large-amounts-work", text: "large-counting-text",
@@ -886,9 +883,7 @@ startPreviewWithForm(() => {
     }
     clearTimeout(at.saying);
     at.unsaid = false;
-    at.sent++;
-    if (at.pending) at.pending.abort();
-    at.pending = null;
+    at.counted.drop();
     at.asked = "";
     document.querySelectorAll(at.overlays).forEach((o) => o.remove());
     if (at.labelled && at.labelled !== largeMap()) resized.unobserve(at.labelled);
@@ -905,9 +900,7 @@ startPreviewWithForm(() => {
     if (at.asked === planet) return; // shown, failed, or on its way
     clearAmounts(at);
     at.asked = planet;
-    const n = at.sent;
-    const ctrl = new AbortController();
-    at.pending = ctrl;
+    const req = at.counted.start();
     counting(at, true);
     // Said once as it starts (SPEC 17.15); the bar beside it is only seen.
     const startSaid = words(el(at.text));
@@ -932,10 +925,10 @@ startPreviewWithForm(() => {
     };
     let html;
     try {
-      html = await inTurn(amountsPath, body, ctrl.signal);
+      html = await inTurn(amountsPath, body, req.signal);
     } catch {
-      if (n !== at.sent || ctrl.signal.aborted) return;
-      at.pending = null;
+      if (req.stale() || req.signal.aborted) return;
+      req.done();
       counting(at, false);
       unsayStart();
       const failed = el("resource-failed");
@@ -943,8 +936,8 @@ startPreviewWithForm(() => {
       sayAmounts(at, toastMessage(at, slot));
       return;
     }
-    if (n !== at.sent) return;
-    at.pending = null;
+    if (req.stale()) return;
+    req.done();
     counting(at, false);
     const reply = new DOMParser().parseFromString(html, "text/html").getElementById("resource-reply");
     const result = reply && reply.querySelector(".resource-result");
@@ -974,7 +967,6 @@ startPreviewWithForm(() => {
   // many, with Cancel. A planet that fails is named, with Try again and, for
   // the zip, the zip without it. What is counted stays held for the page.
   let prep = null; // the download being prepared
-  const say = (key, vars) => Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), strings[key]);
 
   function prepSteps(href) {
     const url = new URL(href, location.href);
@@ -993,7 +985,7 @@ startPreviewWithForm(() => {
 
   // A count asked for now would be of the form's settings, newer than the
   // pictures shown, so a preparation waits until they are drawn.
-  const redrawing = () => Boolean(pending || waiting || refreshing > 0 || button().getAttribute("aria-disabled") === "true");
+  const redrawing = () => Boolean(drawn.pending || waiting || refreshing > 0 || isBusy(button()));
 
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest("#preview a.download, #large-download");
@@ -1002,7 +994,7 @@ startPreviewWithForm(() => {
       e.preventDefault();
       // One download is prepared at a time; another link says so.
       // The same link says where its preparation is; another says one is on its way.
-      const news = a === prep.a ? words(prep.block.querySelector("[data-hook=prep-failed]").hidden ? prep.block.querySelector("[data-prep-wait] .working__text") : prep.block.querySelector("[data-hook=prep-failed]")) : strings["js.preview.prepare_busy"];
+      const news = a === prep.a ? words(prep.block.querySelector("[data-hook=prep-failed]").hidden ? prep.block.querySelector("[data-prep-wait] .working__text") : prep.block.querySelector("[data-hook=prep-failed]")) : tr("js.preview.prepare_busy");
       // Another link is offered the Cancel of the one on its way.
       if (a !== prep.a) prep.block.querySelector("[data-prep-cancel]").focus();
       owed = news;
@@ -1013,7 +1005,7 @@ startPreviewWithForm(() => {
     if (!plan.steps.length) return;
     e.preventDefault();
     if (redrawing()) {
-      announce(strings["js.preview.prepare_redrawing"]);
+      announce(tr("js.preview.prepare_redrawing"));
       return;
     }
     const block = el("download-prep").content.firstElementChild.cloneNode(true);
@@ -1023,7 +1015,7 @@ startPreviewWithForm(() => {
     // The zip's link sits in a paragraph, which cannot hold the block's own.
     else (a.parentElement.tagName === "P" ? a.parentElement : a).after(block);
     prep = { a, block, inView, planet: plan.steps[0].planet, href: a.getAttribute("href"), ...plan, at: 0, ctrl: null };
-    block.querySelector("[data-prep-cancel]").addEventListener("click", () => endPrep(strings["js.preview.prepare_canceled"]));
+    block.querySelector("[data-prep-cancel]").addEventListener("click", () => endPrep(tr("js.preview.prepare_canceled")));
     block.querySelector("[data-prep-retry]").addEventListener("click", () => runPrep(prep));
     block.querySelector("[data-prep-without]").addEventListener("click", () => {
       const step = prep.steps[prep.at];
@@ -1075,7 +1067,7 @@ startPreviewWithForm(() => {
       // The words say which planet of how many; the working bar beside them only shows it works.
       // Said once as each run starts; the bar is only seen.
       const tell = (key) => {
-        text.textContent = say(key, vars);
+        text.textContent = tr(key, vars);
         // The block shows the words, so in the large view they are only said.
         announce(text.textContent, p.inView);
       };
@@ -1087,14 +1079,14 @@ startPreviewWithForm(() => {
         const here = document.activeElement;
         const lead = here === document.body || here === p.a || block.contains(here);
         wait.hidden = true;
-        failure.querySelector("[data-prep-why]").textContent = say("js.preview.prepare_failed", { planet: vars.planet }) + " " + why;
+        failure.querySelector("[data-prep-why]").textContent = tr("js.preview.prepare_failed", { planet: vars.planet }) + " " + why;
         failure.hidden = false;
         // Named with the planet, so it differs from the count's own Try again.
-        retry.textContent = say("js.preview.prepare_retry", { planet: vars.planet });
+        retry.textContent = tr("js.preview.prepare_retry", { planet: vars.planet });
         retry.hidden = false;
         // The zip can go without the planet when others are left in it.
         if (p.zip && p.count > 1) {
-          without.textContent = say("js.preview.prepare_without", { planet: vars.planet });
+          without.textContent = tr("js.preview.prepare_without", { planet: vars.planet });
           without.hidden = false;
         }
         announce(words(failure), p.inView);
@@ -1105,7 +1097,7 @@ startPreviewWithForm(() => {
     }
     const href = p.href;
     const parent = p.a.parentElement;
-    endPrep(strings["js.preview.prepare_started"]);
+    endPrep(tr("js.preview.prepare_started"));
     // A plain link, so this handler leaves it alone, where the open view can click it.
     const go = document.createElement("a");
     go.href = href;
@@ -1326,8 +1318,6 @@ startPreviewWithForm(() => {
     // A settings redraw on its way would replace the rows moved; its end fills the view.
     if (!panel || !dialog.open || planet === panelPlanet || refreshing > 0) return;
     putBack();
-    // An exchange string makes the map by itself; the settings are not used.
-    if (!settingsMode()) return;
     for (const tab of ["resources", "terrain"]) {
       const part = el("large-" + tab);
       const nodes = fieldsOf(tab, planet);
@@ -1366,8 +1356,8 @@ startPreviewWithForm(() => {
     if (!many) return;
     const at = Math.max(0, list.indexOf(starShown ? STAR : viewing || firstPlanet()));
     const near = (by) => stepName(list[(at + by + list.length) % list.length]);
-    el("large-prev-name").textContent = strings["js.preview.previous"].replace("{planet}", near(-1));
-    el("large-next-name").textContent = strings["js.preview.next"].replace("{planet}", near(1));
+    el("large-prev-name").textContent = tr("js.preview.previous", { planet: near(-1) });
+    el("large-next-name").textContent = tr("js.preview.next", { planet: near(1) });
   }
 
   // The star map (SPEC 5.6) is the view's first step, zoomed and panned the
@@ -1375,13 +1365,13 @@ startPreviewWithForm(() => {
   // those controls while the dialog is marked. Its picture is a copy of the
   // page's, which has no ids to repeat.
   function showStarMap(link) {
-    if (prep && prep.inView) endPrep(strings["js.preview.prepare_canceled"]);
+    if (prep && prep.inView) endPrep(tr("js.preview.prepare_canceled"));
     clearAmounts(places.large);
     largeOverlay(null);
     putBack();
     pictured = "";
     // The settings column keeps its place, unseen, so the map and its controls do not move (DESIGN 8.8).
-    if (el("large-settings")) el("large-settings").hidden = !settingsMode();
+    if (el("large-settings")) el("large-settings").hidden = false;
     starShown = true;
     dialog.setAttribute("data-starmap", "");
     tiles = 0;
@@ -1475,7 +1465,7 @@ startPreviewWithForm(() => {
     if (starShown) return false;
     const link = pictureLink(planet);
     // The view's download being prepared is of the planet shown; another planet ends it.
-    if (prep && prep.inView && prep.planet !== planet) endPrep(strings["js.preview.prepare_canceled"]);
+    if (prep && prep.inView && prep.planet !== planet) endPrep(tr("js.preview.prepare_canceled"));
     // A redraw of the picture shown keeps its view; another picture has its own.
     const same = pictured === planet;
     view(planet);
@@ -1490,14 +1480,14 @@ startPreviewWithForm(() => {
       el("large-frame").dataset.missing = "true";
       el("large-download").hidden = true;
       largeOverlay(null);
-      largeStatus(strings["js.preview.drawing"].replace("{planet}", name));
+      largeStatus(tr("js.preview.drawing", { planet: name }));
       pictured = "";
       draw(true);
       return false;
     }
     // A draw on its way for another planet is dropped, or its reply would
     // replace this picture and its link.
-    if (pending && drawing !== "*" && drawing !== planet) drop();
+    if (drawn.pending && drawing !== "*" && drawing !== planet) drop();
     const img = link.querySelector("img");
     const figure = link.closest("figure");
     const name = figure.querySelector("figcaption").textContent.trim();
@@ -1527,7 +1517,7 @@ startPreviewWithForm(() => {
     const q = new URL(href, location.href).searchParams;
     const key = q.has("territories") ? (q.has("amounts") ? "js.preview.download_both" : "js.preview.download_territories") : q.has("amounts") ? "js.preview.download_amounts" : "js.preview.download";
     el("large-download").setAttribute("href", href);
-    el("large-download-name").textContent = strings[key].replace("{planet}", nameOf(planet));
+    el("large-download-name").textContent = tr(key, { planet: nameOf(planet) });
   }
 
   function step(by) {
@@ -1554,7 +1544,6 @@ startPreviewWithForm(() => {
       map: () => frame().querySelector(".map"),
       most: maxZoom,
       buttons: { in: el("large-in"), out: el("large-out") },
-      strings,
       say: largeStatus,
       // The labels are placed for the new size now, not a frame later, so no
       // label is ever seen where it meets another at the size shown.
@@ -1675,7 +1664,7 @@ startPreviewWithForm(() => {
       if (arrows[e.key] && !panning && prep && prep.inView) {
         e.preventDefault();
         // Said once per preparation; later presses stay quiet.
-        if (!prep.waitSaid) largeStatus(strings["js.preview.prepare_planets_wait"]);
+        if (!prep.waitSaid) largeStatus(tr("js.preview.prepare_planets_wait"));
         prep.waitSaid = true;
       }
       else if (arrows[e.key] && !panning) step(arrows[e.key]);
@@ -1696,7 +1685,7 @@ startPreviewWithForm(() => {
     dialog.addEventListener("close", () => {
       // The view's amounts go with it; the page's stay as they are.
       clearAmounts(places.large);
-      if (prep && prep.inView) endPrep(strings["js.preview.prepare_canceled"]);
+      if (prep && prep.inView) endPrep(tr("js.preview.prepare_canceled"));
       putBack();
       if (starShown) {
         endStarMap();
@@ -1712,8 +1701,8 @@ startPreviewWithForm(() => {
       if (!link) {
         // The close event comes a moment after the dialog shuts, so a planet
         // picked on the page meanwhile is already being drawn; it is kept.
-        if (pending && !pendingInView) return;
-        if (pending) drop();
+        if (drawn.pending && !pendingInView) return;
+        if (drawn.pending) drop();
         link = document.querySelector("#preview a.picture[data-planet]");
         if (link) show(link.dataset.planet);
       }
