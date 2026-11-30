@@ -1136,6 +1136,23 @@ func TestModsTabAfterTheChangeShowsTheResultOrWaits(t *testing.T) {
 	})
 }
 
+// SPEC 9.13, 17.9: with nothing running on the world the tab does not
+// reload its activity block, and that block's reload asks for the whole
+// page, so the list is current.
+func TestModsTabIdleAsksForTheWholePage(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.world20("Base", "alpha_1.0.0")
+	head := http.Header{"Cookie": {g.cookie.String()}}
+	plainRep := g.do(http.MethodGet, modsPath(id), nil, head)
+	if plainRep.Header.Get("HX-Refresh") != "" || strings.Contains(plainRep.body, `hx-trigger="every`) {
+		t.Errorf("an idle tab reloads: %v", plainRep.Header)
+	}
+	head.Set("HX-Request", "true")
+	if poll := g.do(http.MethodGet, modsPath(id), nil, head); poll.Header.Get("HX-Refresh") != "true" {
+		t.Errorf("the activity block's reload did not ask for the page: %v", poll.Header)
+	}
+}
+
 // SPEC 9.1: the tab's "Mods matching" panel is always there; the box asks the
 // search page for its results while typing and keeps the tab's address;
 // without script the box's form goes to the search page. The plan panel
