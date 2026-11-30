@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -52,39 +53,33 @@ func (s *Store) AddModPlanName(ctx context.Context, worldID, name, by string, no
 	// after it sees the same plan: no remove or add can slip in between.
 	s.planMu.Lock()
 	defer s.planMu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("add to mod plan: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	res, err := tx.ExecContext(ctx,
-		`INSERT INTO mod_plan_mods (world_id, name, added_at, added_by)
-		 SELECT ?1, ?2, ?3, ?4
-		 WHERE NOT EXISTS (SELECT 1 FROM mod_plan_mods WHERE world_id = ?1 AND name = ?2)
-		   AND (SELECT COUNT(*) FROM mod_plan_mods WHERE world_id = ?1) < ?5`,
-		worldID, name, now.Unix(), by, MaxModPlanNames)
-	if err != nil {
-		return fmt.Errorf("add to mod plan: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("add to mod plan: %w", err)
-	}
-	if n == 0 {
-		var there int
-		err = tx.QueryRowContext(ctx,
-			"SELECT COUNT(*) FROM mod_plan_mods WHERE world_id = ? AND name = ?", worldID, name).Scan(&there)
+	return s.inTx(ctx, "add to mod plan", func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			`INSERT INTO mod_plan_mods (world_id, name, added_at, added_by)
+			 SELECT ?1, ?2, ?3, ?4
+			 WHERE NOT EXISTS (SELECT 1 FROM mod_plan_mods WHERE world_id = ?1 AND name = ?2)
+			   AND (SELECT COUNT(*) FROM mod_plan_mods WHERE world_id = ?1) < ?5`,
+			worldID, name, now.Unix(), by, MaxModPlanNames)
 		if err != nil {
 			return fmt.Errorf("add to mod plan: %w", err)
 		}
-		if there == 0 {
-			return ErrModPlanFull
+		n, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("add to mod plan: %w", err)
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("add to mod plan: %w", err)
-	}
-	return nil
+		if n == 0 {
+			var there int
+			err = tx.QueryRowContext(ctx,
+				"SELECT COUNT(*) FROM mod_plan_mods WHERE world_id = ? AND name = ?", worldID, name).Scan(&there)
+			if err != nil {
+				return fmt.Errorf("add to mod plan: %w", err)
+			}
+			if there == 0 {
+				return ErrModPlanFull
+			}
+		}
+		return nil
+	})
 }
 
 // RemoveModPlanName removes a mod from a world's plan. A name that is not
