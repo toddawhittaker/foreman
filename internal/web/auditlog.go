@@ -38,21 +38,11 @@ func parseAuditSize(v string) int {
 }
 
 // auditActionWords is the action of each audit entry in words. An action
-// not in this table is shown as it was recorded.
-var auditActionWords = map[string]i18n.Msg{
-	game.AuditStart:         i18n.M("audit.action.start"),
-	game.AuditStop:          i18n.M("audit.action.stop"),
-	game.AuditRestart:       i18n.M("audit.action.restart"),
-	game.AuditForceStop:     i18n.M("audit.action.force-stop"),
-	game.AuditStopCancel:    i18n.M("audit.action.stop-cancel"),
-	game.AuditImageDownload: i18n.M("audit.action.image-download"),
-	game.AuditConsole:       i18n.M("audit.action.console"),
-	game.AuditSwitch:        i18n.M("audit.action.switch"),
-	game.AuditUpdate:        i18n.M("audit.action.game-update"),
-	game.AuditRollback:      i18n.M("audit.action.rollback"),
-	game.AuditMods:          i18n.M("audit.action.mods"),
-	game.AuditSnapshot:      i18n.M("audit.action.snapshot"),
-	game.AuditRestore:       i18n.M("audit.action.restore"),
+// not in this table is shown as it was recorded. The Server actions' words
+// are in serverActions.
+var auditActionWords = withServerActions(map[string]i18n.Msg{
+	game.AuditStopCancel: i18n.M("audit.action.stop-cancel"),
+	game.AuditConsole:    i18n.M("audit.action.console"),
 
 	game.AuditStartRefused:   i18n.M("audit.action.start-refused"),
 	game.AuditRestartRefused: i18n.M("audit.action.restart-refused"),
@@ -98,7 +88,7 @@ var auditActionWords = map[string]i18n.Msg{
 	AuditWikiIconsSet:         i18n.M("audit.action.wiki-icons-set"),
 	AuditWorldExport:          i18n.M("audit.action.world-export"),
 	AuditWorldImport:          i18n.M("audit.action.world-import"),
-}
+})
 
 // AuditRow is one entry of the log as the page shows it.
 type AuditRow struct {

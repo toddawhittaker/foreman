@@ -279,16 +279,6 @@ func deleteRefusal(w world.Summary, busy i18n.Msg) i18n.Msg {
 	return i18n.Msg{}
 }
 
-// busyActions name each action in the note about what runs on a world.
-var busyActions = map[string]i18n.Msg{
-	game.AuditStart: i18n.M("worlds.busy.action.start"), game.AuditStop: i18n.M("worlds.busy.action.stop"),
-	game.AuditRestart: i18n.M("worlds.busy.action.restart"), game.AuditForceStop: i18n.M("worlds.busy.action.force_stop"),
-	game.AuditImageDownload: i18n.M("worlds.busy.action.image_download"), game.AuditRestore: i18n.M("worlds.busy.action.restore"),
-	game.AuditSwitch: i18n.M("worlds.busy.action.switch"), game.AuditUpdate: i18n.M("worlds.busy.action.update"),
-	game.AuditRollback: i18n.M("worlds.busy.action.rollback"), actionSnapshot: i18n.M("worlds.busy.action.snapshot"),
-	game.AuditMods: i18n.M("worlds.busy.action.mods"),
-}
-
 // busyText says what the running operation is doing to a world, or returns
 // the zero Msg when none runs. name words a world's id for a sentence.
 func busyText(op *game.Operation, name func(id string) string) i18n.Msg {
@@ -297,11 +287,7 @@ func busyText(op *game.Operation, name func(id string) string) i18n.Msg {
 	}
 	sw := op.Switch
 	if sw == nil {
-		what, ok := busyActions[op.Action]
-		if !ok {
-			what = i18n.M("worlds.busy.action.other")
-		}
-		return i18n.M("worlds.busy.operation", "action", what)
+		return i18n.M("worlds.busy.operation", "action", serverActionOf(op.Action).busy)
 	}
 	from, to := name(sw.From), name(sw.To)
 	for _, st := range op.Steps {
