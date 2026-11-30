@@ -50,6 +50,7 @@ tasks with browser tests.
 | T9 Webhooks cannot reach Foreman's own Docker or loopback; AI clients confirm them (SPEC 14.12) | security | builder | Opus, medium | pve1-dev | `internal/notify` (URL check and the dialer), `internal/web/mcpadmin_foreman.go` (`add_webhook`, `change_webhook`), their tests | targets on loopback, link-local or the Docker host or socket proxy are refused when connecting; private addresses stay allowed; `add_webhook`, and `change_webhook` when the URL changes, need the two-step confirm |
 | T10 Trusted headers and the setup page (SPEC 12.5, 14.14) | security | builder | Opus, medium | pve1-dev | `internal/auth/headers.go`, `internal/web/accounts.go`, `internal/web/server.go` (setup route only), `docs/SPEC.md` 12.5 (one accepted-risk sentence), their tests | a repeated user or groups header refuses the sign-in; with `FOREMAN_PUBLIC_URL` set, a `/setup` post from another host is refused; setup's password hash runs inside the limit of 4; the unusable-hash log line names the user id, not the name |
 | T11 Every message starts with its word (DESIGN 7.3, SPEC 17.4) | defect | builder | Opus, medium | Todd-Desktop-2 | `templates/components.html` (new `message` partial), `factorymap.html`, `generatepreview.html`, `world.html`, `import.html`, `static/preview.js` (the chart error box), a new template test | the eight boxes without a leading word gain it; the script-built error clones a server-sent template; a test fails on any `message--` block without its word |
+| T18 One save for step 4's map settings (SPEC 5.6, 21) | unification | builder | Opus, medium | pve1-dev | `internal/web/newmap.go`, `mcpnewmap.go`, their tests | one `saveNewMap` takes the lock, saves, audits and returns a refusal as a catalogue message; the page shows it and `set_new_map` sends it in English, so both word the five refusals the page's way; the tool builds its input with `newMapInput` |
 
 ### Wave 2 (each starts from the verified heads it names)
 
@@ -100,7 +101,11 @@ the closing task.
   records it as an accepted risk, as 12.7 does for OIDC.
 - Approved unifications: the mod change result path (T5), one refusal
   list (T2), Crashed counts as up on Settings (T16), one radio card
-  (T17).
+  (T17), one step 4 save with the page's wording for MCP too (T18).
+- Both snapshot tables take the all-worlds row: who took it in the
+  Taken column, and "Deleting it frees" under the name, once (the copy
+  under Details goes). The per-world page gains the per-row figure.
+  This goes into the issue for the shared snapshot row.
 - Left out, to be filed as issues by the closing task:
   - Defects: the no-script preview page drops step 3's "none" state
     and the gone-controls notice; the recycler mod's title is
@@ -113,11 +118,6 @@ the closing task.
     hides step 1's chooser with no log line.
   - Unification: a refused restart, switch or update shows no step
     list, unlike a refused start.
-  - Needing a ruling: `set_new_map` copies step 4's save and words four
-    refusals differently from the page (sharing the save changes what
-    MCP clients read); the two snapshot tables show "by user" and
-    "frees" in different places, so one layout must be chosen before
-    they share a row partial.
   - Web structure: split `mods.go`; one route pattern per world URL;
     one Server action table; one two-step skeleton for MCP tools; the
     preview store in one file with one eviction rule; the two mod
@@ -135,7 +135,8 @@ the closing task.
     `generate.js` and `preview.js`; one "newest request wins" helper.
   - CSS, as comments on #1017: server-state tones in four places;
     regroup `shell.css`; one breakpoint block in `mods.css`; shadow
-    tokens; the language-menu partial; the snapshot-row partial once its layout is ruled.
+    tokens; the language-menu partial; the shared snapshot row in the all-worlds
+    layout (see the ruling above).
   - Domain: per-line facts on `GameLine`; a `Reason` type for
     snapshots; world reads through `Manager` instead of `OpenWorld`;
     remove the web fallbacks for a missing game controller; the data
