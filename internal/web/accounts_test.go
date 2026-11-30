@@ -345,3 +345,70 @@ func TestSweepOnceRemovesIdleSessions(t *testing.T) {
 		t.Errorf("sweep did not log its count: %s", hn.logs.String())
 	}
 }
+
+// SPEC 12.3: with FOREMAN_PUBLIC_URL set, setup is accepted only on the
+// public URL's host or a literal IP address, so a page that rebinds its
+// own name to Foreman's address cannot create the first admin.
+func TestSetupChecksHostWhenPublicURLIsSet(t *testing.T) {
+	form := url.Values{"username": {"alice"}, "password": {testPassword}, "confirm": {testPassword}}
+	cases := []struct {
+		name, host string
+		ok         bool
+	}{
+		{"public host", "foreman.example.org", true},
+		{"public host in capitals", "Foreman.Example.ORG", true},
+		{"public host on another port", "foreman.example.org:8080", true},
+		{"IPv4 address", "192.168.1.20:8080", true},
+		{"IPv6 address", "[2001:db8::20]:8080", true},
+		{"rebound name", "attacker.example", false},
+		{"rebound name with the port", "attacker.example:443", false},
+		{"public host as a suffix", "foreman.example.org.attacker.example", false},
+		{"localhost", "localhost:8080", false},
+		{"no host", "", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			hn := newHarness(t, map[string]string{"FOREMAN_PUBLIC_URL": "https://foreman.example.org"})
+			rec := hn.post(PathSetup, form, func(r *http.Request) { r.Host = c.host })
+			has, _ := hn.store.HasUsers(context.Background())
+			if c.ok {
+				if rec.Code != http.StatusSeeOther || !has {
+					t.Fatalf("got %d, users=%v; want the admin created", rec.Code, has)
+				}
+				return
+			}
+			if rec.Code != http.StatusForbidden || has || sessionCookie(rec) != nil {
+				t.Fatalf("got %d, users=%v; want 403 and no user", rec.Code, has)
+			}
+		})
+	}
+}
+
+// Without FOREMAN_PUBLIC_URL Foreman cannot know its own name, so setup
+// takes any host.
+func TestSetupTakesAnyHostWithoutPublicURL(t *testing.T) {
+	hn := newHarness(t, nil)
+	form := url.Values{"username": {"alice"}, "password": {testPassword}, "confirm": {testPassword}}
+	rec := hn.post(PathSetup, form, func(r *http.Request) { r.Host = "foreman.lan:8080" })
+	hn.wantRedirect(rec, PathWorlds)
+}
+
+// SPEC 14.14: an unusable stored hash is logged with the user id, never
+// the username.
+func TestUnusableHashLogsUserIDNotName(t *testing.T) {
+	hn := newHarness(t, nil)
+	u := hn.addUser("alice", testPassword)
+	if err := hn.store.SetPasswordHash(context.Background(), u.ID, "not-a-hash"); err != nil {
+		t.Fatal(err)
+	}
+	if rec := hn.post(PathSignIn, signInForm("alice", testPassword)); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("got %d, want 401", rec.Code)
+	}
+	logs := hn.logs.String()
+	if !strings.Contains(logs, "stored password hash is unusable") || !strings.Contains(logs, fmt.Sprintf(`"user_id":%d`, u.ID)) {
+		t.Errorf("no unusable-hash line with the user id: %s", logs)
+	}
+	if strings.Contains(logs, `"username"`) || strings.Contains(logs, "alice") {
+		t.Errorf("the log names the user: %s", logs)
+	}
+}
