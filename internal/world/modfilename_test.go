@@ -138,9 +138,12 @@ func TestNewestZipsEdges(t *testing.T) {
 }
 
 // TestOneModFileSplit fails when a second copy of the name_version split
-// appears outside SplitModFile: two copies drift apart on edge names.
+// appears outside SplitModFile: two copies drift apart on edge names. It
+// catches LastIndex and LastIndexByte at an underscore on one line, whatever
+// the first argument; a split written with strings.Cut or a named constant
+// for the underscore gets past it.
 func TestOneModFileSplit(t *testing.T) {
-	split := regexp.MustCompile(`LastIndex(Byte)?\([^)]*('_'|"_")\)`)
+	split := regexp.MustCompile(`LastIndex(Byte)?\(.*('_'|"_")\)`)
 	repo := os.DirFS("../..")
 	for _, top := range []string{"internal", "cmd"} {
 		err := fs.WalkDir(repo, top, func(p string, d fs.DirEntry, err error) error {
