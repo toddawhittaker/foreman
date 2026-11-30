@@ -408,12 +408,16 @@
     display: block;
   }
 
-  .audit-table thead {
+  /* An empty cell is hidden from sight only, so screen readers still read
+     each cell under its column. */
+  .audit-table thead,
+  .audit-table td:empty {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* The row carries the cells' padding, so its highlight keeps them clear
@@ -438,17 +442,6 @@
     content: attr(data-label) " ";
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-  }
-
-  /* Hidden from sight only, so screen readers still read each cell under its
-     column. */
-  .audit-table td:empty {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   .audit-table .audit-action {

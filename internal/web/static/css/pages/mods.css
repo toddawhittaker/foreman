@@ -219,15 +219,6 @@ ol.plan-steps > li:not(:last-child)::after {
   line-height: 1.45;
 }
 
-.mod-flags > p > strong {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .mod-flags > p::before {
   content: "";
   flex: none;

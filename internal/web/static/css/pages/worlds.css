@@ -739,22 +739,6 @@ time[data-age-only] .time-short {
   }
 }
 
-/* The first row's fact names head the columns. */
-@media (min-width: 64rem) {
-  .worlds > li + li > .facts > div {
-    align-self: center;
-  }
-
-  .worlds > li + li > .facts dt {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
 /* The live world's mark and the server's state as one chip. */
 .live-chip {
   display: inline-flex;

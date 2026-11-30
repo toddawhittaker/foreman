@@ -245,7 +245,7 @@
      During a switch the name is the new world's once it is active (SPEC
      7.9). Takes a page with ActiveName, Status and StateWord. */}}
 {{define "server-title" -}}
-{{.ActiveName}} <span class="state state--{{.Status.State}}">{{msg .StateWord}}</span>
+{{.ActiveName}} <span class="state state--{{.Status.State}} visually-hidden">{{msg .StateWord}}</span>
 {{- end}}
 
 {{/* The server's state under Server in the main navigation, on every page:
