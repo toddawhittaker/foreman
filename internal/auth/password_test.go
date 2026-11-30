@@ -153,3 +153,30 @@ func TestVerifyRefusesWhenAllSlotsAreTaken(t *testing.T) {
 		t.Errorf("after slots freed: ok=%v err=%v", ok, err)
 	}
 }
+
+// Setup's hash shares the sign-in's slots, so a burst of setup posts cannot
+// exhaust memory either.
+func TestHashLimitedRefusesWhenAllSlotsAreTaken(t *testing.T) {
+	for range maxHashing {
+		hashSlots <- struct{}{}
+	}
+	if _, err := HashLimited("a long enough password"); !errors.Is(err, ErrBusy) {
+		t.Errorf("HashLimited: got %v, want ErrBusy", err)
+	}
+	for range maxHashing {
+		<-hashSlots
+	}
+	hash, err := HashLimited("a long enough password")
+	if err != nil {
+		t.Fatalf("after slots freed: %v", err)
+	}
+	if ok, _, err := Verify("a long enough password", hash); !ok || err != nil {
+		t.Errorf("the limited hash does not verify: ok=%v err=%v", ok, err)
+	}
+	if len(hashSlots) != 0 {
+		t.Errorf("HashLimited kept %d slots", len(hashSlots))
+	}
+	if _, err := HashLimited("short"); !errors.Is(err, ErrPasswordLength) {
+		t.Errorf("short password: got %v, want ErrPasswordLength", err)
+	}
+}

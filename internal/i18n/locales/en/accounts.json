@@ -40,6 +40,7 @@
   "accounts.setup.confirm.missing": "Enter the password again",
   "accounts.setup.confirm.mismatch": "Enter the same password in both fields",
   "accounts.setup.submit": "Create admin account",
+  "accounts.setup.wrong_origin": "Setup is accepted only from a page at the address in FOREMAN_PUBLIC_URL. Open Foreman at that address and try again.",
   "accounts.signedout.title": "Signed out",
   "accounts.signedout.heading": "You are signed out",
   "accounts.signedout.text": "Your session on this device has ended.",

@@ -17,7 +17,7 @@ const (
 	// HeaderOK: a trusted proxy named a user who may sign in.
 	HeaderOK
 	// HeaderNotAllowed: a trusted proxy named a user, but the required
-	// group is missing.
+	// group is missing, or the user or groups header came more than once.
 	HeaderNotAllowed
 )
 
@@ -42,7 +42,17 @@ func (c HeaderConfig) Identify(r *http.Request) HeaderIdentity {
 	if c.UserHeader == "" || !PeerTrusted(r, c.Trusted) {
 		return HeaderIdentity{}
 	}
-	name := strings.TrimSpace(r.Header.Get(c.UserHeader))
+	// A proxy that appends its header instead of replacing it passes the
+	// client's own copy along too, so a repeated header is refused rather
+	// than read first-wins or merged.
+	names := r.Header.Values(c.UserHeader)
+	if len(names) > 1 || (c.GroupsHeader != "" && len(r.Header.Values(c.GroupsHeader)) > 1) {
+		return HeaderIdentity{Outcome: HeaderNotAllowed}
+	}
+	if len(names) == 0 {
+		return HeaderIdentity{}
+	}
+	name := strings.TrimSpace(names[0])
 	if name == "" {
 		return HeaderIdentity{}
 	}
