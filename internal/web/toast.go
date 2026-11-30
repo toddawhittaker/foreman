@@ -26,6 +26,48 @@ type Toast struct {
 // DropParams is Drop as the toast's data-drop attribute.
 func (t Toast) DropParams() string { return strings.Join(t.Drop, " ") }
 
+// doneParams are the address parameters a page's success comes from by
+// default; toast.js drops them, so a reload shows the toast no more (DESIGN 6,
+// "Toasts").
+var doneParams = []string{"done"}
+
+// doneToast is a one-toast list for a success, or nothing. drop names the
+// address parameters it came from, "done" when none are given.
+func doneToast(text i18n.Msg, drop ...string) []Toast {
+	if text.IsZero() {
+		return nil
+	}
+	if len(drop) == 0 {
+		drop = doneParams
+	}
+	return []Toast{{Text: text, Drop: drop}}
+}
+
+// withErrorToast adds an error toast that sums up a refused action.
+func withErrorToast(toasts []Toast, text i18n.Msg) []Toast {
+	if text.IsZero() {
+		return toasts
+	}
+	return append(toasts, Toast{Error: true, Text: text})
+}
+
+// errorToast is the one error a confirmation or form page sums up, if any.
+func errorToast(m i18n.Msg) []Toast {
+	if m.IsZero() {
+		return nil
+	}
+	return []Toast{{Error: true, Text: m}}
+}
+
+// toastKeys are the keys of ts.
+func toastKeys(ts []Toast) []string {
+	keys := make([]string, 0, len(ts))
+	for _, t := range ts {
+		keys = append(keys, t.Key)
+	}
+	return keys
+}
+
 // Toasts are the page's result messages, from pages that have any, after
 // a banner Renew's, which any page can show. A page whose htmx answers carry
 // its toasts too has them as an exported method.

@@ -49,8 +49,7 @@ type settingsHandlers struct {
 }
 
 func (s *server) settingsRoutes() {
-	h := &settingsHandlers{s: s, pending: newPendingStore(s.now)}
-	s.settings = h
+	h := s.settings
 	s.mux.HandleFunc("GET "+PathSettings, s.requireUser(h.handleForm))
 	s.mux.HandleFunc("POST "+PathSettings, s.requireUser(h.handlePreview))
 	s.mux.HandleFunc("GET "+PathSettingsRaw, s.requireUser(h.handleRawForm))
@@ -851,7 +850,7 @@ func (p SettingsPreviewPage) Restart() bool { return p.Running && len(p.Settings
 // AdminsLive is true when a running game takes the admin change at once.
 func (p SettingsPreviewPage) AdminsLive() bool { return p.Running && p.Admins() }
 
-func (p SettingsPreviewPage) RestartPath() string { return gamePath(p.WorldID, "restart") }
+func (p SettingsPreviewPage) RestartPath() string { return worldURL(PathGameRestart, p.WorldID) }
 
 // previewPage works out the diff of change against the files as they are now.
 func (h *settingsHandlers) previewPage(sw settingsWorld, change pendingChange) SettingsPreviewPage {

@@ -195,12 +195,15 @@ func NewHandler(d Deps) (*Handler, error) {
 		confirms:  newConfirmStore(now),
 		gameNets:  d.GameNets,
 		console:   newConsoleHistory(),
-		log:       d.Log,
-		now:       now,
-		render:    renderer,
-		sessions:  auth.NewSessionManager(d.Store, d.Config.SessionIdle, d.Config.SecureCookies(), now),
-		limiter:   auth.NewLimiter(now),
-		tokens:    auth.NewAPITokens(d.Store, now),
+		// The player results and the settings handlers are read outside
+		// their own routes, so they exist before any route does.
+		playerResults: &playerResults{byUser: map[int64]PlayerResult{}, now: now},
+		log:           d.Log,
+		now:           now,
+		render:        renderer,
+		sessions:      auth.NewSessionManager(d.Store, d.Config.SessionIdle, d.Config.SecureCookies(), now),
+		limiter:       auth.NewLimiter(now),
+		tokens:        auth.NewAPITokens(d.Store, now),
 		headers: auth.HeaderConfig{
 			UserHeader:    d.Config.UserHeader,
 			GroupsHeader:  d.Config.GroupsHeader,
@@ -225,6 +228,7 @@ func NewHandler(d Deps) (*Handler, error) {
 		}
 		s.marks = newPortalMarks(now, s.runs, s.checkPortalForPublic)
 	}
+	s.settings = &settingsHandlers{s: s, pending: newPendingStore(now)}
 	s.applyRetention(context.Background())
 	s.routes()
 

@@ -15,10 +15,14 @@ import (
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
-// A world's own pages hang off PathWorlds/{id}.
+// A world's own pages hang off PathWorld.
 const (
-	PathWorldDelete = "/worlds/{id}/delete"
-	PathDeleted     = "/deleted"
+	PathWorld          = "/worlds/{id}"
+	PathWorldRename    = "/worlds/{id}/rename"
+	PathWorldArchive   = "/worlds/{id}/archive"
+	PathWorldUnarchive = "/worlds/{id}/unarchive"
+	PathWorldDelete    = "/worlds/{id}/delete"
+	PathDeleted        = "/deleted"
 )
 
 // WorldsPage is the world list (SPEC 5.4, DESIGN 8.2).
@@ -108,11 +112,16 @@ func (WorldsPage) templateName() string { return "worlds" }
 
 func (WorldsPage) navItem() string { return PathWorlds + navPage }
 
-func worldPath(id string) string { return PathWorlds + "/" + id }
+// worldURL is a world route's pattern with id in place of {id}, so each
+// world URL is built from the pattern its handler is registered on.
+// TestWorldURLsRouteToTheirPatterns routes each builder's URL back.
+func worldURL(pattern, id string) string { return strings.Replace(pattern, "{id}", id, 1) }
 
-func savesPath(id string) string { return worldPath(id) + "/saves" }
+func worldPath(id string) string { return worldURL(PathWorld, id) }
 
-func unarchivePath(id string) string { return worldPath(id) + "/unarchive" }
+func savesPath(id string) string { return worldURL(patternSaves, id) }
+
+func unarchivePath(id string) string { return worldURL(PathWorldUnarchive, id) }
 
 // WorldTabs are the links between a world's pages; Current is the one shown
 // ("overview", "saves", "snapshots" or "settings"), and Settings is false for
@@ -137,14 +146,14 @@ func settingsTabs(id string, under bool) WorldTabs {
 	return WorldTabs{Path: worldPath(id), Current: "settings", Settings: true, Under: under}
 }
 
-func deletePath(id string) string { return worldPath(id) + "/delete" }
+func deletePath(id string) string { return worldURL(PathWorldDelete, id) }
 
 func (s *server) worldRoutes() {
 	s.mux.HandleFunc("GET "+PathWorlds, s.requireUser(s.handleWorlds))
-	s.mux.HandleFunc("GET "+PathWorlds+"/{id}", s.requireUser(s.handleWorld))
-	s.mux.HandleFunc("POST "+PathWorlds+"/{id}/rename", s.requireUser(s.handleRename))
-	s.mux.HandleFunc("POST "+PathWorlds+"/{id}/archive", s.requireUser(s.handleArchive))
-	s.mux.HandleFunc("POST "+PathWorlds+"/{id}/unarchive", s.requireUser(s.handleUnarchive))
+	s.mux.HandleFunc("GET "+PathWorld, s.requireUser(s.handleWorld))
+	s.mux.HandleFunc("POST "+PathWorldRename, s.requireUser(s.handleRename))
+	s.mux.HandleFunc("POST "+PathWorldArchive, s.requireUser(s.handleArchive))
+	s.mux.HandleFunc("POST "+PathWorldUnarchive, s.requireUser(s.handleUnarchive))
 	s.mux.HandleFunc("GET "+PathWorldDelete, s.requireUser(s.handleDeleteForm))
 	s.mux.HandleFunc("POST "+PathWorldDelete, s.requireUser(s.handleDelete))
 	s.deletedRoutes()
@@ -245,10 +254,10 @@ func (p WorldPage) Problems() []Problem { return problems(Problem{"name", p.Name
 
 // Paths the world page links and posts to.
 func (p WorldPage) WorldPath() string     { return worldPath(p.World.ID) }
-func (p WorldPage) RenamePath() string    { return worldPath(p.World.ID) + "/rename" }
-func (p WorldPage) ArchivePath() string   { return worldPath(p.World.ID) + "/archive" }
+func (p WorldPage) RenamePath() string    { return worldURL(PathWorldRename, p.World.ID) }
+func (p WorldPage) ArchivePath() string   { return worldURL(PathWorldArchive, p.World.ID) }
 func (p WorldPage) UnarchivePath() string { return unarchivePath(p.World.ID) }
-func (p WorldPage) SnapshotsPath() string { return worldPath(p.World.ID) + "/snapshots" }
+func (p WorldPage) SnapshotsPath() string { return snapshotsPath(p.World.ID) }
 func (p WorldPage) DeletePath() string    { return deletePath(p.World.ID) }
 func (p WorldPage) SwitchPath() string    { return switchPath(p.World.ID) }
 func (p WorldPage) Tabs() WorldTabs       { return worldTabs(p.World, "overview") }
@@ -279,16 +288,6 @@ func deleteRefusal(w world.Summary, busy i18n.Msg) i18n.Msg {
 	return i18n.Msg{}
 }
 
-// busyActions name each action in the note about what runs on a world.
-var busyActions = map[string]i18n.Msg{
-	game.AuditStart: i18n.M("worlds.busy.action.start"), game.AuditStop: i18n.M("worlds.busy.action.stop"),
-	game.AuditRestart: i18n.M("worlds.busy.action.restart"), game.AuditForceStop: i18n.M("worlds.busy.action.force_stop"),
-	game.AuditImageDownload: i18n.M("worlds.busy.action.image_download"), game.AuditRestore: i18n.M("worlds.busy.action.restore"),
-	game.AuditSwitch: i18n.M("worlds.busy.action.switch"), game.AuditUpdate: i18n.M("worlds.busy.action.update"),
-	game.AuditRollback: i18n.M("worlds.busy.action.rollback"), actionSnapshot: i18n.M("worlds.busy.action.snapshot"),
-	game.AuditMods: i18n.M("worlds.busy.action.mods"),
-}
-
 // busyText says what the running operation is doing to a world, or returns
 // the zero Msg when none runs. name words a world's id for a sentence.
 func busyText(op *game.Operation, name func(id string) string) i18n.Msg {
@@ -297,11 +296,7 @@ func busyText(op *game.Operation, name func(id string) string) i18n.Msg {
 	}
 	sw := op.Switch
 	if sw == nil {
-		what, ok := busyActions[op.Action]
-		if !ok {
-			what = i18n.M("worlds.busy.action.other")
-		}
-		return i18n.M("worlds.busy.operation", "action", what)
+		return i18n.M("worlds.busy.operation", "action", serverActionOf(op.Action).busy)
 	}
 	from, to := name(sw.From), name(sw.To)
 	for _, st := range op.Steps {
@@ -322,6 +317,33 @@ func (s *server) worldBusy(id string) i18n.Msg {
 	return busyText(s.game.Status(id).Operation, s.worldName)
 }
 
+// worldWork is what runs on one world, read once for its page: the web
+// layer's actions and their last result, then the operation server control
+// has on it (SPEC 7.2, 17.9). Without server control nothing runs.
+type worldWork struct {
+	run runState
+	op  *game.Operation
+}
+
+// worldWork reads the world's actions before its status, so a page with an
+// action's result never also reloads itself away from it.
+func (s *server) worldWork(id string) worldWork {
+	if s.game == nil {
+		return worldWork{}
+	}
+	run := s.runs.state(id)
+	return worldWork{run: run, op: s.game.Status(id).Operation}
+}
+
+// running reports whether server control has an operation running.
+func (w worldWork) running() bool { return opRuns(w.op) }
+
+// working reports whether anything runs on the world, so its page reloads
+// its activity block until it ends.
+func (w worldWork) working() bool { return w.running() || w.run.Running }
+
+func opRuns(op *game.Operation) bool { return op != nil && !op.Done }
+
 // handleWorlds shows the world list (SPEC 5.4).
 func (s *server) handleWorlds(w http.ResponseWriter, r *http.Request, u store.User) {
 	list, err := s.worlds.List(r.Context())
@@ -337,14 +359,18 @@ func (s *server) handleWorlds(w http.ResponseWriter, r *http.Request, u store.Us
 			p.Worlds = append(p.Worlds, w)
 		}
 	}
+	// Each world's status is read once for the page.
+	var statuses map[string]game.Status
 	if s.game != nil {
+		statuses = make(map[string]game.Status, len(list))
 		for _, w := range list {
+			statuses[w.ID] = s.game.Status(w.ID)
 			if w.Active {
-				p.ActiveState, p.HaveState = s.game.Status(w.ID).State, true
+				p.ActiveState, p.HaveState = statuses[w.ID].State, true
 			}
 		}
 	}
-	s.markSwitching(&p)
+	s.markSwitching(&p, statuses)
 	s.markSnapshotAdds(&p)
 	for _, w := range p.Worlds {
 		if !w.Unfinished {
@@ -398,15 +424,16 @@ func (s *server) markSnapshotAdds(p *WorldsPage) {
 // an operation is busy on. While one runs on the active world or the row's
 // world, the button is left off and the page says why, as switchBusy does
 // for one world.
-func (s *server) markSwitching(p *WorldsPage) {
-	if s.game == nil {
+// statuses are the worlds' statuses, nil without server control.
+func (s *server) markSwitching(p *WorldsPage, statuses map[string]game.Status) {
+	if statuses == nil {
 		return
 	}
 	p.Busy = map[string]i18n.Msg{}
 	p.Switchable = map[string]bool{}
 	activeBusy := false
 	for _, w := range p.Worlds {
-		if text := s.worldBusy(w.ID); !text.IsZero() {
+		if text := busyText(statuses[w.ID].Operation, s.worldName); !text.IsZero() {
 			p.Busy[w.ID] = text
 			activeBusy = activeBusy || w.Active
 		}
@@ -462,19 +489,14 @@ func (s *server) handleWorld(w http.ResponseWriter, r *http.Request, u store.Use
 	}
 	// The result and whether an action runs are read together, so a page
 	// that follows the update shows its result or waits for it, never
-	// neither. They are read before the status, so a page with the result
-	// never also reloads itself away from it.
-	var run runState
-	if s.game != nil {
-		run = s.runs.state(sum.ID)
-	}
+	// neither.
+	work := s.worldWork(sum.ID)
 	var done i18n.Msg
 	var failure *Failure
 	if followsOwnAction(r) {
-		done, failure = s.updateOutcome(r.Context(), sum, run)
+		done, failure = s.updateOutcome(r.Context(), sum, work.run)
 	}
-	p := s.worldPage(r.Context(), sum, sum.Name, i18n.Msg{})
-	p.Working = !p.Busy.IsZero() || run.Running
+	p := s.worldPageWith(r.Context(), sum, sum.Name, i18n.Msg{}, work)
 	p.UpdateDone, p.UpdateFailure = done, failure
 	if !isHTMX(r) { // the activity block's reload needs no list
 		s.fillSavePlayers(r.Context(), &p)
@@ -525,6 +547,11 @@ func archiveDone(change string, sum world.Summary) i18n.Msg {
 // this Foreman cannot start gets no panel, because the page already says
 // why above.
 func (s *server) worldPage(ctx context.Context, sum world.Summary, name string, nameError i18n.Msg) WorldPage {
+	return s.worldPageWith(ctx, sum, name, nameError, s.worldWork(sum.ID))
+}
+
+// worldPageWith is worldPage with what runs on the world already read.
+func (s *server) worldPageWith(ctx context.Context, sum world.Summary, name string, nameError i18n.Msg, work worldWork) WorldPage {
 	p := WorldPage{World: sum, Name: name, NameError: nameError}
 	if sum.Unfinished {
 		p.Ready = setupReady(sum, s.mapSettingsSaved(ctx, sum.ID))
@@ -536,17 +563,14 @@ func (s *server) worldPage(ctx context.Context, sum world.Summary, name string, 
 			p.ContinuePath = s.continuePath(ctx, sum)
 		}
 	}
-	if s.game != nil {
-		op := s.game.Status(sum.ID).Operation
+	if op := work.op; work.running() {
 		p.Busy = busyText(op, s.worldName)
-		if !p.Busy.IsZero() {
-			p.ServerLink = sum.Active || op.Switch != nil
-			if !p.ServerLink && op.Action == game.AuditUpdate && op.Version != "" {
-				p.Busy = i18n.M("worlds.world.updating", "version", op.Version)
-			}
+		p.ServerLink = sum.Active || op.Switch != nil
+		if !p.ServerLink && op.Action == game.AuditUpdate && op.Version != "" {
+			p.Busy = i18n.M("worlds.world.updating", "version", op.Version)
 		}
 	}
-	p.Working = !p.Busy.IsZero() || s.game != nil && s.runs.inFlight(sum.ID)
+	p.Working = work.working()
 	if !sum.Unreadable && !sum.Newer {
 		ex := s.worldExchange(ctx, sum)
 		p.Exchange = &ex
@@ -557,9 +581,10 @@ func (s *server) worldPage(ctx context.Context, sum world.Summary, name string, 
 	}
 	switch {
 	case s.game == nil || sum.Unreadable || sum.Newer || sum.Active || sum.Archived:
-	case s.switchBusy(ctx, sum.ID):
-		// When the operation is on this world, Busy already says so.
-		p.SwitchBusy = p.Busy.IsZero()
+	case work.running():
+		// Busy already says what runs on this world.
+	case s.activeBusy(ctx):
+		p.SwitchBusy = true
 	default:
 		p.CanSwitch = true
 		if ref, present, err := s.game.ImageFor(ctx, sum.ID); err == nil && !present {
@@ -802,6 +827,7 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 			s.log.Warn("remove the factory map of a deleted world", "world", sum.ID, "error", err)
 		}
 	}
+	s.dropWorldState(sum.ID)
 	// A deleted world's unfinished mod plan goes with it (SPEC 3.4).
 	if err := s.store.ClearModPlan(ctx, sum.ID); err != nil {
 		s.log.Warn("clear the mod plan of a deleted world", "world", sum.ID, "error", err)
@@ -809,6 +835,22 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 	// An open Server page of the world finds it gone and loads again.
 	s.runs.snapshotsChanged()
 	return nil
+}
+
+// dropWorldState drops what the controller and the web layer keep in memory by
+// a deleted world's id: a world made later may get the same id (SPEC 5.2),
+// and must show none of it. The actions in flight and the count of
+// edits stay, as an open stream of the world still reads them.
+func (s *server) dropWorldState(id string) {
+	if s.game != nil {
+		s.game.ForgetWorld(id)
+	}
+	s.runs.forget(id)
+	s.console.forget(id)
+	s.playerResults.forget(id)
+	if s.marks != nil {
+		s.marks.forget(id)
+	}
 }
 
 // rollbackOffer returns the rollback a page offers, or nil when there is

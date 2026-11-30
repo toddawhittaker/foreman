@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/world"
@@ -42,6 +43,12 @@ func worldError(err error) (int, i18n.Msg) {
 		return http.StatusConflict, i18n.M("worlds.error.world_changed")
 	case errors.Is(err, world.ErrRestoreNameTaken):
 		return http.StatusConflict, i18n.M("worlds.error.restore_name_taken")
+	case errors.Is(err, world.ErrRestoreInterrupted):
+		// SPEC 6.5: Foreman finishes an interrupted restore when it starts.
+		return http.StatusConflict, i18n.M("worlds.error.restore_interrupted")
+	case errors.Is(err, game.ErrFolderMissing):
+		// SPEC 6.6: a folder moved aside is not a deleted world.
+		return http.StatusConflict, i18n.M("worlds.error.folder_missing")
 	case errors.Is(err, world.ErrBusy):
 		return http.StatusConflict, msgBusy()
 	case errors.Is(err, world.ErrNewerFormat):

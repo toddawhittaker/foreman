@@ -180,6 +180,9 @@ func startErrorMsg(e *game.StartError) i18n.Msg {
 		return i18n.M("server.start.rcon_refused")
 	case game.StartArchived:
 		return i18n.M("worlds.archive.refused")
+	case game.StartStopAsked:
+		// The stop's own result says what it stopped (SPEC 7.6).
+		return i18n.M("server.start.stop_asked")
 	}
 	return i18n.M("server.error.start_failed")
 }

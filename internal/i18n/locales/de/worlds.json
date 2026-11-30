@@ -63,6 +63,8 @@
   "worlds.error.nospace": "Es wurde nichts geändert: Nicht genug freier Speicherplatz: Dafür werden {need} gebraucht, davon {reserve}, die für das Spiel frei bleiben, aber es sind nur {free} frei. Schaffe etwas Platz und versuche es erneut.",
   "worlds.error.operation_running": "Auf dieser Welt läuft ein Vorgang. Warte, bis er fertig ist, und versuche es dann erneut.",
   "worlds.error.restore_name_taken": "Eine andere Welt hat jetzt den Namen dieser Welt. Benenne jene Welt um und stelle dann diesen Snapshot wieder her.",
+  "worlds.error.restore_interrupted": "Eine frühere Wiederherstellung dieser Welt wurde nicht abgeschlossen. Starte Foreman neu, damit es sie abschließen kann, und versuche es dann erneut.",
+  "worlds.error.folder_missing": "Der Ordner dieser Welt fehlt, während ihr Spiel womöglich läuft, daher stellt Foreman sie nicht als gelöschte Welt wieder her. Stoppe das Spiel, lege den Ordner zurück und versuche es dann erneut.",
   "worlds.error.save_clash": "Der Speicherstand {name} liegt sowohl im Ordner als auch in dessen Ordner „saves“, daher ist unklar, welcher importiert werden soll. Entferne oder benenne einen von beiden um.",
   "worlds.error.save_exists": "Diese Welt hat bereits einen Speicherstand mit diesem Namen. Benenne die Datei um und lade sie erneut hoch.",
   "worlds.error.save_name": "Der Name eines Speicherstands muss auf .zip enden, darf nicht mit einem Punkt beginnen und keinen Schrägstrich enthalten.",

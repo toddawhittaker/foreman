@@ -63,6 +63,8 @@
   "worlds.error.nospace": "Nic nebylo změněno: není dostatek volného místa na disku. Je potřeba {need}, z toho {reserve} ponechaných volných pro hru, ale volných je jen {free}. Je třeba uvolnit místo a zkusit to znovu.",
   "worlds.error.operation_running": "V tomto světě probíhá operace. Je třeba počkat na její dokončení a zkusit to znovu.",
   "worlds.error.restore_name_taken": "Jiný svět má nyní název tohoto světa. Je třeba onen svět přejmenovat a potom tento snímek obnovit.",
+  "worlds.error.restore_interrupted": "Dřívější obnovení tohoto světa nebylo dokončeno. Je třeba Foreman restartovat, aby ho mohl dokončit, a potom to zkusit znovu.",
+  "worlds.error.folder_missing": "Složka tohoto světa chybí, zatímco jeho hra možná běží, proto ho Foreman neobnoví jako smazaný svět. Je třeba zastavit hru, vrátit složku zpět a potom to zkusit znovu.",
   "worlds.error.save_clash": "Uložená hra {name} je jak ve složce, tak v její složce saves, takže není jasné, kterou importovat. Je třeba jednu z nich odstranit nebo přejmenovat.",
   "worlds.error.save_exists": "Tento svět už má uloženou hru s tímto názvem. Je třeba soubor přejmenovat a nahrát znovu.",
   "worlds.error.save_name": "Název uložené hry musí končit na .zip, nesmí začínat tečkou a nesmí obsahovat lomítko.",

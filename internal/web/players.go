@@ -28,7 +28,6 @@ const returnField = "return"
 func playerPath(id, action string) string { return worldPath(id) + "/players/" + action }
 
 func (s *server) playersRoutes() {
-	s.playerResults = &playerResults{byUser: map[int64]PlayerResult{}, now: s.now}
 	s.mux.HandleFunc("GET "+PathPlayerAction, s.requireUser(s.handlePlayerConfirm))
 	s.mux.HandleFunc("POST "+PathPlayerAction, s.requireUser(s.handlePlayerAction))
 }
@@ -132,6 +131,17 @@ func (p *playerResults) put(userID int64, r PlayerResult) {
 	defer p.mu.Unlock()
 	r.at = p.now()
 	p.byUser[userID] = r
+}
+
+// forget drops every result of a deleted world.
+func (p *playerResults) forget(worldID string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for user, r := range p.byUser {
+		if r.WorldID == worldID {
+			delete(p.byUser, user)
+		}
+	}
 }
 
 // take returns and forgets the user's result for the world when it went back

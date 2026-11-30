@@ -477,7 +477,7 @@ func gameEventsURL(id string, shown game.State, q url.Values) string {
 		q = url.Values{}
 	}
 	q.Set(shownStateParam, string(shown))
-	return gamePath(id, "events") + "?" + q.Encode()
+	return worldURL(PathGameEvents, id) + "?" + q.Encode()
 }
 
 // shownState is the state the page shows as its stream opens: after a
