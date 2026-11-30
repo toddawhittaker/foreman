@@ -9,6 +9,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -118,9 +119,14 @@ var autosaveName = regexp.MustCompile(`^_autosave[0-9]+\.zip$`)
 // zone the server knows; the suffix says so.
 const downloadTimeLayout = "2006-01-02-15-04-05UTC"
 
+// saveHref is a save's download, built from the pattern its handler is
+// registered on, as worldURL builds the others.
 func saveHref(id, name string) string {
-	return "/worlds/" + url.PathEscape(id) + "/saves/" + url.PathEscape(name)
+	return strings.Replace(worldURL(patternSave, url.PathEscape(id)), "{name}", url.PathEscape(name), 1)
 }
+
+// loadSavePath is where choosing the save that loads next posts.
+func loadSavePath(id string) string { return worldURL(patternLoadSave, id) }
 
 // buildSavesPage reads a world and lays out its page. all shows every save
 // instead of the newest maxListRows.
@@ -129,12 +135,11 @@ func (s *server) buildSavesPage(id string, all bool) (SavesPage, error) {
 	if err != nil {
 		return SavesPage{}, err
 	}
-	base := "/worlds/" + id
 	p := SavesPage{
 		WorldName: list.WorldName,
-		WorldHref: base,
-		SavesHref: base + "/saves",
-		LoadHref:  base + "/load-save",
+		WorldHref: worldPath(id),
+		SavesHref: savesPath(id),
+		LoadHref:  loadSavePath(id),
 		Newer:     list.Newer,
 		LoadSave:  list.LoadSave,
 	}
