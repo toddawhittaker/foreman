@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"image/png"
 	"math"
 	"net/http"
@@ -186,6 +187,8 @@ func TestResourceFailuresAreWorded(t *testing.T) {
 		{"memory", planetForm("nauvis"), &game.PreviewError{ExitCode: 137, OOM: true}, "The game ran out of memory counting the resources.", 1, true},
 		{"game failed", planetForm("nauvis"), &game.PreviewError{ExitCode: 1}, "The game could not count the resources.", 1, true},
 		{"invalid file", planetForm("nauvis"), fmt.Errorf("patch 3: %w", resource.ErrInvalid), "The game could not count the resources.", 1, false},
+		{"control mod taken", planetForm("nauvis"), fmt.Errorf("%w: x", game.ErrControlModTaken), html.EscapeString(i18n.English.T("mapgen.preview.control_mod_taken")), 1, false},
+		{"invalid request", planetForm("nauvis"), fmt.Errorf("%w: x", game.ErrPreviewInvalid), "The game could not count the resources.", 1, false},
 		{"bad settings", planetForm("nauvis", "preview_size", "999"), nil, "The settings have problems, so the resources were not counted.", 0, false},
 	}
 	for _, tc := range cases {
@@ -202,6 +205,10 @@ func TestResourceFailuresAreWorded(t *testing.T) {
 			}
 			if strings.Contains(body, "data-resource-retry") != tc.retry {
 				t.Errorf("retry offered: %v, want %v", !tc.retry, tc.retry)
+			}
+			// A refused run is not Foreman's fault (SPEC 5.6, ADR 0033).
+			if (tc.name == "control mod taken" || tc.name == "invalid request") && strings.Contains(hn.logs.String(), `"level":"ERROR"`) {
+				t.Errorf("logged as an error:\n%s", hn.logs.String())
 			}
 		})
 	}
