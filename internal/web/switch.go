@@ -123,19 +123,11 @@ func (s *server) fillSwitchPage(ctx context.Context, p *SwitchPage) {
 	}
 }
 
-// switchBusy reports whether an operation is running on this world or the
-// active one, so a switch would be refused.
-func (s *server) switchBusy(ctx context.Context, id string) bool {
-	ids := []string{id}
-	if active, found, err := s.store.ActiveWorld(ctx); err == nil && found {
-		ids = append(ids, active)
-	}
-	for _, id := range ids {
-		if op := s.game.Status(id).Operation; op != nil && !op.Done {
-			return true
-		}
-	}
-	return false
+// activeBusy reports whether an operation runs on the active world, so a
+// switch from it would be refused.
+func (s *server) activeBusy(ctx context.Context) bool {
+	active, found, err := s.store.ActiveWorld(ctx)
+	return err == nil && found && opRuns(s.game.Status(active).Operation)
 }
 
 // switchPage builds the confirmation for a switch to to from the
