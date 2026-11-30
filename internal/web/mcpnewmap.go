@@ -538,14 +538,12 @@ func mcpNewMapPost(w mcpNewMapWorld, in mcpSetNewMapIn) (url.Values, error) {
 	return post, nil
 }
 
-// mcpNewMapSaveFail words a refusal of the save.
+// mcpNewMapSaveFail words a refusal of the save as step 3 does.
 func (s *server) mcpNewMapSaveFail(err error) error {
-	for _, known := range []error{world.ErrMapMade, world.ErrNotNewMap, world.ErrWorldArchived, errNewMapServerUp} {
-		if errors.Is(err, known) {
-			return known
-		}
+	if msg := newMapRefusal(err); !msg.IsZero() {
+		return errors.New(inEnglish(msg))
 	}
-	return s.mcpWorldFail("save the map settings", err)
+	return err
 }
 
 func (s *server) mcpSetNewMap(ctx context.Context, req *mcp.CallToolRequest, in mcpSetNewMapIn) (*mcp.CallToolResult, mcpSetNewMapOut, error) {
@@ -554,17 +552,17 @@ func (s *server) mcpSetNewMap(ctx context.Context, req *mcp.CallToolRequest, in 
 		return nil, mcpSetNewMapOut{}, err
 	}
 	if sum.Archived {
-		return nil, mcpSetNewMapOut{}, world.ErrWorldArchived
+		return nil, mcpSetNewMapOut{}, s.mcpNewMapSaveFail(world.ErrWorldArchived)
 	}
 	// In step 3's order: a world with a save is told so even while its server runs.
 	meta, err := s.mcpNewMapMeta(sum)
 	if err != nil {
-		return nil, mcpSetNewMapOut{}, err
+		return nil, mcpSetNewMapOut{}, s.mcpNewMapSaveFail(err)
 	}
 	// Checked before the planet run too; the check that counts runs again
 	// under the world's lock in SetNewMap.
 	if err := s.newMapIdle(sum.ID); err != nil {
-		return nil, mcpSetNewMapOut{}, err
+		return nil, mcpSetNewMapOut{}, s.mcpNewMapSaveFail(err)
 	}
 	w, err := s.mcpNewMapFor(ctx, sum, meta)
 	if err != nil {
@@ -579,16 +577,17 @@ func (s *server) mcpSetNewMap(ctx context.Context, req *mcp.CallToolRequest, in 
 	if err != nil {
 		return nil, mcpSetNewMapOut{}, err
 	}
-	spaceAge := w.cat.SpaceAge
-	f, files, ok := readMapForm(post, kindGenerate, mapInput{Line: w.line, Cat: w.cat, MapKey: mapKey(w.line, spaceAge), Version: w.meta.GameVersion})
+	f, files, ok := readMapForm(post, kindGenerate, newMapInput(w.sum, w.cat))
 	if !ok {
 		return nil, mcpSetNewMapOut{}, mcpProblems("the map settings were not saved", f.Problems())
 	}
-	files.Idle = func() error { return s.newMapIdle(w.sum.ID) }
-	if err := s.worlds.SetNewMap(ctx, w.sum.ID, files); err != nil {
-		return nil, mcpSetNewMapOut{}, s.mcpNewMapSaveFail(err)
+	msg, err := s.saveNewMap(ctx, mcpActor(req), w.sum, files, f)
+	if err != nil {
+		return nil, mcpSetNewMapOut{}, s.mcpWorldFail("save the map settings", err)
 	}
-	s.audit(ctx, mcpActor(req), AuditNewMap, w.sum.ID, newMapDetail(f, w.meta.GameVersion))
+	if !msg.IsZero() {
+		return nil, mcpSetNewMapOut{}, errors.New(inEnglish(msg))
+	}
 	out := mcpSetNewMapOut{World: worldRef(w.sum), Preset: f.Preset, Modified: f.Modified}
 	if files.Seed != nil {
 		out.Seed = strconv.FormatUint(uint64(*files.Seed), 10)

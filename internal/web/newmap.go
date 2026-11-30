@@ -537,32 +537,57 @@ func (s *server) handleNewMapSave(w http.ResponseWriter, r *http.Request, u stor
 		s.page(w, r, http.StatusConflict, u.Username, p)
 		return
 	}
-	// Checked under the world's lock, so a start cannot slip in between.
-	id := p.World.ID
-	files.Idle = func() error { return newMapSaveIdle(s, id) }
-	err := s.worlds.SetNewMap(r.Context(), p.World.ID, files)
-	switch {
-	case err == nil:
-	case errors.Is(err, errNewMapServerUp):
-		p.SaveError = i18n.M("newmap.error.running")
-		p.SaveLinks = []NewMapLink{{ID: "newmap-to-server", Path: PathServer, Label: i18n.M("newmap.link.server")}}
-	case errors.Is(err, world.ErrBusy):
-		p.SaveError = i18n.M("newmap.error.busy")
-	case errors.Is(err, world.ErrMapMade), errors.Is(err, world.ErrNotNewMap):
-		p.SaveError = i18n.M("newmap.why.made")
-	case errors.Is(err, world.ErrWorldArchived):
-		p.SaveError = i18n.M("newmap.why.archived")
-	case errors.Is(err, world.ErrNewerFormat):
-		p.SaveError = i18n.M("newmap.why.newer")
-	default:
+	msg, err := s.saveNewMap(r.Context(), actor(u), p.World, files, p.Form.MapForm)
+	if err != nil {
 		s.fail(w, r, "save the world's map settings", err)
 		return
 	}
-	if !p.SaveError.IsZero() {
+	if !msg.IsZero() {
+		p.SaveError = msg
+		if msg.Key == newMapRunningKey {
+			p.SaveLinks = []NewMapLink{{ID: "newmap-to-server", Path: PathServer, Label: i18n.M("newmap.link.server")}}
+		}
 		s.page(w, r, http.StatusConflict, u.Username, p)
 		return
 	}
-	s.audit(r.Context(), actor(u), AuditNewMap, p.World.ID, newMapDetail(p.Form.MapForm, p.World.GameVersion))
 	// Finish ends the flow on the world's page, which says the world is Ready.
 	http.Redirect(w, r, worldPath(p.World.ID)+"?"+setupDoneQuery+"=done", http.StatusSeeOther) //nolint:gosec // the id is a world Foreman found, a local path segment
+}
+
+// newMapRunningKey is the refusal of a save while the world's server is up.
+const newMapRunningKey = "newmap.error.running"
+
+// newMapRefusal words a refusal of a world's map settings as step 3 shows it,
+// or is zero for an error that is not one (SPEC 5.6).
+func newMapRefusal(err error) i18n.Msg {
+	switch {
+	case errors.Is(err, errNewMapServerUp):
+		return i18n.M(newMapRunningKey)
+	case errors.Is(err, world.ErrBusy):
+		return i18n.M("newmap.error.busy")
+	case errors.Is(err, world.ErrMapMade), errors.Is(err, world.ErrNotNewMap):
+		return i18n.M("newmap.why.made")
+	case errors.Is(err, world.ErrWorldArchived):
+		return i18n.M("newmap.why.archived")
+	case errors.Is(err, world.ErrNewerFormat):
+		return i18n.M("newmap.why.newer")
+	}
+	return i18n.Msg{}
+}
+
+// saveNewMap saves a world's map settings for step 3 and set_new_map, and
+// records it (SPEC 5.6, 21). A refusal comes back as the message step 3
+// shows; any other failure as the error. The server check runs under the
+// world's lock, so a start cannot slip in between.
+func (s *server) saveNewMap(ctx context.Context, by game.Actor, sum world.Summary, files world.NewMapFiles, f MapForm) (i18n.Msg, error) {
+	id := sum.ID
+	files.Idle = func() error { return newMapSaveIdle(s, id) }
+	if err := s.worlds.SetNewMap(ctx, id, files); err != nil {
+		if msg := newMapRefusal(err); !msg.IsZero() {
+			return msg, nil
+		}
+		return i18n.Msg{}, err
+	}
+	s.audit(ctx, by, AuditNewMap, id, newMapDetail(f, sum.GameVersion))
+	return i18n.Msg{}, nil
 }
