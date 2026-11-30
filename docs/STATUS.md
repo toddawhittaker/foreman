@@ -2453,7 +2453,8 @@ failed on the epic head passed after.
   this batch; the forced-colours scan covers only the preparation block.
   (Closed in fixes batch 13: the primary button takes `ButtonText` in forced
   colours, and a test checks it.)
-- **`preview.js` is about 1,300 lines**, past the 800-line split point.
+- **`preview.js` is about 1,300 lines**, past the 800-line split point. (The CSS slim-down
+  batch moved the large view to `largeview.js`; `preview.js` is 1,209 lines.)
 - **Arrow keys in the large view** still step the planet during a
   preparation, which ends it (SPEC 5.6). (Closed in fixes batch 9: the
   arrow keys wait while a preparation is shown, SPEC 17.1.)
@@ -6063,13 +6064,14 @@ is ADR 0040.
   same moment. The window is small, and the snapshot comes first.
 - The delete page's "action in flight" refusal is not atomic with starting
   an action.
-- Some texts are still written twice, in a template and in an MCP tool: the
-  General trim lines, the settings preview notes and force stop's
-  "disconnected" sentence. Tests pin them (#1143).
-- Issue #1176 stays open for moving the Generate large view out of
-  `preview.js`; it needs a shared state object first.
-- Issue #1111 stays open for the e2e tests that wait on the server's own
-  clock (the restart schedule and the monitor).
+- The texts written twice, in a template and in an MCP tool (General trim
+  lines, force stop's "disconnected" sentence; #1143), are each built once
+  since the CSS slim-down batch (#1175).
+- Issue #1176 was closed by the CSS slim-down batch, which moved the Generate
+  large view out of `preview.js`.
+- The e2e tests that wait on the server's own clock (the restart schedule
+  and the monitor) keep `@slow`; the CSS slim-down batch closed #1111 with
+  that ruling.
 - A crash loop that Docker keeps refusing to stop shows as crashed, not
   crash-looping.
 - Foreman does not compute punycode: an operator with a non-ASCII public
@@ -6077,3 +6079,98 @@ is ADR 0040.
 - `e2e/shard-times.json` was not refreshed. The epic branch has no three
   green full CI runs within a week, because each was superseded by the next
   merge.
+
+## Fixes batch: CSS slim-down
+
+Serves DESIGN 6, 7, 7.9, 8 and 11, and SPEC 5.6, 6.6, 7.7 and 21.8. The
+batch took #1017 (slim the stylesheet by at least 10% without hurting the
+design) and the three items the code audit follow-ups batch left open: the
+last of #1175 (three texts written twice), the last of #1176 (the large
+view out of `preview.js`) and the rest of #1111 (three e2e tests on
+Foreman's own clock). Every task was a refactoring: it changed how the
+code is built, not what it does. The plan was #1219. The task pull
+requests were #1220 (B), #1221 with its comment fixes #1223 (C), #1222
+(A), #1224 (D), #1225 (E) and #1227 (F, which also carries F2's review
+fixes and the re-recorded 403-page golden), then #1229 for the fixes from
+the integration review. Two more pull requests, #1226 and #1228, fixed
+CI races in four e2e tests that the batch did not cause.
+
+### Delivered
+
+- **The stylesheet is 10.05% shorter.** `internal/web/static/css/**/*.css`
+  plus `factorymap.css` went from 15,871 lines to 14,276 (`wc -l`): −1,595.
+  By task: A −112 (the dead rules were mostly gone already, so this was
+  mainly the heading icons), D −1,147 (comments −1,035, one visually-hidden
+  rule in place of its copies −52, same-value redeclarations −42, merges
+  −18), E −186, F −155, the review fixes +13, H −5. The tasks' own counts
+  differ from the total by 3 lines.
+- **Pixels.** I compared 236 full-page captures before and after: every
+  page, both themes, 1920 and 390 px, in the main states. Only 4 changed,
+  all from E: on a world's Overview at 390 px, the Make favorite row's gap
+  to the name field is now 8 px (the shared row gap) instead of 12 px. I
+  accepted that change. H also removed 8 icons from the design gallery.
+- **A dead-selector guard (A, #1222).**
+  `TestStylesheetHasNoDeadSelectors` fails on a class or id selector that
+  no template, script or Go string literal uses. Names built at run time
+  have their prefixes in `builtNames`, each with where it is built, and a
+  prefix that nothing builds any more fails the test too.
+- **Heading icons are gone (A).** Section headings stand on type alone. The
+  hidden heading icons, their mask, and the 8 icon tokens that only they
+  used are deleted. DESIGN 7.9 now says 33 icons, and DESIGN no longer
+  names an icon before a section heading.
+- **One copy of each repeated rule (D, #1224).** Comments now say why and
+  cite DESIGN and SPEC sections. The visually-hidden copies share the base
+  rule where the cascade allows, and `pages/mods.css` no longer copies
+  `.row-menu__item`.
+- **Pages stop restyling shared parts (E, #1225).** 35 page restyles of
+  shared parts were deleted or folded into the shared row menu.
+  `pageRestylesToFix` went from 215 entries to 179: about 18 left because
+  restyles were removed, and 17 left because `base.css` stopped naming
+  `.step__value`, `.stat` and `.mod-ver`. `.ms-group .inline-row` was
+  renamed `.ms-group .inline-row:not(.field__head)`, which is not new debt.
+- **Shared layout pieces (F, #1227).** One wrapping row (`.inline-row`) and
+  one title row (`.group__head`) replace 35 page and shared copies.
+- **Integration review fixes (H, #1229).** Eight unused icons deleted, the
+  large view's head, the Server shortcuts card and the API tokens head row
+  restored to their looks, and German at 320 px checked against the base.
+- **#1175 closed (B, #1220).** The General trim lines and force stop's
+  "disconnected" line are each built once in Go (`ConfirmLine`,
+  `trimLines`, `ForceStopPage.Lines`), for both the page and the MCP
+  preview. The settings preview notes were already built once (#1183).
+- **#1176 closed (C, #1221, #1223).** The large view lives in
+  `largeview.js` (550 lines). `preview.js` went from 1,721 lines to 1,209,
+  and keeps its shared state in one `state` object. The two talk through
+  that object and named functions.
+- **CI races fixed (#1226, #1228).** These are test-only changes.
+  `save-players.spec.ts:512`: the log tracker's `players.json` rewrite
+  after a start raced the test's own write; the tests now wait with
+  `loadTakenIn`. `save-players.spec.ts:449` measured during the 330 ms list
+  slide; it now waits for `motionDone`. `server-refusals.spec.ts:129`: a
+  stop with nobody online skips its countdown, so a player now joins first.
+  `live-list-motion.spec.ts:204` used a fixed 500 ms wait; it now also
+  waits until no slide runs, capped at 2 s.
+- **Rulings.** #1111: `server-live-ops.spec.ts` 248 and 262 and
+  `server-invariants.spec.ts` 99 keep `@slow`. A test hook for Foreman's
+  own clock would put a test-only path in the shipped binary to save about
+  2 test-minutes, which is not worth it. #1111 closes with this ruling.
+  `.mod-ver`: the mods-only rule stays in `base.css`. Moving it to
+  `pages/mods.css` would need a new `pageRestylesToFix` entry, and that
+  list only shrinks.
+
+### Gaps
+
+- `pageRestylesToFix` still has 179 entries. Most place a shared part in a
+  page's grid, or are a variant used in one place.
+- `.section-head` and `.group__head` are two shared title rows. Merging
+  them would move the panel heads' gaps.
+- The preview beside its settings (`gen-grid`, `large-view__body`) and the
+  phone console bar stay page rules. Their columns and breakpoints differ
+  on purpose (DESIGN 8.6 and 8.8).
+- The dead-selector guard checks classes and ids, not custom properties,
+  and it does not read `static/log.css`.
+- `preview.js` still owns `announce`, `setStatus`, `places.large` and the
+  placement of the download block, which the large view shares.
+- The save-players race comes back if one of those tests ever sends
+  `/server-save`, because the tracker writes again on a save.
+- There is no shared page grid or phone-table layout; #1017 left them out
+  on purpose.

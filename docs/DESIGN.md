@@ -75,8 +75,8 @@ and nothing in it should suggest it is an official product.
   tiles. A world list is a list of rows divided by rules. A save list is a
   table.
 - **Words first, with small line icons.** State, actions and messages are
-  words. A small line icon (7.9) sits before the words of a tab, a section
-  heading, a control button and a few links, to help scanning; it is drawn
+  words. A small line icon (7.9) sits before the words of a tab, a control
+  button and a few links, to help scanning; it is drawn
   in CSS, takes its text's colour and is never the only sign. Where an icon
   stands alone (a message's close button, a plan row's remove), its name
   is hidden text. State badges
@@ -2105,8 +2105,7 @@ it a card or a plate alike; the class is `card` or `panel`.
 - **Inside.** A grid with `gap: var(--space-3)`, the section's `h2` pulled
   to `--space-2` of its content. A card is also a size container
   (`container-type: inline-size`), so what is inside lays itself out from
-  the card's width, not the window's. The headings that CSS names by id
-  carry a small line icon in `text-muted` before their words (7.9).
+  the card's width, not the window's.
 - **Side by side.** A `.split` is a main column and a rail: from 60rem
   the Mods tab puts "Plan" alone in a 24rem rail (28rem from 90rem), and
   the bar with its two views and the view's own content in the main column
