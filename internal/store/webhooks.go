@@ -28,7 +28,9 @@ type Webhook struct {
 	CreatedBy string
 	UpdatedAt time.Time
 	UpdatedBy string
-	// Revision grows by one with each edit (SPEC 8.10).
+	// Revision grows by one with each edit (SPEC 8.10). A new row starts at
+	// its creation time in Unix nanoseconds, so a deleted webhook's id,
+	// which SQLite may hand out again, never meets an old form's revision.
 	Revision int64
 }
 
@@ -50,9 +52,9 @@ func (s *Store) AddWebhook(ctx context.Context, w Webhook, seal SealFunc, now ti
 		}
 	}()
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO webhooks (preset, host, url, events_off, lang, created_at, created_by, updated_at, updated_by)
-		 VALUES (?, ?, x'', ?, ?, ?, ?, ?, ?)`,
-		w.Preset, w.Host, w.EventsOff, w.Lang, now.Unix(), w.CreatedBy, now.Unix(), w.CreatedBy)
+		`INSERT INTO webhooks (preset, host, url, events_off, lang, created_at, created_by, updated_at, updated_by, revision)
+		 VALUES (?, ?, x'', ?, ?, ?, ?, ?, ?, ?)`,
+		w.Preset, w.Host, w.EventsOff, w.Lang, now.Unix(), w.CreatedBy, now.Unix(), w.CreatedBy, now.UnixNano())
 	if err != nil {
 		return 0, fmt.Errorf("add webhook: %w", err)
 	}
