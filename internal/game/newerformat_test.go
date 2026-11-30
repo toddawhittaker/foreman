@@ -246,3 +246,36 @@ func TestNewerFormatSnapshotRestoreLeavesTheGameRunning(t *testing.T) {
 		t.Errorf("the game's container is %q, want it still running", c.Status)
 	}
 }
+
+// SPEC 5.1, 10.4: a rollback whose "Before update" snapshot a newer
+// Foreman wrote, as after a downgrade, cannot put it back, so it is refused
+// before anything else happens: the running game keeps running, unsaved,
+// and no rollback is audited.
+func TestNewerFormatRollbackSnapshotLeavesTheGameRunning(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.versionWorld("Downgraded", "2.0.77", "2.0.77-no-space-age.zip")
+	r.game.SetImage(ImageRef("2.1.24"), true)
+	if err := r.c.Update(context.Background(), id, "2.1.24", admin, StopOptions{}, StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	snaps := r.snapshots(id)
+	if len(snaps) == 0 {
+		t.Fatal("no Before update snapshot")
+	}
+	writeNewerMeta(t, filepath.Join(r.worlds.Dirs().Snapshots, id, snaps[0].Name, world.MetaFile))
+	r.start(id)
+	u := r.record(id, true)
+	audits := len(r.audit.list())
+
+	_, err := r.c.Rollback(context.Background(), id, admin, StopOptions{})
+	if !errors.Is(err, world.ErrNewerFormat) {
+		t.Fatalf("rollback = %v, want the newer-format refusal", err)
+	}
+	if st := r.c.Status(id); st.State != StateRunning {
+		t.Errorf("game state %q after the refusal, want it still running", st.State)
+	}
+	u.check("rollback to a newer Foreman's snapshot")
+	if added := r.audit.list()[audits:]; len(added) != 0 {
+		t.Errorf("audit entries %+v for a refused rollback, want none", added)
+	}
+}
