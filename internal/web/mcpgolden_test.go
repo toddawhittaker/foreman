@@ -109,7 +109,10 @@ func checkGolden(t *testing.T, key string) {
 	got := mcpGolden.got[key]
 	// A run with -count above 1 compares each round on its own.
 	delete(mcpGolden.got, key)
-	if t.Failed() || t.Skipped() || mcpGoldenUnstable[strings.SplitN(key, "/", 2)[0]] {
+	// The real-game tests (build tag game) talk to a real Factorio, so their
+	// replies depend on the game; they are never pinned.
+	name := strings.SplitN(key, "/", 2)[0]
+	if t.Failed() || t.Skipped() || mcpGoldenUnstable[name] || strings.HasPrefix(name, "TestRealGame") {
 		return
 	}
 	slices.Sort(got)
