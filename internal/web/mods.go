@@ -409,12 +409,11 @@ func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User
 	// change, and before the status, so a page with the result never also
 	// reloads itself away from it.
 	run := s.runs.state(sum.ID)
-	p, err := s.modsPage(r.Context(), sum)
+	p, err := s.modsTab(r.Context(), sum, &run)
 	if err != nil {
 		s.notFoundOrFail(w, r, u, "list mods", err)
 		return
 	}
-	p.Working = !p.Busy.IsZero() || run.Running
 	var res actionResult
 	var ended bool
 	flowNext := r.URL.RawQuery == strings.TrimPrefix(flowResultQuery, "?")
@@ -453,10 +452,21 @@ func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User
 	s.page(w, r, http.StatusOK, u.Username, p)
 }
 
-// modsPage reads the world's mods and what the tab offers.
+// modsPage reads the world's mods and what the tab offers, for a page
+// that shows no action's result.
 func (s *server) modsPage(ctx context.Context, sum world.Summary) (ModsPage, error) {
+	return s.modsTab(ctx, sum, nil)
+}
+
+// modsTab reads the world's mods and what the tab offers. run is the state
+// the tab read with the result it shows, so whether an action runs comes
+// from that same reading; nil reads it as the page is built.
+func (s *server) modsTab(ctx context.Context, sum world.Summary, run *runState) (ModsPage, error) {
 	p := ModsPage{World: sum, CountdownForm: s.countdownForm(ctx), UploadLimit: zoneLimit(s.modUploadLimit(ctx)), Ready: s.ready(ctx, sum)}
 	if sum.Newer || sum.Unreadable {
+		// Foreman reads no operation of a world it cannot read, so only the
+		// tab's own reading says an action runs.
+		p.Working = run != nil && run.Running
 		return p, nil
 	}
 	list, err := s.worlds.Mods(sum.ID)
@@ -487,7 +497,11 @@ func (s *server) modsPage(ctx context.Context, sum world.Summary) (ModsPage, err
 	p.Running = game.IsRunning(st.State)
 	p.Busy = busyText(op, s.worldName)
 	p.ServerLink = !p.Busy.IsZero() && (sum.Active || op.Switch != nil)
-	p.Working = !p.Busy.IsZero() || s.runs.inFlight(sum.ID)
+	running := run != nil && run.Running
+	if run == nil {
+		running = s.runs.inFlight(sum.ID)
+	}
+	p.Working = !p.Busy.IsZero() || running
 	p.NoModSettings = s.noModSettings(sum.ID)
 	return p, nil
 }
