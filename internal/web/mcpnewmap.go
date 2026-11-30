@@ -151,7 +151,7 @@ func (s *server) mcpNewMapMeta(sum world.Summary) (world.Meta, error) {
 		return world.Meta{}, s.mcpWorldFail("read the world", err)
 	}
 	if err := mcpNewMapRefusal(sum, meta); err != nil {
-		return meta, s.mcpNewMapSaveFail(err)
+		return meta, s.mcpNewMapRefused(err)
 	}
 	return meta, nil
 }
@@ -541,8 +541,10 @@ func mcpNewMapPost(w mcpNewMapWorld, in mcpSetNewMapIn) (url.Values, error) {
 	return post, nil
 }
 
-// mcpNewMapSaveFail words a refusal of the save as step 4 does.
-func (s *server) mcpNewMapSaveFail(err error) error {
+// mcpNewMapRefused words, as step 4 does, a refusal from the checks a call
+// passes before any settings are read: an archived world, one with a save
+// or a map already, or one whose server is busy.
+func (s *server) mcpNewMapRefused(err error) error {
 	if msg := newMapRefusal(err); !msg.IsZero() {
 		return errors.New(inEnglish(msg))
 	}
@@ -555,7 +557,7 @@ func (s *server) mcpSetNewMap(ctx context.Context, req *mcp.CallToolRequest, in 
 		return nil, mcpSetNewMapOut{}, err
 	}
 	if sum.Archived {
-		return nil, mcpSetNewMapOut{}, s.mcpNewMapSaveFail(world.ErrWorldArchived)
+		return nil, mcpSetNewMapOut{}, s.mcpNewMapRefused(world.ErrWorldArchived)
 	}
 	// In step 4's order: a world with a save is told so even while its server runs.
 	meta, err := s.mcpNewMapMeta(sum)
@@ -565,7 +567,7 @@ func (s *server) mcpSetNewMap(ctx context.Context, req *mcp.CallToolRequest, in 
 	// Checked before the planet run too; the check that counts runs again
 	// under the world's lock in SetNewMap.
 	if err := s.newMapIdle(sum.ID); err != nil {
-		return nil, mcpSetNewMapOut{}, s.mcpNewMapSaveFail(err)
+		return nil, mcpSetNewMapOut{}, s.mcpNewMapRefused(err)
 	}
 	w, err := s.mcpNewMapFor(ctx, sum, meta)
 	if err != nil {
