@@ -70,6 +70,10 @@ type Manager struct {
 	// read of world.json for a newer Foreman's world (SPEC 5.1). Nil in
 	// production.
 	beforeNewerCheck func()
+	// midSwap is a test seam, called by a restore's swap once the run's
+	// marker and the live world are moved aside; an error fails the swap
+	// there. Nil in production.
+	midSwap func() error
 }
 
 // ErrNameTaken is returned when another world already has the name,
