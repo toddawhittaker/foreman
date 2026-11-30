@@ -82,11 +82,14 @@ func (m *Manager) ReadConfig(id, file string) (ConfigRead, error) {
 	return ConfigRead{Data: b, Hash: hex.EncodeToString(sum[:]), Found: true}, nil
 }
 
-// WriteConfigHeld replaces one of the ConfigFiles atomically, at the mode
-// the game's group reads (SPEC 14.8). The caller holds Lock(id) and has taken
-// the snapshot the change needs (SPEC 11.3). It refuses a world a newer
-// Foreman wrote.
-func (m *Manager) WriteConfigHeld(id, file string, data []byte) error {
+// writeConfigHeld replaces one of the ConfigFiles atomically, at the mode
+// the game's group reads (SPEC 14.8). The caller holds Lock(id); before is
+// the snapshot it took for the change, and any other is refused (SPEC 6.2,
+// 11.3). It refuses a world a newer Foreman wrote.
+func (m *Manager) writeConfigHeld(id string, before Snapshot, file string, data []byte) error {
+	if err := checkSnapshotFirst(id, before); err != nil {
+		return err
+	}
 	if !slices.Contains(ConfigFiles, file) {
 		return ErrConfigFile
 	}
@@ -161,7 +164,7 @@ func (m *Manager) SaveSettingsHeld(id string, changes []ConfigChange, by string,
 		if ch.NoWrite {
 			continue
 		}
-		if err := m.WriteConfigHeld(id, ch.File, ch.Data); err != nil {
+		if err := m.writeConfigHeld(id, snap, ch.File, ch.Data); err != nil {
 			return Snapshot{}, err
 		}
 	}

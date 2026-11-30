@@ -794,6 +794,8 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 	if err := s.store.ClearModPlan(ctx, sum.ID); err != nil {
 		s.log.Warn("clear the mod plan of a deleted world", "world", sum.ID, "error", err)
 	}
+	// An open Server page of the world finds it gone and loads again.
+	s.runs.snapshotsChanged()
 	return nil
 }
 

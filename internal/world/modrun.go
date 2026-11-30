@@ -101,7 +101,7 @@ func (m *Manager) ModRunSnapshot(id string) (Snapshot, bool) {
 	if err != nil || !slices.EqualFunc(files, run.Files, sameEntry) {
 		return Snapshot{}, false
 	}
-	return Snapshot{Name: run.Snapshot, Manifest: man}, true
+	return Snapshot{Name: run.Snapshot, Manifest: man, world: id}, true
 }
 
 // modRunFiles lists the world's files as the run's marker compares them. It

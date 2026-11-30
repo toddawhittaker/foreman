@@ -26,7 +26,7 @@ func TestApplyModsRecordsChosenModsStillInstalled(t *testing.T) {
 	a, b := stage(t, m, "alpha", "1.0.0"), stage(t, m, "beta", "1.0.0")
 	// "ghost" is not installed, so it is not kept in the record.
 	change := ModChange{Add: []string{a, b}, Chosen: []string{"alpha", "ghost"}}
-	if err := m.ApplyModsHeld(id, change, fingerprint(t, m, id)); err != nil {
+	if err := m.ApplyModsHeld(id, taken(id), change, fingerprint(t, m, id)); err != nil {
 		t.Fatal(err)
 	}
 	if got, rec := chosenNames(t, m, id); !rec || !slices.Equal(got, []string{"alpha"}) {
@@ -34,7 +34,7 @@ func TestApplyModsRecordsChosenModsStillInstalled(t *testing.T) {
 	}
 	// Removing alpha drops it; an empty record stays a record.
 	change = ModChange{Remove: []string{"alpha_1.0.0.zip"}, Enabled: map[string]bool{"alpha": false}, Chosen: []string{"alpha"}}
-	if err := m.ApplyModsHeld(id, change, fingerprint(t, m, id)); err != nil {
+	if err := m.ApplyModsHeld(id, taken(id), change, fingerprint(t, m, id)); err != nil {
 		t.Fatal(err)
 	}
 	if got, rec := chosenNames(t, m, id); !rec || len(got) != 0 {
@@ -48,7 +48,7 @@ func TestApplyModsRecordsChosenModsStillInstalled(t *testing.T) {
 func TestApplyModsWithoutChosenLeavesTheRecord(t *testing.T) {
 	m, id, dir := checkWorld(t, "2.0.77", false)
 	putModFor(t, dir, "flib", "0.16.2", "2.0")
-	if err := m.ApplyModsHeld(id, ModChange{Enabled: map[string]bool{"flib": false}}, fingerprint(t, m, id)); err != nil {
+	if err := m.ApplyModsHeld(id, taken(id), ModChange{Enabled: map[string]bool{"flib": false}}, fingerprint(t, m, id)); err != nil {
 		t.Fatal(err)
 	}
 	if _, rec := chosenNames(t, m, id); rec {
@@ -58,7 +58,7 @@ func TestApplyModsWithoutChosenLeavesTheRecord(t *testing.T) {
 
 func TestCloneCopiesTheChosenRecord(t *testing.T) {
 	m, src, _ := cloneSource(t)
-	if err := m.ApplyModsHeld(src, ModChange{Chosen: []string{"cool"}}, fingerprint(t, m, src)); err != nil {
+	if err := m.ApplyModsHeld(src, taken(src), ModChange{Chosen: []string{"cool"}}, fingerprint(t, m, src)); err != nil {
 		t.Fatal(err)
 	}
 	id, err := m.Clone(context.Background(), src, "Copy", false, nil)
@@ -75,7 +75,7 @@ func TestCloneCopiesTheChosenRecord(t *testing.T) {
 func TestRestoreBringsBackTheChosenRecord(t *testing.T) {
 	m, id, _ := checkWorld(t, "2.0.77", false)
 	a := stage(t, m, "alpha", "1.0.0")
-	if err := m.ApplyModsHeld(id, ModChange{Add: []string{a}, Chosen: []string{"alpha"}}, fingerprint(t, m, id)); err != nil {
+	if err := m.ApplyModsHeld(id, taken(id), ModChange{Add: []string{a}, Chosen: []string{"alpha"}}, fingerprint(t, m, id)); err != nil {
 		t.Fatal(err)
 	}
 	snap, err := m.TakeSnapshot(id, "with alpha", "alice")
@@ -83,7 +83,7 @@ func TestRestoreBringsBackTheChosenRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := stage(t, m, "beta", "1.0.0")
-	if err := m.ApplyModsHeld(id, ModChange{Add: []string{b}, Chosen: []string{"alpha", "beta"}}, fingerprint(t, m, id)); err != nil {
+	if err := m.ApplyModsHeld(id, taken(id), ModChange{Add: []string{b}, Chosen: []string{"alpha", "beta"}}, fingerprint(t, m, id)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.Restore(t.Context(), id, snap.Name, "alice"); err != nil {
