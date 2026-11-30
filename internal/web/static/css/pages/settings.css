@@ -1,27 +1,6 @@
 /* Foreman's own settings: general, users, API tokens, the audit log,
    notifications, public mods, the Factorio account and About. */
 @layer pages {
-#account-env-heading,
-#account-form-heading {
-  --icon: var(--i-key);
-}
-
-#account-remove-heading {
-  --icon: var(--i-trash);
-}
-
-#changes-heading {
-  --icon: var(--i-file);
-}
-
-#admins-heading {
-  --icon: var(--i-players);
-}
-
-#none-heading {
-  --icon: var(--i-worlds);
-}
-
 /* Figures line up in every table, fact and log (DESIGN 8.3). */
 .about__facts {
   font-variant-numeric: tabular-nums;

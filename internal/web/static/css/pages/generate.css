@@ -1,17 +1,6 @@
 /* Generate, the map settings and preview, the large view, and a world's
    game settings and mod settings. */
 @layer pages {
-
-#settings-heading,
-#mod-settings-heading,
-#mod-settings-map-heading {
-  --icon: var(--i-settings);
-}
-
-#version-heading {
-  --icon: var(--i-version);
-}
-
 /* Step 3's save status takes no room until the script fills it. */
 #flow-modsettings-saving:empty {
   margin: 0;

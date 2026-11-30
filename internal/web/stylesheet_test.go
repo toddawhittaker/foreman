@@ -3,6 +3,9 @@ package web
 import (
 	"fmt"
 	"io/fs"
+	"maps"
+	"os"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -959,4 +962,160 @@ var pageRestylesToFix = map[string]string{
 	"pages/worlds.css .worlds > li > .facts ~ .actions":                                                                        "#1017",
 	"pages/worlds.css .worlds > li > .facts ~ .actions .button":                                                                "#1017",
 	"pages/worlds.css :is(.import-upload, .import-folder) > details.disclosure":                                                "#1017",
+}
+
+// selectorNames lists the classes and ids sel names, as ".x" and "#y",
+// anywhere in it but inside an attribute selector or a string.
+func selectorNames(sel string) []string {
+	var out []string
+	for i := 0; i < len(sel); i++ {
+		switch c := sel[i]; c {
+		case '[':
+			i += cssEnd(sel[i+1:], 0, "]") + 1
+		case '"', '\'':
+			for i++; i < len(sel) && sel[i] != c; i++ {
+			}
+		case '.', '#':
+			if m := cssClassName.FindString(sel[i+1:]); m != "" {
+				out = append(out, string(c)+m)
+				i += len(m)
+			}
+		}
+	}
+	return out
+}
+
+// nameUsed reports whether src holds name as a whole word: not part of a
+// longer class or id.
+func nameUsed(src, name string) bool {
+	word := func(b byte) bool {
+		return b == '-' || b == '_' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+	}
+	for at := 0; ; {
+		i := strings.Index(src[at:], name)
+		if i < 0 {
+			return false
+		}
+		i += at
+		if (i == 0 || !word(src[i-1])) && (i+len(name) == len(src) || !word(src[i+len(name)])) {
+			return true
+		}
+		at = i + 1
+	}
+}
+
+// deadSelectorNames lists each class or id a rule names that src never
+// uses, as "file:line .name", leaving out names that start with a prefix of
+// built (made at run time; the prefix itself must appear in src).
+func deadSelectorNames(rules []cssRule, src string, built map[string]string) []string {
+	used := map[string]bool{}
+	var out []string
+	for _, r := range rules {
+		for _, sel := range r.selectors {
+			for _, n := range selectorNames(sel) {
+				if slices.ContainsFunc(slices.Collect(maps.Keys(built)), func(p string) bool { return strings.HasPrefix(n[1:], p) }) {
+					continue
+				}
+				ok, seen := used[n]
+				if !seen {
+					ok = nameUsed(src, n[1:])
+					used[n] = ok
+				}
+				if !ok {
+					out = append(out, fmt.Sprintf("%s:%d %s", r.file, r.line, n))
+				}
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// webSources joins every template and script of this package and every Go
+// file under internal/, which is where markup is written (the mod settings'
+// rich text comes from internal/modsettings). Tests are left out: a name
+// only a test mentions styles nothing a person sees.
+func webSources(t *testing.T) string {
+	t.Helper()
+	var b strings.Builder
+	read := func(root string, exts ...string) {
+		fsys := os.DirFS(root)
+		err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() && d.Name() == "testdata" {
+				return fs.SkipDir
+			}
+			if d.IsDir() || strings.HasSuffix(p, "_test.go") || !slices.Contains(exts, path.Ext(p)) {
+				return nil
+			}
+			body, err := fs.ReadFile(fsys, p)
+			b.Write(body)
+			b.WriteByte('\n')
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(".", ".html", ".js")
+	read("..", ".go")
+	return b.String()
+}
+
+// builtNames are the prefixes of classes made at run time, so no file holds
+// the whole name, each with where it is made. A name with one of these
+// prefixes is not checked.
+var builtNames = map[string]string{
+	"empty--":        "templates/components.html, the empty state's thing",
+	"gauge--":        "templates/server.html, the CPU and memory level",
+	"lamp--":         "templates/layout.html, the top bar's server state",
+	"message--":      "templates/components.html, the message's kind",
+	"plate__state--": "templates/server.html, the server state on its plate",
+	"state--":        "templates/layout.html (server state) and templates/apitokens.html (token and access state)",
+	"state-plate--":  "templates/apitokens.html, MCP and API access on or off",
+	"status-card--":  "templates/design.html, the server state on the component page",
+	"step-state--":   "serverpage.go, stepStateClass",
+	"toast--":        "templates/toast.html, success or error",
+}
+
+// Every class and id the stylesheet names is used by a template, a script or
+// the Go code (#1017): a rule for a name nothing uses styles nothing.
+func TestStylesheetHasNoDeadSelectors(t *testing.T) {
+	rules := stylesheetRules(t)
+	body, err := staticFS.ReadFile("static/factorymap.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules = append(rules, parseCSS("factorymap.css", string(body))...)
+	src := webSources(t)
+	for _, d := range deadSelectorNames(rules, src, builtNames) {
+		t.Errorf("%s: no template, script or Go file uses this name; delete the rule, or list its prefix in builtNames if it is made at run time", d)
+	}
+	for p, where := range builtNames {
+		if !strings.Contains(src, p) {
+			t.Errorf("builtNames lists %q (%s), which no template, script or Go file makes any more; remove it", p, where)
+		}
+	}
+}
+
+// The dead-selector guard catches a class or id nothing uses, wherever the
+// selector names it, and lets a used name, a longer used name's prefix, an
+// attribute value and a built name pass.
+func TestDeadSelectorGuardCatchesPlantedMistakes(t *testing.T) {
+	rules := parseCSS("a.css", `@layer components {
+.used, #used-id { color: red; }
+.gone { color: red; }
+.used:not(.also-gone) > [class~="not-a-name"] { color: red; }
+#gone-id, .use { color: red; }
+.kind--warm { color: red; }
+.used::after { content: ".nope"; }
+}`)
+	src := `<p class="used kind--{{.Kind}}" id="used-id">`
+	got := deadSelectorNames(rules, src, map[string]string{"kind--": "a test"})
+	want := []string{"a.css:3 .gone", "a.css:4 .also-gone", "a.css:5 #gone-id", "a.css:5 .use"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got dead names %q, want %q", got, want)
+	}
 }
