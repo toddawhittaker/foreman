@@ -200,7 +200,7 @@ func TestAPlayersRecordWrittenBetweenModChangesKeepsTheRun(t *testing.T) {
 	if err := m.WritePlayersRecord(id, []byte(`{"format_version":1,"inexact":true}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.RemovePlayersRecord(id); err != nil {
+	if err := os.Remove(filepath.Join(dir, PlayersFile)); err != nil {
 		t.Fatal(err)
 	}
 	if s := stoppedChange(t, m, id, settingsChange("three")); s.Name != first.Name {

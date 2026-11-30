@@ -47,7 +47,7 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 	// A newer Foreman's world is never changed, so it is refused before the
 	// stop, which would save the game (SPEC 5.1).
 	if meta.Newer() {
-		return c.checkFailed(ctx, by, AuditUpdate, id, detail, world.ErrNewerFormat)
+		return c.checkFailed(ctx, by, AuditUpdate, id, detail, Refusal(world.ErrNewerFormat))
 	}
 	if err := world.CheckUpdateTarget(meta, version); err != nil {
 		return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
@@ -152,7 +152,7 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 		return world.Snapshot{}, err
 	}
 	if meta.Newer() {
-		return world.Snapshot{}, world.ErrNewerFormat
+		return world.Snapshot{}, Refusal(world.ErrNewerFormat)
 	}
 	snap, version, err := c.worlds.RollbackTarget(id)
 	if err != nil {
