@@ -154,3 +154,21 @@ func TestNewerFormatStartIsAuditedAsRefused(t *testing.T) {
 		t.Errorf("audit entries %+v, want one start-refused", added)
 	}
 }
+
+// SPEC 5.1, 8.14: a players read of a world a newer Foreman wrote keeps
+// nothing, since keeping it writes players.json into the world, and the view
+// shows no failure for it.
+func TestNewerFormatPlayersReadWritesNothing(t *testing.T) {
+	r := newSeedRig(t)
+	r.writeNewerFormat(r.id)
+	v := r.view()
+	if r.count() == 0 {
+		t.Fatal("no players read ran, so nothing was tested")
+	}
+	if _, ok := r.record(); ok {
+		t.Error("players.json was written into a newer Foreman's world")
+	}
+	if v.State == SavePlayersTrackedOnly {
+		t.Errorf("view %+v shows a failure for a newer Foreman's world", v)
+	}
+}
