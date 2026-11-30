@@ -63,6 +63,8 @@
   "worlds.error.nospace": "Nic nie zostało zmienione: brak wystarczającej ilości wolnego miejsca na dysku. Potrzeba {need}, w tym {reserve} pozostawione wolne dla gry, a wolne jest tylko {free}. Należy zwolnić trochę miejsca i spróbować ponownie.",
   "worlds.error.operation_running": "W tym świecie trwa operacja. Należy poczekać na jej zakończenie, a potem spróbować ponownie.",
   "worlds.error.restore_name_taken": "Inny świat ma teraz nazwę tego świata. Należy zmienić nazwę tamtego świata, a potem przywrócić tę migawkę.",
+  "worlds.error.restore_interrupted": "Wcześniejsze przywracanie tego świata nie zostało ukończone, a jego pliki są odłożone w folderze światów. Należy uruchomić Foreman ponownie, aby odłożył je z powrotem, a potem spróbować jeszcze raz.",
+  "worlds.error.folder_missing": "Brakuje folderu tego świata, a jego gra może być uruchomiona, więc Foreman nie przywróci go jako usuniętego świata. Należy zatrzymać grę, odłożyć folder z powrotem, a potem spróbować jeszcze raz.",
   "worlds.error.save_clash": "Zapis {name} znajduje się zarówno w folderze, jak i w jego folderze saves, więc nie wiadomo, który zaimportować. Należy usunąć jeden z nich lub zmienić mu nazwę.",
   "worlds.error.save_exists": "Ten świat ma już zapis o tej nazwie. Należy zmienić nazwę pliku i przesłać go ponownie.",
   "worlds.error.save_name": "Nazwa zapisu musi kończyć się na .zip, nie może zaczynać się od kropki i nie może zawierać ukośnika.",

@@ -63,6 +63,8 @@
   "worlds.error.nospace": "Nothing was changed: Not enough free disk space: this needs {need}, including {reserve} kept free for the game, but only {free} is free. Free some space and try again.",
   "worlds.error.operation_running": "An operation is running on this world. Wait for it to finish, then try again.",
   "worlds.error.restore_name_taken": "Another world now has this world's name. Rename that world, then restore this snapshot.",
+  "worlds.error.restore_interrupted": "An earlier restore of this world did not finish, and its files are set aside in the worlds folder. Restart Foreman so it puts them back, then try again.",
+  "worlds.error.folder_missing": "This world's folder is missing while its game may be running, so Foreman will not restore it as a deleted world. Stop the game, put the folder back, then try again.",
   "worlds.error.save_clash": "The save {name} is in both the folder and its saves folder, so it is not clear which to import. Remove or rename one of them.",
   "worlds.error.save_exists": "This world already has a save with that name. Rename the file and upload it again.",
   "worlds.error.save_name": "A save's name must end in .zip, must not start with a dot, and must not contain a slash.",

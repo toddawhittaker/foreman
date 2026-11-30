@@ -63,6 +63,8 @@
   "worlds.error.nospace": "Rien n’a été modifié : l’espace disque libre est insuffisant. Il faut {need}, dont {reserve} laissés libres pour le jeu, mais seuls {free} sont libres. Libérez de l’espace et réessayez.",
   "worlds.error.operation_running": "Une opération est en cours sur ce monde. Attendez qu’elle se termine, puis réessayez.",
   "worlds.error.restore_name_taken": "Un autre monde porte maintenant le nom de ce monde. Renommez cet autre monde, puis restaurez cet instantané.",
+  "worlds.error.restore_interrupted": "Une restauration précédente de ce monde ne s’est pas terminée, et ses fichiers sont mis de côté dans le dossier des mondes. Redémarrez Foreman pour qu’il les remette en place, puis réessayez.",
+  "worlds.error.folder_missing": "Le dossier de ce monde est absent alors que son jeu tourne peut-être ; Foreman ne le restaurera donc pas comme un monde supprimé. Arrêtez le jeu, remettez le dossier en place, puis réessayez.",
   "worlds.error.save_clash": "La sauvegarde {name} se trouve à la fois dans le dossier et dans son sous-dossier saves ; on ne sait donc pas laquelle importer. Supprimez ou renommez l’une des deux.",
   "worlds.error.save_exists": "Ce monde a déjà une sauvegarde de ce nom. Renommez le fichier et envoyez-le de nouveau.",
   "worlds.error.save_name": "Le nom d’une sauvegarde doit se terminer par .zip, ne doit pas commencer par un point et ne doit pas contenir de barre oblique.",

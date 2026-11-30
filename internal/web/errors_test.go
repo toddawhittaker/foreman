@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
@@ -113,6 +114,31 @@ func TestSymlinkedFoldersAreNotFound(t *testing.T) {
 	} {
 		if rec := hn.get(p, func(r *http.Request) { r.Header.Set("Cookie", sc.cookie.Get("Cookie")) }); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: %d, want 404", p, rec.Code)
+		}
+	}
+}
+
+// A restore refused because an earlier one did not finish, or because the
+// world's folder is missing while its game may be up, says what happened
+// and what to do, in every language (SPEC 6.5, 6.6, 17.9).
+func TestRestoreRefusalsSayWhatToDo(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		key  string
+		want string
+	}{
+		{fmt.Errorf("restore: %w", world.ErrRestoreInterrupted), "worlds.error.restore_interrupted", "Restart Foreman"},
+		{game.Refusal(game.ErrFolderMissing), "worlds.error.folder_missing", "Stop the game, put the folder back"},
+	} {
+		status, msg := gameError(tc.err)
+		text := i18n.English.Format(msg)
+		if status != http.StatusConflict || msg.Key != tc.key || !strings.Contains(text, tc.want) {
+			t.Errorf("%v: %d %s %q, want 409 %s with %q", tc.err, status, msg.Key, text, tc.key, tc.want)
+		}
+		for _, l := range i18n.Languages {
+			if got := l.Tag.Format(msg); got == "" || got == tc.key || strings.Contains(got, "{") {
+				t.Errorf("%s: %v: %q", l.Tag, tc.err, got)
+			}
 		}
 	}
 }

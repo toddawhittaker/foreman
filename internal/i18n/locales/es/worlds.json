@@ -63,6 +63,8 @@
   "worlds.error.nospace": "No se cambió nada: no hay suficiente espacio libre en disco. Hacen falta {need}, incluidos {reserve} que se mantienen libres para el juego, pero solo hay {free} libres. Libera algo de espacio y vuelve a intentarlo.",
   "worlds.error.operation_running": "Hay una operación en curso en este mundo. Espera a que termine y vuelve a intentarlo.",
   "worlds.error.restore_name_taken": "Otro mundo tiene ahora el nombre de este mundo. Cambia el nombre de ese mundo y luego restaura esta instantánea.",
+  "worlds.error.restore_interrupted": "Una restauración anterior de este mundo no terminó y sus archivos están apartados en la carpeta de mundos. Reinicia Foreman para que los devuelva a su sitio y vuelve a intentarlo.",
+  "worlds.error.folder_missing": "Falta la carpeta de este mundo mientras su juego puede estar en marcha, así que Foreman no lo restaurará como un mundo borrado. Detén el juego, vuelve a poner la carpeta en su sitio y vuelve a intentarlo.",
   "worlds.error.save_clash": "La partida guardada {name} está tanto en la carpeta como en su carpeta saves, así que no está claro cuál importar. Elimina o cambia el nombre de una de ellas.",
   "worlds.error.save_exists": "Este mundo ya tiene una partida guardada con ese nombre. Cambia el nombre del archivo y vuelve a subirlo.",
   "worlds.error.save_name": "El nombre de una partida guardada debe terminar en .zip, no debe empezar por un punto y no debe contener barras.",
