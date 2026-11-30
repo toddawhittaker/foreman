@@ -2,6 +2,7 @@
   "settings.draft.unsaved_mark": "(niezapisane zmiany)",
   "settings.link": "Ustawienia gry",
   "settings.title": "Ustawienia świata {world}",
+  "settings.readonly.restarting": "Gra uruchamia się ponownie po awarii. Jej ustawienia można zmienić, gdy zacznie działać.",
   "settings.readonly.unreadable": "Plik world.json tego świata nie jest czytelny, więc jego ustawień nie można tu zmienić.",
   "settings.broken": "Foreman nie może odczytać {file} jako obiektu JSON, więc formularz nie może go pokazać. Plik należy zastąpić w edytorze JSON poniżej.",
   "settings.note.running": "Serwer działa. Zmiany tych ustawień zaczną obowiązywać po restarcie. Zmiany administratorów działają od razu.",
