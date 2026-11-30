@@ -6,6 +6,8 @@ package notify
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -53,26 +55,28 @@ type Notifier struct {
 	// full is set once a dropped event is logged, and cleared when the
 	// queue drains, so a burst logs one line.
 	full atomic.Bool
-	// client follows no redirect (SPEC 14.10); each attempt has its own
-	// timeout, and backoff holds the wait before each retry.
-	client  *http.Client
-	timeout time.Duration
-	backoff []time.Duration
+	// transport makes each attempt; with no client around it, no redirect
+	// is followed (SPEC 14.10). Each attempt has its own timeout, and
+	// backoff holds the wait before each retry.
+	transport http.RoundTripper
+	guard     *guard
+	timeout   time.Duration
+	backoff   []time.Duration
 }
 
 // New builds a Notifier. key is FOREMAN_SECRET_KEY, empty when unset: then
 // no webhook can be stored or read. Call Run to start delivering.
 func New(rows Rows, key secret.Secret, log *slog.Logger) (*Notifier, error) {
+	g := newGuard()
 	n := &Notifier{
-		rows:  rows,
-		log:   log,
-		now:   time.Now,
-		queue: make(chan Message, QueueSize),
-		client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		}},
-		timeout: 5 * time.Second,
-		backoff: []time.Duration{time.Second, 5 * time.Second},
+		rows:      rows,
+		log:       log,
+		now:       time.Now,
+		queue:     make(chan Message, QueueSize),
+		guard:     g,
+		transport: g.transport(),
+		timeout:   5 * time.Second,
+		backoff:   []time.Duration{time.Second, 5 * time.Second},
 	}
 	if key.Reveal() != "" {
 		box, err := secret.NewBox(key)
@@ -82,6 +86,30 @@ func New(rows Rows, key secret.Secret, log *slog.Logger) (*Notifier, error) {
 		n.box = box
 	}
 	return n, nil
+}
+
+// RefuseDocker makes webhooks refuse the Docker host or socket proxy that
+// dockerHost, the DOCKER_HOST value, names (SPEC 14.10). It looks the name
+// up once, waiting up to two seconds. Call it before Run.
+func (n *Notifier) RefuseDocker(dockerHost string) { n.guard.setDocker(dockerHost) }
+
+// UseResolver replaces the name lookup webhooks use, when saved and when
+// connecting; tests use it to stay offline. Call it before RefuseDocker
+// and Run.
+func (n *Notifier) UseResolver(r Resolver) { n.guard.lookup = r }
+
+// CheckTarget refuses an address that names a host webhooks may not reach,
+// including the Docker connection RefuseDocker named, or whose name stands
+// for one now. A lookup that fails refuses nothing: the connection is
+// checked again when made. The error never holds the address.
+func (n *Notifier) CheckTarget(ctx context.Context, raw string) error {
+	return n.guard.checkURL(ctx, strings.TrimSpace(raw))
+}
+
+// CheckWritten is CheckTarget without the lookup, for a form about to call
+// Add or Update, which look the name up themselves.
+func (n *Notifier) CheckWritten(raw string) error {
+	return n.guard.checkWritten(strings.TrimSpace(raw))
 }
 
 // CanStore reports whether webhooks can be kept: a secret key is set.
@@ -98,6 +126,9 @@ type Webhook struct {
 	Unreadable bool
 	// Plain is set when the address is http://, so messages go unencrypted.
 	Plain bool
+	// Stamp is a digest of the stored row, its sealed address included, so
+	// it changes with any edit. It never holds the address.
+	Stamp string
 	off   map[Event]bool
 }
 
@@ -141,7 +172,20 @@ func (n *Notifier) view(r store.Webhook) Webhook {
 	raw, ok := n.open(r)
 	w.Unreadable = !ok
 	w.Plain = ok && isPlain(raw)
+	w.Stamp = stamp(r)
 	return w
+}
+
+// stamp digests a stored row. It hashes the sealed address, never the
+// opened one, so not even a guessable token can be tested against it.
+func stamp(r store.Webhook) string {
+	h := sha256.New()
+	for _, part := range []string{strconv.FormatInt(r.ID, 10), r.Preset, r.Host, r.EventsOff, r.Lang, r.UpdatedAt.UTC().Format(time.RFC3339Nano)} {
+		h.Write([]byte(part))
+		h.Write([]byte{0})
+	}
+	h.Write(r.URL)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // isPlain reports whether an address sends without encryption.
@@ -220,7 +264,7 @@ func (n *Notifier) Add(ctx context.Context, s Setup, by string) (Webhook, error)
 	if err := n.check(s); err != nil {
 		return Webhook{}, err
 	}
-	raw, host, err := n.address(s, "")
+	raw, host, err := n.address(ctx, s, "")
 	if err != nil {
 		return Webhook{}, err
 	}
@@ -256,7 +300,7 @@ func (n *Notifier) Update(ctx context.Context, id int64, s Setup, by string) (We
 	}
 	raw, host := "", ""
 	if s.changesAddress() {
-		if raw, host, err = n.address(s, stored); err != nil {
+		if raw, host, err = n.address(ctx, s, stored); err != nil {
 			return Webhook{}, err
 		}
 	} else if kept.Unreadable {
@@ -293,11 +337,16 @@ func (s Setup) changesAddress() bool {
 // from the two keys; a key left empty comes from stored, the opened
 // address of the same webhook when it already is Pushover. The error never
 // holds the address or a key.
-func (n *Notifier) address(s Setup, stored string) (raw, host string, err error) {
+func (n *Notifier) address(ctx context.Context, s Setup, stored string) (raw, host string, err error) {
 	if s.Preset != Pushover {
 		raw = strings.TrimSpace(s.URL.Reveal())
-		host, err = CheckURL(s.Preset, raw)
-		return raw, host, err
+		if host, err = CheckURL(s.Preset, raw); err != nil {
+			return "", "", err
+		}
+		if err := n.guard.checkURL(ctx, raw); err != nil {
+			return "", "", err
+		}
+		return raw, host, nil
 	}
 	_, token, user := pushoverKeys(stored)
 	if t := s.AppToken.Reveal(); t != "" {
@@ -310,6 +359,9 @@ func (n *Notifier) address(s Setup, stored string) (raw, host string, err error)
 		return "", "", err
 	}
 	if err := CheckKey(user); err != nil {
+		return "", "", err
+	}
+	if err := n.guard.checkURL(ctx, PushoverEndpoint); err != nil {
 		return "", "", err
 	}
 	return pushoverAddress(token, user), PushoverHost, nil

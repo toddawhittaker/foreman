@@ -270,6 +270,8 @@ func (c *Controller) takeRunLocked(w *worldRun, cont *docker.Container, read *cr
 		}
 		w.lastCrash = now
 		w.crashedRun = true
+		// Kept as it was: the players are reset only below, once the look
+		// shows the new run's start time.
 		w.run = runState{}
 		w.save.runEnded()
 		// Docker clears the out-of-memory flag when it restarts the game,
@@ -494,25 +496,24 @@ func (c *Controller) attach(w *worldRun, cont docker.Container, ops uint64) {
 	// A game running when it is taken on ran while Foreman was not
 	// watching, so its players' time may be missing (SPEC 8.14).
 	reattached = live
-	w.noSecrets = !live
 	w.attachFailed, w.attachErr = "", nil
-	w.containerID, w.logMark = cont.ID, w.logs.Mark()
-	w.seenRestarts = cont.RestartCount
-	w.startedAt = cont.State.StartedAt
-	w.dockerStatus = cont.State.Status
+	w.containerFacts = containerFacts{
+		containerID: cont.ID, logMark: w.logs.Mark(),
+		seenRestarts: cont.RestartCount, startedAt: cont.State.StartedAt, dockerStatus: cont.State.Status,
+		secrets: secrets, noSecrets: !live,
+		gameVersion: meta.GameVersion, image: cont.Image, lanUnpublished: ep.lanUnpublished,
+	}
 	w.expectRunning = cont.State.Status == "running" || cont.State.Status == "restarting"
-	w.stopping, w.crashLoop, w.crashedRun = false, false, false
-	w.crashes = nil
+	w.stopping = false
+	// Kept as it was: a start clears the last crash's time, taking a
+	// container on keeps it.
+	w.crashFacts = crashFacts{lastCrash: w.lastCrash}
 	w.run = runState{}
 	w.save.runEnded()
 	w.joins.Reset()
 	// A container taken on is looked at afresh: what it did before was
 	// reported by whoever saw it happen (SPEC 3.8).
 	w.evState = ""
-	w.secrets = secrets
-	w.gameVersion = meta.GameVersion
-	w.image = cont.Image
-	w.lanUnpublished = ep.lanUnpublished
 	if live && ep.rcon != "" {
 		w.rc = c.rconClient(cont, ep.rcon, rconPW)
 		if cont.State.Status == "running" {
@@ -557,18 +558,18 @@ func (c *Controller) dropContainerLocked(w *worldRun) *rcon.Client {
 	if w.followCancel != nil {
 		w.followCancel()
 	}
-	w.following, w.followCancel = false, nil
-	w.followedRun, w.lastLineAt = time.Time{}, time.Time{}
 	rc := w.rc
-	w.rc = nil
-	w.containerID, w.dockerStatus = "", ""
-	w.lanUnpublished = ""
-	w.noSecrets = false
-	w.startedAt = time.Time{}
-	w.usage = usage{}
+	w.containerFacts = containerFacts{
+		// A crash event still waiting for its reason reads it from this
+		// container's lines, redacted with its secrets (ADR 0016).
+		logMark: w.logMark, secrets: w.secrets,
+		// Kept as it was: read only beside a container, and the next
+		// container sets them before then.
+		seenRestarts: w.seenRestarts, gameVersion: w.gameVersion, image: w.image,
+	}
+	// Without a container nothing can crash. The stop mark and the crash
+	// history are kept: a crash loop still shows once the container went.
 	w.expectRunning = false
-	w.oomKilled, w.exitAt, w.lastDie = false, time.Time{}, time.Time{}
-	w.crashLog, w.runStarts = nil, nil
 	return rc
 }
 

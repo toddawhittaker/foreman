@@ -46,6 +46,7 @@
   "notify.url.plain": "Messages to an http:// address are sent unencrypted.",
   "notify.url.unreadable": "The stored address cannot be read. Type the address again.",
   "notify.url.user": "Enter an address without a user name or password in it.",
+  "notify.url.refused": "Enter an address on another machine. Webhooks may not reach Foreman's own machine (localhost), a link-local address such as 169.254.169.254, or the Docker connection Foreman uses.",
   "notify.url.discord": "Enter a Discord webhook address. It starts with https://discord.com/api/webhooks/.",
   "notify.url.ntfy": "Enter the address of an ntfy topic, such as https://ntfy.sh/your-topic.",
   "notify.url.preset": "Type the address again to change the service.",

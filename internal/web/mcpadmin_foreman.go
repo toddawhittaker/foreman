@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -29,12 +30,16 @@ func (s *server) addForemanTools(srv *mcp.Server) {
 		Description: fmt.Sprintf("Set the daily restart schedule, as Foreman's Restart schedule page does. time is HH:MM, zone an IANA zone such as UTC or Europe/London, "+
 			"limit_hours how long a restart may wait for players to leave, 0 to %d. A field left out keeps its saved value. "+
 			"With enabled false the other fields are ignored and the schedule is off.", schedule.MaxLimitHours)}, s.mcpSetSchedule)
-	mcp.AddTool(srv, &mcp.Tool{Name: "add_webhook", Annotations: oneStep,
-		Description: "Add a webhook that Foreman sends its events to. url is the address; it is kept sealed and never shown again, so no tool returns it. " +
+	mcp.AddTool(srv, &mcp.Tool{Name: "add_webhook", Annotations: twoStep,
+		Description: "Add a webhook that Foreman sends its events to, in two calls: the first returns a preview and a confirm_code and adds nothing; " +
+			"call again with the same arguments and the code to add it. url is the address; it is kept sealed and never shown again, so no tool returns it. " +
+			"An address on Foreman's own machine, a link-local address or Foreman's Docker connection is refused. " +
 			"For preset pushover, give app_token and user_key from pushover.net instead of url; they are kept and never returned the same way. " +
 			"preset is " + presetList() + "; events lists " + eventList() + " and defaults to the ones the Notifications page starts with; lang is a language tag such as en, default en."}, s.mcpAddWebhook)
-	mcp.AddTool(srv, &mcp.Tool{Name: "change_webhook", Annotations: oneStep,
-		Description: "Change a webhook. Leave url out to keep its stored address; a new one replaces it and is never shown again. " +
+	mcp.AddTool(srv, &mcp.Tool{Name: "change_webhook", Annotations: twoStep,
+		Description: "Change a webhook. Leave url out to keep its stored address, and the change is made in one call. " +
+			"A new url replaces it and is never shown again; it takes two calls: the first returns a preview and a confirm_code and changes nothing; " +
+			"call again with the same arguments and the code to save it. An address on Foreman's own machine, a link-local address or Foreman's Docker connection is refused. " +
 			"For pushover, app_token and user_key each keep their stored value when left out. " +
 			"A preset, events or lang left out keeps its saved value. webhook_id is from foreman_settings."}, s.mcpChangeWebhook)
 	mcp.AddTool(srv, &mcp.Tool{Name: "delete_webhook", Annotations: twoStep,
@@ -227,6 +232,7 @@ func (s *server) mcpSetSchedule(ctx context.Context, req *mcp.CallToolRequest, i
 var errNoWebhookKey = errors.New("webhooks cannot be stored because FOREMAN_SECRET_KEY is not set; the operator guide says how to set it")
 
 type mcpAddWebhookIn struct {
+	mcpConfirmIn
 	Preset   string   `json:"preset" jsonschema:"discord, ntfy, pushover or generic"`
 	URL      string   `json:"url,omitempty" jsonschema:"the address to send to, required except for pushover; kept sealed and never returned"`
 	AppToken string   `json:"app_token,omitempty" jsonschema:"pushover only: the application's API token, required; kept sealed and never returned"`
@@ -236,6 +242,7 @@ type mcpAddWebhookIn struct {
 }
 
 type mcpChangeWebhookIn struct {
+	mcpConfirmIn
 	WebhookID int64    `json:"webhook_id" jsonschema:"the webhook's id from foreman_settings"`
 	Preset    string   `json:"preset,omitempty" jsonschema:"discord, ntfy, pushover or generic; the saved one when left out"`
 	URL       string   `json:"url,omitempty" jsonschema:"a new address, kept sealed and never returned; the stored address is kept when left out"`
@@ -243,10 +250,6 @@ type mcpChangeWebhookIn struct {
 	UserKey   string   `json:"user_key,omitempty" jsonschema:"pushover only: a new user key, kept sealed and never returned; the stored one is kept when left out"`
 	Events    []string `json:"events,omitempty" jsonschema:"the events to send; the saved ones when left out"`
 	Lang      string   `json:"lang,omitempty" jsonschema:"the language of the messages; the saved one when left out"`
-}
-
-type mcpWebhookOut struct {
-	Webhook mcpWebhook `json:"webhook"`
 }
 
 // mcpEvents reads event names; any name that is not an event is refused
@@ -263,15 +266,67 @@ func mcpEvents(names []string) (map[notify.Event]bool, error) {
 	return on, nil
 }
 
-func (s *server) mcpAddWebhook(ctx context.Context, req *mcp.CallToolRequest, in mcpAddWebhookIn) (*mcp.CallToolResult, mcpWebhookOut, error) {
+// mcpAddWebhookOut is add_webhook's answer; Webhook is set once it is added.
+type mcpAddWebhookOut struct {
+	mcpPreview
+	Webhook *mcpWebhook `json:"webhook,omitempty"`
+}
+
+// webhookSendWill is what saving a webhook address will do, in English. No
+// page asks to confirm it; the tool does because an AI client can be steered
+// by game chat to point a webhook anywhere (SPEC 14.12).
+func webhookSendWill(st notify.Setup, host string) []string {
+	names := make([]string, 0, len(st.Events))
+	for _, e := range notify.Events {
+		if st.Events[e] {
+			names = append(names, string(e))
+		}
+	}
+	will := []string{fmt.Sprintf("Send these events to %s from now on: %s.", host, strings.Join(names, ", "))}
+	if u, err := url.Parse(st.URL.Reveal()); err == nil && strings.EqualFold(u.Scheme, "http") {
+		will = append(will, inEnglish(i18n.M("notify.url.plain")))
+	}
+	return will
+}
+
+// webhookHost is the host a setup sends to, the one part of its address a
+// result may show (SPEC 14.8).
+func webhookHost(st notify.Setup) string {
+	if st.Preset == notify.Pushover {
+		return notify.PushoverHost
+	}
+	host, _ := notify.CheckURL(st.Preset, st.URL.Reveal())
+	return host
+}
+
+// previewHook is checkHook plus the lookup Add or Update would make, so a
+// preview refuses a name that stands for a refused address before any code
+// (SPEC 14.10). A confirm leaves the lookup to Add or Update, so a save makes
+// one.
+func (s *server) previewHook(ctx context.Context, st notify.Setup, kept *notify.Webhook) WebhookFormPage {
+	p := s.checkHook(st, kept)
+	if p.hasErrors() || st.Preset == notify.Pushover || st.URL.Reveal() == "" {
+		return p
+	}
+	if err := s.notifier.CheckTarget(ctx, st.URL.Reveal()); err != nil {
+		p.URLError = urlProblem(err)
+	}
+	return p
+}
+
+func (s *server) mcpAddWebhook(ctx context.Context, req *mcp.CallToolRequest, in mcpAddWebhookIn) (*mcp.CallToolResult, mcpAddWebhookOut, error) {
+	// A code is spent before any check, so a refused call spends it too.
+	if _, err := s.spendIfCode(req, in); err != nil {
+		return nil, mcpAddWebhookOut{}, err
+	}
 	if !s.notifier.CanStore() {
-		return nil, mcpWebhookOut{}, errNoWebhookKey
+		return nil, mcpAddWebhookOut{}, errNoWebhookKey
 	}
 	on := defaultEvents()
 	if in.Events != nil {
 		var err error
 		if on, err = mcpEvents(in.Events); err != nil {
-			return nil, mcpWebhookOut{}, err
+			return nil, mcpAddWebhookOut{}, err
 		}
 	}
 	lang := i18n.Locale(in.Lang)
@@ -279,14 +334,29 @@ func (s *server) mcpAddWebhook(ctx context.Context, req *mcp.CallToolRequest, in
 		lang = i18n.English
 	}
 	st := newSetup(notify.Preset(in.Preset), in.URL, in.AppToken, in.UserKey, on, lang)
+	if in.ConfirmCode == "" {
+		if p := s.previewHook(ctx, st, nil); p.hasErrors() {
+			return nil, mcpAddWebhookOut{}, mcpProblems("the webhook was not added", p.Problems())
+		}
+		// Nothing stored can move a new webhook's preview.
+		p, err := s.mcpAsk(req, in, "")
+		if err != nil {
+			return nil, mcpAddWebhookOut{}, err
+		}
+		host := webhookHost(st)
+		p.Will = webhookSendWill(st, host)
+		return mcpText("Nothing has changed yet. Call add_webhook again with the same arguments and confirm_code to add a %s webhook to %s.", st.Preset, host),
+			mcpAddWebhookOut{mcpPreview: p}, nil
+	}
 	hook, p, err := s.addWebhook(ctx, mcpActor(req), st)
 	if err != nil {
-		return nil, mcpWebhookOut{}, s.mcpFail("add the webhook", err)
+		return nil, mcpAddWebhookOut{}, s.mcpFail("add the webhook", err)
 	}
 	if p.hasErrors() {
-		return nil, mcpWebhookOut{}, mcpProblems("the webhook was not added", p.Problems())
+		return nil, mcpAddWebhookOut{}, mcpProblems("the webhook was not added", p.Problems())
 	}
-	return mcpText("Webhook %d was added: %s, %s.", hook.ID, hook.Preset, hook.Host), mcpWebhookOut{Webhook: mcpWebhookOf(hook)}, nil
+	view := mcpWebhookOf(hook)
+	return mcpText("Webhook %d was added: %s, %s.", hook.ID, hook.Preset, hook.Host), mcpAddWebhookOut{mcpPreview: mcpPreview{Done: true}, Webhook: &view}, nil
 }
 
 // errNoWebhookID is the refusal for a webhook id that names no webhook.
@@ -309,15 +379,35 @@ func (s *server) mcpWebhookNamed(ctx context.Context, id int64) (notify.Webhook,
 	return hook, nil
 }
 
-func (s *server) mcpChangeWebhook(ctx context.Context, req *mcp.CallToolRequest, in mcpChangeWebhookIn) (*mcp.CallToolResult, mcpWebhookOut, error) {
+// mcpChangeWebhookOut is change_webhook's answer: the webhook as stored, and
+// once changed, as saved.
+type mcpChangeWebhookOut struct {
+	mcpPreview
+	Webhook mcpWebhook `json:"webhook"`
+}
+
+// webhookSeen is the state of a webhook a preview shows; any change to the
+// stored webhook makes the preview stale, a new address on the same host
+// included, so a confirm cannot overwrite a newer edit. The stamp is a
+// digest, never the address.
+func webhookSeen(hook notify.Webhook) string {
+	return fmt.Sprintf("%d %s %s %s %v %v %v %s", hook.ID, hook.Preset, hook.Host, hook.Lang, hook.OnEvents(), hook.Unreadable, hook.Plain, hook.Stamp)
+}
+
+func (s *server) mcpChangeWebhook(ctx context.Context, req *mcp.CallToolRequest, in mcpChangeWebhookIn) (*mcp.CallToolResult, mcpChangeWebhookOut, error) {
+	// A code is spent before any check, so a refused call spends it too.
+	was, err := s.spendIfCode(req, in)
+	if err != nil {
+		return nil, mcpChangeWebhookOut{}, err
+	}
 	hook, err := s.mcpWebhookNamed(ctx, in.WebhookID)
 	if err != nil {
-		return nil, mcpWebhookOut{}, err
+		return nil, mcpChangeWebhookOut{}, err
 	}
 	on := hookEvents(hook)
 	if in.Events != nil {
 		if on, err = mcpEvents(in.Events); err != nil {
-			return nil, mcpWebhookOut{}, err
+			return nil, mcpChangeWebhookOut{}, err
 		}
 	}
 	st := newSetup(hook.Preset, in.URL, in.AppToken, in.UserKey, on, hook.Lang)
@@ -327,17 +417,48 @@ func (s *server) mcpChangeWebhook(ctx context.Context, req *mcp.CallToolRequest,
 	if in.Lang != "" {
 		st.Lang = i18n.Locale(in.Lang)
 	}
+	out := mcpChangeWebhookOut{Webhook: mcpWebhookOf(hook)}
+	seen := webhookSeen(hook)
+	preview := func() (*mcp.CallToolResult, mcpChangeWebhookOut, error) {
+		if p := s.previewHook(ctx, st, &hook); p.hasErrors() {
+			return nil, mcpChangeWebhookOut{}, mcpProblems("the webhook was not changed", p.Problems())
+		}
+		p, err := s.mcpAsk(req, in, seen)
+		if err != nil {
+			return nil, mcpChangeWebhookOut{}, err
+		}
+		host := webhookHost(st)
+		p.Will = webhookSendWill(st, host)
+		out.mcpPreview = p
+		return mcpText("Nothing has changed yet. Call change_webhook again with the same arguments and confirm_code to send webhook %d to %s.", hook.ID, host), out, nil
+	}
+	// A new address is what an AI client steered by chat would change, so
+	// only that takes the confirm (SPEC 14.12, 21.8).
+	confirms := st.Preset != notify.Pushover && st.URL.Reveal() != ""
+	// A code is always checked against the stored webhook, whatever the
+	// preset is now: a preset changed since the preview can turn arguments
+	// the preview ignored, such as Pushover keys, into what is saved.
+	if in.ConfirmCode != "" && was.moved(seen) {
+		if !confirms {
+			return nil, mcpChangeWebhookOut{}, fmt.Errorf("webhook %d changed since the preview, so nothing was saved; call change_webhook again", hook.ID)
+		}
+		return mcpRetryPreview(preview, "Webhook %d changed since the preview, so nothing was saved. Here is a fresh preview and code.", hook.ID)
+	}
+	if confirms && in.ConfirmCode == "" {
+		return preview()
+	}
 	saved, p, err := s.changeWebhook(ctx, mcpActor(req), hook, st)
 	if errors.Is(err, notify.ErrNoWebhook) {
-		return nil, mcpWebhookOut{}, errNoWebhookID(in.WebhookID)
+		return nil, mcpChangeWebhookOut{}, errNoWebhookID(in.WebhookID)
 	}
 	if err != nil {
-		return nil, mcpWebhookOut{}, s.mcpFail("save the webhook", err)
+		return nil, mcpChangeWebhookOut{}, s.mcpFail("save the webhook", err)
 	}
 	if p.hasErrors() {
-		return nil, mcpWebhookOut{}, mcpProblems("the webhook was not changed", p.Problems())
+		return nil, mcpChangeWebhookOut{}, mcpProblems("the webhook was not changed", p.Problems())
 	}
-	return mcpText("Webhook %d was saved: %s, %s.", saved.ID, saved.Preset, saved.Host), mcpWebhookOut{Webhook: mcpWebhookOf(saved)}, nil
+	return mcpText("Webhook %d was saved: %s, %s.", saved.ID, saved.Preset, saved.Host),
+		mcpChangeWebhookOut{mcpPreview: mcpPreview{Done: true}, Webhook: mcpWebhookOf(saved)}, nil
 }
 
 type mcpDeleteWebhookIn struct {
@@ -366,10 +487,7 @@ func (s *server) mcpDeleteWebhook(ctx context.Context, req *mcp.CallToolRequest,
 		return nil, mcpDeleteWebhookOut{}, err
 	}
 	out := mcpDeleteWebhookOut{Webhook: mcpWebhookOf(hook)}
-	// The preview shows the webhook as it was; a change to its preset, host,
-	// language, events or address state before the confirm call makes the
-	// preview stale. A new address on the same host does not.
-	seen := fmt.Sprintf("%d %s %s %s %v %v %v", hook.ID, hook.Preset, hook.Host, hook.Lang, hook.OnEvents(), hook.Unreadable, hook.Plain)
+	seen := webhookSeen(hook)
 	preview := func() (*mcp.CallToolResult, mcpDeleteWebhookOut, error) {
 		p, err := s.mcpAsk(req, in, seen)
 		if err != nil {

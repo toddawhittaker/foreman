@@ -2,10 +2,13 @@ package web
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/toddawhittaker/foreman/internal/notify"
@@ -18,6 +21,12 @@ import (
 const hookToken = "hook-token-SECRET-4417" //nolint:gosec // a made-up address part, to prove it never leaks
 
 var hookURL = "https://discord.com/api/webhooks/123/" + hookToken
+
+// offlineResolver finds no name, so a webhook saved in a test asks no real
+// name server.
+func offlineResolver(_ context.Context, host string) ([]netip.Addr, error) {
+	return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+}
 
 // notifyHarness is a harness whose handler has a notifier built as main
 // builds it, from the environment's secret key.
@@ -33,6 +42,7 @@ func newNotifyHarness(t *testing.T, env map[string]string) *notifyHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	n.UseResolver(offlineResolver)
 	h, err := NewHandler(Deps{Config: hn.cfg, Store: hn.store, Worlds: hn.worlds, Notifier: n, Log: hn.slog, Now: hn.clock.Now})
 	if err != nil {
 		t.Fatal(err)
@@ -316,6 +326,7 @@ func TestWebhookUnreadableAfterKeyChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	other.UseResolver(offlineResolver)
 	h, err := NewHandler(Deps{Config: nh.cfg, Store: nh.store, Worlds: nh.worlds, Notifier: other, Log: nh.slog, Now: nh.clock.Now})
 	if err != nil {
 		t.Fatal(err)
@@ -476,4 +487,100 @@ func TestWebhookPushover(t *testing.T) {
 		t.Errorf("after edits %+v", got)
 	}
 	nh.wantNoKeys("the edits", "")
+}
+
+// SPEC 14.10: the add and edit forms refuse an address on Foreman's own
+// machine, a link-local address or the Docker connection, saying why and
+// without echoing it; a private address is saved.
+func TestWebhookFormRefusesUnreachableAddresses(t *testing.T) {
+	nh := newNotifyHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	nh.n.RefuseDocker("tcp://docker-proxy:2375")
+	c := nh.signIn()
+	ctx := context.Background()
+	const want = "Webhooks may not reach Foreman&#39;s own machine (localhost), a link-local address such as 169.254.169.254, or the Docker connection Foreman uses."
+	for _, raw := range []string{
+		"http://docker-proxy:2375/containers/x/restart?" + hookToken,
+		"http://127.0.0.1:8080/" + hookToken,
+		"http://localhost/" + hookToken,
+		"http://169.254.169.254/" + hookToken,
+	} {
+		rec := nh.post(PathNotifications+"/new", hookForm("generic", raw), withCookie(c))
+		body := rec.Body.String()
+		if rec.Code != http.StatusBadRequest || !strings.Contains(body, want) {
+			t.Errorf("%s: %d\n%s", raw, rec.Code, body)
+		}
+		if reValueAttr.MatchString(body) {
+			t.Errorf("%s: the address came back in the field", raw)
+		}
+		nh.wantNoAddress("a refused form", body)
+	}
+	if list, _ := nh.n.List(ctx); len(list) != 0 || len(nh.audits(AuditWebhookAdd)) != 0 {
+		t.Fatalf("a refused address was stored or audited: %+v", list)
+	}
+	nh.wantRedirect(nh.post(PathNotifications+"/new", hookForm("generic", "http://192.168.1.20:8080/"+hookToken), withCookie(c)),
+		PathNotifications+"?done=added&host=192.168.1.20&preset=generic")
+	list, _ := nh.n.List(ctx)
+	if len(list) != 1 {
+		t.Fatalf("the private address was not stored: %+v", list)
+	}
+	rec := nh.post(webhookPath(list[0].ID), hookForm("generic", "http://docker-proxy:2375/"+hookToken), withCookie(c))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("edit: %d\n%s", rec.Code, rec.Body.String())
+	}
+	if got, _ := nh.n.Get(ctx, list[0].ID); got.Host != "192.168.1.20" {
+		t.Errorf("the edit saved a refused address: %+v", got)
+	}
+}
+
+// SPEC 8.11, 14.10: a name that already stands for this machine is refused
+// by the form when saved, as an address written out is.
+func TestWebhookFormRefusesNameOfRefusedAddress(t *testing.T) {
+	nh := newNotifyHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	nh.n.UseResolver(func(_ context.Context, host string) ([]netip.Addr, error) {
+		if host == "rebind.example" {
+			return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+		}
+		return offlineResolver(context.Background(), host)
+	})
+	c := nh.signIn()
+	rec := nh.post(PathNotifications+"/new", hookForm("generic", "https://rebind.example/"+hookToken), withCookie(c))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Webhooks may not reach") {
+		t.Errorf("%d\n%s", rec.Code, rec.Body.String())
+	}
+	nh.wantNoAddress("a refused form", rec.Body.String())
+	if list, _ := nh.n.List(context.Background()); len(list) != 0 {
+		t.Fatalf("stored %+v", list)
+	}
+}
+
+// SPEC 8.11: the form looks the address's name up once per save, so a slow
+// name server holds the page up once.
+func TestWebhookFormLooksUpOnce(t *testing.T) {
+	nh := newNotifyHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	var calls atomic.Int32
+	nh.n.UseResolver(func(_ context.Context, host string) ([]netip.Addr, error) {
+		if host == "count.example" {
+			calls.Add(1)
+			return []netip.Addr{netip.MustParseAddr("203.0.113.9")}, nil
+		}
+		return offlineResolver(context.Background(), host)
+	})
+	c := nh.signIn()
+	if rec := nh.post(PathNotifications+"/new", hookForm("generic", "https://count.example/a"), withCookie(c)); rec.Code != http.StatusSeeOther {
+		t.Fatalf("add: %d\n%s", rec.Code, rec.Body.String())
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("the add looked the name up %d times, want 1", n)
+	}
+	list, _ := nh.n.List(context.Background())
+	if len(list) != 1 {
+		t.Fatalf("stored %+v", list)
+	}
+	calls.Store(0)
+	if rec := nh.post(webhookPath(list[0].ID), hookForm("generic", "https://count.example/b"), withCookie(c)); rec.Code != http.StatusSeeOther {
+		t.Fatalf("edit: %d\n%s", rec.Code, rec.Body.String())
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("the edit looked the name up %d times, want 1", n)
+	}
 }
