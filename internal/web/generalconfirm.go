@@ -39,6 +39,19 @@ type GeneralConfirmPage struct {
 func (GeneralConfirmPage) templateName() string { return "generalconfirm" }
 func (GeneralConfirmPage) navItem() string      { return generalPath() }
 
+// TrimLines is the page's lines on the snapshots the save removes.
+func (p GeneralConfirmPage) TrimLines() []ConfirmLine { return trimLines(p.Trim) }
+
+// trimLines says what a retention trim removes, for the confirm page and the
+// set_foreman_settings preview (SPEC 6.6, 21.8): how many snapshots and
+// worlds in one item, then that removed snapshots are gone for good.
+func trimLines(trim trimCount) []ConfirmLine {
+	return []ConfirmLine{
+		{ID: "general-trim", Text: i18n.M("general.trim.snapshots", "count", trim.Snapshots), Then: i18n.M("general.trim.worlds", "count", trim.Worlds)},
+		{Text: i18n.M("general.trim.final")},
+	}
+}
+
 // Path is where the confirm form posts, and CancelPath where Cancel goes.
 func (GeneralConfirmPage) Path() string       { return generalPath() }
 func (GeneralConfirmPage) CancelPath() string { return generalPath() }
