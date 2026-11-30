@@ -5,12 +5,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.mod-actions .button--icon.mod-remove {
-  gap: 0;
-  padding: 0;
-  font-size: 0;
-}
-
 /* An assembly line of numbered stations (DESIGN 7.1). */
 ol.plan-steps {
   counter-reset: station;
@@ -128,63 +122,8 @@ ol.plan-steps > li:not(:last-child)::after {
 }
 
 /* DESIGN 8.11: one order, Disable and Remove in the same place. */
-.mod-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-block-start: 0;
-}
-
 .mod-actions .button:not(.row-menu__toggle) {
   padding-inline: var(--space-3);
-}
-
-/* SPEC 17.2 */
-@container (min-width: 44rem) {
-  .mod-actions {
-    flex-wrap: nowrap;
-  }
-
-  .mod-actions .button {
-    white-space: nowrap;
-  }
-}
-
-/* Change version ends in a chevron, as a control that opens a choice does. */
-.mod-list :is(.mod-toggle, .mod-version) {
-  padding-inline: var(--space-3);
-  background: var(--color-raised);
-  color: var(--color-heading);
-  border-color: var(--color-border);
-  text-decoration: none;
-}
-
-.mod-list :is(.mod-toggle, .mod-version):hover {
-  background: var(--color-secondary-hover);
-  border-color: var(--color-text-muted);
-}
-
-.mod-list .mod-version {
-  gap: var(--space-1);
-  padding-inline-end: var(--space-2);
-}
-
-.mod-list .mod-version::after {
-  content: "";
-  inline-size: 1rem;
-  block-size: 1rem;
-  background: currentColor;
-  mask: var(--i-chevron) center / contain no-repeat;
-  transform: rotate(90deg);
-}
-
-/* The one red control: the change that destroys something. */
-.mod-list .mod-remove,
-.mod-list .mod-remove:hover {
-  color: var(--color-danger-text);
-  text-decoration: none;
 }
 
 /* The leading word says the kind, so colour is never the only sign (SPEC 17.4). */
@@ -193,18 +132,6 @@ ol.plan-steps > li:not(:last-child)::after {
   gap: var(--space-1);
   padding-block-end: var(--space-2);
   font-size: var(--text-sm);
-}
-
-.mod-flag--error > strong {
-  color: var(--color-danger-text);
-}
-
-.mod-flag--warning > strong {
-  color: var(--color-warn);
-}
-
-.mod-flag--note > strong {
-  color: var(--color-info);
 }
 
 /* The leading word stays for screen readers (SPEC 17.4). */
@@ -341,12 +268,6 @@ ol.plan-steps > li:not(:last-child)::after {
   padding-block: var(--space-1);
   border-block-end: var(--border-width) solid var(--color-line);
   max-inline-size: none;
-}
-
-/* Badges elsewhere (a save's "loads next") are long in some languages and must
-   wrap. */
-.mod-list .badge {
-  white-space: nowrap;
 }
 
 /* A redraw inserts before removing; anchoring would leave the page at its end. */
@@ -490,47 +411,18 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-/* Undoes the row buttons' look above for the menu's items. */
-.mod-list .row-menu .row-menu__item {
-  padding: 0 var(--space-3);
-  background: transparent;
-  color: var(--color-heading);
-  border: 0;
-  text-decoration: none;
-}
-
-.mod-list .row-menu .row-menu__item:hover {
-  background: var(--color-secondary-hover);
-}
-
-.mod-list .row-menu .mod-version::after {
-  content: none;
-}
-
-.mod-list .row-menu .row-menu__item--danger {
-  color: var(--color-danger-text);
-}
-
-.mod-list .row-menu .row-menu__item--danger:hover {
-  background: var(--color-danger-bg);
-}
-
 .mod-list .mod-actions {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
-  justify-items: end;
   gap: var(--space-2);
+  margin-block-start: 0;
   padding: 0;
 }
 
 .mod-list .mod-actions > span[hidden] {
   display: none;
-}
-
-.mod-list .mod-actions .button {
-  white-space: nowrap;
 }
 
 @container (min-width: 18rem) and (max-width: 36rem) {
@@ -655,7 +547,8 @@ ol.plan-steps > li:not(:last-child)::after {
 
 /* 63.99rem: from 63rem main's content box already meets the split's 60rem
    query, so the split waits for 64rem too (mods.css 64rem rules). Move all
-   three together. */
+   three together: main's padding in base.css, the 60rem query and this
+   breakpoint. */
 @media (max-width: 63.99rem) {
   .plan-panel:not(.plan-panel--empty) {
     position: sticky;
@@ -683,8 +576,9 @@ ol.plan-steps > li:not(:last-child)::after {
     position: static;
   }
 
-  /* Focus stays clear of the folded bar (WCAG 2.4.11); not with the other foot
-     bars, which reach wide screens. */
+  /* Focus stays clear of the folded bar (WCAG 2.4.11): its 44 px line, the 44 px
+     Review button, the gap and padding. Not with the other foot bars, which
+     reach wide screens. */
   html:has(.plan-panel:not(.plan-panel--empty)) {
     --foot-bar-room: 9rem;
   }
@@ -810,10 +704,6 @@ ol.plan-steps > li:not(:last-child)::after {
   flex: none;
   align-items: center;
   gap: var(--space-2);
-}
-
-.hit__act .badge {
-  white-space: nowrap;
 }
 
 /* DESIGN 7.7, 8.11 */
@@ -1018,11 +908,6 @@ ol.plan-steps > li:not(:last-child)::after {
   font-weight: 400;
 }
 
-.plan-tree .mod-ver {
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-}
-
 .plan-tree__deps {
   max-inline-size: none;
   margin-block: var(--space-1) 0;
@@ -1100,7 +985,6 @@ ol.plan-steps > li:not(:last-child)::after {
 
 .plan-panel__go .button {
   inline-size: 100%;
-  justify-content: center;
 }
 
 .mod-rail > summary::before {
@@ -1129,7 +1013,8 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-.mod-line > .mod-ver {
+.mod-line > .mod-ver,
+.plan-tree .mod-ver {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
 }
@@ -1300,14 +1185,10 @@ ol.plan-steps > li:not(:last-child)::after {
 .button--icon.plan-panel__remove {
   position: relative;
   isolation: isolate;
-  inline-size: var(--target-min);
   min-block-size: var(--target-min);
   block-size: var(--target-min);
   margin-block: calc(-1 * var(--space-2));
   color: var(--color-text);
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
 }
 
 .button--icon.plan-panel__remove::after {
@@ -1404,7 +1285,6 @@ ol.plan-steps > li:not(:last-child)::after {
 #main .mods-bar .mods-find .inline-row {
   flex: 1 1 auto;
   flex-wrap: nowrap;
-  display: flex;
   gap: var(--space-2);
   min-inline-size: 0;
 }
@@ -1420,10 +1300,6 @@ ol.plan-steps > li:not(:last-child)::after {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-5);
-}
-
-.mods-find__notes > .hint {
-  margin: 0;
 }
 
 /* The plan's top lines up with the first panel under the bar. */

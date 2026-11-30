@@ -217,9 +217,7 @@ time[data-age-only] .time-short {
   }
 
   .snapshot-list:has(.row-actions) td:first-child > .row-actions {
-    display: flex;
     gap: var(--space-3);
-    margin-block-start: var(--space-2);
   }
 
   .snapshot-list:has(.row-actions) .row-actions .button {
@@ -501,6 +499,7 @@ time[data-age-only] .time-short {
     white-space: normal;
   }
 
+  /* From 9rem the full text fits in every language. */
   @container last-played (min-width: 9rem) {
     .worlds time[data-age-only] .time-full {
       display: inline;
@@ -519,8 +518,7 @@ time[data-age-only] .time-short {
   }
 
   /* A phone keeps the 44 px target. */
-  .worlds > li > .facts ~ .actions .button,
-  #archived-worlds .worlds > li > .facts ~ .actions .button {
+  .worlds > li > .facts ~ .actions .button {
     inline-size: auto;
     min-inline-size: 5.5rem;
     white-space: nowrap;
@@ -750,7 +748,6 @@ time[data-age-only] .time-short {
   border: 0;
   border-radius: 0;
   font-size: inherit;
-  letter-spacing: 0;
 }
 
 .live-chip > .state {
@@ -779,11 +776,6 @@ time[data-age-only] .time-short {
   align-content: start;
   gap: var(--space-3);
   min-inline-size: 0;
-}
-
-.world-share__item .inline-row {
-  display: flex;
-  gap: var(--space-3);
 }
 
 .world-share__item .inline-row > input {
@@ -876,7 +868,8 @@ time[data-age-only] .time-short {
   grid-row: 2;
 }
 
-/* Without ::details-content the body is a grid item of Details itself. */
+/* Without ::details-content the body is a grid item of Details itself: Firefox
+   before 143 and older Safari. It goes once both support it. */
 @supports not selector(::details-content) {
   .favorite__details > :not(summary) {
     grid-column: 1 / -1;
@@ -944,8 +937,7 @@ time[data-age-only] .time-short {
   font-size: var(--text-md);
 }
 
-.favorite__rename,
-.favorite__body > .actions {
+.favorite__rename {
   margin: 0;
 }
 

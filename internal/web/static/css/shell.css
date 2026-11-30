@@ -718,8 +718,9 @@ main:has(> .gate) {
   }
 }
 
-/* Focus never sits behind a bar stuck to the foot (WCAG 2.4.11); the room grows
-   with a wrapped bar, to half the window. */
+/* Focus never sits behind a bar stuck to the foot (WCAG 2.4.11); 11rem is a
+   44 px button, its 12 px padding and the selection bar's 16 px lift, and the
+   room grows with a wrapped bar, to half the window. */
 html:has(.form-foot, .select-bar) {
   --foot-bar-room: min(11rem, 50dvh);
 }
@@ -1249,7 +1250,8 @@ main:has(> .gate) > .gate {
     flex: 1 1 auto;
   }
 
-  /* They keep the settings tabs' own padding. */
+  /* The row-end selectors match the phone rule's child path, so the first and
+     last tabs keep the settings tabs' own padding, not the phone's narrower one. */
   .subnav--settings a,
   .subnav--settings a[aria-current],
   .subnav--settings > ul > li:first-child > a,

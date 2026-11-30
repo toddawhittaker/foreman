@@ -391,6 +391,21 @@ tbody tr:has(> td > .check > input:checked) {
   text-decoration: none;
 }
 
+.row-menu__item:hover {
+  background: var(--color-secondary-hover);
+  color: var(--color-heading);
+}
+
+/* The one red item: the change that destroys something. */
+.row-menu__item--danger,
+.row-menu__item--danger:hover {
+  color: var(--color-danger-text);
+}
+
+.row-menu__item--danger:hover {
+  background: var(--color-danger-bg);
+}
+
 /* "More" beside the dots reads at a glance; drawn like the row's Update button. */
 .row-menu > summary.row-menu__toggle {
   inline-size: auto;

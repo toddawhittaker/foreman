@@ -294,7 +294,6 @@
 /* Both slots are always there, so wrapping moves nothing. */
 .audit-filter > .actions {
   flex: 0 1 auto;
-  flex-wrap: wrap;
   min-inline-size: 0;
 }
 
@@ -772,10 +771,6 @@
   box-shadow: none;
 }
 
-.token-list .button--remove:not(:hover, :focus-visible) {
-  border-color: transparent;
-}
-
 /* Kept in the document, so the radio's description still reads it. */
 .token-create:has(input[name="scope"]:checked):not(:has(#scope-admin:checked)) > #scope-admin-warning {
   display: none;
@@ -850,18 +845,7 @@
 }
 
 .token-created .exchange {
-  display: grid;
   gap: var(--space-5);
-}
-
-.token-created .field {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.token-created .field > .message {
-  margin: 0;
-  max-inline-size: none;
 }
 
 /* Not a control, so no ring. */
@@ -1034,13 +1018,6 @@ form.general-grid.setting-rows > .form-foot {
   }
 }
 
-@container (min-width: 84rem) {
-  form.general-grid.setting-rows {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 var(--space-6);
-  }
-}
-
 /* SPEC 12.10, 23.8 */
 .access-row {
   display: grid;
@@ -1056,10 +1033,6 @@ form.general-grid.setting-rows > .form-foot {
   .access-row > .state-plate {
     margin: 0;
   }
-}
-
-form.general-grid.setting-rows .setting-row__head .hint {
-  margin: 0;
 }
 
 @container (min-width: 84rem) {
@@ -1084,17 +1057,11 @@ form.general-grid.setting-rows .setting-row__head .hint {
 
 /* DESIGN 7.2 */
 .token-use .exchange {
-  display: grid;
   gap: var(--space-4);
 }
 
-.token-use .field {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.token-use > .message {
-  margin: 0;
+.token-use > .message,
+.token-created .field > .message {
   max-inline-size: none;
 }
 
@@ -1180,6 +1147,7 @@ form.general-grid.setting-rows .setting-row__head .hint {
 
 .setting-check > .hint {
   margin-block: 0;
+  /* The checkbox's 1.25rem in controls.css; the two must match. */
   padding-inline-start: calc(1.25rem + var(--space-3));
 }
 
@@ -1295,8 +1263,7 @@ form.settings[hidden] {
   min-inline-size: 0;
 }
 
-.settings-layout > .settings-note,
-.settings-aside > .actions {
+.settings-layout > .settings-note {
   margin: 0;
 }
 

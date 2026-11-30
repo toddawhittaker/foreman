@@ -830,7 +830,10 @@ html:has(.large-view[open]) {
 }
 
 /* Measured from the stage's foot by a window-only length, so a growing bar
-   never moves them and repeat clicks keep stepping (DESIGN 8.8). */
+   never moves them and repeat clicks keep stepping (DESIGN 8.8). On a small
+   window they sit a gap below Close on the smallest stage (16rem), clear of
+   it; where the window is wide and tall enough that the bar never reaches its
+   middle, they sit at the window's middle. */
 .large-view__edge {
   inset-block-end: calc(16rem - 2 * var(--space-2) - 1.5 * var(--target-min));
   transform: translateY(50%);
@@ -1206,6 +1209,7 @@ html:has(.large-view[open]) {
     align-content: start;
     gap: var(--space-4);
     min-block-size: 0;
+    /* Keeps focus rings inside the scrolling box. */
     padding: var(--space-2);
     overflow-y: auto;
     scrollbar-gutter: stable;
@@ -1250,7 +1254,8 @@ html:has(.large-view[open]) {
 
 /* Forced colours drop fills, so selected states need a drawn edge (DESIGN 3). */
 @media (forced-colors: active) {
-  /* A shadow ring, which forced colours drop. */
+  /* A shadow ring, which forced colours drop; it sits on the map, not the
+     page, so keeping its colours is acceptable. */
   .territories__label,
   .resources__label {
     forced-color-adjust: none;
@@ -1322,10 +1327,6 @@ html:has(.large-view[open]) {
 
 .download-prep__actions {
   margin: 0;
-}
-
-.download-prep .message[hidden] {
-  display: none;
 }
 
 .download-prep__actions {
@@ -1812,10 +1813,6 @@ html:has(.large-view[open]) {
   line-height: 1.33;
 }
 
-.mod-settings-values.setting-row__body {
-  gap: var(--space-4);
-}
-
 @media (max-width: 39.99rem) {
   .gen-settings,
   .version-fields,
@@ -1826,10 +1823,6 @@ html:has(.large-view[open]) {
 
   :is(.gen-settings, .version-fields, .mod-settings-group > .setting-row__body) > * {
     margin-block: 0;
-  }
-
-  :is(.generate, .mod-settings-group) .field {
-    gap: var(--space-2);
   }
 
   :is(.generate, .mod-settings-group) .field > :is(.hint, label, legend) {

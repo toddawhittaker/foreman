@@ -232,7 +232,7 @@ time {
   font-variant-numeric: tabular-nums;
 }
 
-:where(time, td, dd, output, .ver, .mod-ver, .count, .badge, .state) {
+:where(time, td, dd, output, .ver, .count, .badge, .state) {
   font-variant-numeric: tabular-nums;
 }
 
@@ -570,7 +570,7 @@ main td time {
 }
 
 /* Tabular digits for every value in main (DESIGN 2). */
-:where(main) :is(td, th, time, dd, .num, .count, .badge, .state, .step__value, .mod-ver, .stat) {
+:where(main) :is(td, th, time, dd, .num, .count, .badge, .state) {
   font-variant-numeric: tabular-nums;
 }
 
