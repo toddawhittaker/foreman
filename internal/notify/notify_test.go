@@ -641,3 +641,22 @@ func TestKeyChangeMakesAddressesUnreadable(t *testing.T) {
 		t.Errorf("after typing it again: %+v", got)
 	}
 }
+
+// SPEC 14.8: a malformed redirect is refused without its Location in the
+// log, even when the Location holds the address's secret.
+func TestMalformedRedirectLogsNoAddress(t *testing.T) {
+	n, st, logs := newTest(t, testKey)
+	n.backoff = nil
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", "%zz"+token)
+		w.WriteHeader(http.StatusFound)
+	}))
+	t.Cleanup(srv.Close)
+	addRaw(t, n, st, Generic, srv.URL+"/hook/"+token+"?auth="+token, "en")
+	run(t, n)
+	n.Emit(Message{Event: Crash, World: world})
+	waitFor(t, "the failure to be logged", func() bool { return strings.Contains(logs.String(), "webhook delivery failed") })
+	if out := logs.String(); strings.Contains(out, token) || strings.Contains(out, "Location") {
+		t.Errorf("the log holds the address or the Location:\n%s", out)
+	}
+}

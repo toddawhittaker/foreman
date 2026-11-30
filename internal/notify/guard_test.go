@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/toddawhittaker/foreman/internal/secret"
 )
@@ -230,5 +231,143 @@ func TestDeliveryRefusesRebindToLoopback(t *testing.T) {
 	}
 	if strings.Contains(out, token) {
 		t.Error("the log holds the address")
+	}
+}
+
+// SPEC 14.10: an IPv6 zone id is not part of an address as the kernel
+// routes to it, so a zoned form of the Docker address is refused when it is
+// saved and when a connection is made.
+func TestDockerRefusalIgnoresZone(t *testing.T) {
+	n, _, _ := newTest(t, testKey)
+	n.RefuseDocker("tcp://[fd00::5]:2375")
+	ctx := context.Background()
+	for _, raw := range []string{"http://[fd00::5%251]:2375/containers/x/restart", "http://[fd00::5%25eth0]:2375/x"} {
+		if _, err := n.Add(ctx, Setup{Preset: Generic, URL: secret.New(raw), Events: allEvents(), Lang: "en"}, "todd"); !errors.Is(err, ErrURLRefused) {
+			t.Errorf("save %s: %v, want ErrURLRefused", raw, err)
+		}
+	}
+	g := newGuard()
+	f := &fakeNet{names: map[string][]string{"proxy.lan": {"fd00::5"}, "zoned.ex": {"fd00::5%1"}}}
+	f.install(g)
+	g.setDocker("tcp://proxy.lan:2375")
+	for _, addr := range []string{"[fd00::5%1]:2375", "zoned.ex:2375"} {
+		if _, err := g.dialContext(ctx, "tcp", addr); !errors.Is(err, ErrAddressRefused) {
+			t.Errorf("connect %s: %v, want ErrAddressRefused", addr, err)
+		}
+	}
+	if len(f.dialed) != 0 {
+		t.Errorf("a zoned Docker address was dialled: %v", f.dialed)
+	}
+}
+
+// SPEC 14.10: a failed lookup of the Docker host's name does not turn its
+// refusal off. The last addresses it had stay refused, and before it has
+// ever resolved, any connection on the Docker port is refused.
+func TestDockerRefusalSurvivesFailedLookup(t *testing.T) {
+	ctx := context.Background()
+	g := newGuard()
+	f := &fakeNet{names: map[string][]string{"docker-proxy": {"172.18.0.5"}}}
+	f.install(g)
+	g.setDocker("tcp://docker-proxy:2375")
+	// The name answered at start; now it does not.
+	f.names["docker-proxy"] = nil
+	if _, err := g.dialContext(ctx, "tcp", "172.18.0.5:2375"); !errors.Is(err, ErrAddressRefused) {
+		t.Errorf("after a failed lookup: %v, want ErrAddressRefused", err)
+	}
+	if _, err := g.dialContext(ctx, "tcp", "172.18.0.9:2375"); !errors.Is(err, errNoConnect) {
+		t.Errorf("another address on the Docker port, once the name has resolved: %v, want a dial", err)
+	}
+
+	g = newGuard()
+	f = &fakeNet{names: map[string][]string{}}
+	f.install(g)
+	g.setDocker("tcp://docker-proxy:2375")
+	if _, err := g.dialContext(ctx, "tcp", "172.18.0.5:2375"); !errors.Is(err, ErrAddressRefused) {
+		t.Errorf("the name never resolved: %v, want ErrAddressRefused", err)
+	}
+	if _, err := g.dialContext(ctx, "tcp", "203.0.113.9:443"); !errors.Is(err, errNoConnect) {
+		t.Errorf("another port while the name never resolved: %v, want a dial", err)
+	}
+	if len(f.dialed) != 1 || f.dialed[0] != "203.0.113.9:443" {
+		t.Errorf("dialled %v", f.dialed)
+	}
+}
+
+// SPEC 8.11, 14.10: a name that already stands for a refused address is
+// refused when it is saved. A lookup that fails does not refuse it: the
+// connection is still checked.
+func TestSaveLooksTheNameUp(t *testing.T) {
+	n, _, _ := newTest(t, testKey)
+	f := &fakeNet{names: map[string][]string{
+		"rebind.example": {"203.0.113.9", "127.0.0.1"},
+		"metadata.ex":    {"169.254.169.254"},
+		"proxy-alias.ex": {"172.18.0.5"},
+		"docker-proxy":   {"172.18.0.5"},
+		"ntfy.lan":       {"192.168.1.20"},
+	}}
+	f.install(n.guard)
+	n.RefuseDocker("tcp://docker-proxy:2375")
+	ctx := context.Background()
+	for _, raw := range []string{"https://rebind.example/hook", "http://metadata.ex/latest", "http://proxy-alias.ex:2375/containers/x/restart"} {
+		if _, err := n.Add(ctx, Setup{Preset: Generic, URL: secret.New(raw), Events: allEvents(), Lang: "en"}, "todd"); !errors.Is(err, ErrURLRefused) {
+			t.Errorf("%s: %v, want ErrURLRefused", raw, err)
+		}
+		if err := n.CheckTarget(raw); !errors.Is(err, ErrURLRefused) {
+			t.Errorf("CheckTarget %s: %v, want ErrURLRefused", raw, err)
+		}
+	}
+	for _, raw := range []string{"http://ntfy.lan/alerts", "http://proxy-alias.ex:8080/hook", "https://unknown.example/hook"} {
+		if _, err := n.Add(ctx, Setup{Preset: Generic, URL: secret.New(raw), Events: allEvents(), Lang: "en"}, "todd"); err != nil {
+			t.Errorf("%s: %v", raw, err)
+		}
+	}
+}
+
+// SPEC 8.12: an address that never answers does not use up the attempt's
+// time: the next one, of the other family first, is tried after a short
+// head start, and the dial left waiting ends with the attempt.
+func TestDialDoesNotWaitOnADeadAddress(t *testing.T) {
+	g := newGuard()
+	g.lookup = func(context.Context, string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("2001:db8::1"), netip.MustParseAddr("2001:db8::2"), netip.MustParseAddr("203.0.113.9")}, nil
+	}
+	var mu sync.Mutex
+	var dialed []string
+	blackHoleDone := make(chan struct{})
+	g.dial = func(ctx context.Context, _, address string) (net.Conn, error) {
+		mu.Lock()
+		dialed = append(dialed, address)
+		mu.Unlock()
+		if address == "[2001:db8::1]:443" {
+			<-ctx.Done()
+			close(blackHoleDone)
+			return nil, ctx.Err()
+		}
+		if address == "203.0.113.9:443" {
+			c, _ := net.Pipe()
+			return c, nil
+		}
+		return nil, errNoConnect
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	start := time.Now()
+	conn, err := g.dialContext(ctx, "tcp", "dual.example:443")
+	if err != nil {
+		t.Fatalf("dial: %v after %v; dialled %v", err, time.Since(start), dialed)
+	}
+	_ = conn.Close()
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("the dial took %v", d)
+	}
+	select {
+	case <-blackHoleDone:
+	case <-time.After(time.Second):
+		t.Error("the dial to the dead address did not end with the attempt")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(dialed) < 2 || dialed[1] != "203.0.113.9:443" {
+		t.Errorf("dialled %v, want the IPv4 address second", dialed)
 	}
 }

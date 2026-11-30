@@ -611,8 +611,11 @@ func TestMCPWebhookPushover(t *testing.T) {
 		t.Errorf("one key was accepted: %s", resultText(res))
 	}
 	check("refused add", res, out)
-	preview, res, out := confirmCall(t, r.cs, "add_webhook", map[string]any{"preset": "pushover", "app_token": tok, "user_key": usr})
+	addArgs := map[string]any{"preset": "pushover", "app_token": tok, "user_key": usr}
+	res, preview := r.run(t, "add_webhook", addArgs)
 	check("add preview", res, preview)
+	code, _ := preview[confirmCodeKey].(string)
+	res, out = r.run(t, "add_webhook", withCode(addArgs, code))
 	hook, _ := out["webhook"].(map[string]any)
 	if res.IsError || hook == nil || hook["preset"] != "pushover" || hook["host"] != "api.pushover.net" {
 		t.Fatalf("add: %s %s", resultText(res), asJSON(out))
@@ -773,5 +776,38 @@ func TestMCPChangeWebhookTwoSteps(t *testing.T) {
 	res, out = r.run(t, "change_webhook", map[string]any{"webhook_id": hook.ID, "events": []string{"stop"}})
 	if res.IsError || out["done"] != true || out[confirmCodeKey] != nil {
 		t.Errorf("events only: %s %s", resultText(res), asJSON(out))
+	}
+}
+
+// SPEC 21.8, 14.12: a change_webhook code is refused once the stored
+// address changed after its preview, even on the same host, so the confirm
+// cannot overwrite a newer edit such as a rotated token.
+func TestMCPChangeWebhookAddressMovedSameHost(t *testing.T) {
+	r := newForemanRig(t, keyed)
+	ctx := context.Background()
+	hook, err := r.n.Add(ctx, notify.Setup{Preset: notify.Generic, URL: secret.New("https://hooks.example.org/first-" + hookToken), Events: defaultEvents(), Lang: "en"}, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := map[string]any{"webhook_id": hook.ID, "url": "https://hooks.example.org/from-chat"}
+	code := askCode(t, r.cs, "change_webhook", args)
+	if _, err := r.n.Update(ctx, hook.ID, notify.Setup{Preset: notify.Generic, URL: secret.New("https://hooks.example.org/rotated-" + hookToken), Events: defaultEvents(), Lang: "en"}, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	rotated, err := r.store.Webhook(ctx, hook.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, out := r.run(t, "change_webhook", withCode(args, code))
+	fresh, _ := out[confirmCodeKey].(string)
+	if !res.IsError || out["done"] != false || fresh == "" || fresh == code {
+		t.Fatalf("moved: %s %s", resultText(res), asJSON(out))
+	}
+	after, err := r.store.Webhook(ctx, hook.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after.URL) != string(rotated.URL) {
+		t.Error("a stale code overwrote the newer address")
 	}
 }
