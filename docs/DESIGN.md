@@ -226,7 +226,7 @@ dialog (black at 50%) and the shadows' own values (4).
 | `--color-line-strong` | `#6a6258` | `#aa9f8a` | A plate's title-band rule, the rule under a page's tab row, a segmented control's edge, a note's leading edge, idle edges in the top bar |
 | `--color-text` | `#ece7df` | `#1c1915` | Body text, field text |
 | `--color-heading` | `#f8f5ef` | `#13110e` | Headings, secondary button text, area and page tabs when current or under the pointer, the figures in the status card; a touch stronger than `text` |
-| `--color-text-muted` | `#b9b0a3` | `#4a443b` | Labels, placeholders, table captions and headers, fact names, empty states, idle tabs, the icons before section headings, a segment at rest |
+| `--color-text-muted` | `#b9b0a3` | `#4a443b` | Labels, placeholders, table captions and headers, fact names, empty states, idle tabs, a segment at rest |
 | `--color-text-faint` | `#a0978b` | `#655d52` | Help and metadata: hints, the context row over a title, a row's second line, the log's times; the third ink, quieter than muted |
 | `--color-desk` | `#090807` | `#ffffff` | The top bar across the page; it follows the theme like everything else |
 | `--color-desk-line` | `#2e2a25` | `#c9bfad` | The top bar's bottom edge |
@@ -1019,8 +1019,8 @@ boxes keep their borders, so they need nothing more. The state badge's
 shapes (7.5) are redrawn in `CanvasText` so their fills survive. The line icons (7.9)
 are masks painted with a background, which this mode would replace with
 the page colour, so the ones that carry words are repainted in system
-colours: `ButtonText` for icons on buttons, `LinkText` for tab and shortcut
-icons, and `CanvasText` for the icons before section headings. The rest
+colours: `ButtonText` for icons on buttons and `LinkText` for tab and
+shortcut icons. The rest
 (chevrons, empty states, the map preview's held box) may disappear; each
 one sits beside its words or has a hidden name. Anything new that marks a
 state with a fill alone needs a rule here. Check a screen with Playwright's
@@ -2187,7 +2187,7 @@ it a card or a plate alike; the class is `card` or `panel`.
 
 ### 7.9 Line icons
 
-A small set of line icons helps a person scan tabs, headings and controls.
+A small set of line icons helps a person scan tabs and controls.
 Words stay first (1).
 
 - **Source.** A subset of 43 icons from Lucide, under the ISC licence,
@@ -2208,16 +2208,15 @@ Words stay first (1).
   mod's portal news, 2rem in the map preview's held box and 3rem in an
   empty state.
 - **Where.** The four area tabs of the top bar (dropped below 25rem); the Server page's
-  control buttons and the pages card; the Generate and Import buttons; the
-  section headings that have an id the stylesheet names; remove and
-  icon-only buttons; messages; a mod row's More toggle (three dots) and
+  control buttons and the pages card; the Generate and Import buttons;
+  remove and icon-only buttons; messages; a mod row's More toggle (three dots) and
   portal news; empty states; the person and globe in the user menu's
   button from 64rem; the chevrons of the user menu, breadcrumbs, the pages
   card on a wide screen and disclosure rows.
 - **Rules.** An icon never stands alone without a name: it is beside its
   words, or its button holds the words as hidden text. An icon is never the
   only sign of anything. It is decoration, so it carries no meaning of its
-  own. In forced colours only the button, tab, shortcut and heading icons
+  own. In forced colours only the button, tab and shortcut icons
   are repainted (6, "Forced colours"); the rest may vanish. Adding one
   means adding it to the set and to the selectors, here first. The map
   preview's large view and the toggletip keep their own inline SVG icons

@@ -141,28 +141,9 @@
   mask: var(--icon) center / contain no-repeat;
 }
 
-main h2[id]::before {
-  flex: none;
-  inline-size: 1.125rem;
-  block-size: 1.125rem;
-  mask: var(--icon) center / contain no-repeat;
-}
-
 .tabs a::before,
-.pagehead__actions .button:is([href$="/generate"], [href$="/import"])::before,
-main h2:is(#players-heading, #disk-heading, #list-heading, #search-heading, #installed-heading, #sync-heading, #upload-heading, #settings-heading, #version-heading, #rename-heading, #take-heading, #delete-heading, #console-heading, #log-heading, #saves-heading, #folder-heading, #account-env-heading, #account-form-heading, #account-remove-heading, #mod-settings-heading, #mod-settings-map-heading, #clone-heading, #results-heading, #plan-heading, #changes-heading, #admins-heading, #none-heading)::before {
+.pagehead__actions .button:is([href$="/generate"], [href$="/import"])::before {
   content: "";
-}
-
-/* Section headings stand on type alone, so a heading's icon is not drawn;
-   icons stay where they name a control or a place: navigation, buttons, row
-   kinds and empty states. */
-main h2[id]::before {
-  display: inline-block;
-  margin-inline-end: var(--space-2);
-  vertical-align: -0.125em;
-  background: var(--color-text-muted);
-  content: none !important;
 }
 
 .tabs li:nth-child(1) a {
@@ -769,11 +750,6 @@ main:has(> .gate) {
   :is(.tabs a, .shortcuts > a)::before {
     forced-color-adjust: none;
     background: LinkText;
-  }
-
-  main h2[id]::before {
-    forced-color-adjust: none;
-    background: CanvasText;
   }
 
   .tabs a[aria-current],

@@ -70,23 +70,6 @@ h2.op-heading {
   --icon: var(--i-switch);
 }
 
-.server-players-panel > .section-head > h2 {
-  --icon: var(--i-players);
-}
-
-#disk-heading {
-  --icon: var(--i-disk);
-}
-
-#take-heading {
-  --icon: var(--i-snapshot);
-}
-
-#console-heading,
-#log-heading {
-  --icon: var(--i-console);
-}
-
 /* Figures line up in every table, fact and log (DESIGN 8.3). */
 .log {
   font-variant-numeric: tabular-nums;

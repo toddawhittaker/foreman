@@ -1,26 +1,5 @@
 /* Mods, the mod plan and the portal search. */
 @layer pages {
-#search-heading,
-#results-heading {
-  --icon: var(--i-search);
-}
-
-#installed-heading {
-  --icon: var(--i-mods);
-}
-
-#plan-heading {
-  --icon: var(--i-list);
-}
-
-#sync-heading {
-  --icon: var(--i-sync);
-}
-
-#upload-heading {
-  --icon: var(--i-upload);
-}
-
 /* Machine-written figures in mono with tabular digits. */
 .mod-ver {
   font-family: var(--font-mono);

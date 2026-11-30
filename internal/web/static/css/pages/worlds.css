@@ -1,26 +1,8 @@
 /* Worlds, saves, snapshots, import, favorites and a world's own page. */
 @layer pages {
-#list-heading,
-#saves-heading {
-  --icon: var(--i-history);
-}
-
-#folder-heading {
-  --icon: var(--i-upload);
-}
-
-#rename-heading {
-  --icon: var(--i-rename);
-}
-
 /* The way to the snapshot a result named, which outlasts its toast. */
 .snapshot-jump {
   margin: 0;
-}
-
-#delete-heading,
-#clone-heading {
-  --icon: var(--i-copy);
 }
 
 /* Single-column grids use minmax(0, 1fr), so a long word or a wide child
