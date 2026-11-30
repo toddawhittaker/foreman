@@ -404,7 +404,7 @@ func sweep(t *testing.T, cs *mcp.ClientSession, calls []sweepCall, ran map[strin
 	var texts []string
 	for _, c := range calls {
 		args := c.args()
-		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: c.tool, Arguments: args})
+		res, err := callTool(t, context.Background(), cs, c.tool, args)
 		if err != nil {
 			t.Errorf("%s %s: %v", c.tool, asJSON(args), err)
 			continue
@@ -578,7 +578,7 @@ func TestMCPAdminGateLowerScopesRefused(t *testing.T) {
 		cs := mcpConnect(t, g.url, secretValue)
 		tree, audits := dataStat(t, g.worlds.Dirs()), auditDump(t, g.harness)
 		for _, name := range adminToolNames {
-			_, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: map[string]any{"world_id": id}})
+			_, err := callTool(t, context.Background(), cs, name, map[string]any{"world_id": id})
 			if err == nil || !strings.Contains(err.Error(), "unknown tool") {
 				t.Errorf("%s token's %s: %v", scope, name, err)
 			}

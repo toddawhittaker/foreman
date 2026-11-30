@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/toddawhittaker/foreman/internal/auth"
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/store"
@@ -298,7 +296,7 @@ func TestMCPActionOutlivesTheClient(t *testing.T) {
 	g.join(id, "bob")
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
-	if _, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "stop_server", Arguments: map[string]any{"world_id": id, "countdown_seconds": 2}}); err == nil {
+	if _, err := callTool(t, ctx, cs, "stop_server", map[string]any{"world_id": id, "countdown_seconds": 2}); err == nil {
 		t.Fatal("the call outlived its context")
 	}
 	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(50 * time.Millisecond) {

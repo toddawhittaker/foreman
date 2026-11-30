@@ -172,7 +172,7 @@ func TestMCPToolsFollowScope(t *testing.T) {
 		t.Errorf("admin scope lists %q, want %q", got, admin)
 	}
 	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
-	res, err := reader.CallTool(context.Background(), &mcp.CallToolParams{Name: "start_server", Arguments: map[string]any{"world_id": id}})
+	res, err := callTool(t, context.Background(), reader, "start_server", map[string]any{"world_id": id})
 	if err == nil || !strings.Contains(err.Error(), "unknown tool") {
 		t.Errorf("a read token's start_server: %+v %v", res, err)
 	}

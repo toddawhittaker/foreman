@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"flag"
@@ -172,6 +173,19 @@ func recordToolCall(t *testing.T, name string, args map[string]any, res *mcp.Cal
 	}
 	recordGolden(t, goldenJSON(map[string]any{"tool": name, "args": goldenField(args), "error": res.IsError,
 		"text": goldenField(strings.Join(text, "\n")), "out": goldenField(res.StructuredContent)}))
+}
+
+// callTool is cs.CallTool with the reply recorded: the result, or the
+// protocol error a call the server refuses outright gets.
+func callTool(t *testing.T, ctx context.Context, cs *mcp.ClientSession, name string, args map[string]any) (*mcp.CallToolResult, error) {
+	t.Helper()
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		recordGolden(t, goldenJSON(map[string]any{"tool": name, "args": goldenField(args), "protocol_error": goldenField(err.Error())}))
+		return nil, err
+	}
+	recordToolCall(t, name, args, res)
+	return res, nil
 }
 
 func recordHTTP(t *testing.T, method, path, body string, status int, header http.Header, reply string) {
