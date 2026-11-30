@@ -23,6 +23,23 @@ func TestServerPageActiveWorldFolderGone(t *testing.T) {
 	}
 }
 
+// SPEC 7: an active id that names a file, not a folder, is no active world.
+func TestServerPageActiveWorldIsNotAFolder(t *testing.T) {
+	g := newGameRig(t, image21)
+	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
+	dir := filepath.Join(g.worlds.Dirs().Worlds, id)
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir, []byte("not a world"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rep := g.harness.get(PathServer, withCookie(g.cookie))
+	if rep.Code != http.StatusOK || !strings.Contains(rep.Body.String(), "No active world") {
+		t.Errorf("Server page with the active id a file: %d\n%s", rep.Code, rep.Body.String())
+	}
+}
+
 // SPEC 7, 16: finding the active world reads that world alone, so another
 // world's unreadable folder does not turn the Server page into an error.
 func TestServerPageIgnoresAnUnreadableOtherWorld(t *testing.T) {

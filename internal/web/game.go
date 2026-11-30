@@ -456,7 +456,9 @@ func (s *server) activeWorld(ctx context.Context) (world.Summary, bool, error) {
 	if err != nil {
 		return world.Summary{}, false, err
 	}
-	return sum, true, nil
+	// Get reads the active id again; a switch that ends in between leaves
+	// sum.Active false, and then this world is no longer the active one.
+	return sum, sum.Active, nil
 }
 
 // serverPage builds the server page for a world from its status, asking
