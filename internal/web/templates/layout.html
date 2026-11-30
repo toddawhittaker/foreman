@@ -137,6 +137,10 @@
 </main>
 <div id="announcer" class="visually-hidden" aria-live="polite"></div>
 <div id="alerts" class="visually-hidden" role="alert"></div>
+{{- if .User}}
+{{- /* The note live.js shows when live updates stop, which it clones (DESIGN 7.3, SPEC 16.3). */}}
+<template id="live-lost-note">{{template "message" (message "note" (t "js.live.stopped") "id" "live-lost")}}</template>
+{{- end}}
 <script type="application/json" id="i18n">{{jsStrings}}</script>
 </body>
 </html>

@@ -46,7 +46,6 @@ func init() {
 		"js.import.suggested",
 		"js.import.warning",
 		"js.live.moved",
-		"common.label.note",
 		"js.live.stopped",
 		"js.settings.unsaved",
 		"js.console.shown",
