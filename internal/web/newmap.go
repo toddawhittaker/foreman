@@ -366,7 +366,7 @@ func (s *server) handleNewMap(w http.ResponseWriter, r *http.Request, u store.Us
 	f := MapForm{cat: cat, Preset: defaultPreset, Line: in.Line,
 		Presets: mapgen.Presets(in.Line), MapKey: in.MapKey, Tab: tabResources}
 	seed := MapGenText{}
-	meta, err := s.readWorldMeta(p.World.ID)
+	meta, err := s.worlds.Meta(p.World.ID)
 	if err != nil {
 		s.fail(w, r, "read the world's new map", err)
 		return

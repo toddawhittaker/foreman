@@ -35,15 +35,15 @@ func englishAll(ms []i18n.Msg) []string {
 // mods undo takes away, puts back, returns to an old version or turns back
 // on or off.
 func TestModUndoStepsSayWhatUndoDoes(t *testing.T) {
-	was := modState{
-		zips:     map[string]string{"visible-planets": "1.5.5", "far-reach": "1.1.0", "gone": "2.0.0"},
-		listed:   map[string]bool{"base": true, "space-age": false, "far-reach": true},
-		settings: []byte("old"), hasSet: true,
+	was := world.ModFolder{
+		Zips:     map[string]string{"visible-planets": "1.5.5", "far-reach": "1.1.0", "gone": "2.0.0"},
+		Listed:   map[string]bool{"base": true, "space-age": false, "far-reach": true},
+		Settings: []byte("old"), HasSettings: true,
 	}
-	now := modState{
-		zips:     map[string]string{"visible-planets": "1.7.2", "far-reach": "1.1.0", "fp-lamp": "1.0.0", "fp-lamp-lib": "1.0.0"},
-		listed:   map[string]bool{"base": true, "space-age": true, "far-reach": false},
-		settings: []byte("new"), hasSet: true,
+	now := world.ModFolder{
+		Zips:     map[string]string{"visible-planets": "1.7.2", "far-reach": "1.1.0", "fp-lamp": "1.0.0", "fp-lamp-lib": "1.0.0"},
+		Listed:   map[string]bool{"base": true, "space-age": true, "far-reach": false},
+		Settings: []byte("new"), HasSettings: true,
 	}
 	got := englishAll(modUndoSteps(was, now))
 	want := []string{
@@ -62,7 +62,7 @@ func TestModUndoStepsSayWhatUndoDoes(t *testing.T) {
 	}
 	// Without a mod list on one side the built-in mods follow the world's
 	// settings, so only zip mods are compared.
-	was.listed = nil
+	was.Listed = nil
 	got = englishAll(modUndoSteps(was, now))
 	if slices.Contains(got, "Disable space-age again.") || !slices.Contains(got, "Enable far-reach again.") {
 		t.Errorf("no mod list: %q", got)

@@ -262,12 +262,7 @@ func (s *server) worldName(id string) string {
 
 // worldMeta reads a world's world.json; ok is false when it cannot be read.
 func (s *server) worldMeta(id string) (world.Meta, bool) {
-	root, err := s.worlds.OpenWorld(id)
-	if err != nil {
-		return world.Meta{}, false
-	}
-	defer func() { _ = root.Close() }()
-	meta, err := world.ReadMeta(root)
+	meta, err := s.worlds.Meta(id)
 	return meta, err == nil
 }
 

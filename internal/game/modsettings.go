@@ -591,12 +591,7 @@ func (c *Controller) enabledModNames(id string) (map[string]bool, error) {
 	for _, m := range mods {
 		out[m.Name] = true
 	}
-	root, err := c.worlds.OpenWorld(id)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = root.Close() }()
-	states, err := world.ModListStates(root)
+	states, err := c.worlds.ModListStates(id)
 	if err != nil {
 		return nil, err
 	}

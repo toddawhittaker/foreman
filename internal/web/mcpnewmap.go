@@ -146,7 +146,7 @@ func mcpNewMapRefusal(sum world.Summary, meta world.Meta) error {
 // mcpNewMapMeta reads the world.json of the world a call names, and refuses
 // a world with a save or one not waiting for a map, in step 4's words.
 func (s *server) mcpNewMapMeta(sum world.Summary) (world.Meta, error) {
-	meta, err := s.readWorldMeta(sum.ID)
+	meta, err := s.worlds.Meta(sum.ID)
 	if err != nil {
 		return world.Meta{}, s.mcpWorldFail("read the world", err)
 	}

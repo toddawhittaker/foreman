@@ -580,12 +580,7 @@ func containerIP(cont docker.Container) string {
 
 // readMeta reads a world's world.json.
 func (c *Controller) readMeta(id string) (world.Meta, error) {
-	root, err := c.worlds.OpenWorld(id)
-	if err != nil {
-		return world.Meta{}, err
-	}
-	defer func() { _ = root.Close() }()
-	return world.ReadMeta(root)
+	return c.worlds.Meta(id)
 }
 
 // ImageRef is the image that runs a game version: the exact tag, as the
@@ -633,12 +628,7 @@ func (c *Controller) secrets(id string) (rconPW secret.Secret, all []secret.Secr
 // hasRCONPassword reports, as an error, whether the world lacks its RCON
 // password file.
 func (c *Controller) hasRCONPassword(id string) error {
-	root, err := c.worlds.OpenWorld(id)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = root.Close() }()
-	_, err = root.Lstat(world.RCONPasswordFile)
+	_, err := c.worlds.Lstat(id, world.RCONPasswordFile)
 	return err
 }
 
@@ -647,12 +637,7 @@ func (c *Controller) hasRCONPassword(id string) error {
 // (gamesettings.SecretKeys, SPEC 14.8). It returns none when the file or
 // the fields are missing or empty.
 func (c *Controller) settingsSecrets(id string) ([]secret.Secret, error) {
-	root, err := c.worlds.OpenWorld(id)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = root.Close() }()
-	b, err := world.ReadSmallFile(root, serverSettings, maxSettings)
+	b, err := c.worlds.ReadFile(id, serverSettings, maxSettings)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

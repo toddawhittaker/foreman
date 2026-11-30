@@ -141,7 +141,7 @@ func (s *server) handleWorldFileUpload(w http.ResponseWriter, r *http.Request, u
 		return
 	}
 	defer func() { _ = root.Close() }()
-	up, err := receiveInto(r, root, s.worlds.CreateWorldFileTemp, worldFileField, s.worlds.Dirs().Worlds, world.MaxWorldFile, map[string]string{})
+	up, err := receiveInto(r, s.worlds.CreateWorldFileTemp, root.Remove, worldFileField, s.worlds.Dirs().Worlds, world.MaxWorldFile, map[string]string{})
 	if err != nil {
 		if msg := worldFileFormError(err); !msg.IsZero() {
 			s.importPageWith(w, r, u, http.StatusUnprocessableEntity, ImportForm{Download: true}, ImportForm{Download: true}, nil, msg)

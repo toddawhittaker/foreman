@@ -6,6 +6,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
 	"time"
@@ -227,18 +228,18 @@ func (s *server) handleSaveUpload(w http.ResponseWriter, r *http.Request, u stor
 		}
 	}
 
-	root, err := s.worlds.OpenWorld(id)
-	if err != nil {
+	if err := s.worlds.FolderThere(id); err != nil {
 		s.notFoundOrFail(w, r, u, "open world", err)
 		return
 	}
-	defer func() { _ = root.Close() }()
 	if list, err := s.worlds.Saves(id); err == nil && list.Newer {
 		refuse(world.ErrNewerFormat)
 		return
 	}
 
-	up, err := receiveFile(r, root, world.SavesDir, saveUploadField, root.Name(), s.saveUploadLimit(r.Context()))
+	create := func() (*os.File, string, error) { return s.worlds.CreateSaveTemp(id) }
+	remove := func(temp string) error { return s.worlds.RemoveSaveTemp(id, temp) }
+	up, err := receiveInto(r, create, remove, saveUploadField, s.worlds.Dirs().Worlds, s.saveUploadLimit(r.Context()), nil)
 	if err != nil {
 		refuse(err)
 		return

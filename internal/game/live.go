@@ -302,7 +302,7 @@ var ErrFolderMissing = errors.New("this world's folder is missing while its game
 // never the active one (SPEC 5.10), so a missing folder with a game that
 // may be up was moved aside outside Foreman.
 func (c *Controller) restoreRefusal(id string) error {
-	root, err := c.worlds.OpenWorld(id)
+	err := c.worlds.FolderThere(id)
 	if errors.Is(err, fs.ErrNotExist) {
 		if c.Status(id).State != StateStopped {
 			return Refusal(ErrFolderMissing)
@@ -312,8 +312,7 @@ func (c *Controller) restoreRefusal(id string) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = root.Close() }()
-	meta, err := world.ReadMeta(root)
+	meta, err := c.worlds.Meta(id)
 	if err != nil {
 		return err
 	}

@@ -946,4 +946,3 @@ func generateOtherLine(made, game string) i18n.Msg {
 // versionText is the first three numbers of a version; the fourth is the
 // build.
 func versionText(v [4]uint16) string { return fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]) }
-

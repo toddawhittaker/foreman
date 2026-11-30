@@ -426,12 +426,7 @@ func (s *server) favoriteFacts(p *WorldPage, r *http.Request) {
 // default map: it has no map settings files and no preset, as an imported
 // world has none.
 func (s *server) worldHasNoMap(id string) bool {
-	root, err := s.worlds.OpenWorld(id)
-	if err != nil {
-		return false
-	}
-	defer func() { _ = root.Close() }()
-	m, err := world.ReadMeta(root)
+	m, err := s.worlds.Meta(id)
 	if err != nil {
 		return false
 	}
@@ -441,7 +436,7 @@ func (s *server) worldHasNoMap(id string) bool {
 	}
 	hasFiles := false
 	for _, f := range []string{world.MapGenSettingsFile, world.MapSettingsFile} {
-		if _, err := root.Stat(path.Join(world.ConfigDir, f)); err == nil {
+		if _, err := s.worlds.Lstat(id, path.Join(world.ConfigDir, f)); err == nil {
 			hasFiles = true
 		}
 	}
