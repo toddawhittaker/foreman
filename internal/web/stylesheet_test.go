@@ -759,7 +759,6 @@ var pageRestylesToFix = map[string]string{
 	"pages/generate.css .gen-settings > .field:has(#generate-download)":                                       "#1017",
 	"pages/generate.css .gen-settings > .field:has(#generate-name)":                                           "#1017",
 	"pages/generate.css .gen-settings > .field:has(#generate-name) > .error":                                  "#1017",
-	"pages/generate.css .gen-start > #favorite-chooser .inline-row":                                           "#1017",
 	"pages/generate.css .gen-start > #favorite-chooser > .actions":                                            "#1017",
 	"pages/generate.css .generate > .form-foot":                                                               "#1017",
 	"pages/generate.css .hint.mod-origin":                                                                     "#1017",

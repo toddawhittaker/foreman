@@ -6,9 +6,6 @@
 
 /* DESIGN 7.3 */
 .state-plate {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
   gap: var(--space-3) var(--space-5);
   max-inline-size: none;
@@ -37,10 +34,6 @@
 }
 
 .state-plate h2 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
   margin: 0;
   font-size: var(--text-lg);
 }
@@ -77,9 +70,7 @@
 
 /* Its own class, so a page's dl.facts stays the only one. */
 .about__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+  column-gap: var(--space-5);
   min-inline-size: 0;
 }
 
@@ -128,10 +119,7 @@
 }
 
 .public-mods > li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
+  row-gap: var(--space-1);
   min-block-size: var(--target-min);
   padding-block: var(--space-2);
   border-block-end: var(--border-width) solid var(--color-line);
@@ -154,8 +142,6 @@
 }
 
 .public-mods__marks {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-1);
   padding: 0;
   list-style: none;
@@ -273,8 +259,6 @@
 /* DESIGN 8.15 Audit log (SPEC 12.9): too narrow for six columns, each row
    becomes a block, so the page never scrolls sideways. */
 .audit-filter {
-  display: flex;
-  flex-wrap: wrap;
   align-items: end;
 }
 
@@ -300,12 +284,6 @@
 /* DESIGN 6, "Controls stay put" */
 .audit-slot {
   visibility: hidden;
-}
-
-.audit-pager {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
 }
 
 .audit-panel {
@@ -505,9 +483,6 @@
 }
 
 .token-card__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-2);
   margin: 0;
   font-size: var(--text-lg);
@@ -527,11 +502,7 @@
 }
 
 .token-banner__line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
 }
 
 .token-banner__line > p {
@@ -782,14 +753,6 @@
   gap: var(--space-3);
 }
 
-.token-table__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
-}
-
 .token-table__head h2 {
   margin: 0;
 }
@@ -928,8 +891,6 @@
 }
 
 .chips {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-1);
   margin: 0;
   padding: 0;

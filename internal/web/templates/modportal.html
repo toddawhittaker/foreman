@@ -17,7 +17,7 @@
   <h2 id="results-heading" tabindex="-1"{{if and .Paged (not .Problems)}} autofocus{{end}}>{{if .Searched}}{{t "mods.search.results_heading" "query" .Query}}{{else}}{{t "mods.search.results_heading_empty"}}{{end}}</h2>
   {{- if .Tab}}
   {{- /* On the tab the search box sits in the view switch's row, so what it looks in leads its results. */}}
-  <div class="mods-find__notes" data-flip="results-notes">
+  <div class="mods-find__notes inline-row" data-flip="results-notes">
     <p class="hint" id="mod-search-hint">{{t "mods.search.hint" "line" .Line}}</p>
     {{template "portal-browse" .Line}}
   </div>
@@ -46,7 +46,7 @@
       <p class="hit__summary">{{richText .}}</p>
       {{- end}}
       <div class="hit__line">
-        <dl class="hit__facts">
+        <dl class="hit__facts inline-row">
           <div><dt>{{t "mods.hit.latest"}}</dt><dd translate="no">{{.LatestVersion}}</dd></div>
           <div><dt>{{t "mods.fact.downloads"}}</dt><dd>{{num .Downloads}}</dd></div>
           {{- if not .ReleasedAt.IsZero}}
@@ -112,7 +112,7 @@
 {{- $where := .Where}}
 {{- with .Search.Results}}
 {{- if gt .Pages 1}}
-<nav class="pager result-pager" data-flip="pager-{{$where}}" aria-label="{{if eq $where "top"}}{{t "mods.hits.pages_top"}}{{else}}{{t "mods.hits.pages_bottom"}}{{end}}" hx-target="#results" hx-select="#results" hx-swap="outerHTML" data-focus="results-heading"{{if not $p.Tab}} hx-push-url="true"{{end}}>
+<nav class="inline-row result-pager" data-flip="pager-{{$where}}" aria-label="{{if eq $where "top"}}{{t "mods.hits.pages_top"}}{{else}}{{t "mods.hits.pages_bottom"}}{{end}}" hx-target="#results" hx-select="#results" hx-swap="outerHTML" data-focus="results-heading"{{if not $p.Tab}} hx-push-url="true"{{end}}>
   {{- if gt .Page 1}}
   <a href="{{$p.PagePath .Prev}}" class="button button--quiet result-pager__step" rel="prev" hx-get="{{$p.PagePath .Prev}}">{{t "mods.hits.prev"}}</a>
   {{- else}}

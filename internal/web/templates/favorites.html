@@ -37,7 +37,7 @@
             <h3 id="favorite-{{$id}}-mods">{{t "favorites.fact.mods"}}<span class="visually-hidden" translate="no"> {{$name}}</span></h3>
             <ul class="favorite-mods" role="list">
               {{- range .}}
-              <li><span class="mod-name">{{template "mod-name" ($.Page.Mod .)}}</span> <span class="mod-ver" translate="no">{{.Version}}</span></li>
+              <li class="inline-row"><span class="mod-name">{{template "mod-name" ($.Page.Mod .)}}</span> <span class="mod-ver" translate="no">{{.Version}}</span></li>
               {{- end}}
             </ul>
           </section>

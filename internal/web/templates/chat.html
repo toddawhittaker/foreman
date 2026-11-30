@@ -64,7 +64,7 @@
     {{template "required-note"}}
     <label for="chat-message" class="required">{{t "chat.message.label"}}</label>
     <p class="hint" id="chat-hint">{{t "chat.message.hint"}}</p>
-    <div class="console-row">
+    <div class="console-row inline-row">
       <input id="chat-message" name="message" type="text" value="{{.Message}}" maxlength="{{.ChatLimit}}" required autocomplete="off"
         {{- if not .MessageError.IsZero}} aria-invalid="true" aria-describedby="chat-hint chat-error"{{else}} aria-describedby="chat-hint"{{end}}>
       <button id="act-chat-send" type="submit" class="button button--primary">{{t "chat.send"}}</button>

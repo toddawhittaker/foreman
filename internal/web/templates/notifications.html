@@ -22,7 +22,7 @@
     <h2 class="webhook-list__title">{{msg .Preset}} <span class="ident" translate="no">{{.Host}}</span></h2>
     <dl class="facts facts--inline">
       <div><dt>{{t "notify.fact.language"}}</dt><dd lang="{{.LangTag}}">{{.LangName}}</dd></div>
-      <div><dt>{{t "notify.fact.events"}}</dt><dd>{{if .AllOn}}{{t "notify.events.all"}}{{else}}<ul class="chips" role="list">{{range .EventList}}<li>{{.}}</li>{{end}}</ul>{{end}}</dd></div>
+      <div><dt>{{t "notify.fact.events"}}</dt><dd>{{if .AllOn}}{{t "notify.events.all"}}{{else}}<ul class="chips inline-row" role="list">{{range .EventList}}<li>{{.}}</li>{{end}}</ul>{{end}}</dd></div>
     </dl>
     {{- if .Unreadable}}
     {{template "message" (message "warning" (t "notify.unreadable") "id" (print "webhook-" .ID "-unreadable"))}}

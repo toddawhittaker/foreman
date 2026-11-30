@@ -212,13 +212,6 @@ summary::-webkit-details-marker {
   padding-block: var(--space-3);
 }
 
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
 /* On a phone the tabs scroll as one strip rather than wrap. */
 @media (max-width: 40rem) {
   .js-on .tablist {
@@ -397,13 +390,13 @@ tbody tr:has(> td > .check > input:checked) {
 }
 
 /* The one red item: the change that destroys something. */
-.row-menu__item--danger,
-.row-menu__item--danger:hover {
+.row-menu__item--danger {
   color: var(--color-danger-text);
 }
 
 .row-menu__item--danger:hover {
   background: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 /* "More" beside the dots reads at a glance; drawn like the row's Update button. */

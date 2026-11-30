@@ -19,7 +19,7 @@
 </head>
 <body>
 <a class="skip" href="#main">{{t "common.skip"}}</a>
-<header class="site">
+<header class="site inline-row">
   <a href="{{serverPath}}" class="product"><img src="{{publicStatic "icons/wordmark-296.webp"}}" alt="Foreman" width="148" height="46"></a>
   {{- $langName := ""}}{{range languages}}{{if eq .Tag.String lang}}{{$langName = .Name}}{{end}}{{end}}
   <details class="menu">
@@ -74,14 +74,14 @@
   {{- /* A list, not a table: each row is a name, a version and words (DESIGN 8.2). A link's name is the title and version, so no two share one. */}}
   <ul class="public-mods" role="list">
     {{- range .Mods}}
-    <li>
+    <li class="inline-row">
       {{- if .DownloadPath}}
       <a href="{{.DownloadPath}}" download class="public-mods__name"><span translate="no">{{if .Title}}{{richLine .Title}}{{else}}{{.Name}}{{end}}</span> <span class="public-mods__version">{{.Version}}</span></a>
       {{- else}}
       <span class="public-mods__name"><span translate="no">{{if .Title}}{{richLine .Title}}{{else}}{{.Name}}{{end}}</span> <span class="public-mods__version">{{.Version}}</span></span>
       {{- end}}
       {{- if or .Folder .NotOnPortal .Hidden}}
-      <ul class="public-mods__marks" role="list">
+      <ul class="public-mods__marks inline-row" role="list">
         {{- if .Folder}}<li class="badge">{{t "publicmods.mark.folder"}}</li>{{end}}
         {{- if .NotOnPortal}}<li class="badge">{{t "publicmods.mark.not_on_portal"}}</li>{{end}}
         {{- if .Hidden}}<li class="badge">{{t "publicmods.mark.hidden"}}</li>{{end}}

@@ -664,9 +664,6 @@ html:has(.large-view[open]) {
 }
 
 .large-view__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-2);
   min-inline-size: 0;
 }
@@ -677,7 +674,6 @@ html:has(.large-view[open]) {
   flex: 1 1 12rem;
   min-inline-size: 0;
   min-block-size: 1lh;
-  margin: 0;
   font-size: var(--text-2xl);
   font-weight: 700;
 }
@@ -1001,8 +997,6 @@ html:has(.large-view[open]) {
 /* SPEC 5.6, 17: the amounts share the box's line while they fit, so the map
    keeps its size as the count lands. */
 .resource-amounts {
-  display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-1) var(--space-4);
   min-inline-size: 0;
@@ -1330,8 +1324,6 @@ html:has(.large-view[open]) {
 }
 
 .download-prep__actions {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -1468,21 +1460,14 @@ html:has(.large-view[open]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  min-inline-size: 0;
-}
-
-.gen-settings {
   gap: var(--space-4);
+  min-inline-size: 0;
 }
 
 /* The button and its info icon wrap together; the button gives way first
    (DESIGN 8.8). */
 .picture-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-2);
-  row-gap: var(--space-1);
+  gap: var(--space-1) var(--space-2);
 }
 
 /* data-room holds the longest words' box unseen, so a longer label never moves
@@ -1527,7 +1512,6 @@ html:has(.large-view[open]) {
   .gen-grid {
     grid-template-columns: minmax(34rem, 1fr) minmax(20rem, 26rem);
     gap: var(--space-6);
-    align-items: start;
   }
 
   /* The pane fits the window, so it needs no scrollbar of its own (DESIGN 8.6). */
@@ -2175,10 +2159,6 @@ html:has(.large-view[open]) > body {
     font-size: var(--text-xl);
     font-weight: 650;
     line-height: 1.3;
-  }
-
-  .gen-start > #favorite-chooser .inline-row {
-    flex-wrap: wrap;
   }
 
   .gen-start .gen-settings {

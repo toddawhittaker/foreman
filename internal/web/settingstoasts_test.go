@@ -75,7 +75,7 @@ func TestSettingsPagesUseThePageHeader(t *testing.T) {
 	}
 	// Notifications' Add a webhook is the page's own button, in the header.
 	_, body := render(t, r, pageCase{status: 200, user: "alice", page: NotificationsPage{}})
-	if actions := between(body, `<div class="pagehead__actions">`, `</div>`); !strings.Contains(actions, `id="act-webhook-add"`) {
+	if actions := between(body, `<div class="pagehead__actions inline-row">`, `</div>`); !strings.Contains(actions, `id="act-webhook-add"`) {
 		t.Errorf("Add a webhook is not among the page's buttons: %q", actions)
 	}
 }

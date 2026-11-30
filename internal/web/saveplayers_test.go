@@ -147,7 +147,7 @@ func TestSavePlayersReadingNoteAndButtonShareOneSlot(t *testing.T) {
 	ready.Stale, ready.AsOf = true, asOf
 	body := panelHTML(t, i18n.English, panelFor(testWorld, ready, false, true, true, 2<<30))
 	mustHave(t, body, `<div class="slot" data-flip="read">`, `id="save-players-read"`,
-		`<div class="slot__room" aria-hidden="true"><span class="working">`, "Until it is done, these are the last figures read.",
+		`<div class="slot__room" aria-hidden="true"><span class="working inline-row">`, "Until it is done, these are the last figures read.",
 		`<p class="hint" id="save-players-memory" data-flip="memory">`)
 
 	reading := ready

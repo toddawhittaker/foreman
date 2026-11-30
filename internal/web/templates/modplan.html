@@ -306,7 +306,7 @@
       <p>{{richText .}}</p>
       {{- end}}
       {{- if or $r.Facts.Version (not $r.Facts.Released.IsZero)}}
-      <dl class="hit__facts">
+      <dl class="hit__facts inline-row">
         {{- with $r.Facts.Version}}
         <div><dt>{{t "mods.offer.version"}}</dt><dd translate="no">{{.}}</dd></div>
         {{- end}}

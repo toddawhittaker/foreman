@@ -318,7 +318,7 @@ func TestLargeViewHasTheResourceBox(t *testing.T) {
 		`<input type="checkbox" id="large-amounts"> Show resource amounts</label>`,
 		// The working bar's spot under the box, held while idle (DESIGN 7.6); the
 		// sentence is said as a count starts, the bar is not named again (DESIGN 8.8).
-		`<div class="work-slot" id="large-amounts-work" data-idle aria-hidden="true"><span class="working"><span class="working__bar" aria-hidden="true"></span><span class="working__text">Counting…</span></span></div>`,
+		`<div class="work-slot" id="large-amounts-work" data-idle aria-hidden="true"><span class="working inline-row"><span class="working__bar" aria-hidden="true"></span><span class="working__text">Counting…</span></span></div>`,
 		`<p class="visually-hidden" id="large-counting-text">Counting resources in the map… This can take up to a minute.</p>`,
 		`data-ready="Resource amounts ready."`,
 		`<template id="resource-failed">`,
@@ -611,8 +611,8 @@ func TestOnePlanetHasTheResourceBox(t *testing.T) {
 	body := hn.postLong(PathGeneratePreview, one, c, hx).Body.String()
 	for _, want := range []string{
 		`<div class="js-only"><div class="resource-box"><label class="check"><input type="checkbox" id="preview-amounts"> Show resource amounts</label>`,
-		`<div class="work-slot" id="preview-amounts-work" data-idle aria-hidden="true"><span class="working">`,
-		`<div class="js-only"><div class="resource-amounts" id="preview-amounts-bar" data-ready="Resource amounts ready.">`,
+		`<div class="work-slot" id="preview-amounts-work" data-idle aria-hidden="true"><span class="working inline-row">`,
+		`<div class="js-only"><div class="resource-amounts inline-row" id="preview-amounts-bar" data-ready="Resource amounts ready.">`,
 		`<p class="visually-hidden" id="preview-counting-text">Counting resources in the map… This can take up to a minute.</p>`,
 		`<p class="visually-hidden" id="preview-amounts-news" role="status"></p>`,
 		`data-amounts="Download Nauvis with resource amounts (PNG)"`,
