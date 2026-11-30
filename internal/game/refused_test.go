@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -310,5 +311,30 @@ func TestSwitchRefusesAForeignContainerAtItsDestination(t *testing.T) {
 	}
 	if st := v.c.Status(a).State; st != StateRunning {
 		t.Errorf("Alpha is %s after the refusal, want running", st)
+	}
+}
+
+// SPEC 5.1, 10.3, 12.9: Foreman never chooses to change a world a newer
+// Foreman wrote, so an update of one still running is refused before its
+// stop: the game keeps running and is never asked to save.
+func TestUpdateRefusesANewerFormatWorldBeforeTheStop(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.versionWorld("Newer", "2.0.77", "2.0.77-no-space-age.zip")
+	r.game.SetImage(ImageRef("2.1.24"), true)
+	r.start(id)
+	r.writeFile(id, world.MetaFile, []byte(`{"format_version": 99, "name": "Newer", "game_version": "2.0.77"}`))
+	before := len(r.audit.list())
+	err := r.c.Update(context.Background(), id, "2.1.24", admin, StopOptions{}, StartOptions{})
+	if !errors.Is(err, world.ErrNewerFormat) || !IsRefusal(err) {
+		t.Fatalf("Update = %v (refusal %t), want ErrNewerFormat as a refusal", err, IsRefusal(err))
+	}
+	if added := r.audit.list()[before:]; len(added) != 1 || added[0].Action != AuditUpdateRefused {
+		t.Errorf("audit entries %+v, want one %s", added, AuditUpdateRefused)
+	}
+	if slices.Contains(r.commands(id), "/server-save") {
+		t.Error("the game was asked to save before the refusal")
+	}
+	if cs := r.container(id); cs.Status != "running" {
+		t.Errorf("the game is %q after the refusal, want running", cs.Status)
 	}
 }
