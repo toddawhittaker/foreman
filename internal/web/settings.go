@@ -49,8 +49,7 @@ type settingsHandlers struct {
 }
 
 func (s *server) settingsRoutes() {
-	h := &settingsHandlers{s: s, pending: newPendingStore(s.now)}
-	s.settings = h
+	h := s.settings
 	s.mux.HandleFunc("GET "+PathSettings, s.requireUser(h.handleForm))
 	s.mux.HandleFunc("POST "+PathSettings, s.requireUser(h.handlePreview))
 	s.mux.HandleFunc("GET "+PathSettingsRaw, s.requireUser(h.handleRawForm))
