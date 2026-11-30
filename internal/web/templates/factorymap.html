@@ -59,7 +59,7 @@
   <p aria-busy="true">{{template "working" (t "factorymap.state.drawing")}}</p>
 {{- else if eq $v.State "failed"}}
   <div class="message message--error">
-    <p><strong>{{t "factorymap.state.failed"}}</strong> {{template "factorymap-failure" $v.Failure}}</p>
+    <p>{{template "message-word" "error"}} {{t "factorymap.state.failed"}} {{template "factorymap-failure" $v.Failure}}</p>
     {{- if $v.Drawing.Surfaces}}<p>{{t "factorymap.state.failed_kept"}}</p>{{end}}
   </div>
 {{- else if eq $v.State "unsupported"}}

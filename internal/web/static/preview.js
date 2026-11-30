@@ -558,9 +558,9 @@ startPreviewWithForm(() => {
     const reply = html && new DOMParser().parseFromString(html, "text/html").getElementById("chart-reply");
     if (!reply) {
       // The server sent the box, so its bold word and its words are in the
-      // page's language (DESIGN 7.3).
+      // page's language. It is an alert, which says its word and sentence
+      // once, so the announcer stays quiet (DESIGN 7.3).
       slot.replaceChildren(el("preview-chart-failed").content.cloneNode(true));
-      announce(box.dataset.failed);
       return;
     }
     slot.replaceChildren(...reply.childNodes);
