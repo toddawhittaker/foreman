@@ -1,8 +1,10 @@
 package world
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -44,9 +46,9 @@ func oneModFileRoot(t *testing.T, file string) *os.Root {
 	return root
 }
 
-// TestModFromFileNameEdges pins the split Manager.Mods uses, the reference
-// for every other reader of the mods folder.
-func TestModFromFileNameEdges(t *testing.T) {
+// TestSplitModFileEdges pins the one split every reader of the mods folder
+// uses: Manager.Mods's rule, so the world's own mod list is the reference.
+func TestSplitModFileEdges(t *testing.T) {
 	want := map[string]string{
 		"foo.zip":               "foo=",
 		"foo_1.zip":             "foo_1=",
@@ -61,9 +63,15 @@ func TestModFromFileNameEdges(t *testing.T) {
 		"my_mod_name_2.0.1.zip": "my_mod_name=2.0.1",
 	}
 	for _, file := range modFileEdges {
-		m := modFromFileName(strings.TrimSuffix(file, ".zip"))
-		if got := m.Name + "=" + m.Version; got != want[file] {
+		name, version, ok := SplitModFile(strings.TrimSuffix(file, ".zip"))
+		if got := name + "=" + version; got != want[file] {
 			t.Errorf("%s: %q, want %q", file, got, want[file])
+		}
+		if ok != (version != "") {
+			t.Errorf("%s: ok %v with version %q", file, ok, version)
+		}
+		if m := modFromFileName(strings.TrimSuffix(file, ".zip")); m.Name != name || m.Version != version {
+			t.Errorf("%s: modFromFileName %s=%s, want %s=%s", file, m.Name, m.Version, name, version)
 		}
 	}
 }
@@ -73,13 +81,13 @@ func TestModFromFileNameEdges(t *testing.T) {
 func TestPresentModsEdges(t *testing.T) {
 	want := map[string]string{
 		"foo.zip":               "foo",
-		"foo_1.zip":             "foo,foo_1",
+		"foo_1.zip":             "foo_1",
 		"foo_1.0.zip":           "foo,foo_1.0",
 		"foo_1.2.3.4.zip":       "foo,foo_1.2.3.4",
-		"foo_1.2.3.4.5.zip":     "foo,foo_1.2.3.4.5",
+		"foo_1.2.3.4.5.zip":     "foo_1.2.3.4.5",
 		"foo-bar_1.0.0.zip":     "foo-bar,foo-bar_1.0.0",
 		"_1.0.zip":              "_1.0",
-		"foo_.zip":              "foo,foo_",
+		"foo_.zip":              "foo_",
 		".foo_1.0.zip":          ".foo,.foo_1.0",
 		"foo_1.0.0.ZIP":         "",
 		"my_mod_name_2.0.1.zip": "my_mod_name,my_mod_name_2.0.1",
@@ -103,15 +111,15 @@ func TestPresentModsEdges(t *testing.T) {
 // TestNewestZipsEdges pins which mod a lone zip is the newest file of.
 func TestNewestZipsEdges(t *testing.T) {
 	want := map[string]string{
-		"foo.zip":               "",
-		"foo_1.zip":             "foo",
+		"foo.zip":               "foo",
+		"foo_1.zip":             "foo_1",
 		"foo_1.0.zip":           "foo",
 		"foo_1.2.3.4.zip":       "foo",
-		"foo_1.2.3.4.5.zip":     "foo",
+		"foo_1.2.3.4.5.zip":     "foo_1.2.3.4.5",
 		"foo-bar_1.0.0.zip":     "foo-bar",
-		"_1.0.zip":              "",
-		"foo_.zip":              "foo",
-		".foo_1.0.zip":          ".foo",
+		"_1.0.zip":              "_1.0",
+		"foo_.zip":              "foo_",
+		".foo_1.0.zip":          "",
 		"foo_1.0.0.ZIP":         "",
 		"my_mod_name_2.0.1.zip": "my_mod_name",
 	}
@@ -125,6 +133,34 @@ func TestNewestZipsEdges(t *testing.T) {
 		}
 		if got := strings.Join(names, ","); got != want[file] {
 			t.Errorf("%s: %q, want %q", file, got, want[file])
+		}
+	}
+}
+
+// TestOneModFileSplit fails when a second copy of the name_version split
+// appears outside SplitModFile: two copies drift apart on edge names.
+func TestOneModFileSplit(t *testing.T) {
+	split := regexp.MustCompile(`LastIndex(Byte)?\([^)]*('_'|"_")\)`)
+	repo := os.DirFS("../..")
+	for _, top := range []string{"internal", "cmd"} {
+		err := fs.WalkDir(repo, top, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+				return err
+			}
+			if p == "internal/world/modfilename.go" {
+				return nil
+			}
+			b, err := fs.ReadFile(repo, p)
+			if err != nil {
+				return err
+			}
+			if split.Match(b) {
+				t.Errorf("%s splits a name at an underscore; use world.SplitModFile", p)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
 	}
 }

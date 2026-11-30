@@ -14,13 +14,13 @@ import (
 func TestReadModStateFileNameEdges(t *testing.T) {
 	want := map[string]string{
 		"foo.zip":               "foo=",
-		"foo_1.zip":             "foo=1",
+		"foo_1.zip":             "foo_1=",
 		"foo_1.0.zip":           "foo=1.0",
 		"foo_1.2.3.4.zip":       "foo=1.2.3.4",
-		"foo_1.2.3.4.5.zip":     "foo=1.2.3.4.5",
+		"foo_1.2.3.4.5.zip":     "foo_1.2.3.4.5=",
 		"foo-bar_1.0.0.zip":     "foo-bar=1.0.0",
 		"_1.0.zip":              "_1.0=",
-		"foo_.zip":              "foo=",
+		"foo_.zip":              "foo_=",
 		".foo_1.0.zip":          "",
 		"foo_1.0.0.ZIP":         "",
 		"my_mod_name_2.0.1.zip": "my_mod_name=2.0.1",

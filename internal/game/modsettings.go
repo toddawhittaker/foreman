@@ -182,8 +182,8 @@ func workFolderMods(base *os.Root, dir string) ([]string, error) {
 		default:
 			continue
 		}
-		if i := strings.LastIndexByte(name, '_'); i > 0 && modFileVersionRE.MatchString(name[i+1:]) {
-			name = name[:i]
+		if mod, _, ok := world.SplitModFile(name); ok {
+			name = mod
 		}
 		if on, listed := states[name]; on || !listed {
 			names[name] = true
@@ -198,9 +198,6 @@ func workFolderMods(base *os.Root, dir string) ([]string, error) {
 	sort.Strings(out)
 	return out, nil
 }
-
-// modFileVersionRE is the version part of a mod's file name.
-var modFileVersionRE = regexp.MustCompile(`^\d+(\.\d+)*$`)
 
 // maxModSettingsEntries is how many worlds' definitions are kept. A result
 // is small but a deployment has few worlds that anyone edits; the least

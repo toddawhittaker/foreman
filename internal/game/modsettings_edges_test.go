@@ -14,10 +14,10 @@ import (
 func TestWorkFolderModsFileNameEdges(t *testing.T) {
 	want := map[string]string{
 		"foo.zip":               "foo",
-		"foo_1.zip":             "foo",
+		"foo_1.zip":             "foo_1",
 		"foo_1.0.zip":           "foo",
 		"foo_1.2.3.4.zip":       "foo",
-		"foo_1.2.3.4.5.zip":     "foo",
+		"foo_1.2.3.4.5.zip":     "",
 		"foo-bar_1.0.0.zip":     "foo-bar",
 		"_1.0.zip":              "",
 		"foo_.zip":              "foo_",
