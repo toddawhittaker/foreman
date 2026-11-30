@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/toddawhittaker/foreman/internal/docker/dockertest"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -18,7 +20,9 @@ func TestIsRefusalIsTheAuditedRefusalList(t *testing.T) {
 		ErrSwitchSame, ErrSwitchNotActive, ErrSwitchNoTarget, ErrSwitchTargetRunning,
 		ErrSwitchNoActive, ErrSwitchUnreadable, ErrSwitchNewer, ErrSwitchBusy,
 		world.ErrVersionUnsupported, world.ErrVersionNotNewer,
-		ErrPaused, ErrRCONUnreachable, ErrNotReady,
+		// A game the stop would refuse, found by the check before an update
+		// or mod change begins.
+		stopRefusal(ErrPaused), stopRefusal(ErrRCONUnreachable), stopRefusal(ErrNotReady), stopRefusal(ErrForeign),
 	}
 	for _, err := range refusals {
 		if !IsRefusal(err) || !IsRefusal(fmt.Errorf("wrapped: %w", err)) {
@@ -28,6 +32,14 @@ func TestIsRefusalIsTheAuditedRefusalList(t *testing.T) {
 	faults := []error{
 		ErrSwitchUnsettled, ErrSwitchUnavailable, ErrImageMissing, ErrStartFailed, ErrSaveTimeout,
 		&ImageDownloadError{Image: "x:1", Err: errors.New("down")}, errors.New("disk full"),
+		// The same errors from the stop inside an action are that action
+		// failing, as is a fault the check before it meets.
+		ErrPaused, ErrRCONUnreachable, ErrNotReady, ErrForeign, stopRefusal(errors.New("daemon down")),
+	}
+	for _, r := range []error{ErrPaused, ErrRCONUnreachable, ErrNotReady, ErrForeign} {
+		if !errors.Is(stopRefusal(r), r) {
+			t.Errorf("stopRefusal(%v) hides the error from errors.Is", r)
+		}
 	}
 	for _, err := range faults {
 		if IsRefusal(err) {
@@ -149,5 +161,92 @@ func TestCheckFaultIsLoggedWhenItsAuditFails(t *testing.T) {
 	got := logs.String()
 	if !strings.Contains(got, "a check before the action failed, and so did its audit entry") || !strings.Contains(got, "the disk is on fire") {
 		t.Errorf("log %q, want the check's own error", got)
+	}
+}
+
+// SPEC 7.6, 17.9: a stop that cannot reach RCON is the stop failing, not a
+// refusal: the page says it failed, as the audit log's plain stop does.
+func TestStopWithoutRCONIsNotARefusal(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Deaf")
+	r.start(id)
+	r.game.SetRCONRefuse(ContainerName(id), true)
+	before := len(r.audit.list())
+	err := r.c.Stop(context.Background(), id, admin, StopOptions{})
+	if !errors.Is(err, ErrRCONUnreachable) || IsRefusal(err) {
+		t.Fatalf("got %v (refusal %t), want ErrRCONUnreachable as a failure", err, IsRefusal(err))
+	}
+	if added := r.audit.list()[before:]; len(added) != 1 || added[0].Action != AuditStop {
+		t.Errorf("audit entries %+v, want one plain stop", added)
+	}
+}
+
+// SPEC 10.3, 12.9: RCON failing at the stop after the download is the
+// update failing, not a refusal: the check before it began passed.
+func TestUpdateRCONFailureAfterTheDownloadIsNotARefusal(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.versionWorld("Drop", "2.0.77", "2.0.77-no-space-age.zip")
+	r.game.SetImage(ImageRef("2.1.24"), false)
+	r.start(id)
+	if err := r.game.Join(ContainerName(id), "dana"); err != nil {
+		t.Fatal(err)
+	}
+	before := len(r.audit.list())
+	done := make(chan error, 1)
+	go func() {
+		done <- r.c.Update(context.Background(), id, "2.1.24", admin, StopOptions{Countdown: 2 * time.Second}, StartOptions{})
+	}()
+	eventually(t, func() bool { _, ok := r.c.Status(id).Operation.CountdownEnds(); return ok }, "the countdown")
+	r.game.SetRCONRefuse(ContainerName(id), true)
+	if err := r.game.DropRCON(ContainerName(id)); err != nil {
+		t.Fatal(err)
+	}
+	err := <-done
+	if !errors.Is(err, ErrRCONUnreachable) || IsRefusal(err) {
+		t.Fatalf("Update = %v (refusal %t), want ErrRCONUnreachable as a failure", err, IsRefusal(err))
+	}
+	if got := stepState(r.c.Status(id).Operation, StepDownload); got != StepDone {
+		t.Errorf("download step %s, want done", got)
+	}
+	if added := r.audit.list()[before:]; len(added) != 1 || added[0].Action != AuditUpdate {
+		t.Errorf("audit entries %+v, want one plain update", added)
+	}
+	r.game.SetRCONRefuse(ContainerName(id), false)
+}
+
+// SPEC 4.3, 12.9: a container Foreman did not make, under the world's
+// container name, refuses the update before it begins.
+func TestUpdateRefusesAForeignContainer(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.versionWorld("Foreign", "2.0.77", "2.0.77-no-space-age.zip")
+	r.game.SetImage(ImageRef("2.1.24"), true)
+	r.game.Daemon().Seed(dockertest.Container{Name: ContainerName(id), Status: "running"})
+	before := len(r.audit.list())
+	err := r.c.Update(context.Background(), id, "2.1.24", admin, StopOptions{}, StartOptions{})
+	if !errors.Is(err, ErrForeign) || !IsRefusal(err) {
+		t.Fatalf("Update = %v (refusal %t), want ErrForeign as a refusal", err, IsRefusal(err))
+	}
+	if added := r.audit.list()[before:]; len(added) != 1 || added[0].Action != AuditUpdateRefused {
+		t.Errorf("audit entries %+v, want one %s", added, AuditUpdateRefused)
+	}
+	if v := r.metaVersion(id); v != "2.0.77" {
+		t.Errorf("world at %s", v)
+	}
+}
+
+// SPEC 9.4, 12.9: a Docker fault in the check a mod change makes of the stop
+// is not a refusal: it is audited as the mod change, which then failed.
+func TestApplyModsStopCheckFaultIsNotARefusal(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Fault")
+	op := r.modOp(id, "no change")
+	r.game.Daemon().SetFailure(500, "daemon down")
+	err := r.applyMods(id, op)
+	r.game.Daemon().SetFailure(0, "")
+	if err == nil || IsRefusal(err) {
+		t.Fatalf("got %v, want a Docker fault", err)
+	}
+	if done, refused := r.modAudit(); len(done) != 1 || len(refused) != 0 {
+		t.Errorf("audit entries %v, refused %v, want one plain mod change", done, refused)
 	}
 }

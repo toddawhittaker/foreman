@@ -1088,6 +1088,10 @@ var refusals = []error{
 	world.ErrModsChanged, ErrNoModFetcher,
 }
 
+// stopRefusal marks the error of the check an update or mod change makes,
+// before it begins, that its stop would go ahead.
+func stopRefusal(err error) error { return err }
+
 // IsRefusal reports whether err is a check refusing the world as it is,
 // rather than a fault such as Docker or the disk failing: the pre-start
 // check (SPEC 7.4), an archived world, or one of refusals. It is the one
