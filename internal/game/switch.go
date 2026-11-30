@@ -131,8 +131,11 @@ func (c *Controller) planSwitch(ctx context.Context, from, to string, portal boo
 	var plan SwitchPlan
 	switch cur.State {
 	case StateRunning, StateCrashed:
+		// A crash loop whose stop has not held shows as crashed: Docker may
+		// still run it, so the switch stops it first (SPEC 7.9, 8.9).
 		plan.Running = true
 	case StateStopped, StateCrashLooping:
+		// Crash-looping shows only once the crash-loop stop held.
 	default:
 		return SwitchPlan{}, ErrSwitchUnsettled
 	}

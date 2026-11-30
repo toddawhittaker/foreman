@@ -182,7 +182,8 @@ func TestForceStopOfOperationWithNothingRunning(t *testing.T) {
 }
 
 // SPEC 8.9: a crash-loop stop that Docker refuses is tried again at later
-// polls until Docker accepts it; the state stays crash-looping throughout.
+// polls until Docker accepts it. Docker may run the game meanwhile, so it
+// shows as crashed until the stop holds, then as crash-looping.
 func TestCrashLoopStopRetriedAfterRefusal(t *testing.T) {
 	for _, refusals := range []int{1, 3} {
 		t.Run(fmt.Sprintf("refused %d times", refusals), func(t *testing.T) {
@@ -193,10 +194,9 @@ func TestCrashLoopStopRetriedAfterRefusal(t *testing.T) {
 			before := stops()
 			r.game.Daemon().SetCallFailure("POST", "stop", 500, "daemon busy")
 			r.game.SetCrashLoop(ContainerName(id), true)
-			r.waitState(id, StateCrashLooping)
 			eventually(t, func() bool { return stops()-before >= refusals }, "%d refused stops", refusals)
-			if st := r.c.Status(id); st.State != StateCrashLooping {
-				t.Fatalf("state %s while the stop was refused", st.State)
+			if st := r.c.Status(id); st.State != StateCrashed {
+				t.Fatalf("state %s while the stop was refused, want %s", st.State, StateCrashed)
 			}
 			r.game.Daemon().SetCallFailure("POST", "stop", 0, "")
 			eventually(t, func() bool { return r.container(id).Status == "exited" }, "the retried stop to work")
@@ -205,7 +205,7 @@ func TestCrashLoopStopRetriedAfterRefusal(t *testing.T) {
 			if stops() != n {
 				t.Error("the stop was tried again after Docker accepted it")
 			}
-			if st := r.c.Status(id); st.State != StateCrashLooping {
+			if st := r.waitState(id, StateCrashLooping); st.State != StateCrashLooping {
 				t.Errorf("state %s after the stop", st.State)
 			}
 		})

@@ -323,7 +323,26 @@ func (m *Manager) SetLoadSave(id, name string) error {
 		}
 	}
 	meta.LoadSave = name
-	return WriteMeta(root, meta)
+	if err := WriteMeta(root, meta); err != nil {
+		return err
+	}
+	m.locks.mu.Lock()
+	chosen := m.locks.chosen
+	m.locks.mu.Unlock()
+	if chosen != nil {
+		chosen(id)
+	}
+	return nil
+}
+
+// SetOnLoadSaveChosen gives SetLoadSave work to call once it has written
+// an admin's choice of save, with the world's lock still held: the game
+// controller forgets an older choice it meant to reset, so the new one is
+// kept (SPEC 7.11).
+func (m *Manager) SetOnLoadSaveChosen(chosen func(id string)) {
+	m.locks.mu.Lock()
+	defer m.locks.mu.Unlock()
+	m.locks.chosen = chosen
 }
 
 // ErrSaveInFuture is returned when PrepareLoad cannot make the chosen save

@@ -19,6 +19,8 @@ type locks struct {
 	last uint64
 	// yield is SetLockYield's function, nil for none.
 	yield func(id string) (done func())
+	// chosen is SetOnLoadSaveChosen's function, nil for none.
+	chosen func(id string)
 }
 
 // SetLockYield gives Lock work to call before it takes a world's lock:
