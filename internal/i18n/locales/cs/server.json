@@ -209,6 +209,7 @@
   "server.op.update": "Aktualizuje se verze hry",
   "server.op.update_refused": "Aktualizace odmítnuta",
   "server.op.mods_failed": "Změna modů selhala",
+  "server.op.mods_refused": "Změna modů odmítnuta",
   "server.op.mods": "Mění se mody",
   "server.op.rollback_failed": "Vrácení zpět selhalo",
   "server.op.rollback": "Vrací se verze hry",

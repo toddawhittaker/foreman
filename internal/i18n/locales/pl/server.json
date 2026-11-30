@@ -209,6 +209,7 @@
   "server.op.update": "Aktualizowanie wersji gry",
   "server.op.update_refused": "Aktualizacja odrzucona",
   "server.op.mods_failed": "Zmiana modyfikacji się nie powiodła",
+  "server.op.mods_refused": "Zmiana modyfikacji odrzucona",
   "server.op.mods": "Zmienianie modyfikacji",
   "server.op.rollback_failed": "Cofnięcie się nie powiodło",
   "server.op.rollback": "Cofanie wersji gry",

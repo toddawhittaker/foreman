@@ -197,6 +197,7 @@
   "server.op.update": "正在更新游戏版本",
   "server.op.update_refused": "更新被拒绝",
   "server.op.mods_failed": "模组更改失败",
+  "server.op.mods_refused": "模组更改被拒绝",
   "server.op.mods": "正在更改模组",
   "server.op.rollback_failed": "回滚失败",
   "server.op.rollback": "正在回滚游戏版本",

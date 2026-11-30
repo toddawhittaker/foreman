@@ -86,9 +86,10 @@ func TestRenameShowsOnAnOpenServerPage(t *testing.T) {
 	}
 }
 
-// SPEC 7, 7.3, 17.9: every refused start, restart, switch and update shows
-// the step list of what ran, the check that refused it, with the refusal in
-// it, whether or not the controller began an operation first.
+// SPEC 7, 7.3, 17.9: every refused start, restart, switch, update and mod
+// change is headed as refused and shows the step list of what ran, the
+// check that refused it, with the refusal in it, whether or not the
+// controller began an operation first.
 func TestEveryRefusalListsWhatRan(t *testing.T) {
 	refusal := game.Refusal(&game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Text: "The save is from a newer game."}}}})
 	for _, c := range []struct {
@@ -111,7 +112,7 @@ func TestEveryRefusalListsWhatRan(t *testing.T) {
 			p.WorldNames = map[string]string{"base": "Base", "second": "Second"}
 		}},
 		{game.AuditUpdate, "Update refused", func(p *ServerPage) { p.Result.Version = "2.1.25" }},
-		{game.AuditMods, "The mod change failed", func(*ServerPage) {}},
+		{game.AuditMods, "Mod change refused", func(*ServerPage) {}},
 	} {
 		p := serverCase(game.StateRunning, func(p *ServerPage) {
 			p.Result, p.HaveResult = actionResult{Action: c.action, Err: refusal, At: scheduleNow}, true

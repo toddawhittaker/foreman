@@ -203,6 +203,7 @@
   "server.op.update": "Updating the game version",
   "server.op.update_refused": "Update refused",
   "server.op.mods_failed": "The mod change failed",
+  "server.op.mods_refused": "Mod change refused",
   "server.op.mods": "Changing the mods",
   "server.op.rollback_failed": "The rollback failed",
   "server.op.rollback": "Rolling back the game version",

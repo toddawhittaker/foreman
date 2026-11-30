@@ -209,6 +209,7 @@
   "server.op.update": "Обновление версии игры",
   "server.op.update_refused": "Обновление отклонено",
   "server.op.mods_failed": "Изменить моды не удалось",
+  "server.op.mods_refused": "Изменение модов отклонено",
   "server.op.mods": "Изменение модов",
   "server.op.rollback_failed": "Откат не удался",
   "server.op.rollback": "Откат версии игры",

@@ -299,6 +299,7 @@
   "server.op.download_failed": "8df025d6",
   "server.op.mods": "a38daf4a",
   "server.op.mods_failed": "fbb3014c",
+  "server.op.mods_refused": "47fe45f2",
   "server.op.other": "a92f0449",
   "server.op.other_failed": "478634d1",
   "server.op.restart": "f3ebc66e",

@@ -203,6 +203,7 @@
   "server.op.update": "Die Spielversion wird aktualisiert",
   "server.op.update_refused": "Aktualisierung abgelehnt",
   "server.op.mods_failed": "Die Mod-Änderung ist fehlgeschlagen",
+  "server.op.mods_refused": "Änderung der Mods abgelehnt",
   "server.op.mods": "Die Mods werden geändert",
   "server.op.rollback_failed": "Das Zurückrollen ist fehlgeschlagen",
   "server.op.rollback": "Die Spielversion wird zurückgerollt",
