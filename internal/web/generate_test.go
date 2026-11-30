@@ -121,7 +121,7 @@ func fixedSeed(t *testing.T, v uint32) {
 func generateForm(extra ...string) url.Values {
 	f := url.Values{
 		"name": {"Fresh start"}, "game_version_typed": {"2.0.77"}, "space_age": {"on"},
-		"mode": {"settings"}, "preset": {"default"}, "filled_from": {"default"}, "map_key": {"2.0|1"},
+		"preset": {"default"}, "filled_from": {"default"}, "map_key": {"2.0|1"},
 	}
 	filled := false
 	for i := 0; i+1 < len(extra); i += 2 {
@@ -1041,5 +1041,51 @@ func TestGenerateSaysTheFavoritesCouldNotBeRead(t *testing.T) {
 	}
 	if !strings.Contains(hn.logs.String(), "list favorites") {
 		t.Errorf("the failed read is not logged:\n%s", hn.logs.String())
+	}
+}
+
+// SPEC 5.12: a favorite that is gone is named on the chooser when step 1 is
+// posted, whether or not the rest of the form is valid, and no world is made.
+func TestGeneratePostWithAGoneFavorite(t *testing.T) {
+	hn, _ := newFavoritesHarness(t)
+	c := hn.signIn()
+	hn.withActive("2.0.77")
+	n := hn.worldCount()
+	for _, name := range []string{"Fresh start", ""} {
+		rec := hn.postLong(PathGenerate, generateForm("name", name, "favorite", "ffffffffffffffff"), c)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no longer exists") {
+			t.Errorf("name %q: status %d, no gone-favorite error", name, rec.Code)
+		}
+	}
+	if hn.worldCount() != n {
+		t.Error("a world was made from a gone favorite")
+	}
+}
+
+// SPEC 5.12, 14: a favorite Foreman cannot read is a failure to read, on
+// the chooser and in the log, not a favorite that is gone; no world is made.
+func TestGenerateTellsAGoneFavoriteFromAFailedRead(t *testing.T) {
+	hn, favs := newFavoritesHarness(t)
+	c := hn.signIn()
+	hn.withActive("2.0.77")
+	favID, err := favs.Make(context.Background(), favSource(t, hn), "Club")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lockFolder(t, filepath.Join(favoritesFolder(t), favID))
+	n := hn.worldCount()
+	for what, body := range map[string]string{
+		"page": hn.get(generateFromPath(favID), withCookie(c)).Body.String(),
+		"post": hn.postLong(PathGenerate, generateForm("favorite", favID), c).Body.String(),
+	} {
+		if strings.Contains(body, "no longer exists") || !strings.Contains(body, "Foreman could not read that favorite") {
+			t.Errorf("%s: the chooser does not say the favorite could not be read", what)
+		}
+	}
+	if !strings.Contains(hn.logs.String(), "read the favorite") {
+		t.Errorf("the failed read is not logged:\n%s", hn.logs.String())
+	}
+	if hn.worldCount() != n {
+		t.Error("a world was made")
 	}
 }

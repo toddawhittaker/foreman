@@ -53,7 +53,7 @@ func withWorldCatalogue(t *testing.T, cat mapgen.Catalogue, err error) {
 // worldPreviewForm is a preview form for world id: no version or name
 // fields, as step 3 posts them.
 func worldPreviewForm(id string, extra ...string) url.Values {
-	f := url.Values{"world": {id}, "mode": {"settings"}, "preset": {"default"}, "filled_from": {"default"}, "seed": {"42"}, "map_key": {"2.1|1"}}
+	f := url.Values{"world": {id}, "preset": {"default"}, "filled_from": {"default"}, "seed": {"42"}, "map_key": {"2.1|1"}}
 	for i := 0; i+1 < len(extra); i += 2 {
 		f.Set(extra[i], extra[i+1])
 	}

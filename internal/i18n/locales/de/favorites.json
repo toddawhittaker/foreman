@@ -34,6 +34,7 @@
   "favorites.error.settings_broken": "Die Servereinstellungen dieser Welt sind kein gültiges JSON, daher wurde kein Favorit erstellt. Korrigiere sie zuerst im Tab Spieleinstellungen.",
   "favorites.error.too_big": "Diese Welt hat zu viele Mods oder Einstellungen, um sie als Favoriten zu speichern.",
   "favorites.error.gone": "Diesen Favoriten gibt es nicht mehr, oder seine Dateien sind beschädigt. Wähle einen anderen Favoriten oder generiere ohne einen.",
+  "favorites.error.unreadable": "Foreman konnte diesen Favoriten nicht lesen. Die Einzelheiten stehen im Protokoll von Foreman.",
   "favorites.start.heading": "Mit einem Favoriten beginnen",
   "favorites.start.label": "Favorit",
   "favorites.start.button": "Favorit verwenden",

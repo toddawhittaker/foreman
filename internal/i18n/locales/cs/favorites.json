@@ -36,6 +36,7 @@
   "favorites.error.settings_broken": "Nastavení serveru tohoto světa není platný JSON, proto nebyla vytvořena žádná oblíbená. Nejprve je potřeba ho opravit na kartě Nastavení hry.",
   "favorites.error.too_big": "Tento svět má příliš mnoho modů nebo nastavení na uložení jako oblíbená.",
   "favorites.error.gone": "Tato oblíbená položka už neexistuje, nebo jsou její soubory poškozené. Je potřeba zvolit jinou, nebo generovat bez ní.",
+  "favorites.error.unreadable": "Foreman nemohl přečíst tuto oblíbenou položku. Podrobnosti jsou v protokolu Foremanu.",
   "favorites.start.heading": "Začít z oblíbené",
   "favorites.start.label": "Oblíbená",
   "favorites.start.button": "Použít oblíbenou",
