@@ -73,8 +73,8 @@ func TestFlowModSettingsSaveGoesOnToTheMap(t *testing.T) {
 }
 
 // SPEC 9.6, 17.8: step 3 refuses as the mod settings page does: a refused
-// value comes back in its field, and a form drawn from other files saves
-// nothing.
+// value comes back in its field, and a form drawn from other files, or
+// with map settings step 3 never shows, saves nothing.
 func TestFlowModSettingsSaveRefuses(t *testing.T) {
 	g := newModsRig(t, false)
 	id := g.flowWorld()
@@ -96,6 +96,14 @@ func TestFlowModSettingsSaveRefuses(t *testing.T) {
 		t.Fatalf("refused value: status %d", rep.StatusCode)
 	}
 	wantIn(t, "refusal", rep.body, `href="#`+intID+`"`, `value="42"`)
+
+	_, v = g.flowForm(id)
+	v.Set(intID, "9")
+	v.Set("map", "1")
+	if rep := g.post(flowModSettingsPath(id), v); rep.StatusCode != http.StatusConflict {
+		t.Errorf("map settings posted to step 3: status %d", rep.StatusCode)
+	}
+
 	if g.modSnapshots(id) != 0 {
 		t.Error("a refused save changed the world")
 	}
