@@ -1066,6 +1066,10 @@ type PlayerRow struct {
 	// Whitelist is true when the whitelist buttons show, Whitelisted
 	// whether the name is on it.
 	Whitelist, Whitelisted bool
+	// AdminListUnreadable is true when the admin list could not be read, so
+	// the panel's note says why Make admin is missing and the row's actions
+	// are described by it (SPEC 17).
+	AdminListUnreadable bool
 	// World is the world's id, for the action paths.
 	World string
 }
@@ -1076,7 +1080,7 @@ func (t PlayerTable) rows(p ServerPage) []PlayerRow {
 	rows := make([]PlayerRow, 0, len(t.Players))
 	for _, pl := range t.Players {
 		key := strings.ToLower(pl.Name)
-		r := PlayerRow{Player: pl, World: p.World.ID, AdminKnown: p.Lists.AdminsKnown, Admin: p.Lists.Admins[key]}
+		r := PlayerRow{Player: pl, World: p.World.ID, AdminKnown: p.Lists.AdminsKnown, AdminListUnreadable: p.Lists.AdminsUnreadable, Admin: p.Lists.Admins[key]}
 		r.Actions = actions && gamesettings.ValidateAdminName(pl.Name) == nil
 		r.Whitelist, r.Whitelisted = p.Lists.WhitelistKept, p.Lists.Whitelisted[key]
 		rows = append(rows, r)

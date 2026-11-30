@@ -28,6 +28,8 @@ func TestUnreadableAdminListIsLoggedAndSaid(t *testing.T) {
 	body := g.waitPage("alice")
 	g.wantContains("server page", body, adminListUnreadableText)
 	g.wantMissing("server page", body, ">Make admin<", ">Remove admin<")
+	// The note is tied to the player's actions for a screen reader (SPEC 17).
+	g.wantContains("server page", body, `<div class="actions" role="group" aria-describedby="server-players-adminlist">`)
 	if logs := g.logs.String(); !strings.Contains(logs, world.ServerAdminListFile) {
 		t.Errorf("the unreadable admin list was not logged:\n%s", logs)
 	}
@@ -36,7 +38,7 @@ func TestUnreadableAdminListIsLoggedAndSaid(t *testing.T) {
 	g.writeConfig(id, world.ServerAdminListFile, `[]`)
 	body = g.get(PathServer)
 	g.wantContains("server page", body, ">Make admin<")
-	g.wantMissing("server page", body, adminListUnreadableText)
+	g.wantMissing("server page", body, adminListUnreadableText, "server-players-adminlist")
 }
 
 // SPEC 16.3: renaming the active world shows the new name on an open

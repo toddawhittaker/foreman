@@ -272,7 +272,8 @@
 <details class="player-actions disclosure" name="player-actions" id="{{.DetailsID}}">
   {{- /* The save's total for the player sits in the summary's own line, so opening the actions below never moves it (DESIGN 8.12). */}}
   <summary id="{{.SummaryID}}"><span class="player-actions__name" translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}} <span class="badge badge--online">{{t "server.players.online"}}</span>{{if $row.HavePlayTime}} <span class="hint player-actions__total">{{msg $row.TotalText}}</span>{{end}}<span class="visually-hidden">{{t "server.players.actions_hidden"}}</span></summary>
-  <div class="actions">
+  {{- /* While the admin list cannot be read, the panel's note says why Make admin is missing; the actions are described by it (SPEC 17). */}}
+  <div class="actions"{{if .AdminListUnreadable}} role="group" aria-describedby="server-players-adminlist"{{end}}>
     {{- range .AtOnce}}
     <form method="post" action="{{.Path}}">
       <input type="hidden" name="name" value="{{.Name}}">
