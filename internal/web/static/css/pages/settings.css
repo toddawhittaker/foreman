@@ -86,7 +86,7 @@
 
 /* About (DESIGN 6, "User menu"): the product, its version and commit, the Go
    version, the licence and the project's address, on the About page and in
-   the dialog the user menu opens. The dialog has the look of the leave box. */
+   the dialog the user menu opens. The dialog has the shared dialog look (plates.css). */
 /* The wordmark stands above the heading's words, at most the width it is
    drawn for, and shrinks with a narrow dialog. */
 .about__heading {
@@ -129,25 +129,6 @@
 .about__facts dd {
   font-weight: 500;
   overflow-wrap: anywhere;
-}
-
-.about-dialog {
-  inline-size: min(32rem, calc(100% - 2 * var(--space-3)));
-  max-inline-size: none;
-  padding: var(--space-4);
-  background: var(--color-surface);
-  color: var(--color-text);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius);
-}
-
-.about-dialog[open] {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.about-dialog::backdrop {
-  background: rgb(0 0 0 / 50%);
 }
 
 /* 8.16 The webhook list takes the world list's rows without the active

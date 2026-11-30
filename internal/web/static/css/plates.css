@@ -498,13 +498,6 @@ main > .panel.danger-zone {
   font-weight: 400;
 }
 
-.plate > .plate__controls {
-  display: grid;
-  gap: var(--space-4);
-  padding: var(--card-pad);
-  padding-block-end: var(--space-4);
-}
-
 /* On a phone the state word takes the band's first line, its facts the next. */
 @media (max-width: 39.99rem) {
   .plate__state {
@@ -605,5 +598,30 @@ main > .panel.danger-zone.danger-zone--blocked {
 .section-head.section-head--tip {
   justify-content: flex-start;
   gap: 0 var(--space-1);
+}
+
+/* Foreman's own dialogs (DESIGN 7.4): About, which the user menu opens on
+   every page, and Generate's question on leaving with settings not saved.
+   A box of the surface colour, 32rem at most, over a dimmed page. */
+.about-dialog,
+.leave-dialog {
+  inline-size: min(32rem, calc(100% - 2 * var(--space-3)));
+  max-inline-size: none;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.about-dialog[open],
+.leave-dialog[open] {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.about-dialog::backdrop,
+.leave-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
 }
 }
