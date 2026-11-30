@@ -98,6 +98,25 @@ async function setUp(page: Page, f: Foreman, g: FakeGame, opts: Parameters<typeo
   await g.call("/image", { ref: image21, on: true });
 }
 
+// The panel asks again every 3 s while a read runs. The page's clock is faked, so a test steps it
+// one poll at a time and waits for each answer's swap to settle, instead of waiting out real seconds.
+// Call it before the first page load: the counter is set up on every document.
+async function fakePolls(page: Page) {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const w = window as unknown as { settled: number };
+    w.settled = 0;
+    document.addEventListener("htmx:afterSettle", () => { w.settled += 1; });
+  });
+}
+
+async function pollOnce(page: Page) {
+  const settled = () => page.evaluate(() => (window as unknown as { settled: number }).settled);
+  const before = await settled();
+  await page.clock.runFor(3_000);
+  await expect.poll(settled).toBeGreaterThan(before);
+}
+
 async function start(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start server" }).click();
@@ -315,6 +334,7 @@ test.describe("accessibility of the players panel", () => {
   // A read can take minutes, and the panel asks again every few seconds. Neither the poll nor
   // the swap may put focus back on the "Reading" note: a person who has moved on keeps their place.
   test("during a read, focus is not put back on the Reading note", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await fakePolls(page);
     await setUp(page, foreman, fakeGame!);
     writeRecord(foreman, { result: "out-of-memory", players: [{ name: "carol", trackedSeconds: 60 }] });
     await fakeGame!.call("/preview-mode", { mode: "hang" });
@@ -329,14 +349,15 @@ test.describe("accessibility of the players panel", () => {
     // The person moves on to another link. Two polls later (every 3 s) they are still there.
     await worldTab(page).focus();
     expect(await focusedId(page)).toBe("A");
-    await page.waitForTimeout(7_500);
+    await pollOnce(page);
+    await pollOnce(page);
     await expect(readingNote(section)).toBeVisible();
     await expect(worldTab(page)).toBeFocused();
     // Nor does a page view that starts the read by itself take focus (no click).
     await page.reload();
     await expect(readingNote(section)).toBeVisible(live);
     await worldTab(page).focus();
-    await page.waitForTimeout(4_000);
+    await pollOnce(page);
     await expect(worldTab(page)).toBeFocused();
 
     // Starting the world cancels the read (8.16); the test ends with nothing left running.
@@ -346,6 +367,7 @@ test.describe("accessibility of the players panel", () => {
   // The button that was pressed is replaced when the read ends. The end is said once in the
   // live region that stays (A9: nothing takes focus), and the page is not left saying "Reading".
   test("when a read ends, its outcome is announced once", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await fakePolls(page);
     await setUp(page, foreman, fakeGame!);
     writeRecord(foreman, { result: "out-of-memory", players: [{ name: "carol", trackedSeconds: 60 }] });
     await fakeGame!.call("/preview-mode", { mode: "slow" });
@@ -367,7 +389,7 @@ test.describe("accessibility of the players panel", () => {
     await expect(readingNote(section)).toHaveCount(0, live);
     await expect(liveRegion(page)).toHaveText("The players of this save were read.", live);
     // Two more polls' time: the announcement is not made again, and focus has not been taken.
-    await page.waitForTimeout(7_000);
+    await page.clock.runFor(7_000);
     const said = await page.evaluate(() => (window as unknown as { said: string[] }).said.filter((t) => t !== ""));
     expect(said.filter((t) => /were read/.test(t))).toHaveLength(1);
     await expect(worldTab(page)).toBeFocused();
