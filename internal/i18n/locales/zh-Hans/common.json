@@ -90,5 +90,6 @@
   "common.dropzone.wrong_type": "{file} 不是 {types} 文件。请选择以 {types} 结尾的文件。",
   "common.dropzone.too_big": "{file} 超过 {limit}。请选择更小的文件。",
   "common.dropzone.one_file": "一次只能选择一个文件。",
-  "common.swap.failed": "未收到 Foreman 的响应。请重新加载页面，查看更改是否已生效。"
+  "common.swap.failed": "未收到 Foreman 的响应。请重新加载页面，查看更改是否已生效。",
+  "common.swap.working": "处理中"
 }

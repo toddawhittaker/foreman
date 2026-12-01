@@ -98,5 +98,6 @@
   "common.dropzone.wrong_type": "{file} není soubor {types}. Je třeba vybrat soubor s koncovkou {types}.",
   "common.dropzone.too_big": "{file} je větší než {limit}. Je třeba vybrat menší soubor.",
   "common.dropzone.one_file": "Lze vybrat jen jeden soubor najednou.",
-  "common.swap.failed": "Odpověď Foremanu nedorazila. Je třeba stránku znovu načíst a ověřit, zda se změna provedla."
+  "common.swap.failed": "Odpověď Foremanu nedorazila. Je třeba stránku znovu načíst a ověřit, zda se změna provedla.",
+  "common.swap.working": "Probíhá"
 }

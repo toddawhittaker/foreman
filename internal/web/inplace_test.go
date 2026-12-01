@@ -20,17 +20,17 @@ var inPlaceAttrs = map[string]string{
 	"hx-sync":   "this:drop",
 }
 
-// plainHXPosts are the hx-post attributes outside the forms swapped in
-// place, per template: controls that redraw one part of their page. A new
-// one is either a form swapped in place or a choice made here on purpose.
-var plainHXPosts = map[string]int{
-	"chat.html":        1,
-	"console.html":     1,
-	"saveplayers.html": 1,
-	"modplan.html":     7,
-	"modportal.html":   3,
-	"server.html":      1,
-	"newmap.html":      4,
+// plainHXForms are the forms, by template and action, that post with htmx
+// but are not swapped in place: each redraws one part of its page. Any other
+// form with hx-post is either swapped in place or added here on purpose.
+var plainHXForms = map[string]bool{
+	"chat.html {{.SendPath}}":               true,
+	"console.html {{.SendPath}}":            true,
+	"modportal.html {{.Path}}":              true,
+	"modportal.html {{$.ChangePath}}":       true,
+	"modportal.html {{.ClearPath}}":         true,
+	"saveplayers.html {{.PlayersReadPath}}": true,
+	"server.html {{$.DismissPath}}":         true,
 }
 
 // htmlTag is one start tag: its name, its attributes, and where it ends.
@@ -100,42 +100,63 @@ func tagsIn(src string) []htmlTag {
 	return out
 }
 
-// checkInPlace checks the forms of one template or page against the
-// pattern, and counts the hx-post attributes outside them.
-func checkInPlace(fail func(string, ...any), name, src string) (converted, plain int) {
+// checkInPlace checks the forms and buttons of one template or page that
+// are swapped in place against the pattern, and lists the actions of the
+// forms that post with htmx but are not.
+func checkInPlace(fail func(string, ...any), name, src string) (converted int, plain []string) {
 	tags := tagsIn(src)
 	for k := 0; k < len(tags); k++ {
 		tag := tags[k]
 		_, marked := tag.attrs["data-in-place"]
 		if !marked {
-			if _, ok := tag.attrs["hx-post"]; ok {
-				plain++
+			if _, ok := tag.attrs["hx-post"]; ok && tag.name == "form" {
+				plain = append(plain, tag.attrs["action"])
 			}
 			continue
 		}
 		converted++
-		if tag.name != "form" {
-			fail("%s: data-in-place on <%s>, want a form", name, tag.name)
+		switch tag.name {
+		case "form":
+			if a, p := tag.attrs["action"], tag.attrs["hx-post"]; a == "" || a != p {
+				fail("%s: form with action %q has hx-post %q, want the same", name, a, p)
+			}
+		case "button":
+			// A button with its own post; its form's values go with it.
+			if tag.attrs["hx-post"] == "" {
+				fail("%s: button %q is swapped in place but has no hx-post", name, tag.attrs["id"])
+			}
+			if fa, ok := tag.attrs["formaction"]; ok && fa != tag.attrs["hx-post"] {
+				fail("%s: button with formaction %q has hx-post %q, want the same", name, fa, tag.attrs["hx-post"])
+			}
+			if tag.attrs["id"] == "" {
+				fail("%s: button posting %q has no id, so focus cannot come back to it after the swap", name, tag.attrs["hx-post"])
+			}
+		default:
+			fail("%s: data-in-place on <%s>, want a form or a button", name, tag.name)
 			continue
 		}
-		if a, p := tag.attrs["action"], tag.attrs["hx-post"]; a == "" || a != p {
-			fail("%s: form with action %q has hx-post %q, want the same", name, a, p)
+		what := tag.attrs["action"]
+		if tag.name == "button" {
+			what = tag.attrs["hx-post"]
 		}
 		for k2, want := range inPlaceAttrs {
 			if got := tag.attrs[k2]; got != want {
-				fail("%s: form %q has %s=%q, want %q", name, tag.attrs["action"], k2, got, want)
+				fail("%s: %s %q has %s=%q, want %q", name, tag.name, what, k2, got, want)
 			}
 		}
 		for a := range tag.attrs {
 			if strings.HasPrefix(a, "hx-") && a != "hx-post" && a != "hx-disinherit" && inPlaceAttrs[a] == "" {
-				fail("%s: form %q also has %s", name, tag.attrs["action"], a)
+				fail("%s: %s %q also has %s", name, tag.name, what, a)
 			}
+		}
+		if tag.name == "button" {
+			continue
 		}
 		isolated := tag.attrs["hx-disinherit"] == "*"
 		// The form's own elements, up to its end tag.
 		stop := strings.Index(src[tag.end:], "</form>")
 		if stop < 0 {
-			fail("%s: form %q has no end tag", name, tag.attrs["action"])
+			fail("%s: form %q has no end tag", name, what)
 			continue
 		}
 		stop += tag.end
@@ -144,12 +165,12 @@ func checkInPlace(fail func(string, ...any), name, src string) (converted, plain
 			inner := tags[k]
 			for a := range inner.attrs {
 				if strings.HasPrefix(a, "hx-") && !isolated {
-					fail("%s: <%s> inside form %q has %s; the form needs hx-disinherit=\"*\"", name, inner.name, tag.attrs["action"], a)
+					fail("%s: <%s> inside form %q has %s; the form needs hx-disinherit=\"*\"", name, inner.name, what, a)
 				}
 			}
 			submit := inner.name == "button" && (inner.attrs["type"] == "" || inner.attrs["type"] == "submit") || inner.name == "input" && inner.attrs["type"] == "submit"
 			if submit && inner.attrs["id"] == "" {
-				fail("%s: a submit button of form %q has no id, so focus cannot come back to it after the swap", name, tag.attrs["action"])
+				fail("%s: a submit button of form %q has no id, so focus cannot come back to it after the swap", name, what)
 			}
 		}
 	}
@@ -164,30 +185,21 @@ func TestInPlaceFormsTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	total := 0
-	plainBy := map[string]int{}
 	for _, f := range files {
 		src, err := templateFS.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		c, p := checkInPlace(t.Errorf, f, string(src))
+		c, plain := checkInPlace(t.Errorf, f, string(src))
 		total += c
-		if p > 0 {
-			plainBy[path.Base(f)] = p
+		for _, action := range plain {
+			if !plainHXForms[path.Base(f)+" "+action] {
+				t.Errorf("%s: form %q posts with htmx but is not swapped in place; mark it data-in-place or list it in plainHXForms", f, action)
+			}
 		}
 	}
 	if total == 0 {
 		t.Error("no form is swapped in place")
-	}
-	for f, n := range plainBy {
-		if plainHXPosts[f] != n {
-			t.Errorf("%s has %d hx-post outside the forms swapped in place, want %d", f, n, plainHXPosts[f])
-		}
-	}
-	for f, n := range plainHXPosts {
-		if plainBy[f] != n {
-			t.Errorf("%s has %d hx-post outside the forms swapped in place, want %d", f, plainBy[f], n)
-		}
 	}
 }
 
@@ -240,7 +252,24 @@ func TestCheckInPlaceCatches(t *testing.T) {
 	if n, bad := failed(tagged); n != 1 || bad {
 		t.Error("a template action in the tag broke the check")
 	}
-	if _, plain := checkInPlace(func(string, ...any) {}, "plain", `<form action="/c" hx-post="/c" hx-target="#x"></form><select hx-post="/d"></select>`); plain != 2 {
-		t.Errorf("counted %d plain hx-post, want 2", plain)
+	button := `<form method="post" action="/s"><button type="submit" id="s-pick" hx-post="/s/pick" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>Pick</button></form>`
+	if n, bad := failed(button); n != 1 || bad {
+		t.Error("a good button was refused")
+	}
+	buttons := map[string]string{
+		"button no post": strings.Replace(button, ` hx-post="/s/pick"`, "", 1),
+		"button no id":   strings.Replace(button, ` id="s-pick"`, "", 1),
+		"button no swap": strings.Replace(button, ` hx-swap="outerHTML"`, "", 1),
+		"button extra":   strings.Replace(button, `data-in-place`, `data-in-place hx-confirm="Sure?"`, 1),
+		"other action":   strings.Replace(button, `<button`, `<button formaction="/t"`, 1),
+	}
+	for name, src := range buttons {
+		if _, bad := failed(src); !bad {
+			t.Errorf("%s: not caught", name)
+		}
+	}
+	_, plain := checkInPlace(func(string, ...any) {}, "plain", `<form action="/c" hx-post="/c" hx-target="#x"></form><select hx-post="/d"></select><form action="/e"></form>`)
+	if len(plain) != 1 || plain[0] != "/c" {
+		t.Errorf("plain htmx forms %q, want [/c]", plain)
 	}
 }

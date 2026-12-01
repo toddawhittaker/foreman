@@ -192,6 +192,17 @@ async function expectDetails(page: Page, name: string) {
   return row;
 }
 
+// A post that lands back on its own page swaps <main> in place (swap.js): the
+// page does not reload and no history entry is added (SPEC 17, DESIGN 6
+// "Toasts").
+async function inPlace(page: Page, act: () => Promise<unknown>) {
+  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+  const before = await page.evaluate(() => history.length);
+  await redrawn(page, "main", act);
+  expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page did not reload").toBe(1);
+  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
+}
+
 async function rename(page: Page, from: string, to: string) {
   const row = favRow(page, from);
   if ((await row.locator("details").getAttribute("open")) === null) await row.locator("summary").click();
@@ -214,16 +225,16 @@ test("a favorite is a closed row; Details holds the rest; Rename changes the lis
   await page.screenshot({ path: `../screenshots/p1-favorite-details-${test.info().project.name}.png`, fullPage: true });
 
   // Another favorite's name is refused on the field, with Details open.
-  await rename(page, "Shared pack", "other PACK");
+  await inPlace(page, () => rename(page, "Shared pack", "other PACK"));
   const err = page.locator(`#favorite-${favID}-rename-error`);
   await expect(err).toContainText("Another favorite already has this name.");
   await expect(favRow(page, "Shared pack").locator("details")).toHaveAttribute("open", "");
   await expect(page.getByRole("textbox", { name: /New name Shared pack/ })).toHaveAttribute("aria-invalid", "true");
   await checkPage(page);
-  await rename(page, "Shared pack", "   ");
+  await inPlace(page, () => rename(page, "Shared pack", "   "));
   await expect(err).toContainText("Enter a name for the favorite.");
 
-  await rename(page, "Shared pack", "Rail world");
+  await inPlace(page, () => rename(page, "Shared pack", "Rail world"));
   await expect(page).toHaveURL("/favorites");
   await expect(page.locator("#toasts")).toContainText('Renamed the favorite to "Rail world".');
   await expect(favRow(page, "Rail world")).toHaveCount(1);

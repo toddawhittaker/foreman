@@ -146,13 +146,23 @@
   transform: none;
 }
 
-/* Busy is not disabled: a turning ring, not unavailable colours. */
+/* Busy is not disabled: a turning ring, not unavailable colours. The ring
+   takes the words' place over the button's middle, so the button keeps its
+   size and nothing beside it moves (DESIGN 7.1); the words are hidden from
+   sight only, so the button keeps its name. */
 .button[aria-busy="true"],
 .button[aria-busy="true"]:disabled,
 .button[aria-busy="true"]:disabled:hover {
+  position: relative;
   opacity: 1;
   cursor: progress;
   transform: none;
+  -webkit-text-fill-color: transparent;
+  text-decoration-color: transparent;
+}
+
+.button[aria-busy="true"] > * {
+  opacity: 0;
 }
 
 .button--primary[aria-busy="true"]:disabled {
@@ -168,6 +178,9 @@
 
 .button[aria-busy="true"]::before {
   content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
   flex: none;
   inline-size: 1rem;
   block-size: 1rem;
