@@ -95,6 +95,22 @@ test("a rename on a world gone since swaps in the error page and its heading tak
   await checkPage(page);
 });
 
+test("an error page's heading above the window is brought into view as it takes focus", async ({ page, foreman }) => {
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await openSecond(page, foreman);
+  // A long error page, so the window's place still lies below its heading.
+  const long = `<!doctype html><html lang="en"><body><main id="main"><h1>Gone</h1>${"<p>A line of the error page.</p>".repeat(200)}</main></body></html>`;
+  await page.route("**/worlds/second/rename", (route) => route.fulfill({ status: 404, contentType: "text/html", body: long }));
+  await nameField(page).fill("Gone base");
+  await renameButton(page).scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY), "the form is down the page").toBeGreaterThan(0);
+  await redrawn(page, "main", () => renameButton(page).click());
+  const heading = page.locator("main h1");
+  await expect(heading).toHaveText("Gone");
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+});
+
 test("a rename back on this page takes the answer's address, not the old query", async ({ page, foreman }) => {
   await createAdmin(page);
   seedWorld(foreman);
@@ -152,6 +168,27 @@ test("an answer on another page loads it, with the answer's one-time toast", asy
   await expect(page.locator("#announcer")).toHaveText("Done: Renamed to Moved base.");
 });
 
+test("an answer's toasts kept for a load that never went are not carried later", async ({ page, foreman }) => {
+  await openSecond(page, foreman);
+  await rename(page, "Second base");
+  await expect(toasts(page)).toHaveText(["Done: Renamed to Second base."]);
+  // As swap.js keeps an answer's toasts just before a load that a leave
+  // prompt then cancels.
+  await page.evaluate(() => {
+    const t = document.createElement("div");
+    t.className = "toast toast--success";
+    t.setAttribute("data-toast", "");
+    t.innerHTML = '<p class="toast__text">Done: Stale.</p>';
+    (window as unknown as { foremanCarry: (path: string, toasts: Element[]) => void }).foremanCarry(location.pathname, [t]);
+  });
+  await page.waitForTimeout(2300);
+  // A later load of the page carries the toasts showing, not the stale ones.
+  await page.evaluate(() => location.assign(location.pathname + "?later=1"));
+  await expect(page).toHaveURL(/later=1$/);
+  await expect(toasts(page)).toHaveText(["Done: Renamed to Second base."]);
+  await expect(toasts(page)).toHaveAttribute("data-carried", "");
+});
+
 test("a rename past a second says Working once; a quick end says nothing", async ({ page, foreman }) => {
   await openSecond(page, foreman);
   await recordSaid(page);
@@ -165,6 +202,18 @@ test("a rename past a second says Working once; a quick end says nothing", async
   await swapped;
   await expect(page.locator("#announcer")).toHaveText("Done: Renamed to Slow base.");
 
+  // A slow refusal: the Working said is not left in the announcer.
+  await page.unrouteAll();
+  const refuse = await holdRename(page);
+  await recordSaid(page);
+  await nameField(page).fill("BASE");
+  const refused = redrawn(page, "main", () => renameButton(page).click());
+  await expect.poll(() => said(page)).toEqual(["Working"]);
+  refuse();
+  await refused;
+  await expect(page.locator("#error-summary")).toBeFocused();
+  await expect(page.locator("#announcer")).toHaveText("");
+
   await page.unrouteAll();
   await page.route("**/worlds/second/rename", (route) => route.abort());
   await recordSaid(page);
@@ -175,22 +224,102 @@ test("a rename past a second says Working once; a quick end says nothing", async
   expect(await said(page)).not.toContain("Working");
 });
 
-for (const width of [1280, 320]) {
-  test(`the busy button keeps its size at ${width} px wide`, async ({ page, foreman }) => {
-    await page.setViewportSize({ width, height: 800 });
-    await openSecond(page, foreman);
-    const release = await holdRename(page);
-    await nameField(page).fill("Slow base");
-    await renameButton(page).scrollIntoViewIfNeeded();
-    const before = await renameButton(page).boundingBox();
-    const swapped = redrawn(page, "main", () => renameButton(page).click());
-    await expect(renameButton(page)).toHaveAttribute("aria-busy", "true");
-    expect(await renameButton(page).boundingBox()).toEqual(before);
-    await expect(renameButton(page), "busy keeps the button's name").toHaveAccessibleName("Rename world");
-    release();
-    await swapped;
+// Holds each post of the rename until its own release() is called.
+async function holdEachRename(page: Page) {
+  const gates: Array<() => void> = [];
+  await page.route("**/worlds/second/rename", async (route) => {
+    await new Promise<void>((done) => gates.push(done));
+    await route.continue();
   });
+  return async () => {
+    await expect.poll(() => gates.length).toBeGreaterThan(0);
+    gates.shift()!();
+  };
 }
+
+// Rename's button drawn as the other buttons a swapped form may have: one
+// with an icon before its words from buttons.css (a red ghost), and one from
+// a page's own sheet (a Server page action), whose ring takes the icon's
+// place and size (DESIGN 7.1).
+const dress: Record<string, (page: Page) => Promise<unknown>> = {
+  "with no icon": async () => {},
+  "with a red ghost's icon": (page) => page.evaluate(() => document.getElementById("rename-submit")!.classList.add("button--remove")),
+  "with a Server action's icon": (page) =>
+    page.evaluate(() => {
+      const b = document.getElementById("rename-submit")!;
+      b.classList.add("server-act--snapshot");
+      b.parentElement!.classList.add("server-actions");
+    }),
+};
+
+// What a busy button shows: its words, in their own colour, and a ring before
+// them, not over them.
+const busyLook = (page: Page) =>
+  renameButton(page).evaluate((b) => {
+    const s = getComputedStyle(b);
+    const ring = getComputedStyle(b, "::before");
+    const words = document.createRange();
+    words.selectNodeContents(b);
+    const box = b.getBoundingClientRect();
+    return {
+      fill: s.webkitTextFillColor,
+      ring: ring.content,
+      ringEdge: ring.borderTopColor,
+      ringStyle: ring.borderTopStyle,
+      mask: ring.getPropertyValue("mask-image"),
+      ringSize: parseFloat(ring.inlineSize),
+      wordsFrom: words.getBoundingClientRect().left - box.left,
+    };
+  });
+
+for (const width of [1280, 320]) {
+  for (const forced of [false, true]) {
+    test(`a busy button keeps its size and its words at ${width} px wide${forced ? " in forced colours" : ""}`, async ({ page, foreman }) => {
+      await page.setViewportSize({ width, height: 800 });
+      if (forced) await page.emulateMedia({ forcedColors: "active" });
+      await openSecond(page, foreman);
+      const release = await holdEachRename(page);
+      let n = 0;
+      for (const [kind, dressed] of Object.entries(dress)) {
+        await dressed(page);
+        await nameField(page).fill(`Slow base ${++n}`);
+        await renameButton(page).scrollIntoViewIfNeeded();
+        const before = await renameButton(page).boundingBox();
+        const idle = await renameButton(page).evaluate((b) => getComputedStyle(b, "::before").inlineSize);
+        const swapped = redrawn(page, "main", () => renameButton(page).click());
+        await expect(renameButton(page)).toHaveAttribute("aria-busy", "true");
+        expect(await renameButton(page).boundingBox(), `${kind}: nothing shifts`).toEqual(before);
+        const look = await busyLook(page);
+        expect(look.fill, `${kind}: the words show`).not.toBe("rgba(0, 0, 0, 0)");
+        expect(look.ring, `${kind}: a ring`).toBe('""');
+        expect(look.ringStyle).toBe("solid");
+        expect(look.ringEdge, `${kind}: the ring is drawn`).not.toBe("rgba(0, 0, 0, 0)");
+        expect(look.mask, `${kind}: no icon under the ring`).toBe("none");
+        if (kind !== "with no icon") expect(`${look.ringSize}px`, `${kind}: the ring takes the icon's size`).toBe(idle);
+        expect(look.wordsFrom, `${kind}: the ring sits before the words`).toBeGreaterThan(look.ringSize);
+        await expect(renameButton(page), "busy keeps the button's name").toHaveAccessibleName("Rename world");
+        await release();
+        await swapped;
+        await expect(renameButton(page)).not.toHaveAttribute("aria-busy", "true");
+      }
+    });
+  }
+}
+
+test("under reduced motion a busy button's ring stands still beside its words", async ({ page, foreman }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openSecond(page, foreman);
+  const release = await holdRename(page);
+  await nameField(page).fill("Still base");
+  const swapped = redrawn(page, "main", () => renameButton(page).click());
+  await expect(renameButton(page)).toHaveAttribute("aria-busy", "true");
+  const look = await busyLook(page);
+  expect(look.fill).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(renameButton(page)).toHaveText("Rename world");
+  expect(await renameButton(page).evaluate((b) => getComputedStyle(b, "::before").animationName)).toBe("none");
+  release();
+  await swapped;
+});
 
 test("the pressed button is busy while the rename runs, and stays enabled", async ({ page, foreman }) => {
   await openSecond(page, foreman);

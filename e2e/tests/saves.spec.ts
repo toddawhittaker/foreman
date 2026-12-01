@@ -1,4 +1,4 @@
-import { test, expect, checkPage, makeZip, type Foreman } from "./foreman.js";
+import { test, expect, checkPage, makeZip, redrawn, type Foreman } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { closeSync, ftruncateSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -320,6 +320,36 @@ test("choosing which save loads is kept, and going back to the newest clears it"
   await expect(page.locator("#toasts").getByText("will load the newest save the next time it starts")).toBeVisible();
   await expect(rows.nth(0)).toContainText("Loads next");
   expect(loadSaveOf(dir) ?? "").toBe("");
+});
+
+const mark = (page: Page) => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
+
+// With script, Load next swaps the page's <main> in place (swap.js): no
+// reload, no history entry, and the result toast shows (DESIGN 6, "Toasts").
+test("Load next swaps the page in place, and a refusal shows in place", async ({ page, foreman }) => {
+  await createAdmin(page);
+  const dir = seedTwoSaves(foreman);
+  writeFileSync(join(dir, "saves", "mid.zip"), oldSave);
+  utimesSync(join(dir, "saves", "mid.zip"), new Date("2026-11-02T09:00:00Z"), new Date("2026-11-02T09:00:00Z"));
+  await page.goto("/worlds/family-base/saves");
+  const before = await page.evaluate(() => history.length);
+  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+
+  await redrawn(page, "main", () => page.getByRole("button", { name: "Load next: old.zip" }).click());
+  await expect(page.locator("#toasts").getByText("The server will load old.zip the next time it starts.")).toBeVisible();
+  await expect(page.locator("tbody tr").nth(2)).toContainText("Loads next");
+  expect(await mark(page), "the page did not reload").toBe(1);
+  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
+  expect(loadSaveOf(dir)).toBe("old.zip");
+
+  // A save removed by hand since the page was drawn is refused, in place.
+  rmSync(join(dir, "saves", "mid.zip"));
+  await redrawn(page, "main", () => page.getByRole("button", { name: "Load next: mid.zip" }).click());
+  await expect(page.locator("#load-save-error")).toContainText("That save is no longer in the saves folder.");
+  expect(loadSaveOf(dir)).toBe("old.zip");
+  expect(await mark(page)).toBe(1);
+  expect(await page.evaluate(() => history.length)).toBe(before);
+  await checkPage(page);
 });
 
 // Without JavaScript the row buttons are plain form posts.

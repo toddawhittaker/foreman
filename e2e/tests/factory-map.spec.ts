@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, image21, live, stateBadge, tabTo } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, image21, live, redrawn, stateBadge, tabTo } from "./foreman.js";
 import type { Foreman, FakeGame } from "./foreman.js";
 import type { Locator, Page } from "@playwright/test";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
@@ -438,11 +438,9 @@ test("the mode is set on the page, kept in world.json, and neither audited nor s
   await page.goto(base);
   await ui.mode(page, "Automatic").check();
   await ui.skipOnline(page).uncheck();
-  // The save posts the form and redirects back here; reloading before that
-  // page has loaded races the redirect ("Not attached to an active page").
-  const landed = page.waitForEvent("load");
-  await ui.saveMode(page).click();
-  await landed;
+  // The save posts in the background and swaps the page in place; reloading
+  // before that swap races the post.
+  await redrawn(page, "main", () => ui.saveMode(page).click());
   await expect.poll(() => factoryMap(foreman)).toEqual({ mode: "automatic", skip_online: false });
   await page.reload();
   await expect(ui.mode(page, "Automatic")).toBeChecked();
@@ -452,6 +450,54 @@ test("the mode is set on the page, kept in world.json, and neither audited nor s
   await page.goto("/settings/audit-log");
   await expect(page.locator("#audit-list")).not.toContainText(/factory/i);
   await checkPage(page);
+});
+
+const mark = (page: Page) => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
+const setMark = (page: Page) => page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+
+// With script, Save and Draw swap the page's <main> in place (swap.js): no
+// reload, no history entry (SPEC 17). The new region is set up as the first
+// was: its viewer zooms, and a drawing it shows is polled until it ends.
+test("the mode and Draw swap the page in place, and the new page's viewer and poll work", async ({ page, foreman }) => {
+  await page.goto(base);
+  const before = await page.evaluate(() => history.length);
+  await setMark(page);
+
+  await redrawn(page, "main", () => ui.draw(page).click());
+  // The drawing arrives through the swapped-in region's own poll.
+  await expect(ui.base(page)).toBeVisible(live);
+  await expect(ui.draw(page)).toBeEnabled();
+  expect(await mark(page), "the page did not reload").toBe(1);
+  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
+
+  await ui.mode(page, "Automatic").check();
+  await redrawn(page, "main", () => ui.saveMode(page).click());
+  await expect.poll(() => factoryMap(foreman)).toMatchObject({ mode: "automatic" });
+  await expect(ui.saveMode(page)).toBeFocused();
+  await expect(ui.mode(page, "Automatic")).toBeChecked();
+  expect(await mark(page)).toBe(1);
+  expect(await page.evaluate(() => history.length)).toBe(before);
+
+  // The viewer on the swapped-in picture is set up once: one click is one step.
+  await expect(ui.zoomIn(page)).toBeVisible();
+  const w = await width(page);
+  await ui.zoomIn(page).click();
+  await expect.poll(() => width(page)).toBeCloseTo(w * 1.15, 0);
+  await expect(ui.status(page)).toHaveText("Zoom 115%");
+  await checkPage(page);
+});
+
+test("beside a running game the memory question is drawn in place, and its answer draws", async ({ page }) => {
+  await startWorld(page);
+  await page.goto(base);
+  const before = await page.evaluate(() => history.length);
+  await setMark(page);
+  await redrawn(page, "main", () => ui.draw(page).click());
+  await expect(ui.confirm(page)).toBeVisible();
+  await redrawn(page, "main", () => ui.confirm(page).click());
+  await expect(ui.base(page)).toBeVisible(live);
+  expect(await mark(page)).toBe(1);
+  expect(await page.evaluate(() => history.length)).toBe(before);
 });
 
 test("Off hides the button, and the last picture stays", async ({ page, foreman }) => {
