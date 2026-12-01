@@ -430,7 +430,7 @@
     <input type="hidden" name="return" value="{{.Path}}">
     <div class="console-row inline-row">
       <input id="whitelist-name" name="name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="{{.WhitelistNameTyped}}"
-        {{- if not .WhitelistNameError.IsZero}} aria-invalid="true" aria-describedby="whitelist-name-error" autofocus{{end}}>
+        {{- if not .WhitelistNameError.IsZero}} aria-invalid="true" aria-describedby="whitelist-name-error"{{end}}>
       <button type="submit" class="button" id="act-whitelist-add">{{t "settings.whitelist.add_button"}}</button>
     </div>
     {{- if not .WhitelistNameError.IsZero}}
