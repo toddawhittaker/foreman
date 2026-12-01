@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, redrawn } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, inPlace } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -89,14 +89,10 @@ test("a draft survives the whitelist switch, which saves in place, and is still 
 
   // The switch saves on its own: <main> is swapped, not reloaded, and the
   // new form gets the draft back (swap.js; SPEC 17, DESIGN 6 "Toasts").
-  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
-  const before = await page.evaluate(() => history.length);
   await page.getByLabel("Only whitelisted players can join").check();
-  await redrawn(page, "main", () => page.getByRole("button", { name: "Save whitelist enforcement" }).click());
+  await inPlace(page, () => page.getByRole("button", { name: "Save whitelist enforcement" }).click());
   await expect(page.locator("#done-message")).toContainText("From its next start, only whitelisted players can join Base.");
   await expect(page.locator("#done-message")).toBeFocused();
-  expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page did not reload").toBe(1);
-  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
   await expect(page.getByLabel("Only whitelisted players can join")).toBeChecked();
   await expect(page.getByLabel("Whitelisted players", { exact: true })).toHaveValue("hank");
   await expect(note).toHaveText("1 unsaved change, kept while you move between sections.");

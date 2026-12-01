@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, image21, live, pickLanguage, type FakeGame } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, image21, live, pickLanguage, inPlace, type FakeGame } from "./foreman.js";
 import { countClicks, expectWithin } from "./clicks.js";
 import type { Page } from "@playwright/test";
 
@@ -63,10 +63,7 @@ test("make an online player admin in two clicks, then undo it in one more", { ta
   await checkPage(page);
   // The action and its undo swap the page in place: no reload, no history
   // entry (DESIGN 6, "Toasts").
-  const before = await page.evaluate(() => history.length);
-  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
-  const mark = () => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
-  await page.getByRole("button", { name: "Make admin alice" }).click();
+  await inPlace(page, () => page.getByRole("button", { name: "Make admin alice" }).click(), "Make admin");
 
   await expect(page).toHaveURL("/");
   await expect(page.locator("#toasts .toast")).toContainText("alice is now an admin of Base.");
@@ -79,13 +76,11 @@ test("make an online player admin in two clicks, then undo it in one more", { ta
   await expect(page.locator("#pa-demote-alice")).toHaveCount(1);
   await checkPage(page);
 
-  await page.getByRole("button", { name: "Undo: remove alice as admin" }).click();
+  await inPlace(page, () => page.getByRole("button", { name: "Undo: remove alice as admin" }).click(), "Undo");
   await expect(page.locator("#toasts .toast").first()).toContainText("alice is no longer an admin of Base.");
   await expectWithin(clicks, 3, "Make a player admin, then undo it");
   expect(await commands(fakeGame!)).toContain("/demote alice");
   await expect(page.locator("#toasts .toast", { hasText: "alice is no longer an admin of Base." })).toHaveCount(1);
-  expect(await mark(), "the page did not reload").toBe(1);
-  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
   await page.locator("#ps-alice").click();
   await expect(page.getByRole("button", { name: "Make admin alice" })).toBeVisible();
   await checkPage(page);

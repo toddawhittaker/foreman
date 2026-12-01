@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, image21, live, stateBadge, redrawn } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, image21, live, stateBadge, inPlace } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,15 +8,6 @@ import { join } from "node:path";
 // Archive and Unarchive answer with the page they were pressed on, so it
 // swaps in place: no reload and no history entry (DESIGN 6, "Toasts").
 test.use({ fakeGameOn: true });
-
-async function marked(page: Page) {
-  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
-  const before = await page.evaluate(() => history.length);
-  return async (what: string) => {
-    expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), `${what} did not reload the page`).toBe(1);
-    expect(await page.evaluate(() => history.length), `${what} added no history entry`).toBe(before);
-  };
-}
 
 test("archive from the world page, find it in the foldout, then unarchive", { tag: "@looks" }, async ({ page, foreman }) => {
   await createAdmin(page);
@@ -31,13 +22,11 @@ test("archive from the world page, find it in the foldout, then unarchive", { ta
     const archive = page.getByRole("button", { name: "Archive world", exact: true });
     expect(await archive.evaluate((b) => b.getBoundingClientRect().width < b.closest(".panel")!.getBoundingClientRect().width / 2), "Archive is as wide as its words").toBe(true);
   }
-  let same = await marked(page);
-  await redrawn(page, "main", () => page.getByRole("button", { name: "Archive world", exact: true }).click());
+  await inPlace(page, () => page.getByRole("button", { name: "Archive world", exact: true }).click(), "Archive");
   await expect(page).toHaveURL("/worlds/second");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Second");
   await expect(page.locator("h1 .badge")).toHaveText("Archived");
   await expect(page.locator("#toasts .toast--success")).toHaveText(["Done: Second is archived."]);
-  await same("Archive");
   await expect(page.locator("#act-switch")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Archive world", exact: true })).toHaveCount(0);
   await checkPage(page);
@@ -63,11 +52,9 @@ test("archive from the world page, find it in the foldout, then unarchive", { ta
     const unarchive = page.getByRole("button", { name: "Unarchive world", exact: true });
     expect(await unarchive.evaluate((b) => b.getBoundingClientRect().width < b.closest(".panel")!.getBoundingClientRect().width / 2), "Unarchive is as wide as its words").toBe(true);
   }
-  same = await marked(page);
-  await redrawn(page, "main", () => page.getByRole("button", { name: "Unarchive world" }).click());
+  await inPlace(page, () => page.getByRole("button", { name: "Unarchive world" }).click(), "Unarchive");
   await expect(page).toHaveURL("/worlds/second");
   await expect(page.locator("#toasts .toast--success")).toHaveText(["Done: Second is unarchived."]);
-  await same("Unarchive");
   await expect(page.locator("h1 .badge")).toHaveCount(0);
   await expect(page.locator("#act-switch")).toBeVisible();
 
@@ -156,13 +143,11 @@ test("unarchive from the list stays on the list", async ({ page, foreman }) => {
 
   await page.goto("/worlds");
   await page.locator("#archived-worlds summary").click();
-  const same = await marked(page);
-  await redrawn(page, "main", () => page.locator("#act-unarchive-second").click());
+  await inPlace(page, () => page.locator("#act-unarchive-second").click(), "Unarchive on the list");
   await expect(page).toHaveURL("/worlds");
   const toast = page.locator("#toasts .toast--success");
   await expect(toast).toHaveCount(1);
   await expect(toast).toContainText("Second is unarchived.");
-  await same("Unarchive on the list");
   await expect(page.locator("#archived-worlds")).toHaveCount(0);
   await expect(page.locator("ul.worlds > li")).toHaveCount(2);
   await checkPage(page);

@@ -57,28 +57,50 @@
     if (!button.style.length) button.removeAttribute("style");
   }
 
+  // One in-place post at a time: a second form's answer would land in the
+  // <main> the first one's swap has already replaced, saved but never shown.
   // A post that runs past a second says so once to a screen reader, which
-  // cannot see the busy ring; a quicker one says nothing. When the last one
-  // ends, a "Working" still waiting is dropped and the announcer emptied,
-  // before the answer's toast is read.
-  let running = 0;
-  let slow = 0;
+  // cannot see the busy ring; a quicker one says nothing, and an upload,
+  // whose drop zone reads its own progress, never does. The bookkeeping is
+  // tied to the request itself, as the live stream can redraw the form during
+  // it and htmx's later events then fire on an element no longer in the page.
+  // It ends when the request does, before htmx swaps the answer in, so a
+  // "Working" still waiting is dropped, or one said is emptied from the
+  // announcer, before the answer's toast is read; a request that fails shows
+  // the error toast.
+  let running = false;
   document.addEventListener("htmx:beforeRequest", (e) => {
+    if (running && markedOf(e.detail)) e.preventDefault();
+  });
+  // Sent: htmx fires this right after beforeRequest, once no listener has
+  // cancelled the request.
+  document.addEventListener("htmx:beforeSend", (e) => {
     const el = markedOf(e.detail);
-    if (!el) return;
+    const xhr = e.detail.xhr;
+    if (!el || !xhr) return;
+    running = true;
     const button = pressedOf(el, e.detail);
     if (button) busy(button);
-    if (running++ === 0) slow = setTimeout(() => window.foremanSay(window.foremanText("common.swap.working")), 1000);
-  });
-  document.addEventListener("htmx:afterRequest", (e) => {
-    const el = markedOf(e.detail);
-    if (!el) return;
-    const button = pressedOf(el, e.detail);
-    if (button) idle(button);
-    running = Math.max(0, running - 1);
-    if (running) return;
-    clearTimeout(slow);
-    window.foremanSay("");
+    const form = el.closest("form") || el.form;
+    const upload = form && form.querySelector("[data-dropzone]");
+    let spoke = false;
+    const slow = upload
+      ? 0
+      : setTimeout(() => {
+          spoke = true;
+          window.foremanSay(window.foremanText("common.swap.working"));
+        }, 1000);
+    const ended = () => {
+      if (xhr.readyState !== 4) return;
+      xhr.removeEventListener("readystatechange", ended);
+      running = false;
+      if (button) idle(button);
+      clearTimeout(slow);
+      if (spoke) window.foremanSay("");
+    };
+    xhr.addEventListener("readystatechange", ended);
+    xhr.addEventListener("error", failed, { once: true });
+    xhr.addEventListener("timeout", failed, { once: true });
   });
 
   // On document, so it runs before toast.js's hook for error answers on window.
@@ -111,25 +133,25 @@
     // is not a page to reload, so the address stays.
     if (landed.pathname === location.pathname && d.xhr.status < 400) history.replaceState(history.state, "", landed.pathname + landed.search);
   });
-  document.addEventListener("htmx:sendError", (e) => {
-    if (markedOf(e.detail)) failed();
-  });
-
   // htmx gives focus back to the element with the same id, then to a new
-  // [autofocus] such as the error summary. If neither, focus starts at the
-  // heading of an error page, so its name is read, or else at <main>. The
-  // page does not jump for it, but a heading above the window is brought
-  // just into view, so what is read is also what shows.
+  // [autofocus] such as the error summary. If neither, as when the pressed
+  // button is now disabled or gone, focus starts at the Server page's heading,
+  // as after a live update (live.js), or at the heading of an error page, so
+  // its name is read, or else at <main>. The page does not jump for it, but a
+  // heading out of view, or under the pinned top bar, which the scroll
+  // padding keeps clear, is brought just into view, so what is read is also
+  // what shows (WCAG 2.4.11).
   document.addEventListener("htmx:afterSettle", (e) => {
     if (!markedOf(e.detail)) return;
     const at = document.activeElement;
     if (at && at !== document.body) return;
     const main = document.getElementById("main");
-    const heading = e.detail.xhr && e.detail.xhr.status >= 400 && main && main.querySelector("h1");
-    if (heading && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+    const refused = e.detail.xhr && e.detail.xhr.status >= 400 && main && main.querySelector("h1");
+    if (refused && !refused.hasAttribute("tabindex")) refused.setAttribute("tabindex", "-1");
+    const heading = document.getElementById("control-heading") || refused;
     const to = heading || main;
     if (!to) return;
     to.focus({ preventScroll: true });
-    if (heading && heading.getBoundingClientRect().top < 0) heading.scrollIntoView({ block: "nearest" });
+    if (heading) heading.scrollIntoView({ block: "nearest" });
   });
 })();

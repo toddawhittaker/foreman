@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, mainNav, redrawn } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, mainNav, inPlace } from "./foreman.js";
 import { languages } from "./i18n.js";
 import type { Page } from "@playwright/test";
 import { join } from "node:path";
@@ -118,27 +118,23 @@ test("the switches and Renew swap the page in place", async ({ page, foreman }) 
   await openTokens(page);
   await create(page, "Claude");
   await page.goto("/settings/api-tokens");
-  const before = await page.evaluate(() => history.length);
-  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
   const toasts = page.locator("#toasts > [data-toast]");
 
-  await redrawn(page, "main", () => page.getByRole("button", { name: "Turn on MCP access" }).click());
+  await inPlace(page, () => page.getByRole("button", { name: "Turn on MCP access" }).click());
   await expect(page.locator("#mcp-state")).toContainText("MCP access is on.");
   await expect(toasts).toHaveText(["Done: Turned MCP access on."]);
   // Focus comes back to the switch, now named for the other way.
   await expect(page.getByRole("button", { name: "Turn off MCP access" })).toBeFocused();
 
-  await redrawn(page, "main", () => page.getByRole("button", { name: "Turn on REST API access" }).click());
+  await inPlace(page, () => page.getByRole("button", { name: "Turn on REST API access" }).click());
   await expect(page.locator("#api-state")).toContainText("REST API access is on.");
   await expect(toasts).toHaveText(["Done: Turned REST API access on.", "Done: Turned MCP access on."]);
 
   const id = Number(sql(foreman, "SELECT id FROM api_tokens WHERE name = 'Claude'")[0].id);
-  await redrawn(page, "main", () => page.locator("#my-tokens").getByRole("button", { name: "Renew Claude" }).click());
+  await inPlace(page, () => page.locator("#my-tokens").getByRole("button", { name: "Renew Claude" }).click());
   await expect(toasts.first()).toHaveText("Done: Renewed Claude. It works for another 30 days.");
   await expect(page.locator(`#act-token-renew-${id}`)).toBeFocused();
 
-  expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page did not reload").toBe(1);
-  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
   await expect(page).toHaveURL("/settings/api-tokens");
   await checkPage(page);
 });

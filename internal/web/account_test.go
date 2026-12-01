@@ -104,6 +104,53 @@ func TestAccountSaveSwapsInPlaceOnlyWithoutReturn(t *testing.T) {
 	}
 }
 
+// With an account stored, Replace and Remove both come back to this page, so
+// both swap in place. With a page to go back to, Replace lands there and is a
+// plain post, while Remove stays here and still swaps (SPEC 14.17).
+func TestAccountStoredFormsSwapInPlaceAsTheirAnswerLands(t *testing.T) {
+	ah := newAccountHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	c := ah.signIn()
+	ah.wantRedirect(ah.post(PathAccount, accountForm(acctUser, acctToken), withCookie(c)), PathAccount+"?done=saved")
+	for _, tc := range []struct {
+		path    string
+		replace bool
+	}{
+		{PathAccount, true},
+		{PathAccount + "?return=%2Fworlds", false},
+	} {
+		body := ah.get(tc.path, withCookie(c)).Body.String()
+		want := map[string]bool{"act-account-replace": tc.replace, "act-account-remove": true}
+		count := 0
+		for button, inPlace := range want {
+			if got := formOfButtonInPlace(t, body, button); got != inPlace {
+				t.Errorf("%s: the form of %s swaps in place: %v, want %v", tc.path, button, got, inPlace)
+			}
+			if inPlace {
+				count++
+			}
+		}
+		if n, _, _ := checkInPlace(t.Errorf, tc.path, body); n != count {
+			t.Errorf("%s: %d forms swap in place, want %d", tc.path, n, count)
+		}
+	}
+}
+
+// formOfButtonInPlace reports whether the form holding the button with this
+// id is marked to swap in place.
+func formOfButtonInPlace(t *testing.T, body, id string) bool {
+	t.Helper()
+	at := strings.Index(body, `id="`+id+`"`)
+	if at < 0 {
+		t.Fatalf("the page has no %s", id)
+	}
+	open := strings.LastIndex(body[:at], "<form ")
+	if open < 0 {
+		t.Fatalf("%s is in no form", id)
+	}
+	tag := body[open : open+strings.Index(body[open:], ">")]
+	return strings.Contains(tag, "data-in-place")
+}
+
 // SPEC 9.11: with no account anywhere, the page says downloads are off and
 // offers both fields; the token is a password field.
 func TestAccountPageWithNoAccountOffersTheForm(t *testing.T) {

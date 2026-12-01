@@ -1,4 +1,4 @@
-import { test, expect, checkPage, setUpModsWorld, mainNav, version20, live, createAdmin, redrawn } from "./foreman.js";
+import { test, expect, checkPage, setUpModsWorld, mainNav, version20, live, createAdmin, inPlace } from "./foreman.js";
 import type { Browser, Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -137,21 +137,17 @@ test("with no game running the page says so and lists nothing", { tag: "@looks" 
 test("the switch swaps the page in place", async ({ page }) => {
   await createAdmin(page);
   await page.goto("/settings/public-mods");
-  const before = await page.evaluate(() => history.length);
-  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
   const toasts = page.locator("#toasts > [data-toast]");
 
-  await redrawn(page, "main", () => page.getByRole("button", { name: "Turn on the public mods page" }).click());
+  await inPlace(page, () => page.getByRole("button", { name: "Turn on the public mods page" }).click());
   await expect(page.locator("#public-mods-state")).toContainText("The public mods page is on.");
   await expect(toasts).toHaveText(["Done: Turned the public mods page on."]);
   await expect(page.getByRole("button", { name: "Turn off the public mods page" })).toBeFocused();
 
-  await redrawn(page, "main", () => page.getByRole("button", { name: "Turn off the public mods page" }).click());
+  await inPlace(page, () => page.getByRole("button", { name: "Turn off the public mods page" }).click());
   await expect(page.locator("#public-mods-state")).toContainText("The public mods page is off");
   await expect(toasts).toHaveText(["Done: Turned the public mods page off.", "Done: Turned the public mods page on."]);
 
-  expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page did not reload").toBe(1);
-  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
   await expect(page).toHaveURL("/settings/public-mods");
   await checkPage(page);
 });
