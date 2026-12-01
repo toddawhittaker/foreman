@@ -40,7 +40,7 @@
   <input type="hidden" name="world" value="{{.WorldID}}">
   <div class="group__head">
     <h2 id="list-heading">{{t "worlds.snapshots.list"}}</h2>
-    <button type="submit" class="button" id="select-automatic" name="select" value="{{.SelectAll}}" formaction="{{.SelectPath}}" hx-post="{{.SelectPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop">{{t "worlds.snapshots.select_automatic"}}</button>
+    <button type="submit" class="button" id="select-automatic" name="select" value="{{.SelectAll}}" formaction="{{.SelectPath}}" hx-post="{{.SelectPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>{{t "worlds.snapshots.select_automatic"}}</button>
   </div>
   {{- /* The selection bar shows the next step to the eye; this says it to a screen reader. */}}
   <p class="visually-hidden">{{t "worlds.snapshots.select_hint"}}</p>
