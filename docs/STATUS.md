@@ -6182,7 +6182,8 @@ Serves SPEC 17.21, 17.24 and 18.13, with DESIGN 5, 6 ("Toasts"), 7.1 and
 7.10, STACK 3 and ADR 0041. Issue #1096. The task pull requests were #1233
 (T0), #1234 (T0's fixes), #1238 (B1), #1237 (B2), #1236 (B3), #1235 (B4),
 #1239 (the busy look), #1240 (B5), #1244 (F1), #1242 (F2), #1245 (F3),
-#1243 (the real-game phone spec) and F4, then this closing pull request.
+#1243 (the real-game phone spec), #1248 (this closing work), #1249 (F4)
+and #1250 (four CI test races).
 
 Rulings:
 
@@ -6241,7 +6242,15 @@ Rulings:
   swap; the specs share one `inPlace` helper in `e2e/tests/foreman.ts`.
   Load next ids follow the save, focus stays on the memory question's
   button, and Draw keeps the surface shown.
-- **F4: integration fixes (focus fallback, wait toast, player row).**
+- **F4: integration fixes (#1249).** A press dropped while another
+  in-place post runs shows a toast saying to wait. A repeated toast with
+  the same words is read again (twins across a swap match by key only).
+  A Server page player action keeps its row open and focuses its
+  summary. Focus falls back to the page's main heading on every page.
+  The top bar takes the active world's new name after a rename in place.
+  The plan page redraws only for its own requests (`HX-Target`).
+- **CI test races (#1250).** Four specs measured a full reload's
+  behaviour; they now wait for the swap. The product held still in each.
 - **The real-game phone spec (#1243)** uses the current player wording,
   result toasts and the result address.
 
