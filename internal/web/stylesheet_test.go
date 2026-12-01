@@ -2,7 +2,11 @@ package web
 
 import (
 	"fmt"
+	"go/scanner"
+	"go/token"
 	"io/fs"
+	"os"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -742,148 +746,117 @@ func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 // moves it into its shared part or a page-only class. Remove an entry when
 // its rule goes; add none.
 var pageRestylesToFix = map[string]string{
-	"pages/design.css .design-menu-open .row-menu__panel":                                                          "#1017",
-	"pages/design.css .design-pane .server-grid > .panel:has(.section-head)":                                       "#1017",
-	"pages/generate.css #preset-box + .field > .error":                                                             "#1017",
-	"pages/generate.css #preset-box + .field > .hint":                                                              "#1017",
-	"pages/generate.css #preset-box + .field > .inline-row":                                                        "#1017",
-	"pages/generate.css #preset-box > .field":                                                                      "#1017",
-	"pages/generate.css #preset-box > .field > .error":                                                             "#1017",
-	"pages/generate.css #preset-box > .message":                                                                    "#1017",
-	"pages/generate.css .autoplace > legend .check":                                                                "#1017",
-	"pages/generate.css .autoplace--all > .hint":                                                                   "#1017",
-	"pages/generate.css .autoplace:disabled .step__value":                                                          "#1017",
-	"pages/generate.css .download-prep .message[hidden]":                                                           "#1017",
-	"pages/generate.css .gen-settings > .field:has(#generate-download)":                                            "#1017",
-	"pages/generate.css .gen-settings > .field:has(#generate-name)":                                                "#1017",
-	"pages/generate.css .gen-settings > .field:has(#generate-name) > .error":                                       "#1017",
-	"pages/generate.css .gen-start > #favorite-chooser .inline-row":                                                "#1017",
-	"pages/generate.css .gen-start > #favorite-chooser > .actions":                                                 "#1017",
-	"pages/generate.css .generate > .form-foot":                                                                    "#1017",
-	"pages/generate.css .hint.mod-origin":                                                                          "#1017",
-	"pages/generate.css .icon-button.large-view__to-starmap":                                                       "#1017",
-	"pages/generate.css .js-on .field__head > .step__value":                                                        "#1017",
-	"pages/generate.css .js-on .mode-panel details > .field":                                                       "#1017",
-	"pages/generate.css .js-on .step > .field__head":                                                               "#1017",
-	"pages/generate.css .js-on .step > .step__value":                                                               "#1017",
-	"pages/generate.css .js-on .step[data-changed] .step__value":                                                   "#1017",
-	"pages/generate.css .js-on .step[data-changed] .step__value::before":                                           "#1017",
-	"pages/generate.css .js-on .step__value":                                                                       "#1017",
-	"pages/generate.css .js-on .step__value::after":                                                                "#1017",
-	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head":                "#1017",
-	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > .step__value": "#1017",
-	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > .tip":         "#1017",
-	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace > :is(.autoplace__also, .hint)":      "#1017",
-	"pages/generate.css .large-view__head > .hint.large-view__keys":                                                "#1017",
-	"pages/generate.css .large-view__toast .message":                                                               "#1017",
-	"pages/generate.css .large-view__toast .message::before":                                                       "#1017",
-	"pages/generate.css .large-view__toast > .icon-button":                                                         "#1017",
-	"pages/generate.css .large-view__wait .working__text":                                                          "#1017",
-	"pages/generate.css .large-view__wait > .working":                                                              "#1017",
-	"pages/generate.css .large-view__zoom > .icon-button":                                                          "#1017",
-	"pages/generate.css .large-view__zoom > .icon-button + .icon-button":                                           "#1017",
-	"pages/generate.css .mod-settings-group > .setting-row__body":                                                  "#1017",
-	"pages/generate.css .mod-settings-group.setting-row":                                                           "#1017",
-	"pages/generate.css .mod-settings-values.setting-row__body":                                                    "#1017",
-	"pages/generate.css .mod-settings.htmx-request .wait":                                                          "#1017",
-	"pages/generate.css .mode-panel details > .field":                                                              "#1017",
-	"pages/generate.css .mode-panel input.mono":                                                                    "#1017",
-	"pages/generate.css .mode-panel textarea.mono":                                                                 "#1017",
-	"pages/generate.css .ms-group .inline-row":                                                                     "#1017",
-	"pages/generate.css .picture-actions #preview-chart-offer > .button":                                           "#1017",
-	"pages/generate.css .picture-actions #preview-chart-offer > .tip":                                              "#1017",
-	"pages/generate.css .preview-status .working__text":                                                            "#1017",
-	"pages/generate.css .step__value":                                                                              "#1017",
-	"pages/generate.css .version-fields > .disclosure":                                                             "#1017",
-	"pages/generate.css .version-fields > .field:has(#generate-space-age)":                                         "#1017",
-	"pages/generate.css .version-fields > .field:has(#generate-version-select)":                                    "#1017",
-	"pages/generate.css .work-slot.htmx-request":                                                                   "#1017",
-	"pages/generate.css :has(> #preset-box + .field) > :is(#preset-box, #preset-box + .field)":                     "#1017",
-	"pages/generate.css :is(.generate, .mod-settings-group) .field":                                                "#1017",
-	"pages/generate.css :is(.generate, .mod-settings-group) .field > :is(.hint, label, legend)":                    "#1017",
-	"pages/generate.css :is(.generate, .mod-settings-group) .field > label.check + .hint":                          "#1017",
-	"pages/generate.css :is(.preview-status, .large-view__wait) .working__bar":                                     "#1017",
-	"pages/generate.css :is(.preview-status, .large-view__wait) > .working":                                        "#1017",
-	"pages/mods.css #main .mods-bar .mods-find .inline-row":                                                        "#1017",
-	"pages/mods.css #main section[data-view=\"installed\"].panel > .group__head":                                   "#1017",
-	"pages/mods.css #main section[data-view=\"installed\"].panel > .group__head > .group__action:not(:empty)":      "#1017",
-	"pages/mods.css #main section[data-view=\"installed\"].panel > :is(.group__head, #mod-status)":                 "#1017",
-	"pages/mods.css .button--icon.plan-panel__remove":                                                              "#1017",
-	"pages/mods.css .button--icon.plan-panel__remove::after":                                                       "#1017",
-	"pages/mods.css .button--icon.plan-panel__remove::before":                                                      "#1017",
-	"pages/mods.css .button--icon.plan-panel__remove:hover":                                                        "#1017",
-	"pages/mods.css .button--icon.plan-panel__remove:hover::after":                                                 "#1017",
-	"pages/mods.css .group__head:has(> #mod-update-all)":                                                           "#1017",
-	"pages/mods.css .hit__act .badge":                                                                              "#1017",
-	"pages/mods.css .mod-actions .button":                                                                          "#1017",
-	"pages/mods.css .mod-actions .button--icon.mod-remove":                                                         "#1017",
-	"pages/mods.css .mod-actions .button:not(.row-menu__toggle)":                                                   "#1017",
-	"pages/mods.css .mod-line > .mod-ver":                                                                          "#1017",
-	"pages/mods.css .mod-list .badge":                                                                              "#1017",
-	"pages/mods.css .mod-list .mod-actions .button":                                                                "#1017",
-	"pages/mods.css .mod-list .mod-actions .button:not(.row-menu__toggle)":                                         "#1017",
-	"pages/mods.css .mod-list .mod-actions > .row-menu":                                                            "#1017",
-	"pages/mods.css .mod-list .row-menu .row-menu__item":                                                           "#1017",
-	"pages/mods.css .mod-list .row-menu .row-menu__item:hover":                                                     "#1017",
-	"pages/mods.css .mod-list td .mod-actions .button":                                                             "#1017",
-	"pages/mods.css .mod-list td .mod-actions .row-menu__panel":                                                    "#1017",
-	"pages/mods.css .mod-list td .mod-actions > .row-menu":                                                         "#1017",
-	"pages/mods.css .mod-rail .split__rail .actions > .button":                                                     "#1017",
-	"pages/mods.css .mod-rail[open]:not([data-wide]) > .split__rail":                                               "#1017",
-	"pages/mods.css .mod-ver":                                                                                      "#1017",
-	"pages/mods.css .mods-bar .mods-find form .field":                                                              "#1017",
-	"pages/mods.css .mods-find__notes > .hint":                                                                     "#1017",
-	"pages/mods.css .mods-main > section:has(> #sync-heading) > .actions":                                          "#1017",
-	"pages/mods.css .mods-main > section:has(> #sync-heading) > :is(.sync-reason, #sync-state, .empty)":            "#1017",
-	"pages/mods.css .plan-panel__clear .button--quiet":                                                             "#1017",
-	"pages/mods.css .plan-panel__clear .button--quiet:hover":                                                       "#1017",
-	"pages/mods.css .plan-panel__go .button":                                                                       "#1017",
-	"pages/mods.css .plan-tree .mod-ver":                                                                           "#1017",
-	"pages/mods.css .result-pager .button":                                                                         "#1017",
-	"pages/mods.css .split--mods > .panel":                                                                         "#1017",
-	"pages/mods.css .split.split--mods":                                                                            "#1017",
-	"pages/server.css #act-update-all > .count":                                                                    "#1017",
-	"pages/server.css #main > .status-card.plate.card":                                                             "#1017",
-	"pages/server.css #server-title .state":                                                                        "#1017",
-	"pages/server.css #server-title > .state":                                                                      "#1017",
-	"pages/server.css #server-title > .state::before":                                                              "#1017",
-	"pages/server.css .console-form > .required-note":                                                              "#1017",
-	"pages/server.css .console-past > summary .count":                                                              "#1017",
-	"pages/server.css .console-row .button":                                                                        "#1017",
-	"pages/server.css .danger-row > .hint":                                                                         "#1017",
-	"pages/server.css .facts.stat-grid":                                                                            "#1017",
-	"pages/server.css .facts.stat-grid > .stat":                                                                    "#1017",
-	"pages/server.css .facts.stat-grid > .stat:first-child":                                                        "#1017",
-	"pages/server.css .facts.stat-grid > .stat:nth-child(odd)":                                                     "#1017",
-	"pages/server.css .facts.stat-grid dd .unit":                                                                   "#1017",
-	"pages/server.css .join .button--quiet":                                                                        "#1017",
-	"pages/server.css .log-frame > .button":                                                                        "#1017",
-	"pages/server.css .log-frame > .button[hidden]":                                                                "#1017",
-	"pages/server.css .player-actions .badge":                                                                      "#1017",
-	"pages/server.css .player-actions > .actions":                                                                  "#1017",
-	"pages/server.css .player-actions:not([open]) > .actions":                                                      "#1017",
-	"pages/server.css .recent-snaps > .actions":                                                                    "#1017",
+	"pages/design.css .design-menu-open .row-menu__panel":                                                     "#1017",
+	"pages/design.css .design-pane .server-grid > .panel:has(.section-head)":                                  "#1017",
+	"pages/generate.css #preset-box + .field > .error":                                                        "#1017",
+	"pages/generate.css #preset-box + .field > .hint":                                                         "#1017",
+	"pages/generate.css #preset-box + .field > .inline-row":                                                   "#1017",
+	"pages/generate.css #preset-box > .field":                                                                 "#1017",
+	"pages/generate.css #preset-box > .field > .error":                                                        "#1017",
+	"pages/generate.css #preset-box > .message":                                                               "#1017",
+	"pages/generate.css .autoplace > legend .check":                                                           "#1017",
+	"pages/generate.css .autoplace--all > .hint":                                                              "#1017",
+	"pages/generate.css .gen-settings > .field:has(#generate-download)":                                       "#1017",
+	"pages/generate.css .gen-settings > .field:has(#generate-name)":                                           "#1017",
+	"pages/generate.css .gen-settings > .field:has(#generate-name) > .error":                                  "#1017",
+	"pages/generate.css .gen-start > #favorite-chooser > .actions":                                            "#1017",
+	"pages/generate.css .generate > .form-foot":                                                               "#1017",
+	"pages/generate.css .hint.mod-origin":                                                                     "#1017",
+	"pages/generate.css .icon-button.large-view__to-starmap":                                                  "#1017",
+	"pages/generate.css .js-on .mode-panel details > .field":                                                  "#1017",
+	"pages/generate.css .js-on .step > .field__head":                                                          "#1017",
+	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head":           "#1017",
+	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > .tip":    "#1017",
+	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace > :is(.autoplace__also, .hint)": "#1017",
+	"pages/generate.css .large-view__head > .hint.large-view__keys":                                           "#1017",
+	"pages/generate.css .large-view__toast .message":                                                          "#1017",
+	"pages/generate.css .large-view__toast .message::before":                                                  "#1017",
+	"pages/generate.css .large-view__toast > .icon-button":                                                    "#1017",
+	"pages/generate.css .large-view__wait .working__text":                                                     "#1017",
+	"pages/generate.css .large-view__wait > .working":                                                         "#1017",
+	"pages/generate.css .large-view__zoom > .icon-button":                                                     "#1017",
+	"pages/generate.css .large-view__zoom > .icon-button + .icon-button":                                      "#1017",
+	"pages/generate.css .mod-settings-group > .setting-row__body":                                             "#1017",
+	"pages/generate.css .mod-settings-group.setting-row":                                                      "#1017",
+	"pages/generate.css .mod-settings-values.setting-row__body":                                               "#1017",
+	"pages/generate.css .mod-settings.htmx-request .wait":                                                     "#1017",
+	"pages/generate.css .mode-panel details > .field":                                                         "#1017",
+	"pages/generate.css .mode-panel input.mono":                                                               "#1017",
+	"pages/generate.css .mode-panel textarea.mono":                                                            "#1017",
+	"pages/generate.css .ms-group .inline-row:not(.field__head)":                                              "#1017",
+	"pages/generate.css .picture-actions #preview-chart-offer > .button":                                      "#1017",
+	"pages/generate.css .picture-actions #preview-chart-offer > .tip":                                         "#1017",
+	"pages/generate.css .preview-status .working__text":                                                       "#1017",
+	"pages/generate.css .version-fields > .disclosure":                                                        "#1017",
+	"pages/generate.css .version-fields > .field:has(#generate-space-age)":                                    "#1017",
+	"pages/generate.css .version-fields > .field:has(#generate-version-select)":                               "#1017",
+	"pages/generate.css .work-slot.htmx-request":                                                              "#1017",
+	"pages/generate.css :has(> #preset-box + .field) > :is(#preset-box, #preset-box + .field)":                "#1017",
+	"pages/generate.css :is(.generate, .mod-settings-group) .field > :is(.hint, label, legend)":               "#1017",
+	"pages/generate.css :is(.generate, .mod-settings-group) .field > label.check + .hint":                     "#1017",
+	"pages/generate.css :is(.preview-status, .large-view__wait) .working__bar":                                "#1017",
+	"pages/generate.css :is(.preview-status, .large-view__wait) > .working":                                   "#1017",
+	"pages/mods.css #main .mods-bar .mods-find .inline-row":                                                   "#1017",
+	"pages/mods.css #main section[data-view=\"installed\"].panel > .group__head":                              "#1017",
+	"pages/mods.css #main section[data-view=\"installed\"].panel > .group__head > .group__action:not(:empty)": "#1017",
+	"pages/mods.css #main section[data-view=\"installed\"].panel > :is(.group__head, #mod-status)":            "#1017",
+	"pages/mods.css .button--icon.plan-panel__remove":                                                         "#1017",
+	"pages/mods.css .button--icon.plan-panel__remove::after":                                                  "#1017",
+	"pages/mods.css .button--icon.plan-panel__remove::before":                                                 "#1017",
+	"pages/mods.css .button--icon.plan-panel__remove:hover":                                                   "#1017",
+	"pages/mods.css .button--icon.plan-panel__remove:hover::after":                                            "#1017",
+	"pages/mods.css .group__head:has(> #mod-update-all)":                                                      "#1017",
+	"pages/mods.css .mod-actions .button:not(.row-menu__toggle)":                                              "#1017",
+	"pages/mods.css .mod-list .mod-actions .button:not(.row-menu__toggle)":                                    "#1017",
+	"pages/mods.css .mod-list .mod-actions > .row-menu":                                                       "#1017",
+	"pages/mods.css .mod-list td .mod-actions .button":                                                        "#1017",
+	"pages/mods.css .mod-list td .mod-actions .row-menu__panel":                                               "#1017",
+	"pages/mods.css .mod-list td .mod-actions > .row-menu":                                                    "#1017",
+	"pages/mods.css .mod-rail .split__rail .actions > .button":                                                "#1017",
+	"pages/mods.css .mod-rail[open]:not([data-wide]) > .split__rail":                                          "#1017",
+	"pages/mods.css .mods-bar .mods-find form .field":                                                         "#1017",
+	"pages/mods.css .mods-main > section:has(> #sync-heading) > .actions":                                     "#1017",
+	"pages/mods.css .mods-main > section:has(> #sync-heading) > :is(.sync-reason, #sync-state, .empty)":       "#1017",
+	"pages/mods.css .plan-panel__clear .button--quiet":                                                        "#1017",
+	"pages/mods.css .plan-panel__clear .button--quiet:hover":                                                  "#1017",
+	"pages/mods.css .plan-panel__go .button":                                                                  "#1017",
+	"pages/mods.css .result-pager .button":                                                                    "#1017",
+	"pages/mods.css .split--mods > .panel":                                                                    "#1017",
+	"pages/mods.css .split.split--mods":                                                                       "#1017",
+	"pages/server.css #act-update-all > .count":                                                               "#1017",
+	"pages/server.css #main > .status-card.plate.card":                                                        "#1017",
+	"pages/server.css #server-title .state":                                                                   "#1017",
+	"pages/server.css .console-form > .required-note":                                                         "#1017",
+	"pages/server.css .console-past > summary .count":                                                         "#1017",
+	"pages/server.css .console-row .button":                                                                   "#1017",
+	"pages/server.css .danger-row > .hint":                                                                    "#1017",
+	"pages/server.css .facts.stat-grid":                                                                       "#1017",
+	"pages/server.css .facts.stat-grid dd .unit":                                                              "#1017",
+	"pages/server.css .join .button--quiet":                                                                   "#1017",
+	"pages/server.css .log-frame > .button":                                                                   "#1017",
+	"pages/server.css .log-frame > .button[hidden]":                                                           "#1017",
+	"pages/server.css .player-actions .badge":                                                                 "#1017",
+	"pages/server.css .player-actions > .actions":                                                             "#1017",
+	"pages/server.css .player-actions:not([open]) > .actions":                                                 "#1017",
 	"pages/server.css .server-actions:has(> :is(.server-act--restart, [data-design-icon=\"restart\"])):has(> :is(.server-act--stop, [data-design-icon=\"stop\"])) :is(.button, :is(.server-force-stop, .design-force-stop))": "#1017",
-	"pages/server.css .server-grid > .panel":                                                                                   "#1017",
-	"pages/server.css .server-grid > .shortcuts.card":                                                                          "#1017",
-	"pages/server.css .server-players tbody td.num":                                                                            "#1017",
-	"pages/server.css .server-players td > .hint":                                                                              "#1017",
-	"pages/server.css .server-players td.num":                                                                                  "#1017",
-	"pages/server.css .shortcuts.card":                                                                                         "#1017",
-	"pages/server.css .status-card .facts--inline":                                                                             "#1017",
-	"pages/server.css .status-card .facts--inline dd .unit":                                                                    "#1017",
-	"pages/server.css .status-card.plate":                                                                                      "#1017",
-	"pages/server.css .status-card.plate .facts-block > [sse-swap=\"facts\"] > .facts.stat-grid":                               "#1017",
-	"pages/server.css .status-card.plate .facts-block > [sse-swap=\"facts\"] > .facts.stat-grid > .stat":                       "#1017",
-	"pages/server.css .status-card.plate > .plate__band":                                                                       "#1017",
-	"pages/server.css .status-card.plate::before":                                                                              "#1017",
-	"pages/server.css .steps > li > .working":                                                                                  "#1017",
-	"pages/server.css .terminal #console-panel > .console-form > .hint":                                                        "#1017",
-	"pages/server.css .terminal .log-frame > .button":                                                                          "#1017",
-	"pages/server.css .terminal .log-frame > .button:not(:active)":                                                             "#1017",
-	"pages/server.css .terminal .log-frame > .button[hidden]":                                                                  "#1017",
-	"pages/server.css .terminal > .panel":                                                                                      "#1017",
-	"pages/server.css .terminal__log > .hint":                                                                                  "#1017",
+	"pages/server.css .server-grid > .panel":                                                     "#1017",
+	"pages/server.css .server-players tbody td.num":                                              "#1017",
+	"pages/server.css .server-players td > .hint":                                                "#1017",
+	"pages/server.css .server-players td.num":                                                    "#1017",
+	"pages/server.css .shortcuts.card":                                                           "#1017",
+	"pages/server.css .status-card .facts--inline":                                               "#1017",
+	"pages/server.css .status-card .facts--inline dd .unit":                                      "#1017",
+	"pages/server.css .status-card.plate":                                                        "#1017",
+	"pages/server.css .status-card.plate .facts-block > [sse-swap=\"facts\"] > .facts.stat-grid": "#1017",
+	"pages/server.css .status-card.plate > .plate__band":                                         "#1017",
+	"pages/server.css .status-card.plate::before":                                                "#1017",
+	"pages/server.css .steps > li > .working":                                                    "#1017",
+	"pages/server.css .terminal #console-panel > .console-form > .hint":                          "#1017",
+	"pages/server.css .terminal .log-frame > .button":                                            "#1017",
+	"pages/server.css .terminal .log-frame > .button:not(:active)":                               "#1017",
+	"pages/server.css .terminal .log-frame > .button[hidden]":                                    "#1017",
+	"pages/server.css .terminal > .panel":                                                        "#1017",
+	"pages/server.css .terminal__log > .hint":                                                    "#1017",
 	"pages/server.css :is(.button--icon, .server-actions :is(a, button), :is(.server-force-stop, .design-force-stop))::before": "#1017",
 	"pages/server.css table:has(.player-actions) th.num":                                                                       "#1017",
 	"pages/server.css tr:has(> td > .player-actions) > td.num":                                                                 "#1017",
@@ -897,7 +870,6 @@ var pageRestylesToFix = map[string]string{
 	"pages/settings.css .panel.setting-row:has(> .setting-row__head #public-mods-shares-heading)":                              "#1017",
 	"pages/settings.css .setting-check > .hint":                                                                                "#1017",
 	"pages/settings.css .settings > .required-note":                                                                            "#1017",
-	"pages/settings.css .settings-aside > .actions":                                                                            "#1017",
 	"pages/settings.css .settings-main .setting-row__body":                                                                     "#1017",
 	"pages/settings.css .settings-main > section.panel[hidden]":                                                                "#1017",
 	"pages/settings.css .split.token-created-layout":                                                                           "#1017",
@@ -905,14 +877,11 @@ var pageRestylesToFix = map[string]string{
 	"pages/settings.css .token-card > .facts":                                                                                  "#1017",
 	"pages/settings.css .token-create > .field":                                                                                "#1017",
 	"pages/settings.css .token-created .exchange":                                                                              "#1017",
-	"pages/settings.css .token-created .field":                                                                                 "#1017",
 	"pages/settings.css .token-created .field > .message":                                                                      "#1017",
-	"pages/settings.css .token-list .button--remove:not(:hover, :focus-visible)":                                               "#1017",
 	"pages/settings.css .token-list .button--risky:not(:hover, :focus-visible)":                                                "#1017",
 	"pages/settings.css .token-list--users > .token-card > .actions":                                                           "#1017",
 	"pages/settings.css .token-list--users > .token-card > .facts":                                                             "#1017",
 	"pages/settings.css .token-use .exchange":                                                                                  "#1017",
-	"pages/settings.css .token-use .field":                                                                                     "#1017",
 	"pages/settings.css .token-use > .message":                                                                                 "#1017",
 	"pages/settings.css .webhook-list > li > .facts ~ .actions":                                                                "#1017",
 	"pages/settings.css .webhook-list > li > .facts ~ .actions .button":                                                        "#1017",
@@ -920,12 +889,10 @@ var pageRestylesToFix = map[string]string{
 	"pages/settings.css :is(.token-use, .token-created) .copy-field":                                                           "#1017",
 	"pages/settings.css :is(.token-use, .token-created) .copy-field > .button":                                                 "#1017",
 	"pages/settings.css form.general-grid.setting-rows":                                                                        "#1017",
-	"pages/settings.css form.general-grid.setting-rows .setting-row__head .hint":                                               "#1017",
 	"pages/settings.css form.general-grid.setting-rows > .form-foot":                                                           "#1017",
 	"pages/settings.css form.general-grid.setting-rows > .required-note":                                                       "#1017",
 	"pages/settings.css form.general-grid.setting-rows > .setting-row":                                                         "#1017",
 	"pages/worlds.css #archived-worlds .worlds > li > .facts ~ .actions":                                                       "#1017",
-	"pages/worlds.css #archived-worlds .worlds > li > .facts ~ .actions .button":                                               "#1017",
 	"pages/worlds.css #favorite-chooser > .actions":                                                                            "#1017",
 	"pages/worlds.css #main .save-list > tbody > tr > td:is(.num, :nth-child(3))":                                              "#1017",
 	"pages/worlds.css #main .save-list > tbody > tr:not(:has(> td.save-load)) > td.num":                                        "#1017",
@@ -954,9 +921,197 @@ var pageRestylesToFix = map[string]string{
 	"pages/worlds.css .snapshot-list:has(.row-actions) td:first-child > .row-actions":                                          "#1017",
 	"pages/worlds.css .world-layout__side .exchange .copy-field--block > textarea.exchange__value":                             "#1017",
 	"pages/worlds.css .world-layout__side .exchange .copy-field--block > textarea.exchange__value:focus":                       "#1017",
-	"pages/worlds.css .world-share__item .inline-row":                                                                          "#1017",
 	"pages/worlds.css .worlds > li > .facts":                                                                                   "#1017",
 	"pages/worlds.css .worlds > li > .facts ~ .actions":                                                                        "#1017",
 	"pages/worlds.css .worlds > li > .facts ~ .actions .button":                                                                "#1017",
 	"pages/worlds.css :is(.import-upload, .import-folder) > details.disclosure":                                                "#1017",
+}
+
+// selectorNames lists the classes and ids sel names, as ".x" and "#y",
+// anywhere in it but inside an attribute selector or a string.
+func selectorNames(sel string) []string {
+	var out []string
+	for i := 0; i < len(sel); i++ {
+		switch c := sel[i]; c {
+		case '[':
+			i += cssEnd(sel[i+1:], 0, "]") + 1
+		case '"', '\'':
+			for i++; i < len(sel) && sel[i] != c; i++ {
+			}
+		case '.', '#':
+			if m := cssClassName.FindString(sel[i+1:]); m != "" {
+				out = append(out, string(c)+m)
+				i += len(m)
+			}
+		}
+	}
+	return out
+}
+
+// nameUsed reports whether src holds name as a whole word: not part of a
+// longer class or id.
+func nameUsed(src, name string) bool {
+	word := func(b byte) bool {
+		return b == '-' || b == '_' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+	}
+	for at := 0; ; {
+		i := strings.Index(src[at:], name)
+		if i < 0 {
+			return false
+		}
+		i += at
+		if (i == 0 || !word(src[i-1])) && (i+len(name) == len(src) || !word(src[i+len(name)])) {
+			return true
+		}
+		at = i + 1
+	}
+}
+
+// deadSelectorNames lists each class or id a rule names that src never
+// uses, as "file:line .name", leaving out names that start with a prefix of
+// built (made at run time; the prefix itself must appear in src).
+func deadSelectorNames(rules []cssRule, src string, built map[string]string) []string {
+	var out []string
+	for _, r := range rules {
+		for _, sel := range r.selectors {
+		names:
+			for _, n := range selectorNames(sel) {
+				for p := range built {
+					if strings.HasPrefix(n[1:], p) {
+						continue names
+					}
+				}
+				if !nameUsed(src, n[1:]) {
+					out = append(out, fmt.Sprintf("%s:%d %s", r.file, r.line, n))
+				}
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// webSources joins every template and script of this package, but the
+// vendored ones, and the string literals of every Go file under internal/,
+// which is where markup is written (the mod settings' rich text comes from
+// internal/modsettings). Go comments and identifiers are left out, so a
+// class named by a plain word is not "used" by prose; tests are left out
+// too: a name only a test mentions styles nothing a person sees.
+func webSources(t *testing.T) string {
+	t.Helper()
+	var b strings.Builder
+	read := func(root string, exts ...string) {
+		fsys := os.DirFS(root)
+		err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() && (d.Name() == "testdata" || p == "static/vendor") {
+				return fs.SkipDir
+			}
+			if d.IsDir() || strings.HasSuffix(p, "_test.go") || !slices.Contains(exts, path.Ext(p)) {
+				return nil
+			}
+			body, err := fs.ReadFile(fsys, p)
+			if err != nil {
+				return err
+			}
+			if path.Ext(p) == ".go" {
+				body = goStrings(body)
+			}
+			b.Write(body)
+			b.WriteByte('\n')
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(".", ".html", ".js")
+	read("..", ".go")
+	return b.String()
+}
+
+// goStrings returns the string literals of a Go source file, one a line.
+func goStrings(src []byte) []byte {
+	var s scanner.Scanner
+	fset := token.NewFileSet()
+	s.Init(fset.AddFile("", fset.Base(), len(src)), src, nil, 0)
+	var out []byte
+	for {
+		_, tok, lit := s.Scan()
+		if tok == token.EOF {
+			return out
+		}
+		if tok == token.STRING {
+			out = append(append(out, lit...), '\n')
+		}
+	}
+}
+
+// builtNames are the prefixes of classes made at run time, so no file holds
+// the whole name, each with where it is made. A name with one of these
+// prefixes is not checked, so a variant under it that nothing makes any more
+// is not found.
+var builtNames = map[string]string{
+	"empty--":        "templates/components.html, the empty state's thing",
+	"gauge--":        "templates/server.html, the CPU and memory level",
+	"lamp--":         "templates/layout.html, the top bar's server state",
+	"message--":      "templates/components.html, the message's kind",
+	"plate__state--": "templates/server.html, the server state on its plate",
+	"state--":        "templates/layout.html (server state) and templates/apitokens.html (token and access state)",
+	"state-plate--":  "templates/apitokens.html, MCP and API access on or off",
+	"status-card--":  "templates/design.html, the server state on the component page",
+	"step-state--":   "serverpage.go, stepStateClass",
+	"toast--":        "templates/toast.html, success or error",
+}
+
+// Every class and id the stylesheet names is used by a template, a script or
+// the Go code (#1017): a rule for a name nothing uses styles nothing.
+func TestStylesheetHasNoDeadSelectors(t *testing.T) {
+	rules := stylesheetRules(t)
+	body, err := staticFS.ReadFile("static/factorymap.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules = append(rules, parseCSS("factorymap.css", string(body))...)
+	src := webSources(t)
+	for _, d := range deadSelectorNames(rules, src, builtNames) {
+		t.Errorf("%s: no template, script or Go file uses this name; delete the rule, or list its prefix in builtNames if it is made at run time", d)
+	}
+	for p, where := range builtNames {
+		if !nameUsed(src, p) {
+			t.Errorf("builtNames lists %q (%s), which no template, script or Go file makes any more; remove it", p, where)
+		}
+	}
+}
+
+// The dead-selector guard catches a class or id nothing uses, wherever the
+// selector names it, and lets a used name, a longer used name's prefix, an
+// attribute value and a built name pass.
+func TestDeadSelectorGuardCatchesPlantedMistakes(t *testing.T) {
+	rules := parseCSS("a.css", `@layer components {
+.used, #used-id { color: red; }
+.gone { color: red; }
+.used:not(.also-gone) > [class~="not-a-name"] { color: red; }
+#gone-id, .use { color: red; }
+.kind--warm { color: red; }
+.used::after { content: ".nope"; }
+}`)
+	src := `<p class="used kind--{{.Kind}}" id="used-id">`
+	got := deadSelectorNames(rules, src, map[string]string{"kind--": "a test"})
+	want := []string{"a.css:3 .gone", "a.css:4 .also-gone", "a.css:5 #gone-id", "a.css:5 .use"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got dead names %q, want %q", got, want)
+	}
+}
+
+// Only a Go file's string literals count as markup, not its comments or
+// identifiers.
+func TestGoStringsKeepsOnlyStringLiterals(t *testing.T) {
+	got := string(goStrings([]byte("package p\n\n// a .comment class\nvar hint = `<p class=\"raw\">` + \"<b class='quoted'>\"\n")))
+	want := "`<p class=\"raw\">`\n\"<b class='quoted'>\"\n"
+	if got != want {
+		t.Errorf("goStrings = %q, want %q", got, want)
+	}
 }

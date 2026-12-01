@@ -151,7 +151,7 @@ func TestTerrainFieldsSitOnTheTerrainTab(t *testing.T) {
 	}
 	page := renderPartial(t, i18n.Locale("en"), f)
 	if !strings.Contains(page, `<div class="field">
-  <div class="field__head">
+  <div class="field__head inline-row">
     <label for="mg-map-type"`) {
 		t.Error("map type is not a plain field")
 	}

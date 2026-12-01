@@ -881,15 +881,45 @@ type ForceStopPage struct {
 }
 
 // Will is the confirm page's list of what the stop does, which the
-// force_stop preview gives too (SPEC 7.7, 21.8). The page adds who is
-// disconnected to the second line, which forcestop.html finds by its index,
-// so the lose line stays second; the preview lists them apart, as untrusted.
+// force_stop preview gives too (SPEC 7.7, 21.8). Lines adds who is
+// disconnected to the second line, so the lose line stays second.
 func (p ForceStopPage) Will() []i18n.Msg {
 	lose := i18n.M("server.force.lose")
 	if !p.World.LastPlayed.IsZero() {
 		lose = i18n.M("server.force.lose_since", "time", momentUTC(p.World.LastPlayed))
 	}
 	return []i18n.Msg{i18n.M("server.force.at_once"), lose, i18n.M("server.force.interrupt"), i18n.M("server.force.no_snapshot")}
+}
+
+// ConfirmLine is one item of a confirm page's list: Text, then Then after a
+// space when it is set. ID, when set, is the item's id. The page and the
+// matching two-step tool's preview both take it from one builder, so their
+// words cannot drift apart (SPEC 21.8).
+type ConfirmLine struct {
+	ID   string
+	Text i18n.Msg
+	Then i18n.Msg
+}
+
+// English is the line as a two-step tool's preview gives it.
+func (l ConfirmLine) English() string {
+	if l.Then.IsZero() {
+		return inEnglish(l.Text)
+	}
+	return inEnglish(l.Text) + " " + inEnglish(l.Then)
+}
+
+// Lines is the confirm page's list: Will, with who is disconnected added to
+// the second line, what is lost. The force_stop preview gives Will alone and
+// lists those players apart, as untrusted.
+func (p ForceStopPage) Lines() []ConfirmLine {
+	will := p.Will()
+	lines := make([]ConfirmLine, len(will))
+	for i, m := range will {
+		lines[i].Text = m
+	}
+	lines[1].Then = p.Online.Disconnected()
+	return lines
 }
 
 func (ForceStopPage) templateName() string { return "forcestop" }

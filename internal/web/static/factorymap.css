@@ -1,5 +1,4 @@
-/* The factory map page (SPEC 5.16). Linked from the page's own scripts
-   block; the shared look stays in foreman.css. */
+/* The factory map page (SPEC 5.16); the shared look stays in foreman.css. */
 
 .factorymap {
   grid-template-columns: minmax(0, 1fr);
@@ -8,8 +7,7 @@
   min-inline-size: 0;
 }
 
-/* One column that may shrink below its content, so the working bar's
-   20rem track narrows on a 320 px screen (DESIGN 6, 320 px rules). */
+/* So the working bar narrows on a 320 px screen (DESIGN 6). */
 .factorymap__summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -27,10 +25,8 @@
   gap: var(--space-2);
 }
 
-/* The surfaces are the shared segmented control (foreman.css, "One
-   segmented control"): a sunk track, the current surface on the accent
-   tint with a 2 px orange foot. Each keeps the 44 px target here, since
-   it is a link to another picture. */
+/* The shared segmented control; each keeps the 44 px target, as a link to
+   another picture. */
 .factorymap__surfaces ul {
   display: inline-flex;
   flex-wrap: wrap;
@@ -87,8 +83,7 @@
   display: grid;
 }
 
-/* A fixed-height frame, so the page does not jump as the picture loads; the
-   page's own gestures are off inside it once the script runs. */
+/* A fixed height, so the page does not jump as the picture loads. */
 .factorymap__frame {
   container-type: size;
   display: flex;
@@ -120,8 +115,7 @@
   cursor: grabbing;
 }
 
-/* Auto margins centre a fitted picture and never push a zoomed one out of
-   reach. Without the script the picture just fits the frame's width. */
+/* Auto margins centre a fitted picture and keep a zoomed one in reach. */
 .factorymap__map {
   position: relative;
   flex: none;
@@ -140,13 +134,11 @@
   image-rendering: pixelated;
 }
 
-/* Each ticked layer lies on the base picture: same pixel grid, same size. */
 .factorymap__map .factorymap__layer {
   position: absolute;
   inset: 0;
 }
 
-/* Zoom out, fit and zoom in: one joined tool cluster on the map's top corner. */
 .factorymap__zoom {
   position: absolute;
   inset-block-start: var(--space-3);
@@ -158,7 +150,6 @@
   box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
 }
 
-/* Without script the zoom does nothing, so it stays out of sight. */
 .factorymap__zoom[hidden] {
   display: none;
 }
@@ -230,11 +221,8 @@
   padding-inline-start: 2rem;
 }
 
-/* A swatch per layer, the colour the server draws it in: keep these equal
-   to categoryColors in internal/factorymap/categories.go. The black edge
-   gives the light fills 3:1 against the light theme's face; on the dark
-   theme the fill itself stands out (WCAG 1.4.11). The label names the
-   layer, so the colour is never the only sign. */
+/* Keep equal to categoryColors in internal/factorymap/categories.go; the black
+   edge gives light fills 3:1 (WCAG 1.4.11). */
 .factorymap__checks .check {
   align-items: center;
 }
@@ -265,13 +253,8 @@
   list-style: none;
 }
 
-/* The page is its tab row's width: the drawing's plate (Draw, the state,
-   the map and its controls), then the "When to draw" plate. On a wide
-   screen with a picture the drawing's plate is a map viewer: the map is as
-   tall as the window leaves and exactly as wide as its picture, so it has
-   no empty bands, and its controls stand in a column beside it. Draw keeps
-   the plate's top row, so it stands where it stood before the first
-   drawing (DESIGN 8.22). */
+/* DESIGN 8.22: wide, the map is as tall as the window leaves and as wide as its
+   picture, so no empty bands; Draw keeps its place. */
 .factorymap-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -326,7 +309,6 @@
   }
 }
 
-/* The layers read as the map's legend: a titled group in a plate. */
 .factorymap__layers {
   padding: var(--space-3) var(--space-4) var(--space-4);
   background: var(--color-surface);
@@ -363,7 +345,6 @@
   font-weight: 600;
 }
 
-/* The drawing and When to draw are the page's two plates, one look. */
 .factorymap,
 .factorymap-mode {
   padding: var(--card-pad);

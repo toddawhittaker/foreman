@@ -1,15 +1,13 @@
-/* The Server page, Console and Chat. */
 @layer pages {
-/* An operation's heading is an h2 for the outline but sits inside its section, so it is set as an h3. */
+/* An h2 for the outline, set as an h3. */
 h2.op-heading {
   font-size: var(--text-lg);
   line-height: 1.333;
   font-weight: 650;
 }
 
-/* Line icons: one set (Lucide, ISC licence, vendor/LUCIDE-LICENSE.txt), one
-   1.75 stroke on a 24 grid, drawn as a mask so each takes its text's colour
-   and stays out of the accessible name. An element opts in by setting --icon. */
+/* Lucide (ISC, vendor/LUCIDE-LICENSE.txt), drawn as a mask in the text's
+   colour, out of the accessible name; opt in with --icon. */
 .shortcuts > a::before {
   flex: none;
   inline-size: 1.125rem;
@@ -70,43 +68,12 @@ h2.op-heading {
   --icon: var(--i-switch);
 }
 
-.server-players-panel > .section-head > h2 {
-  --icon: var(--i-players);
-}
-
-#disk-heading {
-  --icon: var(--i-disk);
-}
-
-#take-heading {
-  --icon: var(--i-snapshot);
-}
-
-#console-heading,
-#log-heading {
-  --icon: var(--i-console);
-}
-
-/* Figures line up in every table, fact and log (DESIGN 8.3). */
+/* DESIGN 8.3 */
 .log {
   font-variant-numeric: tabular-nums;
 }
 
-/* On the Server page the state is the page's headline fact: read from across
-   the room, so it is set larger than any badge elsewhere. */
-#server-title > .state {
-  padding: var(--space-1) var(--space-4) var(--space-1) var(--space-3);
-  font-size: var(--text-lg);
-  font-weight: 650;
-}
-
-#server-title > .state::before {
-  inline-size: 0.875rem;
-  block-size: 0.875rem;
-}
-
-/* The Server page's plate already states the state large; Console and Chat
-   leave it to the strip. The words stay for screen readers. */
+/* The plate states it large; the words stay for screen readers. */
 #server-title .state {
   position: absolute;
   inline-size: 1px;
@@ -137,25 +104,19 @@ h2.op-heading {
   color: var(--color-warn);
 }
 
-/* Parts the server swaps in stack with room between them, so a button is
-   never flush under a step list or log (DESIGN 6, rule 4). */
+/* DESIGN 6, rule 4 */
 #console-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
-/* The heading's live part lays out as the heading's own words and badge. */
 #server-title {
   display: contents;
 }
 
-/* Where players join: the address, then Copy beside it while it fits. */
 .join {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-3);
+  row-gap: 0;
   color: var(--color-text-muted);
 }
 
@@ -164,18 +125,17 @@ h2.op-heading {
   font-size: var(--text-md);
 }
 
-/* Copy wraps under the address on a phone; its words line up with the line above. */
 .join .button--quiet {
   padding-inline: 0;
 }
 
-/* Copy keeps its room until copy.js shows it, so nothing beside it moves. */
+/* Keeps its room until copy.js shows it, so nothing moves. */
 .join__copy[hidden] {
   display: inline-flex;
   visibility: hidden;
 }
 
-/* A step's working bar sits under its name (DESIGN 7.6). */
+/* DESIGN 7.6 */
 .steps > li > .working {
   grid-column: 2;
 }
@@ -186,13 +146,6 @@ h2.op-heading {
   }
 }
 
-/* A row of quiet links, each a full-size target. */
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-4);
-}
-
 .links > a {
   display: inline-flex;
   align-items: center;
@@ -200,9 +153,7 @@ h2.op-heading {
   min-block-size: var(--target-min);
 }
 
-/* The Server page (DESIGN 6, 7.5): the state card, then players beside the
-   live world's own pages. The card's leading edge carries the state's colour,
-   so the server's state reads from across the room. */
+/* DESIGN 6, 7.5: the leading edge carries the state's colour. */
 .status-card {
   container-type: inline-size;
   display: grid;
@@ -211,7 +162,7 @@ h2.op-heading {
   border-inline-start: 4px solid var(--color-border);
 }
 
-/* The modifier classes draw one state's card on its own, on the component page. */
+/* The modifier classes draw one state's card on the component page. */
 main:has(#server-title .state--running) .status-card,
 .status-card--running {
   border-inline-start-color: var(--color-ok);
@@ -233,7 +184,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   border-inline-start-color: var(--color-danger);
 }
 
-/* The figures sit on a sunken strip under the controls, divided like gauges. */
 .status-card .facts-block {
   display: grid;
   gap: var(--space-3);
@@ -252,36 +202,31 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   font-size: var(--text-2xl);
   font-weight: 600;
   line-height: 1.167;
-  font-variant-numeric: tabular-nums;
 }
 
-/* At 320 px the facts sit two to a row (DESIGN 7.5). */
+/* DESIGN 7.5 */
 @container (max-width: 24rem) {
   .status-card .facts--inline {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-/* Live regions with nothing in them yet take no row of the card. */
 .status-card .facts-block > :not(:has(dl, p, .message)) {
   display: none;
 }
 
-/* The actions row is always drawn, so its place never changes; with no
-   action to offer it takes no room. */
+/* Always drawn, so its place never changes. */
 .server-actions:not(:has(*)) {
   display: none;
 }
 
-/* The everyday actions lead the row; Force stop is set apart at its end,
-   and on a phone on a full-width row of its own below a gap. */
+/* Force stop is set apart at the row's end; on a phone on its own row. */
 .server-actions :is(.server-force-stop, .design-force-stop) {
   margin-inline-start: auto;
 }
 
 @container (max-width: 24rem) {
-  /* As wide as its words, but it wraps rather than push the page wider
-     at large text (SPEC 17.2). */
+  /* SPEC 17.2 */
   .server-actions :is(.server-force-stop, .design-force-stop) {
     flex: 1 1 100%;
     order: 2;
@@ -290,8 +235,8 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   }
 }
 
-/* Force stop is a link, not a button face, drawn with .button--risky's
-   colours and size so every opener of a destructive step looks alike. */
+/* A link drawn with .button--risky's colours, so every destructive opener looks
+   alike. */
 :is(.server-force-stop, .design-force-stop) {
   --icon: var(--i-force);
   display: inline-flex;
@@ -310,7 +255,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   background: var(--color-danger-bg);
 }
 
-/* 8.5 Log and console: a deep sunken mono box that scrolls inside itself. */
+/* 8.5 Log and console. */
 .log {
   min-inline-size: 0;
   block-size: min(60vh, 32rem);
@@ -327,8 +272,8 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   line-height: 1.55;
 }
 
-/* The console's past commands; the game log's and Chat's lines are styled
-   inside the box's shadow root, by static/log.css (DESIGN 8.5). */
+/* The log lines are styled inside the shadow root, by static/log.css (DESIGN
+   8.5). */
 .log :is(pre, ol) {
   margin: 0;
   padding: 0;
@@ -337,7 +282,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   overflow-wrap: anywhere;
 }
 
-/* Only the text itself keeps its line breaks; the list's markup whitespace must not show. */
+/* The list's markup whitespace must not show. */
 .log pre {
   white-space: pre-wrap;
 }
@@ -346,16 +291,15 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   max-inline-size: none;
 }
 
-/* The button sits under the box, so it never covers a line. Its row is kept
-   while it is hidden, so showing it moves nothing (DESIGN 6, rule 7). */
+/* Under the box, so it never covers a line; its row is kept while hidden
+   (DESIGN 6, rule 7). */
 .log-frame {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
-/* "Jump to the newest" floats over the log's foot only while there is
-   something newer, so it keeps no empty row under the log. */
+/* Floats only while there is something newer, so it keeps no empty row. */
 .log-frame {
   position: relative;
 }
@@ -364,12 +308,9 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   position: absolute;
   inset-block-end: var(--space-3);
   inset-inline-end: var(--space-3);
-  margin: 0;
 }
 
-/* An empty log, or a find that matches nothing, says so over the log's box,
-   in its middle, so the log and what follows never move when lines come
-   (DESIGN 8.5). */
+/* Over the log's middle, so nothing moves when lines come (DESIGN 8.5). */
 .log-frame > :is(.log, .log-frame__empty) {
   grid-row: 1;
   grid-column: 1;
@@ -389,16 +330,8 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   visibility: hidden;
 }
 
-/* The console: a label, then the field and Send on one row that wraps. */
-.console-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-}
-
 .console-row input {
   flex: 1 1 10rem;
-  min-inline-size: 0;
   font-family: var(--font-mono);
 }
 
@@ -406,14 +339,13 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   flex: 0 0 auto;
 }
 
-/* The history is only as tall as what it holds, up to a limit, so the newest
-   reply sits close under the field (DESIGN 6). */
+/* Only as tall as it holds, so the newest reply sits under the field (DESIGN
+   6). */
 #console-panel > .log {
   block-size: auto;
   max-block-size: min(40vh, 20rem);
 }
 
-/* The console's log fills the window on a wide screen. */
 @media (min-width: 64rem) {
   #console-panel .log,
   .terminal .log {
@@ -421,8 +353,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
     max-block-size: none;
   }
 
-  /* The past commands stay only as tall as they hold, so the newest reply
-     sits under the field (DESIGN 8.5). */
+  /* DESIGN 8.5 */
   #console-panel .console-past > .log,
   .terminal .console-past > .log {
     block-size: auto;
@@ -430,7 +361,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   }
 }
 
-/* Past commands: the command is bold behind a drawn prompt, the reply plain. */
 .console-command {
   font-weight: 600;
 }
@@ -443,19 +373,16 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   margin-block-start: var(--space-2);
 }
 
-/* Windows high contrast drops fills, so selected states need a drawn edge (DESIGN 3, "Forced colours"). */
+/* Forced colours drop fills, so selected states need a drawn edge (DESIGN 3). */
 @media (forced-colors: active) {
-  /* Line icons are masks painted with a background, which forced colours
-     replace with the page colour; paint them in the system colours instead. */
+  /* Masks painted with a background, which forced colours replace. */
   :is(.button--icon, .server-actions :is(a, button), :is(.server-force-stop, .design-force-stop))::before {
     forced-color-adjust: none;
     background: ButtonText;
   }
 }
 
-/* The Server page's mods notice is part of the facts' block. It is a live
-   region, so it is always there; empty, it takes no room, and with words it
-   keeps the facts' spacing from inside (DESIGN 6, 7.3). */
+/* A live region, always there; empty it takes no room (DESIGN 6, 7.3). */
 .facts-block {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -465,16 +392,13 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   padding-block-start: var(--space-3);
 }
 
-/* The phone's command bar: its label, a 44 px row, 12 px padding each side. */
 @media (max-width: 39.99rem) {
   html:has(.terminal .console-form) {
     --foot-bar-room: 6.5rem;
   }
 }
 
-/* The Console is one terminal card (DESIGN 8.5): a bar with the log's name
-   and Download, the log pane edge to edge, then past commands and the
-   command row at the card's foot on a raised strip. */
+/* The Console is one terminal card (DESIGN 8.5). */
 .terminal {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -483,14 +407,11 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   overflow: clip;
 }
 
-/* The card's padding holds its title band; the log and the command row
-   run to the card's edges under it. */
 .terminal > :is(.terminal__log, .terminal__console) {
   margin-inline: calc(-1 * var(--card-pad));
 }
 
 .terminal > .panel {
-  gap: var(--space-3);
   padding: var(--space-3) var(--card-pad);
 }
 
@@ -498,10 +419,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   padding-block-end: 0;
 }
 
-/* The log pane runs to the card's edges; long lines scroll sideways rather
-   than wrap inside a word. The command row sits in the log's card, 16 px
-   under the log, with no strip between. "Jump to the newest" floats over the
-   log's foot only while there is something newer, so it keeps no empty row. */
+/* Long lines scroll sideways rather than wrap inside a word. */
 .terminal .log-frame {
   gap: 0;
   margin-inline: calc(-1 * var(--card-pad));
@@ -509,8 +427,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   position: relative;
 }
 
-/* The game log on a warm paper surface: 22 px lines in a pane that grows in
-   20 px steps, sized so the command field is on the first screen. */
+/* Sized so the command field is on the first screen. */
 .terminal .log-frame > .log {
   block-size: calc(round(down, clamp(15rem, 100vh - 38rem, 34rem), 1.25rem) + var(--space-3) + 2 * var(--border-width));
   padding: var(--space-3) var(--card-pad);
@@ -543,7 +460,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   border-color: var(--color-line);
 }
 
-/* The command's label and the required note share a line above the row. */
 .console-form {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-1) var(--space-3);
@@ -568,7 +484,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   margin-block-start: var(--space-1);
 }
 
-/* The prompt mark sits inside the field's start, as a terminal's does. */
 .console-form .console-row {
   position: relative;
 }
@@ -592,8 +507,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   padding-inline-start: 2.5rem;
 }
 
-/* The Server page: the state card, then the live world's pages and the
-   players, in the code's order; on a phone the pages are tiles. */
+/* In code order; on a phone the pages are tiles. */
 .server-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -601,13 +515,9 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   align-items: start;
 }
 
-/* The world's pages beside the players: one list of 56 px rows divided by
-   hairlines, with the players card's side padding. */
-.shortcuts.card,
-.server-grid > .shortcuts.card {
+.shortcuts.card {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: auto;
   align-self: start;
   gap: 0;
   padding: 0;
@@ -616,8 +526,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   border: var(--border-width) solid var(--color-line);
 }
 
-/* Each page is a quiet link, not a second set of controls: icon, name and
-   a chevron at the row's end. */
+/* A quiet link, not a second set of controls. */
 .shortcuts > a,
 .shortcuts > .shortcut--switch {
   display: flex;
@@ -666,9 +575,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   transform: scaleX(-1);
 }
 
-/* On a wide screen the players take the wide column, two columns of three,
-   at their own height; the world's pages and the newest snapshots stack in
-   the narrow one. Each card ends after its own content. */
+/* Wide: players take the wide column; each card ends after its own content. */
 @media (min-width: 64rem) {
   .server-grid {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -683,10 +590,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   .shortcuts.card {
     grid-row: 1;
     grid-column: 2;
-  }
-
-  .server-grid > .shortcuts.card {
-    align-self: start;
     align-content: start;
   }
 
@@ -705,42 +608,22 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   }
 }
 
-/* On a very wide screen the Server page's lower row is three columns:
-   who is playing, the last safe points, then the world's own pages. */
 @media (min-width: 100rem) {
   .server-grid {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
 
-  .server-grid > .server-players-panel {
-    grid-row: 1 / span 2;
-    grid-column: 1;
-  }
-
-  .server-grid > .recent-snaps {
-    grid-row: 2;
-    grid-column: 2;
-    align-self: start;
-  }
-
-  .server-grid > .shortcuts.card {
-    grid-row: 1;
-    grid-column: 2;
+  .shortcuts.card {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-self: start;
   }
 }
 
-/* On a phone the world's pages are a two-column grid of 48 px tiles, so
-   the players start sooner. */
+/* Tiles, so the players start sooner. */
 @media (max-width: 39.99rem) {
-  .shortcuts.card,
-  .server-grid > .shortcuts.card {
+  .shortcuts.card {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: auto;
     gap: var(--space-2);
-    padding: 0;
     overflow: visible;
     background: none;
     border: 0;
@@ -784,10 +667,8 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   list-style: none;
 }
 
-/* Every recent snapshot has one layout: the kind, the name, then the time. */
 .recent-snaps__list > li {
   display: grid;
-  flex-wrap: wrap;
   align-items: baseline;
   justify-content: stretch;
   gap: 2px;
@@ -816,16 +697,10 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
 
 .recent-snaps__list time {
   color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
   white-space: normal;
   font-size: var(--text-xs);
 }
 
-.recent-snaps > .actions {
-  margin: 0;
-}
-
-/* A link that goes to another page ends in a chevron. */
 #act-recent-snapshots::after {
   content: "";
   display: inline-block;
@@ -837,12 +712,8 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   mask: var(--i-chevron) center / contain no-repeat;
 }
 
-/* The player name's chevron (8.12): the one disclosure that keeps a
-   chevron at its end instead of the foldout triangle. A player's name opens
-   their actions in its own cell. The summary is a full-cell target with the
-   disclosure chevron but no raised face or border, so the table still reads
-   as a table. Open, the actions wrap under the name, each full width of the
-   cell on a phone (.actions). */
+/* 8.12: the one disclosure with its chevron at the end; a full-cell target with
+   no face, so the table still reads as a table. */
 .player-actions.disclosure > summary {
   position: static;
   display: flex;
@@ -860,7 +731,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   cursor: pointer;
 }
 
-/* The chevron (7.8) keeps to the end of the name's first line, whatever wraps. */
+/* 7.8 */
 .player-actions.disclosure > summary::after {
   position: absolute;
   inset-inline-end: calc(var(--target-min) / 2 - 0.5rem);
@@ -873,7 +744,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   color: var(--color-text);
 }
 
-/* A long name wraps inside itself; the mark takes the next line when it must. */
 .player-actions__name {
   flex: 0 1 auto;
   min-inline-size: 0;
@@ -882,24 +752,20 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
 
 .player-actions .badge {
   flex: none;
-  white-space: nowrap;
 }
 
-/* The actions take the cell's width and lend none to it, so opening a row
-   never widens the name column and moves the times (DESIGN 8.12). */
+/* Opening a row never widens the name column (DESIGN 8.12). */
 .player-actions > .actions {
   contain: inline-size;
   gap: var(--space-2);
   padding-block: var(--space-2) var(--space-3);
 }
 
-/* A closed row's buttons take no room, so the name column is sized by what
-   shows, not by a squeezed button nobody can see. */
+/* The name column is sized by what shows. */
 .player-actions:not([open]) > .actions {
   display: none;
 }
 
-/* An open row keeps its time level with the name, not with the buttons. */
 tr:has(> td > .player-actions[open]) > td.num {
   vertical-align: top;
   padding-block-start: calc(var(--space-2) + (var(--target-min) - 1lh) / 2);
@@ -909,19 +775,15 @@ tr:has(> td > .player-actions[open]) > td.num {
   margin-block-start: var(--space-2);
 }
 
-/* 8.14 Chat: the log box in the body face, a little shorter than the game
-   log so the message field is on a phone's first screen. Its lines are
-   styled by static/log.css. */
+/* 8.14 Chat: a little shorter than the game log so the field is on a phone's
+   first screen. */
 .chat-plate .log {
   block-size: min(50vh, 24rem);
   font-family: var(--font-sans);
   font-size: var(--text-md);
 }
 
-/* "Not running" follows the heading's live badge, so it goes when the game
-   starts and comes back when it stops, with no reload. While it shows it is
-   the plate's one empty state: the log and the form wait for the game
-   (DESIGN 8.14). */
+/* Follows the live badge, so it comes and goes with no reload (DESIGN 8.14). */
 .chat-not-running {
   display: grid;
   gap: var(--space-3);
@@ -943,15 +805,12 @@ main:has(#server-title .state--running) .chat-plate > #chat-panel {
   display: block;
 }
 
-/* 8.15, 8.17 The next restart and the low-disk warning are regions of the
-   facts block, like "Loads next" and the mods notice: empty, they take no
-   room (see "Live regions with nothing in them"). */
+/* 8.15, 8.17: live regions of the facts block; empty, they take no room. */
 .crash-cause {
   font-weight: 600;
 }
 
-/* A player's chevron keeps a 44 px column at the row's end at every width,
-   past the time, so it never floats mid-row. */
+/* A 44 px column at every width, so the chevron never floats mid-row. */
 tr:has(> td > .player-actions) {
   position: relative;
 }
@@ -961,8 +820,6 @@ tr:has(> td > .player-actions) > td.num {
   padding-inline-end: var(--target-min);
 }
 
-/* On a phone Force stop ends the actions on a row of its own, under a
-   hairline, so it is set apart from the everyday ones. */
 @container (max-width: 24rem) {
   .server-actions:has(:is(.server-force-stop, .design-force-stop))::after {
     content: "";
@@ -974,11 +831,8 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* The Server plate (DESIGN 7.5): a band of how long the game has run and
-   who is online, the actions, then the gauges. The heading's badge is the
-   page's one state signal, so the band stays neutral. Four rivets mark its
-   corners; it is the only riveted card, so it reads as the product's
-   control panel, not a theme. */
+/* DESIGN 7.5: the heading's badge is the one state signal, so the band stays
+   neutral; the only riveted card. */
 .status-card.plate {
   gap: 0;
   padding: 0;
@@ -987,21 +841,17 @@ tr:has(> td > .player-actions) > td.num {
   border-color: var(--color-line);
 }
 
-/* The plate's own edge stays a hairline. */
 #main > .status-card.plate.card {
   border-inline-start-color: var(--color-line);
 }
 
-/* Live load: two tiles, each a 28 px tabular figure over its meter, apart
-   from the facts about the run. */
 .status-card.plate .facts-block {
   padding: var(--space-4) var(--card-pad) var(--card-pad);
   background: light-dark(var(--color-surface), color-mix(in srgb, var(--color-deep) 35%, var(--color-surface)));
   container: plate-facts / inline-size;
 }
 
-/* Gauges: a 24/28 tabular figure with its unit quieter, and under CPU a
-   4 px meter that turns warning above 80% and danger above 95%. */
+/* A 4 px meter turns warning above 80% and danger above 95%. */
 .status-card .facts--inline dd code {
   font-family: var(--font-mono);
   font-size: 0.875em;
@@ -1051,8 +901,6 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* Disk use: one bar, the snapshots' share of the space they could free and
-   what is free, then the two figures as its key. */
 .meter.disk-bar {
   block-size: 8px;
   max-inline-size: none;
@@ -1064,9 +912,7 @@ tr:has(> td > .player-actions) > td.num {
   min-inline-size: 4px;
 }
 
-/* On a phone with room for two, the Server page's everyday pair, Restart
-   and Stop, share a row under Take snapshot; narrower, every button keeps
-   the full width. A form lends its box, so its button is the row's item. */
+/* A form lends its box, so its button is the row's item. */
 @container (min-width: 19rem) and (max-width: 24rem) {
   .server-actions:has(> :is(.server-act--restart, [data-design-icon="restart"])):has(> :is(.server-act--stop, [data-design-icon="stop"])) {
     display: grid;
@@ -1084,15 +930,9 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* Server page: Force stop at the controls' foot under a dashed danger
-   rule, the link first and what it does in one muted line beside it
-   (DESIGN 6). */
+/* DESIGN 6 */
 .danger-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-2) var(--space-4);
+  column-gap: var(--space-4);
   margin-block-start: 0;
   padding-block-start: var(--space-4);
   border-block-start: var(--border-width) dashed color-mix(in srgb, var(--color-danger-text) 55%, transparent);
@@ -1102,7 +942,6 @@ tr:has(> td > .player-actions) > td.num {
   flex: 1 1 14rem;
   min-inline-size: 0;
   max-inline-size: var(--measure);
-  margin: 0;
 }
 
 .danger-row > :is(.server-force-stop, .design-force-stop) {
@@ -1113,14 +952,11 @@ tr:has(> td > .player-actions) > td.num {
   border-color: color-mix(in srgb, currentColor 60%, transparent);
 }
 
-/* Console: the log, then the command row under it; on a phone the row is a
-   bar stuck to the card's foot (DESIGN 8.5). */
+/* DESIGN 8.5 */
 .terminal__log > .hint {
   margin-block-start: calc(-1 * var(--space-2));
 }
 
-/* On a phone too the game log comes first and the command row under it,
-   as on a terminal. */
 @media (max-width: 39.99rem) {
   .terminal__console {
     order: 0;
@@ -1137,21 +973,16 @@ tr:has(> td > .player-actions) > td.num {
   margin-block-end: var(--space-3);
 }
 
-/* Only as tall as what it holds, up to min(40vh, 20rem), then it scrolls
-   (DESIGN 6, 8.5); not the game log's fixed height. */
+/* DESIGN 6, 8.5 */
 .console-past > .log {
   block-size: auto;
   max-block-size: min(40vh, 20rem);
   border-color: var(--color-line);
 }
 
-/* Server: the run's facts and live load as equal cells on one label line,
-   divided by hairlines; two to a row on a phone. */
 .facts.stat-grid {
-  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4) 0;
-  margin: 0;
 }
 
 @container plate-facts (min-width: 40rem) {
@@ -1198,11 +1029,9 @@ tr:has(> td > .player-actions) > td.num {
   font-size: var(--text-2xl);
   font-weight: 600;
   line-height: 1.167;
-  font-variant-numeric: tabular-nums;
 }
 
-/* Stat values: one role, sans 24 px, weight 600, tabular figures; the
-   version and save are values, not code. */
+/* The version and save are values, not code. */
 .facts.stat-grid dd code {
   font-family: var(--font-sans);
   font-size: 1em;
@@ -1210,7 +1039,6 @@ tr:has(> td > .player-actions) > td.num {
   padding: 0;
   background: none;
   border: 0;
-  font-variant-numeric: tabular-nums;
 }
 
 .facts.stat-grid dd .unit {
@@ -1224,8 +1052,7 @@ tr:has(> td > .player-actions) > td.num {
   border-radius: var(--radius);
 }
 
-/* The plate's gauges run the width of their cell, so a reading of 40 %
-   is a long bar that reads from across the room. */
+/* A long bar reads from across the room. */
 .plate .facts .meter {
   inline-size: 100%;
   max-inline-size: 20rem;
@@ -1252,10 +1079,8 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* The Server page's Emergency actions. On a phone Force stop folds
-   under a 44 px disclosure below the routine controls, in the danger
-   colour; on a wide screen subnav.js opens it and the summary goes, so
-   Force stop sits under its dashed rule as before. */
+/* On a phone Force stop folds under a disclosure; wide, subnav.js opens it and
+   the summary goes. */
 .emergency {
   margin-block-start: var(--space-2);
 }
@@ -1281,9 +1106,7 @@ tr:has(> td > .player-actions) > td.num {
 }
 
 @media (max-width: 39.99rem) {
-  /* The command row is a bar at the card's foot that stays in view while
-     the page scrolls the log: the panel's boxes give way, so the form's
-     sticky room is the whole card. */
+  /* The panel's boxes give way, so the sticky bar's room is the whole card. */
   .terminal > .terminal__console,
   .terminal #console-panel {
     display: contents;
@@ -1323,9 +1146,8 @@ tr:has(> td > .player-actions) > td.num {
   border-color: var(--color-danger);
 }
 
-/* Version numbers in facts are values like their neighbours: the sans at
-   the same size and weight, with tabular figures. Mono stays for the log,
-   commands, file names and code chips. */
+/* Versions in facts are values like their neighbours; mono stays for logs,
+   commands and files. */
 .facts.stat-grid dd .ver > code {
   padding: 0;
   background: none;
@@ -1333,11 +1155,8 @@ tr:has(> td > .player-actions) > td.num {
   font-family: var(--font-sans);
   font-size: 1em;
   font-weight: inherit;
-  font-variant-numeric: tabular-nums;
 }
 
-/* Server on a phone: the four facts as a 2 by 2 grid, 13 px labels over
-   20 px figures, 12 px between the columns. */
 @media (max-width: 39.99rem) {
   .facts.stat-grid {
     row-gap: var(--space-3);
@@ -1353,8 +1172,6 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* Mods: Update all is a secondary button that carries its count; the rail's
-   tools are buttons as wide as their words, 40 px under a fine pointer. */
 #act-update-all > .count {
   padding: 0 var(--space-2);
   background: var(--color-bg);
@@ -1363,7 +1180,6 @@ tr:has(> td > .player-actions) > td.num {
   border-radius: 2px;
   font-size: var(--text-xs);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
   line-height: 1.54;
 }
 
@@ -1376,14 +1192,13 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* Keep simultaneous server warnings visually separate. */
 .disk-notice > div {
   display: grid;
   gap: var(--space-3);
 }
 
-/* A mod's rich text (SPEC 14.6, DESIGN 8.11). The game's named colours map
-   to theme tokens that already pass contrast as text in both themes. */
+/* SPEC 14.6, DESIGN 8.11: the game's colours map to tokens that pass contrast
+   in both themes. */
 .rt-danger {
   color: var(--color-danger-text);
 }
@@ -1412,8 +1227,7 @@ tr:has(> td > .player-actions) > td.num {
   white-space: nowrap;
 }
 
-/* A wiki icon is the height of the text line, so a page does not move
-   while it loads; a failed load swaps in the name. */
+/* The text line's height, so a page does not move while it loads. */
 .rt-obj-icon {
   inline-size: 1.25em;
   block-size: 1.25em;
@@ -1441,8 +1255,6 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* Server: every fact on one row on a wide plate, the play time and the
-   save's players beside the gauges rather than under them. */
 @media (min-width: 64rem) {
   .status-card.plate .facts-block {
     display: flex;
@@ -1452,8 +1264,7 @@ tr:has(> td > .player-actions) > td.num {
     padding-block: var(--space-4);
   }
 
-  /* Every fact is one equal cell of one row, however many the state has,
-     so no stretch of nothing opens between them (DESIGN 7.8). */
+  /* One equal cell each, so no gap opens between them (DESIGN 7.8). */
   .status-card.plate .facts-block > [sse-swap="facts"],
   .status-card.plate .facts-block > [sse-swap="facts"] > .facts.stat-grid {
     display: contents;
@@ -1482,15 +1293,12 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* A player's row is one line: name and chip, then the time level with
-   them; the total sits quietly under the name. */
 .server-players td.num {
   vertical-align: top;
   padding-block-start: calc(var(--space-2) + (var(--target-min) - 1lh) / 2);
 }
 
-/* An online player's total is the summary's last line, right under their
-   name, so the actions open below it and it never moves. */
+/* The summary's last line, so the actions open below it and it never moves. */
 .player-actions__total {
   flex: 1 0 100%;
   margin-block: calc(-1 * var(--space-2)) var(--space-1);
@@ -1498,9 +1306,7 @@ tr:has(> td > .player-actions) > td.num {
   font-weight: 400;
 }
 
-/* ---- The Server plate: while the game runs Take snapshot is the one
-   filled action; Stop server stands apart, 32 px off, in its danger
-   outline (DESIGN 7.1). */
+/* DESIGN 7.1 */
 @media (min-width: 64rem) {
   .server-actions > :is(.server-act--stop, [data-design-icon="stop"]) {
     margin-inline-start: var(--space-6);
@@ -1509,9 +1315,7 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* ---- Server on a very wide screen: the players take the wide start
-   column; the world's pages, two to a row, and the newest snapshots stack
-   in the end column, so no column ends early beside a tall one. */
+/* So no column ends early beside a tall one. */
 @media (min-width: 100rem) {
   .server-grid > .shortcuts.card > :nth-child(odd) {
     border-inline-end: var(--border-width) solid var(--color-line);
@@ -1523,7 +1327,6 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* ==== Server: every stat value on one size and one baseline. */
 .status-card .play-time dd,
 .status-card .facts.stat-grid dd {
   font-size: var(--text-2xl);
@@ -1531,28 +1334,21 @@ tr:has(> td > .player-actions) > td.num {
   line-height: 1.167;
 }
 
-/* ==== The console's bar over the game log: find, the kinds of line, and
-   Follow, on one 40 px row; the log itself 14/22 Plex Mono. */
-/* The find field's label sits above it, so the row's controls line up on
-   the field's foot. */
+/* The console's bar over the game log. */
 .log-tools {
-  display: flex;
-  flex-wrap: wrap;
   align-items: end;
-  gap: var(--space-2) var(--space-4);
+  column-gap: var(--space-4);
 }
 
 .log-tools[hidden] {
   display: none;
 }
 
-/* The find field takes the row's free room, up to a readable width. */
 .log-tools__find {
   flex: 1 1 14rem;
   max-inline-size: 24rem;
 }
 
-/* The filter ends the row; Follow newest sits beside the find field. */
 .log-tools > .log-tools__filter {
   flex: none;
   margin-inline-start: auto;
@@ -1567,7 +1363,6 @@ tr:has(> td > .player-actions) > td.num {
 
 }
 
-/* Emergency actions is a quiet framed button with a chevron, red once open. */
 .disclosure.emergency > summary {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
@@ -1605,33 +1400,22 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* The play time stands on the same label line and value size as the
-   facts beside it. */
 .status-card .play-time dt {
   margin: 0;
   line-height: inherit;
 }
 
-/* A recent snapshot's label is its row's title. */
 .recent-snaps__name > span:not(.snap-kind) {
   color: var(--color-heading);
   font-size: var(--text-md);
   font-weight: 600;
 }
 
-/* ==== Server: one compact row at the plate's top, the state, uptime and
-   who is online at its start and the actions at its end (Take snapshot,
-   Restart, then Stop set apart, then Emergency actions as a small menu);
-   the facts below it as one strip on one baseline. When the control area
-   holds a message or an operation's steps it takes a full row of its own
-   under the band, as before. */
-/* The band's column takes up to 40% of the row, whatever the state, so the
-   actions start at the same x in every state and Take snapshot, first, keeps
-   its place (DESIGN 6, "Controls stay put"). It also leaves the 46rem the
-   widest state's row needs in English (Take snapshot, Restart, Stop and
-   Emergency actions while the game runs), so at 64 to 90rem the band is
-   narrower in every state rather than only in the widest; only when the
-   actions need more room still does the band give it up. */
+/* Server: one compact row at the plate's top; a message or steps take a full
+   row under it. */
+/* Up to 40% of the row in every state, so the actions start at the same x
+   (DESIGN 6, "Controls stay put"); 46rem is what the widest state's actions
+   need in English (Take snapshot, Restart, Stop and Emergency while running). */
 @media (min-width: 64rem) {
   .status-card.plate {
     display: grid;
@@ -1639,7 +1423,6 @@ tr:has(> td > .player-actions) > td.num {
     overflow: visible;
   }
 
-  /* The head row's tint runs on under the actions, past the band. */
   .status-card.plate::before {
     content: "";
     grid-row: 1;
@@ -1656,9 +1439,7 @@ tr:has(> td > .player-actions) > td.num {
     border-start-start-radius: calc(var(--radius-lg) - 1px);
   }
 
-  /* The control region lends its parts to the plate's grid: the actions
-     and Emergency actions keep the head row's end in every state, and what
-     the server reports takes full rows under it (DESIGN 7.8). */
+  /* The actions keep the head row's end in every state (DESIGN 7.8). */
   .status-card.plate > [sse-swap="control"] {
     display: contents;
   }
@@ -1747,7 +1528,6 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* The players link sits at the end of the Players band. */
 .section-head > [sse-swap="saveplayers"] {
   margin-inline-start: auto;
 }
@@ -1783,8 +1563,6 @@ tr:has(> td > .player-actions) > td.num {
   transform: scaleX(-1);
 }
 
-/* A player is one 44 px line on a wide screen: name and tag, the quiet
-   total or last-seen note after them, the time at the end. */
 @media (min-width: 64rem) {
   .server-players td > br {
     display: none;
@@ -1822,8 +1600,7 @@ tr:has(> td > .player-actions) > td.num {
 }
 
 
-/* A high load says so in a word after its figure, in the level's colour;
-   memory's share of its limit is a quiet line under the figure. */
+/* A high load says so in a word, not colour alone. */
 .gauge__level {
   margin-inline-start: var(--space-2);
   font-size: var(--text-sm);
@@ -1845,7 +1622,6 @@ tr:has(> td > .player-actions) > td.num {
   font-weight: 400;
 }
 
-/* On a phone the filter takes a row of its own. */
 @media (max-width: 39.99rem) {
   .log-tools > .log-tools__filter {
     flex: 1 1 100%;
@@ -1853,11 +1629,8 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-/* The console's count of lines shown has a row of its own at the bar's
-   foot, kept one line tall while it is empty, so its words come and go
-   without moving the bar's controls or the log, and never lie over the log's
-   lines (DESIGN 8.5). Empty, it stays a live region, so its first words are
-   still read out. */
+/* Held one line tall while empty, so its words never move the bar or the log,
+   and stay a live region (DESIGN 8.5). */
 .log-tools > .log-tools__count {
   flex: 1 1 100%;
   max-inline-size: none;

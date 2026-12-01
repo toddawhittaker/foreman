@@ -560,7 +560,7 @@ test.describe("Enter in the large view's settings", () => {
   };
 
   // The large view holds only sliders and selects today. A text field there
-  // is the form's own decimal field moved in, as preview.js moves a planet's
+  // is the form's own decimal field moved in, as largeview.js moves a planet's
   // settings, so the test moves one in the same way.
   test("does not save the settings, and the value is kept", { tag: "@looks" }, async ({ page, foreman }) => {
     const world = await openNewMap(page, { name: "Not yet" });

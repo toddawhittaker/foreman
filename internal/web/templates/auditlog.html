@@ -11,7 +11,7 @@
 
 {{- /* A plain GET form: the filters live in the address, so a filtered view can be bookmarked and the Newer and Older links keep them. One row of controls that wraps only when it must. */}}
 <div class="panel audit-panel">
-<form method="get" action="{{.Path}}" class="audit-filter" id="audit-filter" aria-labelledby="filter-heading">
+<form method="get" action="{{.Path}}" class="audit-filter inline-row" id="audit-filter" aria-labelledby="filter-heading">
   <h2 id="filter-heading" class="visually-hidden">{{t "audit.filter.heading"}}</h2>
   <div class="field">
     <label for="audit-user">{{t "audit.filter.user"}}</label>
@@ -95,7 +95,7 @@
   {{- end}}
   {{- if or .Newer .Older}}
   {{- /* Newer then Older, each in its own slot on every page and at every width; a missing one keeps its place (DESIGN 6, "Controls stay put"). */}}
-  <nav class="audit-pager" aria-label="{{t "audit.pager"}}">
+  <nav class="audit-pager inline-row" aria-label="{{t "audit.pager"}}">
     {{- if .Newer}}
     <a href="{{.Newer}}" class="button" id="act-audit-newer" rel="prev">{{t "audit.newer"}}</a>
     {{- else}}

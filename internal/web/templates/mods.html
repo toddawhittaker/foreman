@@ -67,7 +67,7 @@
 
 {{- /* Two views of the tab, as one segmented control (DESIGN 8.11): Installed mods (the default, but Find a mod in the guided Generate, where mods are picked) holds Match mods to the save, the list and the tools; Find a mod holds the results. The search box sits in the switch's row in both, so typing from either view shows the results right under it. The plan is alone in the rail beside both. The switch is CSS only, so nothing reloads. */}}
 <div class="split split--mods">
-<div class="mods-bar">
+<div class="mods-bar inline-row">
 <fieldset class="segmented mods-view">
   <legend class="visually-hidden">{{t "common.legend.show"}}</legend>
   {{- /* A refused upload's error is in the tools, under Installed mods, so that view shows whenever there is one. */}}
@@ -103,9 +103,9 @@
   {{- else}}
   {{- with .SaveDiff}}
   {{- /* The reason is one line under the heading: which save, then what differs. */}}
-  <div class="sync-reason">
+  <div class="sync-reason inline-row">
   <p id="sync-state">{{tHTML "mods.sync.differ" "save" (code $.Page.LoadSave)}}</p>
-  <ul class="sync-diff">
+  <ul class="sync-diff inline-row">
     {{- if .Missing}}<li>{{t "mods.sync.missing" "count" .Missing}}</li>{{end}}
     {{- if .Off}}<li>{{t "mods.sync.off" "count" .Off}}</li>{{end}}
     {{- if .Version}}<li>{{t "mods.sync.version" "count" .Version}}</li>{{end}}
@@ -141,7 +141,7 @@
       {{- range .}}
       <tr role="row">
         <td role="cell">
-          <div class="mod-line">
+          <div class="mod-line inline-row">
             {{- if .Local}}<span class="mod-name">{{template "mod-name" (modName .Name .Title false)}}</span>
             {{- else}}
             {{- /* The title is the portal link; the status swaps it for plain text when the portal lacks the mod. */}}
@@ -292,7 +292,7 @@
   <p>{{template "message-word" "error"}} {{t "mods.status.errors" "count" $errors}}{{template "mod-status-counts" .}}</p>
 {{template "message-close"}}
 {{- else}}
-<div class="mod-status__line">
+<div class="mod-status__line inline-row">
   <p>{{template "mod-status-counts" .}}</p>
 </div>
 {{- end}}
@@ -307,7 +307,7 @@
 {{- with .Flags}}
 <div id="{{$.NoteSlot (index . 0).Name}}" class="mod-flags" hx-swap-oob="true">
   {{- range .}}
-  <p class="{{$.FlagClass .}}"><strong>{{msg ($.FlagWord .)}}</strong> {{msg ($.FlagText .)}}</p>
+  <p class="{{$.FlagClass .}}"><strong class="visually-hidden">{{msg ($.FlagWord .)}}</strong> {{msg ($.FlagText .)}}</p>
   {{- end}}
 </div>
 {{- end}}

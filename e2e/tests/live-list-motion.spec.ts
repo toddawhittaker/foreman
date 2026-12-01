@@ -61,7 +61,7 @@ type Result = {
 // Arms a watch on the next swap of one live list that leaves ready showing:
 // sse names the region's event, target the id a poll swaps. It reads which
 // parts animate in the same task as the swap, then, once every slide has
-// had time to end, where each part ends. Read the result with seen().
+// had time to end and none runs, where each part ends. Read the result with seen().
 async function watch(page: Page, on: { sse?: string; target?: string }, parts: string, ready: string) {
   await page.evaluate(
     ({ on, parts, ready }) => {
@@ -113,7 +113,11 @@ async function watch(page: Page, on: { sse?: string; target?: string }, parts: s
           const focus = document.activeElement;
           const holders = now.filter((el) => focus && focus !== document.body && el.contains(focus));
           const focusKept = focus === focus0;
+          // Then until no slide runs: on a busy machine one may still run
+          // 500 ms after the swap. One that never ends is still running at
+          // the cap, and left says so.
           await new Promise((r) => setTimeout(r, 500));
+          for (const t = performance.now(); performance.now() - t < 2000 && document.getAnimations().some((a) => a.constructor === Animation); ) await new Promise(requestAnimationFrame);
           const scrollKept = Math.abs(scrollY - y0) < 0.5;
           const after = boxes();
           const near = (a: DOMRect, b: DOMRect) => Math.abs(a.left - b.left) < 0.5 && Math.abs(a.top - b.top) < 0.5;
@@ -470,7 +474,9 @@ async function watchTop(page: Page, root: string, sse: string, ready: string) {
         window.addEventListener("htmx:sseMessage", async function seen(e) {
           if ((e.target as Element).getAttribute("sse-swap") !== sse || !key || !document.querySelector(ready)) return;
           window.removeEventListener("htmx:sseMessage", seen);
+          // Where it ends, once no slide runs.
           await new Promise((r) => setTimeout(r, 600));
+          for (const t = performance.now(); performance.now() - t < 2000 && document.getAnimations().some((a) => a.constructor === Animation); ) await new Promise(requestAnimationFrame);
           const el = find();
           resolve({ key, moved: el ? el.getBoundingClientRect().top - top : NaN, scrolled: scrollY - y });
         });
@@ -571,7 +577,9 @@ async function watchStill(page: Page, sse: string, ready: string, probes: string
         window.addEventListener("htmx:sseMessage", async function seen(e) {
           if ((e.target as Element).getAttribute("sse-swap") !== sse || !tops.length || !document.querySelector(ready)) return;
           window.removeEventListener("htmx:sseMessage", seen);
+          // Where it ends, once no slide runs.
           await new Promise((r) => setTimeout(r, 600));
+          for (const t = performance.now(); performance.now() - t < 2000 && document.getAnimations().some((a) => a.constructor === Animation); ) await new Promise(requestAnimationFrame);
           const moved: Record<string, number> = {};
           probes.forEach((s, i) => {
             const now = top(s);

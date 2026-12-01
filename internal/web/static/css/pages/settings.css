@@ -1,38 +1,11 @@
-/* Foreman's own settings: general, users, API tokens, the audit log,
-   notifications, public mods, the Factorio account and About. */
 @layer pages {
-#account-env-heading,
-#account-form-heading {
-  --icon: var(--i-key);
-}
-
-#account-remove-heading {
-  --icon: var(--i-trash);
-}
-
-#changes-heading {
-  --icon: var(--i-file);
-}
-
-#admins-heading {
-  --icon: var(--i-players);
-}
-
-#none-heading {
-  --icon: var(--i-worlds);
-}
-
-/* Figures line up in every table, fact and log (DESIGN 8.3). */
+/* DESIGN 8.3 */
 .about__facts {
   font-variant-numeric: tabular-nums;
 }
 
-/* A feature's on-or-off state said once, with its one control at the end: a
-   hairline plate with a 4 px edge in the state's colour (DESIGN 7.3). */
+/* DESIGN 7.3 */
 .state-plate {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
   gap: var(--space-3) var(--space-5);
   max-inline-size: none;
@@ -61,10 +34,7 @@
 }
 
 .state-plate h2 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
+  row-gap: var(--space-3);
   margin: 0;
   font-size: var(--text-lg);
 }
@@ -79,16 +49,8 @@
   margin: 0;
 }
 
-/* Figures in table cells take the mono face with tabular digits. */
-.token-card time {
-  font-variant-numeric: tabular-nums;
-}
-
-/* About (DESIGN 6, "User menu"): the product, its version and commit, the Go
-   version, the licence and the project's address, on the About page and in
-   the dialog the user menu opens. The dialog has the shared dialog look (plates.css). */
-/* The wordmark stands above the heading's words, at most the width it is
-   drawn for, and shrinks with a narrow dialog. */
+/* About (DESIGN 6, "User menu"): the page and the user menu's dialog. */
+/* Shrinks with a narrow dialog. */
 .about__heading {
   display: grid;
   justify-items: start;
@@ -100,19 +62,16 @@
   block-size: auto;
 }
 
-/* The link to the project is a sentence's own, and a target of the floor's height (SPEC 17.2). */
+/* SPEC 17.2 */
 .about__source a {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--target-min);
 }
 
-/* The About list looks like the page facts but is its own class, so a page's
-   own `dl.facts` stays the only one on the page. */
+/* Its own class, so a page's dl.facts stays the only one. */
 .about__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+  column-gap: var(--space-5);
   min-inline-size: 0;
 }
 
@@ -131,8 +90,7 @@
   overflow-wrap: anywhere;
 }
 
-/* 8.16 The webhook list takes the world list's rows without the active
-   edge; a row's title is its kind, then its host in the muted colour. */
+/* 8.16 The webhook list. */
 .webhook-list .webhook-list__title {
   font-size: var(--text-md);
   color: var(--color-heading);
@@ -143,15 +101,13 @@
   font-weight: 400;
 }
 
-/* The account page's explanation, where no form can follow it. */
 .account-intro {
   display: grid;
   gap: var(--space-3);
   max-inline-size: var(--measure);
 }
 
-/* ---- The public mods page (SPEC 9.16, DESIGN 8.20): a plain list of the
-   running world's mods, one row each, with any marks in words beside it. ---- */
+/* Public mods (SPEC 9.16, DESIGN 8.20). */
 .public-world {
   display: grid;
   gap: var(--space-3);
@@ -164,18 +120,14 @@
 }
 
 .public-mods > li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
+  row-gap: var(--space-1);
   min-block-size: var(--target-min);
   padding-block: var(--space-2);
   border-block-end: var(--border-width) solid var(--color-line);
   max-inline-size: none;
 }
 
-/* The download link makes the 24 px target floor (SPEC 17.2) without
-   making its row taller. */
+/* The 24 px floor (SPEC 17.2) without a taller row. */
 .public-mods__name {
   min-inline-size: 0;
   padding-block: var(--space-1);
@@ -191,22 +143,17 @@
 }
 
 .public-mods__marks {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-1);
   padding: 0;
   list-style: none;
 }
 
-/* What the page shares gets half the card, not the narrow title column. */
 @container (min-width: 60rem) {
   .panel.setting-row:has(> .setting-row__head #public-mods-shares-heading) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
-/* The public mods page: the running world's card leads, and where the files
-   go is a note in a rail beside it. */
 @container (min-width: 56rem) {
   .public-world,
   .public-where {
@@ -240,8 +187,6 @@
   line-height: 1.6;
 }
 
-/* Public mods: Where the mods go as three numbered steps; the folder for
-   each system sits on its own line in a code box, to select and copy. */
 .where-steps {
   display: grid;
   gap: var(--space-4);
@@ -312,13 +257,9 @@
   user-select: all;
 }
 
-/* DESIGN 8.15 Audit log (SPEC 12.9). The filters are one row of controls that
-   wraps when it must. The entries are a table of six fixed columns; where the
-   section is too narrow for six columns each row becomes a compact block of
-   labelled values instead, so the page never scrolls sideways. */
+/* DESIGN 8.15 Audit log (SPEC 12.9): too narrow for six columns, each row
+   becomes a block, so the page never scrolls sideways. */
 .audit-filter {
-  display: flex;
-  flex-wrap: wrap;
   align-items: end;
 }
 
@@ -335,30 +276,17 @@
   max-inline-size: none;
 }
 
-/* The buttons may wrap under each other on a narrow screen at large text;
-   both slots are always there, so wrapping moves nothing between states. */
+/* Both slots are always there, so wrapping moves nothing. */
 .audit-filter > .actions {
   flex: 0 1 auto;
-  flex-wrap: wrap;
   min-inline-size: 0;
 }
 
-/* A control the audit log has no use for right now keeps its place unseen,
-   so the row around it does not move (DESIGN 6, "Controls stay put"). */
+/* DESIGN 6, "Controls stay put" */
 .audit-slot {
   visibility: hidden;
 }
 
-/* The pager: Newer then Older in two fixed slots, side by side where they
-   fit and one under the other on a narrow screen at large text. */
-.audit-pager {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
-/* The Audit log is one card like its sibling settings pages: the filter
-   row is the card's head band above a hairline, the entries under it. */
 .audit-panel {
   gap: var(--space-5);
 }
@@ -372,17 +300,19 @@
   display: flex;
 }
 
+.audit-pager {
+  row-gap: var(--space-3);
+}
+
 .audit-entries {
   container-type: inline-size;
 }
 
-/* Audit rows: every cell starts on the row's top line, so a wrapped detail
-   leaves the short cells level. A stacked row keeps its own spacing. */
+/* A wrapped detail leaves the short cells level. */
 .audit-table td {
   vertical-align: top;
 }
 
-/* The Audit log's column names stay in view while its rows scroll. */
 .audit-table thead th {
   position: sticky;
   inset-block-start: var(--pinned-room, 0px);
@@ -400,13 +330,8 @@
   overflow-wrap: anywhere;
 }
 
-/* The fixed columns keep their words whole and the detail takes what is left, so
-   one long detail never squeezes them. The time stays on one line, age included;
-   the user, token and world keep a floor of 12 characters, so a short value never
-   breaks, and still break inside a word when a 32-character value is wider. The
-   action keeps a floor of 16 characters and wraps only between words, so a long
-   label in another language (German runs to 52 characters) never pushes the table
-   past its container; from 64rem the container has room to keep it on one line. */
+/* The fixed columns keep their words; floors of 12 and 16 characters keep short
+   values whole without pushing the table past its container. */
 @container (width > 52rem) {
   .audit-table .audit-time {
     white-space: nowrap;
@@ -422,7 +347,6 @@
     overflow-wrap: anywhere;
   }
 
-  /* A user name is a word people read, so its floor fits the longest ordinary one. */
   .audit-table .audit-user {
     min-inline-size: 20ch;
   }
@@ -448,8 +372,7 @@
   }
 }
 
-/* An entry's world link is a full-size target that does not make its row taller
-   than the rows without one. */
+/* A full-size target that does not make its row taller. */
 .audit-table .audit-world a {
   display: inline-block;
   padding-block: calc((var(--target-min) - 1lh) / 2);
@@ -463,17 +386,20 @@
     display: block;
   }
 
-  .audit-table thead {
+  /* An empty cell is hidden from sight only, so screen readers still read
+     each cell under its column. */
+  .audit-table thead,
+  .audit-table td:empty {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+    white-space: nowrap;
   }
 
-  /* The action is the row's title; the other facts follow as label and
-     value pairs. The row carries the cells' padding, even on every side, so
-     its highlight keeps them clear of its edges (DESIGN 8.3). */
+  /* The row carries the cells' padding, so its highlight keeps them clear
+     (DESIGN 8.3). */
   .audit-table tr {
     display: flex;
     flex-wrap: wrap;
@@ -496,17 +422,6 @@
     font-size: var(--text-sm);
   }
 
-  /* An empty cell (no API token) is hidden from sight only, so screen
-     readers still count it and read each cell under its own column. */
-  .audit-table td:empty {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   .audit-table .audit-action {
     order: -1;
     flex: 1 1 100%;
@@ -521,7 +436,7 @@
     flex: 1 1 100%;
   }
 
-  /* A 32-character token name has no break point, and at large text it is wider than the row. */
+  /* A 32-character name has no break point. */
   .audit-table .audit-token {
     max-inline-size: 100%;
   }
@@ -533,14 +448,11 @@
   }
 }
 
-/* A token's name in an audit row keeps the row's height. */
 .audit-token .badge {
   padding-block: 0;
   line-height: 1.4;
 }
 
-/* The Audit log on a wide screen: compact 44 px rows at 14 px, the age
-   after each time in the quiet colour, and actions kept on one line. */
 @media (min-width: 64rem) {
   .audit-table td {
     padding-block: var(--space-2);
@@ -556,8 +468,7 @@
   }
 }
 
-/* DESIGN 8.21 API tokens (SPEC 12.10). Each token is a card that sizes itself from
-   its list, so the facts wrap under the name on a phone. */
+/* DESIGN 8.21 API tokens (SPEC 12.10). */
 .token-list {
   display: grid;
   gap: var(--space-3);
@@ -577,9 +488,6 @@
 }
 
 .token-card__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-2);
   margin: 0;
   font-size: var(--text-lg);
@@ -590,8 +498,6 @@
   letter-spacing: 0;
 }
 
-/* The expiry banner: one line per token, its Renew button at the end,
-   wrapping under the words when narrow. */
 .token-banner ul {
   display: grid;
   gap: var(--space-2);
@@ -601,11 +507,7 @@
 }
 
 .token-banner__line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
 }
 
 .token-banner__line > p {
@@ -614,13 +516,11 @@
   margin: 0;
 }
 
-/* Rows are as wide as their list, not the reading measure. */
 .token-list > li {
   max-inline-size: none;
 }
 
-/* Tokens and users: a card each on a phone; on a wide card one row each
-   under a row of column names, values centred on the row (as Worlds). */
+/* A card each on a phone; one row each on a wide card. */
 .token-head {
   display: none;
   color: var(--color-text-muted);
@@ -659,7 +559,6 @@
     font-weight: 400;
   }
 
-  /* A time's age takes the line under its date, in the quiet colour. */
   .token-card > .facts time > span:last-child:not(.nowrap) {
     display: block;
     color: var(--color-text-muted);
@@ -787,8 +686,6 @@
   }
 }
 
-/* Create a token: the name on the start side, the three scopes side by
-   side beside it, the notes and the foot bar across both. */
 .token-create {
   display: grid;
   gap: var(--space-4);
@@ -801,8 +698,6 @@
     align-items: start;
   }
 
-  /* The name and the scopes share a row; the notes and the foot bar run
-     across both columns. */
   .token-create > :not(.field, fieldset) {
     grid-column: 1 / -1;
   }
@@ -825,14 +720,12 @@
   }
 }
 
-/* A form inside a card that carries the heading: fields stacked, 16 px apart. */
 .form-stack {
   display: grid;
   gap: var(--space-4);
 }
 
-/* Inside a card, a token or user is a row between hairlines, not a card in
-   a card, at every width. */
+/* Not a card in a card. */
 .panel > .token-list {
   gap: 0;
 }
@@ -848,44 +741,31 @@
   border-block-start: var(--border-width) solid var(--color-line);
 }
 
-/* Revoke and Delete in a row of people or tokens are red words that gain
-   their outline only when pointed at, so a column of them does not shout. */
+/* Outlined only when pointed at, so a column of them does not shout. */
 .token-list .button--risky:not(:hover, :focus-visible) {
   border-color: transparent;
   box-shadow: none;
 }
 
-.token-list .button--remove:not(:hover, :focus-visible) {
-  border-color: transparent;
-}
-
-/* The admin-scope warning shows once Admin is the chosen scope; it stays
-   in the document, so the radio's description still reads it. */
+/* Kept in the document, so the radio's description still reads it. */
 .token-create:has(input[name="scope"]:checked):not(:has(#scope-admin:checked)) > #scope-admin-warning {
   display: none;
 }
 
-/* API tokens (DESIGN 8.21): one list under a head band that carries the
-   owner filter and MCP access, then the form that adds to it. */
+/* DESIGN 8.21 */
 .token-table {
   display: grid;
   gap: var(--space-3);
 }
 
 .token-table__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
 }
 
 .token-table__head h2 {
   margin: 0;
 }
 
-/* The owner filter: the list shows only the user's own tokens until All
-   tokens is chosen; each choice has its own empty line. */
 .token-table:has(#token-show-mine:checked) .token-card:not([data-mine]),
 .token-table:has(#token-show-mine:checked) #all-tokens-empty,
 .token-table:has(#token-show-mine:checked) .token-all-hint,
@@ -898,7 +778,7 @@
   margin: 0;
 }
 
-/* Each row closes with its own rule, so a filtered-out row leaves no double line. */
+/* So a filtered-out row leaves no double line. */
 @container (min-width: 52rem) {
   .token-list > .token-card + .token-card {
     border-block-start: 0;
@@ -915,7 +795,6 @@
   }
 }
 
-/* The token-created page: what was made and its secret. */
 .token-created {
   display: grid;
   gap: var(--space-5);
@@ -938,21 +817,10 @@
 }
 
 .token-created .exchange {
-  display: grid;
   gap: var(--space-5);
 }
 
-.token-created .field {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.token-created .field > .message {
-  margin: 0;
-  max-inline-size: none;
-}
-
-/* Focus lands on the result so it is read out; it is not a control, so no ring. */
+/* Not a control, so no ring. */
 .token-created__done:focus {
   outline: none;
 }
@@ -962,15 +830,12 @@
   border-block-start: var(--border-width) solid var(--color-line);
 }
 
-/* The webhook form swaps the address field and Pushover's keys (DESIGN 8.16). */
+/* DESIGN 8.16 */
 #webhook-url-field[hidden],
 #webhook-keys[hidden] {
   display: none;
 }
 
-/* The webhook form: each service is a 2-by-2 choice of framed options,
-   the address or keys beside it, the events in columns, and the save in
-   the same foot bar as the other settings forms. */
 .webhook-form__presets {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
@@ -983,8 +848,7 @@
   gap: var(--space-2) var(--space-5);
 }
 
-/* Once there is room, the four services sit two by two and the nine events
-   three by three, never a lone last item (DESIGN 8.16). */
+/* Never a lone last item (DESIGN 8.16). */
 @container (min-width: 30rem) {
   .webhook-form__presets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1009,8 +873,6 @@
   }
 }
 
-/* A webhook's Edit and Delete sit side by side at the row's end, each its
-   own width. */
 @media (min-width: 64rem) {
   .webhook-list > li > .facts ~ .actions {
     flex-direction: row;
@@ -1025,10 +887,8 @@
   }
 }
 
-/* Below the wide row every webhook lays out alike, as the Users list does:
-   its title and facts on top, then Edit and Delete under them, as wide as
-   the row. The row is a plain stack here, so the world list's column for
-   Switch does not apply. */
+/* The row is a plain stack here, so the world list's Switch column does not
+   apply. */
 @media (max-width: 63.99rem) {
   ul.webhook-list > li {
     display: flow-root;
@@ -1039,10 +899,7 @@
   }
 }
 
-/* A webhook's events are small chips, wrapping under the label. */
 .chips {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-1);
   margin: 0;
   padding: 0;
@@ -1065,15 +922,13 @@
   font-weight: 400;
 }
 
-/* Times and durations read as words in the interface face with tabular
-   figures; mono stays for what a machine wrote (versions, files, logs). */
+/* Times read in the interface face; mono stays for what a machine wrote. */
 .token-card time {
   font-family: var(--font-sans);
   font-size: var(--text-sm);
 }
 
-/* The audit log's token: one line, cut with an ellipsis, its full name in
-   the cell's own text for screen readers and on hover by the title. */
+/* Its full name stays in the cell's text and title. */
 @media (min-width: 64rem) {
   .audit-table td.audit-token {
     inline-size: 11rem;
@@ -1092,9 +947,7 @@
   }
 }
 
-/* ==== General settings: each group is a self-contained tile (title, one
-   line of help, then its fields stacked), two to a row on a laptop or wider
-   and one on a phone (DESIGN 8.15). */
+/* DESIGN 8.15 */
 form.general-grid.setting-rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1119,15 +972,12 @@ form.general-grid.setting-rows > .setting-row {
   border-block-start: var(--border-width) solid var(--color-line);
 }
 
-/* The tiles have no row gap, so the note's own padding keeps the hint's
-   12 px gap above the first tile, where it has always stood; its margin
-   stays 0 like every other form's. */
+/* No row gap, so the note's padding keeps the hint's gap; its margin stays 0. */
 form.general-grid.setting-rows > .required-note {
   margin: 0;
   padding-block-end: var(--space-3);
 }
 
-/* Each tile ends in its own padding, so the bar needs no gap of its own. */
 form.general-grid.setting-rows > .form-foot {
   margin-block-start: 0;
 }
@@ -1138,15 +988,7 @@ form.general-grid.setting-rows > .form-foot {
   }
 }
 
-@container (min-width: 84rem) {
-  form.general-grid.setting-rows {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 var(--space-6);
-  }
-}
-
-/* API tokens: the two ways in side by side as one row of state, so the
-   list and its form start higher (SPEC 12.10, 23.8). */
+/* SPEC 12.10, 23.8 */
 .access-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1163,21 +1005,14 @@ form.general-grid.setting-rows > .form-foot {
   }
 }
 
-form.general-grid.setting-rows .setting-row__head .hint {
-  margin: 0;
-}
-
 @container (min-width: 84rem) {
-  /* Inside a wide column a group's name and help sit beside its fields. */
   form.general-grid.setting-rows > .setting-row {
     grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
     gap: var(--space-5);
   }
 }
 
-/* ==== Token created: the secret and what was made on the start side,
-   where to use it beside them, so the page fills a wide screen with what
-   the person needs next. */
+/* Token created. */
 @container (min-width: 60rem) {
   .split.token-created-layout {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1190,23 +1025,16 @@ form.general-grid.setting-rows .setting-row__head .hint {
   gap: var(--space-5);
 }
 
-/* Its addresses are fields of one form, 16 px apart like any other's (DESIGN 7.2). */
+/* DESIGN 7.2 */
 .token-use .exchange {
-  display: grid;
   gap: var(--space-4);
 }
 
-.token-use .field {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.token-use > .message {
-  margin: 0;
+.token-use > .message,
+.token-created .field > .message {
   max-inline-size: none;
 }
 
-/* On a phone an address stands over its full-width Copy button. */
 @media (max-width: 39.99rem) {
   :is(.token-use, .token-created) .copy-field {
     display: grid;
@@ -1220,8 +1048,6 @@ form.general-grid.setting-rows .setting-row__head .hint {
   }
 }
 
-/* ==== API tokens: the create form leads, under the two access plates;
-   the scopes are three cards in a row and the token list follows. */
 .scope-cards {
   display: grid;
   gap: var(--space-2) var(--space-3);
@@ -1237,14 +1063,13 @@ form.general-grid.setting-rows .setting-row__head .hint {
   }
 }
 
-/* ==== A world's game settings (DESIGN 8.10). */
-/* Settings: the connected-players heading is an h2 for the outline but sits inside the admins fieldset, so it is set as an h3. */
+/* A world's game settings (DESIGN 8.10). */
+/* An h2 for the outline, set as an h3. */
 #connected-heading {
   font-size: var(--text-lg);
   line-height: 1.333;
   font-weight: 650;
 }
-/* Game settings' rows lay out by the width of the settings column. */
 .settings-wrap {
   container: settings / inline-size;
 }
@@ -1256,14 +1081,12 @@ form.general-grid.setting-rows .setting-row__head .hint {
   min-inline-size: 0;
 }
 
-/* The same gap between plates as main's own. */
 @media (min-width: 40rem) {
   .settings-main {
     gap: var(--space-5);
   }
 }
 
-/* Players connected now: one aligned row each, the name, then Make admin. */
 #settings-admins ul {
   display: grid;
   margin: 0;
@@ -1285,8 +1108,7 @@ form.general-grid.setting-rows .setting-row__head .hint {
   border-block-end: 0;
 }
 
-/* Settings form, defaults (SPEC 11.1): a checkbox with its hints below it,
-   the hints lined up under the label text (a 1.25rem box and the gap). */
+/* SPEC 11.1 */
 .setting-check {
   display: grid;
   gap: var(--space-1);
@@ -1295,6 +1117,7 @@ form.general-grid.setting-rows .setting-row__head .hint {
 
 .setting-check > .hint {
   margin-block: 0;
+  /* The checkbox's 1.25rem in controls.css; the two must match. */
   padding-inline-start: calc(1.25rem + var(--space-3));
 }
 
@@ -1306,8 +1129,7 @@ form.general-grid.setting-rows .setting-row__head .hint {
   font-weight: 600;
 }
 
-/* On a narrow form the unsaved count takes its own line over the actions,
-   so Cancel and Preview changes keep their words whole. */
+/* So Cancel and Preview changes keep their words whole. */
 @container settings (max-width: 36rem) {
   .form-foot:has(> #settings-unsaved:not(:empty)) {
     flex-wrap: wrap;
@@ -1318,7 +1140,6 @@ form.general-grid.setting-rows .setting-row__head .hint {
   }
 }
 
-/* The raw editor's link follows the form at every width. */
 .settings-raw-link {
   display: flex;
 }
@@ -1329,15 +1150,14 @@ form.general-grid.setting-rows .setting-row__head .hint {
   border-block-start: var(--border-width) solid var(--color-line);
 }
 
-/* A fieldset's floated legend is laid out as its first item, so it takes
-   the title's column. */
+/* A floated legend is laid out as the first item, so it takes the title's
+   column. */
 .settings > fieldset > legend {
   float: inline-start;
   inline-size: auto;
   margin: 0;
 }
 
-/* A group's name in a world's settings is a section heading: 20/26. */
 .settings > fieldset > legend {
   color: var(--color-heading);
   font-size: var(--text-xl);
@@ -1345,8 +1165,7 @@ form.general-grid.setting-rows .setting-row__head .hint {
   line-height: 1.3;
 }
 
-/* A control that saves on its own inside a larger form sits in a box with
-   its own button, so what each button saves is plain. */
+/* Its own box and button, so what each button saves is plain. */
 .own-save {
   padding: var(--space-3) var(--space-4) var(--space-4);
   background: var(--color-raised);
@@ -1354,7 +1173,6 @@ form.general-grid.setting-rows .setting-row__head .hint {
   border-radius: var(--radius-lg);
 }
 
-/* The connected players' heading, its hint and the list read as one block. */
 #connected-heading + .hint,
 #connected-hint + ul {
   margin-block-start: calc(var(--space-2) - var(--space-5));
@@ -1373,15 +1191,14 @@ form.general-grid.setting-rows .setting-row__head .hint {
   scroll-margin-block-start: var(--space-4);
 }
 
-/* Game settings' sub-pages: one fieldset each, the others kept in the form
-   but out of sight, so a save leaves them as they are (DESIGN 6). */
+/* Kept in the form but out of sight, so a save leaves them as they are (DESIGN
+   6). */
 .settings > fieldset[hidden],
 .settings-main > section.panel[hidden],
 form.settings[hidden] {
   display: none !important;
 }
 
-/* In its own card the whitelist switch needs no inner box of its own. */
 #settings-whitelist-enforce .own-save {
   padding: 0;
   background: none;
@@ -1389,8 +1206,6 @@ form.settings[hidden] {
   box-shadow: none;
 }
 
-/* The unsaved mark: a small orange dot before the foot bar's count of
-   changes and after each sub-page that holds some. */
 #settings-unsaved::before {
   content: "";
   flex: none;
@@ -1400,13 +1215,11 @@ form.settings[hidden] {
   background: var(--color-selected);
 }
 
-/* The note stays in the page while empty, so its status region is heard when it fills. */
+/* Kept while empty, so its status region is heard when it fills. */
 #settings-unsaved:empty::before {
   content: none;
 }
 
-/* ==== Game settings: the form at a working width, and beside it what
-   applies to all of it (the restart note) and the file behind it. */
 .settings-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1420,8 +1233,7 @@ form.settings[hidden] {
   min-inline-size: 0;
 }
 
-.settings-layout > .settings-note,
-.settings-aside > .actions {
+.settings-layout > .settings-note {
   margin: 0;
 }
 
@@ -1456,7 +1268,6 @@ form.settings[hidden] {
   }
 }
 
-/* A section's fields keep a working width rather than the plate's. */
 @container settings (min-width: 52rem) {
   .settings-main .setting-row__body {
     max-inline-size: 60rem;

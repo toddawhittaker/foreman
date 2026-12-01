@@ -506,7 +506,9 @@ under `pages/` are page parts.
 `TestPagePartsDoNotRestyleSharedComponents` in
 `internal/web/stylesheet_test.go` enforces it. The restyles that predate the
 rule are listed there in `pageRestylesToFix`, owned by issue #1017; that
-list only shrinks.
+list only shrinks. `TestStylesheetHasNoDeadSelectors` fails on a class or id
+selector that no template, script or Go string literal uses; a name built at
+run time goes in `builtNames` with where it is built.
 
 ## Pull requests
 

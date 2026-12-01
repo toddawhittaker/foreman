@@ -2,9 +2,9 @@
 // and about 0.8 s after the last change to the map's settings, for the planet
 // whose settings are open, or for every planet once "All planets" or Preview
 // map is chosen; the newest request wins and older ones are dropped.
-// It never moves focus. The large view opens each picture in the page, with
-// Previous, Next, zoom and panning; without script the picture link opens
-// the file. Another planet viewed is told as a "preview:planet" event.
+// It never moves focus. The large view (largeview.js) opens each picture in
+// the page, with Previous, Next, zoom and panning; without script the picture
+// link opens the file. Another planet viewed is told as a "preview:planet" event.
 // Vulcanus's demolisher territories, when their box is ticked, are asked
 // for after its picture arrives and drawn over it and in the large view.
 // On a wide screen the large view holds the viewed planet's own Resources and
@@ -56,12 +56,17 @@ window.foremanGenerate.whenForm(() => {
   // A settings change waits out the pause before its draw; the picture shown meanwhile is of older settings.
   let waiting = false;
   const drawn = newest(); // the draw on its way
-  let pendingInView = false; // whether that request was asked for by the large view
-  let drawing = ""; // the planet the request on its way is for, or "*" for every planet
-  let refreshing = 0; // htmx redraws of the settings still on their way
-  // The planet shown, blank for the first; the settings may say which planet is open.
   const open = document.getElementById("open-planet");
-  let viewing = open && open.value ? open.value : "";
+  // What the page and the large view (largeview.js) both read and change.
+  const state = {
+    pendingInView: false, // whether the draw on its way was asked for by the large view
+    drawing: "", // the planet the draw on its way is for, or "*" for every planet
+    refreshing: 0, // htmx redraws of the settings still on their way
+    // The planet shown, blank for the first; the settings may say which planet is open.
+    viewing: open && open.value ? open.value : "",
+    prep: null, // the download being prepared
+    starShown: false, // the large view shows the star map
+  };
   // Whether every planet is shown, small, rather than the viewed one, large.
   let showAll = false;
 
@@ -215,7 +220,7 @@ window.foremanGenerate.whenForm(() => {
     }
     if (one) nameDownload(one);
     // Only a picture already there is refreshed: show() on a missing one would draw again.
-    if (pictureLink(terrPlanet) && dialog && dialog.open && (viewing || firstPlanet()) === terrPlanet) show(terrPlanet);
+    if (pictureLink(terrPlanet) && dialog && dialog.open && (state.viewing || firstPlanet()) === terrPlanet) large.show(terrPlanet);
   }
 
   // A download says what it draws in, as its link asks for it.
@@ -275,19 +280,12 @@ window.foremanGenerate.whenForm(() => {
     if (link) link.querySelectorAll(".territories").forEach((o) => o.remove());
     const slot = terrSlot();
     if (slot) slot.replaceChildren();
-    largeRetry();
+    large.largeRetry();
     territoryDownloads();
   }
 
   function showTerritoryResult(slot, from) {
     slot.replaceChildren(...[...from.childNodes].map((n) => document.importNode(n, true)));
-  }
-
-  // The large view's Try again shows while the page's slot holds the failure.
-  function largeRetry() {
-    const retry = document.getElementById("large-territories-retry");
-    const slot = terrSlot();
-    if (retry) retry.hidden = !(slot && slot.querySelector("[data-territory-retry]"));
   }
 
   async function territories(say) {
@@ -302,7 +300,7 @@ window.foremanGenerate.whenForm(() => {
     // The working bar under the box says it is finding them; the slot under the picture waits empty.
     slot.replaceChildren();
     terrWorking(true);
-    largeRetry();
+    large.largeRetry();
     // The bar is hidden from screen readers, so the start is said.
     if (say) announce(slot.dataset.finding);
     const body = new URLSearchParams(new FormData(formEl()));
@@ -315,7 +313,7 @@ window.foremanGenerate.whenForm(() => {
       terrWorking(false);
       const failed = document.getElementById("territory-failed");
       if (failed) showTerritoryResult(slot, failed.content);
-      largeRetry();
+      large.largeRetry();
       // The sentence only, not the Try again button's label.
       const why = slot.querySelector(".message p");
       if (say && why) announce(words(why));
@@ -336,64 +334,10 @@ window.foremanGenerate.whenForm(() => {
     if (say) announce(words(slot));
   }
 
-  // The large view shows the same overlay as the picture it opened. Its copy
-  // uses the page's stripe pattern, so no id is there twice.
-  function largeOverlay(link) {
-    const map = document.querySelector("#large-view .map");
-    // The overlay is hidden from screen readers, so the dialog carries the
-    // page's sentence about it (SPEC 17.15), a line a sighted person does not need.
-    const said = document.getElementById("large-territory-counts");
-    if (said) said.textContent = "";
-    if (!map) return;
-    map.querySelectorAll(".territories").forEach((o) => o.remove());
-    const overlay = link && link.querySelector(".territories");
-    if (!overlay) return;
-    const copy = overlay.cloneNode(true);
-    copy.querySelectorAll("defs").forEach((d) => d.remove());
-    map.insertBefore(copy, map.querySelector(".pin"));
-    const counts = document.querySelector("#territory-result .territory-counts");
-    if (said && counts) said.textContent = words(counts);
-    placeLabels(places.large);
-  }
-
-  // The large view's own box (SPEC 5.6): shown while Vulcanus is the planet viewed, and the same
-  // choice as the page's, which is the one the form sends, or the hidden field that carries it
-  // while another planet is shown. It waits, unticked or not, while Vulcanus is drawn or the
-  // page's box is not there to take the choice.
-  function syncTerritoryBox(planet) {
-    const wrap = el("large-territories-box");
-    const largeBox = el("large-territories");
-    if (!wrap || !largeBox) return;
-    const here = planet === terrPlanet;
-    largeBox.checked = new FormData(formEl()).has("territories");
-    largeBox.disabled = !(here && pictureLink(terrPlanet) && terrBox());
-    largeRetry();
-    // A box going away under the focus hands it to the picture, as the settings do.
-    const lost = wrap.contains(document.activeElement) && !here;
-    wrap.hidden = !here;
-    if (lost) frame().focus();
-  }
-
-  // Ticking it ticks the page's box and goes the way that box does, so the territories are
-  // asked for or dropped, the downloads follow, and the view shows the result when it lands.
-  document.addEventListener("change", (e) => {
-    if (e.target.id !== "large-territories") return;
-    const box = terrBox();
-    if (!box) return;
-    box.checked = e.target.checked;
-    const slot = terrSlot();
-    largeStatus(box.checked && slot ? slot.dataset.finding : "");
-    box.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-
   document.addEventListener("click", (e) => {
     if (!e.target.closest("[data-territory-retry]")) return;
-    // The button goes with the message, so focus goes back to the box.
-    if (dialog && dialog.open) {
-      document.getElementById("large-territories").focus();
-      const slot = terrSlot();
-      largeStatus(slot ? slot.dataset.finding : "");
-    } else {
+    // The button goes with the message, so focus goes back to the box, the view's while it is open.
+    if (!large.focusTerritoryBox()) {
       const box = terrBox();
       if (box) box.focus();
     }
@@ -404,7 +348,7 @@ window.foremanGenerate.whenForm(() => {
   // shows a drawing line there, as the page does, not read out, and says
   // when the new map is ready.
   async function draw(say, change) {
-    if (refreshing > 0) return; // the redraw's end asks again, with the settings it brings
+    if (state.refreshing > 0) return; // the redraw's end asks again, with the settings it brings
     drop();
     dropAsked();
     waiting = false;
@@ -412,12 +356,12 @@ window.foremanGenerate.whenForm(() => {
     const body = new URLSearchParams(new FormData(formEl()));
     body.set("auto", "1");
     body.set("preview_view", showAll ? "all" : "one");
-    if (viewing && !showAll) body.set("planet", viewing);
+    if (state.viewing && !showAll) body.set("planet", state.viewing);
     const seed = formEl().querySelector("#generate-seed");
     const seedSent = seed ? seed.value : "";
     const req = drawn.start();
-    pendingInView = Boolean(dialog && dialog.open);
-    drawing = showAll ? "*" : viewing || firstPlanet();
+    state.pendingInView = Boolean(dialog && dialog.open);
+    state.drawing = showAll ? "*" : state.viewing || firstPlanet();
     setStatus(true);
     let html;
     try {
@@ -443,7 +387,7 @@ window.foremanGenerate.whenForm(() => {
     endPrep(tr("js.preview.prepare_canceled"));
     swap(fresh);
     keepPageAmounts();
-    offerStarMap();
+    large.offerStarMap();
     const after = terrBox();
     if (ticked !== null && after && after.checked !== ticked) {
       after.checked = ticked;
@@ -470,9 +414,9 @@ window.foremanGenerate.whenForm(() => {
     if (dialog && dialog.open) {
       // Only a reply with the viewed planet's picture is shown; anything else
       // is said and ends here, so a failing preview is never asked for again.
-      const planet = viewing || firstPlanet();
+      const planet = state.viewing || firstPlanet();
       if (!error && pictureLink(planet)) {
-        show(planet);
+        large.show(planet);
         announce(change ? tr("js.generate.preview_ready") : el("large-title").textContent);
       } else if (error) announce(words(error));
       return;
@@ -726,8 +670,8 @@ window.foremanGenerate.whenForm(() => {
   // it is the one "One planet" will show (DESIGN 8.8).
   document.addEventListener("settings:planet", (e) => {
     const planet = e.detail.planet;
-    if (planet === (viewing || firstPlanet())) return;
-    viewing = planet;
+    if (planet === (state.viewing || firstPlanet())) return;
+    state.viewing = planet;
     if (showAll) return;
     e.preventDefault();
     draw(true);
@@ -738,19 +682,19 @@ window.foremanGenerate.whenForm(() => {
   function followSettings() {
     const held = document.getElementById("open-planet");
     const rows = [...document.querySelectorAll("#map-settings [data-planet]")].map((d) => d.dataset.planet);
-    if (held && held.value) viewing = held.value;
-    else if (rows.length && !rows.includes(viewing)) viewing = "";
+    if (held && held.value) state.viewing = held.value;
+    else if (rows.length && !rows.includes(state.viewing)) state.viewing = "";
     known = [];
   }
 
   document.body.addEventListener("htmx:beforeRequest", (e) => {
     if (isRefresh(e)) {
-      refreshing++;
+      state.refreshing++;
       drop();
       // The redraw replaces the settings' rows, so the fields go home first. This
       // covers only a redraw started while the view is open; one already on its
       // way when the view opens keeps fillPanel waiting until it lands.
-      putBack();
+      large.putBack();
     }
     // Preview map asks for every planet; later automatic draws keep showing
     // them all, and a newer one cancels it.
@@ -770,29 +714,21 @@ window.foremanGenerate.whenForm(() => {
     territories(false);
     amounts();
     // As a draw's reply does: the open view shows the new picture, never the old section's.
-    const planet = viewing || firstPlanet();
-    if (dialog && dialog.open && !document.querySelector("#preview .message") && pictureLink(planet)) show(planet);
+    const planet = state.viewing || firstPlanet();
+    if (dialog && dialog.open && !document.querySelector("#preview .message") && pictureLink(planet)) large.show(planet);
   });
   document.body.addEventListener("htmx:afterRequest", (e) => {
     if (!isRefresh(e)) return;
-    refreshing = Math.max(0, refreshing - 1);
-    if (refreshing === 0) followSettings();
-    if (refreshing === 0 && dialog && dialog.open) fillPanel(viewing || firstPlanet());
+    state.refreshing = Math.max(0, state.refreshing - 1);
+    if (state.refreshing === 0) followSettings();
+    if (state.refreshing === 0 && dialog && dialog.open) large.fillPanel(state.viewing || firstPlanet());
     // A redraw that ends while Preview map runs leaves that preview to finish.
-    if (refreshing === 0 && !isBusy(button())) soon();
+    if (state.refreshing === 0 && !isBusy(button())) soon();
   });
 
-  // The large view: a picture viewer over a scrolling frame (DESIGN 8.8).
-  // Zoom is a factor of the fitted size, from 1 up to the larger of 8 and
-  // 8 CSS pixels per tile; scrolling keeps the pin inside the picture.
-  // Zoom and pan come from viewer.js; it is attached with the dialog below.
-  let viewer = null;
-  const zoomTo = (next, x, y) => viewer.zoomTo(next, x, y);
-  let tiles = 0; // the shown picture's width in tiles
-  let starShown = false; // the large view shows the star map
+  // The page's language, for the labels' numbers, and an element by its id.
   const lang = document.documentElement.lang || undefined;
   const el = (id) => document.getElementById(id);
-  const frame = () => el("large-frame");
 
   // One planet's resource amounts (SPEC 5.6), in two places, each with its
   // own box, off on load and kept while the page lives: the large view, and
@@ -818,7 +754,7 @@ window.foremanGenerate.whenForm(() => {
       slot: "large-amounts-result", news: "large-amounts-news", status: "large-status", overlays: "#large-view .resources",
       shown: viewOpen,
       // The star map has no planet to count.
-      planet: () => (starShown ? "" : viewing || firstPlanet()),
+      planet: () => (state.starShown ? "" : state.viewing || firstPlanet()),
       map: () => largeMap(),
       ...newCount(),
     },
@@ -839,25 +775,6 @@ window.foremanGenerate.whenForm(() => {
     working(at.counting, on);
   }
 
-  // In the large view a count's note or error lies over the picture's top with a close button,
-  // so the header keeps one line and nothing moves (DESIGN 8.8). Returns where the message is.
-  function toastMessage(at, slot) {
-    const toast = el("large-amounts-toast");
-    const message = slot.querySelector(".message");
-    if (at !== places.large || !toast || !message) return slot;
-    el("large-amounts-toast-body").replaceChildren(message);
-    toast.hidden = false;
-    return toast;
-  }
-
-  function hideToast() {
-    const toast = el("large-amounts-toast");
-    if (!toast) return;
-    if (toast.contains(document.activeElement)) el(places.large.box).focus();
-    toast.hidden = true;
-    el("large-amounts-toast-body").replaceChildren();
-  }
-
   // Clears one place; the other keeps its own count, labels and list.
   function clearAmounts(at) {
     const slot = el(at.slot);
@@ -865,7 +782,7 @@ window.foremanGenerate.whenForm(() => {
     if (slot && slot.contains(document.activeElement)) el(at.box).focus();
     if (slot) slot.replaceChildren();
     if (at === places.large) {
-      hideToast();
+      large.hideToast();
       const text = el("large-amounts-text");
       if (text && text.contains(document.activeElement)) el(at.box).focus();
       if (text) text.replaceChildren();
@@ -933,7 +850,7 @@ window.foremanGenerate.whenForm(() => {
       unsayStart();
       const failed = el("resource-failed");
       if (failed) slot.replaceChildren(failed.content.cloneNode(true));
-      sayAmounts(at, toastMessage(at, slot));
+      sayAmounts(at, large.toastMessage(at, slot));
       return;
     }
     if (req.stale()) return;
@@ -947,7 +864,7 @@ window.foremanGenerate.whenForm(() => {
     if (result.hasAttribute("data-kept")) markCounted(planet);
     amountDownloads();
     if (at === places.large) {
-      largeDownload(planet);
+      large.largeDownload(planet);
       // Beside the map's settings, the list goes last in their column, out of the header (DESIGN 8.8).
       const panel = el("large-settings");
       const list = slot.querySelector(".resource-text");
@@ -958,7 +875,7 @@ window.foremanGenerate.whenForm(() => {
     if (overlay && map) writeLabels(at, map, map.insertBefore(document.importNode(overlay, true), map.querySelector(".pin")));
     // An error or a count of no patches is said by its message, not "ready".
     if (slot.querySelector(".message")) unsayStart();
-    sayAmounts(at, toastMessage(at, slot));
+    sayAmounts(at, large.toastMessage(at, slot));
   }
 
   // A download that asks for amounts or territories never comes out plain or
@@ -966,7 +883,6 @@ window.foremanGenerate.whenForm(() => {
   // that has nothing held yet, one at a time, saying which planet of how
   // many, with Cancel. A planet that fails is named, with Try again and, for
   // the zip, the zip without it. What is counted stays held for the page.
-  let prep = null; // the download being prepared
 
   function prepSteps(href) {
     const url = new URL(href, location.href);
@@ -985,20 +901,20 @@ window.foremanGenerate.whenForm(() => {
 
   // A count asked for now would be of the form's settings, newer than the
   // pictures shown, so a preparation waits until they are drawn.
-  const redrawing = () => Boolean(drawn.pending || waiting || refreshing > 0 || isBusy(button()));
+  const redrawing = () => Boolean(drawn.pending || waiting || state.refreshing > 0 || isBusy(button()));
 
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest("#preview a.download, #large-download");
     if (!a) return;
-    if (prep) {
+    if (state.prep) {
       e.preventDefault();
       // One download is prepared at a time; another link says so.
       // The same link says where its preparation is; another says one is on its way.
-      const news = a === prep.a ? words(prep.block.querySelector("[data-hook=prep-failed]").hidden ? prep.block.querySelector("[data-prep-wait] .working__text") : prep.block.querySelector("[data-hook=prep-failed]")) : tr("js.preview.prepare_busy");
+      const news = a === state.prep.a ? words(state.prep.block.querySelector("[data-hook=prep-failed]").hidden ? state.prep.block.querySelector("[data-prep-wait] .working__text") : state.prep.block.querySelector("[data-hook=prep-failed]")) : tr("js.preview.prepare_busy");
       // Another link is offered the Cancel of the one on its way.
-      if (a !== prep.a) prep.block.querySelector("[data-prep-cancel]").focus();
+      if (a !== state.prep.a) state.prep.block.querySelector("[data-prep-cancel]").focus();
       owed = news;
-      announce(news, prep.inView);
+      announce(news, state.prep.inView);
       return;
     }
     const plan = prepSteps(a.getAttribute("href"));
@@ -1014,27 +930,27 @@ window.foremanGenerate.whenForm(() => {
     if (inView) dialog.querySelector(".large-view__stage").prepend(block);
     // The zip's link sits in a paragraph, which cannot hold the block's own.
     else (a.parentElement.tagName === "P" ? a.parentElement : a).after(block);
-    prep = { a, block, inView, planet: plan.steps[0].planet, href: a.getAttribute("href"), ...plan, at: 0, ctrl: null };
+    state.prep = { a, block, inView, planet: plan.steps[0].planet, href: a.getAttribute("href"), ...plan, at: 0, ctrl: null };
     block.querySelector("[data-prep-cancel]").addEventListener("click", () => endPrep(tr("js.preview.prepare_canceled")));
-    block.querySelector("[data-prep-retry]").addEventListener("click", () => runPrep(prep));
+    block.querySelector("[data-prep-retry]").addEventListener("click", () => runPrep(state.prep));
     block.querySelector("[data-prep-without]").addEventListener("click", () => {
-      const step = prep.steps[prep.at];
-      const url = new URL(prep.href, location.href);
+      const step = state.prep.steps[state.prep.at];
+      const url = new URL(state.prep.href, location.href);
       url.searchParams.append("without", step.planet);
-      prep.href = url.pathname + url.search;
-      prep.steps.splice(prep.at, 1);
-      prep.count--;
-      runPrep(prep);
+      state.prep.href = url.pathname + url.search;
+      state.prep.steps.splice(state.prep.at, 1);
+      state.prep.count--;
+      runPrep(state.prep);
     });
-    runPrep(prep);
+    runPrep(state.prep);
   });
 
   // Ends the preparation, saying why when there is something to say; focus
   // in the block goes back to the link.
   function endPrep(said) {
-    if (!prep) return;
-    const p = prep;
-    prep = null;
+    if (!state.prep) return;
+    const p = state.prep;
+    state.prep = null;
     if (p.ctrl) p.ctrl.abort();
     if (p.block.contains(document.activeElement)) p.a.focus();
     p.block.remove();
@@ -1073,7 +989,7 @@ window.foremanGenerate.whenForm(() => {
       };
       p.ctrl = new AbortController();
       const why = await prepStep(step, p.ctrl.signal, block, tell);
-      if (prep !== p) return;
+      if (state.prep !== p) return;
       if (why) {
         // Focus on the download or in its block goes to the first choice, so the failure is not passed by.
         const here = document.activeElement;
@@ -1269,13 +1185,6 @@ window.foremanGenerate.whenForm(() => {
   }
   const firstPlanet = () => planets()[0] || "";
 
-  // The large view's steps: the star map first when the page has one (SPEC 5.6), then the planets.
-  const STAR = ":starmap";
-  // One planet's view keeps the star map in a template, out of the page.
-  const starLink = () => document.querySelector("#preview a.picture[data-starmap]") || (el("starmap-step") && el("starmap-step").content.querySelector("a.picture"));
-  const steps = () => (starLink() ? [STAR, ...planets()] : planets());
-  const stepName = (at) => (at === STAR ? words(starLink().closest("figure").querySelector("figcaption")) : nameOf(at));
-
   function nameOf(planet) {
     const pick = el("preview-planets");
     const option = pick && [...pick.options].find((o) => o.value === planet);
@@ -1285,434 +1194,13 @@ window.foremanGenerate.whenForm(() => {
     return caption ? caption.textContent.trim() : planet;
   }
 
-  // The planet's own Resources and Terrain fields, moved into the large view
-  // while it is open and put back where they were when it closes, so there
-  // is one copy of each and the form sends, checks and resets them as ever
-  // (DESIGN 8.8). The style sheet shows them only where the view is wide
-  // enough; elsewhere they wait unseen until the view closes.
-  let moved = []; // each field group moved, and the mark where it goes back
-  let panelPlanet = "";
-  function putBack() {
-    moved.forEach(({ node, mark }) => mark.replaceWith(node));
-    moved = [];
-    panelPlanet = "";
-    const panel = el("large-settings");
-    if (panel) panel.hidden = true;
-  }
-
-  // A tab's fields for one planet: its row's body, or on a world of one
-  // planet, the tab's groups. A tab that holds one planet's groups without a
-  // row on a world of several gives none, as they may be another planet's.
-  function fieldsOf(tab, planet) {
-    const fieldset = el("panel-" + tab);
-    if (!fieldset) return [];
-    const rows = [...fieldset.querySelectorAll(":scope > details[data-planet]")];
-    if (!rows.length) return planets().length <= 1 ? [...fieldset.children].filter((n) => n.tagName !== "LEGEND") : [];
-    const row = rows.find((d) => d.dataset.planet === planet);
-    const body = row && row.querySelector(":scope > .mapgen-body");
-    return body ? [body] : [];
-  }
-
-  function fillPanel(planet) {
-    const panel = el("large-settings");
-    // A settings redraw on its way would replace the rows moved; its end fills the view.
-    if (!panel || !dialog.open || planet === panelPlanet || refreshing > 0) return;
-    putBack();
-    for (const tab of ["resources", "terrain"]) {
-      const part = el("large-" + tab);
-      const nodes = fieldsOf(tab, planet);
-      part.hidden = nodes.length === 0;
-      nodes.forEach((node) => {
-        const mark = document.createComment("");
-        node.before(mark);
-        part.append(node);
-        moved.push({ node, mark });
-      });
-    }
-    // Shown for a planet without settings too, so the map and its arrows keep their place.
-    panel.hidden = false;
-    panelPlanet = planet;
-  }
-
-  // Another planet viewed is told to the page, so its settings row can follow.
-  function view(planet) {
-    const was = viewing || firstPlanet();
-    viewing = planet;
-    if (planet !== was) document.dispatchEvent(new CustomEvent("preview:planet", { detail: { planet } }));
-  }
-
-  // Measured from the picture itself, as the frame's own size is rounded.
-  function maxZoom(zoom) {
-    const fit = frame().querySelector(".map").getBoundingClientRect().width / zoom || 1;
-    return Math.max(8, (8 * (tiles || fit)) / fit);
-  }
-
-  // The arrows are named after the planets they lead to.
-  function nameArrows() {
-    const list = steps();
-    const many = list.length > 1;
-    el("large-prev").hidden = !many;
-    el("large-next").hidden = !many;
-    if (!many) return;
-    const at = Math.max(0, list.indexOf(starShown ? STAR : viewing || firstPlanet()));
-    const near = (by) => stepName(list[(at + by + list.length) % list.length]);
-    el("large-prev-name").textContent = tr("js.preview.previous", { planet: near(-1) });
-    el("large-next-name").textContent = tr("js.preview.next", { planet: near(1) });
-  }
-
-  // The star map (SPEC 5.6) is the view's first step, zoomed and panned the
-  // same way; it has no planet to count or set, so the style sheet hides
-  // those controls while the dialog is marked. Its picture is a copy of the
-  // page's, which has no ids to repeat.
-  function showStarMap(link) {
-    if (prep && prep.inView) endPrep(tr("js.preview.prepare_canceled"));
-    clearAmounts(places.large);
-    largeOverlay(null);
-    putBack();
-    pictured = "";
-    // The settings column keeps its place, unseen, so the map and its controls do not move (DESIGN 8.8).
-    if (el("large-settings")) el("large-settings").hidden = false;
-    starShown = true;
-    dialog.setAttribute("data-starmap", "");
-    tiles = 0;
-    const map = largeMap();
-    map.querySelectorAll(".starmap").forEach((s) => s.remove());
-    const svg = link.querySelector(".starmap").cloneNode(true);
-    // Its planets are controls here, which a picture's role would hide (SPEC 17.20).
-    svg.setAttribute("role", "group");
-    const list = planets();
-    svg.querySelectorAll("g[data-location]").forEach((g) => {
-      const planet = g.dataset.location;
-      if (!list.includes(planet)) return;
-      g.dataset.step = planet;
-      g.setAttribute("role", "button");
-      g.setAttribute("tabindex", "0");
-      g.setAttribute("aria-label", nameOf(planet));
-    });
-    // Each label sits in a layer above every body, apart from its group; a click on it steps
-    // the same way, while the group stays the one control a keyboard reaches (DESIGN 8.23).
-    svg.querySelectorAll("text[data-label]").forEach((t) => {
-      if (list.includes(t.dataset.label)) t.dataset.step = t.dataset.label;
-    });
-    map.prepend(svg);
-    loadPictures(svg);
-    el("large-frame").removeAttribute("data-missing");
-    el("large-title").textContent = words(link.closest("figure").querySelector("figcaption"));
-    const download = link.closest("li").querySelector("a.download");
-    el("large-download").setAttribute("href", download.getAttribute("href"));
-    el("large-download-name").textContent = words(download);
-    el("large-download").hidden = false;
-    nameArrows();
-  }
-  // The header's "Star map" goes there in one click from a planet; it shows
-  // only while the preview has a star map (DESIGN 8.8).
-  function offerStarMap() {
-    const button = el("large-starmap");
-    if (button) button.hidden = starShown || !starLink();
-  }
-  // Each picture's zoom and the spot at the frame's middle, kept in memory while
-  // the page lives, so going back to a picture finds it as it was left; one not
-  // seen yet opens fitted (DESIGN 8.8). A picture of another size (a new
-  // preview size) finds every kept view dropped.
-  const starKey = "#starmap";
-  const views = new Map();
-  let pictured = ""; // the planet whose picture the view shows
-  const shownKey = () => (starShown ? starKey : viewing || firstPlanet());
-  function middle() {
-    const f = frame();
-    const box = f.getBoundingClientRect();
-    return { x: box.left + f.clientLeft + f.clientWidth / 2, y: box.top + f.clientTop + f.clientHeight / 2 };
-  }
-  function keepView() {
-    if (!dialog.open || frame().hasAttribute("data-missing")) return;
-    const r = frame().querySelector(".map").getBoundingClientRect();
-    const m = middle();
-    views.set(shownKey(), { zoom: viewer.zoom(), tiles, u: (m.x - r.left) / (r.width || 1), v: (m.y - r.top) / (r.height || 1) });
-  }
-  function restoreView(key) {
-    let kept = views.get(key);
-    if (kept && kept.tiles !== tiles) {
-      views.clear();
-      kept = null;
-    }
-    zoomTo(kept ? kept.zoom : 1);
-    if (!kept) return;
-    const r = frame().querySelector(".map").getBoundingClientRect();
-    const m = middle();
-    frame().scrollLeft += r.left + kept.u * r.width - m.x;
-    frame().scrollTop += r.top + kept.v * r.height - m.y;
-    keepView();
-  }
-
-  // The dialog's way to the star map, open or opening; the page's picture
-  // opens it and the header's button moves to it, both as one.
-  function toStarMap(link) {
-    showStarMap(link);
-    offerStarMap();
-    largeStatus("");
-    restoreView(starKey);
-  }
-  function endStarMap() {
-    if (!starShown) return;
-    starShown = false;
-    dialog.removeAttribute("data-starmap");
-    largeMap().querySelectorAll(".starmap").forEach((s) => s.remove());
-  }
-
-  // Shows a planet's picture, or draws it first when it has not been drawn.
-  // While the star map is shown, a redraw of the page leaves it there.
-  function show(planet) {
-    if (starShown) return false;
-    const link = pictureLink(planet);
-    // The view's download being prepared is of the planet shown; another planet ends it.
-    if (prep && prep.inView && prep.planet !== planet) endPrep(tr("js.preview.prepare_canceled"));
-    // A redraw of the picture shown keeps its view; another picture has its own.
-    const same = pictured === planet;
-    view(planet);
-    nameArrows();
-    offerStarMap();
-    fillPanel(planet);
-    syncTerritoryBox(planet);
-    if (!link) {
-      // The dialog names the planet at once and shows no other planet's picture meanwhile.
-      const name = nameOf(planet);
-      el("large-title").textContent = name;
-      el("large-frame").dataset.missing = "true";
-      el("large-download").hidden = true;
-      largeOverlay(null);
-      largeStatus(tr("js.preview.drawing", { planet: name }));
-      pictured = "";
-      draw(true);
-      return false;
-    }
-    // A draw on its way for another planet is dropped, or its reply would
-    // replace this picture and its link.
-    if (drawn.pending && drawing !== "*" && drawing !== planet) drop();
-    const img = link.querySelector("img");
-    const figure = link.closest("figure");
-    const name = figure.querySelector("figcaption").textContent.trim();
-    tiles = Number(img.getAttribute("width")) || img.naturalWidth;
-    el("large-title").textContent = name;
-    el("large-frame").removeAttribute("data-missing");
-    el("large-img").src = img.src;
-    el("large-img").alt = img.alt;
-    largeDownload(planet);
-    largeOverlay(link);
-    el("large-download").hidden = false;
-    pictured = planet;
-    // A bigger picture may allow more zoom, or a smaller one less.
-    if (dialog.open && same) zoomTo(viewer.zoom());
-    else if (dialog.open) restoreView(planet);
-    amounts();
-    return true;
-  }
-
-  // The view's download is the page's, asking for the amounts while the
-  // view's own box is ticked; they are counted first when none are held.
-  function largeDownload(planet) {
-    const link = pictureLink(planet);
-    if (!link) return;
-    const download = planetDownload(planet);
-    const href = askFor(download ? download.href : link.href, "amounts", ticked(places.large));
-    const q = new URL(href, location.href).searchParams;
-    const key = q.has("territories") ? (q.has("amounts") ? "js.preview.download_both" : "js.preview.download_territories") : q.has("amounts") ? "js.preview.download_amounts" : "js.preview.download";
-    el("large-download").setAttribute("href", href);
-    el("large-download-name").textContent = tr(key, { planet: nameOf(planet) });
-  }
-
-  function step(by) {
-    const list = steps();
-    if (list.length < 2) return;
-    const at = Math.max(0, list.indexOf(starShown ? STAR : viewing || firstPlanet()));
-    goTo(list[(at + by + list.length) % list.length]);
-  }
-
-  function goTo(to) {
-    if (to === STAR) {
-      toStarMap(starLink());
-      announce(el("large-title").textContent);
-      return;
-    }
-    // Each picture keeps its own zoom; show restores the planet's.
-    endStarMap();
-    if (!show(to)) return;
-    announce(el("large-title").textContent);
-  }
-
-  if (dialog) {
-    viewer = window.ForemanViewer.attach(frame(), {
-      map: () => frame().querySelector(".map"),
-      most: maxZoom,
-      buttons: { in: el("large-in"), out: el("large-out") },
-      say: largeStatus,
-      // The labels are placed for the new size now, not a frame later, so no
-      // label is ever seen where it meets another at the size shown.
-      zoomed: () => {
-        placeAll();
-        keepView();
-      },
-    });
-    frame().addEventListener("scroll", keepView, { passive: true });
-    document.addEventListener("click", (e) => {
-      const link = e.target.closest("#preview a.picture");
-      // A click with a modifier still opens the picture as the browser would.
-      if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      redrawn = false;
-      if (link.hasAttribute("data-starmap")) {
-        dialog.showModal();
-        toStarMap(link);
-        return;
-      }
-      show(link.dataset.planet);
-      largeStatus("");
-      dialog.showModal();
-      // Before the zoom is set, as the settings narrow the picture's frame.
-      fillPanel(link.dataset.planet);
-      restoreView(link.dataset.planet);
-      amounts();
-    });
-    el("large-prev").addEventListener("click", () => step(-1));
-    el("large-next").addEventListener("click", () => step(1));
-    el("large-close").addEventListener("click", () => dialog.close());
-    // A planet on the star map steps to it (SPEC 5.6). A pan is no click: the
-    // same 6 px the viewer allows a tap. The frame captures the pointer, and a
-    // tap on a zoomed map centres its spot before the click comes, so the
-    // planet is the one under the pointer when it went down.
-    let down = null;
-    const stepAt = (at) => {
-      const g = at && at.closest && at.closest(".starmap [data-step]");
-      return g && frame().contains(g) ? g.dataset.step : null;
-    };
-    frame().addEventListener("pointerdown", (e) => {
-      down = { x: e.clientX, y: e.clientY, planet: stepAt(document.elementFromPoint(e.clientX, e.clientY)) };
-    }, true);
-    const planetAt = (e) => {
-      if (!starShown) return null;
-      return e.detail && down ? down.planet : stepAt(e.target);
-    };
-    frame().addEventListener("click", (e) => {
-      if (e.detail && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 6) return;
-      const planet = planetAt(e);
-      if (!planet) return;
-      goTo(planet);
-      frame().focus();
-    });
-    frame().addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      const planet = planetAt(e);
-      if (!planet) return;
-      e.preventDefault();
-      goTo(planet);
-      frame().focus();
-    });
-    // The header's button is the star map's step, as Previous from the first
-    // planet; it goes as the star map comes, so focus goes to the map.
-    el("large-starmap").addEventListener("click", () => {
-      if (!starLink()) return;
-      goTo(STAR);
-      frame().focus();
-    });
-    // A settings field the view hides as it narrows gives the focus to the map,
-    // whether the browser has already dropped it or not.
-    new ResizeObserver(() => {
-      const panel = el("large-settings");
-      if (!dialog.open || !panel || panel.checkVisibility()) return;
-      const at = document.activeElement;
-      if (panel.contains(at) || at === document.body || at === dialog) frame().focus();
-    }).observe(dialog);
-    // A picture the server no longer has (kept 15 minutes) is drawn again,
-    // once; the frame shows nothing meanwhile rather than a broken image.
-    let redrawn = false;
-    el("large-img").addEventListener("load", () => { redrawn = false; });
-    el("large-img").addEventListener("error", () => {
-      if (!dialog.open || el("large-img").getAttribute("src") === "data:,") return;
-      el("large-frame").dataset.missing = "true";
-      if (redrawn) {
-        const message = document.getElementById("preview-failed");
-        const text = message ? message.content.querySelector(".message").textContent : "";
-        largeStatus(text.replace(/\s+/g, " ").trim());
-        return;
-      }
-      redrawn = true;
-      largeStatus(status ? status.dataset.text : "");
-      draw(true);
-    });
-
-    // The arrows step between planets; a zoomed picture with focus scrolls
-    // with them instead. The browser's own zoom keys are left alone, and a
-    // settings field keeps every key of its own (Escape still closes).
-    const arrows = { ArrowLeft: -1, ArrowRight: 1 };
-    // Tab goes round the view's controls and never out of it to the browser:
-    // the last one leads back to the first, and Shift+Tab the other way.
-    const stops = () => [...dialog.querySelectorAll("a[href],button,input,select,textarea,[tabindex]")]
-      .filter((n) => !n.disabled && n.tabIndex >= 0 && n.checkVisibility({ visibilityProperty: true }));
-    dialog.addEventListener("keydown", (e) => {
-      if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey) return;
-      const all = stops();
-      const to = e.shiftKey ? (e.target === all[0] ? all.at(-1) : null) : (e.target === all.at(-1) ? all[0] : null);
-      if (!to) return;
-      to.focus();
-      e.preventDefault();
-    });
-    dialog.addEventListener("keydown", (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      // The settings keep their keys; the amounts list at their foot is not a setting, so the map keeps its keys there.
-      if (e.target.closest && e.target.closest("#large-settings") && !e.target.closest("#large-amounts-text")) return;
-      const panning = e.target === frame() && viewer.zoom() > 1;
-      // Stepping would end a download being prepared here, so the arrows wait (SPEC 17.1).
-      if (arrows[e.key] && !panning && prep && prep.inView) {
-        e.preventDefault();
-        // Said once per preparation; later presses stay quiet.
-        if (!prep.waitSaid) largeStatus(tr("js.preview.prepare_planets_wait"));
-        prep.waitSaid = true;
-      }
-      else if (arrows[e.key] && !panning) step(arrows[e.key]);
-      else if (!viewer.zoomKey(e)) return;
-      e.preventDefault();
-    });
-    // Focus goes back to the picture shown, which is the one that opened it
-    // or, after Next, its neighbour.
-    // A planet still being drawn when the dialog closes is dropped: its reply
-    // would swap the picture that has the focus away.
-    el("large-amounts").addEventListener("change", (e) => {
-      if (e.target.checked) amounts(places.large);
-      else clearAmounts(places.large);
-      largeDownload(viewing || firstPlanet());
-    });
-    // Closed, the message stays gone for this picture's count; the next count brings its own.
-    el("large-amounts-toast-close").addEventListener("click", hideToast);
-    dialog.addEventListener("close", () => {
-      // The view's amounts go with it; the page's stay as they are.
-      clearAmounts(places.large);
-      if (prep && prep.inView) endPrep(tr("js.preview.prepare_canceled"));
-      putBack();
-      if (starShown) {
-        endStarMap();
-        // From a template the star map has no picture on the page, so focus goes to the planet's.
-        const star = starLink();
-        const seen = star && star.isConnected ? star : document.querySelector("#preview a.picture[data-planet]");
-        if (seen) seen.focus();
-        amounts(places.page);
-        if (places.page.unsaid) sayAmounts(places.page, el(places.page.slot));
-        return;
-      }
-      let link = pictureLink(viewing);
-      if (!link) {
-        // The close event comes a moment after the dialog shuts, so a planet
-        // picked on the page meanwhile is already being drawn; it is kept.
-        if (drawn.pending && !pendingInView) return;
-        if (drawn.pending) drop();
-        link = document.querySelector("#preview a.picture[data-planet]");
-        if (link) show(link.dataset.planet);
-      }
-      if (link) link.focus();
-      // Counted only now when the page's picture changed while the view was open;
-      // a count that landed meanwhile is said now, once.
-      amounts(places.page);
-      if (places.page.unsaid) sayAmounts(places.page, el(places.page.slot));
-    });
-  }
+  // The large view, with what it shares with the page; it calls back through these names.
+  const large = window.foremanLargeView({
+    state, tr, el, words, formEl, dialog, status, drawn, places, ticked, largeMap,
+    pictureLink, planetDownload, askFor, nameOf, planets, firstPlanet,
+    announce, largeStatus, draw, drop, endPrep, amounts, clearAmounts, sayAmounts,
+    placeLabels, placeAll, loadPictures, terrPlanet, terrBox, terrSlot,
+  });
 
   // A page restored from the back-forward cache draws from its fields again.
   window.addEventListener("pageshow", (e) => { if (e.persisted) draw(false); });

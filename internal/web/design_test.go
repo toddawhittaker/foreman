@@ -91,9 +91,9 @@ func TestDesignPageDrawsTheComponentsAsThePagesDo(t *testing.T) {
 	hn := newHarness(t, nil)
 	body := hn.get(PathDesign, withCookie(hn.signIn())).Body.String()
 	for _, want := range []string{
-		`<header class="site">`, `class="menu__user"`,
+		`<header class="site inline-row">`, `class="menu__user"`,
 		`class="subnav subnav--worlds"`, `class="subnav subnav--settings"`, `aria-label="Server pages"`, `aria-label="World pages"`,
-		`class="flow-steps"`, `class="segmented"`, `class="tablist"`, `class="pager result-pager"`,
+		`class="flow-steps"`, `class="segmented"`, `class="tablist"`, `class="result-pager"`,
 		`class="server-grid"`, `class="links card shortcuts"`, `class="panel card recent-snaps"`, `class="section-head"`,
 		`sse-swap="control"`, `sse-swap="facts"`, `class="plate__band"`, `class="mod-status"`,
 	} {
