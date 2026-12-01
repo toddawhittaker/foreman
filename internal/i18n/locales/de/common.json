@@ -94,5 +94,6 @@
   "common.dropzone.wrong_type": "{file} ist keine {types}-Datei. Wähle eine Datei, die auf {types} endet.",
   "common.dropzone.too_big": "{file} ist größer als {limit}. Wähle eine kleinere Datei.",
   "common.dropzone.one_file": "Wähle jeweils nur eine Datei.",
-  "common.swap.failed": "Die Antwort von Foreman ist nicht angekommen. Lade die Seite neu, um zu sehen, ob die Änderung übernommen wurde."
+  "common.swap.failed": "Die Antwort von Foreman ist nicht angekommen. Lade die Seite neu, um zu sehen, ob die Änderung übernommen wurde.",
+  "common.swap.working": "Arbeitet"
 }
