@@ -494,6 +494,10 @@ test("beside a running game the memory question is drawn in place, and its answe
   await setMark(page);
   await redrawn(page, "main", () => ui.draw(page).click());
   await expect(ui.confirm(page)).toBeVisible();
+  // The answer's button takes Draw's id, so focus comes back to it, and the memory note describes it
+  // (Epic 13, ruling 9).
+  await expect(ui.confirm(page)).toBeFocused();
+  await expect(ui.confirm(page)).toHaveAccessibleDescription(/memory/i);
   await redrawn(page, "main", () => ui.confirm(page).click());
   await expect(ui.base(page)).toBeVisible(live);
   expect(await mark(page)).toBe(1);
