@@ -1,10 +1,21 @@
 // Tab rows that scroll sideways (DESIGN 6, "Sub-navigation"): the current
 // tab is brought fully into view, and data-more names the edge that has
-// more tabs past it, so the style sheet can fade that edge.
+// more tabs past it, so the style sheet can fade that edge. A row inside
+// <main> comes again with each in-place swap, and is set up again.
 (() => {
   "use strict";
-  const rows = document.querySelectorAll(".subnav :is(ul, ol), .tablist");
-  for (const row of rows) {
+  // One listener for every row. A row swapped away is let go when the next
+  // one is set up, so a page swapped many times with no resize keeps none.
+  const rows = new Map();
+  const sweep = () => {
+    for (const row of rows.keys()) if (!row.isConnected) rows.delete(row);
+  };
+  window.addEventListener("resize", () => {
+    sweep();
+    for (const mark of rows.values()) mark();
+  });
+  window.foremanEach(".subnav :is(ul, ol), .tablist", (row) => {
+    sweep();
     const mark = () => {
       const max = row.scrollWidth - row.clientWidth;
       // Scroll positions are fractional, and negative in right-to-left text.
@@ -18,8 +29,16 @@
     };
     const current = row.querySelector("[aria-current], :checked + *, [aria-selected='true']");
     const reveal = () => {
+      // Only the row scrolls, never the page, which a swap may have left
+      // anywhere; its scroll padding keeps the tab clear of the faded edge.
       if (current && row.scrollWidth > row.clientWidth) {
-        current.scrollIntoView({ block: "nearest", inline: "nearest" });
+        const s = getComputedStyle(row);
+        const box = row.getBoundingClientRect();
+        const r = current.getBoundingClientRect();
+        const left = box.left + (parseFloat(s.scrollPaddingLeft) || 0);
+        const right = box.right - (parseFloat(s.scrollPaddingRight) || 0);
+        if (r.left < left) row.scrollLeft -= left - r.left;
+        else if (r.right > right) row.scrollLeft += r.right - right;
       }
       mark();
     };
@@ -27,8 +46,8 @@
     // The tabs widen once the web fonts arrive, which can push the current one part way out again.
     document.fonts.ready.then(reveal);
     row.addEventListener("scroll", mark, { passive: true });
-    window.addEventListener("resize", mark);
-  }
+    rows.set(row, mark);
+  });
 })();
 
 // A disclosure that is folded only on a phone (the Server page's Emergency

@@ -2,6 +2,8 @@ package web
 
 import (
 	"errors"
+	"fmt"
+	"hash/fnv"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -38,7 +40,7 @@ const loadErrorID = "load-save-error"
 
 func (s *server) saveRoutes() {
 	s.mux.HandleFunc("GET "+patternSaves, s.requireUser(s.handleSaves))
-	s.handleUpload("POST "+patternSaves, s.saveUploadLimit, s.requireUser(s.guardUpload(s.handleSaveUpload)))
+	s.handleUpload("POST "+patternSaves, withFraming(s.saveUploadLimit), s.requireUser(s.guardUpload(s.handleSaveUpload)))
 	s.handleLong("GET "+patternSave, s.requireUser(s.handleSaveDownload))
 	s.mux.HandleFunc("POST "+patternLoadSave, s.requireUser(s.handleLoadSave))
 }
@@ -56,6 +58,17 @@ type SaveRow struct {
 	// LoadValue is what the row's "Load next" button posts: the save's name,
 	// or empty on the newest row, so later autosaves still win (SPEC 7.11).
 	LoadValue string
+}
+
+// ButtonID is the row's "Load next" button id: a hash of the save's file
+// name, which may hold spaces and other characters an id should not. Keyed
+// to the save, not the row, so a save added meanwhile does not hand the id
+// to another row, and htmx's same-id focus return finds the save that was
+// pressed (Epic 13, ruling 9).
+func (r SaveRow) ButtonID() string {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(r.Name))
+	return fmt.Sprintf("load-next-%016x", h.Sum64())
 }
 
 // SavesPage is a world's saves (SPEC 5.11, DESIGN 8.3).

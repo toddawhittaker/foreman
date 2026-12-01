@@ -17,7 +17,7 @@
 <p class="page-intro" id="schedule-state">{{t "schedule.state.off"}}</p>
 {{- end}}
 {{- /* One card, as on the account page: how the restart works in the first column, its settings in the second (DESIGN 4). */}}
-<form method="post" action="{{.Path}}" class="panel setting-row" novalidate>
+<form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="panel setting-row" novalidate>
   <section class="setting-row__head" aria-labelledby="schedule-how-heading">
     <h2 id="schedule-how-heading">{{t "schedule.how.heading"}}</h2>
     <ol>

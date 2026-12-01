@@ -48,9 +48,10 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 	p.Draft, p.DraftLost = s.drafts.keep(token, u.ID, sum.ID, p.Form), lost
 	p.Generated = q.Get(generatedQuery) != ""
 	p.Imported = q.Get(importedQuery) != ""
-	// htmx swaps only a 2xx reply, so a redraw that finds a conflict or a
-	// portal failure still answers 200 for the page to show it.
-	if isHTMX(r) {
+	// A redraw of the plan from its own fix or remove link answers 200 even
+	// when it finds a conflict or a portal failure, as htmx swaps only a 2xx
+	// reply, and shows none of the page's one-time toasts.
+	if planRedraw(r) {
 		p.Redraw = true
 		s.page(w, r, http.StatusOK, u.Username, p)
 		return

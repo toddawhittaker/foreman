@@ -69,7 +69,7 @@
   <h2 id="archived-heading">{{t "worlds.world.archived.heading"}}</h2>
   <p class="hint">{{t "worlds.world.archived.text"}}</p>
   {{- if not .World.Newer}}
-  <form method="post" action="{{.UnarchivePath}}" class="actions">
+  <form method="post" action="{{.UnarchivePath}}" hx-post="{{.UnarchivePath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="actions">
     <button type="submit" class="button button--primary" id="act-unarchive">{{t "worlds.world.unarchive.button"}}</button>
   </form>
   {{- end}}
@@ -117,7 +117,7 @@
 </section>
 {{- end}}
 {{- if .CanFavorite}}
-<form method="post" action="{{.FavoritePath}}" class="panel card world-share__item" novalidate aria-labelledby="favorite-heading" data-tips>
+<form method="post" action="{{.FavoritePath}}" hx-post="{{.FavoritePath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="panel card world-share__item" novalidate aria-labelledby="favorite-heading" data-tips>
   <div class="world-share__head">
     <div class="setting-row__title">
       <h2 id="favorite-heading">{{t "favorites.make.heading"}}</h2>
@@ -190,7 +190,7 @@
     {{- end}}
   </div>
 </section>
-<form method="post" action="{{.RenamePath}}" class="setting-row" novalidate aria-labelledby="rename-heading">
+<form method="post" action="{{.RenamePath}}" hx-post="{{.RenamePath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="setting-row" novalidate aria-labelledby="rename-heading">
   <div class="setting-row__head">
     <h2 id="rename-heading">{{t "worlds.world.rename.heading"}}</h2>
     <p class="hint" id="name-hint">{{t "worlds.world.rename.text"}}</p>
@@ -203,7 +203,7 @@
       <div class="inline-row">
         <input id="name" name="name" type="text" value="{{.Name}}" required maxlength="100"
           {{- if not .NameError.IsZero}} aria-invalid="true" aria-describedby="name-hint name-error"{{else}} aria-describedby="name-hint"{{end}}>
-        <button type="submit" class="button">{{t "worlds.world.rename.button"}}</button>
+        <button type="submit" class="button" id="rename-submit">{{t "worlds.world.rename.button"}}</button>
       </div>
       {{- if not .NameError.IsZero}}
       <p class="error" id="name-error"><strong>{{t "common.error.label"}}</strong> {{msg .NameError}}</p>
@@ -235,7 +235,7 @@
   </div>
   <div class="setting-row__body">
     {{- if not .World.Active}}
-    <form method="post" action="{{.ArchivePath}}" class="actions">
+    <form method="post" action="{{.ArchivePath}}" hx-post="{{.ArchivePath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="actions">
       <button type="submit" class="button" id="act-archive">{{t "worlds.world.archive.button"}}</button>
     </form>
     {{- else}}

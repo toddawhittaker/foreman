@@ -1,4 +1,4 @@
-import { test, expect, planRow, dropFile, checkPage, createAdmin, pickLanguage, setUpModsWorld, version20 } from "./foreman.js";
+import { test, expect, planRow, dropFile, checkPage, createAdmin, pickLanguage, setUpModsWorld, version20, redrawn } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -24,8 +24,18 @@ test("make a favorite, start Generate from it, land on the review page, then del
   await expect(name).toHaveValue("Base");
   await expect(page.locator("#favorite-hint")).toContainText("default map");
   await name.fill("Club start");
-  await page.getByRole("button", { name: "Make favorite" }).click();
-  await expect(page.locator("#toasts")).toContainText('Made the favorite "Club start".');
+  // Make favorite answers with this page, so it swaps in place, its refusal
+  // too: no reload and no history entry (DESIGN 6, "Toasts").
+  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+  const before = await page.evaluate(() => history.length);
+  const same = async (what: string) => {
+    expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), `${what} did not reload the page`).toBe(1);
+    expect(await page.evaluate(() => history.length), `${what} added no history entry`).toBe(before);
+  };
+  await redrawn(page, "main", () => page.getByRole("button", { name: "Make favorite" }).click());
+  await expect(page).toHaveURL("/worlds/base");
+  await expect(page.locator("#toasts [data-toast]", { hasText: 'Made the favorite "Club start".' })).toHaveCount(1);
+  await same("Make favorite");
   const made = page.locator("#favorite-made");
   await expect(made).toContainText("1 mod is left out");
   await expect(made.getByRole("listitem")).toHaveText(["mylocal"]);
@@ -34,8 +44,9 @@ test("make a favorite, start Generate from it, land on the review page, then del
 
   // A second favorite with the same name is refused on the field.
   await page.getByLabel("Favorite name").fill("Club start");
-  await page.getByRole("button", { name: "Make favorite" }).click();
+  await redrawn(page, "main", () => page.getByRole("button", { name: "Make favorite" }).click());
   await expect(page.locator("#favorite-name-error")).toContainText("Another favorite already has this name.");
+  await same("A refused Make favorite");
 
   // See it listed, reached from Generate.
   await page.goto("/generate");
@@ -131,8 +142,17 @@ test("export a favorite, see the warning, then import it by dropping the file", 
   await expect(page.locator("#favorites-empty")).toBeVisible();
   await dropFile(page, "favorite-file", [{ name: "Shared_pack-favorite.zip", body: file, type: "application/zip" }]);
   await expect(page.locator(".dropzone__chosen")).toContainText("Shared_pack-favorite.zip");
+  // The import answers with this page, so it swaps in place, its refusal
+  // too: no reload and no history entry (DESIGN 6, "Toasts"; DESIGN 7.10).
+  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+  const before = await page.evaluate(() => history.length);
+  const mark = () => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
   await page.getByRole("button", { name: "Import favorite" }).click();
   await expect(page.locator("#toasts")).toContainText('Imported the favorite "Shared pack".');
+  expect(await mark(), "the page did not reload").toBe(1);
+  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
+  await expect(page).toHaveURL(/\/favorites$/);
+  await expect(page.getByRole("button", { name: "Import favorite" })).toBeFocused();
   const imported = favRow(page, "Shared pack");
   await expect(imported).toBeVisible();
   // An imported favorite names no source world and is dated on import.
@@ -148,7 +168,22 @@ test("export a favorite, see the warning, then import it by dropping the file", 
   await expect(page.locator("#error-summary")).toBeFocused();
   await expect(page.locator("#error-summary").getByRole("link")).toHaveAttribute("href", "#favorite-file");
   await expect(favRow(page, "Shared pack")).toHaveCount(1);
+  expect(await mark()).toBe(1);
+  expect(await page.evaluate(() => history.length)).toBe(before);
   await checkPage(page);
+
+  // A file over the limit, which the zone would refuse before sending, is
+  // refused by the server in place as well (SPEC 14.6).
+  await page.locator("#favorite-file").evaluate((input: HTMLInputElement) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([new Uint8Array(8 * 2 ** 20 + 1)], "huge.zip", { type: "application/zip" }));
+    input.files = dt.files;
+  });
+  await page.getByRole("button", { name: "Import favorite" }).click();
+  await expect(page.locator("#favorite-file-error")).toContainText("larger than the limit of 8 MB");
+  await expect(page.locator("#error-summary")).toBeFocused();
+  expect(await mark()).toBe(1);
+  expect(await page.evaluate(() => history.length)).toBe(before);
 });
 
 // SPEC 5.12, DESIGN 7.11 (#658): a closed row shows the name, a line of facts
@@ -181,6 +216,17 @@ async function expectDetails(page: Page, name: string) {
   return row;
 }
 
+// A post that lands back on its own page swaps <main> in place (swap.js): the
+// page does not reload and no history entry is added (SPEC 17, DESIGN 6
+// "Toasts").
+async function inPlace(page: Page, act: () => Promise<unknown>) {
+  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+  const before = await page.evaluate(() => history.length);
+  await redrawn(page, "main", act);
+  expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page did not reload").toBe(1);
+  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
+}
+
 async function rename(page: Page, from: string, to: string) {
   const row = favRow(page, from);
   if ((await row.locator("details").getAttribute("open")) === null) await row.locator("summary").click();
@@ -203,16 +249,16 @@ test("a favorite is a closed row; Details holds the rest; Rename changes the lis
   await page.screenshot({ path: `../screenshots/p1-favorite-details-${test.info().project.name}.png`, fullPage: true });
 
   // Another favorite's name is refused on the field, with Details open.
-  await rename(page, "Shared pack", "other PACK");
+  await inPlace(page, () => rename(page, "Shared pack", "other PACK"));
   const err = page.locator(`#favorite-${favID}-rename-error`);
   await expect(err).toContainText("Another favorite already has this name.");
   await expect(favRow(page, "Shared pack").locator("details")).toHaveAttribute("open", "");
   await expect(page.getByRole("textbox", { name: /New name Shared pack/ })).toHaveAttribute("aria-invalid", "true");
   await checkPage(page);
-  await rename(page, "Shared pack", "   ");
+  await inPlace(page, () => rename(page, "Shared pack", "   "));
   await expect(err).toContainText("Enter a name for the favorite.");
 
-  await rename(page, "Shared pack", "Rail world");
+  await inPlace(page, () => rename(page, "Shared pack", "Rail world"));
   await expect(page).toHaveURL("/favorites");
   await expect(page.locator("#toasts")).toContainText('Renamed the favorite to "Rail world".');
   await expect(favRow(page, "Rail world")).toHaveCount(1);

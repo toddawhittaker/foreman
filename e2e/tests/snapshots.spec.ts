@@ -1,4 +1,4 @@
-import { test, expect, checkPage, type Foreman } from "./foreman.js";
+import { test, expect, checkPage, redrawn, inPlace, type Foreman } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -125,15 +125,41 @@ test("an over-long label is refused with a field error", async ({ page, foreman 
   await checkPage(page);
 });
 
+// With script, Take snapshot swaps the page's <main> in place (swap.js): no
+// reload, no history entry, the result toast shows, and a refused label
+// shows its field error in place (DESIGN 6, "Toasts"; SPEC 17).
+test("Take snapshot swaps the page in place, and a refused label shows in place", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman, "family-base");
+  await page.goto("/worlds/family-base/snapshots");
+
+  await page.getByLabel("Label (optional)").fill("In place");
+  await inPlace(page, () => page.getByRole("button", { name: "Take snapshot" }).click(), "Take snapshot");
+  await expect(page.locator("#toasts").getByText('Done: Foreman took the snapshot "In place".')).toBeVisible();
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByLabel("Label (optional)")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Take snapshot" })).toBeFocused();
+
+  await page.getByLabel("Label (optional)").evaluate((el) => el.removeAttribute("maxlength"));
+  await page.getByLabel("Label (optional)").fill("x".repeat(101));
+  await inPlace(page, () => page.getByRole("button", { name: "Take snapshot" }).click(), "the refused snapshot");
+  await expect(page.locator("#label-error")).toHaveText("Error: Use at most 100 characters");
+  await expect(page.locator("#error-summary")).toBeFocused();
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await checkPage(page);
+});
+
 // Restore links tell apart snapshots taken in the same minute by their
 // seconds, and the result is a toast, so the list keeps its place.
 test("Restore links tell apart snapshots taken in the same minute", async ({ page, foreman }) => {
   await createAdmin(page);
   seedWorld(foreman, "family-base");
   await page.goto("/worlds/family-base/snapshots");
-  await page.getByRole("button", { name: "Take snapshot" }).click();
+  // Each take swaps the page in place; the first toast stays on screen, so
+  // the wait is for each swap, not for a toast.
+  await redrawn(page, "main", () => page.getByRole("button", { name: "Take snapshot" }).click());
   await page.waitForTimeout(1100);
-  await page.getByRole("button", { name: "Take snapshot" }).click();
+  await redrawn(page, "main", () => page.getByRole("button", { name: "Take snapshot" }).click());
   await expect(page.locator("#toasts")).toContainText("Done: Foreman took the snapshot");
   const restore = page.getByRole("link", { name: /^Restore Manual snapshot, taken/ });
   const names = await restore.evaluateAll((els) => els.map((el) => el.textContent));

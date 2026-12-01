@@ -26,9 +26,6 @@ const (
 	worldFileZoneID = "world-file"
 	// worldFileStagedField is the hidden field that names the staged file.
 	worldFileStagedField = "staged"
-	// worldFileBodyRoom is what a request may hold beyond the file itself:
-	// the form's headers and framing.
-	worldFileBodyRoom = 64 << 10
 	// maxNameRunes is the length the name field takes, as the other import
 	// forms' name fields do.
 	maxNameRunes = 100
@@ -119,7 +116,7 @@ func stagedName(name string) bool {
 }
 
 func (s *server) worldImportRoutes() {
-	s.handleUpload("POST "+PathWorldFileImport, fixedLimit(world.MaxWorldFile+worldFileBodyRoom),
+	s.handleUpload("POST "+PathWorldFileImport, withFraming(fixedLimit(world.MaxWorldFile)),
 		s.requireUser(s.guardUpload(s.handleWorldFileUpload)))
 	// Extracting a large world takes a while, so the confirm is long too.
 	s.handleLong("POST "+PathWorldFileConfirm, s.requireUser(s.handleWorldFileConfirm))

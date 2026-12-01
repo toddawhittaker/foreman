@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, image21, live, pickLanguage, type FakeGame } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, image21, live, pickLanguage, inPlace, type FakeGame } from "./foreman.js";
 import { countClicks, expectWithin } from "./clicks.js";
 import type { Page } from "@playwright/test";
 
@@ -61,7 +61,9 @@ test("make an online player admin in two clicks, then undo it in one more", { ta
     "Ban alice",
   ]);
   await checkPage(page);
-  await page.getByRole("button", { name: "Make admin alice" }).click();
+  // The action and its undo swap the page in place: no reload, no history
+  // entry (DESIGN 6, "Toasts").
+  await inPlace(page, () => page.getByRole("button", { name: "Make admin alice" }).click(), "Make admin");
 
   await expect(page).toHaveURL("/");
   await expect(page.locator("#toasts .toast")).toContainText("alice is now an admin of Base.");
@@ -74,16 +76,43 @@ test("make an online player admin in two clicks, then undo it in one more", { ta
   await expect(page.locator("#pa-demote-alice")).toHaveCount(1);
   await checkPage(page);
 
-  await page.getByRole("button", { name: "Undo: remove alice as admin" }).click();
+  await inPlace(page, () => page.getByRole("button", { name: "Undo: remove alice as admin" }).click(), "Undo");
   await expect(page.locator("#toasts .toast").first()).toContainText("alice is no longer an admin of Base.");
   await expectWithin(clicks, 3, "Make a player admin, then undo it");
   expect(await commands(fakeGame!)).toContain("/demote alice");
+  await expect(page.locator("#toasts .toast", { hasText: "alice is no longer an admin of Base." })).toHaveCount(1);
   await page.locator("#ps-alice").click();
   await expect(page.getByRole("button", { name: "Make admin alice" })).toBeVisible();
   await checkPage(page);
   // The result shows once: a reload drops it.
   await page.reload();
   await expect(page.locator("#toasts .toast")).toHaveCount(0);
+});
+
+// A player action swaps the page in place and keeps the player's row open,
+// with focus on its summary, so a keyboard user stays with the player
+// (DESIGN 8.12).
+test("by keyboard, Make admin keeps the row open with focus on it, then Undo", async ({ page, foreman, fakeGame }) => {
+  await running(page, foreman, fakeGame!, ["alice"]);
+  await page.locator("#ps-alice").focus();
+  await page.keyboard.press("Enter");
+  await expect(row(page, "alice")).toHaveAttribute("open", "");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#pa-promote-alice")).toBeFocused();
+  await inPlace(page, () => page.keyboard.press("Enter"), "Make admin");
+  await expect(page.locator("#ps-alice .badge:not(.badge--online)")).toHaveText("Admin");
+  await expect(row(page, "alice")).toHaveAttribute("open", "");
+  await expect(page.locator("#ps-alice")).toBeFocused();
+  await expect(page.locator("#pa-demote-alice")).toBeVisible();
+
+  const undo = page.getByRole("button", { name: "Undo: remove alice as admin" });
+  await undo.focus();
+  await inPlace(page, () => page.keyboard.press("Enter"), "Undo");
+  await expect(page.locator("#toasts .toast").first()).toContainText("alice is no longer an admin of Base.");
+  // Undo sits under the list, not in the row, so the row is drawn closed.
+  await expect(row(page, "alice")).not.toHaveAttribute("open", "");
+  // The answer offers its own Undo in the same place, which keeps focus.
+  await expect(page.getByRole("button", { name: "Undo: make alice an admin again" })).toBeFocused();
 });
 
 test("kick and ban confirm and come back to the Server page, three clicks each", async ({ page, foreman, fakeGame }) => {
@@ -186,7 +215,8 @@ test("the whitelist buttons show only while the running game keeps the whitelist
   await page.getByRole("button", { name: "Add to whitelist dave" }).click();
   await expect(page.locator("#toasts .toast")).toContainText("dave is on the whitelist of Base.");
   await expectWithin(clicks, 2, "Add an online player to the whitelist");
-  await page.locator("#ps-dave").click();
+  // The row stays open after its own action, with the opposite change.
+  await expect(row(page, "dave")).toHaveAttribute("open", "");
   await expect(page.getByRole("button", { name: "Remove from whitelist dave" })).toBeVisible();
   await checkPage(page);
 });

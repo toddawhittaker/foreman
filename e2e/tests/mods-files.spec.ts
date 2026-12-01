@@ -1,6 +1,6 @@
-import { test, expect, checkPage, setUpModsWorld, doneBox, stateBadge, creates, live, makeZip, version20, openModTools } from "./foreman.js";
+import { test, expect, checkPage, setUpModsWorld, seedSecond, doneBox, stateBadge, creates, live, makeZip, version20, openModTools, inPlace } from "./foreman.js";
 import type { Page } from "@playwright/test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // SPEC 9.5 (upload a mod zip) and 9.6 (mod-settings.dat). Neither needs a
@@ -120,6 +120,48 @@ test.describe("mod-settings.dat", () => {
     expect(readFileSync(modsFile(foreman.dataDir, "mod-settings.dat")).equals(fresh)).toBe(true);
     // The undo offered is the snapshot from before the change.
     await expect(page.getByRole("link", { name: "Undo this mod change" })).toBeVisible();
+  });
+
+  // The replace of a world that is not active answers with its Mods tab, so
+  // it swaps in place: no reload and no history entry (DESIGN 6, "Toasts";
+  // DESIGN 7.10). The active world's answer is the Server page, which loads
+  // as a page (the running-game test above).
+  test("the upload on another world's tab swaps the tab in place with its result", async ({ page, foreman, fakeGame }) => {
+    await setUpModsWorld(page, foreman, fakeGame!, world);
+    seedSecond(foreman, { fixture: world.fixture, version: version20 });
+    const mods = join(foreman.dataDir, "worlds", "second", "mods");
+    mkdirSync(mods, { recursive: true });
+    writeFileSync(join(mods, "alpha_1.0.0.zip"), makeZip({ "alpha_1.0.0/info.json": JSON.stringify({ name: "alpha", version: "1.0.0", factorio_version: "2.0" }) }));
+    writeFileSync(join(mods, "mod-list.json"), JSON.stringify({ mods: [{ name: "base", enabled: true }, { name: "alpha", enabled: true }] }));
+    writeFileSync(join(mods, "mod-settings.dat"), old);
+    await page.goto("/worlds/second/mods");
+    await openModTools(page);
+    await page.locator("#mod-settings-replace > summary").click();
+    await page.locator("#settings-file").setInputFiles({ name: "mod-settings.dat", mimeType: "application/octet-stream", buffer: fresh });
+    await inPlace(page, () => page.getByRole("button", { name: "Upload mod settings" }).click(), "Upload mod settings");
+    await expect(page).toHaveURL(/\/worlds\/second\/mods(\?.*)?$/);
+    await expect(doneBox(page)).toContainText("The mods of Second were changed.", live);
+    expect(readFileSync(join(mods, "mod-settings.dat")).equals(fresh)).toBe(true);
+  });
+
+  test("a file over the limit is refused by the server in place", async ({ page, foreman, fakeGame }) => {
+    await setUpModsWorld(page, foreman, fakeGame!, world);
+    writeFileSync(modsFile(foreman.dataDir, "mod-settings.dat"), old);
+    await page.goto("/worlds/base/mods");
+    await openModTools(page);
+    await page.locator("#mod-settings-replace > summary").click();
+    // Past the zone, which would refuse it before sending.
+    await page.locator("#settings-file").evaluate((input: HTMLInputElement) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([new Uint8Array(4 * 2 ** 20 + 1)], "mod-settings.dat"));
+      input.files = dt.files;
+    });
+    await inPlace(page, () => page.getByRole("button", { name: "Upload mod settings" }).click(), "the refused upload");
+    await expect(page.locator("#settings-file-error")).toContainText("larger than the limit of 4 MB");
+    await expect(page.locator("#error-summary")).toBeFocused();
+    // The refused form stays open, so the summary's link reaches the field.
+    await expect(page.locator("#mod-settings-replace")).toHaveAttribute("open", "");
+    expect(readFileSync(modsFile(foreman.dataDir, "mod-settings.dat")).equals(old)).toBe(true);
   });
 
   test("an empty file is refused with a field error and changes nothing", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {

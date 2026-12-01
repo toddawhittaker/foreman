@@ -141,9 +141,9 @@ func (zeroReader) Read(p []byte) (int, error) {
 
 // SPEC 14.6: a limit lowered through set_foreman_settings holds
 // for the very next upload of a save and of a mod. The server checks the
-// size itself: an upload one byte over the new limit is refused as too
-// large, and one sent chunked, with no size declared, is refused too, so
-// the check cannot be dodged. Nothing is kept or audited.
+// size itself: a body declared past the new limit and its framing is
+// refused as too large, and a file one byte over sent chunked, with no size
+// declared, is refused too, so the check cannot be dodged. Nothing is kept or audited.
 func TestMCPLoweredUploadLimitHoldsForTheNextUpload(t *testing.T) {
 	g, cs := modsMCP(t, true)
 	id := g.world20("Base")
@@ -158,7 +158,7 @@ func TestMCPLoweredUploadLimitHoldsForTheNextUpload(t *testing.T) {
 		{"mod", worldPath(id) + "/mods/upload", "mod", "10 MB", 10<<20 + 1},
 		{"save", worldPath(id) + "/saves", "save", "100 MB", 100<<20 + 1},
 	} {
-		if got := g.postDeclared(c.path, c.field, c.size); !strings.Contains(got.body, "larger than the limit of "+c.limit) {
+		if got := g.postDeclared(c.path, c.field, c.size+uploadFraming); !strings.Contains(got.body, "larger than the limit of "+c.limit) {
 			t.Errorf("%s of %d bytes: %d, want the size refusal naming %s\n%.400s", c.name, c.size, got.StatusCode, c.limit, got.body)
 		}
 		got := chunkedUpload(g.gameRig, c.path, c.field, c.size)

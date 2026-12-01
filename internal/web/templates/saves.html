@@ -35,7 +35,7 @@
   {{- if .Rows}}
   {{- if not .Newer}}
   <p>{{if and .LoadSave (not .LoadMissing)}}{{tHTML "worlds.saves.load.pinned" "file" (code .LoadSave)}}{{else}}{{t "worlds.saves.load.text"}}{{end}}</p>
-  <form method="post" action="{{.LoadHref}}">
+  <form method="post" action="{{.LoadHref}}" hx-post="{{.LoadHref}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
   {{- end}}
   <table class="save-list" role="table">
     <caption>{{t "worlds.saves.caption" "world" .WorldName}}</caption>
@@ -52,7 +52,7 @@
         {{- if not $.Page.Newer}}
         {{- /* The button names itself, so its cell has an empty label: the stacked layout adds none. The cell is truly empty when the row has no button, so the phone layout can collapse it. The newest row has an empty LoadValue; with a choice set it offers to clear it, and its button is named for the newest save, as that is what it loads, not its file. */}}
         <td role="cell" class="save-load" data-label="">
-          {{- if or (not .Loads) (and $.Page.LoadSave (not .LoadValue))}}<button type="submit" class="button" name="load" value="{{.LoadValue}}"><span aria-hidden="true">{{t "worlds.saves.load_next"}}</span><span class="visually-hidden">{{if .LoadValue}}{{t "worlds.saves.load_next_named" "file" .Name}}{{else}}{{t "worlds.saves.load_next_newest"}}{{end}}</span></button>{{end -}}
+          {{- if or (not .Loads) (and $.Page.LoadSave (not .LoadValue))}}<button type="submit" class="button" id="{{.ButtonID}}" name="load" value="{{.LoadValue}}"><span aria-hidden="true">{{t "worlds.saves.load_next"}}</span><span class="visually-hidden">{{if .LoadValue}}{{t "worlds.saves.load_next_named" "file" .Name}}{{else}}{{t "worlds.saves.load_next_newest"}}{{end}}</span></button>{{end -}}
         </td>
         {{- end}}
       </tr>
@@ -76,11 +76,11 @@
 <div class="split__rail">
 <section class="panel" aria-labelledby="upload-heading">
   <h2 id="upload-heading">{{t "worlds.saves.upload.heading"}}</h2>
-  <form method="post" action="{{.SavesHref}}" enctype="multipart/form-data" novalidate>
+  <form method="post" action="{{.SavesHref}}" enctype="multipart/form-data" novalidate hx-post="{{.SavesHref}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
     {{template "required-note"}}
     <p class="hint">{{t "worlds.saves.upload.hint"}}</p>
     {{template "dropzone" .UploadZone}}
-    {{template "form-foot" (formFoot "submit" (t "worlds.saves.upload.button"))}}
+    {{template "form-foot" (formFoot "submit" (t "worlds.saves.upload.button") "submitID" "save-upload-submit")}}
   </form>
 </section>
 </div>

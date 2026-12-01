@@ -97,5 +97,11 @@
   "common.dropzone.cleared": "Není vybrán žádný soubor.",
   "common.dropzone.wrong_type": "{file} není soubor {types}. Je třeba vybrat soubor s koncovkou {types}.",
   "common.dropzone.too_big": "{file} je větší než {limit}. Je třeba vybrat menší soubor.",
-  "common.dropzone.one_file": "Lze vybrat jen jeden soubor najednou."
+  "common.dropzone.one_file": "Lze vybrat jen jeden soubor najednou.",
+  "common.dropzone.uploading": "Nahrávání souboru {file}",
+  "common.dropzone.uploaded_share": "Nahráno {percent}",
+  "common.dropzone.checking": "Kontrola souboru {file}",
+  "common.swap.failed": "Odpověď Foremanu nedorazila. Je třeba stránku znovu načíst a ověřit, zda se změna provedla.",
+  "common.swap.busy": "Jiná změna ještě probíhá. Je třeba počkat, až skončí, a pak to zkusit znovu.",
+  "common.swap.working": "Probíhá"
 }

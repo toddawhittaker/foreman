@@ -70,6 +70,9 @@
   <li><button type="button" class="button" disabled>{{t "worlds.snapshots.take.button"}}</button><code>disabled</code></li>
   <li><button type="button" class="button button--primary" disabled aria-busy="true">{{t "server.state.starting"}}</button><code>aria-busy</code></li>
   <li><button type="button" class="button" disabled aria-busy="true">{{t "worlds.snapshots.take.button"}}</button><code>aria-busy</code></li>
+  {{- /* A form swapped in place keeps its pressed button enabled while busy: with an icon, the ring takes its place; without one, the ring's room comes from the padding swap.js measures, given here as the plain button's own. */}}
+  <li><button type="button" class="button button--remove" aria-busy="true"><span aria-hidden="true">{{t "worlds.snapshots.delete"}}</span><span class="visually-hidden">{{t "worlds.snapshots.delete.button"}}</span></button><code>aria-busy, in place</code></li>
+  <li><button type="button" class="button" aria-busy="true" data-busy-room style="--busy-pad-start: var(--space-4); --busy-pad-end: var(--space-4); --busy-gap: var(--space-2)">{{t "worlds.snapshots.take.button"}}</button><code>aria-busy, in place</code></li>
 </ul>
 <p class="hint">{{t "common.design.hover"}}</p>
 {{- end}}

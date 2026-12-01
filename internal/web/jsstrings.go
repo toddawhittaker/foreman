@@ -35,6 +35,9 @@ func init() {
 		"common.dropzone.wrong_type",
 		"common.dropzone.too_big",
 		"common.dropzone.chosen",
+		"common.dropzone.uploading",
+		"common.dropzone.uploaded_share",
+		"common.dropzone.checking",
 		"common.bytes.b",
 		"common.bytes.kb",
 		"common.bytes.mb",
@@ -51,5 +54,6 @@ func init() {
 		"js.console.shown",
 		"js.ticks.snapshots",
 		"js.ticks.worlds",
+		"common.swap.working",
 	}
 }

@@ -17,15 +17,18 @@ async function bothThemes(page: Page) {
   }
 }
 
-// From each page's first frame for 600 ms: per toast, its words, every top
-// it showed at and the names of the animations it played.
+// From each page's first frame for 600 ms, and again for 600 ms from each
+// watchAgain (a swap in place loads no page): per toast, its words, every
+// top it showed at and the names of the animations it played.
 type Seen = Record<string, { tops: number[]; plays: string[] }>;
-const seen = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: Seen }).__toasts);
+type Watched = { __toasts: Seen; __watch: () => void };
+const seen = (page: Page) => page.evaluate(() => (window as unknown as Watched).__toasts);
+const watchAgain = (page: Page) => page.evaluate(() => (window as unknown as Watched).__watch());
 async function watchToasts(page: Page) {
   await page.addInitScript(() => {
     const log: Record<string, { tops: number[]; plays: string[] }> = {};
     (window as unknown as { __toasts: typeof log }).__toasts = log;
-    const t0 = performance.now();
+    let t0 = performance.now();
     const frame = () => {
       for (const t of document.querySelectorAll<HTMLElement>("#toasts > [data-toast]")) {
         const k = t.textContent!.replace(/\s+/g, " ").trim();
@@ -39,7 +42,27 @@ async function watchToasts(page: Page) {
       if (performance.now() - t0 < 600) requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
+    (window as unknown as { __watch: () => void }).__watch = () => {
+      for (const k of Object.keys(log)) delete log[k];
+      t0 = performance.now();
+      requestAnimationFrame(frame);
+    };
   });
+}
+
+// A full load of the same page that keeps no result parameters: the theme
+// form. The mark set before it is gone once the new page is in.
+async function switchTheme(page: Page, theme: "Dark" | "Light") {
+  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+  await openMenu(page);
+  // A toast may cover the menu's buttons for its few seconds (DESIGN 6,
+  // "Toasts"), so the theme is chosen by keyboard.
+  await page.getByRole("button", { name: theme, exact: true }).focus();
+  const loaded = page.waitForEvent("load");
+  await page.keyboard.press("Enter");
+  await loaded;
+  expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page loaded").toBeUndefined();
+  await expect(page.locator("main h1")).toBeVisible();
 }
 
 test("two switches on the API tokens page show both toasts, the older above", { tag: "@looks" }, async ({ page }) => {
@@ -131,6 +154,9 @@ test("an error toast still open is carried too", async ({ page }) => {
   await expect(page.locator("#alerts")).toHaveText("");
 });
 
+// The switches swap the page in place, so the full load that carries through
+// storage is the theme form's: without storage it carries nothing, and the
+// page still works.
 test("the page works without storage", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, "sessionStorage", { get() { throw new Error("blocked"); } });
@@ -139,6 +165,9 @@ test("the page works without storage", async ({ page }) => {
   await page.goto("/settings/api-tokens");
   await page.getByRole("button", { name: "Turn on MCP access" }).click();
   await expect(toasts(page)).toHaveText(["Done: Turned MCP access on."]);
+  await switchTheme(page, "Dark");
+  await expect(page.locator("#mcp-state")).toContainText("MCP access is on.");
+  await expect(toasts(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Turn off MCP access" }).click();
   await expect(toasts(page)).toHaveText(["Done: Turned MCP access off."]);
 });
@@ -230,27 +259,41 @@ for (const [age, carried] of [[11_000, false], [2_000, true]] as const) {
 }
 
 // A queue (DESIGN 6, "Toasts", Place and Carried): each new toast slides in
-// at the foot, the first included, and the carried one shows in place from
-// the page's first frame, still and playing nothing, so a toast already
-// shown never moves. With reduced motion nothing plays.
+// at the foot, the first included, and the one already showing stays still,
+// playing nothing, across a swap in place; carried into a full load of the
+// page (the theme form), each shows in place from the page's first frame, so
+// a toast already shown never moves. With reduced motion nothing plays.
 for (const motion of ["no-preference", "reduce"] as const) {
   test(`a new toast ${motion === "reduce" ? "lands at once under reduced motion" : "slides in under a carried one that stays still"}`, { tag: "@looks" }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: motion });
     await watchToasts(page);
     await createAdmin(page);
     await page.goto("/settings/api-tokens");
+    await watchAgain(page);
     await page.getByRole("button", { name: "Turn on MCP access" }).click();
     await expect(toasts(page)).toHaveCount(1);
     const plays = motion === "reduce" ? [] : ["toast-in"];
     await expect.poll(async () => (await seen(page))["Done: Turned MCP access on."]?.plays).toEqual(plays);
+    // Its own slide in has ended before the next one starts.
+    await page.waitForFunction(() => Array.from(document.querySelectorAll("#toasts > [data-toast]")).every((t) => t.getAnimations().length === 0));
+    await watchAgain(page);
     await page.getByRole("button", { name: "Turn on REST API access" }).click();
     await expect(toasts(page)).toHaveText(["Done: Turned REST API access on.", "Done: Turned MCP access on."]);
     await page.waitForTimeout(650);
-    const frames = await seen(page);
+    let frames = await seen(page);
     expect(frames["Done: Turned REST API access on."].plays, "the new toast").toEqual(plays);
     const old = frames["Done: Turned MCP access on."];
-    expect(old.plays, "the carried toast").toEqual([]);
-    expect(Math.max(...old.tops) - Math.min(...old.tops), "the carried toast never moves").toBeLessThanOrEqual(1);
+    expect(old.plays, "the toast already showing").toEqual([]);
+    expect(Math.max(...old.tops) - Math.min(...old.tops), "the toast already showing never moves").toBeLessThanOrEqual(1);
+
+    await switchTheme(page, "Dark");
+    await expect(toasts(page)).toHaveText(["Done: Turned REST API access on.", "Done: Turned MCP access on."]);
+    await page.waitForTimeout(650);
+    frames = await seen(page);
+    for (const k of ["Done: Turned REST API access on.", "Done: Turned MCP access on."]) {
+      expect(frames[k].plays, `carried: ${k}`).toEqual([]);
+      expect(Math.max(...frames[k].tops) - Math.min(...frames[k].tops), `carried, never moves: ${k}`).toBeLessThanOrEqual(1);
+    }
     await bothThemes(page);
   });
 }

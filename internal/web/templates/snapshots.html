@@ -14,7 +14,7 @@
 <p class="snapshot-jump" id="snapshot-jump"><a href="#restore-{{.DoneSnap}}">{{t "worlds.snapshots.go_to"}}</a></p>
 {{- end}}
 
-<form method="post" action="{{.Path}}" class="panel setting-row" novalidate>
+<form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="panel setting-row" novalidate>
   <div class="setting-row__head">
     <h2 id="take-heading">{{t "worlds.snapshots.take.heading"}}</h2>
     <p class="hint" id="label-hint">{{t "worlds.snapshots.take.hint" "count" 100}}</p>
@@ -26,7 +26,7 @@
       <div class="inline-row">
         <input id="label" name="label" type="text" value="{{.Label}}" maxlength="100" autocomplete="off"
           {{- if not .LabelError.IsZero}} aria-invalid="true" aria-describedby="label-hint label-error"{{else}} aria-describedby="label-hint"{{end}}>
-        <button type="submit" class="button button--primary">{{t "worlds.snapshots.take.button"}}</button>
+        <button type="submit" class="button button--primary" id="take-snapshot">{{t "worlds.snapshots.take.button"}}</button>
       </div>
       {{- if not .LabelError.IsZero}}
       <p class="error" id="label-error"><strong>{{t "common.error.label"}}</strong> {{msg .LabelError}}</p>
@@ -40,7 +40,7 @@
   <input type="hidden" name="world" value="{{.WorldID}}">
   <div class="group__head">
     <h2 id="list-heading">{{t "worlds.snapshots.list"}}</h2>
-    <button type="submit" class="button" name="select" value="{{.SelectAll}}" formaction="{{.SelectPath}}">{{t "worlds.snapshots.select_automatic"}}</button>
+    <button type="submit" class="button" id="select-automatic" name="select" value="{{.SelectAll}}" formaction="{{.SelectPath}}" hx-post="{{.SelectPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>{{t "worlds.snapshots.select_automatic"}}</button>
   </div>
   {{- /* The selection bar shows the next step to the eye; this says it to a screen reader. */}}
   <p class="visually-hidden">{{t "worlds.snapshots.select_hint"}}</p>

@@ -151,7 +151,7 @@ func TestCountdownShowsTimeLeftPlayersAndCancel(t *testing.T) {
 	html := controlHTML(t, p)
 	// The browser counts down from data-until; without script the text shows the time left at render.
 	wantAll(t, "control", html, `Warn players: <span data-until="`+now.Add(17*time.Second+time.Millisecond).UTC().Format(time.RFC3339)+`">18 seconds left</span>`,
-		`<form method="post" action="/worlds/base/cancel-stop"><button type="submit" class="button button--primary" id="act-cancel-stop">Cancel stop</button></form>`)
+		`<form method="post" action="/worlds/base/cancel-stop" hx-post="/worlds/base/cancel-stop" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button button--primary" id="act-cancel-stop">Cancel stop</button></form>`)
 	wantIDs(t, html)
 	players := fragmentHTML(t, p, "server-players")
 	wantAll(t, "players", players, "<caption>Players: 1 online when the stop began</caption>", `badge badge--online">Online</span>`)
@@ -270,7 +270,7 @@ func TestTakeSnapshotOffered(t *testing.T) {
 		if state == game.StateRunning {
 			face = `class="button button--primary server-act--snapshot"`
 		}
-		if got := strings.Contains(html, `<form method="post" action="/worlds/base/take-snapshot"><button type="submit" `+face+` id="act-snapshot">Take snapshot</button></form>`); got != want {
+		if got := strings.Contains(html, `<form method="post" action="/worlds/base/take-snapshot" hx-post="/worlds/base/take-snapshot" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" `+face+` id="act-snapshot">Take snapshot</button></form>`); got != want {
 			t.Errorf("%s: offered %v, want %v", state, got, want)
 		}
 		if got := strings.Contains(html, `id="act-snapshot" disabled>Take snapshot</button>`); got == (want || state == game.StateUnknown) {
@@ -349,7 +349,8 @@ func TestCancelStopOverHTTP(t *testing.T) {
 
 	g.wantRedirectTo(PathServerResult, g.post(gamePath(id, "cancel-stop"), url.Values{}))
 	body := g.waitPage(running, "The stop was canceled.")
-	g.wantMissing("server page", body, "Error:", "Cancel stop")
+	// What the page shows: the templates after <main> hold words for scripts.
+	g.wantMissing("server page", body[:strings.Index(body, "</main>")], "Error:", "Cancel stop")
 	if !g.hasAudit(game.AuditStopCancel) {
 		t.Error("no stop-cancel audit entry")
 	}

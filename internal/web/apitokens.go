@@ -496,10 +496,10 @@ func (s *server) handleAPITokenRevoke(w http.ResponseWriter, r *http.Request, u 
 }
 
 // tokenBanner is the expiry banner's tokens for the signed-in user, on
-// every signed-in page (SPEC 12.10, "Reminder"). An htmx request draws no
-// layout, so it skips the lookup; a failed lookup shows none.
+// every signed-in page (SPEC 12.10, "Reminder"). It sits inside <main>, so
+// an htmx answer that swaps <main> carries it too; a failed lookup shows none.
 func (s *server) tokenBanner(r *http.Request, user string) []TokenRow {
-	if user == "" || s.tokens == nil || s.store == nil || isHTMX(r) {
+	if user == "" || s.tokens == nil || s.store == nil {
 		return nil
 	}
 	ctx := r.Context()

@@ -140,7 +140,10 @@ func uploadRefusedAsTooLarge(r reply) bool {
 }
 
 // SPEC 14.6: an upload over a lowered limit is refused by the server, and
-// the refusal says the new figure. The limit is read for each request.
+// the refusal says the new figure. The limit is read for each request. A
+// declared body past the file and its framing is refused before it is read;
+// a file part over the limit inside that allowance is
+// TestReceiveIntoLimitsTheFileNotTheFraming's.
 func TestLoweredUploadLimitIsEnforced(t *testing.T) {
 	g := newModsRig(t, true)
 	id := g.world20("Base")
@@ -150,9 +153,9 @@ func TestLoweredUploadLimitIsEnforced(t *testing.T) {
 		name, path, field, limit string
 		over                     int64
 	}{
-		{"save", worldPath(id) + "/saves", "save", "100 MB", 100<<20 + 1},
-		{"import", PathImportUpload, "save", "100 MB", 100<<20 + 1},
-		{"mod", worldPath(id) + "/mods/upload", "mod", "10 MB", 10<<20 + 1},
+		{"save", worldPath(id) + "/saves", "save", "100 MB", 100<<20 + uploadFraming + 1},
+		{"import", PathImportUpload, "save", "100 MB", 100<<20 + uploadFraming + 1},
+		{"mod", worldPath(id) + "/mods/upload", "mod", "10 MB", 10<<20 + uploadFraming + 1},
 	} {
 		got := g.postDeclared(c.path, c.field, c.over)
 		if got.StatusCode < 400 || got.StatusCode >= 500 || !strings.Contains(got.body, "limit of "+c.limit) {
@@ -166,8 +169,9 @@ func TestLoweredUploadLimitIsEnforced(t *testing.T) {
 func TestRaisedUploadLimitIsEnforced(t *testing.T) {
 	g := newModsRig(t, true)
 	id := g.world20("Base")
-	// 1 GB and 200 MB are the defaults: an upload one byte over is refused.
-	if got := g.postDeclared(worldPath(id)+"/saves", "save", 1<<30+1); !uploadRefusedAsTooLarge(got) || !strings.Contains(got.body, "limit of 1 GB") {
+	// 1 GB and 200 MB are the defaults: a body past the limit and its
+	// framing is refused.
+	if got := g.postDeclared(worldPath(id)+"/saves", "save", 1<<30+uploadFraming+1); !uploadRefusedAsTooLarge(got) || !strings.Contains(got.body, "limit of 1 GB") {
 		t.Fatalf("default: not refused as too large:\n%.400s", got.body)
 	}
 	g.setSetting("save_upload_mb", 2048)
@@ -176,16 +180,16 @@ func TestRaisedUploadLimitIsEnforced(t *testing.T) {
 		name, path, field string
 		over              int64
 	}{
-		{"save", worldPath(id) + "/saves", "save", 1<<30 + 1},
-		{"import", PathImportUpload, "save", 1<<30 + 1},
-		{"mod", worldPath(id) + "/mods/upload", "mod", 200<<20 + 1},
+		{"save", worldPath(id) + "/saves", "save", 1<<30 + uploadFraming + 1},
+		{"import", PathImportUpload, "save", 1<<30 + uploadFraming + 1},
+		{"mod", worldPath(id) + "/mods/upload", "mod", 200<<20 + uploadFraming + 1},
 	} {
 		if got := g.postDeclared(c.path, c.field, c.over); uploadRefusedAsTooLarge(got) {
 			t.Errorf("%s at %d bytes is still refused as too large:\n%.400s", c.name, c.over, got.body)
 		}
 	}
 	// The new figure is the ceiling now.
-	if got := g.postDeclared(worldPath(id)+"/saves", "save", 2<<30+1); !strings.Contains(got.body, "limit of 2 GB") {
+	if got := g.postDeclared(worldPath(id)+"/saves", "save", 2<<30+uploadFraming+1); !strings.Contains(got.body, "limit of 2 GB") {
 		t.Errorf("over the raised limit, the refusal does not say 2 GB:\n%.400s", got.body)
 	}
 }

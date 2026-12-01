@@ -972,6 +972,28 @@ export async function redrawn(page: Page, id: string, act: () => Promise<unknown
   await page.evaluate(() => (window as unknown as { __redrawn?: Promise<void> }).__redrawn);
 }
 
+// Runs act, which posts a form that swaps <main> in place (swap.js), and
+// waits for the swap: the page did not reload and no history entry was added
+// (SPEC 17, DESIGN 6 "Toasts"). what names the post in a failure.
+export async function inPlace(page: Page, act: () => Promise<unknown>, what = "the post") {
+  const done = await markInPlace(page, what);
+  await redrawn(page, "main", act);
+  await done();
+}
+
+// inPlace in two calls, for a test that waits for the swap its own way, such
+// as after an upload's progress: markInPlace marks the page now, and the
+// function it gives checks, once the swap is done, that the page did not
+// reload and no history entry was added.
+export async function markInPlace(page: Page, what = "the post") {
+  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+  const before = await page.evaluate(() => history.length);
+  return async () => {
+    expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), `${what} did not reload the page`).toBe(1);
+    expect(await page.evaluate(() => history.length), `${what} added no history entry`).toBe(before);
+  };
+}
+
 // A change's row on the review page, found by the name it starts with.
 export const planRow = (page: Page, name: string) => page.locator("#mod-plan .plan-row", { hasText: new RegExp(`^\\s*${name}(\\s|$)`) });
 

@@ -93,5 +93,11 @@
   "common.dropzone.cleared": "Aucun fichier choisi.",
   "common.dropzone.wrong_type": "{file} n’est pas un fichier {types}. Choisissez un fichier qui se termine par {types}.",
   "common.dropzone.too_big": "{file} dépasse {limit}. Choisissez un fichier plus petit.",
-  "common.dropzone.one_file": "Choisissez un seul fichier à la fois."
+  "common.dropzone.one_file": "Choisissez un seul fichier à la fois.",
+  "common.dropzone.uploading": "Envoi de {file}",
+  "common.dropzone.uploaded_share": "Envoyé : {percent}",
+  "common.dropzone.checking": "Vérification de {file}",
+  "common.swap.failed": "La réponse de Foreman n’est pas arrivée. Rechargez la page pour voir si la modification a été appliquée.",
+  "common.swap.busy": "Une autre modification est encore en cours. Attendez qu’elle se termine, puis réessayez.",
+  "common.swap.working": "Travail en cours"
 }

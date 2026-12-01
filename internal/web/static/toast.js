@@ -10,7 +10,8 @@
 // answer, newest first in #toasts;
 // one in an error answer, which htmx does not swap, is taken from it here.
 // A toast still showing when the page goes comes back on the next load of
-// the same page, such as a form's redirect back to it, with its time left.
+// the same page, such as a form's redirect back to it, with its time left,
+// and stays when a form swaps <main> in place.
 (() => {
   "use strict";
   const inRegion = "#toasts > [data-toast]:not([data-closing])";
@@ -225,7 +226,30 @@
   // without storage.
   const carryKey = "foreman.toasts";
   const maxCarryMs = 10000;
+  // A form swapped in place whose answer is another page (swap.js) loads that
+  // page again; the answer's toasts are kept for it instead of the toasts
+  // showing here, which belong to this page, so one shown only once is not
+  // lost. Nobody has read them yet, so they come as new toasts there. A load
+  // that never went, such as one a leave prompt cancelled, leaves them
+  // behind; once they are more than 2 s old, the page that does go later
+  // keeps its own showing toasts instead.
+  const nextMaxMs = 2000;
+  let next = null;
+  window.foremanCarry = (path, toasts) => {
+    next = { path, at: Date.now(), kept: Array.from(toasts, (t) => ({ html: t.outerHTML, ms: null, unread: true })) };
+  };
   window.addEventListener("pagehide", () => {
+    const fresh = next && Date.now() - next.at <= nextMaxMs ? next : null;
+    const { path, kept } = fresh || { path: location.pathname, kept: showing() };
+    next = null;
+    try {
+      if (kept.length) sessionStorage.setItem(carryKey, JSON.stringify({ path, lang: document.documentElement.lang, at: Date.now(), kept }));
+      else sessionStorage.removeItem(carryKey);
+    } catch (_) {
+      // Without storage the toasts go with the page.
+    }
+  });
+  function showing() {
     const kept = [];
     for (const t of document.querySelectorAll(inRegion)) {
       const left = timeLeft.get(t);
@@ -235,13 +259,8 @@
       copy.removeAttribute("data-armed");
       kept.push({ html: copy.outerHTML, ms });
     }
-    try {
-      if (kept.length) sessionStorage.setItem(carryKey, JSON.stringify({ path: location.pathname, lang: document.documentElement.lang, at: Date.now(), kept }));
-      else sessionStorage.removeItem(carryKey);
-    } catch (_) {
-      // Without storage the toasts go with the page.
-    }
-  });
+    return kept;
+  }
   // A page shown again from the back-forward cache still has its toasts.
   window.addEventListener("pageshow", (e) => {
     if (!e.persisted) return;
@@ -252,6 +271,23 @@
     }
   });
   const said = (t) => t.textContent.replace(/\s+/g, " ").trim();
+  // Two toasts are the same result when they share a key.
+  const sameKey = (a, b) => {
+    const key = a.getAttribute("data-toast-key");
+    return Boolean(key) && key === b.getAttribute("data-toast-key");
+  };
+  // Two toasts are the same by key, or by words, which open with the kind's label.
+  const same = (a, b) => sameKey(a, b) || said(a) === said(b);
+  // unseen(region) gives a test of whether a toast is one the region does not
+  // show yet; once it says yes, the same again is no.
+  function unseen(region) {
+    const drawn = Array.from(region.querySelectorAll("[data-toast]"));
+    return (t) => {
+      if (drawn.some((d) => same(d, t))) return false;
+      drawn.push(t);
+      return true;
+    };
+  }
   (() => {
     let saved = null;
     try {
@@ -270,9 +306,7 @@
     if (saved.lang !== document.documentElement.lang) return;
     const gone = Math.max(0, Date.now() - (Number(saved.at) || 0));
     if (gone > maxCarryMs) return;
-    const drawn = Array.from(region.querySelectorAll("[data-toast]"));
-    const keys = new Set(drawn.map((t) => t.getAttribute("data-toast-key")).filter(Boolean));
-    const words = new Set(drawn.map(said));
+    const fresh = unseen(region);
     for (const k of saved.kept) {
       const ms = typeof k.ms === "number" ? k.ms - gone : null;
       if (ms !== null && ms <= 0) continue;
@@ -280,13 +314,12 @@
       box.innerHTML = String(k.html || "");
       const t = box.content.firstElementChild;
       if (!t || !t.matches(".toast[data-toast]")) continue;
-      const key = t.getAttribute("data-toast-key");
-      if ((key && keys.has(key)) || words.has(said(t))) continue;
-      if (key) keys.add(key);
-      words.add(said(t));
-      carried.set(t, ms);
-      // Marked before it lands, so it shows in place and does not slide in.
-      t.setAttribute("data-carried", "");
+      if (!fresh(t)) continue;
+      if (!k.unread) {
+        carried.set(t, ms);
+        // Marked before it lands, so it shows in place and does not slide in.
+        t.setAttribute("data-carried", "");
+      }
       region.append(t);
     }
   })();
@@ -297,6 +330,41 @@
   }).observe(document.body, { childList: true, subtree: true });
   armAll(document);
   watch();
+
+  // A form that swaps <main> in place (swap.js) replaces #toasts with the
+  // answer's. The toasts still showing move into it, under the answer's own,
+  // as the same elements, so their timers and listeners carry on; they are
+  // marked so they do not slide in again. One the answer draws again with
+  // the same key, such as a result the live stream showed while the post ran,
+  // keeps its place in the answer but stays the toast already showing, so it
+  // is not read out or slid in twice; the answer's copy goes before it is
+  // armed, dropping its address parameter all the same. An answer's toast
+  // with no key is a new result even in the same words, such as the same
+  // save made twice, so it is read out, and the old one with its words goes.
+  // A swap that does not replace the region leaves them where they are.
+  let leaving = null;
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    const target = e.detail.target;
+    const region = document.getElementById("toasts");
+    leaving = region && target && target.contains(region) ? { region, toasts: Array.from(document.querySelectorAll(inRegion)) } : null;
+  });
+  document.addEventListener("htmx:afterSwap", () => {
+    const was = leaving;
+    leaving = null;
+    const region = document.getElementById("toasts");
+    if (!was || !region || was.region.isConnected) return;
+    const answer = Array.from(region.querySelectorAll("[data-toast]"));
+    const fresh = unseen(region);
+    for (const t of was.toasts) {
+      if (t.hasAttribute("data-closing")) continue;
+      const twin = answer.find((a) => a.isConnected && sameKey(a, t));
+      t.setAttribute("data-carried", "");
+      if (twin) {
+        drop(twin);
+        twin.replaceWith(t);
+      } else if (fresh(t)) region.append(t);
+    }
+  });
 
   // htmx swaps nothing from a 4xx or 5xx answer, out of band included, so its
   // toasts are added here; everything else stays as htmx and the page left

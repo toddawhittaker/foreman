@@ -387,7 +387,7 @@ func TestUpdateOfAnInactiveWorld(t *testing.T) {
 		t.Errorf("version %s, want %s", got, newVersion)
 	}
 	// A reload of the activity block, once the action has ended, asks the browser to reload the page.
-	poll := g.do(http.MethodGet, worldPath(b), nil, http.Header{"Cookie": {g.cookie.String()}, "HX-Request": {"true"}})
+	poll := g.do(http.MethodGet, worldPath(b), nil, http.Header{"Cookie": {g.cookie.String()}, "HX-Request": {"true"}, "HX-Trigger": {worldActivityID}})
 	if poll.Header.Get("HX-Refresh") != "true" {
 		t.Errorf("the reload after the update did not ask for a page refresh: %v", poll.Header)
 	}

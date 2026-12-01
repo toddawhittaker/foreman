@@ -243,7 +243,7 @@
 {{- $page := .}}
 {{- with .PlayerDone}}{{if .UndoAction}}
 <div class="actions result-undo" id="player-undo">
-  <form method="post" action="{{.UndoPath}}">
+  <form method="post" action="{{.UndoPath}}" hx-post="{{.UndoPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
     <input type="hidden" name="name" value="{{.Name}}">
     {{- if .Reason}}
     <input type="hidden" name="reason" value="{{.Reason}}">
@@ -261,7 +261,8 @@
 
 {{/* One player's name and, while the game runs, their actions (SPEC 8.2,
      DESIGN 8.12). Every summary and button has an id built from the name,
-     so an open row and focus survive a live swap (live.js). A name that
+     so an open row and focus survive a live swap (live.js); data-keep-open
+     keeps the row open after its own in-place post (swap.js). A name that
      fails the check of SPEC 14.9 is plain text: Foreman never escapes a
      name to act on it. Changes that act at once come first, then the two
      that confirm, drawn risky. */}}
@@ -269,14 +270,14 @@
 {{- $row := .}}
 {{- with .PlayerRow}}
 {{- if .Actions}}
-<details class="player-actions disclosure" name="player-actions" id="{{.DetailsID}}">
+<details class="player-actions disclosure" name="player-actions" id="{{.DetailsID}}" data-keep-open>
   {{- /* The save's total for the player sits in the summary's own line, so opening the actions below never moves it (DESIGN 8.12). */}}
   <summary id="{{.SummaryID}}"><span class="player-actions__name" translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}} <span class="badge badge--online">{{t "server.players.online"}}</span>{{if $row.HavePlayTime}} <span class="hint player-actions__total">{{msg $row.TotalText}}</span>{{end}}<span class="visually-hidden">{{t "server.players.actions_hidden"}}</span></summary>
   {{- /* While the admin list cannot be read, the panel's note says why Make admin is missing; each action is described by it, so a screen reader hears why with the button rather than a bare "grouping" (SPEC 17). */}}
   {{- $note := .AdminListUnreadable}}
   <div class="actions">
     {{- range .AtOnce}}
-    <form method="post" action="{{.Path}}">
+    <form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
       <input type="hidden" name="name" value="{{.Name}}">
       <input type="hidden" name="return" value="{{.Return}}">
       <button type="submit" class="button" id="{{.ID}}"{{if $note}} aria-describedby="server-players-adminlist"{{end}}>{{msg .Word}}<span class="visually-hidden"> {{.Name}}</span></button>
@@ -427,17 +428,17 @@
 <div class="actions server-actions">
   {{- /* Take snapshot leads in every state, so it keeps one place; the state's own buttons follow it. While the game runs, the safe step is the plate's primary (DESIGN 7.1). */}}
   {{- if .ShowSnapshot}}
-  <form method="post" action="{{.SnapshotPath}}"><button type="submit" class="button{{if .SnapshotLeads}} button--primary{{end}} server-act--snapshot" id="act-snapshot"{{if not .CanSnapshot}} disabled{{end}}>{{t "worlds.snapshots.take.button"}}</button></form>
+  <form method="post" action="{{.SnapshotPath}}" hx-post="{{.SnapshotPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button{{if .SnapshotLeads}} button--primary{{end}} server-act--snapshot" id="act-snapshot"{{if not .CanSnapshot}} disabled{{end}}>{{t "worlds.snapshots.take.button"}}</button></form>
   {{- end}}
   {{- if .OffersDownload}}
-  <form method="post" action="{{.PullPath}}"><button type="submit" class="button button--primary server-act--pull" id="act-pull">{{t "server.action.download"}}</button></form>
+  <form method="post" action="{{.PullPath}}" hx-post="{{.PullPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button button--primary server-act--pull" id="act-pull">{{t "server.action.download"}}</button></form>
   {{- end}}
   {{- if .ImageMissing}}
   {{- else if not .StartBlocked.IsZero}}
-  <form method="post" action="{{.StartPath}}"><button type="submit" class="button server-act--start" id="act-start">{{t "server.action.try_again"}}</button></form>
+  <form method="post" action="{{.StartPath}}" hx-post="{{.StartPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button server-act--start" id="act-start">{{t "server.action.try_again"}}</button></form>
   {{- else if .ShowStart}}
   {{- /* Disabled while it is under way, so the buttons after it keep their place. */}}
-  <form method="post" action="{{.StartPath}}"><button type="submit" class="button{{if not (or .OffersAnyway .OffersDownload)}} button--primary{{end}} server-act--start" id="act-start"{{if not .CanStart}} disabled{{end}}>{{msg .StartLabel}}</button></form>
+  <form method="post" action="{{.StartPath}}" hx-post="{{.StartPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button{{if not (or .OffersAnyway .OffersDownload)}} button--primary{{end}} server-act--start" id="act-start"{{if not .CanStart}} disabled{{end}}>{{msg .StartLabel}}</button></form>
   {{- end}}
   {{- if .ShowRestart}}{{if .CanRestart}}
   <a href="{{.RestartPath}}" class="button server-act--restart" id="act-restart">{{t "server.action.restart"}}</a>
@@ -450,7 +451,7 @@
   <button type="button" class="button server-act--stop" id="act-stop" disabled>{{t "server.action.stop"}}</button>
   {{- end}}{{end}}
   {{- with .CancelStopPath}}
-  <form method="post" action="{{.}}"><button type="submit" class="button button--primary" id="act-cancel-stop">{{t "server.cancel_stop"}}</button></form>
+  <form method="post" action="{{.}}" hx-post="{{.}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button button--primary" id="act-cancel-stop">{{t "server.cancel_stop"}}</button></form>
   {{- end}}
 </div>
 {{- if .CanForceStop}}

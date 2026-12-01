@@ -1,0 +1,194 @@
+// Forms marked data-in-place post in the background and swap <main> with the
+// same part of the page their post lands on, so the page does not reload and
+// no history entry is added. Without script they post as plain forms. A
+// button with its own hx-post may carry the mark instead of its form.
+// An answer that is not 2xx swaps too: field errors and refusals show in
+// place. One that lands on another page loads that page. One that is not a
+// page, or none at all, shows an error toast and is never sent again.
+// A 200 answer drawn at the post's own address swaps in place as well, so a
+// form whose post draws a different page there, such as a confirm or a
+// review page, must stay a plain form.
+(() => {
+  "use strict";
+  const marked = "form[data-in-place], button[data-in-place]";
+  // htmx fires most events on the swap's target, so the element is the request's.
+  const markedOf = (d) => {
+    const el = (d.requestConfig && d.requestConfig.elt) || d.elt;
+    return el && el.matches && el.matches(marked) ? el : null;
+  };
+  // The button pressed: a marked button itself, or the form's submitter,
+  // which may sit outside the form and name it with form=.
+  const pressedOf = (el, d) => {
+    if (el.matches("button")) return el;
+    const ev = d.requestConfig && d.requestConfig.triggeringEvent;
+    return (ev && ev.submitter) || null;
+  };
+
+  // Shows the toast drawn in layout.html's <template id="swap-NAME-toast">,
+  // whose key is swap-NAME. The same again replaces the last one, so it is
+  // read out again.
+  function toast(name) {
+    const region = document.getElementById("toasts");
+    const model = document.getElementById(`swap-${name}-toast`);
+    if (!region || !model) return;
+    const shown = region.querySelector(`[data-toast-key="swap-${name}"]`);
+    if (shown) shown.remove();
+    region.prepend(model.content.cloneNode(true));
+  }
+  const failed = () => toast("failed");
+
+  // Busy draws the ring before the words (buttons.css); the button stays
+  // enabled, so it keeps focus. A button with an icon shows the ring in the
+  // icon's place; one without takes the ring's room from its own padding,
+  // which only the page knows, so its size never changes.
+  const busyProps = ["--busy-pad-start", "--busy-pad-end", "--busy-gap"];
+  function busy(button) {
+    const icon = getComputedStyle(button, "::before").content;
+    if (icon === "none" || icon === "normal") {
+      const s = getComputedStyle(button);
+      button.style.setProperty("--busy-pad-start", s.paddingInlineStart);
+      button.style.setProperty("--busy-pad-end", s.paddingInlineEnd);
+      button.style.setProperty("--busy-gap", `${parseFloat(s.columnGap) || 0}px`);
+      button.setAttribute("data-busy-room", "");
+    }
+    button.setAttribute("aria-busy", "true");
+  }
+  function idle(button) {
+    button.removeAttribute("aria-busy");
+    button.removeAttribute("data-busy-room");
+    for (const p of busyProps) button.style.removeProperty(p);
+    if (!button.style.length) button.removeAttribute("style");
+  }
+
+  // One in-place post at a time: a second form's answer would land in the
+  // <main> the first one's swap has already replaced, saved but never shown.
+  // A post that runs past a second says so once to a screen reader, which
+  // cannot see the busy ring; a quicker one says nothing, and an upload,
+  // whose drop zone reads its own progress, never does. The bookkeeping is
+  // tied to the request itself, as the live stream can redraw the form during
+  // it and htmx's later events then fire on an element no longer in the page.
+  // It ends when the request does, before htmx swaps the answer in, so a
+  // "Working" still waiting is dropped, or one said is emptied from the
+  // announcer, before the answer's toast is read; a request that fails shows
+  // the error toast. A press dropped because another post runs says so in a
+  // toast, so it is neither silent nor unseen.
+  let running = false;
+  // The id of the open row the pressed button sits in, which the answer
+  // draws closed; it is opened again after the swap, and its summary takes
+  // focus if the button is gone.
+  let keptRow = "";
+  document.addEventListener("htmx:beforeRequest", (e) => {
+    if (!running || !markedOf(e.detail)) return;
+    e.preventDefault();
+    toast("busy");
+  });
+  // Sent: htmx fires this right after beforeRequest, once no listener has
+  // cancelled the request.
+  document.addEventListener("htmx:beforeSend", (e) => {
+    const el = markedOf(e.detail);
+    const xhr = e.detail.xhr;
+    if (!el || !xhr) return;
+    running = true;
+    const button = pressedOf(el, e.detail);
+    if (button) busy(button);
+    const row = (button || el).closest("details[data-keep-open][id]");
+    keptRow = row ? row.id : "";
+    // A file field may sit outside its form and name it with form=.
+    const form = el.closest("form") || el.form;
+    const upload = form && Array.from(form.elements).some((f) => f.type === "file" && f.files && f.files.length);
+    let spoke = false;
+    const slow = upload
+      ? 0
+      : setTimeout(() => {
+          spoke = true;
+          window.foremanSay(window.foremanText("common.swap.working"));
+        }, 1000);
+    const ended = () => {
+      if (xhr.readyState !== 4) return;
+      xhr.removeEventListener("readystatechange", ended);
+      running = false;
+      if (button) idle(button);
+      clearTimeout(slow);
+      if (spoke) window.foremanSay("");
+    };
+    xhr.addEventListener("readystatechange", ended);
+    xhr.addEventListener("error", failed, { once: true });
+    xhr.addEventListener("timeout", failed, { once: true });
+  });
+
+  // On document, so it runs before toast.js's hook for error answers on window.
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    const d = e.detail;
+    if (!markedOf(d) || !d.xhr) return;
+    const landed = new URL(d.xhr.responseURL || location.href, location.href);
+    const asked = new URL(d.requestConfig.path, location.href);
+    const answer = new DOMParser().parseFromString(String(d.serverResponse || ""), "text/html");
+    if (landed.origin !== location.origin || (landed.pathname !== asked.pathname && landed.pathname !== location.pathname)) {
+      d.shouldSwap = false;
+      // The page loads again from its address, and a toast it showed only
+      // once would be lost, so the answer's toasts go with it.
+      if (landed.origin === location.origin && window.foremanCarry) window.foremanCarry(landed.pathname, answer.querySelectorAll("#toasts > [data-toast]"));
+      location.assign(landed.href);
+      return;
+    }
+    if (d.xhr.status >= 400) {
+      d.shouldSwap = true;
+      d.isError = false;
+    }
+    if (!d.shouldSwap) return;
+    if (!answer.getElementById("main")) {
+      d.shouldSwap = false;
+      failed();
+      return;
+    }
+    // Back on this page: the address takes the answer's own query, as a
+    // reload would show it. A refusal is drawn at the post's address, which
+    // is not a page to reload, so the address stays.
+    if (landed.pathname === location.pathname && d.xhr.status < 400) history.replaceState(history.state, "", landed.pathname + landed.search);
+    topBar(answer);
+  });
+
+  // The top bar's world name sits outside <main>, so it is copied from the
+  // answer, which a rename of the active world changes. An answer with no
+  // top bar, such as a bare error page, leaves it as it is.
+  function topBar(answer) {
+    const strip = document.querySelector("body > header.site .site-strip");
+    const drawn = answer.querySelector("body > header.site .site-strip");
+    if (!strip || !drawn) return;
+    const now = strip.querySelector(".site-world");
+    const next = drawn.querySelector(".site-world");
+    if (now && next && now.textContent === next.textContent) return;
+    if (now) now.remove();
+    if (next) strip.prepend(document.importNode(next, true));
+  }
+
+  document.addEventListener("htmx:afterSwap", (e) => {
+    if (!markedOf(e.detail) || !keptRow) return;
+    const row = document.getElementById(keptRow);
+    if (row && row.matches("details")) row.open = true;
+  });
+  // htmx gives focus back to the element with the same id, then to a new
+  // [autofocus] such as the error summary. If neither, as when the pressed
+  // button is now disabled or gone, focus starts at the summary of the row
+  // kept open, at the Server page's heading, as after a live update
+  // (live.js), or at the page's own heading, so its name is read, or else at
+  // <main>. The page does not jump for it, but a heading or summary out of
+  // view, or under the pinned top bar, which the scroll padding keeps clear,
+  // is brought just into view, so what is read is also what shows
+  // (WCAG 2.4.11).
+  document.addEventListener("htmx:afterSettle", (e) => {
+    if (!markedOf(e.detail)) return;
+    const row = keptRow && document.getElementById(keptRow);
+    keptRow = "";
+    const at = document.activeElement;
+    if (at && at !== document.body) return;
+    const main = document.getElementById("main");
+    const summary = row && row.open ? row.querySelector(":scope > summary") : null;
+    const heading = summary || document.getElementById("control-heading") || (main && main.querySelector("h1"));
+    if (heading && heading.matches("h1") && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+    const to = heading || main;
+    if (!to) return;
+    to.focus({ preventScroll: true });
+    if (heading) heading.scrollIntoView({ block: "nearest" });
+  });
+})();

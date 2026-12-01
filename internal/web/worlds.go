@@ -158,7 +158,7 @@ func (s *server) worldRoutes() {
 	s.deletedRoutes()
 	s.mux.HandleFunc("GET "+PathImport, s.requireUser(s.handleImportForm))
 	s.handleLong("POST "+PathImportFolder, s.requireUser(s.handleImportFolder))
-	s.handleUpload("POST "+PathImportUpload, s.saveUploadLimit, s.requireUser(s.guardUpload(s.handleImportUpload)))
+	s.handleUpload("POST "+PathImportUpload, withFraming(s.saveUploadLimit), s.requireUser(s.guardUpload(s.handleImportUpload)))
 }
 
 // WorldPage is one world's page (SPEC 5.4, 5.8; DESIGN 8.2).
@@ -502,14 +502,13 @@ func (s *server) handleWorld(w http.ResponseWriter, r *http.Request, u store.Use
 	}
 	p := s.worldPageWith(r.Context(), sum, sum.Name, i18n.Msg{}, work)
 	p.UpdateDone, p.UpdateFailure = done, failure
-	if !isHTMX(r) { // the activity block's reload needs no list
+	if !activityPoll(r) { // the activity block's reload needs no list
 		s.fillSavePlayers(r.Context(), &p)
 	}
 	// The page reloads its activity block while an action runs; when the
 	// action has ended, it reloads whole, so the version and the rollback
 	// offer are current.
-	// Only the activity block sends htmx requests for this page.
-	if isHTMX(r) && !p.Working {
+	if activityPoll(r) && !p.Working {
 		w.Header().Set("HX-Refresh", "true")
 	}
 	p.SetupDone = p.Ready && r.URL.Query().Get(setupDoneQuery) != ""

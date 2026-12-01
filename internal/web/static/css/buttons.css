@@ -146,7 +146,10 @@
   transform: none;
 }
 
-/* Busy is not disabled: a turning ring, not unavailable colours. */
+/* Busy is not disabled: a turning ring before the words, not unavailable
+   colours. The words stay, so the button still says what is running, and
+   under reduced motion the ring stands still as a three-quarter ring, as the
+   starting badge does (DESIGN 7.1, 7.5, "Motion"). */
 .button[aria-busy="true"],
 .button[aria-busy="true"]:disabled,
 .button[aria-busy="true"]:disabled:hover {
@@ -166,17 +169,38 @@
   color: var(--color-heading);
 }
 
+/* The ring takes an icon's place and size, so a button with an icon keeps its
+   size; the icon's paint goes, wherever it was set. */
 .button[aria-busy="true"]::before {
   content: "";
   flex: none;
-  inline-size: 1rem;
-  block-size: 1rem;
-  background: none;
+  background: none !important;
   border: 2px solid currentColor;
   border-inline-end-color: transparent;
   border-radius: 50%;
-  mask: none;
+  mask: none !important;
   animation: spin 0.8s linear infinite;
+}
+
+:where(.button[aria-busy="true"])::before {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+/* A button swapped in place that has no icon (swap.js) takes the ring's room
+   from its own padding, half from each side, so it keeps its size and nothing
+   beside it moves (DESIGN 7.1). swap.js gives the padding and gap it had. The
+   ring is smaller here and sits a space-1 from the words, so the room is 1rem
+   and an ordinary button keeps half its padding. Important, so a page's own
+   padding for the button gives way while it is busy. */
+.button[aria-busy="true"][data-busy-room] {
+  padding-inline: max(0px, calc(var(--busy-pad-start) - var(--space-2))) max(0px, calc(var(--busy-pad-end) - var(--space-2))) !important;
+}
+
+.button[aria-busy="true"][data-busy-room]::before {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  margin-inline-end: calc(var(--space-1) - var(--busy-gap));
 }
 
 [aria-busy="true"] .button:disabled {
@@ -379,8 +403,17 @@ td > a:not(.button) {
 
   .button--primary,
   .button--primary:hover,
+  .button--primary[aria-busy="true"],
   .button--primary[aria-busy="true"]:disabled {
     color: ButtonText;
+  }
+
+  /* The ring is a border, kept in the button's text colour with its gap, so
+     it shows beside the words, never under them. */
+  .button[aria-busy="true"]::before {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    border-inline-end-color: transparent;
   }
 }
 

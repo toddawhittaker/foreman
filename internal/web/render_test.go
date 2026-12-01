@@ -974,8 +974,8 @@ func TestPageAssetsResolve(t *testing.T) {
 	_, body := render(t, r, pageCase{status: 200, page: WorldsPage{}, user: "todd"})
 	re := regexp.MustCompile(`(?:href|src|srcset)="(` + regexp.QuoteMeta(PathStatic) + `[^" ]+)`)
 	found := re.FindAllStringSubmatch(body, -1)
-	if len(found) != 24 {
-		t.Fatalf("want three icons, the stylesheet, htmx, its SSE extension, text.js, time.js, menu.js, subnav.js, toast.js, labelfocus.js, about.js, live.js, the wordmark in the bar, the wordmark again in the About dialog and eight flags, found %v", found)
+	if len(found) != 25 {
+		t.Fatalf("want three icons, the stylesheet, htmx, its SSE extension, text.js, time.js, menu.js, subnav.js, toast.js, swap.js, labelfocus.js, about.js, live.js, the wordmark in the bar, the wordmark again in the About dialog and eight flags, found %v", found)
 	}
 	for _, m := range found {
 		u := strings.ReplaceAll(m[1], "&amp;", "&")
@@ -1045,11 +1045,11 @@ func TestFaviconLinksAndFiles(t *testing.T) {
 func TestPlayerRowsOfferTheirActions(t *testing.T) {
 	html := fragmentHTML(t, liveOpsCase(func(*ServerPage) {}), "server-players")
 	wantAll(t, "alice's row", html,
-		`<details class="player-actions disclosure" name="player-actions" id="pd-alice">`,
+		`<details class="player-actions disclosure" name="player-actions" id="pd-alice" data-keep-open>`,
 		`<summary id="ps-alice"><span class="player-actions__name" translate="no">alice</span> <span class="badge badge--online">Online</span><span class="visually-hidden">, actions</span></summary>`,
-		`<form method="post" action="/worlds/base/players/promote">`,
+		`<form method="post" action="/worlds/base/players/promote" hx-post="/worlds/base/players/promote" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>`,
 		`id="pa-promote-alice">Make admin<span class="visually-hidden"> alice</span>`,
-		`<form method="post" action="/worlds/base/players/whitelist-remove">`,
+		`<form method="post" action="/worlds/base/players/whitelist-remove" hx-post="/worlds/base/players/whitelist-remove" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>`,
 		`id="pa-wl-remove-alice">Remove from whitelist`,
 		`<a href="/worlds/base/players/kick?name=alice&amp;return=%2F" class="button button--risky" id="pa-kick-alice">Kick<span class="visually-hidden"> alice</span></a>`,
 		`<a href="/worlds/base/players/ban?name=alice&amp;return=%2F" class="button button--risky" id="pa-ban-alice">Ban<span class="visually-hidden"> alice</span></a>`,
@@ -1090,7 +1090,7 @@ func TestPlayerResultOnTheServerPage(t *testing.T) {
 		`<div class="toast toast--success" data-toast>`,
 		"alice is now an admin of Base.",
 		`<div class="actions result-undo" id="player-undo">`,
-		`<form method="post" action="/worlds/base/players/demote">`,
+		`<form method="post" action="/worlds/base/players/demote" hx-post="/worlds/base/players/demote" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>`,
 		`Undo: remove alice as admin`)
 	wantNone(t, "the Server page", body, `id="player-done"`, "autofocus")
 	undoAt, region := strings.Index(body, `id="player-undo"`), strings.Index(body, `sse-swap="players"`)

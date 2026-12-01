@@ -100,7 +100,9 @@ func TestDoneIsAToastThatTakesNoFocus(t *testing.T) {
 	g.wantContains("the first load", body, `<div class="toast toast--success" data-toast data-toast-key="done.`)
 	g.wantMissing("the first load", body, "autofocus", "data-focus-result", "done-message")
 	for _, path := range []string{PathServerResult, PathServer} {
-		g.wantMissing(path, g.get(path), "data-toast", "Foreman took the snapshot")
+		body := g.get(path)
+		g.wantMissing(path, toastRegion(body), "data-toast")
+		g.wantMissing(path, body, "Foreman took the snapshot")
 	}
 }
 
@@ -135,12 +137,15 @@ func TestCancelToastShowsAfterItsOwnAction(t *testing.T) {
 
 	g.wantContains("the load after Cancel stop", g.get(PathServerResult), "data-toast-key=\"cancelled.", "The stop was canceled.")
 	for _, path := range []string{PathServerResult, PathServer} {
-		g.wantMissing(path, g.get(path), "data-toast", "The stop was canceled.")
+		body := g.get(path)
+		g.wantMissing(path, toastRegion(body), "data-toast")
+		g.wantMissing(path, body, "The stop was canceled.")
 	}
 }
 
-// DESIGN 6, "Toasts"; SPEC 3.7: an action's form posts the whole page, whose
-// live stream stays open until the browser follows the answer. A download
+// DESIGN 6, "Toasts"; SPEC 3.7: an action's form posts in the background
+// and swaps the page's <main> in place; its live stream stays open until the
+// answer's page replaces it. A download
 // that ends in that moment has its toast sent to the page being left. The
 // load the answer sends the admin to still shows it, once (#985).
 func TestDownloadToastShowsAfterItsOwnAction(t *testing.T) {
@@ -165,7 +170,9 @@ func TestDownloadToastShowsAfterItsOwnAction(t *testing.T) {
 
 	g.wantContains("the load after the download", g.get(rep.Header.Get("Location")), `data-toast-key="download.`, "Downloaded "+image21+"; Base is ready to start.")
 	for _, path := range []string{PathServerResult, PathServer} {
-		g.wantMissing(path, g.get(path), "data-toast", "Base is ready to start.")
+		body := g.get(path)
+		g.wantMissing(path, toastRegion(body), "data-toast")
+		g.wantMissing(path, body, "Base is ready to start.")
 	}
 }
 

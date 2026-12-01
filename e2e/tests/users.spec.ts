@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, adminPassword, mainNav } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, adminPassword, mainNav, inPlace } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -122,6 +122,44 @@ test("change your own password: refusals, then success signs out other browsers"
   await signIn(otherPage, "admin", fresh);
   await expect(otherPage).toHaveURL("/");
   await other.close();
+});
+
+// The password form comes back to this page, so a refusal (401, 400) and a
+// change each swap <main> in place: no reload, no history entry, and this
+// browser stays signed in (SPEC 12.12, 17; DESIGN 6 "Toasts").
+test("a password refusal and a change swap the page in place", async ({ page }) => {
+  await createAdmin(page);
+  await openUsers(page);
+  const fresh = "a brand new passphrase";
+  const change = page.getByRole("button", { name: "Change password" });
+  const fill = async (current: string, next: string, again: string) => {
+    await page.getByLabel("Current password").fill(current);
+    await page.getByLabel("New password", { exact: true }).fill(next);
+    await page.getByLabel("New password again").fill(again);
+  };
+
+  await fill("not the password", fresh, fresh);
+  await inPlace(page, () => change.click());
+  await expect(page.locator("#password-current-error")).toHaveText("Error: The current password is wrong.");
+  await expect(page.locator("#error-summary")).toBeFocused();
+  await expect(page.getByLabel("New password", { exact: true })).toHaveValue("");
+
+  await fill(adminPassword, "short", "short");
+  await inPlace(page, () => change.click());
+  await expect(page.locator("#password-new-error")).toContainText("too short");
+  await expect(page.locator("#error-summary")).toBeFocused();
+
+  await fill(adminPassword, fresh, fresh);
+  await inPlace(page, () => change.click());
+  await expect(page.locator("#toasts > [data-toast]")).toHaveText(["Done: Your password is changed. You were signed out everywhere else."]);
+  await expect(page.getByLabel("Current password")).toHaveValue("");
+  await expect(change).toBeFocused();
+
+  await expect(page).toHaveURL("/settings/users");
+  await checkPage(page);
+  // The new session cookie came with the swapped answer.
+  await page.goto("/settings/users");
+  await expect(page).toHaveURL("/settings/users");
 });
 
 test.describe("a proxy user", () => {

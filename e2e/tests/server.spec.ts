@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, image21, type Foreman, type FakeGame } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, image21, inPlace, recordSaid, said, type Foreman, type FakeGame } from "./foreman.js";
 import type { Page } from "@playwright/test";
 
 // The Server page (SPEC 7, 8.1) against the fake game.
@@ -33,6 +33,22 @@ async function openEmergency(page: Page) {
 
 async function commands(g: FakeGame): Promise<string[]> {
   return (await g.state()).containers.find((c) => c.name === container)?.commands ?? [];
+}
+
+// Lets a post through to Foreman but holds its answer until the live stream
+// has redrawn the element with this id, then gives the answer, or none.
+async function answerAfterRedraw(page: Page, url: string, id: string, opts: { abort?: boolean } = {}) {
+  await page.evaluate((id) => ((window as unknown as { __old: Element | null }).__old = document.getElementById(id)), id);
+  await page.route(
+    url,
+    async (route) => {
+      const answer = await route.fetch({ maxRedirects: 0 });
+      await expect.poll(() => page.evaluate(() => !(window as unknown as { __old: Element }).__old.isConnected), live).toBe(true);
+      if (opts.abort) await route.abort();
+      else await route.fulfill({ response: answer });
+    },
+    { times: 1 },
+  );
 }
 
 test.describe("with the fake game", () => {
@@ -368,6 +384,118 @@ test.describe("with the fake game", () => {
     await expect.poll(async () => (await fakeGame!.state()).calls.some((c) => c.startsWith("POST ") && c.includes("/images/create")), live).toBe(true);
     await checkPage(page);
     await start(page);
+  });
+
+  // Start, Take snapshot and Cancel stop answer with this same page, so it
+  // swaps in place: no reload, no history entry, each result's toast shows
+  // once, and the live stream, connected again by the swap, keeps the page
+  // current (DESIGN 6, "Toasts"; SPEC 16.3).
+  test("Start, Take snapshot and Cancel stop swap the page in place, and live updates go on", async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    const toast = (text: string) => page.locator("#toasts [data-toast]", { hasText: text });
+
+    await inPlace(page, () => page.getByRole("button", { name: "Start server" }).click(), "Start");
+    await expect(badge(page)).toHaveText("Running", live);
+    await expect(page).toHaveURL(/:\d+\/(\?result=1)?$/);
+    await fakeGame!.call("/join", { name: container, player: "alice" });
+    await expect(page.locator("#pr-alice")).toBeVisible(live);
+
+    await inPlace(page, () => page.getByRole("button", { name: "Take snapshot" }).click(), "Take snapshot");
+    const taken = toast("Foreman took the snapshot");
+    await expect(taken).toHaveCount(1, live);
+    // Long enough for the new stream's first send, which must not repeat it.
+    await page.waitForTimeout(1500);
+    await expect(taken).toHaveCount(1);
+
+    // The stop is asked on its own page, a full load; Cancel stop is back on this one.
+    await page.getByRole("link", { name: "Stop server" }).click();
+    await page.getByLabel("Countdown in seconds").fill("60");
+    await page.getByRole("button", { name: "Stop server" }).click();
+    const cancel = page.getByRole("button", { name: "Cancel stop" });
+    await expect(cancel).toBeVisible(live);
+    await inPlace(page, () => cancel.click(), "Cancel stop");
+    const canceled = toast("The stop was canceled.");
+    await expect(canceled).toHaveCount(1, live);
+    await page.waitForTimeout(1500);
+    await expect(canceled).toHaveCount(1);
+    await expect(badge(page)).toHaveText("Running");
+    await checkPage(page);
+  });
+
+  // The live stream can redraw the controls while a post from them runs, and
+  // htmx's own events for that post then fire on a form no longer in the
+  // page. The post still ends: "Working" is said only while it runs past a
+  // second, a later slow post says it again, and focus goes to the heading
+  // once the pressed button is disabled or gone (DESIGN 6, "Toasts"; DESIGN
+  // 7.1; SPEC 16.3).
+  test("a post whose controls the stream redraws still ends, and focus goes to the heading", async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    await answerAfterRedraw(page, "**/worlds/base/start", "act-start");
+    await recordSaid(page);
+    await inPlace(page, () => page.getByRole("button", { name: "Start server" }).click(), "Start");
+    await expect(page.locator("#control-heading")).toBeFocused();
+    await expect(badge(page)).toHaveText("Running", live);
+    await recordSaid(page);
+    await page.waitForTimeout(1500);
+    expect(await said(page), "no Working once the answer is in").not.toContain("Working");
+
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route("**/worlds/base/take-snapshot", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await inPlace(page, async () => {
+      await page.getByRole("button", { name: "Take snapshot" }).click();
+      await expect.poll(() => said(page), { timeout: 5000 }).toContain("Working");
+      release();
+    }, "Take snapshot");
+    await expect(page.locator("#toasts [data-toast]", { hasText: "Foreman took the snapshot" })).toHaveCount(1, live);
+  });
+
+  test("a post whose controls the stream redraws shows the error toast when its answer is lost", async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    await answerAfterRedraw(page, "**/worlds/base/start", "act-start", { abort: true });
+    await page.getByRole("button", { name: "Start server" }).click();
+    await expect(page.locator("#toasts > .toast--error")).toHaveText("Error: Foreman's answer did not arrive. Reload the page to see whether the change was made.");
+    await expect(page.locator("#alerts")).toContainText("Foreman's answer did not arrive.");
+    // The start went on, and the page follows it live.
+    await expect(badge(page)).toHaveText("Running", live);
+  });
+
+  // Cancel stop answers once its action ends, so the old page's stream can
+  // show its result first. The answer draws the same toast; the one showing
+  // stays, in the answer's place, and is not read out again (DESIGN 6,
+  // "Toasts").
+  test("a result the stream showed during the post is not shown or read twice", async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    await start(page);
+    // With a player on, the stop counts down, so it can be canceled.
+    await fakeGame!.call("/join", { name: container, player: "alice" });
+    await expect(page.locator("#pr-alice")).toBeVisible(live);
+    await page.getByRole("link", { name: "Stop server" }).click();
+    await page.getByLabel("Countdown in seconds").fill("60");
+    await page.getByRole("button", { name: "Stop server" }).click();
+    const cancel = page.getByRole("button", { name: "Cancel stop" });
+    await expect(cancel).toBeVisible(live);
+    const canceled = page.locator("#toasts [data-toast]", { hasText: "The stop was canceled." });
+    await page.route(
+      "**/worlds/base/cancel-stop",
+      async (route) => {
+        const answer = await route.fetch({ maxRedirects: 0 });
+        await expect(canceled).toHaveCount(1, live);
+        await expect(page.locator("#announcer")).toContainText("The stop was canceled.");
+        await canceled.evaluate((t) => ((t as unknown as { __first: boolean }).__first = true));
+        await recordSaid(page);
+        await route.fulfill({ response: answer });
+      },
+      { times: 1 },
+    );
+    await inPlace(page, () => cancel.click(), "Cancel stop");
+    await expect(canceled).toHaveCount(1);
+    expect(await canceled.evaluate((t) => (t as unknown as { __first?: boolean }).__first), "the toast showing stays").toBe(true);
+    await page.waitForTimeout(500);
+    expect((await said(page)).join(" "), "not read out again").not.toContain("The stop was canceled.");
   });
 
   test("a snapshot of a running world saves first, and a restore stops and starts it", async ({ page, foreman, fakeGame }) => {

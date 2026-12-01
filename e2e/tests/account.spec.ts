@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
-import { test, expect, checkPage, createAdmin, mainNav, seedWorld, tabTo } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, mainNav, seedWorld, tabTo, redrawn, inPlace } from "./foreman.js";
 
 // SPEC 9.11, 11.4: the factorio.com account page. The username and token are
 // written once and never shown back. Every project runs these, so each holds
@@ -127,8 +127,9 @@ test.describe("with a secret key", () => {
     await page.keyboard.type("second-user");
     await tabTo(page, page.getByLabel("factorio.com token"));
     await page.keyboard.type("second-token");
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#toasts .toast--success")).toHaveText("Done: The account is saved.");
+    // The first save's toast, the same words, may still show: wait for the swap.
+    await redrawn(page, "main", () => page.keyboard.press("Enter"));
+    await expect(page.locator("#toasts .toast--success").first()).toHaveText("Done: The account is saved.");
 
     await tabTo(page, page.getByRole("button", { name: "Remove account" }));
     await page.keyboard.press("Enter");
@@ -170,9 +171,67 @@ test.describe("with a secret key", () => {
     await page.getByLabel("factorio.com username").fill(username);
     await page.getByLabel("factorio.com token").fill(token);
     await page.getByRole("button", { name: "Replace account" }).click();
-    // The toast came from the address, which drops its parameter (SPEC 17.21).
+    // Saving came back to this page, in place.
     await expect(page.locator("#toasts .toast--success")).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/settings/factorio-account");
+    await expect(page.getByRole("link", { name: "Cancel" })).toHaveCount(0);
+  });
+
+  // Each form comes back to this page, so each swaps <main> in place: no
+  // reload, no history entry, the toast still showing stays (SPEC 9.11, 17;
+  // DESIGN 6 "Toasts"). A refusal swaps in place too.
+  test("save, refuse, replace and remove swap the page in place", async ({ page }) => {
+    await createAdmin(page);
+    await page.goto("/settings/factorio-account");
+    const toasts = page.locator("#toasts > [data-toast]");
+
+    await page.getByLabel("factorio.com token").fill(token);
+    await inPlace(page, () => page.getByRole("button", { name: "Save account" }).click());
+    await expect(page.locator("#error-summary")).toBeFocused();
+    await expect(page.locator("#account-username-error")).toBeVisible();
+    await expectNoValues(page, token);
+
+    await page.getByLabel("factorio.com username").fill(username);
+    await page.getByLabel("factorio.com token").fill(token);
+    await inPlace(page, () => page.getByRole("button", { name: "Save account" }).click());
+    await expect(page.locator("#account-stored")).toBeVisible();
+    await expect(toasts).toHaveText(["Done: The account is saved."]);
+    await expectNoValues(page, username, token);
+
+    await page.locator("details#account-replace").getByText("Replace the account").click();
+    await page.getByLabel("factorio.com username").fill("second-user");
+    await page.getByLabel("factorio.com token").fill("second-token");
+    await inPlace(page, () => page.getByRole("button", { name: "Replace account" }).click());
+    await expect(page.locator("details#account-replace")).not.toHaveAttribute("open", "");
+    await expectNoValues(page, "second-user", "second-token");
+
+    await inPlace(page, () => page.getByRole("button", { name: "Remove account" }).click());
+    await expect(page.locator("#account-none")).toBeVisible();
+    await expect(toasts.first()).toHaveText("Done: The account is removed.");
+
     await expect(page).toHaveURL("/settings/factorio-account");
+    await checkPage(page);
+  });
+
+  // With a page to go back to, saving lands there: another page, so it loads
+  // as a plain post would. Removing stays here and swaps in place, keeping
+  // the way back (SPEC 14.17).
+  test("with a way back, saving loads that page and removing stays here", async ({ page }) => {
+    await createAdmin(page);
+    await page.goto("/settings/factorio-account?return=%2Fworlds");
+    await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+    await page.getByLabel("factorio.com username").fill(username);
+    await page.getByLabel("factorio.com token").fill(token);
+    await page.getByRole("button", { name: "Save account" }).click();
+    await expect(page).toHaveURL("/worlds");
+    await expect(page.locator("main h1")).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page loaded").toBeUndefined();
+
+    await page.goto("/settings/factorio-account?return=%2Fworlds");
+    await inPlace(page, () => page.getByRole("button", { name: "Remove account" }).click());
+    await expect(page.locator("#account-none")).toBeVisible();
+    await expect(page.locator("#toasts > [data-toast]")).toHaveText(["Done: The account is removed."]);
+    await expect(page.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/worlds");
   });
 
   test("an unreadable stored account asks for it again", async ({ page, foreman }) => {

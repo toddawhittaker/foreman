@@ -43,7 +43,7 @@ func TestPlanVersionList(t *testing.T) {
 	}
 
 	// Choosing 1.0.0 redraws the plan with it; the library is still the newest that fits.
-	rec := g.harness.get(plan+"?kind=install&name=ver-a&version-ver-a=1.0.0", withCookie(g.cookie), withHeader("HX-Request", "true"))
+	rec := g.harness.get(plan+"?kind=install&name=ver-a&version-ver-a=1.0.0", withCookie(g.cookie), withHeader("HX-Request", "true"), withHeader("HX-Target", modPlanID))
 	body = rec.Body.String()
 	wantIn(t, "chosen rows", planRows(body), "ver-a 1.0.0", "ver-lib 2.0.0")
 	wantIn(t, "chosen", plain(body), `<option value="1.0.0" selected>1.0.0</option>`,

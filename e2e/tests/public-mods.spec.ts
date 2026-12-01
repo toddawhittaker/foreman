@@ -1,4 +1,4 @@
-import { test, expect, checkPage, setUpModsWorld, mainNav, version20, live } from "./foreman.js";
+import { test, expect, checkPage, setUpModsWorld, mainNav, version20, live, createAdmin, inPlace } from "./foreman.js";
 import type { Browser, Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -129,4 +129,25 @@ test("with no game running the page says so and lists nothing", { tag: "@looks" 
   } finally {
     await ctx.close();
   }
+});
+
+// The switch comes back to this page, so it swaps <main> in place: no
+// reload, no history entry, and the toast still showing stays (SPEC 9.16, 17;
+// DESIGN 6 "Toasts").
+test("the switch swaps the page in place", async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/settings/public-mods");
+  const toasts = page.locator("#toasts > [data-toast]");
+
+  await inPlace(page, () => page.getByRole("button", { name: "Turn on the public mods page" }).click());
+  await expect(page.locator("#public-mods-state")).toContainText("The public mods page is on.");
+  await expect(toasts).toHaveText(["Done: Turned the public mods page on."]);
+  await expect(page.getByRole("button", { name: "Turn off the public mods page" })).toBeFocused();
+
+  await inPlace(page, () => page.getByRole("button", { name: "Turn off the public mods page" }).click());
+  await expect(page.locator("#public-mods-state")).toContainText("The public mods page is off");
+  await expect(toasts).toHaveText(["Done: Turned the public mods page off.", "Done: Turned the public mods page on."]);
+
+  await expect(page).toHaveURL("/settings/public-mods");
+  await checkPage(page);
 });

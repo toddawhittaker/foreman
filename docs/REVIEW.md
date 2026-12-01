@@ -29,6 +29,10 @@ A test that needs a Docker daemon or a real game server the agent cannot
 reach is written, marked skipped with the reason, and named in the
 report.
 
+An end-to-end test of a form swapped in place (SPEC 17.24) drives it
+through `inPlace` from `e2e/tests/foreman.ts`, which fails if the page
+reloads or gains a history entry, rather than waiting for a navigation.
+
 ## Code review
 
 Rank first anything that can lose or corrupt a save or a world: a file
@@ -41,6 +45,16 @@ half-switched. Then:
 - a race between a web request and the game container's state, or a
   retried operation that duplicates or fails instead of converging;
 - an unpinned dependency or image.
+- a new form whose result comes back to the same page that does not
+  follow the in-place pattern (SPEC 17.24, STACK 3), or a form whose
+  answer is another page converted anyway; `inplace_test.go` enforces
+  the pattern, and a new plain htmx form goes on its list on purpose;
+- a page script whose elements sit in `<main>` that sets them up once at
+  load instead of through `window.foremanEach`: it stops working after the
+  first in-place swap;
+- a GET handler that answers a fragment, or `HX-Refresh`, on `isHTMX`
+  alone: an in-place form asks for the whole page with htmx too, so test
+  the trigger, as `activityPoll` in `htmx.go` does.
 
 ## Security review
 

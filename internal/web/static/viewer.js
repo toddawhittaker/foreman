@@ -12,7 +12,9 @@
 //   zoomed()  runs after every zoom
 //   keys      true to handle arrows, + - and 0 on the frame itself
 // zoomKey(event) handles the zoom keys (+ = - _ 0) for a page that listens
-// for keys itself, and returns true when it used the key.
+// for keys itself, and returns true when it used the key. Each page attaches
+// a frame once. All listeners are on the frame and its buttons, so they
+// leave with them.
 "use strict";
 
 (() => {

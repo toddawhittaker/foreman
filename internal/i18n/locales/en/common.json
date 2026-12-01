@@ -93,5 +93,11 @@
   "common.dropzone.cleared": "No file chosen.",
   "common.dropzone.wrong_type": "{file} is not a {types} file. Choose a file that ends in {types}.",
   "common.dropzone.too_big": "{file} is larger than {limit}. Choose a smaller file.",
-  "common.dropzone.one_file": "Choose one file at a time."
+  "common.dropzone.one_file": "Choose one file at a time.",
+  "common.dropzone.uploading": "Uploading {file}",
+  "common.dropzone.uploaded_share": "{percent} uploaded",
+  "common.dropzone.checking": "Checking {file}",
+  "common.swap.failed": "Foreman's answer did not arrive. Reload the page to see whether the change was made.",
+  "common.swap.busy": "Another change is still running. Wait for it to finish, then try again.",
+  "common.swap.working": "Working"
 }

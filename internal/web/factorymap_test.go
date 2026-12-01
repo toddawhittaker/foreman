@@ -256,6 +256,54 @@ func TestDrawNeedsConfirmationPage(t *testing.T) {
 	}
 }
 
+// Epic 13, ruling 9: Draw and the memory question's button share an id (they
+// never show together), so the in-place swap returns focus to the question's
+// button, which the memory note describes.
+func TestDrawConfirmButtonTakesDrawsID(t *testing.T) {
+	m := newMapRig(t)
+	m.be.view.Running = true
+	body := m.do(http.MethodPost, m.base()+"/draw", url.Values{}).Body.String()
+	if !strings.Contains(body, `id="fm-draw" aria-describedby="fm-memory-note"`) {
+		t.Errorf("the memory question's button is not #fm-draw described by the note")
+	}
+	if strings.Contains(body, "fm-draw-confirm") {
+		t.Errorf("the old confirm id is still on the page")
+	}
+}
+
+// The Draw form posts the surface shown, so the memory question, a refusal
+// and the started drawing keep showing it, as ?surface= did before the post.
+// The value is checked as the page's ?surface= is.
+func TestDrawKeepsTheSurfaceShown(t *testing.T) {
+	m := newMapRig(t)
+	page := m.do(http.MethodGet, m.base()+"?surface=4", nil).Body.String()
+	if !strings.Contains(page, `<input type="hidden" name="surface" value="4">`) {
+		t.Fatalf("the Draw form does not post the surface shown")
+	}
+	m.be.view.Running = true
+	body := m.do(http.MethodPost, m.base()+"/draw", url.Values{"surface": {"4"}}).Body.String()
+	if !strings.Contains(body, `name="confirm_memory"`) || !strings.Contains(body, `id="fm-surface-name">`+html.EscapeString("Evil/../name\"")+`<`) {
+		t.Errorf("the memory question does not show surface 4")
+	}
+	if !strings.Contains(body, `<input type="hidden" name="surface" value="4">`) {
+		t.Errorf("the memory question's form does not post surface 4 again")
+	}
+	m.be.drawErr = refusalCases[0].err
+	body = m.do(http.MethodPost, m.base()+"/draw", url.Values{"surface": {"4"}, "confirm_memory": {"1"}}).Body.String()
+	if !strings.Contains(body, `id="fm-surface-name">`+html.EscapeString("Evil/../name\"")+`<`) {
+		t.Errorf("the refusal does not show surface 4")
+	}
+	for _, bad := range []string{"04", "+4", "4 ", "../4", "9"} {
+		body = m.do(http.MethodPost, m.base()+"/draw", url.Values{"surface": {bad}, "confirm_memory": {"1"}}).Body.String()
+		if !strings.Contains(body, `id="fm-surface-name">nauvis<`) {
+			t.Errorf("surface %q: want the first surface shown", bad)
+		}
+	}
+	m.be.drawErr, m.be.view.Running = nil, false
+	m.hn.wantRedirect(m.do(http.MethodPost, m.base()+"/draw", url.Values{"surface": {"4"}}), m.base()+"?surface=4")
+	m.hn.wantRedirect(m.do(http.MethodPost, m.base()+"/draw", url.Values{"surface": {"../4"}}), m.base())
+}
+
 func TestDrawOtherFailureIsAnError(t *testing.T) {
 	m := newMapRig(t)
 	m.be.drawErr = errors.New("docker is down")

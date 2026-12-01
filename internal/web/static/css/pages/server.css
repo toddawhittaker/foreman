@@ -15,7 +15,9 @@ h2.op-heading {
   mask: var(--icon) center / contain no-repeat;
 }
 
-.server-actions :is(a, button)::before,
+/* A busy button with no icon keeps the smaller ring its room was made for
+   (buttons.css). */
+.server-actions :is(a, button):not([data-busy-room])::before,
 :is(.server-force-stop, .design-force-stop)::before {
   flex: none;
   inline-size: 1.125rem;

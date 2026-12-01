@@ -14,7 +14,7 @@
 <div class="factorymap-page">
 {{template "factorymap-state" .}}
 {{- if .CanSetMode}}
-<form method="post" action="{{.ModePath}}" class="panel factorymap-mode">
+<form method="post" action="{{.ModePath}}" hx-post="{{.ModePath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="panel factorymap-mode">
   <fieldset>
     <legend><h2>{{t "factorymap.mode.heading"}}</h2></legend>
     <label class="check"><input type="radio" name="mode" value="automatic"{{if eq .View.Mode.Mode "automatic"}} checked{{end}} aria-describedby="fm-mode-automatic"><span>{{t "factorymap.mode.automatic"}}</span></label>
@@ -26,7 +26,7 @@
   </fieldset>
   <label class="check"><input type="checkbox" name="skip_online" value="on"{{if .View.Mode.SkipOnline}} checked{{end}} aria-describedby="fm-skip-hint"><span>{{t "factorymap.mode.skip_online"}}</span></label>
   <p class="hint" id="fm-skip-hint">{{t "factorymap.mode.skip_online_hint"}}</p>
-  <div class="actions"><button type="submit" class="button">{{t "factorymap.mode.save"}}</button></div>
+  <div class="actions"><button type="submit" class="button" id="fm-mode-save">{{t "factorymap.mode.save"}}</button></div>
 </form>
 {{- end}}
 </div>
@@ -40,17 +40,21 @@
 {{- $v := .View}}
 {{- /* Draw comes first, so the state below it may change length and nothing moves it (DESIGN 8.22). */}}
 {{- if and .CanDraw (ne $v.State "drawing")}}
-<form method="post" action="{{.DrawPath}}" class="factorymap__draw">
+<form method="post" action="{{.DrawPath}}" hx-post="{{.DrawPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="factorymap__draw">
+  {{- /* The surface shown, so the answer (the memory question, a refusal, the drawing started) keeps showing it. */}}
+  {{- if $v.Drawing.Surfaces}}
+  <input type="hidden" name="surface" value="{{.Surface}}">
+  {{- end}}
   {{- if .NeedMemory}}
   {{template "message-open" (message "warning" nil "id" "fm-memory-note" "focus" true "autofocus" .Refused.IsZero)}}
     <p>{{template "message-word" "warning"}} {{if .MemoryBytes}}{{tHTML "factorymap.draw.memory_size" "size" (nowrap (bytes .MemoryBytes))}}{{else}}{{t "factorymap.draw.memory_note"}}{{end}}</p>
   {{template "message-close"}}
   <input type="hidden" name="confirm_memory" value="1">
-  <div class="actions"><button type="submit" class="button button--primary" aria-describedby="fm-memory-note">{{t "factorymap.draw.confirm_memory"}}</button></div>
+  <div class="actions"><button type="submit" class="button button--primary" id="fm-draw" aria-describedby="fm-memory-note">{{t "factorymap.draw.confirm_memory"}}</button></div>
   {{- else if and $v.PlayersOnline $v.Mode.SkipOnline}}
   <p class="hint">{{t "factorymap.refused.players_online"}}</p>
   {{- else}}
-  <div class="actions"><button type="submit" class="button button--primary">{{t "factorymap.draw.button"}}</button></div>
+  <div class="actions"><button type="submit" class="button button--primary" id="fm-draw">{{t "factorymap.draw.button"}}</button></div>
   {{- end}}
 </form>
 {{- end}}
