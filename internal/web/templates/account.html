@@ -74,9 +74,10 @@
   </div>
   <div class="setting-row__body">
     {{- /* Replacing is rare, so it folds away and stays secondary; a refused post reopens it. */}}
+    {{- /* A save comes back here and swaps in place, unless there is a page to go back to: that is another page, so the post loads it whole. */}}
     <details class="disclosure" id="account-replace"{{if .Retype}} open{{end}}>
       <summary id="account-replace-summary">{{t "account.form.replace"}}</summary>
-      <form method="post" action="{{.Path}}" class="panel" novalidate aria-labelledby="account-replace-summary">
+      <form method="post" action="{{.Path}}"{{if not .Return}} hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place{{end}} class="panel" novalidate aria-labelledby="account-replace-summary">
         {{template "required-note"}}
         {{- if .Retype}}
         {{template "message" (message "note" (t "account.retype"))}}
@@ -90,13 +91,13 @@
           {{- with .Return}}
           <a href="{{.}}" class="button button--ghost">{{t "worlds.cancel"}}</a>
           {{- end}}
-          <button type="submit" class="button">{{t "account.replace"}}</button>
+          <button type="submit" class="button" id="act-account-replace">{{t "account.replace"}}</button>
         </div>
       </form>
     </details>
   </div>
 </section>
-<form method="post" action="{{.Path}}" class="setting-row" aria-labelledby="account-remove-heading">
+<form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="setting-row" aria-labelledby="account-remove-heading">
   <div class="setting-row__head">
     <h2 id="account-remove-heading">{{t "account.remove.heading"}}</h2>
     <p class="hint">{{t "account.remove.hint"}}</p>
@@ -107,14 +108,15 @@
     <input type="hidden" name="return" value="{{.}}">
     {{- end}}
     <div class="actions">
-      <button type="submit" class="button">{{t "account.remove"}}</button>
+      <button type="submit" class="button" id="act-account-remove">{{t "account.remove"}}</button>
     </div>
   </div>
 </form>
 </div>
 {{- else}}
 <div class="panel setting-rows">
-<form method="post" action="{{.Path}}" class="setting-row" novalidate aria-labelledby="account-form-heading">
+{{- /* As Replace: in place, unless saving goes back to another page. */}}
+<form method="post" action="{{.Path}}"{{if not .Return}} hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place{{end}} class="setting-row" novalidate aria-labelledby="account-form-heading">
   <div class="setting-row__head">
     <h2 id="account-form-heading">{{t "account.form.enter"}}</h2>
     <p class="hint">{{t "account.intro"}}</p>
@@ -130,7 +132,7 @@
     <input type="hidden" name="return" value="{{.}}">
     {{- end}}
   </div>
-  {{if .Return}}{{template "form-foot" (formFoot "cancel" .Return "cancelText" (t "worlds.cancel") "submit" (t "account.save"))}}{{else}}{{template "form-foot" (formFoot "submit" (t "account.save"))}}{{end}}
+  {{if .Return}}{{template "form-foot" (formFoot "cancel" .Return "cancelText" (t "worlds.cancel") "submit" (t "account.save") "submitID" "act-account-save")}}{{else}}{{template "form-foot" (formFoot "submit" (t "account.save") "submitID" "act-account-save")}}{{end}}
 </form>
 </div>
 {{- end}}

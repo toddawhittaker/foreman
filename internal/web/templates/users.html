@@ -35,7 +35,7 @@
 <section class="panel" aria-labelledby="password-heading">
   <h2 id="password-heading">{{t "users.password.heading"}}</h2>
   {{- if eq .MyKind "password"}}
-  <form method="post" action="{{.PasswordPath}}" class="form-stack" novalidate>
+  <form method="post" action="{{.PasswordPath}}" hx-post="{{.PasswordPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="form-stack" novalidate>
     {{- /* The summary leads the form it is about, so the list beside it keeps its place. */}}
     {{- template "summary-h3" .Problems}}
     {{template "required-note"}}

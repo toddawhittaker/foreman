@@ -89,6 +89,21 @@ func TestAccountPageNeedsSignIn(t *testing.T) {
 	}
 }
 
+// The save form comes back to this page, so it swaps in place; with a page to
+// go back to, saving lands there, so it is a plain post (SPEC 14.17).
+func TestAccountSaveSwapsInPlaceOnlyWithoutReturn(t *testing.T) {
+	ah := newAccountHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	c := ah.signIn()
+	body := ah.get(PathAccount, withCookie(c)).Body.String()
+	if n, _ := checkInPlace(t.Errorf, "account page", body); n != 1 {
+		t.Errorf("%d forms swap in place, want the save form", n)
+	}
+	body = ah.get(PathAccount+"?return=%2Fworlds", withCookie(c)).Body.String()
+	if n, plain := checkInPlace(t.Errorf, "account page with a way back", body); n != 0 || plain != 0 {
+		t.Errorf("with a way back, %d forms swap in place and %d other hx-post, want none", n, plain)
+	}
+}
+
 // SPEC 9.11: with no account anywhere, the page says downloads are off and
 // offers both fields; the token is a password field.
 func TestAccountPageWithNoAccountOffersTheForm(t *testing.T) {
@@ -102,7 +117,7 @@ func TestAccountPageWithNoAccountOffersTheForm(t *testing.T) {
 	for _, want := range []string{
 		"Mod downloads are off: no account is set.",
 		`name="username"`, `name="token" type="password" required autocomplete="off"`,
-		`<button type="submit" class="button button--primary">Save account</button>`,
+		`<button type="submit" class="button button--primary" id="act-account-save">Save account</button>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page lacks %q\n%s", want, body)
@@ -197,7 +212,7 @@ func TestAccountSaveReplaceRemove(t *testing.T) {
 	}
 
 	body := ah.get(PathAccount+"?done=saved", withCookie(c)).Body.String()
-	for _, want := range []string{"<span data-toast-text>The account is saved.</span>", "Mod downloads are on. The account was stored on", `<time datetime="`, `<details class="disclosure" id="account-replace">`, `<button type="submit" class="button">Replace account</button>`, "by alice", "Replace account", "Remove account"} {
+	for _, want := range []string{"<span data-toast-text>The account is saved.</span>", "Mod downloads are on. The account was stored on", `<time datetime="`, `<details class="disclosure" id="account-replace">`, `<button type="submit" class="button" id="act-account-replace">Replace account</button>`, "by alice", "Replace account", "Remove account"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page lacks %q\n%s", want, body)
 		}
