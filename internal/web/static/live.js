@@ -135,16 +135,24 @@
   // focus then goes to the players heading (DESIGN 8.12).
   // The keys of the result toasts this page has shown, from its load on.
   const shownToasts = new Set(Array.from(document.querySelectorAll("[data-toast-key]"), (t) => t.getAttribute("data-toast-key")));
+  // Whether the stream's next sentence carries a result's words: an update
+  // sends a toast it reads in its own sentence (data-said) just before that
+  // sentence.
+  let resultSaid = false;
   let held = null;
   let heldFocus = "";
   let openRows = [];
   document.addEventListener("htmx:sseBeforeMessage", (e) => {
     // The server's sentence is read out here rather than swapped in, so it
-    // can be emptied first.
+    // can be emptied first. One that carries a result's words is kept, so
+    // the state it leads to, which can come in the next update a few
+    // milliseconds later, as when a stop ends a start, is read after it
+    // rather than in its place (DESIGN 6, "Toasts").
     if (e.target.getAttribute("sse-swap") === "announce") {
       e.preventDefault();
       const doc = new DOMParser().parseFromString(e.detail.data, "text/html");
-      announce(doc.body.textContent.trim());
+      announce(doc.body.textContent.trim(), "announcer", resultSaid);
+      resultSaid = false;
       return;
     }
     // A result's toasts go first in #toasts, as htmx's out-of-band swap
@@ -155,6 +163,7 @@
       const region = document.getElementById("toasts");
       const answer = document.createElement("template");
       answer.innerHTML = e.detail.data;
+      resultSaid = Boolean(answer.content.querySelector("[hx-swap-oob] > [data-toast][data-said]"));
       if (!region) return;
       for (const t of answer.content.querySelectorAll("[hx-swap-oob] > [data-toast]")) {
         const key = t.getAttribute("data-toast-key");
