@@ -138,6 +138,12 @@ function newestSave(): number {
 }
 
 const badge = stateBadge;
+// The players region with no one on: a save nobody has played says so, one
+// with known players says nobody is online (SPEC 8.1, "Players of a save").
+const noPlayers = /^(No one has played this world yet\.|Nobody is online\.)$/;
+// The Server page after an action: its result address keeps ?result=1 until
+// the result toast drops it (DESIGN 6, "Toasts").
+const atServer = (url: string) => new RegExp("^" + url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "/(\\?result=1)?$");
 // The facts list beside the heading: uptime, game version, save.
 const facts = (page: Page) => page.locator("main [sse-swap=facts]");
 
@@ -206,7 +212,7 @@ test("from a phone: start, see who is on, restart with a warning, stop", async (
     // Start, and watch the step list run to Running without a reload.
     const t0 = Date.now();
     await page.getByRole("button", { name: "Start server" }).click();
-    await expect(page).toHaveURL(foreman.url + "/");
+    await expect(page).toHaveURL(atServer(foreman.url));
     await checkMidOperation(page);
     await page.evaluate(() => ((window as unknown as { marker: number }).marker = 1));
     await expect(badge(page)).toHaveText("Running", gameTimeout);
@@ -223,7 +229,7 @@ test("from a phone: start, see who is on, restart with a warning, stop", async (
     expect(inspected.State.Running).toBe(true);
 
     // No client can join, so the real RCON answers with no players.
-    await expect(page.getByText("Nobody is online.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(noPlayers)).toBeVisible({ timeout: 30_000 });
     await checkPage(page);
 
     const beforeRestart = newestSave();
@@ -234,7 +240,7 @@ test("from a phone: start, see who is on, restart with a warning, stop", async (
     await checkPage(page);
     await page.getByLabel("Countdown in seconds").fill("5");
     await page.getByRole("button", { name: "Restart server" }).click();
-    await expect(page).toHaveURL(foreman.url + "/");
+    await expect(page).toHaveURL(atServer(foreman.url));
     await checkMidOperation(page);
     const t1 = Date.now();
     await expect(badge(page)).toHaveText("Running", gameTimeout);
@@ -242,7 +248,7 @@ test("from a phone: start, see who is on, restart with a warning, stop", async (
     const restartTiming = `restart to Running: ${Math.round((Date.now() - t1) / 1000)} s`;
     test.info().annotations.push({ type: "timing", description: restartTiming });
     console.log("TIMING " + restartTiming);
-    await expect(page.getByText("Nobody is online.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(noPlayers)).toBeVisible({ timeout: 30_000 });
     await checkPage(page);
 
     // Stop, again with a short countdown.
@@ -250,9 +256,9 @@ test("from a phone: start, see who is on, restart with a warning, stop", async (
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Stop Phone");
     await page.getByLabel("Countdown in seconds").fill("5");
     await page.getByRole("button", { name: "Stop server" }).click();
-    await expect(page).toHaveURL(foreman.url + "/");
+    await expect(page).toHaveURL(atServer(foreman.url));
     await expect(badge(page)).toHaveText("Stopped", { timeout: 150_000 });
-    await expect(page.getByText("Nobody can be online while the game is not running.")).toBeVisible();
+    await expect(page.getByText(/^(Nobody can be online while the game is not running\.|No one has played this world yet\.)$/)).toBeVisible();
     await checkPage(page);
 
     // The game saved before it stopped (SPEC 8.1): a save is newer than the one seen while it ran.
@@ -281,7 +287,7 @@ test("from a phone: switch to another world and back with no save lost", async (
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByLabel("Confirm password").fill(password);
     await page.getByRole("button", { name: "Create admin account" }).click();
-    await expect(page).toHaveURL(foreman.url + "/");
+    await expect(page).toHaveURL(atServer(foreman.url));
     seedWorld();
     seedWorld(worldBID, "Other", false);
 
@@ -291,7 +297,7 @@ test("from a phone: switch to another world and back with no save lost", async (
     await expect(badge(page)).toHaveText("Stopped", { timeout: 20_000 });
     await page.getByRole("button", { name: "Start server" }).click();
     await expect(badge(page)).toHaveText("Running", gameTimeout);
-    await expect(page.getByText("Nobody is online.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(noPlayers)).toBeVisible({ timeout: 30_000 });
 
     const aBefore = await savesOf(page, foreman.url, worldID);
     const bBefore = await savesOf(page, foreman.url, worldBID);
@@ -307,18 +313,18 @@ test("from a phone: switch to another world and back with no save lost", async (
     await checkPage(page);
     await page.getByLabel("Countdown in seconds").fill("5");
     await page.getByRole("button", { name: "Switch to Other" }).click();
-    await expect(page).toHaveURL(foreman.url + "/");
+    await expect(page).toHaveURL(atServer(foreman.url));
     await checkMidOperation(page);
     await expect(active("Other")).toBeVisible(gameTimeout);
     await expect(badge(page)).toHaveText("Running", gameTimeout);
-    await expect(page.locator(".message--success").filter({ hasText: "The worlds are switched" })).toBeVisible(gameTimeout);
+    await expect(page.locator("main").getByText("The worlds are switched")).toBeVisible(gameTimeout);
     expect(await stepsSeen(page)).toEqual(
       expect.arrayContaining([expect.stringContaining("Save the game"), expect.stringContaining("Take a snapshot of both worlds")]),
     );
     const toB = `switch A to B, to Running: ${Math.round((Date.now() - t0) / 1000)} s`;
     test.info().annotations.push({ type: "timing", description: toB });
     console.log("TIMING " + toB);
-    await expect(page.getByText("Nobody is online.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(noPlayers)).toBeVisible({ timeout: 30_000 });
     await checkPage(page);
     expect(await isRunning(containerB)).toBe(true);
     expect(await isRunning(container)).toBe(false);
@@ -331,15 +337,15 @@ test("from a phone: switch to another world and back with no save lost", async (
     await checkPage(page);
     await page.getByLabel("Countdown in seconds").fill("5");
     await page.getByRole("button", { name: "Switch to Phone" }).click();
-    await expect(page).toHaveURL(foreman.url + "/");
+    await expect(page).toHaveURL(atServer(foreman.url));
     await expect(active("Phone")).toBeVisible(gameTimeout);
     await expect(badge(page)).toHaveText("Running", gameTimeout);
-    await expect(page.locator(".message--success").filter({ hasText: "The worlds are switched" })).toBeVisible(gameTimeout);
+    await expect(page.locator("main").getByText("The worlds are switched")).toBeVisible(gameTimeout);
     const back = `switch B back to A, to Running: ${Math.round((Date.now() - t1) / 1000)} s`;
     test.info().annotations.push({ type: "timing", description: back });
     console.log("TIMING " + back);
     await expect(facts(page)).toContainText("2.1.24");
-    await expect(page.getByText("Nobody is online.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(noPlayers)).toBeVisible({ timeout: 30_000 });
     await checkPage(page);
     expect(await isRunning(container)).toBe(true);
     expect(await isRunning(containerB)).toBe(false);
