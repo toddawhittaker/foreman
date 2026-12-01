@@ -96,7 +96,6 @@
           } else if (now) {
             region.querySelector(".factorymap__summary").after(now);
           }
-          if (now && now.isConnected && window.htmx) window.htmx.process(now);
         }
         poll(region);
         return;
@@ -123,7 +122,10 @@
   }
 
   // Each region is set up once: the page's own, one the poll swaps in, and
-  // one a form brings when it swaps <main> in place.
+  // one a form brings when it swaps <main> in place. foremanEach guards the
+  // ones it finds; the poll starts its region itself (htmx.process fires no
+  // htmx:load), so this set keeps a later htmx:load over it from starting it
+  // twice.
   const started = new WeakSet();
   function start(region) {
     if (started.has(region)) return;

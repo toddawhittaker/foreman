@@ -402,11 +402,17 @@ func (h *factoryMapHandlers) handleDraw(w http.ResponseWriter, r *http.Request, 
 		h.s.notFoundOrFail(w, r, u, "draw factory map", err)
 		return
 	}
+	// The form posts the surface shown; it is checked as ?surface= is.
+	surface := r.PostFormValue(factorySurfaceQuery)
 	if out.Started {
-		http.Redirect(w, r, factoryMapPath(sum.ID), http.StatusSeeOther)
+		to := factoryMapPath(sum.ID)
+		if n, ok := parseSurface(surface); ok {
+			to += "?" + factorySurfaceQuery + "=" + strconv.Itoa(n)
+		}
+		http.Redirect(w, r, to, http.StatusSeeOther)
 		return
 	}
-	p, err := h.page(sum, "")
+	p, err := h.page(sum, surface)
 	if err != nil {
 		h.s.notFoundOrFail(w, r, u, "read factory map", err)
 		return

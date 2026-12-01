@@ -427,9 +427,13 @@ test("Load next swaps the page in place, and a refusal shows in place", async ({
   const before = await page.evaluate(() => history.length);
   await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
 
+  // A save written since the page was drawn moves every row down. The pressed button's id names its
+  // save, not its row, so focus does not land on another save's button (Epic 13, ruling 9).
+  writeFileSync(join(dir, "saves", "late.zip"), oldSave);
   await redrawn(page, "main", () => page.getByRole("button", { name: "Load next: old.zip" }).click());
   await expect(page.locator("#toasts").getByText("The server will load old.zip the next time it starts.")).toBeVisible();
-  await expect(page.locator("tbody tr").nth(2)).toContainText("Loads next");
+  await expect(page.locator("tbody tr").nth(3)).toContainText("Loads next");
+  expect(await page.evaluate(() => document.activeElement?.closest("tbody") ?? null), "focus is on no other row").toBeNull();
   expect(await mark(page), "the page did not reload").toBe(1);
   expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
   expect(loadSaveOf(dir)).toBe("old.zip");

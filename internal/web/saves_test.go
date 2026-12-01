@@ -316,7 +316,7 @@ func saveRow(t *testing.T, body, name string) string {
 }
 
 // loadButton is the end of a row's "Load next" button tag: the value it
-// posts. Its id, which comes before, numbers the row.
+// posts. Its id, which comes before, is keyed to the save.
 func loadButton(value string) string {
 	return `name="load" value="` + value + `">`
 }
@@ -509,6 +509,38 @@ func TestSavesButtonCell(t *testing.T) {
 	body = hn.get("/worlds/"+id+"/saves", withCookie(c)).Body.String()
 	if strings.Contains(body, "save-load") {
 		t.Error("a newer world's table has a button cell")
+	}
+}
+
+// Epic 13, ruling 9: htmx returns focus to the button with the pressed
+// button's id, so a "Load next" id names its save, not its row. A save
+// written meanwhile (an autosave) moves the rows down but not the ids, and a
+// name with spaces still makes a valid, distinct id.
+func TestLoadNextIDFollowsTheSave(t *testing.T) {
+	hn := newHarness(t, nil)
+	c := hn.signIn()
+	id, dir := savesWorld(t, hn)
+	writeAutosave(t, dir, "my base.zip", time.Date(2026, 11, 3, 11, 0, 0, 0, time.UTC))
+	buttonID := func(body, name string) string {
+		row := saveRow(t, body, name)
+		i := strings.Index(row, `id="load-next-`)
+		if i < 0 {
+			t.Fatalf("the %s row has no Load next id:\n%s", name, row)
+		}
+		return row[i+4 : i+4+strings.Index(row[i+4:], `"`)]
+	}
+	before := hn.get("/worlds/"+id+"/saves", withCookie(c)).Body.String()
+	old, spaced := buttonID(before, "old.zip"), buttonID(before, "my base.zip")
+	if old == spaced || strings.ContainsAny(spaced, " \t") {
+		t.Errorf("ids %q and %q: want distinct ids with no spaces", old, spaced)
+	}
+	writeAutosave(t, dir, "_autosave1.zip", time.Date(2026, 11, 3, 15, 0, 0, 0, time.UTC))
+	after := hn.get("/worlds/"+id+"/saves", withCookie(c)).Body.String()
+	if got := buttonID(after, "old.zip"); got != old {
+		t.Errorf("old.zip's button id changed from %q to %q when a save was added above it", old, got)
+	}
+	if got := buttonID(after, "new.zip"); got == old || got == spaced {
+		t.Errorf("new.zip's button shares the id %q", got)
 	}
 }
 
