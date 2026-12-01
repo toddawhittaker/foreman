@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, image21, type Foreman, type FakeGame } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, image21, redrawn, type Foreman, type FakeGame } from "./foreman.js";
 import type { Page } from "@playwright/test";
 
 // The Server page (SPEC 7, 8.1) against the fake game.
@@ -368,6 +368,55 @@ test.describe("with the fake game", () => {
     await expect.poll(async () => (await fakeGame!.state()).calls.some((c) => c.startsWith("POST ") && c.includes("/images/create")), live).toBe(true);
     await checkPage(page);
     await start(page);
+  });
+
+  // Start, Take snapshot and Cancel stop answer with this same page, so it
+  // swaps in place: no reload, no history entry, each result's toast shows
+  // once, and the live stream, connected again by the swap, keeps the page
+  // current (DESIGN 6, "Toasts"; SPEC 16.3).
+  test("Start, Take snapshot and Cancel stop swap the page in place, and live updates go on", async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    const mark = () => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
+    const setMark = () => page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+    const entries = () => page.evaluate(() => history.length);
+    const toast = (text: string) => page.locator("#toasts [data-toast]", { hasText: text });
+    await setMark();
+    let before = await entries();
+
+    await redrawn(page, "main", () => page.getByRole("button", { name: "Start server" }).click());
+    await expect(badge(page)).toHaveText("Running", live);
+    await expect(page).toHaveURL(/:\d+\/$/);
+    expect(await mark(), "Start did not reload the page").toBe(1);
+    expect(await entries(), "Start added no history entry").toBe(before);
+    await fakeGame!.call("/join", { name: container, player: "alice" });
+    await expect(page.locator("#pr-alice")).toBeVisible(live);
+
+    await redrawn(page, "main", () => page.getByRole("button", { name: "Take snapshot" }).click());
+    const taken = toast("Foreman took the snapshot");
+    await expect(taken).toHaveCount(1, live);
+    // Long enough for the new stream's first send, which must not repeat it.
+    await page.waitForTimeout(1500);
+    await expect(taken).toHaveCount(1);
+    expect(await mark(), "Take snapshot did not reload the page").toBe(1);
+    expect(await entries(), "Take snapshot added no history entry").toBe(before);
+
+    // The stop is asked on its own page, a full load; Cancel stop is back on this one.
+    await page.getByRole("link", { name: "Stop server" }).click();
+    await page.getByLabel("Countdown in seconds").fill("60");
+    await page.getByRole("button", { name: "Stop server" }).click();
+    const cancel = page.getByRole("button", { name: "Cancel stop" });
+    await expect(cancel).toBeVisible(live);
+    await setMark();
+    before = await entries();
+    await redrawn(page, "main", () => cancel.click());
+    const canceled = toast("The stop was canceled.");
+    await expect(canceled).toHaveCount(1, live);
+    await page.waitForTimeout(1500);
+    await expect(canceled).toHaveCount(1);
+    await expect(badge(page)).toHaveText("Running");
+    expect(await mark(), "Cancel stop did not reload the page").toBe(1);
+    expect(await entries(), "Cancel stop added no history entry").toBe(before);
+    await checkPage(page);
   });
 
   test("a snapshot of a running world saves first, and a restore stops and starts it", async ({ page, foreman, fakeGame }) => {
