@@ -191,6 +191,8 @@ test("a long world name wraps beside Switch without widening the page", { tag: "
   const long = "A world with a very long name that goes on and on past sixty chars";
   await page.getByLabel("Name", { exact: true }).fill(long);
   await page.getByRole("button", { name: "Rename world" }).click();
+  // The rename swaps the page in place; leaving before it lands would cancel it.
+  await expect(page.locator("main h1")).toHaveText(long);
   await page.goto("/worlds");
   const item = page.locator("ul.worlds > li").filter({ hasText: long });
   const name = await box(item.getByRole("heading", { name: long }));

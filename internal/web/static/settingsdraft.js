@@ -4,10 +4,10 @@
 // the page column marks the sub-pages that hold them. A save or Cancel
 // drops the draft; without script each sub-page saves on its own as before.
 // The draft is kept per person, and a password is never put in it (SPEC 11.4).
-(() => {
+// A form swapped in after a player action or the whitelist switch is set up
+// again, so the draft comes back into it as it does on a sub-page.
+window.foremanEach("form.settings[data-draft]", (form) => {
   "use strict";
-  const form = document.querySelector("form.settings[data-draft]");
-  if (!form) return;
   const key = "foreman.settings-draft:" + form.dataset.draft + ":" + new URL(form.action, location.href).pathname;
   const note = document.getElementById("settings-unsaved");
 
@@ -69,4 +69,4 @@
     a.addEventListener("click", () => sessionStorage.removeItem(key));
   }
   update();
-})();
+});

@@ -243,7 +243,7 @@
 {{- $page := .}}
 {{- with .PlayerDone}}{{if .UndoAction}}
 <div class="actions result-undo" id="player-undo">
-  <form method="post" action="{{.UndoPath}}">
+  <form method="post" action="{{.UndoPath}}" hx-post="{{.UndoPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
     <input type="hidden" name="name" value="{{.Name}}">
     {{- if .Reason}}
     <input type="hidden" name="reason" value="{{.Reason}}">
@@ -276,7 +276,7 @@
   {{- $note := .AdminListUnreadable}}
   <div class="actions">
     {{- range .AtOnce}}
-    <form method="post" action="{{.Path}}">
+    <form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
       <input type="hidden" name="name" value="{{.Name}}">
       <input type="hidden" name="return" value="{{.Return}}">
       <button type="submit" class="button" id="{{.ID}}"{{if $note}} aria-describedby="server-players-adminlist"{{end}}>{{msg .Word}}<span class="visually-hidden"> {{.Name}}</span></button>
@@ -427,17 +427,17 @@
 <div class="actions server-actions">
   {{- /* Take snapshot leads in every state, so it keeps one place; the state's own buttons follow it. While the game runs, the safe step is the plate's primary (DESIGN 7.1). */}}
   {{- if .ShowSnapshot}}
-  <form method="post" action="{{.SnapshotPath}}"><button type="submit" class="button{{if .SnapshotLeads}} button--primary{{end}} server-act--snapshot" id="act-snapshot"{{if not .CanSnapshot}} disabled{{end}}>{{t "worlds.snapshots.take.button"}}</button></form>
+  <form method="post" action="{{.SnapshotPath}}" hx-post="{{.SnapshotPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button{{if .SnapshotLeads}} button--primary{{end}} server-act--snapshot" id="act-snapshot"{{if not .CanSnapshot}} disabled{{end}}>{{t "worlds.snapshots.take.button"}}</button></form>
   {{- end}}
   {{- if .OffersDownload}}
-  <form method="post" action="{{.PullPath}}"><button type="submit" class="button button--primary server-act--pull" id="act-pull">{{t "server.action.download"}}</button></form>
+  <form method="post" action="{{.PullPath}}" hx-post="{{.PullPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button button--primary server-act--pull" id="act-pull">{{t "server.action.download"}}</button></form>
   {{- end}}
   {{- if .ImageMissing}}
   {{- else if not .StartBlocked.IsZero}}
-  <form method="post" action="{{.StartPath}}"><button type="submit" class="button server-act--start" id="act-start">{{t "server.action.try_again"}}</button></form>
+  <form method="post" action="{{.StartPath}}" hx-post="{{.StartPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button server-act--start" id="act-start">{{t "server.action.try_again"}}</button></form>
   {{- else if .ShowStart}}
   {{- /* Disabled while it is under way, so the buttons after it keep their place. */}}
-  <form method="post" action="{{.StartPath}}"><button type="submit" class="button{{if not (or .OffersAnyway .OffersDownload)}} button--primary{{end}} server-act--start" id="act-start"{{if not .CanStart}} disabled{{end}}>{{msg .StartLabel}}</button></form>
+  <form method="post" action="{{.StartPath}}" hx-post="{{.StartPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button{{if not (or .OffersAnyway .OffersDownload)}} button--primary{{end}} server-act--start" id="act-start"{{if not .CanStart}} disabled{{end}}>{{msg .StartLabel}}</button></form>
   {{- end}}
   {{- if .ShowRestart}}{{if .CanRestart}}
   <a href="{{.RestartPath}}" class="button server-act--restart" id="act-restart">{{t "server.action.restart"}}</a>
@@ -450,7 +450,7 @@
   <button type="button" class="button server-act--stop" id="act-stop" disabled>{{t "server.action.stop"}}</button>
   {{- end}}{{end}}
   {{- with .CancelStopPath}}
-  <form method="post" action="{{.}}"><button type="submit" class="button button--primary" id="act-cancel-stop">{{t "server.cancel_stop"}}</button></form>
+  <form method="post" action="{{.}}" hx-post="{{.}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button button--primary" id="act-cancel-stop">{{t "server.cancel_stop"}}</button></form>
   {{- end}}
 </div>
 {{- if .CanForceStop}}

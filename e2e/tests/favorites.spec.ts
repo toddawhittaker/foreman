@@ -1,4 +1,4 @@
-import { test, expect, planRow, dropFile, checkPage, createAdmin, pickLanguage, setUpModsWorld, version20 } from "./foreman.js";
+import { test, expect, planRow, dropFile, checkPage, createAdmin, pickLanguage, setUpModsWorld, version20, redrawn } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -24,8 +24,18 @@ test("make a favorite, start Generate from it, land on the review page, then del
   await expect(name).toHaveValue("Base");
   await expect(page.locator("#favorite-hint")).toContainText("default map");
   await name.fill("Club start");
-  await page.getByRole("button", { name: "Make favorite" }).click();
-  await expect(page.locator("#toasts")).toContainText('Made the favorite "Club start".');
+  // Make favorite answers with this page, so it swaps in place, its refusal
+  // too: no reload and no history entry (DESIGN 6, "Toasts").
+  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+  const before = await page.evaluate(() => history.length);
+  const same = async (what: string) => {
+    expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), `${what} did not reload the page`).toBe(1);
+    expect(await page.evaluate(() => history.length), `${what} added no history entry`).toBe(before);
+  };
+  await redrawn(page, "main", () => page.getByRole("button", { name: "Make favorite" }).click());
+  await expect(page).toHaveURL("/worlds/base");
+  await expect(page.locator("#toasts [data-toast]", { hasText: 'Made the favorite "Club start".' })).toHaveCount(1);
+  await same("Make favorite");
   const made = page.locator("#favorite-made");
   await expect(made).toContainText("1 mod is left out");
   await expect(made.getByRole("listitem")).toHaveText(["mylocal"]);
@@ -34,8 +44,9 @@ test("make a favorite, start Generate from it, land on the review page, then del
 
   // A second favorite with the same name is refused on the field.
   await page.getByLabel("Favorite name").fill("Club start");
-  await page.getByRole("button", { name: "Make favorite" }).click();
+  await redrawn(page, "main", () => page.getByRole("button", { name: "Make favorite" }).click());
   await expect(page.locator("#favorite-name-error")).toContainText("Another favorite already has this name.");
+  await same("A refused Make favorite");
 
   // See it listed, reached from Generate.
   await page.goto("/generate");
@@ -181,6 +192,17 @@ async function expectDetails(page: Page, name: string) {
   return row;
 }
 
+// A post that lands back on its own page swaps <main> in place (swap.js): the
+// page does not reload and no history entry is added (SPEC 17, DESIGN 6
+// "Toasts").
+async function inPlace(page: Page, act: () => Promise<unknown>) {
+  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+  const before = await page.evaluate(() => history.length);
+  await redrawn(page, "main", act);
+  expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page did not reload").toBe(1);
+  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
+}
+
 async function rename(page: Page, from: string, to: string) {
   const row = favRow(page, from);
   if ((await row.locator("details").getAttribute("open")) === null) await row.locator("summary").click();
@@ -203,16 +225,16 @@ test("a favorite is a closed row; Details holds the rest; Rename changes the lis
   await page.screenshot({ path: `../screenshots/p1-favorite-details-${test.info().project.name}.png`, fullPage: true });
 
   // Another favorite's name is refused on the field, with Details open.
-  await rename(page, "Shared pack", "other PACK");
+  await inPlace(page, () => rename(page, "Shared pack", "other PACK"));
   const err = page.locator(`#favorite-${favID}-rename-error`);
   await expect(err).toContainText("Another favorite already has this name.");
   await expect(favRow(page, "Shared pack").locator("details")).toHaveAttribute("open", "");
   await expect(page.getByRole("textbox", { name: /New name Shared pack/ })).toHaveAttribute("aria-invalid", "true");
   await checkPage(page);
-  await rename(page, "Shared pack", "   ");
+  await inPlace(page, () => rename(page, "Shared pack", "   "));
   await expect(err).toContainText("Enter a name for the favorite.");
 
-  await rename(page, "Shared pack", "Rail world");
+  await inPlace(page, () => rename(page, "Shared pack", "Rail world"));
   await expect(page).toHaveURL("/favorites");
   await expect(page.locator("#toasts")).toContainText('Renamed the favorite to "Rail world".');
   await expect(favRow(page, "Rail world")).toHaveCount(1);
