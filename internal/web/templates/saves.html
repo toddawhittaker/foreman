@@ -76,11 +76,11 @@
 <div class="split__rail">
 <section class="panel" aria-labelledby="upload-heading">
   <h2 id="upload-heading">{{t "worlds.saves.upload.heading"}}</h2>
-  <form method="post" action="{{.SavesHref}}" enctype="multipart/form-data" novalidate>
+  <form method="post" action="{{.SavesHref}}" enctype="multipart/form-data" novalidate hx-post="{{.SavesHref}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
     {{template "required-note"}}
     <p class="hint">{{t "worlds.saves.upload.hint"}}</p>
     {{template "dropzone" .UploadZone}}
-    {{template "form-foot" (formFoot "submit" (t "worlds.saves.upload.button"))}}
+    {{template "form-foot" (formFoot "submit" (t "worlds.saves.upload.button") "submitID" "save-upload-submit")}}
   </form>
 </section>
 </div>

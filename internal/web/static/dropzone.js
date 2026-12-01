@@ -4,6 +4,10 @@
 // over the limit or several files are refused here before uploading; the
 // server still checks everything (SPEC 14.6). Without script the field is
 // the plain labelled file input.
+// A form that posts its file in the background (swap.js) shows the upload's
+// progress over the zone, where nothing else moves, because the browser
+// shows its own only for a plain post. A screen reader hears the start and
+// each quarter, not every step.
 document.addEventListener("DOMContentLoaded", () => {
   const zones = () => document.querySelectorAll("[data-dropzone]");
 
@@ -36,8 +40,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (hasFiles(e)) e.preventDefault();
   });
 
+  // A share as the page's language writes it: "45%", "45 %".
+  const percent = new Intl.NumberFormat(document.documentElement.lang || undefined, { style: "percent", maximumFractionDigits: 0 });
+
   function enhance(zone) {
-    if (zone.classList.contains("dropzone--on")) return;
     const input = zone.querySelector('input[type="file"]');
     const prompt = zone.querySelector(".dropzone__prompt");
     const chosen = zone.querySelector(".dropzone__chosen");
@@ -58,6 +64,19 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     zone.classList.add("dropzone--on");
     prompt.hidden = false;
+
+    // Over the area, so showing it moves nothing; it also keeps a click
+    // during the upload from opening the picker.
+    const sending = document.createElement("div");
+    sending.className = "dropzone__sending";
+    sending.hidden = true;
+    sending.innerHTML = '<p class="dropzone__sending-text"></p><p class="dropzone__meter"><progress max="100" value="0"></progress><span class="dropzone__percent" aria-hidden="true"></span></p>';
+    const sendingText = sending.querySelector(".dropzone__sending-text");
+    const bar = sending.querySelector("progress");
+    const shown = sending.querySelector(".dropzone__percent");
+    sendingText.id = input.id + "-sending";
+    bar.setAttribute("aria-labelledby", sendingText.id);
+    input.parentElement.append(sending);
 
     // The words that refuse these files, or "".
     function refusal(files) {
@@ -134,9 +153,57 @@ document.addEventListener("DOMContentLoaded", () => {
       input.focus();
       window.foremanSay(zone.dataset.cleared);
     });
+
+    // The upload of xhr, from its first byte to the answer.
+    zone.foremanUpload = (xhr) => {
+      const file = input.files[0].name;
+      let said = 0;
+      const show = (share) => {
+        bar.value = share;
+        shown.textContent = percent.format(share / 100);
+      };
+      sendingText.textContent = t("common.dropzone.uploading", { file });
+      show(0);
+      sending.hidden = false;
+      zone.classList.add("dropzone--sending");
+      window.foremanSay(sendingText.textContent);
+      xhr.upload.addEventListener("progress", (e) => {
+        if (!e.lengthComputable || !e.total) return;
+        const share = Math.min(100, Math.floor((e.loaded / e.total) * 100));
+        show(share);
+        const quarter = Math.floor(share / 25) * 25;
+        if (quarter > said && quarter < 100) {
+          said = quarter;
+          window.foremanSay(t("common.dropzone.uploaded_share", { percent: percent.format(quarter / 100) }));
+        }
+      });
+      // Sent; the server checks the file before it answers.
+      xhr.upload.addEventListener("load", () => {
+        show(100);
+        sendingText.textContent = t("common.dropzone.checking", { file });
+      });
+      xhr.addEventListener("loadend", () => {
+        sending.hidden = true;
+        zone.classList.remove("dropzone--sending");
+      });
+    };
   }
 
-  zones().forEach(enhance);
-  // A redraw can bring a zone in after the page loads, as a plan does for a mod's zip.
-  document.addEventListener("htmx:load", () => zones().forEach(enhance));
+  // Each zone once, and again in every part of the page a swap brings in,
+  // as a plan's redraw does for a mod's zip.
+  window.foremanEach("[data-dropzone]", enhance);
+
+  // htmx fires this on the posting form before it sends; a zone holding
+  // the form's file shows the upload. Its own listeners, not htmx's
+  // progress events, which also count the answer coming down.
+  document.addEventListener("htmx:beforeSend", (e) => {
+    const form = e.detail.elt;
+    const xhr = e.detail.xhr;
+    if (!xhr || !form || !(form instanceof HTMLFormElement)) return;
+    for (const el of form.elements) {
+      if (el.type !== "file" || !el.files || !el.files.length) continue;
+      const zone = el.closest("[data-dropzone]");
+      if (zone && zone.foremanUpload) zone.foremanUpload(xhr);
+    }
+  });
 });
