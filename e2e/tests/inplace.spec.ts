@@ -1,6 +1,6 @@
-import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, redrawn, recordSaid, said } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, redrawn, inPlace, recordSaid, said, version20 } from "./foreman.js";
 import type { Page } from "@playwright/test";
-import { rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // A form whose answer is its own page swaps <main> in place (swap.js): no
@@ -24,7 +24,7 @@ async function openSecond(page: Page, foreman: Parameters<typeof seedWorld>[0]) 
 
 async function rename(page: Page, to: string) {
   await nameField(page).fill(to);
-  await redrawn(page, "main", () => renameButton(page).click());
+  await inPlace(page, () => renameButton(page).click(), "Rename");
 }
 
 const mark = (page: Page) => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
@@ -42,14 +42,10 @@ async function holdRename(page: Page) {
 
 test("a rename swaps the page in place and keeps the toasts on screen", async ({ page, foreman }) => {
   await openSecond(page, foreman);
-  const before = await page.evaluate(() => history.length);
-  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
 
   await rename(page, "Second base");
   await expect(page.locator("main h1")).toHaveText("Second base");
   await expect(toasts(page)).toHaveText(["Done: Renamed to Second base."]);
-  expect(await mark(page), "the page did not reload").toBe(1);
-  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
   await expect(page).toHaveURL(/\/worlds\/second$/);
   // Focus comes back to the button that was pressed.
   await expect(renameButton(page)).toBeFocused();
@@ -62,36 +58,28 @@ test("a rename swaps the page in place and keeps the toasts on screen", async ({
   await expect(toasts(page).nth(1)).toHaveAttribute("data-carried", "");
   await expect(page.locator("#announcer")).toHaveText("Done: Renamed to Main base.");
   expect((await said(page)).join(" "), "the carried toast is not read again").not.toContain("Second base");
-  expect(await mark(page)).toBe(1);
-  expect(await page.evaluate(() => history.length)).toBe(before);
   await checkPage(page);
 });
 
 test("a refused rename swaps in place and its error summary takes focus", async ({ page, foreman }) => {
   await openSecond(page, foreman);
-  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
-  const before = await page.evaluate(() => history.length);
 
   await rename(page, "BASE");
   await expect(page.locator("#error-summary")).toContainText("Another world already has this name");
   await expect(page.locator("#error-summary")).toBeFocused();
   await expect(nameField(page)).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator("main h1")).toHaveText("Second");
-  expect(await mark(page)).toBe(1);
-  expect(await page.evaluate(() => history.length)).toBe(before);
   await checkPage(page);
 });
 
 test("a rename on a world gone since swaps in the error page and its heading takes focus", async ({ page, foreman }) => {
   await openSecond(page, foreman);
-  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
   rmSync(join(foreman.dataDir, "worlds", "second"), { recursive: true, force: true });
 
   await rename(page, "Gone base");
   const heading = page.locator("main h1");
   await expect(heading).not.toHaveText("Second");
   await expect(heading, "the error page's name is read first").toBeFocused();
-  expect(await mark(page)).toBe(1);
   await checkPage(page);
 });
 
@@ -109,6 +97,32 @@ test("an error page's heading above the window is brought into view as it takes 
   await expect(heading).toHaveText("Gone");
   await expect(heading).toBeFocused();
   await expect(heading).toBeInViewport();
+});
+
+test("an error page's heading just under the pinned top bar is brought clear of it as it takes focus", async ({ page, foreman }) => {
+  // The bar is pinned only on a window at least 40rem tall.
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await openSecond(page, foreman);
+  const long = `<!doctype html><html lang="en"><body><main id="main"><h1>Gone</h1>${"<p>A line of the error page.</p>".repeat(200)}</main></body></html>`;
+  await page.route("**/worlds/second/rename", (route) => route.fulfill({ status: 404, contentType: "text/html", body: long }));
+  await nameField(page).fill("Gone base");
+  // The window's top sits just above where the new heading will start, a
+  // few pixels down, under the bar. The button is pressed without scrolling.
+  const bar = await page.locator("body > header.site").evaluate((h) => h.getBoundingClientRect().bottom);
+  expect(bar, "the top bar is pinned at this width").toBeGreaterThan(0);
+  // Scroll anchoring would move the page as <main> is replaced; off, the
+  // heading lands just where the old <main>'s content started.
+  await page.evaluate(() => {
+    document.documentElement.style.overflowAnchor = "none";
+    const main = document.getElementById("main")!;
+    const top = main.getBoundingClientRect().top + window.scrollY + parseFloat(getComputedStyle(main).paddingTop);
+    window.scrollTo({ top: top - 8, behavior: "instant" });
+  });
+  await redrawn(page, "main", () => renameButton(page).evaluate((b) => (b as HTMLButtonElement).click()));
+  const heading = page.locator("main h1");
+  await expect(heading).toHaveText("Gone");
+  await expect(heading).toBeFocused();
+  await expect.poll(() => heading.evaluate((h) => h.getBoundingClientRect().top), { message: "clear of the top bar" }).toBeGreaterThanOrEqual(bar);
 });
 
 test("a rename back on this page takes the answer's address, not the old query", async ({ page, foreman }) => {
@@ -224,6 +238,65 @@ test("a rename past a second says Working once; a quick end says nothing", async
   expect(await said(page)).not.toContain("Working");
 });
 
+// A form with a drop zone reads its own upload progress (dropzone.js), so a
+// slow post from it never says "Working" too (DESIGN 7.10).
+test("a slow post from a form with a drop zone does not say Working", async ({ page, foreman }) => {
+  await openSecond(page, foreman);
+  await page.evaluate(() => {
+    const zone = document.createElement("div");
+    zone.setAttribute("data-dropzone", "");
+    (document.getElementById("rename-submit") as HTMLButtonElement).form!.append(zone);
+  });
+  await recordSaid(page);
+  const release = await holdRename(page);
+  await nameField(page).fill("Slow base");
+  await inPlace(page, async () => {
+    await renameButton(page).click();
+    await page.waitForTimeout(1600);
+    release();
+  });
+  expect(await said(page), "no Working").not.toContain("Working");
+});
+
+// Two different forms posting at once: the second answer would land in a
+// <main> the first one's swap has already replaced, saved but never shown.
+// So the second is not sent while the first runs.
+test("a second in-place form is not sent while another one's post runs", async ({ page, foreman }) => {
+  await openSecond(page, foreman);
+  // A second form on the page, posting to the same handler.
+  await page.evaluate(() => {
+    const form = (document.getElementById("rename-submit") as HTMLButtonElement).form!;
+    const other = form.cloneNode(true) as HTMLFormElement;
+    other.id = "other-form";
+    other.querySelector("button")!.id = "other-submit";
+    other.querySelector("input[name=name]")!.removeAttribute("id");
+    form.after(other);
+    (window as unknown as { htmx: { process: (el: Element) => void } }).htmx.process(other);
+  });
+  let posts = 0;
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/worlds/second/rename", async (route) => {
+    posts++;
+    await held;
+    await route.continue();
+  });
+  await nameField(page).fill("First base");
+  await page.locator("#other-form input[name=name]").fill("Other base");
+  await inPlace(page, async () => {
+    await page.locator("#rename-submit").click();
+    await expect.poll(() => posts).toBe(1);
+    await page.locator("#other-submit").click();
+    await page.waitForTimeout(300);
+    expect(posts, "the second form is not sent").toBe(1);
+    await expect(page.locator("#other-submit")).not.toHaveAttribute("aria-busy", "true");
+    release();
+  });
+  await expect(page.locator("main h1")).toHaveText("First base");
+  await expect(toasts(page)).toHaveText(["Done: Renamed to First base."]);
+  expect(posts).toBe(1);
+});
+
 // Holds each post of the rename until its own release() is called.
 async function holdEachRename(page: Page) {
   const gates: Array<() => void> = [];
@@ -244,6 +317,7 @@ async function holdEachRename(page: Page) {
 const dress: Record<string, (page: Page) => Promise<unknown>> = {
   "with no icon": async () => {},
   "with a red ghost's icon": (page) => page.evaluate(() => document.getElementById("rename-submit")!.classList.add("button--remove")),
+  "with no icon among the Server actions": (page) => page.evaluate(() => document.getElementById("rename-submit")!.parentElement!.classList.add("server-actions")),
   "with a Server action's icon": (page) =>
     page.evaluate(() => {
       const b = document.getElementById("rename-submit")!;
@@ -295,7 +369,7 @@ for (const width of [1280, 320]) {
         expect(look.ringStyle).toBe("solid");
         expect(look.ringEdge, `${kind}: the ring is drawn`).not.toBe("rgba(0, 0, 0, 0)");
         expect(look.mask, `${kind}: no icon under the ring`).toBe("none");
-        if (kind !== "with no icon") expect(`${look.ringSize}px`, `${kind}: the ring takes the icon's size`).toBe(idle);
+        if (!kind.includes("no icon")) expect(`${look.ringSize}px`, `${kind}: the ring takes the icon's size`).toBe(idle);
         expect(look.wordsFrom, `${kind}: the ring sits before the words`).toBeGreaterThan(look.ringSize);
         await expect(renameButton(page), "busy keeps the button's name").toHaveAccessibleName("Rename world");
         await release();
@@ -329,6 +403,7 @@ test("the pressed button is busy while the rename runs, and stays enabled", asyn
   await expect(renameButton(page)).toHaveAttribute("aria-busy", "true");
   await expect(renameButton(page)).toBeEnabled();
   await expect(renameButton(page)).toBeFocused();
+  await checkPage(page);
   release();
   await swapped;
   await expect(page.locator("main h1")).toHaveText("Slow base");
@@ -358,6 +433,30 @@ test("a rename that gets no answer shows the error toast and changes nothing", a
   await renameButton(page).click();
   await expect.poll(() => posts).toBe(2);
   await expect(failed).toHaveCount(1);
+  await checkPage(page);
+});
+
+// A refused favorite rename puts focus on its field, which its error
+// describes, so the refusal is read out where it is (DESIGN 7.2).
+test("a refused favorite rename takes focus to its field", async ({ page, foreman }) => {
+  await createAdmin(page);
+  const ids = { "Shared pack": "0123456789abcdef", "Other pack": "fedcba9876543210" };
+  for (const [name, id] of Object.entries(ids)) {
+    const dir = join(foreman.dataDir, "favorites", id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "favorite.json"), JSON.stringify({
+      name, created_at: "2026-11-15T00:00:00Z", source_world: "Base", game_version: version20,
+      space_age: false, has_map_settings: false, format_version: 1, left_out: [], mods: [],
+    }));
+  }
+  await page.goto("/favorites");
+  const id = ids["Shared pack"];
+  await page.locator(`#favorite-${id}-rename`).locator("xpath=ancestor::details").locator("summary").click();
+  await page.locator(`#favorite-${id}-rename`).fill("other PACK");
+  await inPlace(page, () => page.locator(`#act-favorite-rename-${id}`).click(), "Rename");
+  const field = page.locator(`#favorite-${id}-rename`);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAccessibleDescription(/^Error: Another favorite already has this name\./);
   await checkPage(page);
 });
 

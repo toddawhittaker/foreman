@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
-import { test, expect, checkPage, createAdmin, mainNav, seedWorld, tabTo, redrawn } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, mainNav, seedWorld, tabTo, redrawn, inPlace } from "./foreman.js";
 
 // SPEC 9.11, 11.4: the factorio.com account page. The username and token are
 // written once and never shown back. Every project runs these, so each holds
@@ -183,19 +183,17 @@ test.describe("with a secret key", () => {
   test("save, refuse, replace and remove swap the page in place", async ({ page }) => {
     await createAdmin(page);
     await page.goto("/settings/factorio-account");
-    const before = await page.evaluate(() => history.length);
-    await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
     const toasts = page.locator("#toasts > [data-toast]");
 
     await page.getByLabel("factorio.com token").fill(token);
-    await redrawn(page, "main", () => page.getByRole("button", { name: "Save account" }).click());
+    await inPlace(page, () => page.getByRole("button", { name: "Save account" }).click());
     await expect(page.locator("#error-summary")).toBeFocused();
     await expect(page.locator("#account-username-error")).toBeVisible();
     await expectNoValues(page, token);
 
     await page.getByLabel("factorio.com username").fill(username);
     await page.getByLabel("factorio.com token").fill(token);
-    await redrawn(page, "main", () => page.getByRole("button", { name: "Save account" }).click());
+    await inPlace(page, () => page.getByRole("button", { name: "Save account" }).click());
     await expect(page.locator("#account-stored")).toBeVisible();
     await expect(toasts).toHaveText(["Done: The account is saved."]);
     await expectNoValues(page, username, token);
@@ -203,16 +201,14 @@ test.describe("with a secret key", () => {
     await page.locator("details#account-replace").getByText("Replace the account").click();
     await page.getByLabel("factorio.com username").fill("second-user");
     await page.getByLabel("factorio.com token").fill("second-token");
-    await redrawn(page, "main", () => page.getByRole("button", { name: "Replace account" }).click());
+    await inPlace(page, () => page.getByRole("button", { name: "Replace account" }).click());
     await expect(page.locator("details#account-replace")).not.toHaveAttribute("open", "");
     await expectNoValues(page, "second-user", "second-token");
 
-    await redrawn(page, "main", () => page.getByRole("button", { name: "Remove account" }).click());
+    await inPlace(page, () => page.getByRole("button", { name: "Remove account" }).click());
     await expect(page.locator("#account-none")).toBeVisible();
     await expect(toasts.first()).toHaveText("Done: The account is removed.");
 
-    expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page did not reload").toBe(1);
-    expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
     await expect(page).toHaveURL("/settings/factorio-account");
     await checkPage(page);
   });
@@ -232,12 +228,10 @@ test.describe("with a secret key", () => {
     expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page loaded").toBeUndefined();
 
     await page.goto("/settings/factorio-account?return=%2Fworlds");
-    await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
-    await redrawn(page, "main", () => page.getByRole("button", { name: "Remove account" }).click());
+    await inPlace(page, () => page.getByRole("button", { name: "Remove account" }).click());
     await expect(page.locator("#account-none")).toBeVisible();
     await expect(page.locator("#toasts > [data-toast]")).toHaveText(["Done: The account is removed."]);
     await expect(page.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/worlds");
-    expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page did not reload").toBe(1);
   });
 
   test("an unreadable stored account asks for it again", async ({ page, foreman }) => {
