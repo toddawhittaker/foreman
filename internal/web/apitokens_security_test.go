@@ -132,11 +132,11 @@ func TestAPITokensRevokedToastIgnoresSpoofedName(t *testing.T) {
 	hn.createToken(alice, "Claude", auth.ScopeRead)
 	tok := hn.tokenNamed("Claude")
 	spoof := doneURL(tokenDoneRevoked, "Your password was reset")
-	if body := hn.get(spoof, withCookie(alice)).Body.String(); strings.Contains(body, "Your password was reset") || strings.Contains(body, `class="toast `) {
+	if body := hn.get(spoof, withCookie(alice)).Body.String(); strings.Contains(body, "Your password was reset") || strings.Contains(toastRegion(body), `class="toast `) {
 		t.Error("a name that is no revoked token reached the page")
 	}
 	// A working token of that name is no revoked token either.
-	if body := hn.get(doneURL(tokenDoneRevoked, "Claude"), withCookie(alice)).Body.String(); strings.Contains(body, `class="toast `) {
+	if body := hn.get(doneURL(tokenDoneRevoked, "Claude"), withCookie(alice)).Body.String(); strings.Contains(toastRegion(body), `class="toast `) {
 		t.Error("a working token's name reached the page as revoked")
 	}
 	if _, err := auth.NewAPITokens(hn.store, hn.clock.Now).Revoke(context.Background(), tok.ID); err != nil {

@@ -90,6 +90,13 @@ func (v view) Toasts() []Toast {
 	return out
 }
 
+// SwapFailed is the toast for a form swapped in place that got no page back:
+// the request failed, or its answer was not a page. Whether the change was
+// made is unknown, so it is never sent again.
+func (v view) SwapFailed() Toast {
+	return Toast{Error: true, Text: i18n.M("common.swap.failed"), Key: "swap-failed"}
+}
+
 // toasts: a refused sign-in is summed up over the form, which stays as it was
 // (SPEC 12.4).
 func (p SignInPage) toasts() []Toast {

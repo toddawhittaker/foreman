@@ -12,6 +12,17 @@ import (
 // request that says it is htmx is never treated as a full page load.
 func isHTMX(r *http.Request) bool { return r.Header.Get("HX-Request") != "" }
 
+// worldActivityID is the id of the World page's activity block, which
+// reloads itself while an action runs (world.html).
+const worldActivityID = "world-activity"
+
+// activityPoll reports whether r is that block's reload. Any other htmx
+// request to the page, such as a form that swaps <main> in place, wants the
+// whole page.
+func activityPoll(r *http.Request) bool {
+	return isHTMX(r) && r.Header.Get("HX-Trigger") == worldActivityID
+}
+
 // fragment answers with one named template of a page, for htmx.
 func (s *server) fragment(w http.ResponseWriter, r *http.Request, p Page, name string) {
 	s.fragmentStatus(w, r, http.StatusOK, p, name)
