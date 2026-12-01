@@ -128,6 +128,19 @@ step. The pages use no JSON API. The only one is the token API (SPEC 23),
 which passes each call to the MCP tools (section 8), so its contract is
 the MCP tool set.
 
+A form whose result comes back to the same page is swapped in place (SPEC
+17.24) by a targeted htmx post, one form at a time: `hx-post` equal to its
+`action`, `hx-select="#main"`, `hx-target="#main"`,
+`hx-swap="outerHTML"`, `hx-sync="this:drop"` and `data-in-place`.
+`static/swap.js` handles every marked form: refusals, answers that land on
+another page, failures, one post at a time, the busy button and focus.
+Handlers keep their 303 redirect, which htmx follows. `inplace_test.go`
+pins the pattern and keeps the other forms free of `hx-post`. A page
+script whose elements sit in `<main>` sets them up through
+`window.foremanEach(selector, setUp)` (`static/text.js`), which runs once
+per element now and on each `htmx:load`, so a swapped-in element is set up
+too. Every other form, and every link, loads a whole page.
+
 Rejected:
 
 - **A single-page app** (Svelte or Preact, built with Vite): a richer
@@ -136,6 +149,12 @@ Rejected:
 - **templ** (typed Go templates): the compiler would check templates, but
   it adds a code generator and generated files. A test that renders every
   template (section 9) covers most of the same ground.
+- **hx-boost with the head-support extension** (ADR 0041): one switch
+  would make every link and form swap pages, but it needed a server-side
+  history helper, an audit of every handler that branches on htmx
+  requests, a global swap hook, head merging and script re-runs on every
+  page. Per-form swaps are explicit, and a targeted post adds no history
+  entry.
 
 ## 4. Database: SQLite
 

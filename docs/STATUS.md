@@ -29,7 +29,8 @@ Fixes batch 21, the balanced e2e slices batch, the code audit fix batch
 (defects, security fixes and refactorings from a whole-code audit) and the
 code audit follow-ups batch (the issues it left) are done too. Gate A (SPEC 19.1) passed on 2026-11-05. Gate B (SPEC 19.2) was skipped
 for now, at my choice, when the Mod settings epic started; it is still owed
-before Gate C.
+before Gate C. The CSS slim-down batch is done, and Epic 13 (results
+without a reload) is built.
 
 Each section describes the game images pinned at its time. Since fixes
 batch 6 the real-game tests pin only 1.1.110, 2.0.77 and 2.1.24: older
@@ -6174,3 +6175,96 @@ CI races in four e2e tests that the batch did not cause.
   `/server-save`, because the tracker writes again on a save.
 - There is no shared page grid or phone-table layout; #1017 left them out
   on purpose.
+
+## Epic 13: Results without a reload
+
+Serves SPEC 17.21, 17.24 and 18.13, with DESIGN 5, 6 ("Toasts"), 7.1 and
+7.10, STACK 3 and ADR 0041. Issue #1096. The task pull requests were #1233
+(T0), #1234 (T0's fixes), #1238 (B1), #1237 (B2), #1236 (B3), #1235 (B4),
+#1239 (the busy look), #1240 (B5), #1244 (F1), #1242 (F2), #1245 (F3),
+#1243 (the real-game phone spec) and F4, then this closing pull request.
+
+Rulings:
+
+1. Per form, not hx-boost (ADR 0041). Boost needed machinery on every
+   page to make one switch work everywhere; a targeted post is explicit
+   and pushes no history entry.
+2. One pattern for every converted form, and `#main` is the region for
+   all of them (STACK 3). `inplace_test.go` pins it.
+3. Toasts survive the swap as the same elements, through `toast.js`, not
+   `hx-select-oob`, since `#toasts` sits inside `<main>`. The
+   session-storage carry stays for the full loads left.
+4. Forms whose answer is another page stay plain posts (SPEC 17.24 lists
+   them).
+
+### Delivered
+
+- **The shared pieces and the pilot (T0, #1233, #1234).** `static/swap.js`
+  handles every `data-in-place` form: a 4xx answer swaps in place with its
+  error summary or heading focused; an answer that lands on another page
+  loads it and carries its toasts there unread; an answer that is not a
+  page, or none, shows the swap-failed toast (one new key in eight
+  languages) and is never resent. The address takes the answer's own path
+  and query. `toast.js` moves the toasts on screen into the new page.
+  `window.foremanEach` in `text.js` sets up page scripts per element.
+  `activityPoll` in `htmx.go` answers the World page's activity fragment
+  only to the poll itself, and the token banner is no longer skipped for
+  htmx requests. The World page's Rename is the pilot.
+- **Server, World and the worlds list (B1, #1238).** The Server page's
+  Start, image download, Take snapshot, Cancel stop, player actions and
+  Undo; the World page's Archive, Unarchive and Make favorite; the worlds
+  list's Unarchive.
+- **The world tabs (B2, #1237).** Load next, Take snapshot, the factory
+  map's mode and Draw, and both snapshot lists' Select all automatic.
+  `ticks.js`, `factorymap.js` and `viewer.js` set up per element.
+- **Foreman settings (B3, #1236).** The API tokens switches and Renew, the
+  restart schedule, the public mods switch, the password change and the
+  factorio.com account.
+- **Game settings and favorites (B4, #1235).** The whitelist switch,
+  Unban, whitelist Add and Remove, player Undo, and Favorites' Rename. The
+  settings draft is set up per form and survives a swap.
+- **The busy look (#1239).** A busy button keeps its words and its size:
+  the ring takes an icon's slot or room from the padding, also under
+  forced colours (DESIGN 7.1). Slow posts say "Working" once; the
+  announcer is emptied when the post ends.
+- **Uploads (B5, #1240; F3, #1245).** The four same-page uploads (favorite
+  import, save upload, `mod-settings.dat` replace, an unresolved mod's zip
+  on the plan page) swap in place, with a progress bar over the drop zone
+  (DESIGN 7.10). The overlay clamps long names to two lines, locks the
+  zone while sending and says "Checking {file}" once sent. Each upload
+  route allows 64 KB of multipart framing beyond the file limit, so a file
+  at the limit is taken. The Mods tab refreshes only for its activity
+  poll.
+- **Integration fixes (F1, #1244; F2, #1242).** A post ends with its
+  request, even after a live redraw; one in-place post runs at a time; the
+  stream no longer doubles a toast; the tab rows are set up again after a
+  swap; the specs share one `inPlace` helper in `e2e/tests/foreman.ts`.
+  Load next ids follow the save, focus stays on the memory question's
+  button, and Draw keeps the surface shown.
+- **F4: integration fixes (focus fallback, wait toast, player row).**
+- **The real-game phone spec (#1243)** uses the current player wording,
+  result toasts and the result address.
+
+### Verification
+
+The real-game phone spec (`make e2e-game`) passed on the epic head
+against a real 2.1.24 container: start 2 s, restart 1 s, switch A to B
+4 s and back 3 s, with no reload. `e2e/shard-times.json` was not
+refreshed: the epic branch has no green full CI run yet, and the new
+`inplace.spec.ts` counts as the median file until it does.
+
+### Gaps left
+
+- A refused whitelist name keeps focus on Add, because its error summary
+  is in a hidden form; its test is marked expected to fail (#1247).
+- An upload with no declared length skips the free-space check (#1246).
+  This is older than the epic.
+- A second click while `swap.js` loads another page can post again
+  (#1241).
+- An Unarchive refused on the worlds list draws the World page's `<main>`
+  while the address stays `/worlds`. It happens only when two people race.
+- Two row actions in flight could lose one result; one post at a time now
+  prevents it, by making the second wait.
+- General settings stays a full post, because its post can draw the
+  retention confirm page.
+- Links and cross-page forms still load whole pages (ADR 0041).
