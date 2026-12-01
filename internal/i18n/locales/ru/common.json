@@ -98,5 +98,6 @@
   "common.dropzone.wrong_type": "{file} — не файл {types}. Выберите файл с окончанием {types}.",
   "common.dropzone.too_big": "{file} больше {limit}. Выберите файл поменьше.",
   "common.dropzone.one_file": "Выбирайте по одному файлу.",
-  "common.swap.failed": "Ответ Foreman не пришёл. Перезагрузите страницу, чтобы узнать, внесено ли изменение."
+  "common.swap.failed": "Ответ Foreman не пришёл. Перезагрузите страницу, чтобы узнать, внесено ли изменение.",
+  "common.swap.working": "Выполняется"
 }

@@ -51,5 +51,6 @@ func init() {
 		"js.console.shown",
 		"js.ticks.snapshots",
 		"js.ticks.worlds",
+		"common.swap.working",
 	}
 }

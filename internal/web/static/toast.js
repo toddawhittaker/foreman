@@ -226,7 +226,25 @@
   // without storage.
   const carryKey = "foreman.toasts";
   const maxCarryMs = 10000;
+  // A form swapped in place whose answer is another page (swap.js) loads that
+  // page again; the answer's toasts are kept for it instead of the toasts
+  // showing here, which belong to this page, so one shown only once is not
+  // lost. Nobody has read them yet, so they come as new toasts there.
+  let next = null;
+  window.foremanCarry = (path, toasts) => {
+    next = { path, kept: Array.from(toasts, (t) => ({ html: t.outerHTML, ms: null, unread: true })) };
+  };
   window.addEventListener("pagehide", () => {
+    const { path, kept } = next || { path: location.pathname, kept: showing() };
+    next = null;
+    try {
+      if (kept.length) sessionStorage.setItem(carryKey, JSON.stringify({ path, lang: document.documentElement.lang, at: Date.now(), kept }));
+      else sessionStorage.removeItem(carryKey);
+    } catch (_) {
+      // Without storage the toasts go with the page.
+    }
+  });
+  function showing() {
     const kept = [];
     for (const t of document.querySelectorAll(inRegion)) {
       const left = timeLeft.get(t);
@@ -236,13 +254,8 @@
       copy.removeAttribute("data-armed");
       kept.push({ html: copy.outerHTML, ms });
     }
-    try {
-      if (kept.length) sessionStorage.setItem(carryKey, JSON.stringify({ path: location.pathname, lang: document.documentElement.lang, at: Date.now(), kept }));
-      else sessionStorage.removeItem(carryKey);
-    } catch (_) {
-      // Without storage the toasts go with the page.
-    }
-  });
+    return kept;
+  }
   // A page shown again from the back-forward cache still has its toasts.
   window.addEventListener("pageshow", (e) => {
     if (!e.persisted) return;
@@ -253,9 +266,9 @@
     }
   });
   const said = (t) => t.textContent.replace(/\s+/g, " ").trim();
-  // fresh(t) says whether toast t is one the region does not show yet, by
-  // key or by words, which open with the kind's label; once said yes, the
-  // same again is no.
+  // unseen(region) gives a test of whether a toast is one the region does not
+  // show yet, by key or by words, which open with the kind's label; once it
+  // says yes, the same again is no.
   function unseen(region) {
     const drawn = Array.from(region.querySelectorAll("[data-toast]"));
     const keys = new Set(drawn.map((t) => t.getAttribute("data-toast-key")).filter(Boolean));
@@ -295,9 +308,11 @@
       const t = box.content.firstElementChild;
       if (!t || !t.matches(".toast[data-toast]")) continue;
       if (!fresh(t)) continue;
-      carried.set(t, ms);
-      // Marked before it lands, so it shows in place and does not slide in.
-      t.setAttribute("data-carried", "");
+      if (!k.unread) {
+        carried.set(t, ms);
+        // Marked before it lands, so it shows in place and does not slide in.
+        t.setAttribute("data-carried", "");
+      }
       region.append(t);
     }
   })();
