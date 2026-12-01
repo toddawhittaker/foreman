@@ -46,7 +46,7 @@
             <h3 id="favorite-{{.ID}}-exchange">{{t "favorites.exchange.show"}}<span class="visually-hidden" translate="no"> {{$name}}</span></h3>
             {{template "exchange-string" ($.Page.ExchangeFor .ID)}}
           </section>
-          <form method="post" action="{{.RenamePath}}" class="field favorite__rename" novalidate>
+          <form method="post" action="{{.RenamePath}}" hx-post="{{.RenamePath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="field favorite__rename" novalidate>
             <label for="favorite-{{.ID}}-rename" class="required">{{t "favorites.rename.label"}}<span class="visually-hidden" translate="no"> {{$name}}</span></label>
             <div class="inline-row">
               <input id="favorite-{{.ID}}-rename" name="name" type="text" value="{{$rename.Value}}" required maxlength="{{$.Page.MaxName}}"
