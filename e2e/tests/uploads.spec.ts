@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, setUpModsWorld, makeZip, openModTools, live, dropFile, redrawn } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, setUpModsWorld, makeZip, openModTools, live, dropFile, inPlace } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -134,27 +134,20 @@ test.describe("an unresolved mod's zip on the review page", () => {
   test("the zip swaps the plan in place, and a refusal shows there with its summary focused", async ({ page, foreman, fakeGame }) => {
     await setUpModsWorld(page, foreman, fakeGame!, { fixture: save, spaceAge: true });
     await page.goto(syncPlan);
-    await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
-    const before = await page.evaluate(() => history.length);
-    const mark = () => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
     const group = page.getByRole("group", { name: "The mod portal does not have foreman-test 0.1.0" });
 
     // A zip of another mod is refused by the server, in the mod's own group.
     const other = makeZip({ "other-mod_0.1.0/info.json": JSON.stringify({ name: "other-mod", version: "0.1.0", factorio_version: "2.1" }) });
     await page.getByLabel("Zip of foreman-test 0.1.0", { exact: true }).setInputFiles({ name: "other-mod_0.1.0.zip", mimeType: "application/zip", buffer: other });
-    await page.getByRole("button", { name: "Upload zip" }).click();
+    await inPlace(page, () => page.getByRole("button", { name: "Upload zip" }).click(), "the refused zip");
     await expect(group.locator("#mod-foreman-test-zip-error")).toContainText("This zip holds other-mod, not foreman-test.");
     await expect(page.locator("#error-summary")).toBeFocused();
-    expect(await mark()).toBe(1);
-    expect(await page.evaluate(() => history.length)).toBe(before);
     await expect(page).toHaveURL(syncPlan);
     await checkPage(page);
 
     await page.getByLabel("Zip of foreman-test 0.1.0", { exact: true }).setInputFiles({ name: "foreman-test_0.1.0.zip", mimeType: "application/zip", buffer: testModZip() });
-    await redrawn(page, "main", () => page.getByRole("button", { name: "Upload zip" }).click());
+    await inPlace(page, () => page.getByRole("button", { name: "Upload zip" }).click(), "Upload zip");
     await expect(page.getByLabel("Use the uploaded zip of foreman-test 0.1.0")).toBeChecked();
-    expect(await mark(), "the page did not reload").toBe(1);
-    expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
     await expect(page).toHaveURL(syncPlan);
     await checkPage(page);
   });

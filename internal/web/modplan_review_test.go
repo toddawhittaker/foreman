@@ -35,7 +35,7 @@ func TestReviewOfTwoModsOneSnapshot(t *testing.T) {
 	}
 
 	// A taken-out mod redraws the plan and puts focus on the list it left.
-	rec := g.harness.get(plan+"?kind=install&name=aai-industry&removed=aai-containers", withCookie(g.cookie), withHeader("HX-Request", "true"))
+	rec := g.harness.get(plan+"?kind=install&name=aai-industry&removed=aai-containers", withCookie(g.cookie), withHeader("HX-Request", "true"), withHeader("HX-Target", modPlanID))
 	wantIn(t, "removed", rec.Body.String(), `Removed aai-containers. The plan has 1 mod.`, `<p class="plan-label" id="plan-changes" tabindex="-1" autofocus>Changes:</p>`)
 
 	// One confirm: both mods and the library, one snapshot.
@@ -290,5 +290,30 @@ func TestReviewAfterGenerateSaysTheWorldWasMade(t *testing.T) {
 	wantIn(t, "note text", plain(body), "Generated Club world from the favorite.")
 	if strings.Contains(body, " autofocus") {
 		t.Error("the toast takes focus")
+	}
+}
+
+// SPEC 5.12, DESIGN 6 "Toasts": a form swapped in place that lands on the
+// review page, as a zip upload does, gets the whole page with its toast;
+// only the plan's own redraw leaves the toast out.
+func TestReviewInPlaceAnswerKeepsItsToast(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("aai-industry", "1.0.0")
+	id := g.world20("Club world")
+	q := url.Values{"kind": {"install"}, "name": {"aai-industry"}, generatedQuery: {"1"}}
+
+	swap := g.harness.get(planPath(id, q), withCookie(g.cookie), withHeader("HX-Request", "true"), withHeader("HX-Target", "main"))
+	body := swap.Body.String()
+	wantIn(t, "in-place answer", plain(body), "Generated Club world from the favorite.")
+	if strings.Contains(body, `id="confirm-heading" hx-swap-oob`) {
+		t.Error("an in-place answer was drawn as a redraw of the plan")
+	}
+
+	redraw := g.harness.get(planPath(id, q), withCookie(g.cookie), withHeader("HX-Request", "true"), withHeader("HX-Target", modPlanID))
+	if strings.Contains(plain(redraw.Body.String()), "Generated Club world from the favorite.") {
+		t.Error("a redraw of the plan showed the one-time toast again")
+	}
+	if redraw.Code != http.StatusOK {
+		t.Errorf("a redraw answered %d, want 200", redraw.Code)
 	}
 }

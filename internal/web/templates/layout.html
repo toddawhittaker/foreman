@@ -143,6 +143,8 @@
 <template id="live-lost-note">{{template "message" (message "note" (t "js.live.stopped") "id" "live-lost")}}</template>
 {{- /* The toast swap.js shows when a form swapped in place gets no page back (DESIGN 6, "Toasts"). */}}
 <template id="swap-failed-toast">{{template "toast" .SwapFailed}}</template>
+{{- /* And the one it shows for a press it does not send while another form's post runs. */}}
+<template id="swap-busy-toast">{{template "toast" .SwapBusy}}</template>
 {{- end}}
 <script type="application/json" id="i18n">{{jsStrings}}</script>
 </body>

@@ -271,11 +271,13 @@
     }
   });
   const said = (t) => t.textContent.replace(/\s+/g, " ").trim();
-  // Two toasts are the same by key, or by words, which open with the kind's label.
-  const same = (a, b) => {
+  // Two toasts are the same result when they share a key.
+  const sameKey = (a, b) => {
     const key = a.getAttribute("data-toast-key");
-    return (key && key === b.getAttribute("data-toast-key")) || said(a) === said(b);
+    return Boolean(key) && key === b.getAttribute("data-toast-key");
   };
+  // Two toasts are the same by key, or by words, which open with the kind's label.
+  const same = (a, b) => sameKey(a, b) || said(a) === said(b);
   // unseen(region) gives a test of whether a toast is one the region does not
   // show yet; once it says yes, the same again is no.
   function unseen(region) {
@@ -332,12 +334,14 @@
   // A form that swaps <main> in place (swap.js) replaces #toasts with the
   // answer's. The toasts still showing move into it, under the answer's own,
   // as the same elements, so their timers and listeners carry on; they are
-  // marked so they do not slide in again. One the answer draws again, such as
-  // a result the live stream showed while the post ran, keeps its place in
-  // the answer but stays the toast already showing, so it is not read out or
-  // slid in twice; the answer's copy goes before it is armed, dropping its
-  // address parameter all the same. A swap that does not replace the region
-  // leaves them where they are.
+  // marked so they do not slide in again. One the answer draws again with
+  // the same key, such as a result the live stream showed while the post ran,
+  // keeps its place in the answer but stays the toast already showing, so it
+  // is not read out or slid in twice; the answer's copy goes before it is
+  // armed, dropping its address parameter all the same. An answer's toast
+  // with no key is a new result even in the same words, such as the same
+  // save made twice, so it is read out, and the old one with its words goes.
+  // A swap that does not replace the region leaves them where they are.
   let leaving = null;
   document.addEventListener("htmx:beforeSwap", (e) => {
     const target = e.detail.target;
@@ -353,7 +357,7 @@
     const fresh = unseen(region);
     for (const t of was.toasts) {
       if (t.hasAttribute("data-closing")) continue;
-      const twin = answer.find((a) => a.isConnected && same(a, t));
+      const twin = answer.find((a) => a.isConnected && sameKey(a, t));
       t.setAttribute("data-carried", "");
       if (twin) {
         drop(twin);

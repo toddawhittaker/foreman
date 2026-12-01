@@ -4,15 +4,18 @@
 // <main> comes again with each in-place swap, and is set up again.
 (() => {
   "use strict";
-  // One listener for every row, which lets go of a row swapped away.
+  // One listener for every row. A row swapped away is let go when the next
+  // one is set up, so a page swapped many times with no resize keeps none.
   const rows = new Map();
+  const sweep = () => {
+    for (const row of rows.keys()) if (!row.isConnected) rows.delete(row);
+  };
   window.addEventListener("resize", () => {
-    for (const [row, mark] of rows) {
-      if (row.isConnected) mark();
-      else rows.delete(row);
-    }
+    sweep();
+    for (const mark of rows.values()) mark();
   });
   window.foremanEach(".subnav :is(ul, ol), .tablist", (row) => {
+    sweep();
     const mark = () => {
       const max = row.scrollWidth - row.clientWidth;
       // Scroll positions are fractional, and negative in right-to-left text.

@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, redrawn, seedSecond, seedWorld } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, inPlace, seedSecond, seedWorld } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { cpSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ async function takeSnapshot(page: Page, label: string) {
   await expect(page.locator("#toasts").getByText(`Done: Foreman took the snapshot "${label}".`)).toBeVisible();
 }
 
-// SPEC 17.4: Select all automatic reloads the page, so it says what it ticked
+// SPEC 17.4: Select all automatic redraws the page in place, so it says what it ticked
 // and puts focus on that line; when it ticked none, a toast says so.
 test("Select all automatic says what it ticked and moves focus to it", { tag: "@looks" }, async ({ page, foreman }) => {
   await createAdmin(page);
@@ -50,8 +50,6 @@ test("Select all automatic says what it ticked and moves focus to it", { tag: "@
   await checkPage(page);
 });
 
-const mark = (page: Page) => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
-
 // With script, Select all automatic redraws the list in place: the button
 // posts the ticked boxes and swaps <main> with the list it gets back, so
 // nothing reloads and no history entry is added; hand ticks are kept, and
@@ -64,29 +62,23 @@ for (const at of ["/worlds/second/snapshots", "/snapshots"]) {
     await takeSnapshot(page, "Only a manual one");
 
     await page.goto(at);
-    const before = await page.evaluate(() => history.length);
-    await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
     const select = page.getByRole("button", { name: "Select all automatic", exact: true });
 
-    await redrawn(page, "main", () => select.click());
+    await inPlace(page, () => select.click(), "Select all automatic");
     // A toast still showing from the snapshot stays, under this one.
     await expect(page.locator("#toasts .toast--success").first()).toHaveText("Done: There are no automatic snapshots to tick.");
     await expect(select).toBeFocused();
-    expect(await mark(page), "the page did not reload").toBe(1);
-    expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
 
     // A hand tick goes with the post and comes back ticked, and the bar
     // on the new list counts it.
     await page.locator('input[name="snap"]').first().check();
-    await redrawn(page, "main", () => select.click());
+    await inPlace(page, () => select.click(), "Select all automatic");
     await expect(page.locator('input[name="snap"]:checked')).toHaveCount(1);
     await expect(page.locator("[data-select-bar]")).toBeVisible();
     await expect(page.locator("[data-tick-count]")).toHaveText("1");
     await expect(page.locator("[data-select-all]")).toBeVisible();
     await page.locator('input[name="snap"]').first().uncheck();
     await expect(page.locator("[data-select-bar]")).toBeHidden();
-    expect(await mark(page)).toBe(1);
-    expect(await page.evaluate(() => history.length)).toBe(before);
     await expect(page).toHaveURL(new RegExp(`${at.replace(/\//g, "\\/")}$`));
     await checkPage(page);
   });

@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, mainNav, openMenu, pickLanguage, inPlace } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, mainNav, openMenu, pickLanguage, inPlace, recordSaid, said } from "./foreman.js";
 
 // SPEC 7.12, DESIGN 8.15: the restart schedule page, the Foreman settings
 // sub-navigation it shares with the account and notifications pages, and
@@ -105,6 +105,25 @@ test("saving and a refusal swap the page in place", async ({ page }) => {
 
   await expect(page).toHaveURL("/settings/restart-schedule");
   await checkPage(page);
+});
+
+// The same save made twice is a new result each time, so the second toast is
+// read out too, and replaces the first rather than stacking (DESIGN 6,
+// "Toasts"; DESIGN 7.5).
+test("the same save twice is read out both times", async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/settings/restart-schedule");
+  const save = page.getByRole("button", { name: "Save schedule" });
+  await page.getByLabel("Time", { exact: true }).fill("03:15");
+  await recordSaid(page);
+  const saved = async () => (await said(page)).filter((s) => s.startsWith("Done: Saved."));
+  await inPlace(page, () => save.click());
+  await expect.poll(saved).toHaveLength(1);
+  await inPlace(page, () => save.click());
+  await expect.poll(saved, { message: "the second save is read out" }).toHaveLength(2);
+  const [first, second] = await saved();
+  expect(second, "in the same words").toBe(first);
+  await expect(page.locator("#toasts > [data-toast]")).toHaveCount(1);
 });
 
 test("the Foreman settings pages share one sub-navigation", async ({ page }) => {
