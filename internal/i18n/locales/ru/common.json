@@ -102,5 +102,6 @@
   "common.dropzone.uploaded_share": "Загружено {percent}",
   "common.dropzone.checking": "Проверка {file}",
   "common.swap.failed": "Ответ Foreman не пришёл. Перезагрузите страницу, чтобы узнать, внесено ли изменение.",
+  "common.swap.busy": "Другое изменение ещё выполняется. Дождитесь его завершения и попробуйте снова.",
   "common.swap.working": "Выполняется"
 }

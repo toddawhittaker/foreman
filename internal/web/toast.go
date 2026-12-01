@@ -97,6 +97,12 @@ func (v view) SwapFailed() Toast {
 	return Toast{Error: true, Text: i18n.M("common.swap.failed"), Key: "swap-failed"}
 }
 
+// SwapBusy is the toast for a press of a form swapped in place that is not
+// sent, because another such form's post is still running.
+func (v view) SwapBusy() Toast {
+	return Toast{Error: true, Text: i18n.M("common.swap.busy"), Key: "swap-busy"}
+}
+
 // toasts: a refused sign-in is summed up over the form, which stays as it was
 // (SPEC 12.4).
 func (p SignInPage) toasts() []Toast {

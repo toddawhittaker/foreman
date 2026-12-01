@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, redrawn, inPlace, recordSaid, said, version20 } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, redrawn, inPlace, recordSaid, said, version20, makeZip } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -238,15 +238,22 @@ test("a rename past a second says Working once; a quick end says nothing", async
   expect(await said(page)).not.toContain("Working");
 });
 
-// A form with a drop zone reads its own upload progress (dropzone.js), so a
-// slow post from it never says "Working" too (DESIGN 7.10).
-test("a slow post from a form with a drop zone does not say Working", async ({ page, foreman }) => {
+// An upload's drop zone reads its own progress (dropzone.js), so a slow post
+// that sends a file never says "Working" too (DESIGN 7.10). The file field
+// may sit outside its form and name it with form=, as on the review page.
+test("a slow post that sends a file from a field outside its form does not say Working", async ({ page, foreman }) => {
   await openSecond(page, foreman);
   await page.evaluate(() => {
-    const zone = document.createElement("div");
-    zone.setAttribute("data-dropzone", "");
-    (document.getElementById("rename-submit") as HTMLButtonElement).form!.append(zone);
+    const form = (document.getElementById("rename-submit") as HTMLButtonElement).form!;
+    form.id = "rename-form";
+    const field = document.createElement("input");
+    field.type = "file";
+    field.name = "file";
+    field.id = "outside-file";
+    field.setAttribute("form", "rename-form");
+    form.after(field);
   });
+  await page.locator("#outside-file").setInputFiles({ name: "mod_1.0.0.zip", mimeType: "application/zip", buffer: Buffer.from("PK") });
   await recordSaid(page);
   const release = await holdRename(page);
   await nameField(page).fill("Slow base");
@@ -283,18 +290,82 @@ test("a second in-place form is not sent while another one's post runs", async (
   });
   await nameField(page).fill("First base");
   await page.locator("#other-form input[name=name]").fill("Other base");
+  const wait = "Error: Another change is still running. Wait for it to finish, then try again.";
   await inPlace(page, async () => {
     await page.locator("#rename-submit").click();
     await expect.poll(() => posts).toBe(1);
+    await recordSaid(page);
     await page.locator("#other-submit").click();
     await page.waitForTimeout(300);
     expect(posts, "the second form is not sent").toBe(1);
     await expect(page.locator("#other-submit")).not.toHaveAttribute("aria-busy", "true");
+    // The dropped press says so, seen and heard; a repeat replaces it.
+    await expect(toasts(page)).toHaveText([wait]);
+    await expect.poll(() => said(page)).toEqual([wait]);
+    await page.locator("#other-submit").click();
+    await expect(toasts(page)).toHaveText([wait]);
+    await expect.poll(() => said(page)).toEqual([wait, wait]);
+    expect(posts, "nor the repeat").toBe(1);
     release();
   });
   await expect(page.locator("main h1")).toHaveText("First base");
-  await expect(toasts(page)).toHaveText(["Done: Renamed to First base."]);
+  await expect(toasts(page)).toHaveText(["Done: Renamed to First base.", wait]);
   expect(posts).toBe(1);
+});
+
+test("a press while an upload runs is not sent and says why", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  await page.goto("/worlds/base/saves");
+  let uploads = 0;
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/worlds/base/saves", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    uploads++;
+    await held;
+    await route.continue();
+  });
+  await page.locator("#save-file").setInputFiles({ name: "held.zip", mimeType: "application/zip", buffer: makeZip({ "level/level.dat0": "x" }) });
+  const upload = page.getByRole("button", { name: "Upload save" });
+  // Another in-place form of the page, posting nowhere real.
+  await page.evaluate(() => {
+    const other = document.createElement("form");
+    other.method = "post";
+    other.action = "/worlds/base/saves/nowhere";
+    for (const [k, v] of Object.entries({ "hx-post": "/worlds/base/saves/nowhere", "hx-select": "#main", "hx-target": "#main", "hx-swap": "outerHTML", "hx-sync": "this:drop", "data-in-place": "" })) other.setAttribute(k, v);
+    other.innerHTML = '<button type="submit" id="other-submit">Other</button>';
+    document.getElementById("main")!.prepend(other);
+    (window as unknown as { htmx: { process: (el: Element) => void } }).htmx.process(other);
+  });
+  let others = 0;
+  await page.route("**/worlds/base/saves/nowhere", (route) => {
+    others++;
+    return route.abort();
+  });
+  await inPlace(page, async () => {
+    await upload.click();
+    await expect.poll(() => uploads).toBe(1);
+    await page.locator("#other-submit").click();
+    await expect(toasts(page)).toHaveText(["Error: Another change is still running. Wait for it to finish, then try again."]);
+    expect(others, "the other form is not sent").toBe(0);
+    release();
+  });
+  expect(others).toBe(0);
+});
+
+// The active world's name in the top bar sits outside <main>, so an
+// in-place rename updates it from the answer (DESIGN 5).
+test("renaming the active world in place renames it in the top bar", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  await page.goto("/worlds/base");
+  const barName = page.locator("body > header.site .site-world");
+  await expect(barName).toHaveText("Base");
+  await rename(page, "Home base");
+  await expect(page.locator("main h1")).toContainText("Home base");
+  await expect(barName).toHaveText("Home base");
+  await expect(barName).toHaveAttribute("aria-hidden", "true");
 });
 
 // Holds each post of the rename until its own release() is called.

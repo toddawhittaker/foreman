@@ -1,4 +1,4 @@
-import { test, expect, checkPage, setUpModsWorld, seedSecond, doneBox, stateBadge, creates, live, makeZip, version20, openModTools, redrawn } from "./foreman.js";
+import { test, expect, checkPage, setUpModsWorld, seedSecond, doneBox, stateBadge, creates, live, makeZip, version20, openModTools, inPlace } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -138,11 +138,7 @@ test.describe("mod-settings.dat", () => {
     await openModTools(page);
     await page.locator("#mod-settings-replace > summary").click();
     await page.locator("#settings-file").setInputFiles({ name: "mod-settings.dat", mimeType: "application/octet-stream", buffer: fresh });
-    await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
-    const before = await page.evaluate(() => history.length);
-    await redrawn(page, "main", () => page.getByRole("button", { name: "Upload mod settings" }).click());
-    expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page did not reload").toBe(1);
-    expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
+    await inPlace(page, () => page.getByRole("button", { name: "Upload mod settings" }).click(), "Upload mod settings");
     await expect(page).toHaveURL(/\/worlds\/second\/mods(\?.*)?$/);
     await expect(doneBox(page)).toContainText("The mods of Second were changed.", live);
     expect(readFileSync(join(mods, "mod-settings.dat")).equals(fresh)).toBe(true);
@@ -160,15 +156,11 @@ test.describe("mod-settings.dat", () => {
       dt.items.add(new File([new Uint8Array(4 * 2 ** 20 + 1)], "mod-settings.dat"));
       input.files = dt.files;
     });
-    await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
-    const before = await page.evaluate(() => history.length);
-    await page.getByRole("button", { name: "Upload mod settings" }).click();
+    await inPlace(page, () => page.getByRole("button", { name: "Upload mod settings" }).click(), "the refused upload");
     await expect(page.locator("#settings-file-error")).toContainText("larger than the limit of 4 MB");
     await expect(page.locator("#error-summary")).toBeFocused();
     // The refused form stays open, so the summary's link reaches the field.
     await expect(page.locator("#mod-settings-replace")).toHaveAttribute("open", "");
-    expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark)).toBe(1);
-    expect(await page.evaluate(() => history.length)).toBe(before);
     expect(readFileSync(modsFile(foreman.dataDir, "mod-settings.dat")).equals(old)).toBe(true);
   });
 

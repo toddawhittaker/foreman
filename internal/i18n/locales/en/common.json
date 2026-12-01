@@ -98,5 +98,6 @@
   "common.dropzone.uploaded_share": "{percent} uploaded",
   "common.dropzone.checking": "Checking {file}",
   "common.swap.failed": "Foreman's answer did not arrive. Reload the page to see whether the change was made.",
+  "common.swap.busy": "Another change is still running. Wait for it to finish, then try again.",
   "common.swap.working": "Working"
 }
