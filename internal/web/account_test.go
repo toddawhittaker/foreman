@@ -99,8 +99,8 @@ func TestAccountSaveSwapsInPlaceOnlyWithoutReturn(t *testing.T) {
 		t.Errorf("%d forms swap in place, want the save form", n)
 	}
 	body = ah.get(PathAccount+"?return=%2Fworlds", withCookie(c)).Body.String()
-	if n, plain := checkInPlace(t.Errorf, "account page with a way back", body); n != 0 || plain != 0 {
-		t.Errorf("with a way back, %d forms swap in place and %d other hx-post, want none", n, plain)
+	if n, plain := checkInPlace(t.Errorf, "account page with a way back", body); n != 0 || len(plain) != 0 {
+		t.Errorf("with a way back, %d forms swap in place and other hx-post %v, want none", n, plain)
 	}
 }
 
