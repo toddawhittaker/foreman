@@ -41,12 +41,16 @@
 {{- /* Draw comes first, so the state below it may change length and nothing moves it (DESIGN 8.22). */}}
 {{- if and .CanDraw (ne $v.State "drawing")}}
 <form method="post" action="{{.DrawPath}}" hx-post="{{.DrawPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="factorymap__draw">
+  {{- /* The surface shown, so the answer (the memory question, a refusal, the drawing started) keeps showing it. */}}
+  {{- if $v.Drawing.Surfaces}}
+  <input type="hidden" name="surface" value="{{.Surface}}">
+  {{- end}}
   {{- if .NeedMemory}}
   {{template "message-open" (message "warning" nil "id" "fm-memory-note" "focus" true "autofocus" .Refused.IsZero)}}
     <p>{{template "message-word" "warning"}} {{if .MemoryBytes}}{{tHTML "factorymap.draw.memory_size" "size" (nowrap (bytes .MemoryBytes))}}{{else}}{{t "factorymap.draw.memory_note"}}{{end}}</p>
   {{template "message-close"}}
   <input type="hidden" name="confirm_memory" value="1">
-  <div class="actions"><button type="submit" class="button button--primary" id="fm-draw-confirm" aria-describedby="fm-memory-note">{{t "factorymap.draw.confirm_memory"}}</button></div>
+  <div class="actions"><button type="submit" class="button button--primary" id="fm-draw" aria-describedby="fm-memory-note">{{t "factorymap.draw.confirm_memory"}}</button></div>
   {{- else if and $v.PlayersOnline $v.Mode.SkipOnline}}
   <p class="hint">{{t "factorymap.refused.players_online"}}</p>
   {{- else}}
