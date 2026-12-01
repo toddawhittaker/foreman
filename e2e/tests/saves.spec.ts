@@ -322,8 +322,6 @@ test("choosing which save loads is kept, and going back to the newest clears it"
   expect(loadSaveOf(dir) ?? "").toBe("");
 });
 
-const mark = (page: Page) => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
-
 // With script, Load next swaps the page's <main> in place (swap.js): no
 // reload, no history entry, and the result toast shows (DESIGN 6, "Toasts").
 test("Load next swaps the page in place, and a refusal shows in place", async ({ page, foreman }) => {
