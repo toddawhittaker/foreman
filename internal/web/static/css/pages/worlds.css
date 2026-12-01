@@ -1071,7 +1071,15 @@ time[data-age-only] .time-short {
   display: none;
 }
 
+/* A long file name stops at two lines, so the words never spill out of the
+   area at 320 px and 200% text; the bar's name, which they give, keeps them
+   whole. */
 .dropzone__sending-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin: 0;
   font-weight: 600;
   overflow-wrap: anywhere;

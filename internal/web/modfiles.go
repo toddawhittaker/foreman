@@ -58,8 +58,8 @@ const (
 )
 
 func (s *server) modFileRoutes() {
-	s.handleUpload("POST "+PathModUpload, s.modUploadLimit, s.requireUser(s.guardUpload(s.handleModUpload)))
-	s.handleUpload("POST "+PathModSettings, fixedLimit(MaxSettingsUpload), s.requireUser(s.guardUpload(s.handleSettingsUpload)))
+	s.handleUpload("POST "+PathModUpload, withFraming(s.modUploadLimit), s.requireUser(s.guardUpload(s.handleModUpload)))
+	s.handleUpload("POST "+PathModSettings, withFraming(fixedLimit(MaxSettingsUpload)), s.requireUser(s.guardUpload(s.handleSettingsUpload)))
 	s.handleLong("GET "+PathModSettings, s.requireUser(s.handleSettingsDownload))
 }
 
