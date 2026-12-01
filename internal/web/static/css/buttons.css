@@ -194,7 +194,7 @@
    and an ordinary button keeps half its padding. Important, so a page's own
    padding for the button gives way while it is busy. */
 .button[aria-busy="true"][data-busy-room] {
-  padding-inline: max(0px, calc(var(--busy-pad-start) - 0.5rem)) max(0px, calc(var(--busy-pad-end) - 0.5rem)) !important;
+  padding-inline: max(0px, calc(var(--busy-pad-start) - var(--space-2))) max(0px, calc(var(--busy-pad-end) - var(--space-2))) !important;
 }
 
 .button[aria-busy="true"][data-busy-room]::before {
