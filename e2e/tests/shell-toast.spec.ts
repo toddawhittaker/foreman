@@ -590,3 +590,58 @@ test("toasts read through the one announcer, together, and never twice", async (
   await page.waitForTimeout(200);
   await expect(page.locator("#announcer")).toHaveText("Done: Restored. Server is now stopped");
 });
+
+// DESIGN 6, "Toasts": a result's words are read. The live stream can send a
+// result's sentence and, a few milliseconds later, the state it leads to in
+// an update of its own, as when a stop ends a start (SPEC 7.6). The state
+// is read after the result's words, never in their place; two state
+// sentences still replace each other (DESIGN 7.5).
+test("a live sentence after a result's is read after it, never in its place", async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/worlds");
+  await page.evaluate(() => {
+    const said: string[] = [];
+    const region = document.getElementById("announcer")!;
+    new MutationObserver(() => {
+      const text = region.textContent!.trim();
+      if (text) said.push(text);
+    }).observe(region, { childList: true, characterData: true, subtree: true });
+    (window as unknown as { heard: string[] }).heard = said;
+  });
+  // The stream's events, sent together as one update after another is.
+  const stream = (events: [string, string][]) =>
+    page.evaluate((events) => {
+      for (const [name, data] of events) {
+        const el = document.createElement("div");
+        el.setAttribute("sse-swap", name);
+        document.body.append(el);
+        el.dispatchEvent(new CustomEvent("htmx:sseBeforeMessage", { bubbles: true, cancelable: true, detail: { data } }));
+        el.remove();
+      }
+    }, events);
+  const heard = () => page.evaluate(() => (window as unknown as { heard: string[] }).heard.splice(0));
+
+  await stream([
+    ["announce", "<div>Server is now running</div>"],
+    ["announce", "<div>Server is now stopping</div>"],
+  ]);
+  await expect(page.locator("#announcer")).toHaveText("Server is now stopping");
+  await page.waitForTimeout(200);
+  expect(await heard()).toEqual(["Server is now stopping"]);
+
+  const said = toastOOB("success", "The server is stopped.").replace("data-toast>", "data-toast data-said>");
+  expect(said).toContain("data-said");
+  await stream([
+    ["toast", said],
+    ["announce", "<div>Done: The server is stopped.</div>"],
+    ["announce", "<div>Server is now stopped</div>"],
+  ]);
+  await expect(page.locator("#announcer")).toHaveText("Done: The server is stopped. Server is now stopped");
+  await page.waitForTimeout(200);
+  expect(await heard()).toEqual(["Done: The server is stopped. Server is now stopped"]);
+  await expect(page.locator("#toasts .toast--success")).toContainText("The server is stopped.");
+
+  // Read already: the next sentence is read alone, not with the last again.
+  await stream([["announce", "<div>Server is now starting</div>"]]);
+  await expect(page.locator("#announcer")).toHaveText("Server is now starting");
+});

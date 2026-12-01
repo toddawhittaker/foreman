@@ -83,7 +83,8 @@
   }
 
   // Read out through foremanSay (text.js), as every page script reads, so
-  // one sentence never overwrites another's timing (DESIGN 7.5). Toasts that
+  // one sentence never overwrites another's timing (DESIGN 7.5); kept, so a
+  // sentence said just after is read after the toast's words, not instead. Toasts that
   // arrive together are read together, as one sentence. One a live update
   // already read in its own sentence is marked data-said and not read again.
   const pending = new Map();
@@ -96,7 +97,7 @@
     queueMicrotask(() => {
       const all = pending.get(id);
       pending.delete(id);
-      window.foremanSay(all.join(" "), id);
+      window.foremanSay(all.join(" "), id, true);
     });
   }
 
@@ -356,6 +357,9 @@
     const answer = Array.from(region.querySelectorAll("[data-toast]"));
     const fresh = unseen(region);
     for (const t of was.toasts) {
+      // Shown before the swap gave the address the answer's query, so its
+      // parameters may have come back.
+      drop(t);
       if (t.hasAttribute("data-closing")) continue;
       const twin = answer.find((a) => a.isConnected && sameKey(a, t));
       t.setAttribute("data-carried", "");
