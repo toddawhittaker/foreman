@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedSecond, seedWorld } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, redrawn, seedSecond, seedWorld } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { cpSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -49,6 +49,48 @@ test("Select all automatic says what it ticked and moves focus to it", { tag: "@
   await expect(page.locator("#tick-note")).toBeFocused();
   await checkPage(page);
 });
+
+const mark = (page: Page) => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
+
+// With script, Select all automatic redraws the list in place: the button
+// posts the ticked boxes and swaps <main> with the list it gets back, so
+// nothing reloads and no history entry is added; hand ticks are kept, and
+// the selection bar works on the new list (SPEC 17.4, DESIGN 6 "Toasts").
+for (const at of ["/worlds/second/snapshots", "/snapshots"]) {
+  test(`Select all automatic on ${at} redraws the list in place`, async ({ page, foreman }) => {
+    await createAdmin(page);
+    seedWorld(foreman);
+    seedSecond(foreman);
+    await takeSnapshot(page, "Only a manual one");
+
+    await page.goto(at);
+    const before = await page.evaluate(() => history.length);
+    await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+    const select = page.getByRole("button", { name: "Select all automatic", exact: true });
+
+    await redrawn(page, "main", () => select.click());
+    // A toast still showing from the snapshot stays, under this one.
+    await expect(page.locator("#toasts .toast--success").first()).toHaveText("Done: There are no automatic snapshots to tick.");
+    await expect(select).toBeFocused();
+    expect(await mark(page), "the page did not reload").toBe(1);
+    expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
+
+    // A hand tick goes with the post and comes back ticked, and the bar
+    // on the new list counts it.
+    await page.locator('input[name="snap"]').first().check();
+    await redrawn(page, "main", () => select.click());
+    await expect(page.locator('input[name="snap"]:checked')).toHaveCount(1);
+    await expect(page.locator("[data-select-bar]")).toBeVisible();
+    await expect(page.locator("[data-tick-count]")).toHaveText("1");
+    await expect(page.locator("[data-select-all]")).toBeVisible();
+    await page.locator('input[name="snap"]').first().uncheck();
+    await expect(page.locator("[data-select-bar]")).toBeHidden();
+    expect(await mark(page)).toBe(1);
+    expect(await page.evaluate(() => history.length)).toBe(before);
+    await expect(page).toHaveURL(new RegExp(`${at.replace(/\//g, "\\/")}$`));
+    await checkPage(page);
+  });
+}
 
 // DESIGN 8.3, WCAG 2.4.3: Delete selected is one Shift+Tab from the first box,
 // however long the list, and is still drawn at the list's foot, after its rows.

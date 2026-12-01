@@ -89,8 +89,9 @@ test("select all automatic ticks, and delete selected asks first", async ({ page
   await expect(ticked(page)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Select all automatic", exact: true }).click();
-  // The ticked boxes are posted, so the address stays short.
-  await expect(page).toHaveURL("/snapshots/select");
+  // The ticked boxes are posted and the list is redrawn in place, so the
+  // address stays the page's own.
+  await expect(page).toHaveURL("/snapshots");
   await expect(rowsOf(page)).toHaveCount(3);
   await expect(ticked(page)).toHaveCount(2);
   await expect(rowsOf(page).filter({ hasText: "Keep me" }).locator('input[name="snap"]')).not.toBeChecked();

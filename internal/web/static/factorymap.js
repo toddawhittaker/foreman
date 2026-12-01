@@ -5,12 +5,7 @@
 
 (() => {
   const pollMs = 3000;
-  // One picture is watched at a time; a replaced region's observer is dropped.
-  let observer = null;
-
   function viewer(region) {
-    if (observer) observer.disconnect();
-    observer = null;
     const figure = region.querySelector(".factorymap__view");
     if (!figure) return;
     region.setAttribute("data-viewer", "");
@@ -55,7 +50,12 @@
     form.addEventListener("change", sync);
     sync();
 
-    observer = new ResizeObserver(() => view.zoomTo(view.zoom()));
+    // The picture is watched while it is on the page; once its region is
+    // replaced (by the poll below or a form swapped in place) it lets go.
+    const observer = new ResizeObserver(() => {
+      if (!frame.isConnected) observer.disconnect();
+      else view.zoomTo(view.zoom());
+    });
     observer.observe(frame);
     view.zoomTo(1);
   }
@@ -65,6 +65,8 @@
   function poll(region) {
     if (region.dataset.state !== "drawing") return;
     setTimeout(async () => {
+      // A region taken off the page (a form swapped <main> in place) stops.
+      if (!region.isConnected) return;
       let next = null;
       try {
         const res = await fetch(region.dataset.fragment, { headers: { Accept: "text/html" }, credentials: "same-origin" });
@@ -94,6 +96,7 @@
           } else if (now) {
             region.querySelector(".factorymap__summary").after(now);
           }
+          if (now && now.isConnected && window.htmx) window.htmx.process(now);
         }
         poll(region);
         return;
@@ -102,6 +105,8 @@
       // back to the control that had it, matched by id, or by name and value.
       const at = region.contains(document.activeElement) ? document.activeElement : null;
       region.replaceWith(next);
+      // The Draw form in it posts in place, which htmx sets up.
+      if (window.htmx) window.htmx.process(next);
       const news = document.getElementById("factorymap-news");
       const summary = next.querySelector("[data-news]");
       if (news && summary) news.textContent = summary.textContent.replace(/\s+/g, " ").trim();
@@ -117,11 +122,15 @@
     }, pollMs);
   }
 
+  // Each region is set up once: the page's own, one the poll swaps in, and
+  // one a form brings when it swaps <main> in place.
+  const started = new WeakSet();
   function start(region) {
+    if (started.has(region)) return;
+    started.add(region);
     viewer(region);
     poll(region);
   }
 
-  const region = document.getElementById("factorymap-state");
-  if (region) start(region);
+  window.foremanEach("#factorymap-state", start);
 })();

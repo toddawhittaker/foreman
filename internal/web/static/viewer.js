@@ -12,13 +12,18 @@
 //   zoomed()  runs after every zoom
 //   keys      true to handle arrows, + - and 0 on the frame itself
 // zoomKey(event) handles the zoom keys (+ = - _ 0) for a page that listens
-// for keys itself, and returns true when it used the key.
+// for keys itself, and returns true when it used the key. A frame is set up
+// once: attaching it again returns the viewer it already has, so a page
+// whose part is swapped in again never binds its listeners twice. All
+// listeners are on the frame and its buttons, so they leave with them.
 "use strict";
 
 (() => {
   const factor = 1.15;
+  const attached = new WeakMap();
 
   function attach(frame, opts) {
+    if (attached.has(frame)) return attached.get(frame);
     const buttons = opts.buttons || {};
     const lang = document.documentElement.lang || undefined;
     const percent = new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 0 });
@@ -142,7 +147,9 @@
       });
     }
 
-    return { factor, zoom: () => zoom, zoomTo, zoomSaid, zoomKey };
+    const api = { factor, zoom: () => zoom, zoomTo, zoomSaid, zoomKey };
+    attached.set(frame, api);
+    return api;
   }
 
   window.ForemanViewer = { attach };
