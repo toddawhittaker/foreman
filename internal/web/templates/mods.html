@@ -230,7 +230,7 @@
   <details class="disclosure" id="mod-settings-replace"{{if or (not .SettingsError.IsZero) (not .CountdownError.IsZero)}} open{{end}}>
     <summary id="mod-settings-summary">{{tHTML "mods.settings.summary" "file" (code .SettingsFile)}}</summary>
     {{- /* The form says what will happen, so it is the confirmation (DESIGN 7.4); replacing is undone by the snapshot, so it is not red. */}}
-    <form method="post" action="{{.SettingsPath}}" enctype="multipart/form-data" class="panel" novalidate aria-labelledby="mod-settings-summary">
+    <form method="post" action="{{.SettingsPath}}" enctype="multipart/form-data" class="panel" novalidate aria-labelledby="mod-settings-summary" hx-post="{{.SettingsPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
       <input type="hidden" name="fingerprint" value="{{.Fingerprint}}">
       {{- /* Where the file is, then the field, then what the upload will do beside its button. */}}
       <p id="settings-file-help">{{tHTML "mods.settings.where" "windows" (code `%APPDATA%\Factorio\mods`) "macos" (code "~/Library/Application Support/factorio/mods") "linux" (code "~/.factorio/mods")}} {{if .Running}}{{t "mods.settings.apply_running"}}{{else}}{{t "mods.settings.apply"}}{{end}}</p>
@@ -253,7 +253,7 @@
           <li>{{t "mods.plan.undo"}}</li>
         </ul>
       </div>
-      {{template "form-foot" (formFoot "submit" (t "mods.settings.button"))}}
+      {{template "form-foot" (formFoot "submit" (t "mods.settings.button") "submitID" "mod-settings-submit")}}
     </form>
   </details>
 </section>
