@@ -875,7 +875,7 @@ func TestPlanRedrawShowsAConflict(t *testing.T) {
 	if code, _ := g.getStatus(ticked); code != http.StatusConflict {
 		t.Errorf("a full page load of a conflicting plan: %d", code)
 	}
-	rec := g.harness.get(ticked, withCookie(g.cookie), withHeader("HX-Request", "true"))
+	rec := g.harness.get(ticked, withCookie(g.cookie), withHeader("HX-Request", "true"), withHeader("HX-Target", modPlanID))
 	body = rec.Body.String()
 	if rec.Code != http.StatusOK {
 		t.Fatalf("redraw %d", rec.Code)
@@ -895,7 +895,7 @@ func TestPlanRedrawKeepsTheCountdown(t *testing.T) {
 	id := g.world20("Base")
 	g.startGame(id)
 	q := url.Values{"kind": {"install"}, "name": {"alpha"}, "countdown": {"7"}}
-	rec := g.harness.get(planPath(id, q), withCookie(g.cookie), withHeader("HX-Request", "true"))
+	rec := g.harness.get(planPath(id, q), withCookie(g.cookie), withHeader("HX-Request", "true"), withHeader("HX-Target", modPlanID))
 	wantIn(t, "redraw", rec.Body.String(), `id="countdown" name="countdown" type="text" inputmode="numeric" value="7"`,
 		"Plan updated: 1 mod changes.")
 }

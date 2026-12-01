@@ -25,6 +25,9 @@ test("archive from the world page, find it in the foldout, then unarchive", { ta
   await inPlace(page, () => page.getByRole("button", { name: "Archive world", exact: true }).click(), "Archive");
   await expect(page).toHaveURL("/worlds/second");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Second");
+  // The button is gone, so focus starts at the page's heading, which names
+  // the world and its new state (DESIGN 5).
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await expect(page.locator("h1 .badge")).toHaveText("Archived");
   await expect(page.locator("#toasts .toast--success")).toHaveText(["Done: Second is archived."]);
   await expect(page.locator("#act-switch")).toHaveCount(0);

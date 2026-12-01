@@ -1,4 +1,4 @@
-import { test, expect, checkPage, dropFile, makeZip, redrawn, type Foreman } from "./foreman.js";
+import { test, expect, checkPage, dropFile, makeZip, inPlace, markInPlace, type Foreman } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { closeSync, ftruncateSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,11 +48,6 @@ function seedTwoSaves(f: Foreman, meta: Record<string, unknown> = {}) {
     { name: "new.zip", content: newSave, at: "2026-11-03T14:25:00Z" },
   ]);
 }
-
-// A mark on the window survives a swap in place and is lost on a reload.
-const setMark = (page: Page) => page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
-const mark = (page: Page) => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 function loadSaveOf(dir: string): unknown {
   return JSON.parse(readFileSync(join(dir, "world.json"), "utf8")).load_save;
@@ -113,14 +108,10 @@ test("an uploaded save appears, is kept byte for byte, and loads as the newest",
   await page.getByLabel("Save file").setInputFiles({ name: "from elsewhere.zip", mimeType: "application/zip", buffer: upload });
   // The upload answers with this tab, so it swaps in place: no reload and no
   // history entry (DESIGN 6, "Toasts"; DESIGN 7.10).
-  await setMark(page);
-  const before = await historyLength(page);
-  await page.getByRole("button", { name: "Upload save" }).click();
+  await inPlace(page, () => page.getByRole("button", { name: "Upload save" }).click(), "Upload save");
 
   await expect(page).toHaveURL(/\/worlds\/family-base\/saves(\?uploaded=.*)?$/);
   await expect(page.locator("#toasts").getByText("Done: Uploaded from elsewhere.zip.")).toBeVisible();
-  expect(await mark(page), "the page did not reload").toBe(1);
-  expect(await historyLength(page), "no history entry").toBe(before);
   // Focus comes back to the button that was pressed.
   await expect(page.getByRole("button", { name: "Upload save" })).toBeFocused();
   // The result is a toast, which never takes focus (DESIGN 6, "Toasts").
@@ -138,15 +129,11 @@ test("a duplicate name is refused and the save is untouched", { tag: "@looks" },
   await page.goto("/worlds/family-base/saves");
 
   await page.getByLabel("Save file").setInputFiles({ name: "new.zip", mimeType: "application/zip", buffer: makeZip({ x: "replacement" }) });
-  await setMark(page);
-  const before = await historyLength(page);
-  await page.getByRole("button", { name: "Upload save" }).click();
+  // The refusal swaps in place too, and its summary takes focus.
+  await inPlace(page, () => page.getByRole("button", { name: "Upload save" }).click(), "the refused upload");
 
   await expect(page.locator("#error-summary")).toContainText("already has a save with that name");
-  // The refusal swaps in place too, and its summary takes focus.
   await expect(page.locator("#error-summary")).toBeFocused();
-  expect(await mark(page)).toBe(1);
-  expect(await historyLength(page)).toBe(before);
   await expect(page.locator("#save-file-error")).toContainText("already has a save with that name");
   await expect(page.getByLabel("Save file")).toHaveAttribute("aria-invalid", "true");
   expect(readFileSync(join(dir, "saves", "new.zip")).equals(newSave)).toBe(true);
@@ -161,14 +148,10 @@ test("a save that is not a zip is refused in place", async ({ page, foreman }) =
   const dir = seedTwoSaves(foreman);
   await page.goto("/worlds/family-base/saves");
   await page.getByLabel("Save file").setInputFiles({ name: "notes.zip", mimeType: "application/zip", buffer: Buffer.from("this is plain text") });
-  await setMark(page);
-  const before = await historyLength(page);
-  await page.getByRole("button", { name: "Upload save" }).click();
+  await inPlace(page, () => page.getByRole("button", { name: "Upload save" }).click(), "the refused upload");
   await expect(page.locator("#save-file-error")).toContainText("This file is not a zip file.");
   await expect(page.locator("#error-summary")).toBeFocused();
   await expect(page.locator("#error-summary").getByRole("link")).toHaveAttribute("href", "#save-file");
-  expect(await mark(page)).toBe(1);
-  expect(await historyLength(page)).toBe(before);
   expect(readdirSync(join(dir, "saves")).sort()).toEqual(["new.zip", "old.zip"]);
 });
 
@@ -212,7 +195,7 @@ test("a slow upload shows its progress over the zone, and nothing moves", { tag:
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Network.enable");
   await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 128 * 1024 });
-  await setMark(page);
+  const swapped = await markInPlace(page, "the slow upload");
   await button.click();
 
   await expect(bar).toBeVisible();
@@ -230,7 +213,7 @@ test("a slow upload shows its progress over the zone, and nothing moves", { tag:
   await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   // The swapped-in zone shows no bar, and the page did not reload.
   await expect(zone.locator(".dropzone__sending")).toBeHidden();
-  expect(await mark(page)).toBe(1);
+  await swapped();
   const shares = await page.evaluate(() => (window as unknown as { __shares: number[] }).__shares);
   expect(shares.some((v) => v > 0 && v < 100), `a share between the ends in ${shares}`).toBe(true);
   expect(shares, "the bar only rises").toEqual([...shares].sort((a, b) => a - b));
@@ -424,27 +407,21 @@ test("Load next swaps the page in place, and a refusal shows in place", async ({
   writeFileSync(join(dir, "saves", "mid.zip"), oldSave);
   utimesSync(join(dir, "saves", "mid.zip"), new Date("2026-11-02T09:00:00Z"), new Date("2026-11-02T09:00:00Z"));
   await page.goto("/worlds/family-base/saves");
-  const before = await page.evaluate(() => history.length);
-  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
 
   // A save written since the page was drawn moves every row down. The pressed button's id names its
-  // save, not its row, so focus does not land on another save's button (Epic 13, ruling 9).
+  // save, not its row, so focus does not land on another save's button.
   writeFileSync(join(dir, "saves", "late.zip"), oldSave);
-  await redrawn(page, "main", () => page.getByRole("button", { name: "Load next: old.zip" }).click());
+  await inPlace(page, () => page.getByRole("button", { name: "Load next: old.zip" }).click(), "Load next");
   await expect(page.locator("#toasts").getByText("The server will load old.zip the next time it starts.")).toBeVisible();
   await expect(page.locator("tbody tr").nth(3)).toContainText("Loads next");
   expect(await page.evaluate(() => document.activeElement?.closest("tbody") ?? null), "focus is on no other row").toBeNull();
-  expect(await mark(page), "the page did not reload").toBe(1);
-  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
   expect(loadSaveOf(dir)).toBe("old.zip");
 
   // A save removed by hand since the page was drawn is refused, in place.
   rmSync(join(dir, "saves", "mid.zip"));
-  await redrawn(page, "main", () => page.getByRole("button", { name: "Load next: mid.zip" }).click());
+  await inPlace(page, () => page.getByRole("button", { name: "Load next: mid.zip" }).click(), "the refused Load next");
   await expect(page.locator("#load-save-error")).toContainText("That save is no longer in the saves folder.");
   expect(loadSaveOf(dir)).toBe("old.zip");
-  expect(await mark(page)).toBe(1);
-  expect(await page.evaluate(() => history.length)).toBe(before);
   await checkPage(page);
 });
 

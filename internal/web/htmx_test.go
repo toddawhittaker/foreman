@@ -68,3 +68,43 @@ func TestWorldPageInPlaceAnswer(t *testing.T) {
 		t.Error("the poll read the players of the save")
 	}
 }
+
+// Only the review page's own fix and remove links redraw the plan; a form
+// swapping <main> in place that lands on the page wants all of it.
+func TestPlanRedraw(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		headers map[string]string
+		want    bool
+	}{
+		{"plain load", nil, false},
+		{"a redraw of the plan", map[string]string{"HX-Request": "true", "HX-Target": modPlanID}, true},
+		{"an in-place upload", map[string]string{"HX-Request": "true", "HX-Target": "main"}, false},
+		{"htmx with no target", map[string]string{"HX-Request": "true"}, false},
+		{"a target without htmx", map[string]string{"HX-Target": modPlanID}, false},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/worlds/base/mods/plan", nil)
+		for k, v := range c.headers {
+			r.Header.Set(k, v)
+		}
+		if got := planRedraw(r); got != c.want {
+			t.Errorf("%s: planRedraw = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// Every link that redraws the plan with a GET targets the element
+// planRedraw looks for.
+func TestPlanRedrawTarget(t *testing.T) {
+	src, err := templateFS.ReadFile("templates/modplan.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(src)
+	if !strings.Contains(page, `<div id="`+modPlanID+`"`) {
+		t.Errorf("modplan.html has no element with id %q", modPlanID)
+	}
+	if !strings.Contains(page, `hx-target="#`+modPlanID+`"`) {
+		t.Errorf("modplan.html redraws nothing into #%s", modPlanID)
+	}
+}

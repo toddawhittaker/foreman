@@ -24,15 +24,18 @@
     return (ev && ev.submitter) || null;
   };
 
-  function failed() {
+  // Shows the toast drawn in layout.html's <template id="swap-NAME-toast">,
+  // whose key is swap-NAME. The same again replaces the last one, so it is
+  // read out again.
+  function toast(name) {
     const region = document.getElementById("toasts");
-    const model = document.getElementById("swap-failed-toast");
+    const model = document.getElementById(`swap-${name}-toast`);
     if (!region || !model) return;
-    // The same failure again replaces the last one, so it is read out again.
-    const shown = region.querySelector('[data-toast-key="swap-failed"]');
+    const shown = region.querySelector(`[data-toast-key="swap-${name}"]`);
     if (shown) shown.remove();
     region.prepend(model.content.cloneNode(true));
   }
+  const failed = () => toast("failed");
 
   // Busy draws the ring before the words (buttons.css); the button stays
   // enabled, so it keeps focus. A button with an icon shows the ring in the
@@ -67,10 +70,17 @@
   // It ends when the request does, before htmx swaps the answer in, so a
   // "Working" still waiting is dropped, or one said is emptied from the
   // announcer, before the answer's toast is read; a request that fails shows
-  // the error toast.
+  // the error toast. A press dropped because another post runs says so in a
+  // toast, so it is neither silent nor unseen.
   let running = false;
+  // The id of the open row the pressed button sits in, which the answer
+  // draws closed; it is opened again after the swap, and its summary takes
+  // focus if the button is gone.
+  let keptRow = "";
   document.addEventListener("htmx:beforeRequest", (e) => {
-    if (running && markedOf(e.detail)) e.preventDefault();
+    if (!running || !markedOf(e.detail)) return;
+    e.preventDefault();
+    toast("busy");
   });
   // Sent: htmx fires this right after beforeRequest, once no listener has
   // cancelled the request.
@@ -81,8 +91,11 @@
     running = true;
     const button = pressedOf(el, e.detail);
     if (button) busy(button);
+    const row = (button || el).closest("details[data-keep-open][id]");
+    keptRow = row ? row.id : "";
+    // A file field may sit outside its form and name it with form=.
     const form = el.closest("form") || el.form;
-    const upload = form && form.querySelector("[data-dropzone]");
+    const upload = form && Array.from(form.elements).some((f) => f.type === "file" && f.files && f.files.length);
     let spoke = false;
     const slow = upload
       ? 0
@@ -132,23 +145,47 @@
     // reload would show it. A refusal is drawn at the post's address, which
     // is not a page to reload, so the address stays.
     if (landed.pathname === location.pathname && d.xhr.status < 400) history.replaceState(history.state, "", landed.pathname + landed.search);
+    topBar(answer);
+  });
+
+  // The top bar's world name sits outside <main>, so it is copied from the
+  // answer, which a rename of the active world changes. An answer with no
+  // top bar, such as a bare error page, leaves it as it is.
+  function topBar(answer) {
+    const strip = document.querySelector("body > header.site .site-strip");
+    const drawn = answer.querySelector("body > header.site .site-strip");
+    if (!strip || !drawn) return;
+    const now = strip.querySelector(".site-world");
+    const next = drawn.querySelector(".site-world");
+    if (now && next && now.textContent === next.textContent) return;
+    if (now) now.remove();
+    if (next) strip.prepend(document.importNode(next, true));
+  }
+
+  document.addEventListener("htmx:afterSwap", (e) => {
+    if (!markedOf(e.detail) || !keptRow) return;
+    const row = document.getElementById(keptRow);
+    if (row && row.matches("details")) row.open = true;
   });
   // htmx gives focus back to the element with the same id, then to a new
   // [autofocus] such as the error summary. If neither, as when the pressed
-  // button is now disabled or gone, focus starts at the Server page's heading,
-  // as after a live update (live.js), or at the heading of an error page, so
-  // its name is read, or else at <main>. The page does not jump for it, but a
-  // heading out of view, or under the pinned top bar, which the scroll
-  // padding keeps clear, is brought just into view, so what is read is also
-  // what shows (WCAG 2.4.11).
+  // button is now disabled or gone, focus starts at the summary of the row
+  // kept open, at the Server page's heading, as after a live update
+  // (live.js), or at the page's own heading, so its name is read, or else at
+  // <main>. The page does not jump for it, but a heading or summary out of
+  // view, or under the pinned top bar, which the scroll padding keeps clear,
+  // is brought just into view, so what is read is also what shows
+  // (WCAG 2.4.11).
   document.addEventListener("htmx:afterSettle", (e) => {
     if (!markedOf(e.detail)) return;
+    const row = keptRow && document.getElementById(keptRow);
+    keptRow = "";
     const at = document.activeElement;
     if (at && at !== document.body) return;
     const main = document.getElementById("main");
-    const refused = e.detail.xhr && e.detail.xhr.status >= 400 && main && main.querySelector("h1");
-    if (refused && !refused.hasAttribute("tabindex")) refused.setAttribute("tabindex", "-1");
-    const heading = document.getElementById("control-heading") || refused;
+    const summary = row && row.open ? row.querySelector(":scope > summary") : null;
+    const heading = summary || document.getElementById("control-heading") || (main && main.querySelector("h1"));
+    if (heading && heading.matches("h1") && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
     const to = heading || main;
     if (!to) return;
     to.focus({ preventScroll: true });

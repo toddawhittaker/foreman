@@ -98,5 +98,6 @@
   "common.dropzone.uploaded_share": "{percent} hochgeladen",
   "common.dropzone.checking": "{file} wird geprüft",
   "common.swap.failed": "Die Antwort von Foreman ist nicht angekommen. Lade die Seite neu, um zu sehen, ob die Änderung übernommen wurde.",
+  "common.swap.busy": "Eine andere Änderung läuft noch. Warte, bis sie fertig ist, und versuche es dann erneut.",
   "common.swap.working": "Arbeitet"
 }

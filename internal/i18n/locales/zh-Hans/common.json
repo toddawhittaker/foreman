@@ -94,5 +94,6 @@
   "common.dropzone.uploaded_share": "已上传 {percent}",
   "common.dropzone.checking": "正在检查 {file}",
   "common.swap.failed": "未收到 Foreman 的响应。请重新加载页面，查看更改是否已生效。",
+  "common.swap.busy": "另一项更改仍在进行中。请等待其完成后再试。",
   "common.swap.working": "处理中"
 }

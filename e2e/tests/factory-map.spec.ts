@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, image21, live, redrawn, stateBadge, tabTo } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, image21, live, redrawn, inPlace, markInPlace, stateBadge, tabTo } from "./foreman.js";
 import type { Foreman, FakeGame } from "./foreman.js";
 import type { Locator, Page } from "@playwright/test";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
@@ -452,31 +452,24 @@ test("the mode is set on the page, kept in world.json, and neither audited nor s
   await checkPage(page);
 });
 
-const mark = (page: Page) => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
-const setMark = (page: Page) => page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
-
 // With script, Save and Draw swap the page's <main> in place (swap.js): no
 // reload, no history entry (SPEC 17). The new region is set up as the first
 // was: its viewer zooms, and a drawing it shows is polled until it ends.
 test("the mode and Draw swap the page in place, and the new page's viewer and poll work", async ({ page, foreman }) => {
   await page.goto(base);
-  const before = await page.evaluate(() => history.length);
-  await setMark(page);
 
-  await redrawn(page, "main", () => ui.draw(page).click());
   // The drawing arrives through the swapped-in region's own poll.
+  const drawn = await markInPlace(page, "Draw");
+  await redrawn(page, "main", () => ui.draw(page).click());
   await expect(ui.base(page)).toBeVisible(live);
   await expect(ui.draw(page)).toBeEnabled();
-  expect(await mark(page), "the page did not reload").toBe(1);
-  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
+  await drawn();
 
   await ui.mode(page, "Automatic").check();
-  await redrawn(page, "main", () => ui.saveMode(page).click());
+  await inPlace(page, () => ui.saveMode(page).click(), "Save");
   await expect.poll(() => factoryMap(foreman)).toMatchObject({ mode: "automatic" });
   await expect(ui.saveMode(page)).toBeFocused();
   await expect(ui.mode(page, "Automatic")).toBeChecked();
-  expect(await mark(page)).toBe(1);
-  expect(await page.evaluate(() => history.length)).toBe(before);
 
   // The viewer on the swapped-in picture is set up once: one click is one step.
   await expect(ui.zoomIn(page)).toBeVisible();
@@ -490,18 +483,15 @@ test("the mode and Draw swap the page in place, and the new page's viewer and po
 test("beside a running game the memory question is drawn in place, and its answer draws", async ({ page }) => {
   await startWorld(page);
   await page.goto(base);
-  const before = await page.evaluate(() => history.length);
-  await setMark(page);
-  await redrawn(page, "main", () => ui.draw(page).click());
+  await inPlace(page, () => ui.draw(page).click(), "Draw");
   await expect(ui.confirm(page)).toBeVisible();
-  // The answer's button takes Draw's id, so focus comes back to it, and the memory note describes it
-  // (Epic 13, ruling 9).
+  // The answer's button takes Draw's id, so focus comes back to it, and the memory note describes it.
   await expect(ui.confirm(page)).toBeFocused();
   await expect(ui.confirm(page)).toHaveAccessibleDescription(/memory/i);
+  const drawn = await markInPlace(page, "the answer");
   await redrawn(page, "main", () => ui.confirm(page).click());
   await expect(ui.base(page)).toBeVisible(live);
-  expect(await mark(page)).toBe(1);
-  expect(await page.evaluate(() => history.length)).toBe(before);
+  await drawn();
 });
 
 test("Off hides the button, and the last picture stays", async ({ page, foreman }) => {

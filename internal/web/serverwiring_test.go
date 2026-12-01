@@ -143,8 +143,9 @@ func TestCancelToastShowsAfterItsOwnAction(t *testing.T) {
 	}
 }
 
-// DESIGN 6, "Toasts"; SPEC 3.7: an action's form posts the whole page, whose
-// live stream stays open until the browser follows the answer. A download
+// DESIGN 6, "Toasts"; SPEC 3.7: an action's form posts in the background
+// and swaps the page's <main> in place; its live stream stays open until the
+// answer's page replaces it. A download
 // that ends in that moment has its toast sent to the page being left. The
 // load the answer sends the admin to still shows it, once (#985).
 func TestDownloadToastShowsAfterItsOwnAction(t *testing.T) {
