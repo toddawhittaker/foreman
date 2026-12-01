@@ -164,7 +164,7 @@ func (s *server) favoriteRoutes() {
 
 // favoriteImportLimit is the import body's limit: the file plus room for
 // the form's headers.
-const favoriteImportLimit = world.MaxFavoriteUpload + 64<<10
+const favoriteImportLimit = world.MaxFavoriteUpload + uploadFraming
 
 func (s *server) favoritesPage(w http.ResponseWriter, r *http.Request, u store.User, status int, p FavoritesPage) {
 	list, err := s.favorites.List(r.Context())

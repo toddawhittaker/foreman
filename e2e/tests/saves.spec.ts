@@ -1,4 +1,4 @@
-import { test, expect, checkPage, makeZip, redrawn, type Foreman } from "./foreman.js";
+import { test, expect, checkPage, dropFile, makeZip, redrawn, type Foreman } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { closeSync, ftruncateSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -240,6 +240,100 @@ test("a slow upload shows its progress over the zone, and nothing moves", { tag:
   expect(quarters.length, `at most each quarter: ${said}`).toBeLessThanOrEqual(3);
   expect(quarters.every((t) => /^(25|50|75)% uploaded$/.test(t)), `${quarters}`).toBe(true);
   expect(readdirSync(join(dir, "saves")).sort()).toEqual(["new.zip", "old.zip", "slow.zip"]);
+});
+
+// DESIGN 7.10, SPEC 17.2: at 320 px and 200% text a long file name stops at
+// two lines inside the area, and the bar's name keeps it whole. While the
+// file is sent the zone takes nothing new, from a drop or the keyboard, and
+// a send that fails gives the zone back.
+test("a long name stays inside the zone, and the zone takes no file while sending", { tag: "@looks" }, async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedTwoSaves(foreman);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/worlds/family-base/saves");
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  const name = "family-base-after-the-big-rebuild-of-the-main-bus-and-nuclear-".padEnd(76, "x") + ".zip";
+  expect(name).toHaveLength(80);
+  const body = Array.from({ length: 768 * 1024 }, () => String.fromCharCode(32 + Math.floor(Math.random() * 90))).join("");
+  const input = page.getByLabel("Save file");
+  await input.setInputFiles({ name, mimeType: "application/zip", buffer: makeZip({ "level/level.dat0": body }) });
+  const zone = page.locator(".dropzone", { has: page.locator("#save-file") });
+  const clear = zone.locator(".dropzone__clear");
+  const box = (sel: string) => zone.locator(sel).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
+  });
+  const idleChosen = await box(".dropzone__chosen");
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 128 * 1024 });
+  await page.getByRole("button", { name: "Upload save" }).click();
+
+  await expect(zone.getByRole("progressbar", { name: `Uploading ${name}` })).toBeVisible();
+  const area = await box(".dropzone__area");
+  for (const part of [".dropzone__sending", ".dropzone__sending-text", ".dropzone__meter"]) {
+    const b = await box(part);
+    expect(b.x, part).toBeGreaterThanOrEqual(area.x - 0.5);
+    expect(b.y, part).toBeGreaterThanOrEqual(area.y - 0.5);
+    expect(b.x + b.width, part).toBeLessThanOrEqual(area.x + area.width + 0.5);
+    expect(b.y + b.height, part).toBeLessThanOrEqual(area.y + area.height + 0.5);
+  }
+  const words = zone.locator(".dropzone__sending-text");
+  expect(await words.evaluate((el) => el.scrollHeight > el.clientHeight), "the name is cut, not spilled").toBe(true);
+  expect(await box(".dropzone__chosen"), "the chosen line stays put").toEqual(idleChosen);
+  await checkPage(page);
+  await page.screenshot({ path: `../screenshots/f3-upload-long-name-${test.info().project.name}.png`, fullPage: true });
+
+  await expect(input).toBeDisabled();
+  await expect(clear).toBeDisabled();
+  await dropFile(page, "save-file", [{ name: "other.zip", body: makeZip({ "level/level.dat0": "x" }) }]);
+  expect(await input.evaluate((el: HTMLInputElement) => el.files![0].name), "a drop changes nothing").toBe(name);
+  await expect(page.locator("#save-file-client-error")).toBeHidden();
+
+  await expect(page.locator("#toasts").getByText(`Done: Uploaded ${name}.`)).toBeVisible({ timeout: 30_000 });
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+
+  // A send that never reaches Foreman leaves the page where it was, and the
+  // zone takes a file again.
+  await page.getByLabel("Save file").setInputFiles({ name: "again.zip", mimeType: "application/zip", buffer: makeZip({ "level/level.dat0": "y" }) });
+  await page.route("**/worlds/family-base/saves", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await page.getByRole("button", { name: "Upload save" }).click();
+  await expect(page.locator("#toasts")).toContainText("did not arrive");
+  await expect(zone.locator(".dropzone__sending")).toBeHidden();
+  await expect(page.getByLabel("Save file")).toBeEnabled();
+  await expect(zone.locator(".dropzone__clear")).toBeEnabled();
+  await page.unrouteAll();
+
+  // Once every byte is sent, the wait for the server's check is said, once,
+  // before the answer. The answer is held back, as a large save's check
+  // takes time. A held request never goes out, so the browser's "all sent"
+  // is given on htmx's own request.
+  await page.evaluate(() => {
+    const w = window as unknown as { foremanSaid: string[]; __xhr?: XMLHttpRequest };
+    const said: string[] = [];
+    w.foremanSaid = said;
+    const region = document.getElementById("announcer")!;
+    new MutationObserver(() => region.textContent!.trim() && said.push(region.textContent!.trim())).observe(region, { childList: true, characterData: true, subtree: true });
+    document.addEventListener("htmx:beforeSend", (e) => (w.__xhr = (e as CustomEvent).detail.xhr));
+  });
+  await page.route("**/worlds/family-base/saves", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const answer = await route.fetch({ maxRedirects: 0 });
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.fulfill({ response: answer });
+  });
+  await page.getByRole("button", { name: "Upload save" }).click();
+  await expect(zone.getByRole("progressbar", { name: "Uploading again.zip" })).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __xhr: XMLHttpRequest }).__xhr.upload.dispatchEvent(new ProgressEvent("load")));
+  await expect(zone.getByRole("progressbar", { name: "Checking again.zip" })).toBeVisible();
+  await expect(page.locator("#toasts").getByText("Done: Uploaded again.zip.")).toBeVisible({ timeout: 20_000 });
+  const said = await page.evaluate(() => (window as unknown as { foremanSaid: string[] }).foremanSaid);
+  const checking = said.indexOf("Checking again.zip");
+  expect(checking, `the check is said: ${said}`).toBeGreaterThan(said.indexOf("Uploading again.zip"));
+  expect(said.filter((t) => t.startsWith("Checking ")), `once: ${said}`).toHaveLength(1);
+  expect(said.slice(checking + 1).some((t) => /^Uploading | uploaded$/.test(t)), `nothing of the upload after it: ${said}`).toBe(false);
+  expect(said.findIndex((t) => t.startsWith("Done: ")), `the answer after it: ${said}`).toBeGreaterThan(checking);
 });
 
 // The drop zone refuses a wrong type or a file over the limit before it is

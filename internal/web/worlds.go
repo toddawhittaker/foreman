@@ -158,7 +158,7 @@ func (s *server) worldRoutes() {
 	s.deletedRoutes()
 	s.mux.HandleFunc("GET "+PathImport, s.requireUser(s.handleImportForm))
 	s.handleLong("POST "+PathImportFolder, s.requireUser(s.handleImportFolder))
-	s.handleUpload("POST "+PathImportUpload, s.saveUploadLimit, s.requireUser(s.guardUpload(s.handleImportUpload)))
+	s.handleUpload("POST "+PathImportUpload, withFraming(s.saveUploadLimit), s.requireUser(s.guardUpload(s.handleImportUpload)))
 }
 
 // WorldPage is one world's page (SPEC 5.4, 5.8; DESIGN 8.2).

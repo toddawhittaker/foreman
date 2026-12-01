@@ -555,7 +555,7 @@ func TestWorldFileNoFileShowsOnTheImportPage(t *testing.T) {
 // stands in for the 64 GiB body.
 func TestWorldFileTooLargeShowsOnTheImportPage(t *testing.T) {
 	g := newImportRig(t, nil)
-	rep := g.postDeclared(PathWorldFileImport, worldFileField, world.MaxWorldFile+1)
+	rep := g.postDeclared(PathWorldFileImport, worldFileField, world.MaxWorldFile+uploadFraming+1)
 	wfImportPageError(t, "too large", rep, "larger than the limit of")
 	if got := stagedFiles(t, g.harness); len(got) != 0 {
 		t.Errorf("staged files %v", got)

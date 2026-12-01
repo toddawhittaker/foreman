@@ -133,6 +133,8 @@ document.addEventListener("DOMContentLoaded", () => {
       e.stopPropagation();
       depth = 0;
       marking(false);
+      // The file being sent stays the zone's until its answer comes.
+      if (input.disabled) return;
       dropServerError();
       const said = refusal(e.dataTransfer.files);
       if (said) {
@@ -154,8 +156,9 @@ document.addEventListener("DOMContentLoaded", () => {
       window.foremanSay(zone.dataset.cleared);
     });
 
-    // The upload of xhr, from its first byte to the answer.
-    zone.foremanUpload = (xhr) => {
+    // The upload of xhr, from its first byte to the answer. The field and
+    // its Clear take nothing new meanwhile, from the keyboard either.
+    function start(xhr) {
       const file = input.files[0].name;
       let said = 0;
       const show = (share) => {
@@ -166,6 +169,8 @@ document.addEventListener("DOMContentLoaded", () => {
       show(0);
       sending.hidden = false;
       zone.classList.add("dropzone--sending");
+      input.disabled = true;
+      clear.disabled = true;
       window.foremanSay(sendingText.textContent);
       xhr.upload.addEventListener("progress", (e) => {
         if (!e.lengthComputable || !e.total) return;
@@ -181,29 +186,24 @@ document.addEventListener("DOMContentLoaded", () => {
       xhr.upload.addEventListener("load", () => {
         show(100);
         sendingText.textContent = t("common.dropzone.checking", { file });
+        window.foremanSay(sendingText.textContent);
       });
       xhr.addEventListener("loadend", () => {
         sending.hidden = true;
         zone.classList.remove("dropzone--sending");
+        input.disabled = false;
+        clear.disabled = false;
       });
-    };
+    }
+
+    // htmx fires this on the posting form before it sends; input.form
+    // follows form=, as the plan's zip field uses. The upload's own
+    // listeners, not htmx's progress events, which also count the answer
+    // coming down.
+    if (input.form) input.form.addEventListener("htmx:beforeSend", (e) => { if (input.files.length) start(e.detail.xhr); });
   }
 
   // Each zone once, and again in every part of the page a swap brings in,
   // as a plan's redraw does for a mod's zip.
   window.foremanEach("[data-dropzone]", enhance);
-
-  // htmx fires this on the posting form before it sends; a zone holding
-  // the form's file shows the upload. Its own listeners, not htmx's
-  // progress events, which also count the answer coming down.
-  document.addEventListener("htmx:beforeSend", (e) => {
-    const form = e.detail.elt;
-    const xhr = e.detail.xhr;
-    if (!xhr || !form || !(form instanceof HTMLFormElement)) return;
-    for (const el of form.elements) {
-      if (el.type !== "file" || !el.files || !el.files.length) continue;
-      const zone = el.closest("[data-dropzone]");
-      if (zone && zone.foremanUpload) zone.foremanUpload(xhr);
-    }
-  });
 });

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -54,6 +55,18 @@ func tooLarge(limit int64) uploadError {
 	return uploadError{i18n.M("worlds.upload.too_large", "limit", sizeLimit(zoneLimit(limit)))}
 }
 
+// uploadFraming is what an upload's body may hold beyond the file: the
+// form's other fields and the multipart framing. A route's body limit is
+// the file's limit plus this, so a file just under the limit is never cut
+// off by its framing, and the file part's own count gives the refusal that
+// names the limit.
+const uploadFraming = 64 << 10
+
+// withFraming is the body limit of a route whose file limit is limit.
+func withFraming(limit limitFunc) limitFunc {
+	return func(ctx context.Context) int64 { return limit(ctx) + uploadFraming }
+}
+
 // zoneLimit is an upload limit as a drop zone and a refusal say it.
 func zoneLimit(n int64) uint64 {
 	return uint64(n) //nolint:gosec // an upload limit is a positive number
@@ -91,7 +104,7 @@ func receiveFileWithFields(r *http.Request, root *os.Root, dir, field, spaceDir 
 // which returns it open with its name, and removed by remove when the
 // upload fails.
 func receiveInto(r *http.Request, create func() (*os.File, string, error), remove func(name string) error, field, spaceDir string, limit int64, values map[string]string) (uploaded, error) {
-	if r.ContentLength > limit {
+	if r.ContentLength > limit+uploadFraming {
 		return uploaded{}, tooLarge(limit)
 	}
 	// A body of unknown length still needs the reserve free; if it then
@@ -134,7 +147,10 @@ func receiveInto(r *http.Request, create func() (*os.File, string, error), remov
 			return uploaded{}, err
 		}
 		up.Temp = temp
-		up.Size, err = io.Copy(f, part)
+		up.Size, err = io.Copy(f, io.LimitReader(part, limit+1))
+		if err == nil && up.Size > limit {
+			err = tooLarge(limit)
+		}
 		if err == nil {
 			err = f.Sync()
 		}
