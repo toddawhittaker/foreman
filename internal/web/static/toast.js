@@ -229,13 +229,18 @@
   // A form swapped in place whose answer is another page (swap.js) loads that
   // page again; the answer's toasts are kept for it instead of the toasts
   // showing here, which belong to this page, so one shown only once is not
-  // lost. Nobody has read them yet, so they come as new toasts there.
+  // lost. Nobody has read them yet, so they come as new toasts there. A load
+  // that never went, such as one a leave prompt cancelled, leaves them
+  // behind; once they are more than 2 s old, the page that does go later
+  // keeps its own showing toasts instead.
+  const nextMaxMs = 2000;
   let next = null;
   window.foremanCarry = (path, toasts) => {
-    next = { path, kept: Array.from(toasts, (t) => ({ html: t.outerHTML, ms: null, unread: true })) };
+    next = { path, at: Date.now(), kept: Array.from(toasts, (t) => ({ html: t.outerHTML, ms: null, unread: true })) };
   };
   window.addEventListener("pagehide", () => {
-    const { path, kept } = next || { path: location.pathname, kept: showing() };
+    const fresh = next && Date.now() - next.at <= nextMaxMs ? next : null;
+    const { path, kept } = fresh || { path: location.pathname, kept: showing() };
     next = null;
     try {
       if (kept.length) sessionStorage.setItem(carryKey, JSON.stringify({ path, lang: document.documentElement.lang, at: Date.now(), kept }));

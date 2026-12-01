@@ -33,10 +33,25 @@ var plainHXForms = map[string]bool{
 	"server.html {{$.DismissPath}}":         true,
 }
 
-// htmlTag is one start tag: its name, its attributes, and where it ends.
+// plainHXControls are the other elements, by template and hx-post, that
+// post with htmx but are not swapped in place: each redraws one part of its
+// page as its value changes. Any other element with hx-post is either a
+// marked button or added here on purpose.
+var plainHXControls = map[string]bool{
+	"modplan.html {{.RedrawPath}}":       true,
+	"modplan.html {{$.Page.RedrawPath}}": true,
+	"modplan.html {{$p.RedrawPath}}":     true,
+	"modplan.html {{$r.Path}}":           true,
+	"newmap.html {{.PreviewPath}}":       true,
+	"newmap.html {{.RefreshPath}}":       true,
+}
+
+// htmlTag is one start tag: its name, its attributes, and where it starts
+// and ends.
 type htmlTag struct {
 	name  string
 	attrs map[string]string
+	start int
 	end   int
 }
 
@@ -63,7 +78,7 @@ func readTag(src string, at int) htmlTag {
 			i += j + 1
 		case src[i] == '>' && !inQuote:
 			name, rest, _ := strings.Cut(strings.TrimSpace(bare.String()), " ")
-			t := htmlTag{name: strings.ToLower(name), attrs: map[string]string{}, end: i + 1}
+			t := htmlTag{name: strings.ToLower(name), attrs: map[string]string{}, start: at, end: i + 1}
 			for _, m := range attrRe.FindAllStringSubmatch(rest, -1) {
 				t.attrs[m[1]] = m[2]
 			}
@@ -100,17 +115,46 @@ func tagsIn(src string) []htmlTag {
 	return out
 }
 
+// formOf is the form the button at tags[k] submits: the one its form
+// attribute names, or else the form it sits in. ok is false when there is
+// none.
+func formOf(tags []htmlTag, k int, src string) (form htmlTag, ok bool) {
+	if id, named := tags[k].attrs["form"]; named {
+		for _, t := range tags {
+			if t.name == "form" && t.attrs["id"] == id {
+				return t, true
+			}
+		}
+		return htmlTag{}, false
+	}
+	for j := k - 1; j >= 0; j-- {
+		if tags[j].name != "form" {
+			continue
+		}
+		if strings.Contains(src[tags[j].end:tags[k].start], "</form>") {
+			return htmlTag{}, false
+		}
+		return tags[j], true
+	}
+	return htmlTag{}, false
+}
+
 // checkInPlace checks the forms and buttons of one template or page that
 // are swapped in place against the pattern, and lists the actions of the
-// forms that post with htmx but are not.
-func checkInPlace(fail func(string, ...any), name, src string) (converted int, plain []string) {
+// forms, and the hx-post of the other elements, that post with htmx but are
+// not.
+func checkInPlace(fail func(string, ...any), name, src string) (converted int, plainForms, plainControls []string) {
 	tags := tagsIn(src)
 	for k := 0; k < len(tags); k++ {
 		tag := tags[k]
 		_, marked := tag.attrs["data-in-place"]
 		if !marked {
-			if _, ok := tag.attrs["hx-post"]; ok && tag.name == "form" {
-				plain = append(plain, tag.attrs["action"])
+			if p, ok := tag.attrs["hx-post"]; ok {
+				if tag.name == "form" {
+					plainForms = append(plainForms, tag.attrs["action"])
+				} else {
+					plainControls = append(plainControls, p)
+				}
 			}
 			continue
 		}
@@ -125,8 +169,14 @@ func checkInPlace(fail func(string, ...any), name, src string) (converted int, p
 			if tag.attrs["hx-post"] == "" {
 				fail("%s: button %q is swapped in place but has no hx-post", name, tag.attrs["id"])
 			}
-			if fa, ok := tag.attrs["formaction"]; ok && fa != tag.attrs["hx-post"] {
+			// Without script the button posts where its formaction, or else
+			// its form's action, says, so htmx posts there too.
+			if form, ok := formOf(tags, k, src); !ok {
+				fail("%s: button %q is swapped in place but has no form, so it posts nothing without script", name, tag.attrs["id"])
+			} else if fa, ok := tag.attrs["formaction"]; ok && fa != tag.attrs["hx-post"] {
 				fail("%s: button with formaction %q has hx-post %q, want the same", name, fa, tag.attrs["hx-post"])
+			} else if !ok && form.attrs["action"] != tag.attrs["hx-post"] {
+				fail("%s: button %q in a form with action %q has hx-post %q and no formaction, want the same", name, tag.attrs["id"], form.attrs["action"], tag.attrs["hx-post"])
 			}
 			if tag.attrs["id"] == "" {
 				fail("%s: button posting %q has no id, so focus cannot come back to it after the swap", name, tag.attrs["hx-post"])
@@ -174,7 +224,7 @@ func checkInPlace(fail func(string, ...any), name, src string) (converted int, p
 			}
 		}
 	}
-	return converted, plain
+	return converted, plainForms, plainControls
 }
 
 // Every form swapped in place follows the one pattern, and no other form or
@@ -190,11 +240,16 @@ func TestInPlaceFormsTemplates(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		c, plain := checkInPlace(t.Errorf, f, string(src))
+		c, plainForms, plainControls := checkInPlace(t.Errorf, f, string(src))
 		total += c
-		for _, action := range plain {
+		for _, action := range plainForms {
 			if !plainHXForms[path.Base(f)+" "+action] {
 				t.Errorf("%s: form %q posts with htmx but is not swapped in place; mark it data-in-place or list it in plainHXForms", f, action)
+			}
+		}
+		for _, post := range plainControls {
+			if !plainHXControls[path.Base(f)+" "+post] {
+				t.Errorf("%s: an element with hx-post %q is not swapped in place; mark its button data-in-place or list it in plainHXControls", f, post)
 			}
 		}
 	}
@@ -210,7 +265,7 @@ func TestInPlaceFormsRendered(t *testing.T) {
 	c := hn.signIn()
 	id, _ := hn.worlds.Create(context.Background(), "Base", "2.0.72", true)
 	body := hn.get("/worlds/"+id, withCookie(c)).Body.String()
-	if n, _ := checkInPlace(t.Errorf, "world page", body); n == 0 {
+	if n, _, _ := checkInPlace(t.Errorf, "world page", body); n == 0 {
 		t.Error("the World page has no form swapped in place")
 	}
 	if !strings.Contains(body, `id="swap-failed-toast"`) {
@@ -222,7 +277,7 @@ func TestInPlaceFormsRendered(t *testing.T) {
 func TestCheckInPlaceCatches(t *testing.T) {
 	failed := func(src string) (int, bool) {
 		var bad bool
-		n, _ := checkInPlace(func(string, ...any) { bad = true }, "case", src)
+		n, _, _ := checkInPlace(func(string, ...any) { bad = true }, "case", src)
 		return n, bad
 	}
 	good := `<form method="post" action="/a" hx-post="/a" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" id="a-go">Go</button></form>`
@@ -252,24 +307,40 @@ func TestCheckInPlaceCatches(t *testing.T) {
 	if n, bad := failed(tagged); n != 1 || bad {
 		t.Error("a template action in the tag broke the check")
 	}
-	button := `<form method="post" action="/s"><button type="submit" id="s-pick" hx-post="/s/pick" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>Pick</button></form>`
+	button := `<form method="post" action="/s"><button type="submit" id="s-pick" formaction="/s/pick" hx-post="/s/pick" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>Pick</button></form>`
 	if n, bad := failed(button); n != 1 || bad {
 		t.Error("a good button was refused")
+	}
+	// No formaction: it posts where its form does, the form named by form=
+	// included.
+	own := strings.Replace(strings.Replace(button, ` formaction="/s/pick"`, "", 1), `action="/s"`, `action="/s/pick"`, 1)
+	named := `<form id="f" method="post" action="/s/pick"></form><p>` + strings.Replace(strings.Replace(button, ` formaction="/s/pick"`, ` form="f"`, 1), `<form method="post" action="/s">`, "", 1)
+	for what, src := range map[string]string{"in its form": own, "named by form=": named} {
+		if n, bad := failed(src); n != 1 || bad {
+			t.Errorf("a good button posting %s was refused", what)
+		}
 	}
 	buttons := map[string]string{
 		"button no post": strings.Replace(button, ` hx-post="/s/pick"`, "", 1),
 		"button no id":   strings.Replace(button, ` id="s-pick"`, "", 1),
 		"button no swap": strings.Replace(button, ` hx-swap="outerHTML"`, "", 1),
 		"button extra":   strings.Replace(button, `data-in-place`, `data-in-place hx-confirm="Sure?"`, 1),
-		"other action":   strings.Replace(button, `<button`, `<button formaction="/t"`, 1),
+		"other action":   strings.Replace(button, ` formaction="/s/pick"`, ` formaction="/t"`, 1),
+		"form's action":  strings.Replace(button, ` formaction="/s/pick"`, "", 1),
+		"no form":        strings.Replace(strings.Replace(button, `<form method="post" action="/s">`, "", 1), "</form>", "", 1),
+		"form closed":    strings.Replace(button, `<button`, `</form><button`, 1),
+		"form= unknown":  strings.Replace(button, ` formaction="/s/pick"`, ` form="nope"`, 1),
 	}
 	for name, src := range buttons {
 		if _, bad := failed(src); !bad {
 			t.Errorf("%s: not caught", name)
 		}
 	}
-	_, plain := checkInPlace(func(string, ...any) {}, "plain", `<form action="/c" hx-post="/c" hx-target="#x"></form><select hx-post="/d"></select><form action="/e"></form>`)
-	if len(plain) != 1 || plain[0] != "/c" {
-		t.Errorf("plain htmx forms %q, want [/c]", plain)
+	_, forms, controls := checkInPlace(func(string, ...any) {}, "plain", `<form action="/c" hx-post="/c" hx-target="#x"></form><select hx-post="/d"></select><form action="/e"></form><button hx-post="/f">F</button>`)
+	if len(forms) != 1 || forms[0] != "/c" {
+		t.Errorf("plain htmx forms %q, want [/c]", forms)
+	}
+	if strings.Join(controls, " ") != "/d /f" {
+		t.Errorf("plain htmx controls %q, want [/d /f]", controls)
 	}
 }
