@@ -315,9 +315,10 @@ func saveRow(t *testing.T, body, name string) string {
 	return body[start:end]
 }
 
-// loadButton is the start of a row's "Load next" button, with the value it posts.
+// loadButton is the end of a row's "Load next" button tag: the value it
+// posts. Its id, which comes before, numbers the row.
 func loadButton(value string) string {
-	return `<button type="submit" class="button" name="load" value="` + value + `">`
+	return `name="load" value="` + value + `">`
 }
 
 // loadSaveOf reads a world's chosen save from its world.json.

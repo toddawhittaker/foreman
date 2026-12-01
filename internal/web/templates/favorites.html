@@ -80,7 +80,7 @@
   <h2 id="favorite-import-heading">{{t "favorites.import.heading"}}</h2>
   {{template "summary" .Problems}}
   <p class="hint">{{t "favorites.import.text"}}</p>
-  <form method="post" action="{{.ImportPath}}" enctype="multipart/form-data" novalidate>
+  <form method="post" action="{{.ImportPath}}" enctype="multipart/form-data" novalidate hx-post="{{.ImportPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
     {{template "required-note"}}
     {{template "dropzone" .ImportZone}}
     {{template "form-foot" (formFoot "submit" (t "favorites.import.button") "submitID" "act-favorite-import")}}

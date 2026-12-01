@@ -421,8 +421,9 @@ func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User
 		res, ended = work.run.Result, work.run.Ended
 	}
 	// Only the activity block polls; once the action ends the page reloads
-	// whole, so the list is current.
-	if isHTMX(r) && !p.Working {
+	// whole, so the list is current. Any other htmx request, such as an
+	// upload swapped in place following its redirect, wants the page.
+	if activityPoll(r) && !p.Working {
 		w.Header().Set("HX-Refresh", "true")
 	}
 	if ended {

@@ -142,8 +142,17 @@ test("export a favorite, see the warning, then import it by dropping the file", 
   await expect(page.locator("#favorites-empty")).toBeVisible();
   await dropFile(page, "favorite-file", [{ name: "Shared_pack-favorite.zip", body: file, type: "application/zip" }]);
   await expect(page.locator(".dropzone__chosen")).toContainText("Shared_pack-favorite.zip");
+  // The import answers with this page, so it swaps in place, its refusal
+  // too: no reload and no history entry (DESIGN 6, "Toasts"; DESIGN 7.10).
+  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+  const before = await page.evaluate(() => history.length);
+  const mark = () => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
   await page.getByRole("button", { name: "Import favorite" }).click();
   await expect(page.locator("#toasts")).toContainText('Imported the favorite "Shared pack".');
+  expect(await mark(), "the page did not reload").toBe(1);
+  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
+  await expect(page).toHaveURL(/\/favorites$/);
+  await expect(page.getByRole("button", { name: "Import favorite" })).toBeFocused();
   const imported = favRow(page, "Shared pack");
   await expect(imported).toBeVisible();
   // An imported favorite names no source world and is dated on import.
@@ -159,7 +168,22 @@ test("export a favorite, see the warning, then import it by dropping the file", 
   await expect(page.locator("#error-summary")).toBeFocused();
   await expect(page.locator("#error-summary").getByRole("link")).toHaveAttribute("href", "#favorite-file");
   await expect(favRow(page, "Shared pack")).toHaveCount(1);
+  expect(await mark()).toBe(1);
+  expect(await page.evaluate(() => history.length)).toBe(before);
   await checkPage(page);
+
+  // A file over the limit, which the zone would refuse before sending, is
+  // refused by the server in place as well (SPEC 14.6).
+  await page.locator("#favorite-file").evaluate((input: HTMLInputElement) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([new Uint8Array(8 * 2 ** 20 + 1)], "huge.zip", { type: "application/zip" }));
+    input.files = dt.files;
+  });
+  await page.getByRole("button", { name: "Import favorite" }).click();
+  await expect(page.locator("#favorite-file-error")).toContainText("larger than the limit of 8 MB");
+  await expect(page.locator("#error-summary")).toBeFocused();
+  expect(await mark()).toBe(1);
+  expect(await page.evaluate(() => history.length)).toBe(before);
 });
 
 // SPEC 5.12, DESIGN 7.11 (#658): a closed row shows the name, a line of facts

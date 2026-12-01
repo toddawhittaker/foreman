@@ -8,9 +8,12 @@
 // #announcer, once per form, never on load (DESIGN 7.5, WCAG 4.1.3).
 (() => {
   "use strict";
-  for (const button of document.querySelectorAll("[data-needs-tick]")) {
+  // Each button and each form is set up once, now and in every part of the
+  // page swapped in later (a form posted in place brings a new list).
+  const forms = new WeakSet();
+  window.foremanEach("[data-needs-tick]", (button) => {
     const form = button.form;
-    if (!form) continue;
+    if (!form) return;
     const bar = button.closest("[data-select-bar]");
     const count = bar && bar.querySelector("[data-tick-count]");
     const name = button.dataset.needsTick || "snap";
@@ -30,14 +33,19 @@
     };
     form.addEventListener("change", sync);
     sync();
-  }
+    if (!forms.has(form)) {
+      forms.add(form);
+      setUpForm(form);
+    }
+  });
+
   // Select all is bound once per form, whatever the number of buttons. Its
   // own change bubbles to the form, so each button's sync follows.
-  for (const form of new Set([...document.querySelectorAll("[data-needs-tick]")].map((b) => b.form))) {
+  function setUpForm(form) {
     announceChanges(form);
-    const all = form && form.querySelector("[data-select-all]");
+    const all = form.querySelector("[data-select-all]");
     const allBox = all && all.querySelector("input");
-    if (!allBox) continue;
+    if (!allBox) return;
     const name = form.querySelector("[data-needs-tick]").dataset.needsTick || "snap";
     all.hidden = false;
     allBox.addEventListener("change", () => {
