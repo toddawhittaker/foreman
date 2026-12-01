@@ -72,6 +72,20 @@ test("every Settings tab puts its crumb, title and tab row in the same boxes", a
   });
 });
 
+// A toast still showing comes back on the next page (DESIGN 6, "Toasts"), so
+// a wait names the newest toast's words, or a part only the answer draws,
+// never the region's text.
+const newest = "#toasts > [data-toast] >> nth=0";
+
+// A tap where the control shows. Playwright's click first scrolls the control
+// into view, and a foot bar's button stuck to the window's foot is scrolled
+// to its place in the page's flow, which a person's tap never does.
+async function tap(page: Page, selector: string) {
+  const b = await page.locator(selector).boundingBox();
+  expect(b, selector).not.toBeNull();
+  await page.mouse.click(b!.x + b!.width / 2, b!.y + b!.height / 2);
+}
+
 // The plates and the control used keep their boxes when the page comes back
 // with its result; the toast floats over the page.
 async function expectStill(page: Page, label: string, selectors: string[], act: () => Promise<void>) {
@@ -87,14 +101,15 @@ test("saving General and Restart schedule moves nothing on the page", async ({ p
     await page.goto("/settings/general");
     await expectStill(page, `${label} general`, [tabRow, "form.general-grid", "#act-general-save", "#general-snapshots-heading"], async () => {
       await page.locator("#act-general-save").click();
-      await expect(page.locator("#toasts .toast--success")).toBeVisible();
+      await expect(page.locator(newest)).toContainText("Saved. The new settings apply from now on.");
     });
     await expect(page.locator("#toasts")).toContainText("Saved. The new settings apply from now on.");
 
     await page.goto("/settings/restart-schedule");
     await expectStill(page, `${label} schedule`, [tabRow, "#schedule-state", "form.setting-row", "#act-schedule-save"], async () => {
-      await page.locator("#act-schedule-save").click();
-      await expect(page.locator("#toasts .toast--success")).toBeVisible();
+      // The save swaps <main> in place, so the window stays where the tap left it.
+      await tap(page, "#act-schedule-save");
+      await expect(page.locator(newest)).toContainText(/Done: Saved\. (The next restart is|No restart is scheduled)/);
     });
   });
 });
@@ -146,6 +161,7 @@ test("a wrong current password leaves the user list where it was", async ({ page
     await page.getByLabel("New password", { exact: true }).fill(adminPassword);
     await page.getByLabel("New password again").fill(adminPassword);
     await page.locator("#act-password").click();
+    await expect(page.locator("#password-current-error")).toHaveCount(0);
     await expect(page.locator("#toasts")).toContainText("Done:");
     expect(await boxes(page, [tabRow, list]), label).toEqual(before);
   });
@@ -184,6 +200,7 @@ test.describe("with a secret key", () => {
       await page.getByLabel("factorio.com username").fill("portal-user");
       await page.getByLabel("factorio.com token").fill("portal-token");
       await page.getByRole("button", { name: "Save account" }).click();
+      await expect(page.getByRole("button", { name: "Remove account" })).toBeVisible();
       await expect(page.locator("#toasts")).toContainText("The account is saved.");
       const after = await boxes(page, [tabRow, ".setting-rows"]);
       // The plate's content changes from the form to the stored state; its

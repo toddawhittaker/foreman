@@ -387,7 +387,10 @@ test("the Server page's players: a row pushed off the list fades out inside the 
   await fakeGame!.call("/image", { ref: image21, on: true });
   await startServer(page);
   await expect(page.locator("#server-players-table tbody tr")).toHaveCount(10, live);
-  await watchGhosts(page, "#nothing");
+  // The in-place Start swapped in a new stream, whose opening players
+  // message may still be on its way; the join's message is the one that
+  // pushes p9 off.
+  await watchGhosts(page, '#server-players-table tbody > tr[data-flip="p9"]:not([data-ghost])');
   await fakeGame!.call("/join", { name: container, player: "newcomer" });
   const r = await ghosts(page);
   expect(r.stray, "a row's ghost is drawn outside a table").toBe(0);
