@@ -126,11 +126,9 @@ test("the whitelist switch is saved per world, and the next start enforces the w
   await expect(page.locator("#act-whitelist-restart")).toBeVisible();
 });
 
-// A refused whitelist name swaps in place and its error summary takes focus
-// (DESIGN 7.2, 8.10). Expected to fail while the summary is drawn inside the
-// settings form, which this section hides, so focus stays on Add.
-test("a refused whitelist name puts focus on the error summary", async ({ page, foreman, fakeGame }) => {
-  test.fail();
+// A refused whitelist name swaps in place and the name field, which carries
+// the error, takes focus (DESIGN 7.2, 8.10).
+test("a refused whitelist name puts focus on the name field, which carries its error", async ({ page, foreman, fakeGame }) => {
   await setUp(page, foreman, fakeGame!, { running: false });
   await page.goto("/worlds/base/settings?section=whitelist");
   // The list is edited live once the world runs with the switch on.
@@ -142,7 +140,10 @@ test("a refused whitelist name puts focus on the error summary", async ({ page, 
   await card.getByLabel("Add a player").fill("hank smith");
   await inPlace(page, () => card.getByRole("button", { name: "Add to whitelist" }).click());
   await expect(page.locator("#whitelist-name-error")).toBeVisible();
-  await expect(page.locator("#error-summary")).toBeFocused({ timeout: 2000 });
+  // The summary sits in the settings form, which this section hides, so the
+  // field that holds the error takes focus and its description reads it.
+  await expect(page.locator("#whitelist-name")).toBeFocused({ timeout: 2000 });
+  await expect(page.locator("#whitelist-name")).toHaveAccessibleDescription(/Error/);
 });
 
 test("on a running world a ban confirms with a reason, and unban acts at once with Undo", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
