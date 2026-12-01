@@ -274,7 +274,7 @@ func TestArchivedRowOffersSavesAndUnarchive(t *testing.T) {
 	mainList, foldout, _ := strings.Cut(list, `id="archived-worlds"`)
 	for _, want := range []string{
 		`<a href="` + savesPath(id) + `" class="button" aria-describedby="world-` + id + `">Saves</a>`,
-		`<form method="post" action="` + unarchivePath(id) + `?return=%2Fworlds"><button type="submit" class="button" id="act-unarchive-` + id + `" aria-describedby="world-` + id + `">`,
+		`<form method="post" action="` + unarchivePath(id) + `?return=%2Fworlds" hx-post="` + unarchivePath(id) + `?return=%2Fworlds" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button" id="act-unarchive-` + id + `" aria-describedby="world-` + id + `">`,
 	} {
 		if !strings.Contains(foldout, want) {
 			t.Errorf("archived row lacks %q:\n%s", want, foldout)

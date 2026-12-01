@@ -24,8 +24,18 @@ test("make a favorite, start Generate from it, land on the review page, then del
   await expect(name).toHaveValue("Base");
   await expect(page.locator("#favorite-hint")).toContainText("default map");
   await name.fill("Club start");
-  await page.getByRole("button", { name: "Make favorite" }).click();
-  await expect(page.locator("#toasts")).toContainText('Made the favorite "Club start".');
+  // Make favorite answers with this page, so it swaps in place, its refusal
+  // too: no reload and no history entry (DESIGN 6, "Toasts").
+  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+  const before = await page.evaluate(() => history.length);
+  const same = async (what: string) => {
+    expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), `${what} did not reload the page`).toBe(1);
+    expect(await page.evaluate(() => history.length), `${what} added no history entry`).toBe(before);
+  };
+  await redrawn(page, "main", () => page.getByRole("button", { name: "Make favorite" }).click());
+  await expect(page).toHaveURL("/worlds/base");
+  await expect(page.locator("#toasts [data-toast]", { hasText: 'Made the favorite "Club start".' })).toHaveCount(1);
+  await same("Make favorite");
   const made = page.locator("#favorite-made");
   await expect(made).toContainText("1 mod is left out");
   await expect(made.getByRole("listitem")).toHaveText(["mylocal"]);
@@ -34,8 +44,9 @@ test("make a favorite, start Generate from it, land on the review page, then del
 
   // A second favorite with the same name is refused on the field.
   await page.getByLabel("Favorite name").fill("Club start");
-  await page.getByRole("button", { name: "Make favorite" }).click();
+  await redrawn(page, "main", () => page.getByRole("button", { name: "Make favorite" }).click());
   await expect(page.locator("#favorite-name-error")).toContainText("Another favorite already has this name.");
+  await same("A refused Make favorite");
 
   // See it listed, reached from Generate.
   await page.goto("/generate");
