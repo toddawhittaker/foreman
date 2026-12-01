@@ -1,4 +1,4 @@
-import { test, expect, createAdmin, seedWorld, seedSecond, image21, live, type Foreman, type FakeGame } from "./foreman.js";
+import { test, expect, createAdmin, seedWorld, seedSecond, image21, live, redrawn, type Foreman, type FakeGame } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -124,8 +124,8 @@ test("the Server plate's buttons keep their place while a snapshot is working", 
   await fakeGame!.call("/save-hangs", { name: container, on: true });
   await page.setViewportSize(widths[0]);
   await page.goto("/");
-  await page.locator("#act-snapshot").click();
-  await expect(page).toHaveURL(/\/\?result=1$/);
+  // The page swaps in place after the post (DESIGN 6, "Toasts").
+  await redrawn(page, "main", () => page.locator("#act-snapshot").click());
   await each(page, async (label) => {
     await page.goto("/");
     await expect(page.locator("#act-snapshot")).toBeVisible(live);
