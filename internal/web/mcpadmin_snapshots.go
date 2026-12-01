@@ -226,6 +226,7 @@ func (s *server) mcpDeleteSnapshots(ctx context.Context, req *mcp.CallToolReques
 	if len(out.Deleting) == 0 {
 		res := mcpText("Nothing can be deleted: %d snapshots stay and %d are already gone; see staying and already_gone.", len(out.Staying), len(out.AlreadyGone))
 		res.IsError = true
+		res.StructuredContent = errorOut(out)
 		return res, out, nil
 	}
 	return runTwoStep(s, req, in, call, twoStepTool[mcpDeleteSnapshotsOut]{
@@ -282,6 +283,7 @@ func (s *server) mcpDeleteSnapshots(ctx context.Context, req *mcp.CallToolReques
 			if len(stayed) > 0 {
 				res = mcpText("Deleted %d snapshots; %d stayed, see staying.", out.DeletedCount, len(stayed))
 				res.IsError = out.DeletedCount == 0
+				res.StructuredContent = errorOut(out)
 			}
 			return res, out, nil
 		},
