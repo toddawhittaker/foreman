@@ -49,6 +49,11 @@ function seedTwoSaves(f: Foreman, meta: Record<string, unknown> = {}) {
   ]);
 }
 
+// A mark on the window survives a swap in place and is lost on a reload.
+const setMark = (page: Page) => page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+const mark = (page: Page) => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
+const historyLength = (page: Page) => page.evaluate(() => history.length);
+
 function loadSaveOf(dir: string): unknown {
   return JSON.parse(readFileSync(join(dir, "world.json"), "utf8")).load_save;
 }
@@ -106,10 +111,18 @@ test("an uploaded save appears, is kept byte for byte, and loads as the newest",
 
   const upload = makeZip({ "level/level.dat0": "a map from elsewhere" });
   await page.getByLabel("Save file").setInputFiles({ name: "from elsewhere.zip", mimeType: "application/zip", buffer: upload });
+  // The upload answers with this tab, so it swaps in place: no reload and no
+  // history entry (DESIGN 6, "Toasts"; DESIGN 7.10).
+  await setMark(page);
+  const before = await historyLength(page);
   await page.getByRole("button", { name: "Upload save" }).click();
 
   await expect(page).toHaveURL(/\/worlds\/family-base\/saves(\?uploaded=.*)?$/);
   await expect(page.locator("#toasts").getByText("Done: Uploaded from elsewhere.zip.")).toBeVisible();
+  expect(await mark(page), "the page did not reload").toBe(1);
+  expect(await historyLength(page), "no history entry").toBe(before);
+  // Focus comes back to the button that was pressed.
+  await expect(page.getByRole("button", { name: "Upload save" })).toBeFocused();
   // The result is a toast, which never takes focus (DESIGN 6, "Toasts").
   expect(await page.evaluate(() => document.activeElement?.closest("#toasts") ?? null)).toBeNull();
   await expect(page.locator("tbody tr")).toHaveCount(3);
@@ -125,14 +138,108 @@ test("a duplicate name is refused and the save is untouched", { tag: "@looks" },
   await page.goto("/worlds/family-base/saves");
 
   await page.getByLabel("Save file").setInputFiles({ name: "new.zip", mimeType: "application/zip", buffer: makeZip({ x: "replacement" }) });
+  await setMark(page);
+  const before = await historyLength(page);
   await page.getByRole("button", { name: "Upload save" }).click();
 
   await expect(page.locator("#error-summary")).toContainText("already has a save with that name");
+  // The refusal swaps in place too, and its summary takes focus.
+  await expect(page.locator("#error-summary")).toBeFocused();
+  expect(await mark(page)).toBe(1);
+  expect(await historyLength(page)).toBe(before);
   await expect(page.locator("#save-file-error")).toContainText("already has a save with that name");
   await expect(page.getByLabel("Save file")).toHaveAttribute("aria-invalid", "true");
   expect(readFileSync(join(dir, "saves", "new.zip")).equals(newSave)).toBe(true);
   expect(readdirSync(join(dir, "saves")).sort()).toEqual(["new.zip", "old.zip"]);
   await checkPage(page);
+});
+
+// A file that is not a zip passes the zone's check of its name, so the
+// server's refusal swaps in place with its summary focused.
+test("a save that is not a zip is refused in place", async ({ page, foreman }) => {
+  await createAdmin(page);
+  const dir = seedTwoSaves(foreman);
+  await page.goto("/worlds/family-base/saves");
+  await page.getByLabel("Save file").setInputFiles({ name: "notes.zip", mimeType: "application/zip", buffer: Buffer.from("this is plain text") });
+  await setMark(page);
+  const before = await historyLength(page);
+  await page.getByRole("button", { name: "Upload save" }).click();
+  await expect(page.locator("#save-file-error")).toContainText("This file is not a zip file.");
+  await expect(page.locator("#error-summary")).toBeFocused();
+  await expect(page.locator("#error-summary").getByRole("link")).toHaveAttribute("href", "#save-file");
+  expect(await mark(page)).toBe(1);
+  expect(await historyLength(page)).toBe(before);
+  expect(readdirSync(join(dir, "saves")).sort()).toEqual(["new.zip", "old.zip"]);
+});
+
+// DESIGN 7.10: an upload sent in the background shows its progress over the
+// drop zone, with its share in words, and nothing below it moves. A screen
+// reader hears the start and each quarter, not every step. The upload is
+// slowed (Chromium's network throttling), so the bar can be seen.
+test("a slow upload shows its progress over the zone, and nothing moves", { tag: "@looks" }, async ({ page, foreman }) => {
+  await createAdmin(page);
+  const dir = seedTwoSaves(foreman);
+  await page.goto("/worlds/family-base/saves");
+  // About 6 s at 128 KB/s, in incompressible bytes.
+  const body = Array.from({ length: 768 * 1024 }, () => String.fromCharCode(32 + Math.floor(Math.random() * 90))).join("");
+  await page.getByLabel("Save file").setInputFiles({ name: "slow.zip", mimeType: "application/zip", buffer: makeZip({ "level/level.dat0": body }) });
+  const zone = page.locator(".dropzone", { has: page.locator("#save-file") });
+  const bar = zone.getByRole("progressbar", { name: "Uploading slow.zip" });
+  await expect(zone.locator(".dropzone__sending")).toBeHidden();
+  const button = page.getByRole("button", { name: "Upload save" });
+  // Where each sits on the page, not in the window, which the click may scroll.
+  const onPage = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
+  };
+  // The chosen line is the next thing under the area; the button's bar sticks, so it moves with the scroll.
+  const below = async () => ({ area: await zone.locator(".dropzone__area").evaluate(onPage), chosen: await zone.locator(".dropzone__chosen").evaluate(onPage) });
+  const idle = await below();
+
+  // Every value the bar shows, and every sentence read, in order.
+  await page.evaluate(() => {
+    const w = window as unknown as { __shares: number[] };
+    w.__shares = [];
+    const progress = document.querySelector<HTMLProgressElement>("#save-file ~ .dropzone__sending progress")!;
+    new MutationObserver(() => w.__shares.push(progress.value)).observe(progress, { attributes: true, attributeFilter: ["value"] });
+  });
+  await page.evaluate(() => {
+    const said: string[] = [];
+    (window as unknown as { foremanSaid: string[] }).foremanSaid = said;
+    const region = document.getElementById("announcer")!;
+    new MutationObserver(() => region.textContent!.trim() && said.push(region.textContent!.trim())).observe(region, { childList: true, characterData: true, subtree: true });
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 128 * 1024 });
+  await setMark(page);
+  await button.click();
+
+  await expect(bar).toBeVisible();
+  await expect(zone.locator(".dropzone__sending")).toContainText("Uploading slow.zip");
+  await expect.poll(() => bar.evaluate((p: HTMLProgressElement) => p.value), { message: "the bar fills part way" }).toBeGreaterThan(0);
+  await expect(zone.locator(".dropzone__percent")).toHaveText(/^\d+%$/);
+  // The bar lies over the zone: the zone and the line under it stay put.
+  const sending = await below();
+  expect(sending.area).toEqual(idle.area);
+  expect(sending.chosen).toEqual(idle.chosen);
+  await checkPage(page);
+  await page.screenshot({ path: `../screenshots/b5-upload-progress-${test.info().project.name}.png`, fullPage: true });
+
+  await expect(page.locator("#toasts").getByText("Done: Uploaded slow.zip.")).toBeVisible({ timeout: 20_000 });
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  // The swapped-in zone shows no bar, and the page did not reload.
+  await expect(zone.locator(".dropzone__sending")).toBeHidden();
+  expect(await mark(page)).toBe(1);
+  const shares = await page.evaluate(() => (window as unknown as { __shares: number[] }).__shares);
+  expect(shares.some((v) => v > 0 && v < 100), `a share between the ends in ${shares}`).toBe(true);
+  expect(shares, "the bar only rises").toEqual([...shares].sort((a, b) => a - b));
+  const said = await page.evaluate(() => (window as unknown as { foremanSaid: string[] }).foremanSaid);
+  expect(said[0]).toBe("Uploading slow.zip");
+  const quarters = said.filter((t) => / uploaded$/.test(t));
+  expect(quarters.length, `at most each quarter: ${said}`).toBeLessThanOrEqual(3);
+  expect(quarters.every((t) => /^(25|50|75)% uploaded$/.test(t)), `${quarters}`).toBe(true);
+  expect(readdirSync(join(dir, "saves")).sort()).toEqual(["new.zip", "old.zip", "slow.zip"]);
 });
 
 // The drop zone refuses a wrong type or a file over the limit before it is
@@ -214,8 +321,6 @@ test("choosing which save loads is kept, and going back to the newest clears it"
   await expect(rows.nth(0)).toContainText("Loads next");
   expect(loadSaveOf(dir) ?? "").toBe("");
 });
-
-const mark = (page: Page) => page.evaluate(() => (window as unknown as { __mark?: number }).__mark);
 
 // With script, Load next swaps the page's <main> in place (swap.js): no
 // reload, no history entry, and the result toast shows (DESIGN 6, "Toasts").

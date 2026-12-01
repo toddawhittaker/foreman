@@ -1049,6 +1049,97 @@ time[data-age-only] .time-short {
   }
 }
 
+/* A background upload's progress lies over the area, inside its border, so
+   showing it moves nothing; it takes the area's face. The track is the
+   working bar's (DESIGN 7.6), filled to the share sent. */
+.dropzone__sending {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 22rem);
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: inherit;
+  border-radius: var(--radius);
+  cursor: progress;
+}
+
+.dropzone__sending[hidden] {
+  display: none;
+}
+
+.dropzone__sending-text {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The share sits at the bar's end, so the bar takes what the words leave. */
+.dropzone__meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  margin: 0;
+}
+
+.dropzone__meter progress {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  appearance: none;
+  block-size: 0.5rem;
+  overflow: hidden;
+  color: var(--color-selected);
+  background: var(--color-deep);
+  border: var(--border-width) solid var(--color-line-strong);
+  border-radius: var(--radius);
+}
+
+.dropzone__meter progress::-webkit-progress-bar {
+  background: var(--color-deep);
+}
+
+.dropzone__meter progress::-webkit-progress-value {
+  background: var(--color-selected);
+}
+
+.dropzone__meter progress::-moz-progress-bar {
+  background: var(--color-selected);
+}
+
+.dropzone__percent {
+  flex: none;
+  min-inline-size: 4ch;
+  text-align: end;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  .dropzone__meter progress {
+    forced-color-adjust: none;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+
+  .dropzone__meter progress::-webkit-progress-bar {
+    background: Canvas;
+  }
+
+  /* Apart, since a browser drops a rule with a pseudo-element it does not know. */
+  .dropzone__meter progress::-webkit-progress-value {
+    background: Highlight;
+  }
+
+  .dropzone__meter progress::-moz-progress-bar {
+    background: Highlight;
+  }
+}
+
 /* The order stays the form's. */
 @container (min-width: 56rem) {
   form.import-upload {

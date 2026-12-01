@@ -1138,7 +1138,9 @@ func TestModsTabAfterTheChangeShowsTheResultOrWaits(t *testing.T) {
 
 // SPEC 9.13, 17.9: with nothing running on the world the tab does not
 // reload its activity block, and that block's reload asks for the whole
-// page, so the list is current.
+// page, so the list is current. Any other htmx request, such as the
+// redirect an upload swapped in place follows, gets the page itself: a
+// refresh would reload it and lose the result.
 func TestModsTabIdleAsksForTheWholePage(t *testing.T) {
 	g := newModsRig(t, true)
 	id := g.world20("Base", "alpha_1.0.0")
@@ -1148,8 +1150,27 @@ func TestModsTabIdleAsksForTheWholePage(t *testing.T) {
 		t.Errorf("an idle tab reloads: %v", plainRep.Header)
 	}
 	head.Set("HX-Request", "true")
+	swap := g.do(http.MethodGet, modsPath(id)+ownResultQuery, nil, head)
+	if swap.Header.Get("HX-Refresh") != "" {
+		t.Errorf("an in-place answer asked for a refresh: %v", swap.Header)
+	}
+	if !strings.Contains(swap.body, `id="main"`) {
+		t.Error("an in-place answer is not the whole page")
+	}
+	head.Set("HX-Trigger", worldActivityID)
 	if poll := g.do(http.MethodGet, modsPath(id), nil, head); poll.Header.Get("HX-Refresh") != "true" {
 		t.Errorf("the activity block's reload did not ask for the page: %v", poll.Header)
+	}
+}
+
+// The Mods tab's poll names the element activityPoll looks for.
+func TestModsActivityPollID(t *testing.T) {
+	src, err := templateFS.ReadFile("templates/mods.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), `<div id="`+worldActivityID+`"{{if .Working}} hx-get=`) {
+		t.Errorf("mods.html has no polling element with id %q", worldActivityID)
 	}
 }
 
