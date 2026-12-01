@@ -106,6 +106,32 @@ test.describe("with the fake game", () => {
     await expect(toast(page, "Done:")).toHaveCount(0);
   });
 
+  test("a Done toast the stream showed before the answer still leaves the result parameter out of the address", async ({ page, foreman, fakeGame }) => {
+    await createAdmin(page);
+    seedWorld(foreman);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await page.goto("/");
+    await expect(page.locator("main h1 .state")).toHaveText("Stopped", live);
+    // The post's answer lands only after the asking page's stream has shown
+    // the toast, and, drawn before the result was stored, it has none.
+    await page.route("**/worlds/base/take-snapshot", async (route) => {
+      const redirect = await route.fetch({ maxRedirects: 0 });
+      await expect(toast(page, "Done:")).toBeVisible(live);
+      await route.fulfill({ response: redirect });
+    });
+    await page.evaluate(() => {
+      document.addEventListener("htmx:beforeSwap", (e) => {
+        const d = (e as CustomEvent).detail;
+        d.serverResponse = String(d.serverResponse).replace(/<div id="toasts" class="toasts">[\s\S]*?<\/div>\s*<\/main>/, '<div id="toasts" class="toasts"></div></main>');
+      });
+    });
+    const before = await page.locator("#main").elementHandle();
+    await page.getByRole("button", { name: "Take snapshot" }).click();
+    await page.waitForFunction((m) => !m!.isConnected, before, live);
+    await expect(toast(page, "Done:")).toHaveCount(1);
+    await expect(page).toHaveURL("/");
+  });
+
   test("a switch shows its Done toast once on the acting page and once on another open Server page", async ({ page, foreman, fakeGame }) => {
     await createAdmin(page);
     seedWorld(foreman);
