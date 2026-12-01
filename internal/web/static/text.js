@@ -5,6 +5,9 @@
 // #announcer unless another is named: the region is emptied first and filled
 // a moment later, so a sentence the same as the last one is still read, and
 // a newer sentence for the same region replaces one still waiting (DESIGN 7.5).
+// A sentence said with keep, a result's words, is never replaced unheard: a
+// newer one while it waits is read after it, in the same sentence (DESIGN 6,
+// "Toasts").
 // foremanEach sets up each element a selector finds, now and in every part
 // of the page htmx swaps in later, once per element.
 (() => {
@@ -19,17 +22,26 @@
     return text.replace(/\{(\w+)\}/g, (_, name) => (typeof args[name] === "number" ? args[name].toLocaleString(lang) : args[name] ?? ""));
   };
 
+  // Each region's sentence still waiting to be read: its words, its timer,
+  // and whether it is kept.
   const waiting = new Map();
-  window.foremanSay = (said, id = "announcer") => {
+  window.foremanSay = (said, id = "announcer", keep = false) => {
     const region = document.getElementById(id);
     if (!region) return;
-    clearTimeout(waiting.get(region));
+    const before = waiting.get(region);
+    if (before) clearTimeout(before.timer);
+    waiting.delete(region);
     region.textContent = "";
     if (!said) return;
-    waiting.set(region, setTimeout(() => {
+    if (before && before.keep) {
+      said = `${before.said} ${said}`;
+      keep = true;
+    }
+    const timer = setTimeout(() => {
       waiting.delete(region);
       region.textContent = said;
-    }, 50));
+    }, 50);
+    waiting.set(region, { said, timer, keep });
   };
 
   window.foremanEach = (selector, setUp) => {
