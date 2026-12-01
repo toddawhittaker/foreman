@@ -95,12 +95,12 @@ func TestAccountSaveSwapsInPlaceOnlyWithoutReturn(t *testing.T) {
 	ah := newAccountHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
 	c := ah.signIn()
 	body := ah.get(PathAccount, withCookie(c)).Body.String()
-	if n, _ := checkInPlace(t.Errorf, "account page", body); n != 1 {
+	if n, _, _ := checkInPlace(t.Errorf, "account page", body); n != 1 {
 		t.Errorf("%d forms swap in place, want the save form", n)
 	}
 	body = ah.get(PathAccount+"?return=%2Fworlds", withCookie(c)).Body.String()
-	if n, plain := checkInPlace(t.Errorf, "account page with a way back", body); n != 0 || len(plain) != 0 {
-		t.Errorf("with a way back, %d forms swap in place and other hx-post %v, want none", n, plain)
+	if n, forms, controls := checkInPlace(t.Errorf, "account page with a way back", body); n != 0 || len(forms) != 0 || len(controls) != 0 {
+		t.Errorf("with a way back, %d forms swap in place and other hx-post %v %v, want none", n, forms, controls)
 	}
 }
 

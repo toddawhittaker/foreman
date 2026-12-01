@@ -1529,7 +1529,8 @@ a.mod-title:hover {
 }
 
 #act-apply[data-room] > [data-label],
-#act-apply[data-room]::after {
+#act-apply[data-room]::after,
+#act-apply[data-room][aria-busy="true"]::before {
   grid-area: 1 / 1;
 }
 
@@ -1537,5 +1538,14 @@ a.mod-title:hover {
   content: attr(data-room);
   content: attr(data-room) / "";
   visibility: hidden;
+}
+
+#act-apply[data-room][aria-busy="true"] {
+  grid-template-columns: auto auto;
+}
+
+#act-apply[data-room][aria-busy="true"] > [data-label],
+#act-apply[data-room][aria-busy="true"]::after {
+  grid-area: 1 / 2;
 }
 }

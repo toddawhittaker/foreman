@@ -34,25 +34,51 @@
     region.prepend(model.content.cloneNode(true));
   }
 
+  // Busy draws the ring before the words (buttons.css); the button stays
+  // enabled, so it keeps focus. A button with an icon shows the ring in the
+  // icon's place; one without takes the ring's room from its own padding,
+  // which only the page knows, so its size never changes.
+  const busyProps = ["--busy-pad-start", "--busy-pad-end", "--busy-gap"];
+  function busy(button) {
+    const icon = getComputedStyle(button, "::before").content;
+    if (icon === "none" || icon === "normal") {
+      const s = getComputedStyle(button);
+      button.style.setProperty("--busy-pad-start", s.paddingInlineStart);
+      button.style.setProperty("--busy-pad-end", s.paddingInlineEnd);
+      button.style.setProperty("--busy-gap", `${parseFloat(s.columnGap) || 0}px`);
+      button.setAttribute("data-busy-room", "");
+    }
+    button.setAttribute("aria-busy", "true");
+  }
+  function idle(button) {
+    button.removeAttribute("aria-busy");
+    button.removeAttribute("data-busy-room");
+    for (const p of busyProps) button.style.removeProperty(p);
+    if (!button.style.length) button.removeAttribute("style");
+  }
+
   // A post that runs past a second says so once to a screen reader, which
-  // cannot see the busy ring; a quicker one says nothing.
+  // cannot see the busy ring; a quicker one says nothing. When the last one
+  // ends, a "Working" still waiting is dropped and the announcer emptied,
+  // before the answer's toast is read.
   let running = 0;
   let slow = 0;
   document.addEventListener("htmx:beforeRequest", (e) => {
     const el = markedOf(e.detail);
     if (!el) return;
     const button = pressedOf(el, e.detail);
-    // Busy draws the ring (buttons.css); the button stays enabled, so it keeps focus.
-    if (button) button.setAttribute("aria-busy", "true");
+    if (button) busy(button);
     if (running++ === 0) slow = setTimeout(() => window.foremanSay(window.foremanText("common.swap.working")), 1000);
   });
   document.addEventListener("htmx:afterRequest", (e) => {
     const el = markedOf(e.detail);
     if (!el) return;
     const button = pressedOf(el, e.detail);
-    if (button) button.removeAttribute("aria-busy");
+    if (button) idle(button);
     running = Math.max(0, running - 1);
-    if (!running) clearTimeout(slow);
+    if (running) return;
+    clearTimeout(slow);
+    window.foremanSay("");
   });
 
   // On document, so it runs before toast.js's hook for error answers on window.
@@ -91,7 +117,9 @@
 
   // htmx gives focus back to the element with the same id, then to a new
   // [autofocus] such as the error summary. If neither, focus starts at the
-  // heading of an error page, so its name is read, or else at <main>.
+  // heading of an error page, so its name is read, or else at <main>. The
+  // page does not jump for it, but a heading above the window is brought
+  // just into view, so what is read is also what shows.
   document.addEventListener("htmx:afterSettle", (e) => {
     if (!markedOf(e.detail)) return;
     const at = document.activeElement;
@@ -100,6 +128,8 @@
     const heading = e.detail.xhr && e.detail.xhr.status >= 400 && main && main.querySelector("h1");
     if (heading && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
     const to = heading || main;
-    if (to) to.focus({ preventScroll: true });
+    if (!to) return;
+    to.focus({ preventScroll: true });
+    if (heading && heading.getBoundingClientRect().top < 0) heading.scrollIntoView({ block: "nearest" });
   });
 })();
