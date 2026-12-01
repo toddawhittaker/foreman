@@ -16,7 +16,7 @@
   {{- if not .Revoked}}
   <div class="actions">
     {{- if .Mine}}
-    <form method="post" action="{{.RenewPath}}">
+    <form method="post" action="{{.RenewPath}}" hx-post="{{.RenewPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
       <button type="submit" class="button" id="act-token-renew-{{.ID}}" aria-label="{{t "apitokens.renew.name" "name" .Name}}">{{t "apitokens.renew"}}</button>
     </form>
     {{- end}}
@@ -52,7 +52,7 @@
     {{- end}}
   </div>
   {{- if and .Admin (not .MCPForced)}}
-  <form method="post" action="{{.MCPPath}}" id="mcp-form">
+  <form method="post" action="{{.MCPPath}}" hx-post="{{.MCPPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place id="mcp-form">
     {{- if .MCPOn}}
     <button type="submit" class="button" name="mcp" value="off" id="act-mcp">{{t "apitokens.mcp.turn_off"}}</button>
     {{- else}}
@@ -74,7 +74,7 @@
     {{- end}}
   </div>
   {{- if and .Admin (not .APIForced)}}
-  <form method="post" action="{{.APIPath}}" id="api-form">
+  <form method="post" action="{{.APIPath}}" hx-post="{{.APIPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place id="api-form">
     {{- if .APIOn}}
     <button type="submit" class="button" name="api" value="off" id="act-api">{{t "apitokens.api.turn_off"}}</button>
     {{- else}}

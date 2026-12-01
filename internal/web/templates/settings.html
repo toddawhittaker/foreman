@@ -32,7 +32,7 @@
   <p>{{template "message-word" "success"}} {{msg .Done}}{{if .Reply}} <span lang="en">{{.Reply}}</span>{{end}}</p>
   {{- if .UndoAction}}
   <div class="actions">
-    <form method="post" action="{{.UndoPath}}">
+    <form method="post" action="{{.UndoPath}}" hx-post="{{.UndoPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
       <input type="hidden" name="name" value="{{.Name}}">
       {{- if .Reason}}
       <input type="hidden" name="reason" value="{{.Reason}}">
@@ -344,7 +344,7 @@
   {{- end}}
 </form>
 {{- if .Editable}}
-<form method="post" action="{{.WhitelistPath}}" id="whitelist-switch-form" hidden></form>
+<form method="post" action="{{.WhitelistPath}}" hx-post="{{.WhitelistPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place id="whitelist-switch-form" hidden></form>
 {{- end}}
 {{- /* Whether the game enforces the whitelist saves on its own, so it sits in
      its own card after the form rather than inside it, and the form's
@@ -373,7 +373,7 @@
   <ul class="changes" role="list" aria-labelledby="bans-heading">
     {{- range .BanList}}
     <li><span>{{.Name}}</span>{{if .Reason}} <span class="hint">{{.Reason}}</span>{{end}}
-      <form method="post" action="{{$page.PlayerPath "unban"}}">
+      <form method="post" action="{{$page.PlayerPath "unban"}}" hx-post="{{$page.PlayerPath "unban"}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
         <input type="hidden" name="name" value="{{.Name}}">
         <input type="hidden" name="return" value="{{$page.Path}}">
         <button type="submit" class="button" id="act-unban-{{.Name}}">{{t "settings.bans.unban"}}<span class="visually-hidden"> {{.Name}}</span></button>
@@ -415,7 +415,7 @@
   <ul class="changes" role="list" aria-labelledby="whitelist-heading">
     {{- range .WhitelistNames}}
     <li><span>{{.}}</span>
-      <form method="post" action="{{$page.PlayerPath "whitelist-remove"}}">
+      <form method="post" action="{{$page.PlayerPath "whitelist-remove"}}" hx-post="{{$page.PlayerPath "whitelist-remove"}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
         <input type="hidden" name="name" value="{{.}}">
         <input type="hidden" name="return" value="{{$page.Path}}">
         <button type="submit" class="button" id="act-whitelist-remove-{{.}}">{{t "settings.whitelist.remove"}}<span class="visually-hidden"> {{.}}</span></button>
@@ -425,7 +425,7 @@
   {{- else}}
   <p class="empty">{{t "settings.whitelist.empty"}}</p>
   {{- end}}
-  <form method="post" action="{{.PlayerPath "whitelist-add"}}" class="field" novalidate>
+  <form method="post" action="{{.PlayerPath "whitelist-add"}}" hx-post="{{.PlayerPath "whitelist-add"}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="field" novalidate>
     <label for="whitelist-name">{{t "settings.whitelist.add_label"}}</label>
     <input type="hidden" name="return" value="{{.Path}}">
     <div class="console-row inline-row">

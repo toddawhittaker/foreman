@@ -2,16 +2,17 @@
 // UTC (DESIGN 8.15). The server cannot know the browser's zone, so the page
 // marks the select and this picks the zone when the list has it. A saved or
 // refused form is not marked and keeps its zone; without script UTC stays.
+// Per select, so a form swapped in place is set up again (foremanEach, text.js).
 (() => {
   "use strict";
-  const select = document.getElementById("schedule-zone");
-  if (!select || !select.hasAttribute("data-viewer-zone")) return;
   let zone = "";
   try {
     zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
   } catch (e) {
     return;
   }
-  const option = Array.from(select.options).find((o) => o.value === zone);
-  if (option) select.value = option.value;
+  window.foremanEach("#schedule-zone[data-viewer-zone]", (select) => {
+    const option = Array.from(select.options).find((o) => o.value === zone);
+    if (option) select.value = option.value;
+  });
 })();
