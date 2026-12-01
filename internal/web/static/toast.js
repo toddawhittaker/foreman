@@ -357,6 +357,9 @@
     const answer = Array.from(region.querySelectorAll("[data-toast]"));
     const fresh = unseen(region);
     for (const t of was.toasts) {
+      // Shown before the swap gave the address the answer's query, so its
+      // parameters may have come back.
+      drop(t);
       if (t.hasAttribute("data-closing")) continue;
       const twin = answer.find((a) => a.isConnected && sameKey(a, t));
       t.setAttribute("data-carried", "");
