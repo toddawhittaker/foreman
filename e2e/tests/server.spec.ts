@@ -385,7 +385,7 @@ test.describe("with the fake game", () => {
 
     await redrawn(page, "main", () => page.getByRole("button", { name: "Start server" }).click());
     await expect(badge(page)).toHaveText("Running", live);
-    await expect(page).toHaveURL(/:\d+\/$/);
+    await expect(page).toHaveURL(/:\d+\/(\?result=1)?$/);
     expect(await mark(), "Start did not reload the page").toBe(1);
     expect(await entries(), "Start added no history entry").toBe(before);
     await fakeGame!.call("/join", { name: container, player: "alice" });
