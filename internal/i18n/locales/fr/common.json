@@ -94,5 +94,6 @@
   "common.dropzone.wrong_type": "{file} n’est pas un fichier {types}. Choisissez un fichier qui se termine par {types}.",
   "common.dropzone.too_big": "{file} dépasse {limit}. Choisissez un fichier plus petit.",
   "common.dropzone.one_file": "Choisissez un seul fichier à la fois.",
-  "common.swap.failed": "La réponse de Foreman n’est pas arrivée. Rechargez la page pour voir si la modification a été appliquée."
+  "common.swap.failed": "La réponse de Foreman n’est pas arrivée. Rechargez la page pour voir si la modification a été appliquée.",
+  "common.swap.working": "Travail en cours"
 }
