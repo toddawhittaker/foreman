@@ -558,6 +558,17 @@ frame (7.4).
 - In Windows high-contrast mode (`forced-colors: active`) the outline
   still shows, and every button, field and box keeps its 1 px border
   (section 4, "Depth") so its edge shows too.
+- **After an in-place swap** (SPEC 17.24, `static/swap.js`) focus goes,
+  in order: back to the element with the same id (htmx); else to a new
+  `[autofocus]`, such as the error summary of a refusal; else to the
+  Server page's `#control-heading`, or else the page's main `h1` (given
+  `tabindex="-1"`), whatever the answer's status, scrolled just into view
+  (`block: "nearest"`) so it clears the top bar; else to `#main`, without
+  scrolling. For the first step to hold, every submit button of a
+  converted form has an id unique on its page, and an id in a list follows
+  its item, not its place: a save row's Load next id follows its file, so
+  focus stays on the same save when the list reorders. A Server page
+  player action keeps its row open and focuses the row's summary.
 
 ## 6. Page layout
 
@@ -890,7 +901,8 @@ one place across its states and its sibling pages.
     adds it to `#toasts`, leaving the rest of the answer unswapped. So an
     error answer carries its message as a `toast-oob`. `toast.js` watches the
     whole page for toasts that land in `#toasts`, so a swap that replaces the
-    region does not stop later ones; even so, nothing should replace it.
+    region does not stop later ones. Only an in-place swap of `<main>`
+    (Swapped in place, below) replaces it; no other swap should.
   - **Place.** With script the region floats at the window's top end
     corner, 16 px under the top bar's height and 16 px in from the side, so
     it takes no room, nothing on the page moves, and it never meets a bar
@@ -964,8 +976,8 @@ one place across its states and its sibling pages.
     `Return`, so switching the theme or the language never shows a toast
     again.
   - **Carried.** A toast still showing when the page goes comes back on the
-    next load of the same path, such as a form's redirect back to the page
-    ("Turn off MCP access", then "Turn off REST API access"). On `pagehide`
+    next load of the same path, such as a plain post's redirect back to the
+    page (General settings' Save), or live.js's reload after a switch. On `pagehide`
     `toast.js` keeps each one, success or error, in this tab's
     `sessionStorage` with the page's path and the time a timed success has
     left; one that stays until closed (an error, a success with a link)
@@ -982,8 +994,28 @@ one place across its states and its sibling pages.
     after it came back is gone. One the new page drew itself, by its key or
     by the same words (each opens with its kind's label), is not shown twice, and a carried keyed
     toast is in the page before `live.js` reads the keys it has shown, so
-    the Server page's stream never sends it again. Without storage the page
-    works and the toasts go with it.
+    the Server page's stream never sends it again. An in-place swap keeps
+    the document, so `live.js` keeps the keys it has shown across it.
+    Without storage the page works and the toasts go with it.
+  - **Swapped in place.** A form swapped in place (SPEC 17.24) replaces
+    `#toasts` with the answer's, as it lies inside `<main>`. `toast.js`
+    notes the toasts still showing before the swap and, after it, moves
+    them into the new region under the answer's own, as the same elements,
+    so their timers and listeners carry on. They are marked `data-carried`,
+    so they do not slide in or get read out again. A toast the answer draws
+    again with the same key, such as a result the live stream showed while
+    the post ran, is a twin: the one already showing takes the twin's place
+    in the answer, and the answer's copy goes (dropping its address
+    parameter all the same). Twins are matched by key only, never by words.
+    An answer that lands on another page (`swap.js` then loads it) carries
+    its own toasts there through the same session-storage carry, unread, so
+    they slide in and are read out on that page; this page's toasts stay
+    behind. Two toasts belong to the swap itself, each built from a
+    `<template>` in `layout.html` with its own key: the swap-failed error
+    toast, for an answer that is not a page or no answer at all, which
+    replaces an earlier one so it is read out again; and the wait toast, for
+    a second press while an in-place post runs ("Wait for the current
+    change to finish").
   - **Errors stay.** An error toast has no timer: it stays until it is
     closed, or until the page changes, so a failure is not missed.
   - **Words.** The text is printed with `msgHTML`, which escapes the
@@ -1335,10 +1367,22 @@ the block padding is `--space-2` so a two-line label is not cramped.
   and say why in text: "This is the active world. Switch to another world
   before deleting it." Disabled buttons cannot be focused and cannot
   explain themselves.
-- **While a request runs**, htmx sets `disabled` on the button
-  (`hx-disabled-elt="this"`) and Foreman changes its label to the
-  present participle ("Starting…"). The button keeps its size, so nothing
-  shifts. The busy state is the only time a button is disabled. The one
+- **While a request runs.** A button whose form is swapped in place
+  (SPEC 17.24) stays enabled, so it keeps focus, and gets
+  `aria-busy="true"` (`static/swap.js`), which draws a turning ring
+  (`css/buttons.css`). It keeps its own words; the ring comes before them.
+  A button with an icon shows the ring in the icon's slot. A button
+  without one takes the ring's room from its own padding, half from each
+  side, so its size never changes and nothing beside it moves. Under
+  forced colours the ring is drawn in `ButtonText`; under reduced motion
+  it stops, as a still three-quarter ring (6, "Motion"). A post that runs
+  past a second says "Working" once through `#announcer`, for a screen
+  reader that cannot see the ring; an upload never does, as its drop zone
+  reads its own progress (7.10). Plain posts and the script-driven cases
+  left, such as Generate step 3's Save, keep the older look: htmx sets
+  `disabled` on the button (`hx-disabled-elt="this"`) and its label
+  changes to the present participle ("Starting…"), at the same size. That
+  is the only time a button is disabled. The one
   exception is a button the person pressed that must keep focus, such as
   Preview map (8.8): it is marked `aria-disabled="true"` and a click on it
   does nothing. The second case is "Delete selected" on the Snapshots
@@ -2265,6 +2309,21 @@ a page loads in its `scripts` block. The page builds a `DropZone`
 - A new file, good or refused, hides the server's error from the last
   upload; a refused drop also empties any file chosen before.
 - One file per zone.
+- **Progress, for an upload swapped in place** (SPEC 17.24). A plain post
+  shows the browser's own progress; a background one would show none, so
+  `dropzone.js` lays a panel over the zone while the file is sent, where
+  nothing else on the page moves. It holds "Uploading *name*", clamped to
+  two lines, so a long name never grows the zone, and a native
+  `<progress>` (max 100) with the percentage beside it, the percentage
+  hidden from screen readers. The upload's own progress events feed it,
+  not htmx's, which also count the answer coming down. A screen reader
+  hears the start, then each quarter (25, 50 and 75 percent), not every
+  step. While the file is sent the zone is locked: the input and Clear
+  are disabled, and a drop does nothing. Once every byte is sent the bar
+  is full and the words become "Checking *name*", said once, while the
+  server checks the file before it answers. Under forced colours the bar
+  is a `Canvas` track with a `CanvasText` edge and a `Highlight` value.
+  A plain post, such as the Mods page's mod zip upload, has no bar.
 
 **Where an upload happens.** An upload happens in place, in a drop zone,
 only where its result is used on that page. Otherwise the page links to the

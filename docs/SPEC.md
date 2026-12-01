@@ -4508,6 +4508,39 @@ has. docs/WORKFLOW.md, "Where CSS goes", holds the rule, DESIGN 11 the
 file layout and ADR 0038 the reasons; a guard in `make verify` enforces
 it. (P1)
 
+17.24. **Results without a reload** (2026-12-01, #1096; ADR 0041). A
+form whose result comes back to the same page updates that page in
+place. (P1)
+
+- **In place.** With script, the form posts in the background and its
+  answer's `<main>` replaces the page's: no reload, no new history entry,
+  and the toasts on screen stay (17.21). The address takes the answer's
+  own path and query, as a reload would show it. Without script the form
+  posts and redirects as before.
+- **Refusals.** A refusal (status 400 and up) is shown in place, at the
+  post's address, with focus on its error: the error summary, else the
+  error page's heading.
+- **Failures.** An answer that is not a page, or no answer at all, shows
+  an error toast. The post is never sent again on its own.
+- **One at a time.** One in-place post runs at a time. A second press
+  while one runs is dropped, and a toast tells the person to wait for the
+  current change to finish.
+- **Focus.** After the swap, focus goes back to the element with the same
+  id; else to a new error summary; else to the Server page's control
+  heading, or the page's main `h1`, brought into view; else to `<main>`.
+  A toast never takes it (17.21).
+- **Answers that are another page stay plain posts**, with a full load
+  and a history entry, because a new page should add one. These stay
+  plain, and are not to be converted: every confirm page and review page;
+  Generate, Clone, Import and every form that creates a world or goes to
+  the next step; sign-in, sign-out, setup, language and theme; the zip
+  export; GET filters and searches; the token banner's Renew, which is on
+  every page, including Generate, whose unsaved edits a swap would lose;
+  General settings, whose post can draw the retention confirm page; the
+  account page's save and replace when the page has a way back
+  (`return`); and the Mods page's mod zip upload, whose answer is the
+  review page.
+
 ## 18. Epics, in order
 
 Each epic delivers working, tested features end to end (on disk, server
@@ -4630,6 +4663,12 @@ in step 4 for a modded planet reach the map the first start creates; a
 removed planet mod refuses the start until step 4 is saved again; and on
 2.1.24 Cerys's real-game picture shows its real terrain within 120
 seconds.
+
+18.13. **Epic 13: Results without a reload** (#1096). Same-page forms
+swap `<main>` in place, with the toasts kept, refusals shown in place, one
+post at a time and the focus order of 17.24; a busy button that keeps its
+words and size (DESIGN 7.1); the same-page uploads with a progress bar
+over the drop zone (DESIGN 7.10); ADR 0041. Built; see STATUS.md, Epic 13.
 
 ## 19. Milestone gates
 
