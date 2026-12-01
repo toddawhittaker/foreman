@@ -5,6 +5,8 @@
 // #announcer unless another is named: the region is emptied first and filled
 // a moment later, so a sentence the same as the last one is still read, and
 // a newer sentence for the same region replaces one still waiting (DESIGN 7.5).
+// foremanEach sets up each element a selector finds, now and in every part
+// of the page htmx swaps in later, once per element.
 (() => {
   "use strict";
 
@@ -28,5 +30,22 @@
       waiting.delete(region);
       region.textContent = said;
     }, 50));
+  };
+
+  window.foremanEach = (selector, setUp) => {
+    const done = new WeakSet();
+    const each = (root) => {
+      const found = Array.from(root.querySelectorAll(selector));
+      if (root.matches && root.matches(selector)) found.unshift(root);
+      for (const el of found) {
+        if (done.has(el)) continue;
+        done.add(el);
+        setUp(el);
+      }
+    };
+    each(document);
+    document.addEventListener("htmx:load", (e) => {
+      if (e.target && e.target.querySelectorAll) each(e.target);
+    });
   };
 })();

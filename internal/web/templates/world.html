@@ -190,7 +190,7 @@
     {{- end}}
   </div>
 </section>
-<form method="post" action="{{.RenamePath}}" class="setting-row" novalidate aria-labelledby="rename-heading">
+<form method="post" action="{{.RenamePath}}" hx-post="{{.RenamePath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="setting-row" novalidate aria-labelledby="rename-heading">
   <div class="setting-row__head">
     <h2 id="rename-heading">{{t "worlds.world.rename.heading"}}</h2>
     <p class="hint" id="name-hint">{{t "worlds.world.rename.text"}}</p>
@@ -203,7 +203,7 @@
       <div class="inline-row">
         <input id="name" name="name" type="text" value="{{.Name}}" required maxlength="100"
           {{- if not .NameError.IsZero}} aria-invalid="true" aria-describedby="name-hint name-error"{{else}} aria-describedby="name-hint"{{end}}>
-        <button type="submit" class="button">{{t "worlds.world.rename.button"}}</button>
+        <button type="submit" class="button" id="rename-submit">{{t "worlds.world.rename.button"}}</button>
       </div>
       {{- if not .NameError.IsZero}}
       <p class="error" id="name-error"><strong>{{t "common.error.label"}}</strong> {{msg .NameError}}</p>

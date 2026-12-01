@@ -6,10 +6,10 @@
 (() => {
   "use strict";
   if (!window.isSecureContext || !navigator.clipboard?.writeText) return;
-  const buttons = document.querySelectorAll("button[data-copy], button[data-copy-from]");
-  for (const button of buttons) {
+  // Again for each button a swap brings in (foremanEach, text.js).
+  window.foremanEach("button[data-copy], button[data-copy-from]", (button) => {
     const done = document.getElementById(button.dataset.done || "copy-done");
-    if (!done) continue;
+    if (!done) return;
     button.hidden = false;
     button.addEventListener("click", async () => {
       const field = button.dataset.copyFrom && document.getElementById(button.dataset.copyFrom);
@@ -21,5 +21,5 @@
       done.hidden = false;
       window.foremanSay(done.textContent);
     });
-  }
+  });
 })();

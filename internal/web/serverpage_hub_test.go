@@ -349,7 +349,8 @@ func TestCancelStopOverHTTP(t *testing.T) {
 
 	g.wantRedirectTo(PathServerResult, g.post(gamePath(id, "cancel-stop"), url.Values{}))
 	body := g.waitPage(running, "The stop was canceled.")
-	g.wantMissing("server page", body, "Error:", "Cancel stop")
+	// What the page shows: the templates after <main> hold words for scripts.
+	g.wantMissing("server page", body[:strings.Index(body, "</main>")], "Error:", "Cancel stop")
 	if !g.hasAudit(game.AuditStopCancel) {
 		t.Error("no stop-cancel audit entry")
 	}

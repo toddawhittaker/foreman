@@ -394,8 +394,10 @@ func TestAPITokenBannerIsOwners(t *testing.T) {
 	if body := hn.get(PathWorlds, withCookie(alice)).Body.String(); !strings.Contains(body, `id="token-banner"`) {
 		t.Error("alice sees no banner")
 	}
-	if body := hn.get(PathWorlds, withCookie(alice), withHeader("HX-Request", "true")).Body.String(); strings.Contains(body, `id="token-banner"`) {
-		t.Error("an htmx request drew the banner")
+	// The banner sits inside <main>, so a form that swaps <main> in place
+	// must get it back in its answer.
+	if body := hn.get(PathWorlds, withCookie(alice), withHeader("HX-Request", "true")).Body.String(); !strings.Contains(body, `id="token-banner"`) {
+		t.Error("an htmx answer lost the banner")
 	}
 }
 

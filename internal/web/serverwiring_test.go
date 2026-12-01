@@ -100,7 +100,9 @@ func TestDoneIsAToastThatTakesNoFocus(t *testing.T) {
 	g.wantContains("the first load", body, `<div class="toast toast--success" data-toast data-toast-key="done.`)
 	g.wantMissing("the first load", body, "autofocus", "data-focus-result", "done-message")
 	for _, path := range []string{PathServerResult, PathServer} {
-		g.wantMissing(path, g.get(path), "data-toast", "Foreman took the snapshot")
+		body := g.get(path)
+		g.wantMissing(path, toastRegion(body), "data-toast")
+		g.wantMissing(path, body, "Foreman took the snapshot")
 	}
 }
 
@@ -135,7 +137,9 @@ func TestCancelToastShowsAfterItsOwnAction(t *testing.T) {
 
 	g.wantContains("the load after Cancel stop", g.get(PathServerResult), "data-toast-key=\"cancelled.", "The stop was canceled.")
 	for _, path := range []string{PathServerResult, PathServer} {
-		g.wantMissing(path, g.get(path), "data-toast", "The stop was canceled.")
+		body := g.get(path)
+		g.wantMissing(path, toastRegion(body), "data-toast")
+		g.wantMissing(path, body, "The stop was canceled.")
 	}
 }
 
@@ -165,7 +169,9 @@ func TestDownloadToastShowsAfterItsOwnAction(t *testing.T) {
 
 	g.wantContains("the load after the download", g.get(rep.Header.Get("Location")), `data-toast-key="download.`, "Downloaded "+image21+"; Base is ready to start.")
 	for _, path := range []string{PathServerResult, PathServer} {
-		g.wantMissing(path, g.get(path), "data-toast", "Base is ready to start.")
+		body := g.get(path)
+		g.wantMissing(path, toastRegion(body), "data-toast")
+		g.wantMissing(path, body, "Base is ready to start.")
 	}
 }
 
