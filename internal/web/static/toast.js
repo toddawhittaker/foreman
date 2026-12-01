@@ -271,18 +271,18 @@
     }
   });
   const said = (t) => t.textContent.replace(/\s+/g, " ").trim();
+  // Two toasts are the same by key, or by words, which open with the kind's label.
+  const same = (a, b) => {
+    const key = a.getAttribute("data-toast-key");
+    return (key && key === b.getAttribute("data-toast-key")) || said(a) === said(b);
+  };
   // unseen(region) gives a test of whether a toast is one the region does not
-  // show yet, by key or by words, which open with the kind's label; once it
-  // says yes, the same again is no.
+  // show yet; once it says yes, the same again is no.
   function unseen(region) {
     const drawn = Array.from(region.querySelectorAll("[data-toast]"));
-    const keys = new Set(drawn.map((t) => t.getAttribute("data-toast-key")).filter(Boolean));
-    const words = new Set(drawn.map(said));
     return (t) => {
-      const key = t.getAttribute("data-toast-key");
-      if ((key && keys.has(key)) || words.has(said(t))) return false;
-      if (key) keys.add(key);
-      words.add(said(t));
+      if (drawn.some((d) => same(d, t))) return false;
+      drawn.push(t);
       return true;
     };
   }
@@ -332,8 +332,12 @@
   // A form that swaps <main> in place (swap.js) replaces #toasts with the
   // answer's. The toasts still showing move into it, under the answer's own,
   // as the same elements, so their timers and listeners carry on; they are
-  // marked so they do not slide in again. A swap that does not replace the
-  // region leaves them where they are.
+  // marked so they do not slide in again. One the answer draws again, such as
+  // a result the live stream showed while the post ran, keeps its place in
+  // the answer but stays the toast already showing, so it is not read out or
+  // slid in twice; the answer's copy goes before it is armed, dropping its
+  // address parameter all the same. A swap that does not replace the region
+  // leaves them where they are.
   let leaving = null;
   document.addEventListener("htmx:beforeSwap", (e) => {
     const target = e.detail.target;
@@ -345,11 +349,16 @@
     leaving = null;
     const region = document.getElementById("toasts");
     if (!was || !region || was.region.isConnected) return;
+    const answer = Array.from(region.querySelectorAll("[data-toast]"));
     const fresh = unseen(region);
     for (const t of was.toasts) {
-      if (t.hasAttribute("data-closing") || !fresh(t)) continue;
+      if (t.hasAttribute("data-closing")) continue;
+      const twin = answer.find((a) => a.isConnected && same(a, t));
       t.setAttribute("data-carried", "");
-      region.append(t);
+      if (twin) {
+        drop(twin);
+        twin.replaceWith(t);
+      } else if (fresh(t)) region.append(t);
     }
   });
 

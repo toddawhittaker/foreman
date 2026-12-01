@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, mainNav, openMenu, pickLanguage, redrawn } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, mainNav, openMenu, pickLanguage, inPlace } from "./foreman.js";
 
 // SPEC 7.12, DESIGN 8.15: the restart schedule page, the Foreman settings
 // sub-navigation it shares with the account and notifications pages, and
@@ -88,25 +88,21 @@ test("a wrong limit is refused with its error, and nothing is saved", { tag: "@l
 test("saving and a refusal swap the page in place", async ({ page }) => {
   await createAdmin(page);
   await page.goto("/settings/restart-schedule");
-  const before = await page.evaluate(() => history.length);
-  await page.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
   const save = page.getByRole("button", { name: "Save schedule" });
 
   await page.getByLabel("Time", { exact: true }).fill("03:15");
-  await redrawn(page, "main", () => save.click());
+  await inPlace(page, () => save.click());
   await expect(page.locator("#schedule-state")).toContainText("every day at 03:15 (UTC)");
   await expect(page.locator("#toasts > [data-toast]")).toHaveText([/Done: Saved\. The next restart is/]);
   await expect(save).toBeFocused();
 
   await page.getByLabel("Wait for players to leave for up to").fill("13");
-  await redrawn(page, "main", () => save.click());
+  await inPlace(page, () => save.click());
   await expect(page.locator("#error-summary")).toBeFocused();
   await expect(page.locator("#schedule-limit-error")).toContainText("Enter a whole number of hours from 0 to 12.");
   // The toast still showing stays.
   await expect(page.locator("#toasts > [data-toast]")).toHaveCount(1);
 
-  expect(await page.evaluate(() => (window as unknown as { __mark?: number }).__mark), "the page did not reload").toBe(1);
-  expect(await page.evaluate(() => history.length), "no history entry").toBe(before);
   await expect(page).toHaveURL("/settings/restart-schedule");
   await checkPage(page);
 });

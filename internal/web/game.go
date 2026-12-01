@@ -559,7 +559,8 @@ func (s *server) handleServer(w http.ResponseWriter, r *http.Request, u store.Us
 	p.Restored = s.restoredToast(r)
 	// The load after the admin's own action shows its toasts even when the
 	// asking page's stream had them first: Cancel stop answers only once its
-	// action ends, while that page is on its way here (DESIGN 6, "Toasts").
+	// action ends, while that page's stream is still open. A page that swaps
+	// the answer in keeps the toast it already shows (DESIGN 6, "Toasts").
 	// The reload a switch makes goes on from the page it reloads, which
 	// lost its toasts, so it shows those that page had not shown, even when
 	// another page, reloaded first, had them.
@@ -607,10 +608,9 @@ func (s *server) startable(w http.ResponseWriter, r *http.Request, u store.User)
 
 // begin runs an action in the background and sends the admin to the
 // server page, which follows it live. That load is the admin's own
-// (ownResultQuery): the form posted the whole page, whose stream stays open
-// until the browser follows the answer, so an action that ends at once has
-// its toast sent to the page being left; the load shows it all the same
-// (DESIGN 6, "Toasts").
+// (ownResultQuery): the page that posted keeps its stream open until the
+// answer arrives, so an action that ends at once may have its toast sent
+// there first; the load shows it all the same (DESIGN 6, "Toasts").
 func (s *server) begin(w http.ResponseWriter, r *http.Request, id string, holdsLock bool, do func(ctx context.Context) actionResult) {
 	s.beginOn(w, r, []string{id}, holdsLock, do)
 }
