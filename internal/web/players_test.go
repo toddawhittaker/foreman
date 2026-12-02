@@ -168,6 +168,37 @@ func TestPlayerNameErrorsAreSummarised(t *testing.T) {
 	}
 }
 
+// SPEC 17.1, DESIGN 7.2: on the Bans and Whitelist sections of a running
+// world the settings form is hidden, so a refused name's summary is drawn
+// outside it, where its autofocus takes effect, and the page has one summary.
+func TestPlayerNameSummaryIsOutsideTheHiddenForm(t *testing.T) {
+	r := mustRenderer(t)
+	for _, action := range []game.PlayerAction{game.PlayerBan, game.PlayerWhitelistAdd} {
+		p := settingsPlayerCase(action, true)
+		p.Section = map[game.PlayerAction]string{game.PlayerBan: "bans", game.PlayerWhitelistAdd: "whitelist"}[action]
+		p.Player.Name, p.Player.NameError = "a b", true
+		p.Player.Error = i18n.M("players.error.name", "max", 60)
+		if p.FormShown() {
+			t.Fatalf("%s: the settings form is shown", p.Section)
+		}
+		_, page := render(t, r, pageCase{p.Section, "todd", 200, p})
+		if n := strings.Count(page, `id="error-summary"`); n != 1 {
+			t.Errorf("%s: %d error summaries, want 1", p.Section, n)
+			continue
+		}
+		summary := strings.Index(page, `id="error-summary"`)
+		form := strings.Index(page, `class="panel settings"`)
+		end := strings.Index(page[max(form, 0):], "</form>") + max(form, 0)
+		if form >= 0 && summary > form && summary < end {
+			t.Errorf("%s: the summary is inside the hidden settings form", p.Section)
+		}
+		open := page[strings.LastIndex(page[:summary], "<"):]
+		if open = open[:strings.Index(open, ">")]; !strings.Contains(open, "autofocus") {
+			t.Errorf("%s: the summary lost its autofocus", p.Section)
+		}
+	}
+}
+
 // The game compares player names without regard to case.
 func TestPlayerNamesIgnoreCase(t *testing.T) {
 	g := newGameRig(t, image21)
