@@ -72,7 +72,13 @@
   // announcer, before the answer's toast is read; a request that fails shows
   // the error toast. A press dropped because another post runs says so in a
   // toast, so it is neither silent nor unseen.
+  // An answer that loads another page leaves this one live until that page
+  // comes, so the post stays running till then: its button stays busy, its
+  // form is marked data-leaving, which keeps a drop zone's bar (dropzone.js),
+  // and no in-place form is sent again. A page the browser brings back from
+  // its back-forward cache is idle again.
   let running = false;
+  let leaving = null;
   // The id of the open row the pressed button sits in, which the answer
   // draws closed; it is opened again after the swap, and its summary takes
   // focus if the button is gone.
@@ -90,11 +96,17 @@
     if (!el || !xhr) return;
     running = true;
     const button = pressedOf(el, e.detail);
+    // A file field may sit outside its form and name it with form=.
+    const form = el.closest("form") || el.form;
+    xhr.foremanLeave = () => {
+      running = true;
+      if (button) busy(button);
+      if (form) form.setAttribute("data-leaving", "");
+      leaving = { button, form };
+    };
     if (button) busy(button);
     const row = (button || el).closest("details[data-keep-open][id]");
     keptRow = row ? row.id : "";
-    // A file field may sit outside its form and name it with form=.
-    const form = el.closest("form") || el.form;
     const upload = form && Array.from(form.elements).some((f) => f.type === "file" && f.files && f.files.length);
     let spoke = false;
     const slow = upload
@@ -116,6 +128,14 @@
     xhr.addEventListener("timeout", failed, { once: true });
   });
 
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted || !leaving) return;
+    running = false;
+    if (leaving.button) idle(leaving.button);
+    if (leaving.form) leaving.form.removeAttribute("data-leaving");
+    leaving = null;
+  });
+
   // On document, so it runs before toast.js's hook for error answers on window.
   document.addEventListener("htmx:beforeSwap", (e) => {
     const d = e.detail;
@@ -125,6 +145,7 @@
     const answer = new DOMParser().parseFromString(String(d.serverResponse || ""), "text/html");
     if (landed.origin !== location.origin || (landed.pathname !== asked.pathname && landed.pathname !== location.pathname)) {
       d.shouldSwap = false;
+      if (d.xhr.foremanLeave) d.xhr.foremanLeave();
       // The page loads again from its address, and a toast it showed only
       // once would be lost, so the answer's toasts go with it.
       if (landed.origin === location.origin && window.foremanCarry) window.foremanCarry(landed.pathname, answer.querySelectorAll("#toasts > [data-toast]"));
