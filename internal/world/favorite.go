@@ -129,10 +129,6 @@ func NewFavorites(dir string, worlds *Manager, now func() time.Time) (*Favorites
 	return &Favorites{dir: dir, worlds: worlds, now: now}, nil
 }
 
-// Dir is the favorites folder, for the free-space check an import makes
-// before it writes there (SPEC 6.11).
-func (f *Favorites) Dir() string { return f.dir }
-
 // checkFavoriteName trims name and refuses a blank, overlong or
 // control-character name.
 func checkFavoriteName(name string) (string, error) {
@@ -185,6 +181,18 @@ func (f *Favorites) save(ctx context.Context, fav Favorite, files FavoriteFiles)
 			return "", ErrFavoriteNameTaken
 		}
 	}
+	desc, err := json.MarshalIndent(fav, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	// SPEC 6.11: reserve what is written, which for an import is the
+	// unpacked files and can be far larger than the upload.
+	need := len(desc) + len(files.MapGenSettings) + len(files.MapSettings) + len(files.ServerSettings) + len(files.ModSettings)
+	release, err := Reserve(f.dir, uint64(need)) //nolint:gosec // a sum of lengths
+	if err != nil {
+		return "", err
+	}
+	defer release()
 
 	root, err := openFolder(f.dir)
 	if err != nil {
@@ -202,10 +210,6 @@ func (f *Favorites) save(ctx context.Context, fav Favorite, files FavoriteFiles)
 			_ = root.RemoveAll(staging)
 		}
 	}()
-	desc, err := json.MarshalIndent(fav, "", "  ")
-	if err != nil {
-		return "", err
-	}
 	for _, file := range []struct {
 		name string
 		data []byte

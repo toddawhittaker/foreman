@@ -188,3 +188,21 @@ func TestFavoriteImportIsDatedNowWithNoSource(t *testing.T) {
 		t.Errorf("imported created %v from %q, want %v and no source", got.CreatedAt, got.SourceWorld, at)
 	}
 }
+
+// SPEC 6.11: an import reserves what it writes, which a compressed file can
+// make far larger than the upload itself.
+func TestFavoriteImportReservesWhatItWrites(t *testing.T) {
+	f, _ := newTestFavorites(t)
+	data := zipOf(t, [2]string{FavoriteFormatFile, goodFormat}, [2]string{FavoriteFile, goodDesc("")},
+		[2]string{ModSettingsFile, strings.Repeat("a", 4<<20)})
+	if len(data) > 64<<10 {
+		t.Fatalf("the zip is %d bytes; the test needs it small", len(data))
+	}
+	t.Cleanup(SetFreeBytesForTest(SpaceReserve + 1<<20))
+	if _, err := f.Import(context.Background(), data); !errors.Is(err, ErrNoSpace) {
+		t.Fatalf("4 MiB unpacked into 1 MiB free: got %v, want ErrNoSpace", err)
+	}
+	if entries, err := os.ReadDir(f.dir); err != nil || len(entries) != 0 {
+		t.Errorf("favorites folder holds %v (err %v), want nothing", entries, err)
+	}
+}
