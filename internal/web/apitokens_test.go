@@ -1,10 +1,13 @@
 package web
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -516,5 +519,27 @@ func TestAPITokenWarningLinksOnlyUsableSwitches(t *testing.T) {
 	_, rec = hn.createToken(c, "x", auth.ScopeRead)
 	if body := rec.Body.String(); !strings.Contains(body, `#mcp-access`) || !strings.Contains(body, `#api-access`) {
 		t.Errorf("with both off the note should link both switches:\n%s", body)
+	}
+}
+
+// A page whose browser has already gone, as when a form's answer sends it
+// to another page mid-render, is no fault: the token banner's lookups see a
+// cancelled context and log nothing.
+func TestAPITokenBannerLogsNothingForAGoneRequest(t *testing.T) {
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "foreman.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	var logs bytes.Buffer
+	s := &server{store: st, tokens: auth.NewAPITokens(st, time.Now), log: slog.New(slog.NewTextHandler(&logs, nil)), now: time.Now}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	r := httptest.NewRequestWithContext(ctx, http.MethodGet, PathWorlds, nil)
+	if got := s.tokenBanner(r, "alice"); got != nil {
+		t.Errorf("banner for a gone request: %v", got)
+	}
+	if logs.Len() != 0 {
+		t.Errorf("a gone request logged: %s", logs.String())
 	}
 }
