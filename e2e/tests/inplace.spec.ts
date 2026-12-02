@@ -182,6 +182,88 @@ test("an answer on another page loads it, with the answer's one-time toast", asy
   await expect(page.locator("#announcer")).toHaveText("Done: Renamed to Moved base.");
 });
 
+// Once swap.js loads another page, the old one stays live until that page
+// arrives. The pressed button stays busy and the form sends nothing more in
+// that time, and a drop zone keeps its bar, so a second press cannot run the
+// action twice (#1241).
+
+type Seen = { bar: boolean; busy: string };
+
+// Holds the next page's load at url, and, once it starts, looks at the old
+// page, presses the button named press again, and looks once more. Playwright's
+// locators and page.evaluate wait for a pending load to finish, so the page
+// does this itself, woken by beforeunload, and sends what it saw through an
+// exposed function without waiting for its reply.
+async function pressWhileLeaving(page: Page, url: string, press: string) {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(url, async (route) => {
+    if (route.request().resourceType() !== "document") return route.continue();
+    await held;
+    await route.continue();
+  });
+  const seen: Seen[] = [];
+  await page.exposeFunction("__seen", (s: Seen) => void seen.push(s));
+  await page.evaluate((press) => {
+    const report = (window as unknown as { __seen: (s: Seen) => void }).__seen;
+    const look = (): Seen => ({
+      bar: !!document.querySelector<HTMLElement>(".dropzone__sending:not([hidden])"),
+      busy: document.querySelector("#main button[aria-busy='true']")?.textContent?.trim() ?? "",
+    });
+    addEventListener("beforeunload", () => {
+      setTimeout(() => {
+        report(look());
+        const button = Array.from(document.querySelectorAll<HTMLButtonElement>("#main button")).find((b) => b.textContent?.trim() === press);
+        if (button && button.form) button.form.requestSubmit(button);
+        setTimeout(() => report(look()), 500);
+      }, 300);
+    }, { once: true });
+  }, press);
+  return { seen, release };
+}
+
+test("while another page loads, the pressed button stays busy and a second press sends nothing", async ({ page, foreman }) => {
+  await openSecond(page, foreman);
+  let posts = 0;
+  await page.route("**/worlds/second/rename", (route) => {
+    posts++;
+    return route.continue({ url: route.request().url().replace("/second/", "/base/") });
+  });
+  const { seen, release } = await pressWhileLeaving(page, "**/worlds/base?renamed=*", "Rename world");
+  await nameField(page).fill("Moved base");
+  await renameButton(page).click();
+  await expect.poll(() => seen.length, { timeout: 10_000 }).toBe(2);
+  expect(posts, "the second press is not sent").toBe(1);
+  expect(seen[0].busy, "the pressed button stays busy").toBe("Rename world");
+  expect(seen[1].busy, "the button is still busy").toBe("Rename world");
+  release();
+  await expect(page).toHaveURL(/\/worlds\/base$/);
+  await expect(page.locator("main h1")).toContainText("Moved base");
+  expect(posts).toBe(1);
+});
+
+test("while another page loads after an upload, the drop zone keeps its bar", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  await page.goto("/worlds/base/saves");
+  let posts = 0;
+  await page.route("**/worlds/base/saves", (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts++;
+    return route.fulfill({ status: 303, headers: { Location: "/worlds/base" } });
+  });
+  const { seen, release } = await pressWhileLeaving(page, "**/worlds/base", "Upload save");
+  await page.locator("#save-file").setInputFiles({ name: "held.zip", mimeType: "application/zip", buffer: makeZip({ "level/level.dat0": "x" }) });
+  await page.getByRole("button", { name: "Upload save" }).click();
+  await expect.poll(() => seen.length, { timeout: 10_000 }).toBe(2);
+  expect(posts, "the second press is not sent").toBe(1);
+  expect(seen[0], "the bar and the busy mark stay").toEqual({ bar: true, busy: "Upload save" });
+  expect(seen[1]).toEqual({ bar: true, busy: "Upload save" });
+  release();
+  await expect(page).toHaveURL(/\/worlds\/base$/);
+  expect(posts).toBe(1);
+});
+
 test("an answer's toasts kept for a load that never went are not carried later", async ({ page, foreman }) => {
   await openSecond(page, foreman);
   await rename(page, "Second base");
