@@ -173,9 +173,15 @@ func TestPlayerNameErrorsAreSummarised(t *testing.T) {
 // outside it, where its autofocus takes effect, and the page has one summary.
 func TestPlayerNameSummaryIsOutsideTheHiddenForm(t *testing.T) {
 	r := mustRenderer(t)
-	for _, action := range []game.PlayerAction{game.PlayerBan, game.PlayerWhitelistAdd} {
-		p := settingsPlayerCase(action, true)
-		p.Section = map[game.PlayerAction]string{game.PlayerBan: "bans", game.PlayerWhitelistAdd: "whitelist"}[action]
+	for _, c := range []struct {
+		action  game.PlayerAction
+		section string
+	}{
+		{game.PlayerBan, "bans"},
+		{game.PlayerWhitelistAdd, "whitelist"},
+	} {
+		p := settingsPlayerCase(c.action, true)
+		p.Section = c.section
 		p.Player.Name, p.Player.NameError = "a b", true
 		p.Player.Error = i18n.M("players.error.name", "max", 60)
 		if p.FormShown() {
@@ -188,8 +194,11 @@ func TestPlayerNameSummaryIsOutsideTheHiddenForm(t *testing.T) {
 		}
 		summary := strings.Index(page, `id="error-summary"`)
 		form := strings.Index(page, `class="panel settings"`)
-		end := strings.Index(page[max(form, 0):], "</form>") + max(form, 0)
-		if form >= 0 && summary > form && summary < end {
+		if form < 0 {
+			t.Fatalf("%s: no settings form on the page", p.Section)
+		}
+		end := strings.Index(page[form:], "</form>") + form
+		if summary > form && summary < end {
 			t.Errorf("%s: the summary is inside the hidden settings form", p.Section)
 		}
 		open := page[strings.LastIndex(page[:summary], "<"):]

@@ -142,6 +142,7 @@ test("a refused whitelist name puts focus on the error summary", async ({ page, 
   await expect(page.locator("#whitelist-name-error")).toBeVisible();
   await expect(page.locator("#error-summary")).toHaveCount(1);
   await expect(page.locator("#error-summary")).toBeFocused({ timeout: 2000 });
+  await checkPage(page);
 });
 
 // A refused ban name loads the page again, and its error summary takes focus
@@ -155,6 +156,7 @@ test("a refused ban name puts focus on the error summary", async ({ page, forema
   await expect(page.locator("#ban-name-error")).toBeVisible();
   await expect(page.locator("#error-summary")).toHaveCount(1);
   await expect(page.locator("#error-summary")).toBeFocused({ timeout: 2000 });
+  await checkPage(page);
 });
 
 test("on a running world a ban confirms with a reason, and unban acts at once with Undo", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
