@@ -264,6 +264,132 @@ test("while another page loads after an upload, the drop zone keeps its bar", as
   expect(posts).toBe(1);
 });
 
+// A load that is stopped (Esc, the Stop button, window.stop()) never comes,
+// so the page is idle again: the button, the drop zone, "Working" and the
+// busy toast all end, and a press posts again. Chromium reports the stopped
+// load as the Navigation API's navigateerror.
+
+type Look = { bar: boolean; locked: boolean; busy: string; leaving: boolean; busyToasts: number; alerts: string; announcer: string };
+
+// Holds the next page's load at url and, once it starts, runs steps on the
+// old page from inside it, as pressWhileLeaving does: "look" sends what the
+// page shows, "press NAME" presses that button, "stop" stops the load, and
+// "wait MS" waits.
+async function whileLeaving(page: Page, url: string, steps: string[]) {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(url, async (route) => {
+    if (route.request().resourceType() !== "document") return route.continue();
+    await held;
+    await route.continue().catch(() => {});
+  });
+  const seen: Look[] = [];
+  await page.exposeFunction("__look", (s: Look) => void seen.push(s));
+  await page.evaluate((steps) => {
+    const report = (window as unknown as { __look: (s: Look) => void }).__look;
+    const text = (id: string) => document.getElementById(id)?.textContent?.trim() ?? "";
+    const look = (): Look => ({
+      bar: !!document.querySelector<HTMLElement>(".dropzone__sending:not([hidden])"),
+      locked: !!document.querySelector("#main input[type=file]:disabled"),
+      busy: document.querySelector("#main button[aria-busy='true']")?.textContent?.trim() ?? "",
+      leaving: !!document.querySelector("form[data-leaving]"),
+      busyToasts: document.querySelectorAll('#toasts > [data-toast-key="swap-busy"]').length,
+      alerts: text("alerts"),
+      announcer: text("announcer"),
+    });
+    const run = async () => {
+      for (const step of steps) {
+        const [what, arg] = [step.split(" ")[0], step.slice(step.indexOf(" ") + 1)];
+        if (what === "look") report(look());
+        else if (what === "stop") window.stop();
+        else if (what === "wait") await new Promise((done) => setTimeout(done, Number(arg)));
+        else if (what === "press") {
+          const button = Array.from(document.querySelectorAll<HTMLButtonElement>("#main button")).find((b) => b.textContent?.trim() === arg);
+          if (button && button.form) button.form.requestSubmit(button);
+        }
+      }
+    };
+    addEventListener("beforeunload", () => setTimeout(run, 300), { once: true });
+  }, steps);
+  return { seen, release };
+}
+
+const wait = "Error: Another change is still running. Wait for it to finish, then try again.";
+
+test("a stopped load leaves the page idle, and a press posts again", async ({ page, foreman }) => {
+  await openSecond(page, foreman);
+  let posts = 0;
+  await page.route("**/worlds/second/rename", (route) => {
+    posts++;
+    return route.continue({ url: route.request().url().replace("/second/", "/base/") });
+  });
+  const { seen, release } = await whileLeaving(page, "**/worlds/base?renamed=*", [
+    "press Rename world",
+    "wait 1200",
+    "look",
+    "stop",
+    "wait 100",
+    "look",
+    "press Rename world",
+    "wait 500",
+    "look",
+  ]);
+  await nameField(page).fill("Moved base");
+  await renameButton(page).click();
+  await expect.poll(() => seen.length, { timeout: 10_000 }).toBe(3);
+  expect(seen[0], "while it loads").toMatchObject({ busy: "Rename world", leaving: true, busyToasts: 1 });
+  expect(seen[1], "once stopped").toMatchObject({ busy: "", leaving: false, busyToasts: 0, announcer: "" });
+  expect(posts, "one post each press").toBe(2);
+  expect(seen[0].announcer, "Working is said again while it loads").toBe("Working");
+  expect(seen[2], "the second post loads another page").toMatchObject({ busy: "Rename world", leaving: true });
+  release();
+  await expect(page).toHaveURL(/\/worlds\/base$/);
+  expect(posts).toBe(2);
+});
+
+test("a stopped load after an upload ends the drop zone's bar, and a press uploads again", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  await page.goto("/worlds/base/saves");
+  let posts = 0;
+  await page.route("**/worlds/base/saves", (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts++;
+    return route.fulfill({ status: 303, headers: { Location: "/worlds/base" } });
+  });
+  const { seen, release } = await whileLeaving(page, "**/worlds/base", ["look", "stop", "wait 100", "look", "press Upload save", "wait 500", "look"]);
+  await page.locator("#save-file").setInputFiles({ name: "held.zip", mimeType: "application/zip", buffer: makeZip({ "level/level.dat0": "x" }) });
+  await page.getByRole("button", { name: "Upload save" }).click();
+  await expect.poll(() => seen.length, { timeout: 10_000 }).toBe(3);
+  expect(seen[0], "while it loads").toMatchObject({ bar: true, locked: true, busy: "Upload save", leaving: true });
+  expect(seen[1], "once stopped").toMatchObject({ bar: false, locked: false, busy: "", leaving: false });
+  expect(posts, "one post each press").toBe(2);
+  expect(seen[2]).toMatchObject({ bar: true, busy: "Upload save", leaving: true });
+  release();
+  await expect(page).toHaveURL(/\/worlds\/base$/);
+  expect(posts).toBe(2);
+});
+
+// A held Enter repeats the press every few milliseconds; the busy toast
+// shows once and is read once, not glued into one long sentence.
+test("a burst of presses while another page loads shows and reads the busy toast once", async ({ page, foreman }) => {
+  await openSecond(page, foreman);
+  let posts = 0;
+  await page.route("**/worlds/second/rename", (route) => {
+    posts++;
+    return route.continue({ url: route.request().url().replace("/second/", "/base/") });
+  });
+  const burst = Array.from({ length: 6 }, () => ["press Rename world", "wait 30"]).flat();
+  const { seen, release } = await whileLeaving(page, "**/worlds/base?renamed=*", [...burst, "wait 300", "look"]);
+  await nameField(page).fill("Moved base");
+  await renameButton(page).click();
+  await expect.poll(() => seen.length, { timeout: 10_000 }).toBe(1);
+  expect(seen[0]).toMatchObject({ busyToasts: 1, alerts: wait });
+  expect(posts).toBe(1);
+  release();
+  await expect(page).toHaveURL(/\/worlds\/base$/);
+});
+
 test("an answer's toasts kept for a load that never went are not carried later", async ({ page, foreman }) => {
   await openSecond(page, foreman);
   await rename(page, "Second base");
@@ -372,7 +498,6 @@ test("a second in-place form is not sent while another one's post runs", async (
   });
   await nameField(page).fill("First base");
   await page.locator("#other-form input[name=name]").fill("Other base");
-  const wait = "Error: Another change is still running. Wait for it to finish, then try again.";
   await inPlace(page, async () => {
     await page.locator("#rename-submit").click();
     await expect.poll(() => posts).toBe(1);
@@ -381,12 +506,14 @@ test("a second in-place form is not sent while another one's post runs", async (
     await page.waitForTimeout(300);
     expect(posts, "the second form is not sent").toBe(1);
     await expect(page.locator("#other-submit")).not.toHaveAttribute("aria-busy", "true");
-    // The dropped press says so, seen and heard; a repeat replaces it.
+    // The dropped press says so, seen and heard; a repeat while it shows
+    // adds nothing.
     await expect(toasts(page)).toHaveText([wait]);
     await expect.poll(() => said(page)).toEqual([wait]);
     await page.locator("#other-submit").click();
+    await page.waitForTimeout(300);
     await expect(toasts(page)).toHaveText([wait]);
-    await expect.poll(() => said(page)).toEqual([wait, wait]);
+    expect(await said(page)).toEqual([wait]);
     expect(posts, "nor the repeat").toBe(1);
     release();
   });

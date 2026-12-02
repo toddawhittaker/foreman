@@ -30,10 +30,11 @@
   function toast(name) {
     const region = document.getElementById("toasts");
     const model = document.getElementById(`swap-${name}-toast`);
-    if (!region || !model) return;
+    if (!region || !model) return null;
     const shown = region.querySelector(`[data-toast-key="swap-${name}"]`);
     if (shown) shown.remove();
     region.prepend(model.content.cloneNode(true));
+    return region.querySelector(`[data-toast-key="swap-${name}"]`);
   }
   const failed = () => toast("failed");
 
@@ -75,10 +76,18 @@
   // An answer that loads another page leaves this one live until that page
   // comes, so the post stays running till then: its button stays busy, its
   // form is marked data-leaving, which keeps a drop zone's bar (dropzone.js),
-  // and no in-place form is sent again. A page the browser brings back from
-  // its back-forward cache is idle again.
+  // no in-place form is sent again, and a post that is not an upload says
+  // "Working" again after a second. A page the browser brings back from its
+  // back-forward cache is idle again, and so is one whose load was stopped
+  // (Esc, the Stop button), which the Navigation API reports as a
+  // navigateerror; without that API a stopped load leaves the page busy.
+  // Presses dropped during one post show the busy toast once: while it
+  // shows, a repeat, as a held Enter sends every few milliseconds, is
+  // neither drawn nor read again.
   let running = false;
   let leaving = null;
+  let post = 0;
+  let busyShown = null;
   // The id of the open row the pressed button sits in, which the answer
   // draws closed; it is opened again after the swap, and its summary takes
   // focus if the button is gone.
@@ -86,7 +95,9 @@
   document.addEventListener("htmx:beforeRequest", (e) => {
     if (!running || !markedOf(e.detail)) return;
     e.preventDefault();
-    toast("busy");
+    const shown = busyShown && busyShown.post === post ? busyShown.toast : null;
+    if (shown && shown.isConnected && !shown.hasAttribute("data-closing")) return;
+    busyShown = { post, toast: toast("busy") };
   });
   // Sent: htmx fires this right after beforeRequest, once no listener has
   // cancelled the request.
@@ -95,46 +106,66 @@
     const xhr = e.detail.xhr;
     if (!el || !xhr) return;
     running = true;
+    post++;
     const button = pressedOf(el, e.detail);
     // A file field may sit outside its form and name it with form=.
     const form = el.closest("form") || el.form;
+    const upload = form && Array.from(form.elements).some((f) => f.type === "file" && f.files && f.files.length);
+    let spoke = false;
+    let slow = 0;
+    const working = () => {
+      if (upload) return;
+      slow = setTimeout(() => {
+        spoke = true;
+        window.foremanSay(window.foremanText("common.swap.working"));
+      }, 1000);
+    };
+    const quiet = () => {
+      clearTimeout(slow);
+      if (spoke) window.foremanSay("");
+      spoke = false;
+    };
     xhr.foremanLeave = () => {
       running = true;
       if (button) busy(button);
       if (form) form.setAttribute("data-leaving", "");
-      leaving = { button, form };
+      working();
+      leaving = { button, form, quiet };
     };
     if (button) busy(button);
     const row = (button || el).closest("details[data-keep-open][id]");
     keptRow = row ? row.id : "";
-    const upload = form && Array.from(form.elements).some((f) => f.type === "file" && f.files && f.files.length);
-    let spoke = false;
-    const slow = upload
-      ? 0
-      : setTimeout(() => {
-          spoke = true;
-          window.foremanSay(window.foremanText("common.swap.working"));
-        }, 1000);
+    working();
     const ended = () => {
       if (xhr.readyState !== 4) return;
       xhr.removeEventListener("readystatechange", ended);
       running = false;
       if (button) idle(button);
-      clearTimeout(slow);
-      if (spoke) window.foremanSay("");
+      quiet();
     };
     xhr.addEventListener("readystatechange", ended);
     xhr.addEventListener("error", failed, { once: true });
     xhr.addEventListener("timeout", failed, { once: true });
   });
 
-  window.addEventListener("pageshow", (e) => {
-    if (!e.persisted || !leaving) return;
-    running = false;
-    if (leaving.button) idle(leaving.button);
-    if (leaving.form) leaving.form.removeAttribute("data-leaving");
+  // Every way out of the wait for another page: the button idle, the form
+  // unmarked, which ends a drop zone's bar, "Working" dropped, and the busy
+  // toast gone, as no change runs any more.
+  function clearLeaving() {
+    if (!leaving) return;
+    const { button, form, quiet } = leaving;
     leaving = null;
+    running = false;
+    if (button) idle(button);
+    if (form) form.removeAttribute("data-leaving");
+    quiet();
+    const shown = document.querySelector('#toasts > [data-toast-key="swap-busy"]');
+    if (shown) shown.remove();
+  }
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) clearLeaving();
   });
+  if (window.navigation) window.navigation.addEventListener("navigateerror", clearLeaving);
 
   // On document, so it runs before toast.js's hook for error answers on window.
   document.addEventListener("htmx:beforeSwap", (e) => {
