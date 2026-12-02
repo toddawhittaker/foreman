@@ -147,6 +147,24 @@ func TestMakeFavoriteRefusesBadNames(t *testing.T) {
 	}
 }
 
+// SPEC 6.11: making a favorite on a disk with only the kept-back reserve
+// left is refused with the no-space words beside the name, not a 500.
+func TestMakeFavoriteOnAFullDiskSaysSo(t *testing.T) {
+	hn, favs := newFavoritesHarness(t)
+	c := hn.signIn()
+	id := favSource(t, hn)
+	t.Cleanup(world.SetFreeBytesForTest(world.SpaceReserve))
+	rec := hn.post(favoriteMakePath(id), url.Values{"favorite_name": {"Club start"}}, withCookie(c))
+	body := html.UnescapeString(rec.Body.String())
+	if rec.Code != http.StatusInsufficientStorage || !strings.Contains(body, "Not enough free disk space") ||
+		!strings.Contains(body, `id="favorite-name-error"`) {
+		t.Errorf("full disk: status %d, want 507 with the no-space words by the name\n%s", rec.Code, body)
+	}
+	if list, _ := favs.List(context.Background()); len(list) != 0 {
+		t.Errorf("%d favorites made on a full disk", len(list))
+	}
+}
+
 func TestFavoritesListAndDelete(t *testing.T) {
 	hn, favs := newFavoritesHarness(t)
 	c := hn.signIn()

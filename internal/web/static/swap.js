@@ -88,6 +88,13 @@
   let leaving = null;
   let post = 0;
   let busyShown = null;
+  // A repeat within this time of the busy toast is a held key, not a new
+  // press: it is neither drawn nor read again.
+  const busyQuietMs = 2000;
+  const dropBusy = () => {
+    const shown = document.querySelector('#toasts > [data-toast-key="swap-busy"]');
+    if (shown) shown.remove();
+  };
   // The id of the open row the pressed button sits in, which the answer
   // draws closed; it is opened again after the swap, and its summary takes
   // focus if the button is gone.
@@ -95,9 +102,9 @@
   document.addEventListener("htmx:beforeRequest", (e) => {
     if (!running || !markedOf(e.detail)) return;
     e.preventDefault();
-    const shown = busyShown && busyShown.post === post ? busyShown.toast : null;
+    const shown = busyShown && busyShown.post === post && Date.now() - busyShown.at < busyQuietMs ? busyShown.toast : null;
     if (shown && shown.isConnected && !shown.hasAttribute("data-closing")) return;
-    busyShown = { post, toast: toast("busy") };
+    busyShown = { post, at: Date.now(), toast: toast("busy") };
   });
   // Sent: htmx fires this right after beforeRequest, once no listener has
   // cancelled the request.
@@ -142,6 +149,8 @@
       running = false;
       if (button) idle(button);
       quiet();
+      // Nothing runs any more, so the busy toast is no longer true.
+      dropBusy();
     };
     xhr.addEventListener("readystatechange", ended);
     xhr.addEventListener("error", failed, { once: true });
@@ -151,7 +160,9 @@
   // Every way out of the wait for another page: the button idle, the form
   // unmarked, which ends a drop zone's bar, "Working" dropped, and the busy
   // toast gone, as no change runs any more.
-  function clearLeaving() {
+  // A stopped load also shows the answer's toasts here, since the change
+  // was made and the next page that would have said so never came.
+  function clearLeaving(stopped) {
     if (!leaving) return;
     const { button, form, quiet } = leaving;
     leaving = null;
@@ -159,13 +170,13 @@
     if (button) idle(button);
     if (form) form.removeAttribute("data-leaving");
     quiet();
-    const shown = document.querySelector('#toasts > [data-toast-key="swap-busy"]');
-    if (shown) shown.remove();
+    dropBusy();
+    if (stopped && window.foremanShowCarried) window.foremanShowCarried();
   }
   window.addEventListener("pageshow", (e) => {
-    if (e.persisted) clearLeaving();
+    if (e.persisted) clearLeaving(false);
   });
-  if (window.navigation) window.navigation.addEventListener("navigateerror", clearLeaving);
+  if (window.navigation) window.navigation.addEventListener("navigateerror", () => clearLeaving(true));
 
   // On document, so it runs before toast.js's hook for error answers on window.
   document.addEventListener("htmx:beforeSwap", (e) => {
@@ -176,11 +187,13 @@
     const answer = new DOMParser().parseFromString(String(d.serverResponse || ""), "text/html");
     if (landed.origin !== location.origin || (landed.pathname !== asked.pathname && landed.pathname !== location.pathname)) {
       d.shouldSwap = false;
-      if (d.xhr.foremanLeave) d.xhr.foremanLeave();
       // The page loads again from its address, and a toast it showed only
       // once would be lost, so the answer's toasts go with it.
       if (landed.origin === location.origin && window.foremanCarry) window.foremanCarry(landed.pathname, answer.querySelectorAll("#toasts > [data-toast]"));
       location.assign(landed.href);
+      // After the assign: one that cancels a load already under way fires
+      // navigateerror for it at once, which must not clear this leave.
+      if (d.xhr.foremanLeave) d.xhr.foremanLeave();
       return;
     }
     if (d.xhr.status >= 400) {
