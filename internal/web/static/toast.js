@@ -239,6 +239,22 @@
   window.foremanCarry = (path, toasts) => {
     next = { path, at: Date.now(), kept: Array.from(toasts, (t) => ({ html: t.outerHTML, ms: null, unread: true })) };
   };
+  // A load that was stopped (swap.js) leaves this page up, so the answer's
+  // toasts show here instead, as new ones: the change was made, and the
+  // page must say so.
+  window.foremanShowCarried = () => {
+    const held = next;
+    next = null;
+    const region = document.getElementById("toasts");
+    if (!held || !region) return;
+    const fresh = unseen(region);
+    for (const k of held.kept.slice().reverse()) {
+      const box = document.createElement("template");
+      box.innerHTML = String(k.html || "");
+      const t = box.content.firstElementChild;
+      if (t && t.matches(".toast[data-toast]") && fresh(t)) region.prepend(t);
+    }
+  };
   window.addEventListener("pagehide", () => {
     const fresh = next && Date.now() - next.at <= nextMaxMs ? next : null;
     const { path, kept } = fresh || { path: location.pathname, kept: showing() };

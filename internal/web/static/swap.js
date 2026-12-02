@@ -30,10 +30,11 @@
   function toast(name) {
     const region = document.getElementById("toasts");
     const model = document.getElementById(`swap-${name}-toast`);
-    if (!region || !model) return;
+    if (!region || !model) return null;
     const shown = region.querySelector(`[data-toast-key="swap-${name}"]`);
     if (shown) shown.remove();
     region.prepend(model.content.cloneNode(true));
+    return region.querySelector(`[data-toast-key="swap-${name}"]`);
   }
   const failed = () => toast("failed");
 
@@ -72,7 +73,28 @@
   // announcer, before the answer's toast is read; a request that fails shows
   // the error toast. A press dropped because another post runs says so in a
   // toast, so it is neither silent nor unseen.
+  // An answer that loads another page leaves this one live until that page
+  // comes, so the post stays running till then: its button stays busy, its
+  // form is marked data-leaving, which keeps a drop zone's bar (dropzone.js),
+  // no in-place form is sent again, and a post that is not an upload says
+  // "Working" again after a second. A page the browser brings back from its
+  // back-forward cache is idle again, and so is one whose load was stopped
+  // (Esc, the Stop button), which the Navigation API reports as a
+  // navigateerror; without that API a stopped load leaves the page busy.
+  // Presses dropped during one post show the busy toast once: while it
+  // shows, a repeat, as a held Enter sends every few milliseconds, is
+  // neither drawn nor read again.
   let running = false;
+  let leaving = null;
+  let post = 0;
+  let busyShown = null;
+  // A repeat within this time of the busy toast is a held key, not a new
+  // press: it is neither drawn nor read again.
+  const busyQuietMs = 2000;
+  const dropBusy = () => {
+    const shown = document.querySelector('#toasts > [data-toast-key="swap-busy"]');
+    if (shown) shown.remove();
+  };
   // The id of the open row the pressed button sits in, which the answer
   // draws closed; it is opened again after the swap, and its summary takes
   // focus if the button is gone.
@@ -80,7 +102,9 @@
   document.addEventListener("htmx:beforeRequest", (e) => {
     if (!running || !markedOf(e.detail)) return;
     e.preventDefault();
-    toast("busy");
+    const shown = busyShown && busyShown.post === post && Date.now() - busyShown.at < busyQuietMs ? busyShown.toast : null;
+    if (shown && shown.isConnected && !shown.hasAttribute("data-closing")) return;
+    busyShown = { post, at: Date.now(), toast: toast("busy") };
   });
   // Sent: htmx fires this right after beforeRequest, once no listener has
   // cancelled the request.
@@ -89,32 +113,70 @@
     const xhr = e.detail.xhr;
     if (!el || !xhr) return;
     running = true;
+    post++;
     const button = pressedOf(el, e.detail);
-    if (button) busy(button);
-    const row = (button || el).closest("details[data-keep-open][id]");
-    keptRow = row ? row.id : "";
     // A file field may sit outside its form and name it with form=.
     const form = el.closest("form") || el.form;
     const upload = form && Array.from(form.elements).some((f) => f.type === "file" && f.files && f.files.length);
     let spoke = false;
-    const slow = upload
-      ? 0
-      : setTimeout(() => {
-          spoke = true;
-          window.foremanSay(window.foremanText("common.swap.working"));
-        }, 1000);
+    let slow = 0;
+    const working = () => {
+      if (upload) return;
+      slow = setTimeout(() => {
+        spoke = true;
+        window.foremanSay(window.foremanText("common.swap.working"));
+      }, 1000);
+    };
+    const quiet = () => {
+      clearTimeout(slow);
+      if (spoke) window.foremanSay("");
+      spoke = false;
+    };
+    xhr.foremanLeave = () => {
+      running = true;
+      if (button) busy(button);
+      if (form) form.setAttribute("data-leaving", "");
+      working();
+      leaving = { button, form, quiet };
+    };
+    if (button) busy(button);
+    const row = (button || el).closest("details[data-keep-open][id]");
+    keptRow = row ? row.id : "";
+    working();
     const ended = () => {
       if (xhr.readyState !== 4) return;
       xhr.removeEventListener("readystatechange", ended);
       running = false;
       if (button) idle(button);
-      clearTimeout(slow);
-      if (spoke) window.foremanSay("");
+      quiet();
+      // Nothing runs any more, so the busy toast is no longer true.
+      dropBusy();
     };
     xhr.addEventListener("readystatechange", ended);
     xhr.addEventListener("error", failed, { once: true });
     xhr.addEventListener("timeout", failed, { once: true });
   });
+
+  // Every way out of the wait for another page: the button idle, the form
+  // unmarked, which ends a drop zone's bar, "Working" dropped, and the busy
+  // toast gone, as no change runs any more.
+  // A stopped load also shows the answer's toasts here, since the change
+  // was made and the next page that would have said so never came.
+  function clearLeaving(stopped) {
+    if (!leaving) return;
+    const { button, form, quiet } = leaving;
+    leaving = null;
+    running = false;
+    if (button) idle(button);
+    if (form) form.removeAttribute("data-leaving");
+    quiet();
+    dropBusy();
+    if (stopped && window.foremanShowCarried) window.foremanShowCarried();
+  }
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) clearLeaving(false);
+  });
+  if (window.navigation) window.navigation.addEventListener("navigateerror", () => clearLeaving(true));
 
   // On document, so it runs before toast.js's hook for error answers on window.
   document.addEventListener("htmx:beforeSwap", (e) => {
@@ -129,6 +191,9 @@
       // once would be lost, so the answer's toasts go with it.
       if (landed.origin === location.origin && window.foremanCarry) window.foremanCarry(landed.pathname, answer.querySelectorAll("#toasts > [data-toast]"));
       location.assign(landed.href);
+      // After the assign: one that cancels a load already under way fires
+      // navigateerror for it at once, which must not clear this leave.
+      if (d.xhr.foremanLeave) d.xhr.foremanLeave();
       return;
     }
     if (d.xhr.status >= 400) {

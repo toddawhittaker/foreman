@@ -30,7 +30,7 @@ Fixes batch 21, the balanced e2e slices batch, the code audit fix batch
 code audit follow-ups batch (the issues it left) are done too. Gate A (SPEC 19.1) passed on 2026-11-05. Gate B (SPEC 19.2) was skipped
 for now, at my choice, when the Mod settings epic started; it is still owed
 before Gate C. The CSS slim-down batch is done, and Epic 13 (results
-without a reload) is built.
+without a reload) is built, and fix batch 23 (the bugs it left) is done.
 
 Each section describes the game images pinned at its time. Since fixes
 batch 6 the real-game tests pin only 1.1.110, 2.0.77 and 2.1.24: older
@@ -6277,3 +6277,67 @@ refreshed: the epic branch has no green full CI run yet, and the new
 - General settings stays a full post, because its post can draw the
   retention confirm page.
 - Links and cross-page forms still load whole pages (ADR 0041).
+
+## Fixes batch 23: the bugs Epic 13 left
+
+Serves SPEC 6.11, 14.6 and 17.1, with DESIGN 7.1 and 7.2. Issues #1241,
+#1246 and #1247. The task pull requests were #1256 (the plan), #1257 (C),
+#1258 (B), #1259 (A), #1260 (D), #1261 and #1262 (review fixes for B and
+A), #1263 (review fixes for D), #1265 (the integration review's fixes),
+#1264 (this closing work) and #1266 (a CI failure on the batch branch).
+
+Rulings:
+
+1. #1246 was a backstop, not a live hole: every upload route already
+   answers 411 to a body with no declared length through `guardUpload`.
+   `receiveInto` refuses one too, so SPEC 6.11 holds for a route that
+   forgets the guard. Reserving the route's limit instead was rejected,
+   as it would refuse small uploads on a nearly full disk.
+2. #1247: the error summary moves out of the hidden form; it does not go.
+3. #1241: once an in-place answer loads another page, the post stays
+   running until that page comes. A stopped load frees the page through
+   the Navigation API's `navigateerror`, with no timer, since a timer
+   would let a slow page's second press post again.
+4. The favorite import's reserve, found by the security review of C,
+   lives in `Favorites.save` and counts the bytes written, not the
+   upload's size: a zip can unpack to far more than it weighs.
+
+### Delivered
+
+- **No length, no upload (C, #1257).** `receiveInto` refuses a body with
+  no declared length with the same words as `guardUpload`, before any
+  reserve or temp file.
+- **The whitelist error takes focus (B, #1258, #1261).** On the live
+  Whitelist and Bans sections, where the settings form is hidden, the
+  error summary is drawn before the form and its autofocus works, after a
+  full load and after the in-place swap. A page has one summary. Both
+  focus tests run the axe scan.
+- **Busy until the next page (A, #1259, #1262).** When an in-place answer
+  lands on another page, the pressed button stays busy, the form is
+  marked `data-leaving`, a drop zone keeps its bar, and a second press is
+  dropped with the busy toast, which a held key draws and reads once; a
+  press more than 2 s later draws and reads it again, and it goes when
+  the post ends. A post that is not an upload says "Working" again after
+  a second. A stopped load or a page restored by Back is idle again; after
+  a stopped load the answer's toasts show on the page that stays, since
+  the change was made.
+- **Favorites hold the reserve (D, #1260, #1263).** Importing a favorite
+  and making one from a world reserve the unpacked bytes they write; a
+  full disk refuses the import with the no-space words other uploads
+  show, in place, and writes nothing. An oversized import is refused as
+  too large first. Making a favorite on a full disk says so beside the
+  name.
+- **A gone request logs nothing (#1266).** CI on the batch branch caught
+  the token banner logging an ERROR when a page's browser had left
+  mid-render, as an in-place answer that loads another page can do. A
+  cancelled lookup is no fault, so it is not logged.
+
+### Gaps
+
+- A browser without the Navigation API (`window.navigation`) still keeps
+  the page busy after a stopped load, until a reload.
+- No test reaches the back-forward cache path, since headless Chromium
+  does not restore pages from it reliably.
+- A live redraw during the wait for the next page drops the busy ring
+  from the redrawn button; presses are still refused.
+

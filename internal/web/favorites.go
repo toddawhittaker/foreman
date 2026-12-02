@@ -281,9 +281,12 @@ func (s *server) handleFavoriteImport(w http.ResponseWriter, r *http.Request, u 
 	}
 	var up uploadError
 	var msg i18n.Msg
+	status := http.StatusBadRequest
 	switch {
 	case errors.As(err, &up):
 		msg = up.msg
+	case errors.Is(err, world.ErrNoSpace):
+		status, msg = worldError(err)
 	case errors.Is(err, world.ErrFavoriteFileBad):
 		msg = i18n.M("favorites.import.bad")
 	case errors.Is(err, world.ErrFavoriteNameTaken):
@@ -292,7 +295,7 @@ func (s *server) handleFavoriteImport(w http.ResponseWriter, r *http.Request, u 
 		s.fail(w, r, "import favorite", err)
 		return
 	}
-	s.favoritesPage(w, r, u, http.StatusBadRequest, FavoritesPage{ImportError: msg})
+	s.favoritesPage(w, r, u, status, FavoritesPage{ImportError: msg})
 }
 
 // readFavoriteUpload returns the form's favorite file, refusing one over
@@ -387,7 +390,10 @@ func (s *server) handleMakeFavorite(w http.ResponseWriter, r *http.Request, u st
 		http.Redirect(w, r, worldPath(sum.ID)+"?"+url.Values{favoriteQuery: {id}}.Encode(), http.StatusSeeOther)
 		return
 	}
-	msg := favoriteError(err, true)
+	status, msg := http.StatusBadRequest, favoriteError(err, true)
+	if errors.Is(err, world.ErrNoSpace) {
+		status, msg = worldError(err)
+	}
 	if msg.IsZero() {
 		s.notFoundOrFail(w, r, u, "make favorite", err)
 		return
@@ -395,7 +401,7 @@ func (s *server) handleMakeFavorite(w http.ResponseWriter, r *http.Request, u st
 	p := s.worldPage(r.Context(), sum, sum.Name, i18n.Msg{})
 	p.FavName, p.FavError = name, msg
 	s.favoriteFacts(&p, r)
-	s.page(w, r, http.StatusBadRequest, u.Username, p)
+	s.page(w, r, status, u.Username, p)
 }
 
 // favoriteFacts fills the world page's favorite form and, after one was

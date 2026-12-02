@@ -147,6 +147,24 @@ func TestMakeFavoriteRefusesBadNames(t *testing.T) {
 	}
 }
 
+// SPEC 6.11: making a favorite on a disk with only the kept-back reserve
+// left is refused with the no-space words beside the name, not a 500.
+func TestMakeFavoriteOnAFullDiskSaysSo(t *testing.T) {
+	hn, favs := newFavoritesHarness(t)
+	c := hn.signIn()
+	id := favSource(t, hn)
+	t.Cleanup(world.SetFreeBytesForTest(world.SpaceReserve))
+	rec := hn.post(favoriteMakePath(id), url.Values{"favorite_name": {"Club start"}}, withCookie(c))
+	body := html.UnescapeString(rec.Body.String())
+	if rec.Code != http.StatusInsufficientStorage || !strings.Contains(body, "Not enough free disk space") ||
+		!strings.Contains(body, `id="favorite-name-error"`) {
+		t.Errorf("full disk: status %d, want 507 with the no-space words by the name\n%s", rec.Code, body)
+	}
+	if list, _ := favs.List(context.Background()); len(list) != 0 {
+		t.Errorf("%d favorites made on a full disk", len(list))
+	}
+}
+
 func TestFavoritesListAndDelete(t *testing.T) {
 	hn, favs := newFavoritesHarness(t)
 	c := hn.signIn()
@@ -569,4 +587,45 @@ func TestFavoriteRenameFieldCarriesTheServersLimit(t *testing.T) {
 	p := FavoritesPage{Favorites: []FavoriteRow{{Favorite: world.Favorite{ID: "aaaaaaaaaaaaaaaa", Name: "Club", GameVersion: "2.0.77"}}}}
 	_, body := renderIn(t, r, pageCase{"favorites", "todd", 200, p}, "en")
 	wantIn(t, "rename field", body, fmt.Sprintf(`required maxlength="%d"`, world.MaxFavoriteName))
+}
+
+// SPEC 6.11: a favorite import holds the same free-space reserve as every
+// other upload, so on a disk that refuses a save it refuses the file too,
+// with the words the other uploads show, and writes nothing.
+func TestFavoriteImportHoldsTheSpaceReserve(t *testing.T) {
+	hn, favs := newFavoritesHarness(t)
+	c := hn.signIn()
+	id := favSource(t, hn)
+	favID, err := favs.Make(context.Background(), id, "Club start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, data, err := favs.Export(favID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := favs.Delete(favID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Nothing is free beyond the kept-back reserve.
+	t.Cleanup(world.SetFreeBytesForTest(world.SpaceReserve))
+	rec := hn.importFavorite(c, "Club start-favorite.zip", data)
+	body := html.UnescapeString(rec.Body.String())
+	if rec.Code != http.StatusInsufficientStorage || !strings.Contains(body, `id="favorite-file-error"`) ||
+		!strings.Contains(body, "Not enough free disk space") {
+		t.Errorf("no space: %d\n%s", rec.Code, body)
+	}
+	if list, _ := favs.List(context.Background()); len(list) != 0 {
+		t.Errorf("%d favorites written on a full disk", len(list))
+	}
+
+	// With room, the import goes through and the reserve is released.
+	world.SetFreeBytesForTest(world.SpaceReserve + 64<<20)
+	if rec := hn.importFavorite(c, "Club start-favorite.zip", data); rec.Code != http.StatusOK {
+		t.Errorf("with room: %d", rec.Code)
+	}
+	if err := world.CheckSpace(t.TempDir(), 64<<20); err != nil {
+		t.Errorf("reserve still held after the import: %v", err)
+	}
 }

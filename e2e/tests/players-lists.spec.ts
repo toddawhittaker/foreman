@@ -127,10 +127,8 @@ test("the whitelist switch is saved per world, and the next start enforces the w
 });
 
 // A refused whitelist name swaps in place and its error summary takes focus
-// (DESIGN 7.2, 8.10). Expected to fail while the summary is drawn inside the
-// settings form, which this section hides, so focus stays on Add.
+// (DESIGN 7.2, 8.10), though this section hides the settings form.
 test("a refused whitelist name puts focus on the error summary", async ({ page, foreman, fakeGame }) => {
-  test.fail();
   await setUp(page, foreman, fakeGame!, { running: false });
   await page.goto("/worlds/base/settings?section=whitelist");
   // The list is edited live once the world runs with the switch on.
@@ -142,7 +140,23 @@ test("a refused whitelist name puts focus on the error summary", async ({ page, 
   await card.getByLabel("Add a player").fill("hank smith");
   await inPlace(page, () => card.getByRole("button", { name: "Add to whitelist" }).click());
   await expect(page.locator("#whitelist-name-error")).toBeVisible();
+  await expect(page.locator("#error-summary")).toHaveCount(1);
   await expect(page.locator("#error-summary")).toBeFocused({ timeout: 2000 });
+  await checkPage(page);
+});
+
+// A refused ban name loads the page again, and its error summary takes focus
+// there too (DESIGN 7.2), though this section hides the settings form.
+test("a refused ban name puts focus on the error summary", async ({ page, foreman, fakeGame }) => {
+  await setUp(page, foreman, fakeGame!, { running: true });
+  await page.goto("/worlds/base/settings?section=bans");
+  const card = page.locator("section#settings-bans");
+  await card.getByLabel("Ban a player").fill("bob smith");
+  await card.getByRole("button", { name: "Ban", exact: true }).click();
+  await expect(page.locator("#ban-name-error")).toBeVisible();
+  await expect(page.locator("#error-summary")).toHaveCount(1);
+  await expect(page.locator("#error-summary")).toBeFocused({ timeout: 2000 });
+  await checkPage(page);
 });
 
 test("on a running world a ban confirms with a reason, and unban acts at once with Undo", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {

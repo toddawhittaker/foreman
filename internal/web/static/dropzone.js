@@ -188,11 +188,25 @@ document.addEventListener("DOMContentLoaded", () => {
         sendingText.textContent = t("common.dropzone.checking", { file });
         window.foremanSay(sendingText.textContent);
       });
-      xhr.addEventListener("loadend", () => {
+      const done = () => {
         sending.hidden = true;
         zone.classList.remove("dropzone--sending");
         input.disabled = false;
         clear.disabled = false;
+      };
+      // An answer that loads another page marks the form (swap.js): the bar
+      // stays until that page comes, or until swap.js takes the mark off, as
+      // when the browser brings this page back from its back-forward cache or
+      // the load is stopped.
+      xhr.addEventListener("loadend", () => {
+        const form = input.form;
+        if (!form.hasAttribute("data-leaving")) return done();
+        const left = new MutationObserver(() => {
+          if (form.hasAttribute("data-leaving")) return;
+          left.disconnect();
+          done();
+        });
+        left.observe(form, { attributes: true, attributeFilter: ["data-leaving"] });
       });
     }
 
