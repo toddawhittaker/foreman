@@ -265,7 +265,16 @@ func (s *server) handleFavoriteExport(w http.ResponseWriter, r *http.Request, u 
 // handleFavoriteImport reads an uploaded favorite file into memory, which
 // its 8 MiB limit allows, and saves it only once every check has passed.
 func (s *server) handleFavoriteImport(w http.ResponseWriter, r *http.Request, u store.User) {
-	data, err := readFavoriteUpload(r)
+	// SPEC 6.11: like every upload, hold a reserve for the declared length
+	// from before the body is read until the favorite is saved.
+	release, err := reserveFavoriteSpace(r, s.favorites.Dir())
+	if err == nil {
+		defer release()
+	}
+	var data []byte
+	if err == nil {
+		data, err = readFavoriteUpload(r)
+	}
 	var id string
 	if err == nil {
 		id, err = s.favorites.Import(r.Context(), data)
@@ -281,9 +290,12 @@ func (s *server) handleFavoriteImport(w http.ResponseWriter, r *http.Request, u 
 	}
 	var up uploadError
 	var msg i18n.Msg
+	status := http.StatusBadRequest
 	switch {
 	case errors.As(err, &up):
 		msg = up.msg
+	case errors.Is(err, world.ErrNoSpace):
+		status, msg = worldError(err)
 	case errors.Is(err, world.ErrFavoriteFileBad):
 		msg = i18n.M("favorites.import.bad")
 	case errors.Is(err, world.ErrFavoriteNameTaken):
@@ -292,7 +304,17 @@ func (s *server) handleFavoriteImport(w http.ResponseWriter, r *http.Request, u 
 		s.fail(w, r, "import favorite", err)
 		return
 	}
-	s.favoritesPage(w, r, u, http.StatusBadRequest, FavoritesPage{ImportError: msg})
+	s.favoritesPage(w, r, u, status, FavoritesPage{ImportError: msg})
+}
+
+// reserveFavoriteSpace promises the import's declared length on dir's
+// filesystem (SPEC 6.11), as receiveInto does for the other uploads. A body
+// with no declared length is refused first.
+func reserveFavoriteSpace(r *http.Request, dir string) (func(), error) {
+	if r.ContentLength < 0 {
+		return nil, uploadError{i18n.M("worlds.upload.no_length")}
+	}
+	return world.Reserve(dir, uint64(r.ContentLength)) //nolint:gosec // checked not negative above
 }
 
 // readFavoriteUpload returns the form's favorite file, refusing one over

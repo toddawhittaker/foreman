@@ -129,6 +129,10 @@ func NewFavorites(dir string, worlds *Manager, now func() time.Time) (*Favorites
 	return &Favorites{dir: dir, worlds: worlds, now: now}, nil
 }
 
+// Dir is the favorites folder, for the free-space check an import makes
+// before it writes there (SPEC 6.11).
+func (f *Favorites) Dir() string { return f.dir }
+
 // checkFavoriteName trims name and refuses a blank, overlong or
 // control-character name.
 func checkFavoriteName(name string) (string, error) {
