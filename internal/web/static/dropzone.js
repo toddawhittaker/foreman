@@ -195,11 +195,18 @@ document.addEventListener("DOMContentLoaded", () => {
         clear.disabled = false;
       };
       // An answer that loads another page marks the form (swap.js): the bar
-      // stays until that page comes, or until the browser brings this one
-      // back from its back-forward cache.
+      // stays until that page comes, or until swap.js takes the mark off, as
+      // when the browser brings this page back from its back-forward cache or
+      // the load is stopped.
       xhr.addEventListener("loadend", () => {
-        if (!input.form || !input.form.hasAttribute("data-leaving")) return done();
-        window.addEventListener("pageshow", (e) => { if (e.persisted) done(); }, { once: true });
+        const form = input.form;
+        if (!form.hasAttribute("data-leaving")) return done();
+        const left = new MutationObserver(() => {
+          if (form.hasAttribute("data-leaving")) return;
+          left.disconnect();
+          done();
+        });
+        left.observe(form, { attributes: true, attributeFilter: ["data-leaving"] });
       });
     }
 
