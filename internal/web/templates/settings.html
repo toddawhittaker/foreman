@@ -70,11 +70,17 @@
 {{template "message" (message "note" (t "settings.note.running") "class" "settings-note")}}
 {{- end}}
 <div class="settings-main">
+{{- /* A hidden form's autofocus never takes effect, so where the form is hidden (the live Bans and Whitelist sections) its summary is drawn before it (DESIGN 7.2). */}}
+{{- if not .FormShown}}
+{{template "summary" .Problems}}
+{{- end}}
 <form method="post" action="{{.Path}}" class="panel settings" novalidate{{if not .FormShown}} hidden{{end}}{{if and .Editable (not .Problems)}} data-draft="{{$.User}}"{{end}}>
   {{- if .Section}}
   <input type="hidden" name="section" value="{{.Section}}">
   {{- end}}
+  {{- if .FormShown}}
   {{template "summary" .Problems}}
+  {{- end}}
   {{- if .Editable}}
   {{template "required-note"}}
   {{- end}}
