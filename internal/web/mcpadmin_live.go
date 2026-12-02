@@ -150,6 +150,7 @@ func (s *server) mcpPlayerDone(ctx context.Context, req *mcp.CallToolRequest, su
 		out.UntrustedReply = refusal
 		res := mcpText("%s", inEnglish(msg))
 		res.IsError = true
+		res.StructuredContent = errorOut(out)
 		return res, out, nil
 	}
 	done := PlayerResult{WorldName: sum.Name, Action: action, Name: name}.Done()

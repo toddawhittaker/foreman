@@ -265,6 +265,7 @@ func runTwoStep[O any](s *server, req *mcp.CallToolRequest, in any, call confirm
 		if res != nil {
 			res = mcpText("%s", t.moved)
 			res.IsError = true
+			res.StructuredContent = errorOut(out)
 		}
 		return res, out, err
 	}

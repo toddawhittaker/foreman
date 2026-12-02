@@ -318,6 +318,7 @@ func (s *server) mcpSwitch(ctx context.Context, req *mcp.CallToolRequest, in mcp
 		res := mcpText("The switch to %s was refused: the pre-start check found problems, listed in untrusted_problems. "+
 			"Switching without starting, or starting anyway, is offered in Foreman's web UI.", to.Name)
 		res.IsError = true
+		res.StructuredContent = errorOut(out)
 		return res, out, nil
 	}
 	from, by := p.From.ID, mcpActor(req)

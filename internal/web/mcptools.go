@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -75,6 +76,22 @@ func (s *server) mcpWorld(ctx context.Context, id string) (world.Summary, error)
 // mcpText is a result's one-line summary beside its structured content.
 func mcpText(format string, a ...any) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf(format, a...)}}}
+}
+
+// errorOut is a refused call's structured content. Since go-sdk 1.9.0 the
+// SDK drops a typed handler's output on an error result, but a refusal
+// still owes the client its fresh preview and code (SPEC.md section 21). The
+// round trip through a map sorts the keys, as the SDK does for a success.
+func errorOut(out any) any {
+	b, err := json.Marshal(out)
+	if err != nil {
+		return nil
+	}
+	var m map[string]any
+	if json.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	return m
 }
 
 // readOnly marks a tool that changes nothing.

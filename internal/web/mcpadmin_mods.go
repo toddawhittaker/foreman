@@ -312,6 +312,7 @@ func (s *server) mcpChangeMods(ctx context.Context, req *mcp.CallToolRequest, in
 	if why := planRefusal(p); why != "" {
 		res := mcpText("%s", why)
 		res.IsError = true
+		res.StructuredContent = errorOut(out)
 		return res, out, nil
 	}
 	return runTwoStep(s, req, in, call, twoStepTool[mcpChangeModsOut]{
@@ -505,6 +506,7 @@ func (s *server) mcpChangeModSettings(ctx context.Context, req *mcp.CallToolRequ
 	if len(out.UntrustedRefused) > 0 {
 		res := mcpText("%d values were refused, listed in untrusted_refused; nothing was changed.", len(out.UntrustedRefused))
 		res.IsError = true
+		res.StructuredContent = errorOut(out)
 		return res, out, nil
 	}
 	if len(changes) == 0 {
