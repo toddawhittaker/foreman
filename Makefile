@@ -42,7 +42,7 @@ DOCKER_RUN := docker run --rm --init -v $(CURDIR):$(CURDIR) -w $(CURDIR) -u $(sh
 	-e GOLANGCI_LINT_CACHE=$(CACHE)/golangci -e npm_config_cache=$(CACHE)/npm
 
 .PHONY: verify verify-fast check-go fmt-check fmt vet lint test test-pkgs test-shards coverage-floor typecheck build build-fakegame build-fakeportal build-fakeidp image run e2e e2e-deps e2e-report e2e-times \
-	test-game test-game-resources test-catalogue game-images e2e-game vuln ci tidy i18n-hash deploy design-export
+	test-game test-game-resources test-catalogue game-images e2e-game demo demo-check vuln ci tidy i18n-hash deploy design-export
 
 verify: check-go fmt-check vet lint test typecheck
 
@@ -454,6 +454,42 @@ e2e-game: build e2e-deps
 	docker network create $$net >/dev/null && \
 	$(DOCKER_RUN) --network $$net -e FOREMAN_E2E_GAME_NETWORK=$$net --ipc=host -v $(DOCKER_SOCK):/var/run/docker.sock --group-add $$(stat -c %g $(DOCKER_SOCK)) \
 		-w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) sh -c 'npx --no-install tsc --noEmit -p game && npx --no-install playwright test -c game'
+
+# The product demo video (e2e/demo/demo.spec.ts): a scripted walk through
+# the common tasks against the real game images and the real mod portal.
+# make demo-check runs it and saves a screenshot after each scene in
+# .cache/demo/shots; make demo records it and builds
+# .cache/demo/foreman-demo.mp4 with e2e/demo/build.sh, which needs ffmpeg.
+# Mods download with the factorio.com account in DEMO_FACTORIO_USERNAME and
+# DEMO_FACTORIO_TOKEN_FILE (a file holding the token); set them in local.mk.
+# The game publishes UDP 34197 on the host, so no other world may be running.
+# Like e2e-game, it removes the game containers and the network on exit.
+DEMO_FACTORIO_USERNAME ?=
+DEMO_FACTORIO_TOKEN_FILE ?=
+demo-check: DEMO_RECORD := 0
+demo: DEMO_RECORD := 1
+demo demo-check: build e2e-deps
+	$(call CHECK_GAME_IMAGE,$(GAME_IMAGE_2_1))
+	$(call CHECK_GAME_IMAGE,$(GAME_IMAGE_1_1))
+	@test -S $(DOCKER_SOCK) || { echo "$(DOCKER_SOCK) is not a Docker socket. Set DOCKER_SOCK to the host's."; exit 1; }
+	@test -n '$(DEMO_FACTORIO_USERNAME)' && test -r '$(DEMO_FACTORIO_TOKEN_FILE)' || { \
+		echo "Set DEMO_FACTORIO_USERNAME and DEMO_FACTORIO_TOKEN_FILE (a file holding the token), for example in local.mk."; exit 1; }
+	@busy=$$(docker ps --filter publish=34197/udp --format '{{.Names}}'); [ -z "$$busy" ] || { \
+		echo "$$busy holds the game port, UDP 34197. Stop that world first: the demo starts its own."; exit 1; }
+	@mkdir -p $(CACHE)/home $(CACHE)/demo
+	@net=foreman-demo-net-$$$$; \
+	clean() { \
+		docker ps -aq --filter label=io.github.toddawhittaker.foreman.install=$(CACHE)/demo/data | xargs -r docker rm -f -v >/dev/null; \
+		docker network rm $$net >/dev/null 2>&1; \
+		rm -rf $(CACHE)/demo/data; }; \
+	trap clean EXIT; trap 'exit 130' INT TERM; \
+	docker network create $$net >/dev/null && \
+	$(DOCKER_RUN) --network $$net -e FOREMAN_DEMO_NETWORK=$$net -e DEMO_RECORD=$(DEMO_RECORD) \
+		-e FOREMAN_FACTORIO_USERNAME='$(DEMO_FACTORIO_USERNAME)' -e FOREMAN_FACTORIO_TOKEN_FILE=/run/demo-factorio-token \
+		-v '$(DEMO_FACTORIO_TOKEN_FILE)':/run/demo-factorio-token:ro \
+		--ipc=host -v $(DOCKER_SOCK):/var/run/docker.sock --group-add $$(stat -c %g $(DOCKER_SOCK)) \
+		-w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) sh -c 'npx --no-install tsc --noEmit -p demo && npx --no-install playwright test -c demo' \
+		$(if $(filter 1,$(DEMO_RECORD)),&& e2e/demo/build.sh $(CACHE)/demo)
 
 # Build the image from this checkout and recreate only Foreman in a local
 # Compose stack, so the proxy, the sign-in outpost and a running game stay up.
