@@ -185,9 +185,22 @@ func (f *Favorites) save(ctx context.Context, fav Favorite, files FavoriteFiles)
 	if err != nil {
 		return "", err
 	}
+	written := []struct {
+		name string
+		data []byte
+	}{
+		{FavoriteFile, desc},
+		{MapGenSettingsFile, files.MapGenSettings},
+		{MapSettingsFile, files.MapSettings},
+		{ServerSettingsFile, files.ServerSettings},
+		{ModSettingsFile, files.ModSettings},
+	}
 	// SPEC 6.11: reserve what is written, which for an import is the
 	// unpacked files and can be far larger than the upload.
-	need := len(desc) + len(files.MapGenSettings) + len(files.MapSettings) + len(files.ServerSettings) + len(files.ModSettings)
+	need := 0
+	for _, file := range written {
+		need += len(file.data)
+	}
 	release, err := Reserve(f.dir, uint64(need)) //nolint:gosec // a sum of lengths
 	if err != nil {
 		return "", err
@@ -210,16 +223,7 @@ func (f *Favorites) save(ctx context.Context, fav Favorite, files FavoriteFiles)
 			_ = root.RemoveAll(staging)
 		}
 	}()
-	for _, file := range []struct {
-		name string
-		data []byte
-	}{
-		{FavoriteFile, desc},
-		{MapGenSettingsFile, files.MapGenSettings},
-		{MapSettingsFile, files.MapSettings},
-		{ServerSettingsFile, files.ServerSettings},
-		{ModSettingsFile, files.ModSettings},
-	} {
+	for _, file := range written {
 		if len(file.data) == 0 {
 			continue
 		}
