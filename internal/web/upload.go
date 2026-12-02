@@ -104,12 +104,16 @@ func receiveFileWithFields(r *http.Request, root *os.Root, dir, field, spaceDir 
 // which returns it open with its name, and removed by remove when the
 // upload fails.
 func receiveInto(r *http.Request, create func() (*os.File, string, error), remove func(name string) error, field, spaceDir string, limit int64, values map[string]string) (uploaded, error) {
+	// SPEC 6.11: a body with no declared length is refused before the
+	// free-space check. guardUpload does this first on every route; this is
+	// the backstop for a route that forgets it.
+	if r.ContentLength < 0 {
+		return uploaded{}, uploadError{i18n.M("worlds.upload.no_length")}
+	}
 	if r.ContentLength > limit+uploadFraming {
 		return uploaded{}, tooLarge(limit)
 	}
-	// A body of unknown length still needs the reserve free; if it then
-	// fills the disk, bodyError says so and the temp file goes.
-	release, err := world.Reserve(spaceDir, uint64(max(r.ContentLength, 0))) //nolint:gosec // not negative
+	release, err := world.Reserve(spaceDir, uint64(r.ContentLength)) //nolint:gosec // checked not negative above
 	if err != nil {
 		return uploaded{}, err
 	}

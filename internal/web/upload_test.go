@@ -94,6 +94,25 @@ func TestReceiveFileStreamsToTempBesideDestination(t *testing.T) {
 	}
 }
 
+// SPEC 6.11: an upload with no declared length is refused before the
+// free-space check, even on a route that forgot guardUpload.
+func TestReceiveFileRefusesBodyWithNoDeclaredLength(t *testing.T) {
+	dir := t.TempDir()
+	root := openRoot(t, dir)
+	body, ct := multipartBody(t, "save", "a.zip", []byte("zip"))
+	r := uploadRequest(t, body, ct, 1<<20)
+	r.ContentLength = -1 // chunked
+
+	_, err := receiveFile(r, root, ".", "save", dir, 1<<20)
+	var ue uploadError
+	if !errors.As(err, &ue) || ue.msg.Key != "worlds.upload.no_length" {
+		t.Fatalf("no length: want the no_length refusal, got %v", err)
+	}
+	if got := dirNames(t, dir); len(got) != 0 {
+		t.Errorf("left behind: %v", got)
+	}
+}
+
 func TestReceiveFileRefusals(t *testing.T) {
 	dir := t.TempDir()
 	root := openRoot(t, dir)
@@ -101,7 +120,7 @@ func TestReceiveFileRefusals(t *testing.T) {
 	// Over the limit while streaming: nothing is left behind.
 	body, ct := multipartBody(t, "save", "a.zip", bytes.Repeat([]byte("z"), 3000))
 	r := uploadRequest(t, body, ct, 2000)
-	r.ContentLength = -1
+	r.ContentLength = 1000 // the declared length understates the body
 	_, err := receiveFile(r, root, ".", "save", dir, 2000)
 	var ue uploadError
 	if !errors.As(err, &ue) || ue.msg.Key != "worlds.upload.too_large" {
