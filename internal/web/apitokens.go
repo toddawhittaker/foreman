@@ -502,10 +502,14 @@ func (s *server) tokenBanner(r *http.Request, user string) []TokenRow {
 	if user == "" || s.tokens == nil || s.store == nil {
 		return nil
 	}
+	// A request whose browser has gone, as when an in-place answer loads
+	// another page mid-render, cancels these lookups; that is no fault.
 	ctx := r.Context()
 	u, found, err := s.store.UserByUsername(ctx, user)
 	if err != nil {
-		s.log.Warn("read the signed-in user for the token banner", "error", err)
+		if ctx.Err() == nil {
+			s.log.Warn("read the signed-in user for the token banner", "error", err)
+		}
 		return nil
 	}
 	if !found {
@@ -513,7 +517,9 @@ func (s *server) tokenBanner(r *http.Request, user string) []TokenRow {
 	}
 	ts, err := s.tokens.Expiring(ctx, u.ID)
 	if err != nil {
-		s.log.Error("list expiring API tokens", "error", err)
+		if ctx.Err() == nil {
+			s.log.Error("list expiring API tokens", "error", err)
+		}
 		return nil
 	}
 	now := s.now()

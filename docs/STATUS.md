@@ -6283,8 +6283,8 @@ refreshed: the epic branch has no green full CI run yet, and the new
 Serves SPEC 6.11, 14.6 and 17.1, with DESIGN 7.1 and 7.2. Issues #1241,
 #1246 and #1247. The task pull requests were #1256 (the plan), #1257 (C),
 #1258 (B), #1259 (A), #1260 (D), #1261 and #1262 (review fixes for B and
-A), #1263 (review fixes for D), #1265 (the integration review's fixes)
-and #1264 (this closing work).
+A), #1263 (review fixes for D), #1265 (the integration review's fixes),
+#1264 (this closing work) and #1266 (a CI failure on the batch branch).
 
 Rulings:
 
@@ -6327,6 +6327,10 @@ Rulings:
   show, in place, and writes nothing. An oversized import is refused as
   too large first. Making a favorite on a full disk says so beside the
   name.
+- **A gone request logs nothing (#1266).** CI on the batch branch caught
+  the token banner logging an ERROR when a page's browser had left
+  mid-render, as an in-place answer that loads another page can do. A
+  cancelled lookup is no fault, so it is not logged.
 
 ### Gaps
 
