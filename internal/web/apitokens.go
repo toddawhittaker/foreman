@@ -25,6 +25,10 @@ const (
 	pathAPIToken    = PathAPITokens + "/{id}"
 )
 
+// metricsAddress is the path a metrics token reads (SPEC 24.1), shown on
+// its created page.
+const metricsAddress = "/metrics"
+
 // Audit actions of SPEC 12.9.
 const (
 	AuditTokenCreate = "token-create"
@@ -59,12 +63,16 @@ type TokenRow struct {
 	LastUsed time.Time // zero when never used
 	// Mine is true for the signed-in user's own token, which they renew.
 	Mine bool
+	// NeverExpires is true for a metrics token: its Expires is zero, and
+	// it is never renewed (SPEC 12.10, "Period").
+	NeverExpires bool
 }
 
 func tokenRow(t store.APIToken, me int64, now time.Time) TokenRow {
 	return TokenRow{
 		ID: t.ID, Owner: t.Owner, Name: t.Name, Scope: t.Scope, State: auth.State(t, now),
 		Expires: auth.ExpiresAt(t), Created: t.CreatedAt, LastUsed: t.LastUsedAt, Mine: t.UserID == me,
+		NeverExpires: auth.NeverExpires(t),
 	}
 }
 
@@ -102,6 +110,8 @@ func scopeWord(scope string) i18n.Msg {
 		return i18n.M("apitokens.scope.operate")
 	case auth.ScopeAdmin:
 		return i18n.M("apitokens.scope.admin")
+	case auth.ScopeMetrics:
+		return i18n.M("apitokens.scope.metrics")
 	}
 	return i18n.M("apitokens.scope.read")
 }
@@ -112,6 +122,8 @@ func scopeHint(scope string) i18n.Msg {
 		return i18n.M("apitokens.scope.operate.hint")
 	case auth.ScopeAdmin:
 		return i18n.M("apitokens.scope.admin.hint")
+	case auth.ScopeMetrics:
+		return i18n.M("apitokens.scope.metrics.hint")
 	}
 	return i18n.M("apitokens.scope.read.hint")
 }
@@ -145,9 +157,10 @@ type ScopeOption struct {
 }
 
 // Scopes lists the scopes in order, smallest first, the form's checked.
+// Metrics stands outside that ladder, so it comes last (SPEC 12.10).
 func (f TokenForm) Scopes() []ScopeOption {
 	var out []ScopeOption
-	for _, v := range []string{auth.ScopeRead, auth.ScopeOperate, auth.ScopeAdmin} {
+	for _, v := range []string{auth.ScopeRead, auth.ScopeOperate, auth.ScopeAdmin, auth.ScopeMetrics} {
 		out = append(out, ScopeOption{Value: v, Name: scopeWord(v), Hint: scopeHint(v), Checked: v == f.Scope})
 	}
 	return out
@@ -205,9 +218,11 @@ func (APITokensPage) APIPath() string { return pathAPITokenAPI }
 type APITokenCreatedPage struct {
 	Token  TokenRow
 	Secret string
-	// Endpoint is the MCP address and APIBase the REST API's base address.
+	// Endpoint is the MCP address and APIBase the REST API's base address;
+	// for a metrics token both are empty and Metrics is the /metrics address.
 	Endpoint string
 	APIBase  string
+	Metrics  string
 	// AccessOn is true when MCP or REST API access is on; the note shows
 	// only when both are off, a forced-off one counting as off.
 	AccessOn bool
@@ -314,7 +329,9 @@ func (s *server) handleAPITokenCreate(w http.ResponseWriter, r *http.Request, u 
 		return
 	}
 	f := TokenForm{Name: r.PostFormValue("name"), Scope: r.PostFormValue("scope")}
-	if !auth.ScopeIncludes(f.Scope, auth.ScopeRead) {
+	// Read, operate, admin or metrics; the owner's role caps it when the
+	// token is used (SPEC 12.10).
+	if !auth.ScopeIncludes(f.Scope, auth.ScopeRead) && f.Scope != auth.ScopeMetrics {
 		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
 		return
 	}
@@ -340,10 +357,16 @@ func (s *server) handleAPITokenCreate(w http.ResponseWriter, r *http.Request, u 
 	s.audit(r.Context(), actor(u), AuditTokenCreate, "", tokenAudit(t))
 	// Render sends every signed-in page with no-store; the secret is never
 	// cached or shown again (SPEC 14.19).
-	s.page(w, r, http.StatusOK, u.Username, APITokenCreatedPage{
-		Token: tokenRow(t, u.ID, s.now()), Secret: secret, Endpoint: s.publicAddress(r, PathMCP), APIBase: s.publicAddress(r, path.Dir(PathAPITools)),
-		AccessOn: s.accessOn(r.Context(), mcpAccess) || s.accessOn(r.Context(), apiAccess), MCPForced: s.cfg.MCPForcedOff, APIForced: s.cfg.APIForcedOff, Admin: isAdmin(u),
-	})
+	p := APITokenCreatedPage{Token: tokenRow(t, u.ID, s.now()), Secret: secret, Admin: isAdmin(u)}
+	if t.Scope == auth.ScopeMetrics {
+		// MCP and REST API access do not apply to /metrics (SPEC 24.2).
+		p.Metrics, p.AccessOn = s.publicAddress(r, metricsAddress), true
+	} else {
+		p.Endpoint, p.APIBase = s.publicAddress(r, PathMCP), s.publicAddress(r, path.Dir(PathAPITools))
+		p.AccessOn = s.accessOn(r.Context(), mcpAccess) || s.accessOn(r.Context(), apiAccess)
+		p.MCPForced, p.APIForced = s.cfg.MCPForcedOff, s.cfg.APIForcedOff
+	}
+	s.page(w, r, http.StatusOK, u.Username, p)
 }
 
 // tokenAudit is an audit detail naming the token, its owner and its scope
@@ -417,6 +440,9 @@ func (s *server) handleAPITokenRenew(w http.ResponseWriter, r *http.Request, u s
 		return
 	case errors.Is(err, store.ErrTokenRevoked):
 		s.page(w, r, http.StatusConflict, u.Username, ErrorPage{Status: http.StatusConflict, Detail: i18n.M("apitokens.renew.revoked")})
+		return
+	case errors.Is(err, auth.ErrTokenNotRenewable):
+		s.page(w, r, http.StatusConflict, u.Username, ErrorPage{Status: http.StatusConflict, Detail: i18n.M("apitokens.renew.never")})
 		return
 	case err != nil:
 		s.fail(w, r, "renew an API token", err)
