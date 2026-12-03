@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"sync"
 	"time"
 
 	mcpauth "github.com/modelcontextprotocol/go-sdk/auth"
@@ -30,7 +29,8 @@ const snapshotFiguresAge = 5 * time.Minute
 // maxPlayerSeries caps foreman_player_online per world (SPEC 24.8).
 const maxPlayerSeries = 200
 
-// scrapeWait bounds the store reads of one scrape.
+// scrapeWait bounds the store reads of one scrape, and its wait for the
+// folder walk.
 const scrapeWait = 10 * time.Second
 
 // metricsRoutes adds GET /metrics (SPEC 24.1, 24.2). Each request passes,
@@ -93,8 +93,14 @@ type scrapeCollector struct {
 	// tests replace them.
 	status       func(id string) game.Status
 	activeWorlds func(context.Context) ([]string, error)
+	// wait bounds one scrape's reads and walk is the folder walk; tests
+	// replace them.
+	wait time.Duration
+	walk func(context.Context, *world.Manager, time.Time) *folderFigures
 
-	mu      sync.Mutex
+	// turn is held by the scrape that walks; others wait for it, each only
+	// as long as its own bound.
+	turn    chan struct{}
 	figures *folderFigures
 }
 
@@ -111,7 +117,8 @@ type folderFigures struct {
 }
 
 func newScrapeCollector(s *server) *scrapeCollector {
-	c := &scrapeCollector{s: s, status: s.game.Status}
+	c := &scrapeCollector{s: s, status: s.game.Status, wait: scrapeWait, walk: walkFolders,
+		turn: make(chan struct{}, 1)}
 	c.activeWorlds = func(ctx context.Context) ([]string, error) {
 		// One world is active at a time today (SPEC 5.3); the collector
 		// already covers each one in the list.
@@ -142,7 +149,7 @@ func (c *scrapeCollector) Describe(ch chan<- *prometheus.Desc) {
 // Collect implements prometheus.Collector. A part that fails sends an
 // invalid metric, which leaves only that part out (SPEC 24.3).
 func (c *scrapeCollector) Collect(ch chan<- prometheus.Metric) {
-	ctx, cancel := context.WithTimeout(context.Background(), scrapeWait)
+	ctx, cancel := context.WithTimeout(context.Background(), c.wait)
 	defer cancel()
 	ids, err := c.activeWorlds(ctx)
 	if err != nil {
@@ -155,7 +162,7 @@ func (c *scrapeCollector) Collect(ch chan<- prometheus.Metric) {
 	for _, id := range ids {
 		c.collectGame(ch, id, newestGame, gameKnown)
 	}
-	c.collectFolders(ch)
+	c.collectFolders(ctx, ch)
 	if c.s.worlds != nil {
 		if free, err := world.FreeBytes(c.s.worlds.Dirs().Worlds); err != nil {
 			ch <- prometheus.NewInvalidMetric(telemetry.DataVolumeFreeBytes, err)
@@ -180,7 +187,7 @@ func (c *scrapeCollector) collectGame(ch chan<- prometheus.Metric, id, newestGam
 		gauge(telemetry.GameState, oneIf(string(st.State) == state), state)
 	}
 	if !st.StateSince.IsZero() {
-		gauge(telemetry.GameStateSeconds, max(time.Since(st.StateSince).Seconds(), 0))
+		gauge(telemetry.GameStateSeconds, max(c.s.now().Sub(st.StateSince).Seconds(), 0))
 	}
 	// A nil list is unknown, so neither the count nor the names are given;
 	// an empty one is nobody online.
@@ -242,11 +249,16 @@ func playerLabels(online []string) []string {
 
 // collectFolders sends the worlds by state and each world's snapshot
 // figures, from a walk at most snapshotFiguresAge old.
-func (c *scrapeCollector) collectFolders(ch chan<- prometheus.Metric) {
+func (c *scrapeCollector) collectFolders(ctx context.Context, ch chan<- prometheus.Metric) {
 	if c.s.worlds == nil {
 		return
 	}
-	f := c.folderFigures()
+	f, err := c.folderFigures(ctx)
+	if err != nil {
+		ch <- prometheus.NewInvalidMetric(telemetry.Worlds, err)
+		ch <- prometheus.NewInvalidMetric(telemetry.SnapshotsBytes, err)
+		return
+	}
 	if f.worldErr != nil {
 		ch <- prometheus.NewInvalidMetric(telemetry.Worlds, f.worldErr)
 	} else {
@@ -268,23 +280,31 @@ func (c *scrapeCollector) collectFolders(ch chan<- prometheus.Metric) {
 }
 
 // folderFigures returns the cached walk, walking again when it is older
-// than snapshotFiguresAge. Concurrent scrapes wait for one walk.
-func (c *scrapeCollector) folderFigures() *folderFigures {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+// than snapshotFiguresAge. Concurrent scrapes wait for one walk, but no
+// longer than ctx allows, so a stuck walk never queues scrapes without
+// limit. A walk cut short by ctx is not kept.
+func (c *scrapeCollector) folderFigures(ctx context.Context) (*folderFigures, error) {
+	select {
+	case c.turn <- struct{}{}:
+	case <-ctx.Done():
+		return nil, fmt.Errorf("wait for the folder walk: %w", ctx.Err())
+	}
+	defer func() { <-c.turn }()
 	now := c.s.now()
 	if c.figures != nil && now.Sub(c.figures.at) < snapshotFiguresAge && !now.Before(c.figures.at) {
-		return c.figures
+		return c.figures, nil
 	}
-	c.figures = walkFolders(c.s.worlds, now)
-	return c.figures
+	f := c.walk(ctx, c.s.worlds, now)
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("walk the folders: %w", err)
+	}
+	c.figures = f
+	return f, nil
 }
 
-func walkFolders(m *world.Manager, now time.Time) *folderFigures {
+func walkFolders(ctx context.Context, m *world.Manager, now time.Time) *folderFigures {
 	f := &folderFigures{at: now, byState: map[string]int{}, newest: map[string]time.Time{}}
-	// List reads the active world from the store; Background is fine, as
-	// the read is local and short.
-	list, err := m.List(context.Background())
+	list, err := m.List(ctx)
 	if err == nil {
 		for _, w := range list {
 			f.worlds = append(f.worlds, w.ID)

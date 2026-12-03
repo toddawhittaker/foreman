@@ -31,9 +31,15 @@ const mcpMaxBody = 4 << 20
 // waits up to mcpActionWait, plus room for the answer (SPEC 21.5).
 const mcpWriteTime = mcpActionWait + 15*time.Second
 
-// mcpFaultText starts the tool error mcpFail gives for a fault Foreman
-// cannot word, which counts as an error rather than a refusal.
+// mcpFaultText starts the tool error for a fault Foreman cannot word,
+// which toolCallResult counts as an error rather than a refusal.
 const mcpFaultText = "foreman could not "
+
+// mcpFault is the tool error for a fault Foreman cannot word, said only in
+// general terms; mcpFail and mcpWorldFail give it.
+func mcpFault(what string) error {
+	return errors.New(mcpFaultText + what + "; the reason is in its log")
+}
 
 // mcpTokenKey holds the request's API token in the SDK's TokenInfo.
 const mcpTokenKey = "foreman_token"

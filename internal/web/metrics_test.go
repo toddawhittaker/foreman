@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/toddawhittaker/foreman/internal/auth"
 	"github.com/toddawhittaker/foreman/internal/fakegame"
@@ -329,7 +332,9 @@ func TestMetricsScrapeRunningWorld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hn.srv().metrics.status = func(string) game.Status { return runningStatus(id) }
+	st := runningStatus(id)
+	st.StateSince = hn.clock.Now().Add(-90 * time.Second)
+	hn.srv().metrics.status = func(string) game.Status { return st }
 	all := samples(t, scrape(t, hn, metricsSecret(t, hn)))
 	w := map[string]string{"world": id}
 	for _, state := range telemetry.GameStates {
@@ -341,7 +346,7 @@ func TestMetricsScrapeRunningWorld(t *testing.T) {
 			t.Errorf("state %s: %v", state, got)
 		}
 	}
-	if got := one(t, all, "foreman_game_state_seconds", w); got < 89 || got > 120 {
+	if got := one(t, all, "foreman_game_state_seconds", w); got != 90 {
 		t.Errorf("state seconds %v", got)
 	}
 	checks := map[string]float64{
@@ -392,7 +397,7 @@ func TestMetricsScrapeStoppedWorld(t *testing.T) {
 	hn := newHarnessDeps(t, nil, nil, func(d *Deps) { d.Updates = up })
 	id := metricsWorld(t, hn, "Base", 10)
 	hn.srv().metrics.status = func(string) game.Status {
-		return game.Status{World: id, State: game.StateStopped, StateSince: time.Now().Add(-time.Hour)}
+		return game.Status{World: id, State: game.StateStopped, StateSince: hn.clock.Now().Add(-time.Hour)}
 	}
 	secret := metricsSecret(t, hn)
 	all := samples(t, scrape(t, hn, secret))
@@ -682,4 +687,90 @@ func TestMetricsSigninRefused(t *testing.T) {
 	if got := read(telemetry.SigninRateLimited) - limited; got != 1 {
 		t.Errorf("rate-limited refusals %v, want 1", got)
 	}
+}
+
+// SPEC 24.6: trusted headers from a game network count once per refused
+// request, though a long route checks the sign-in twice.
+func TestMetricsSigninHeaderNetworkCountsOnce(t *testing.T) {
+	hn := headerHarnessWithGame(t, "headers", gameNets("10.0.1.0/24"))
+	read := func() float64 {
+		return telemetry.Read("foreman_signin_refused_total", map[string]string{"reason": string(telemetry.SigninHeaderNetwork)})
+	}
+	for _, path := range []string{worldURL(PathGameEvents, "w1"), PathWorlds} {
+		before := read()
+		if rec := hn.get(path, asPeer("10.0.1.200:4000")...); rec.Code != http.StatusForbidden {
+			t.Fatalf("%s: %d", path, rec.Code)
+		}
+		if got := read() - before; got != 1 {
+			t.Errorf("%s: counted %v times, want 1", path, got)
+		}
+	}
+}
+
+// Both fault texts, mcpFail's and mcpWorldFail's, count as errors; a
+// refusal the worlds word counts as refused.
+func TestToolCallResultFaultFromBoth(t *testing.T) {
+	hn := newHarness(t, nil)
+	s := hn.srv()
+	result := func(err error) telemetry.APIResult {
+		return toolCallResult(&mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, nil)
+	}
+	fault := fmt.Errorf("disk on fire")
+	if got := result(s.mcpFail("read the worlds", fault)); got != telemetry.APIError {
+		t.Errorf("mcpFail fault: %v", got)
+	}
+	if got := result(s.mcpWorldFail("rename the world", fault)); got != telemetry.APIError {
+		t.Errorf("mcpWorldFail fault: %v", got)
+	}
+	if got := result(s.mcpWorldFail("rename the world", fs.ErrNotExist)); got != telemetry.APIRefused {
+		t.Errorf("mcpWorldFail no such world: %v", got)
+	}
+}
+
+// SPEC 24.6: a state's seconds come from the clock the controller stamps
+// StateSince with.
+func TestMetricsStateSecondsUseServerClock(t *testing.T) {
+	hn := newHarness(t, nil)
+	id := metricsWorld(t, hn, "Base", 10)
+	hn.srv().metrics.status = func(string) game.Status {
+		return game.Status{World: id, State: game.StateRunning, StateSince: hn.clock.Now().Add(-90 * time.Second)}
+	}
+	if got := one(t, samples(t, scrape(t, hn, metricsSecret(t, hn))), "foreman_game_state_seconds", map[string]string{"world": id}); got != 90 {
+		t.Errorf("state seconds %v, want 90", got)
+	}
+}
+
+// SPEC 24.3: a folder walk that hangs ends with the scrape's bound and
+// leaves only its own metrics out; a scrape waiting behind it gives up too,
+// and the next walk runs once the lock is free.
+func TestMetricsStuckWalkEnds(t *testing.T) {
+	hn := newHarness(t, nil)
+	metricsWorld(t, hn, "Base", 10)
+	secret := metricsSecret(t, hn)
+	c := hn.srv().metrics
+	c.wait = 100 * time.Millisecond
+	normal := c.walk
+	release := make(chan struct{})
+	c.walk = func(ctx context.Context, m *world.Manager, now time.Time) *folderFigures {
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		return normal(ctx, m, now)
+	}
+	done := make(chan []sample, 2)
+	for range 2 {
+		go func() { done <- samples(t, scrape(t, hn, secret)) }()
+	}
+	for range 2 {
+		select {
+		case all := <-done:
+			absent(t, all, "foreman_worlds", map[string]string{"state": "ready"})
+			one(t, all, "foreman_data_volume_free_bytes", nil)
+		case <-time.After(5 * time.Second):
+			t.Fatal("a scrape waited on the stuck walk")
+		}
+	}
+	close(release)
+	one(t, samples(t, scrape(t, hn, secret)), "foreman_worlds", map[string]string{"state": "ready"})
 }

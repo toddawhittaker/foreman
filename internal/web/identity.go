@@ -44,12 +44,8 @@ func (s *server) whoIs(r *http.Request, session func(context.Context, *http.Requ
 	ctx := r.Context()
 	none := nobody
 	fromGame := s.cfg.AuthHeaders && s.fromGame(r)
-	if fromGame && s.headers.Identify(r).Outcome != auth.HeaderNone {
-		// Trusted headers from a game network never sign in (SPEC 12.6).
-		telemetry.SigninRefused(telemetry.SigninHeaderNetwork)
-		if s.gameNetsUnknown() {
-			none = proxyWaiting
-		}
+	if fromGame && s.gameNetsUnknown() && s.hasHeaders(r) {
+		none = proxyWaiting
 	}
 	if s.cfg.AuthHeaders && !fromGame {
 		id := s.headers.Identify(r)
@@ -80,6 +76,11 @@ func (s *server) whoIs(r *http.Request, session func(context.Context, *http.Requ
 		return store.User{}, none, false, err
 	}
 	return u, isSignedIn, false, nil
+}
+
+// hasHeaders reports whether the request carries trusted sign-in headers.
+func (s *server) hasHeaders(r *http.Request) bool {
+	return s.headers.Identify(r).Outcome != auth.HeaderNone
 }
 
 // GameSubnetter gives the address ranges of the networks a game can send
@@ -232,6 +233,12 @@ func (s *server) requireUser(h func(http.ResponseWriter, *http.Request, store.Us
 		if err != nil {
 			s.fail(w, r, "identify user", err)
 			return
+		}
+		// Trusted headers from a game network never sign in (SPEC 12.6).
+		// Counted here, not in whoIs, which may run more than once for one
+		// request; every protected route passes here once (SPEC 24.6).
+		if s.cfg.AuthHeaders && s.fromGame(r) && s.hasHeaders(r) {
+			telemetry.SigninRefused(telemetry.SigninHeaderNetwork)
 		}
 		switch {
 		case state == isSignedIn:

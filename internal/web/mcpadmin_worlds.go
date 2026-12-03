@@ -75,7 +75,7 @@ func (s *server) mcpWorldFail(what string, err error) error {
 	}
 	if status == http.StatusInternalServerError || msg.IsZero() {
 		s.log.Error("mcp: "+what, "error", err)
-		return fmt.Errorf("foreman could not %s; the reason is in its log", what)
+		return mcpFault(what)
 	}
 	return errors.New(inEnglish(msg))
 }
