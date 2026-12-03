@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
+	"unsafe"
 
 	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/game"
@@ -462,5 +464,23 @@ func TestConsoleBlankReplySaysNoReply(t *testing.T) {
 	}
 	if _, list, _ := strings.Cut(rep.body, `class="console-history"`); strings.Contains(list, "<pre") {
 		t.Errorf("the fragment shows a blank reply box:\n%s", rep.body)
+	}
+}
+
+// SPEC 8.4, 16.2: the history keeps at most maxReplyBytes of each reply, so
+// it must not keep the whole reply it was cut from alive. The kept reply is
+// a copy, cut at a character boundary, and is what the response shows.
+func TestConsoleHistoryDoesNotRetainTheUncutReply(t *testing.T) {
+	h := newConsoleHistory()
+	reply := strings.Repeat("a", maxReplyBytes-1) + strings.Repeat("é", 1000)
+	e := h.add("w", consoleEntry{Command: "/c", Reply: reply})
+	kept := h.list("w")[0]
+	for _, got := range []consoleEntry{e, kept} {
+		if !got.Cut || len(got.Reply) != maxReplyBytes-1 || !utf8.ValidString(got.Reply) {
+			t.Fatalf("cut %v, %d bytes, valid %v; want cut to %d bytes", got.Cut, len(got.Reply), utf8.ValidString(got.Reply), maxReplyBytes-1)
+		}
+		if unsafe.StringData(got.Reply) == unsafe.StringData(reply) { //nolint:gosec // compares where two strings start; reads nothing
+			t.Error("the kept reply shares the whole reply's memory")
+		}
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/secret"
@@ -25,9 +26,13 @@ var ErrLogin = errors.New("rcon: the server refused the login")
 // ErrBadCommand is returned for a command that cannot be framed.
 var ErrBadCommand = errors.New("rcon: a command cannot contain a zero byte")
 
+// ErrRetired is returned by a client that was retired.
+var ErrRetired = errors.New("rcon: this connection's game has ended, so nothing more is sent through it")
+
 // Client talks to one RCON server. Create it with New or NewChecked; the
 // zero value is not usable. It dials on the first command and keeps the
-// connection until a call fails; the next call then dials again.
+// connection until a call fails or Close; the next call then dials again.
+// After Retire it never dials again.
 type Client struct {
 	addr     string
 	password secret.Secret
@@ -39,6 +44,9 @@ type Client struct {
 	sem    chan struct{}
 	conn   net.Conn
 	lastID int32
+	// retired is set by Retire, before it waits for a command running now,
+	// so a command waiting its turn is refused too.
+	retired atomic.Bool
 }
 
 // New returns a client for host:port. It does not connect.
@@ -64,6 +72,16 @@ func (c *Client) Close() error {
 	c.sem <- struct{}{}
 	defer func() { <-c.sem }()
 	return c.drop()
+}
+
+// Retire drops the connection, as Close does, and ends the client for
+// good: every later command fails with ErrRetired, without dialling, and a
+// login not yet sent is not sent. Retire a client once its game has ended
+// or been replaced, since another game can come to listen at its address.
+// It waits for a command running now.
+func (c *Client) Retire() error {
+	c.retired.Store(true)
+	return c.Close()
 }
 
 func (c *Client) drop() error {
@@ -93,6 +111,9 @@ func (c *Client) Exec(ctx context.Context, command string) (string, error) {
 		return "", fmt.Errorf("rcon: %w", ctx.Err())
 	}
 	defer func() { <-c.sem }()
+	if c.retired.Load() {
+		return "", ErrRetired
+	}
 
 	reply, err := c.exec(ctx, command)
 	if err != nil {
@@ -156,6 +177,10 @@ func (c *Client) connect(ctx context.Context) (net.Conn, error) {
 			_ = conn.Close()
 			return nil, fmt.Errorf("rcon: check before login: %w", err)
 		}
+	}
+	if c.retired.Load() {
+		_ = conn.Close()
+		return nil, ErrRetired
 	}
 	stop := limit(ctx, conn)
 	defer stop()

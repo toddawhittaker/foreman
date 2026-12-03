@@ -360,3 +360,26 @@ func TestQueryDoesNotWidenThePath(t *testing.T) {
 		t.Errorf("daemon saw %q", got)
 	}
 }
+
+// SPEC 7.3: only an answer from the daemon itself says what it did. No
+// answer, or a gateway's answer in its place, leaves the outcome unknown.
+func TestOutcomeUnknown(t *testing.T) {
+	cases := []struct {
+		err  error
+		want bool
+	}{
+		{&UnreachableError{Target: "unix:///x", Err: errors.New("EOF")}, true},
+		{&APIError{Status: http.StatusBadGateway}, true},
+		{&APIError{Status: http.StatusServiceUnavailable}, true},
+		{&APIError{Status: http.StatusGatewayTimeout}, true},
+		{&APIError{Status: http.StatusInternalServerError, Message: "port is already allocated"}, false},
+		{&APIError{Status: http.StatusNotFound}, false},
+		{&APIError{Status: http.StatusConflict}, false},
+		{context.Canceled, false},
+	}
+	for _, c := range cases {
+		if got := OutcomeUnknown(c.err); got != c.want {
+			t.Errorf("OutcomeUnknown(%v) = %v, want %v", c.err, got, c.want)
+		}
+	}
+}

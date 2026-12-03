@@ -131,6 +131,9 @@ type State struct {
 type Scheduler struct {
 	cfg  Config
 	wake chan struct{}
+	// saveMu makes each Set's write and its taking effect one step, so the
+	// schedule that runs is the one saved last.
+	saveMu sync.Mutex
 
 	mu       sync.Mutex
 	settings store.RestartSchedule
@@ -146,7 +149,11 @@ type Scheduler struct {
 	// cancelled is set when the schedule itself pressed Cancel stop, so a
 	// cancel it did not make is known to be an admin's.
 	cancelled bool
-	restarts  sync.WaitGroup
+	// occurrence counts the set times reached and the schedule turned
+	// off. A look begun under one occurrence changes nothing once another
+	// has begun, so an answer that arrives late acts on nothing.
+	occurrence uint64
+	restarts   sync.WaitGroup
 }
 
 // New loads the schedule. It restarts nothing until Run.
@@ -194,7 +201,8 @@ func (s *Scheduler) Changed() <-chan struct{} {
 }
 
 // Set checks and saves the schedule. A wait under way ends when the
-// schedule is turned off; a countdown already running carries on.
+// schedule is turned off; a countdown already running carries on, and if
+// it is cancelled the wait does not begin again.
 func (s *Scheduler) Set(ctx context.Context, r store.RestartSchedule) error {
 	if r.Minute < 0 || r.Minute >= 24*60 {
 		return ErrMinute
@@ -205,6 +213,8 @@ func (s *Scheduler) Set(ctx context.Context, r store.RestartSchedule) error {
 	if r.LimitHours < 0 || r.LimitHours > MaxLimitHours {
 		return ErrLimit
 	}
+	s.saveMu.Lock()
+	defer s.saveMu.Unlock()
 	now := s.cfg.Now()
 	if err := s.cfg.Store.SetRestartSchedule(ctx, r, now); err != nil {
 		return err
@@ -212,8 +222,11 @@ func (s *Scheduler) Set(ctx context.Context, r store.RestartSchedule) error {
 	r.UpdatedAt = now.UTC().Truncate(time.Second)
 	s.mu.Lock()
 	s.applyLocked(r, true, now)
-	if !r.Enabled && s.st.Phase == PhaseWaiting {
-		s.st = State{}
+	if !r.Enabled {
+		s.occurrence++
+		if s.st.Phase == PhaseWaiting {
+			s.st = State{}
+		}
 	}
 	s.st.Next = s.next
 	s.changedLocked()
@@ -273,7 +286,7 @@ func (s *Scheduler) step(ctx context.Context) time.Duration {
 	switch s.st.Phase {
 	case PhaseWaiting:
 		s.mu.Unlock()
-		return s.wait(ctx)
+		return s.wait(ctx, false)
 	case PhaseCountdown:
 		s.mu.Unlock()
 		return s.watchCountdown(ctx)
@@ -297,6 +310,8 @@ func (s *Scheduler) step(ctx context.Context) time.Duration {
 	limit := time.Duration(s.settings.LimitHours) * time.Hour
 	// A new set time ends yesterday's skipped note.
 	s.st = State{Next: s.next}
+	s.occurrence++
+	occ := s.occurrence
 	s.changedLocked()
 	s.mu.Unlock()
 	if missed {
@@ -304,13 +319,13 @@ func (s *Scheduler) step(ctx context.Context) time.Duration {
 		s.cfg.Log.Info("a scheduled restart was missed while Foreman was not running, and is not made up", "time", due)
 		return pollIdle
 	}
-	return s.begin(ctx, due, limit)
+	return s.begin(ctx, occ, due, limit)
 }
 
 // begin starts the wait for nobody to be online, if the active world's game
 // is running. A game that is stopped, starting, crashed or crash-looping is
 // left alone (SPEC 7.12).
-func (s *Scheduler) begin(ctx context.Context, due time.Time, limit time.Duration) time.Duration {
+func (s *Scheduler) begin(ctx context.Context, occ uint64, due time.Time, limit time.Duration) time.Duration {
 	id, name, ok, err := s.cfg.Active(ctx)
 	if err != nil {
 		// Foreman stopping cancels ctx mid-query; that is not a fault.
@@ -328,19 +343,32 @@ func (s *Scheduler) begin(ctx context.Context, due time.Time, limit time.Duratio
 		return pollIdle
 	}
 	s.mu.Lock()
+	if !s.currentLocked(occ) {
+		s.mu.Unlock()
+		return pollIdle
+	}
 	s.st = State{Next: s.next, Phase: PhaseWaiting, WorldID: id, Since: due, Until: due.Add(limit)}
 	s.worldName, s.startedAt = name, st.StartedAt
 	s.changedLocked()
 	s.mu.Unlock()
-	return s.wait(ctx)
+	return s.wait(ctx, true)
+}
+
+// currentLocked reports whether occurrence occ is still the one under way
+// and the schedule is on: a look begun before the schedule was turned off,
+// or before the wait ended, changes nothing.
+func (s *Scheduler) currentLocked(occ uint64) bool {
+	return s.occurrence == occ && s.settings.Enabled
 }
 
 // wait looks whether anyone is online. Nobody: the countdown begins.
 // Someone, or no answer: the wait goes on until its limit, then today's
-// restart is skipped.
-func (s *Scheduler) wait(ctx context.Context) time.Duration {
+// restart is skipped. first is the look at the set time itself, which
+// with a limit of 0 may still restart an empty server a moment late; any
+// later answer counts only before the limit.
+func (s *Scheduler) wait(ctx context.Context, first bool) time.Duration {
 	s.mu.Lock()
-	id, until, startedAt := s.st.WorldID, s.st.Until, s.startedAt
+	id, until, startedAt, occ := s.st.WorldID, s.st.Until, s.startedAt, s.occurrence
 	s.mu.Unlock()
 
 	st := s.cfg.Game.Status(id)
@@ -353,30 +381,40 @@ func (s *Scheduler) wait(ctx context.Context) time.Duration {
 	// operation: a restart then would be a catch-up (SPEC 7.12).
 	if now := s.cfg.Now(); now.Sub(until) > missedAfter {
 		s.mu.Lock()
-		s.skipLocked(SkipMissed, now)
+		if s.waitingLocked(occ) {
+			s.skipLocked(SkipMissed, now)
+		}
 		s.mu.Unlock()
 		return pollIdle
 	}
 	busy := st.Operation != nil && !st.Operation.Done
 	names, err := s.online(ctx, id)
 	now := s.cfg.Now()
-	if err == nil && len(names) == 0 && !busy {
-		s.startCountdown(ctx, id, now)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// Turned off, or the wait ended, while the game was asked.
+	if !s.waitingLocked(occ) {
+		return pollIdle
+	}
+	if err == nil && len(names) == 0 && !busy && (first || now.Before(until)) {
+		s.startCountdownLocked(ctx, id, now)
 		return pollCountdown
 	}
 	if !now.Before(until) {
-		s.mu.Lock()
 		s.skipLocked(SkipPlayers, now)
-		s.mu.Unlock()
 		return pollIdle
 	}
-	s.mu.Lock()
 	if unasked := err != nil; unasked != s.st.Unasked {
 		s.st.Unasked = unasked
 		s.changedLocked()
 	}
-	s.mu.Unlock()
 	return min(pollWaiting, until.Sub(now))
+}
+
+// waitingLocked reports whether the wait of occurrence occ is still under
+// way.
+func (s *Scheduler) waitingLocked(occ uint64) bool {
+	return s.currentLocked(occ) && s.st.Phase == PhaseWaiting
 }
 
 // online asks the game who is online. An error counts as someone online.
@@ -389,15 +427,16 @@ func (s *Scheduler) online(ctx context.Context, id string) ([]game.Player, error
 // startCountdown restarts the game with the fixed warning, given even
 // with nobody online so a player who joins can be waited for. The restart
 // never asks to start anyway, and refuses when the game stopped or crashed
-// since it was looked at, so the schedule never starts a game.
-func (s *Scheduler) startCountdown(ctx context.Context, id string, now time.Time) {
-	s.mu.Lock()
+// since it was looked at, so the schedule never starts a game. The stop
+// looks once more as the warning ends, after the schedule's last look, and
+// calls itself off when someone is online.
+func (s *Scheduler) startCountdownLocked(ctx context.Context, id string, now time.Time) {
 	s.st.Phase, s.st.CountdownEnds, s.st.Unasked, s.st.Joined = PhaseCountdown, now.Add(Warning), false, ""
 	s.cancelled = false
 	s.changedLocked()
-	s.mu.Unlock()
 	s.restarts.Go(func() {
-		err := s.cfg.Game.Restart(ctx, id, Actor, game.StopOptions{Countdown: Warning, WarnEmpty: true, OnlyRunning: true}, game.StartOptions{})
+		stop := game.StopOptions{Countdown: Warning, WarnEmpty: true, OnlyRunning: true, CancelIfOnline: true}
+		err := s.cfg.Game.Restart(ctx, id, Actor, stop, game.StartOptions{})
 		s.restartEnded(ctx, err)
 	})
 }
@@ -443,13 +482,21 @@ func (s *Scheduler) restartEnded(ctx context.Context, err error) {
 	if s.st.Phase != PhaseCountdown {
 		return
 	}
+	joined, calledOff := errors.AsType[*game.StopJoinedError](err)
 	switch {
 	case err == nil:
 		telemetry.ScheduledRestart(telemetry.RestartDone)
 		s.emitLocked(false)
 		s.st = State{Next: s.next}
+	case !s.settings.Enabled && errors.Is(err, game.ErrStopCancelled):
+		// Turned off during the countdown: the wait does not begin again.
+		s.st = State{Next: s.next}
 	case errors.Is(err, game.ErrStopCancelled) && s.cancelled:
 		s.st.Phase, s.st.CountdownEnds = PhaseWaiting, time.Time{}
+	case calledOff:
+		// The stop found someone online as its warning ended, after the
+		// schedule's last look: the wait begins again, as for a join seen.
+		s.st.Phase, s.st.CountdownEnds, s.st.Joined = PhaseWaiting, time.Time{}, joined.Player
 	case errors.Is(err, game.ErrStopCancelled):
 		// An admin pressed Cancel stop, which skips today's restart (DESIGN 8.15).
 		s.skipLocked(SkipAdmin, s.cfg.Now())

@@ -1107,7 +1107,10 @@ func (t PlayerTable) rows(p ServerPage) []PlayerRow {
 	for _, pl := range t.Players {
 		key := strings.ToLower(pl.Name)
 		r := PlayerRow{Player: pl, World: p.World.ID, AdminKnown: p.Lists.AdminsKnown, AdminListUnreadable: p.Lists.AdminsUnreadable, Admin: p.Lists.Admins[key]}
-		r.Actions = actions && gamesettings.ValidateAdminName(pl.Name) == nil
+		// A name that held a secret is shown as the mask, which is no
+		// player's name: acting on it would only add the mask to the game's
+		// lists (SPEC 14.8).
+		r.Actions = actions && pl.Name != game.Mask && gamesettings.ValidateAdminName(pl.Name) == nil
 		r.Whitelist, r.Whitelisted = p.Lists.WhitelistKept, p.Lists.Whitelisted[key]
 		rows = append(rows, r)
 	}

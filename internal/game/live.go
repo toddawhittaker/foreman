@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/rcon"
@@ -31,6 +32,16 @@ func (c *Controller) execReply(ctx context.Context, rc *rcon.Client, command str
 		return "", fmt.Errorf("%w (%w)", ErrRCONUnreachable, err)
 	}
 	return reply, nil
+}
+
+// retireRCON retires the RCON client of a container that is gone or
+// replaced, if there is one, so it never logs in again wherever its game
+// was (rcon.Client.Retire). Like closeRCON it waits for a command in
+// flight, so it is never done while holding a world's mu.
+func retireRCON(rc *rcon.Client) {
+	if rc != nil {
+		_ = rc.Retire()
+	}
 }
 
 // online asks the game who is on (SPEC 8.1).
@@ -61,9 +72,11 @@ func (c *Controller) liveRCON(w *worldRun) (*rcon.Client, []secret.Secret, error
 
 // Players lists who is online now and for how long (SPEC 8.1). RCON
 // decides who is on; the log's join lines only say since when (SPEC 8.1).
+// A player chooses their own name, so the world's secrets are masked in
+// it, as in the log (SPEC 14.8).
 func (c *Controller) Players(ctx context.Context, id string) ([]Player, error) {
 	w := c.world(id)
-	rc, _, err := c.liveRCON(w)
+	rc, secrets, err := c.liveRCON(w)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +84,35 @@ func (c *Controller) Players(ctx context.Context, id string) ([]Player, error) {
 	if err != nil {
 		return nil, err
 	}
-	return w.joins.Online(names, c.now()), nil
+	return safePlayers(w.joins.Online(names, c.now()), secrets), nil
+}
+
+// safePlayers is ps with each name passed through safePlayerName.
+func safePlayers(ps []Player, secrets []secret.Secret) []Player {
+	for i := range ps {
+		ps[i].Name = safePlayerName(ps[i].Name, secrets...)
+	}
+	return ps
+}
+
+// runSecrets are the secrets of the world's current run, for masking
+// what a player chose, such as their name (SPEC 14.8).
+func (w *worldRun) runSecrets() []secret.Secret {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.secrets
+}
+
+// safePlayerName is name, or Mask in its place when it holds any of the
+// secrets: masking only that part would still show the secret's length
+// and what is around it (SPEC 14.8).
+func safePlayerName(name string, secrets ...secret.Secret) string {
+	for _, s := range secrets {
+		if v := s.Reveal(); v != "" && strings.Contains(name, v) {
+			return Mask
+		}
+	}
+	return name
 }
 
 // Console sends one command the admin typed and returns the game's reply
@@ -95,7 +136,18 @@ func (c *Controller) Console(ctx context.Context, id string, by Actor, command, 
 	if err != nil {
 		return "", "", err
 	}
-	return shown, Redact(reply, secrets...), nil
+	return shown, Redact(maskSecretCommands(reply), secrets...), nil
+}
+
+// maskSecretCommands masks, on each line of a console reply, a command
+// that sets a secret, which a Lua command can print, as the log masks it
+// (SPEC 8.4, 8.6, 14.8).
+func maskSecretCommands(reply string) string {
+	lines := strings.Split(reply, "\n")
+	for i, l := range lines {
+		lines[i] = maskSecretCommand(l)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // saveCount follows the saves the game logs. The game writes one save at
@@ -249,7 +301,19 @@ func (c *Controller) Snapshot(ctx context.Context, id string, by Actor, label st
 // world package takes the "Before restore" snapshot, which is returned as
 // the undo, with any error. It is recorded in the audit log first, and not
 // done when the entry cannot be written (SPEC 12.9).
-func (c *Controller) Restore(ctx context.Context, id string, by Actor, name string, stop StopOptions) (_ world.Snapshot, err error) {
+func (c *Controller) Restore(ctx context.Context, id string, by Actor, name string, stop StopOptions) (world.Snapshot, error) {
+	return c.restore(ctx, id, by, name, stop, false)
+}
+
+// RestoreDeleted is Restore for a world confirmed as deleted, such as from
+// Deleted worlds (SPEC 6.5, 6.6). It refuses with world.ErrNotDeleted a
+// world that is not deleted once its lock is held, so a world restored or
+// made live since the confirmation is left alone.
+func (c *Controller) RestoreDeleted(ctx context.Context, id string, by Actor, name string, stop StopOptions) (world.Snapshot, error) {
+	return c.restore(ctx, id, by, name, stop, true)
+}
+
+func (c *Controller) restore(ctx context.Context, id string, by Actor, name string, stop StopOptions, deletedOnly bool) (_ world.Snapshot, err error) {
 	began := false
 	defer func() {
 		// The operation counts itself once it has begun (SPEC 24.6).
@@ -266,6 +330,15 @@ func (c *Controller) Restore(ctx context.Context, id string, by Actor, name stri
 		return world.Snapshot{}, err
 	}
 	defer unlock()
+	// A world confirmed as deleted is checked again under the lock: another
+	// request may have restored it since.
+	if deletedOnly {
+		if err := c.worlds.FolderThere(id); err == nil {
+			return world.Snapshot{}, world.ErrNotDeleted
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return world.Snapshot{}, err
+		}
+	}
 	// A missing snapshot is refused before the game is stopped.
 	snap, err := c.worlds.Snapshot(id, name)
 	if err != nil {

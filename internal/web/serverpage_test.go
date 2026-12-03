@@ -571,3 +571,25 @@ func TestModsCheckAfterTheChangeReadsFailed(t *testing.T) {
 		t.Errorf("a mod change that changed the world reads Refused:\n%s", html)
 	}
 }
+
+// SPEC 8.2, 14.8: a player's name that held a secret is shown as the mask.
+// The mask is no player's name, so its row offers no kick, ban, admin or
+// whitelist action, which would only write it into the game's lists and
+// the audit log. The other rows keep theirs.
+func TestPlayerRowOfAMaskedNameOffersNoActions(t *testing.T) {
+	p := ServerPage{
+		World:        world.Summary{ID: "w1", Name: "Home"},
+		Status:       game.Status{State: game.StateRunning},
+		PlayersKnown: true,
+		Players:      []game.Player{{Name: game.Mask}, {Name: "carol"}},
+	}
+	rows := p.PlayerRows()
+	if len(rows) != 2 {
+		t.Fatalf("%d rows, want 2", len(rows))
+	}
+	for _, r := range rows {
+		if want := r.Name != game.Mask; r.Actions != want {
+			t.Errorf("row %q offers actions %v, want %v", r.Name, r.Actions, want)
+		}
+	}
+}

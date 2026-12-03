@@ -189,21 +189,41 @@ func (c *Controller) gameEndpoint(ctx context.Context, cont docker.Container) (e
 	return out, nil
 }
 
+// errGameEnded says the game an RCON client was made for no longer runs
+// at its address.
+var errGameEnded = errors.New("the game this RCON connection was made for is no longer running at its address, so Foreman will not log in to whatever listens there now")
+
 // rconClient returns the RCON client for the game in cont, reached at addr
-// (SPEC 4.13, 14.16). For a game in a sidecar's network, each new
-// connection is checked again with gameEndpoint before the login: the
-// sidecar the game joined must still exist, under its ID, at addr on the
-// game network. When Docker reports that holder gone or replaced, no
-// login is sent through the new connection at the cached address. The
-// check is Docker's word at one moment, not proof that nothing changed
-// between it and the login. It uses Docker only, never a world's lock, so
-// holding the client while it runs cannot deadlock with w.mu.
+// (SPEC 4.13, 14.8, 14.16). Each new connection is checked before the
+// login against a fresh look at the game's container, by its ID: it must
+// still be running and reached at addr. Once it has stopped or gone,
+// another game can listen at that address, such as the next world on the
+// same sidecar. For a game in a sidecar's network the check is
+// gameEndpoint's too: the sidecar the game joined must still exist, under
+// its ID, at addr on the game network. When Docker reports otherwise, no
+// login is sent through the new connection. The check is Docker's word at
+// one moment, not proof that nothing changed between it and the login.
+// It uses Docker only, never a world's lock, so holding the client while
+// it runs cannot deadlock with w.mu.
 func (c *Controller) rconClient(cont docker.Container, addr string, pw secret.Secret) *rcon.Client {
-	if !strings.HasPrefix(cont.NetworkMode, "container:") {
-		return rcon.New(addr, pw)
-	}
 	return rcon.NewChecked(addr, pw, func(ctx context.Context) error {
-		ep, err := c.gameEndpoint(ctx, cont)
+		now, err := c.docker.InspectContainer(ctx, cont.ID)
+		if errors.Is(err, docker.ErrNotFound) {
+			return errGameEnded
+		}
+		if err != nil {
+			return err
+		}
+		if now.ID != cont.ID || now.State.Status != "running" {
+			return errGameEnded
+		}
+		if !strings.HasPrefix(now.NetworkMode, "container:") {
+			if !listensAt(now, addr) {
+				return errGameEnded
+			}
+			return nil
+		}
+		ep, err := c.gameEndpoint(ctx, now)
 		if err != nil {
 			return err
 		}
@@ -212,6 +232,19 @@ func (c *Controller) rconClient(cont docker.Container, addr string, pw secret.Se
 		}
 		return nil
 	})
+}
+
+// listensAt reports whether addr is the game's RCON port at one of the
+// addresses Docker gives cont. Any of them will do: Docker lists a
+// container's networks in no fixed order, so a client may have been made
+// with any of its addresses.
+func listensAt(cont docker.Container, addr string) bool {
+	for _, n := range cont.Networks {
+		if n.IPAddress != "" && net.JoinHostPort(n.IPAddress, RCONPort) == addr {
+			return true
+		}
+	}
+	return false
 }
 
 // sharedRCON checks the RCON endpoint in the game's environment against the

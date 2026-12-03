@@ -40,6 +40,7 @@ func (in *instance) reply(command string) string {
 	case "":
 		return ""
 	case "/players online":
+		defer in.joinAfterAsk()
 		in.mu.Lock()
 		defer in.mu.Unlock()
 		out := fmt.Sprintf("Online players (%d):\n", len(in.players))

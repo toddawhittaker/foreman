@@ -732,3 +732,26 @@ func TestSidecarRCONCheckFailureIsRetried(t *testing.T) {
 		t.Errorf("%d logins after the retry, want 1", got-spoke)
 	}
 }
+
+// SPEC 4.13, 14.16: an RCON client's check before a login accepts the
+// game at any address Docker gives its container. A container on two
+// networks has two, and Docker lists them in no fixed order, so the
+// client may have been made with either. An address that is none of them
+// is refused.
+func TestRCONAddressCheckAcceptsAnyOfTheContainersAddresses(t *testing.T) {
+	cont := docker.Container{Networks: map[string]docker.Network{
+		"game":  {IPAddress: "172.20.0.5"},
+		"other": {IPAddress: "172.21.0.7"},
+		"none":  {},
+	}}
+	for _, ip := range []string{"172.20.0.5", "172.21.0.7"} {
+		if !listensAt(cont, net.JoinHostPort(ip, RCONPort)) {
+			t.Errorf("the game at %s was refused", ip)
+		}
+	}
+	for _, addr := range []string{net.JoinHostPort("172.22.0.9", RCONPort), net.JoinHostPort("172.20.0.5", "1"), ":" + RCONPort, ""} {
+		if listensAt(cont, addr) {
+			t.Errorf("address %q was accepted", addr)
+		}
+	}
+}
