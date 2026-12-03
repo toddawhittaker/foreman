@@ -66,6 +66,28 @@ func TestLogHandlerKeepsSecretsRedacted(t *testing.T) {
 	}
 }
 
+// A struct holding a secret in an unexported field: %+v would print the
+// field without calling its methods, so the handler must not use it.
+type launchLike struct {
+	image  string
+	rconPW secret.Secret
+	Ch     chan int // exported, so json.Marshal fails and reaches the fallback
+}
+
+func TestLogHandlerNeverPrintsAStructsHiddenSecret(t *testing.T) {
+	const pw = "hunter2-hidden-field"
+	v := launchLike{image: "factorio", rconPW: secret.New(pw), Ch: make(chan int)}
+	for _, text := range []bool{false, true} {
+		line := logLine(t, text, func(l *slog.Logger) { l.Info("launch", "spec", v, "ptr", &v) })
+		if strings.Contains(line, pw) {
+			t.Errorf("text=%v: a hidden secret was logged: %q", text, line)
+		}
+		if !strings.Contains(line, "<telemetry.launchLike>") {
+			t.Errorf("text=%v: want the type name in place of the struct: %q", text, line)
+		}
+	}
+}
+
 func TestLogHandlerCleansErrorsGroupsAndWithAttrs(t *testing.T) {
 	for _, text := range []bool{false, true} {
 		line := logLine(t, text, func(l *slog.Logger) {

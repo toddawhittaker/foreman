@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"reflect"
 )
 
 // NewLogHandler returns a JSON handler, or a key=value text handler when
@@ -86,11 +87,11 @@ func (h *cleanHandler) anyValue(x any) slog.Value {
 				return slog.StringValue(cleanText(string(b)))
 			}
 		}
-		return slog.StringValue(cleanText(fmt.Sprintf("%+v", x)))
+		return slog.StringValue(cleanText(printed(x)))
 	}
 	b, err := json.Marshal(x)
 	if err != nil {
-		return slog.StringValue(cleanText(fmt.Sprintf("%+v", x)))
+		return slog.StringValue(cleanText(printed(x)))
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.UseNumber()
@@ -107,6 +108,25 @@ func (h *cleanHandler) anyValue(x any) slog.Value {
 		return slog.StringValue(cleanText(string(b)))
 	}
 	return slog.AnyValue(json.RawMessage(out))
+}
+
+// printed writes x with %+v, except a struct that does not print itself:
+// that is written as its type name, because %+v prints a struct's
+// unexported fields without calling their methods, so a secret.Secret held
+// in one would be written in full (SPEC 14.8).
+func printed(x any) string {
+	switch x.(type) {
+	case fmt.Formatter, fmt.Stringer:
+		return fmt.Sprintf("%+v", x)
+	}
+	t := reflect.TypeOf(x)
+	for t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t != nil && t.Kind() == reflect.Struct {
+		return "<" + t.String() + ">"
+	}
+	return fmt.Sprintf("%+v", x)
 }
 
 // cleanJSON cleans every string and key in a decoded JSON document and

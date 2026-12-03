@@ -97,6 +97,9 @@ func TestPurgeDurationsByResult(t *testing.T) {
 	if err := m.DeleteForGood("nope", ok); !errors.Is(err, ErrNotDeleted) {
 		t.Fatalf("not deleted: %v", err)
 	}
+	if err := m.DeleteForGood(id, func(DeletedWorld) error { return ErrWrongName }); !errors.Is(err, ErrWrongName) {
+		t.Fatalf("a mistyped name: %v", err)
+	}
 	if err := m.DeleteForGood(id, func(DeletedWorld) error { return errors.New("stop") }); err == nil {
 		t.Fatal("before's error did not stop the purge")
 	}
@@ -106,5 +109,5 @@ func TestPurgeDurationsByResult(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(m.dirs.Snapshots, id)); err != nil {
 		t.Fatalf("the id's folder must stay: %v", err)
 	}
-	check(1, 1, 1)
+	check(1, 2, 1)
 }
