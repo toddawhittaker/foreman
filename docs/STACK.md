@@ -61,6 +61,10 @@ is a copy and goes stale if they change without it.
   5.6): its `font/opentype` rasteriser and the Go Bold font, because the
   standard library cannot draw text. A committed subset of Noto Sans CJK
   SC Bold (OFL licence, 2.5 KB) covers the Chinese labels (ADR 0011).
+- `github.com/prometheus/client_golang` v1.25.0, direct from Epic 14, for
+  `/metrics` (SPEC 24). It brings in `client_model`, `common`, `procfs`,
+  `google.golang.org/protobuf`, `xxhash`, `perks`, `goautoneg` and
+  `klauspost/compress`, all indirect.
 - govulncheck v1.9.0, run by `make vuln`.
 - CI: GitHub Actions on the `ubuntu-24.04` runner. Every action is
   pinned to a full commit: `actions/checkout` v7.0.1,
@@ -241,8 +245,9 @@ saved.
   library, with the key derived through HKDF from `FOREMAN_SECRET_KEY`.
   Each stored value starts with a version byte so the format can change.
   Hard to undo (ADR 0013).
-- **Logging secrets (SPEC 14.8, 15.1)**: logs use `log/slog` in JSON.
-  Secrets are held in a `Secret` type that always logs as "[redacted]".
+- **Logging secrets (SPEC 14.8, 15.1)**: logs use `log/slog` in JSON, or
+  text with `FOREMAN_LOG_FORMAT`. A wrapping handler cleans every value
+  (SPEC 15.4). Secrets are held in a `Secret` type that always logs as "[redacted]".
 
 ## 8. MCP: the official Go SDK
 
@@ -354,6 +359,13 @@ Rejected:
   The game data the Generate form needs (presets, planets, autoplace
   controls) is read from each image by `go generate ./internal/mapgen` and
   embedded.
+- **Metrics (SPEC 24)**: `prometheus/client_golang` on Foreman's own
+  registry, never the global default. Only `internal/telemetry` and
+  `internal/web/metrics.go` import it. Rejected: a hand-written text
+  format (no dependency, but OpenMetrics, compression and histograms would
+  be mine to get right) and `VictoriaMetrics/metrics` (fewer dependencies,
+  but not the reference library). Reasons for the scope and the read-only
+  scrape are in ADR 0042.
 - **Linting**: golangci-lint v2.
 - **Vulnerability scan**: govulncheck.
 
