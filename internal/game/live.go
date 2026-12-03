@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/rcon"
@@ -71,9 +72,11 @@ func (c *Controller) liveRCON(w *worldRun) (*rcon.Client, []secret.Secret, error
 
 // Players lists who is online now and for how long (SPEC 8.1). RCON
 // decides who is on; the log's join lines only say since when (SPEC 8.1).
+// A player chooses their own name, so the world's secrets are masked in
+// it, as in the log (SPEC 14.8).
 func (c *Controller) Players(ctx context.Context, id string) ([]Player, error) {
 	w := c.world(id)
-	rc, _, err := c.liveRCON(w)
+	rc, secrets, err := c.liveRCON(w)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +84,23 @@ func (c *Controller) Players(ctx context.Context, id string) ([]Player, error) {
 	if err != nil {
 		return nil, err
 	}
-	return w.joins.Online(names, c.now()), nil
+	ps := w.joins.Online(names, c.now())
+	for i := range ps {
+		ps[i].Name = safePlayerName(ps[i].Name, secrets...)
+	}
+	return ps, nil
+}
+
+// safePlayerName is name, or Mask in its place when it holds any of the
+// secrets: masking only that part would still show the secret's length
+// and what is around it (SPEC 14.8).
+func safePlayerName(name string, secrets ...secret.Secret) string {
+	for _, s := range secrets {
+		if v := s.Reveal(); v != "" && strings.Contains(name, v) {
+			return Mask
+		}
+	}
+	return name
 }
 
 // Console sends one command the admin typed and returns the game's reply
