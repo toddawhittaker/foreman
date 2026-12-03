@@ -154,6 +154,12 @@ func (c *Controller) sampleGame(w *worldRun, run runKey, pauseKnown, autoPause b
 	w.sampling = false
 	current := w.containerID == run.container && w.startedAt.Equal(run.started) && w.run.inGame
 	if current {
+		// The game reports the names, and one may be a world secret: the
+		// readings feed the scrape, so they keep them redacted, one entry
+		// per player still (SPEC 14.8, 24.9).
+		for i, name := range s.online {
+			s.online[i] = w.redact(name)
+		}
 		w.readings.take(run, autoPause, s)
 	}
 	w.mu.Unlock()
