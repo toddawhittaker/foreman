@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+
+	"github.com/toddawhittaker/foreman/internal/savefile"
 )
 
 // MaxFavoriteUpload is the size limit of an imported favorite file.
@@ -37,6 +39,13 @@ var favoriteEntryLimits = map[string]int64{
 	ServerSettingsFile: maxConfigFile,
 	ModSettingsFile:    MaxModSettings,
 }
+
+// The most entries and directory header bytes a favorite file may hold,
+// well above its fixed set of files.
+const (
+	maxFavoriteZipEntries  = 32
+	maxFavoriteZipDirBytes = 64 << 10
+)
 
 // Export returns favorite id as a zip of its folder plus the format file.
 // mod-settings.dat goes with it as it is; a mod may keep a token there, so
@@ -108,6 +117,11 @@ func (f *Favorites) Import(ctx context.Context, data []byte) (string, error) {
 // link, an unknown field or a bad value refuses the whole file.
 func readFavoriteZip(data []byte) (Favorite, FavoriteFiles, error) {
 	if len(data) > MaxFavoriteUpload {
+		return Favorite{}, FavoriteFiles{}, ErrFavoriteFileBad
+	}
+	// A favorite holds a few small files; a directory far past that is
+	// refused before zip.NewReader builds it (SPEC 14.6).
+	if savefile.DirOver(bytes.NewReader(data), int64(len(data)), maxFavoriteZipEntries, maxFavoriteZipDirBytes) {
 		return Favorite{}, FavoriteFiles{}, ErrFavoriteFileBad
 	}
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))

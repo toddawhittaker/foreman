@@ -8,7 +8,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/toddawhittaker/foreman/internal/savefile"
 )
 
 // zipBytes is a zip holding entries, each of the given size.
@@ -164,7 +167,7 @@ func emptyEntries(t *testing.T, n int) []byte {
 	return b.Bytes()
 }
 
-// SPEC 14.6: a save zip listing more than maxSaveZipEntries entries is
+// SPEC 14.6: a save zip listing more than savefile.MaxZipEntries entries is
 // refused, one at the limit is read as usual, and a normal save passes.
 func TestCheckSaveZipEntryLimit(t *testing.T) {
 	dir := t.TempDir()
@@ -175,8 +178,8 @@ func TestCheckSaveZipEntryLimit(t *testing.T) {
 	defer func() { _ = root.Close() }()
 	for name, b := range map[string][]byte{
 		"ok.zip":   zipBytes(t, map[string]int{"save/level.dat0": 10}),
-		"max.zip":  emptyEntries(t, maxSaveZipEntries),
-		"over.zip": emptyEntries(t, maxSaveZipEntries+1),
+		"max.zip":  emptyEntries(t, savefile.MaxZipEntries),
+		"over.zip": emptyEntries(t, savefile.MaxZipEntries+1),
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), b, 0o600); err != nil {
 			t.Fatal(err)
@@ -233,5 +236,63 @@ func TestCheckSaveZipRefusesTooManyEntriesZip64(t *testing.T) {
 	}
 	if err := CheckSaveZip(root, "z64.zip"); !errors.Is(err, ErrTooManyEntries) {
 		t.Errorf("a zip64 zip stating 5,000,000 entries: %v, want ErrTooManyEntries", err)
+	}
+}
+
+// commentedZip is a zip of the given entries, each carrying a comment of
+// comment bytes, so its directory is large while its entries are few.
+func commentedZip(t *testing.T, names []string, comment int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	c := strings.Repeat("c", comment)
+	for _, name := range names {
+		if _, err := zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store, Comment: c}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// bigDirNames is enough entry names under prefix for commentedZip with
+// 64 KiB comments to pass savefile.MaxZipDirBytes, far below the entry
+// limit.
+func bigDirNames(prefix string) []string {
+	n := savefile.MaxZipDirBytes/(64<<10) + 8
+	names := make([]string, n)
+	for i := range names {
+		names[i] = fmt.Sprintf("%s%04d", prefix, i)
+	}
+	return names
+}
+
+// SPEC 14.6: a save zip of few entries whose comments make its directory
+// larger than savefile.MaxZipDirBytes is refused before it is read, by
+// CheckSaveZip and by an upload.
+func TestCheckSaveZipRefusesAHugeDirectoryOfFewEntries(t *testing.T) {
+	m, _ := newTestManager(t)
+	id, dir := madeWorld(t, m)
+	data := commentedZip(t, bigDirNames("save/e"), 0xffff)
+	temp := uploadTempBytes(t, m, id, data)
+	root, err := m.OpenWorld(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	if err := CheckSaveZip(root, temp); !errors.Is(err, ErrTooManyEntries) {
+		t.Errorf("CheckSaveZip: %v, want ErrTooManyEntries", err)
+	}
+	if err := m.AddSave(id, "big.zip", temp); !errors.Is(err, ErrTooManyEntries) {
+		t.Errorf("AddSave: %v, want ErrTooManyEntries", err)
+	}
+	assertSavesFolder(t, dir)
+
+	// The same entries with short comments are read as usual.
+	small := uploadTempBytes(t, m, id, commentedZip(t, bigDirNames("save/e"), 10))
+	if err := m.AddSave(id, "small.zip", small); err != nil {
+		t.Errorf("AddSave with short comments: %v", err)
 	}
 }

@@ -6,14 +6,17 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/toddawhittaker/foreman/internal/savefile"
 )
 
 // Refusals of an uploaded save zip (SPEC 14.5, 14.6).
 var (
 	ErrNotZip      = errors.New("this file is not a zip file")
 	ErrUnsafeEntry = errors.New("this zip file holds an entry with an unsafe name, so it was refused")
-	// ErrTooManyEntries refuses a zip that lists more than maxSaveZipEntries
-	// entries.
+	// ErrTooManyEntries refuses a zip whose directory lists more than
+	// savefile.MaxZipEntries entries or more than savefile.MaxZipDirBytes
+	// bytes of headers.
 	ErrTooManyEntries = errors.New("this zip file lists too many entries, so it was refused")
 )
 
@@ -29,17 +32,11 @@ func (e UnpackLimitError) Error() string {
 // own size (SPEC 14.6).
 const maxZipRatio = 50
 
-// maxSaveZipEntries is the most entries a save zip may list, far above any
-// real save. The entries are counted from the zip's end record before its
-// directory is built, so the directory held in memory is bounded
-// (SPEC 14.6).
-const maxSaveZipEntries = 100000
-
 // CheckSaveZip refuses the save zip name inside root when it is not a zip,
-// lists more than maxSaveZipEntries entries, holds an entry name that would
-// leave its folder, or states an unpacked size over maxZipRatio times its
-// own. It counts the entries from the end record before it reads the
-// directory, and reads only the directory, never unpacking the zip
+// has a directory over savefile's entry and header-byte limits, holds an
+// entry name that would leave its folder, or states an unpacked size over
+// maxZipRatio times its own. It measures the directory before it builds it
+// (savefile.CheckZipDir), and reads only the directory, never unpacking the zip
 // (SPEC 14.5, 14.6). AddSave and ImportSave run it
 // themselves; a caller may run it earlier to refuse sooner.
 func CheckSaveZip(root *os.Root, name string) error {
@@ -57,9 +54,10 @@ func checkZip(root *os.Root, name string, maxUnpacked uint64) error {
 	if maxUnpacked == 0 {
 		maxUnpacked = maxZipRatio * uint64(info.Size()) //nolint:gosec // a file size is never negative
 	}
-	// zip.NewReader builds a record for every entry before any check runs,
-	// so a zip of millions of empty entries must be refused before it.
-	if zipEntriesOver(f, info.Size(), maxSaveZipEntries) {
+	// zip.NewReader builds a record for every entry, comments and all,
+	// before any check runs, so a zip of millions of entries or gigabytes of
+	// comments must be refused before it.
+	if savefile.CheckZipDir(f, info.Size()) != nil {
 		return ErrTooManyEntries
 	}
 	zr, err := zip.NewReader(f, info.Size())

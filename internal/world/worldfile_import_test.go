@@ -607,3 +607,44 @@ func TestWorldFileRefusesAnOverBudgetSave(t *testing.T) {
 	}
 	worldsHoldOnly(t, m)
 }
+
+// SPEC 14.6: a world file of few entries whose comments make its directory
+// larger than savefile.MaxZipDirBytes is refused before it is read; the
+// same file with short comments is read.
+func TestWorldFileRefusesAHugeDirectoryOfFewEntries(t *testing.T) {
+	build := func(comment int) []byte {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		c := strings.Repeat("c", comment)
+		add := func(e importEntry) {
+			h := &zip.FileHeader{Name: e.name, Method: zip.Store, Modified: importTime, Comment: c}
+			if e.mode != 0 {
+				h.SetMode(e.mode)
+			}
+			w, err := zw.CreateHeader(h)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write(e.body); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, e := range goodWorldFile() {
+			add(e)
+		}
+		for _, name := range bigDirNames("mods/folder-mod/f") {
+			add(importEntry{name: name})
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	m, _ := newTestManager(t)
+	if _, err := m.ReadWorldFile(stageImport(t, m, build(10)), importLimits); err != nil {
+		t.Fatalf("short comments: %v", err)
+	}
+	if _, err := m.ReadWorldFile(stageImport(t, m, build(0xffff)), importLimits); !errors.Is(err, ErrWorldFileBad) {
+		t.Fatalf("long comments: %v, want ErrWorldFileBad", err)
+	}
+}

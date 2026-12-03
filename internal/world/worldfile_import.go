@@ -224,7 +224,8 @@ func (wf *worldFile) check(lim WorldFileLimits) error {
 	if !info.Mode().IsRegular() || size <= 0 || size > MaxWorldFile {
 		return ErrWorldFileBad
 	}
-	if zipEntriesOver(wf.f, size, maxWorldFileEntries) {
+	// Measure the directory before zip.NewReader builds it (SPEC 14.6).
+	if savefile.DirOver(wf.f, size, maxWorldFileEntries, savefile.MaxZipDirBytes) {
 		return ErrWorldFileBad
 	}
 	zr, err := zip.NewReader(wf.f, size)
