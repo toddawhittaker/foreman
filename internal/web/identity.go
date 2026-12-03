@@ -10,6 +10,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/auth"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 type signedIn int
@@ -43,8 +44,12 @@ func (s *server) whoIs(r *http.Request, session func(context.Context, *http.Requ
 	ctx := r.Context()
 	none := nobody
 	fromGame := s.cfg.AuthHeaders && s.fromGame(r)
-	if fromGame && s.gameNetsUnknown() && s.headers.Identify(r).Outcome != auth.HeaderNone {
-		none = proxyWaiting
+	if fromGame && s.headers.Identify(r).Outcome != auth.HeaderNone {
+		// Trusted headers from a game network never sign in (SPEC 12.6).
+		telemetry.SigninRefused(telemetry.SigninHeaderNetwork)
+		if s.gameNetsUnknown() {
+			none = proxyWaiting
+		}
 	}
 	if s.cfg.AuthHeaders && !fromGame {
 		id := s.headers.Identify(r)
