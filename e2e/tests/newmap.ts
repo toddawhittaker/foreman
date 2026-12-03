@@ -12,8 +12,9 @@ export const planetPictures = (page: Page) => page.getByRole("region", { name: "
 // Makes a world on /generate and opens its step 3, returning the world id.
 // Generate lands on the world page, or on its Mods tab once step 1 is
 // split off; the id is read from either address. step1 fills step 1's own
-// fields (name, version, Space Age) before the world is made.
-export async function openNewMap(page: Page, opts: { name?: string; step1?: (page: Page) => Promise<void> } = {}): Promise<string> {
+// fields (name, version, Space Age) before the world is made. noScript
+// presses the button a browser without script reads the form with.
+export async function openNewMap(page: Page, opts: { name?: string; step1?: (page: Page) => Promise<void>; noScript?: boolean } = {}): Promise<string> {
   await page.goto("/generate");
   await page.locator("#generate-name").fill(opts.name ?? "New world");
   if (opts.step1) await opts.step1(page);
@@ -21,6 +22,7 @@ export async function openNewMap(page: Page, opts: { name?: string; step1?: (pag
   await expect(page).toHaveURL(/\/worlds\/[^/?#]+(\/mods)?(\?|$)/);
   const id = new URL(page.url()).pathname.split("/")[2];
   await page.goto(newMapPath(id));
+  if (opts.noScript) await page.locator("#newmap-wait").click();
   await expect(page.locator("#generate-form")).toBeVisible({ timeout: 60_000 });
   return id;
 }

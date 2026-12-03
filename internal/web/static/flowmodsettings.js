@@ -9,6 +9,8 @@
   const buttons = () => document.querySelectorAll("#mod-settings-form button[type=submit]");
   document.addEventListener("submit", (e) => {
     if (e.defaultPrevented || !e.target.closest("#mod-settings-form")) return;
+    // The button that reads the form saves nothing.
+    if (e.target.querySelector("#mod-settings-wait")) return;
     // After the submit, so the button's own press still sends the form.
     setTimeout(() => {
       buttons().forEach((b) => { b.disabled = true; b.setAttribute("aria-busy", "true"); });

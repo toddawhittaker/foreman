@@ -435,8 +435,8 @@ func TestSetupTakesAnyHostWithoutPublicURL(t *testing.T) {
 // the username.
 func TestUnusableHashLogsUserIDNotName(t *testing.T) {
 	hn := newHarness(t, nil)
-	u := hn.addUser("alice", testPassword)
-	if err := hn.store.SetPasswordHash(context.Background(), u.ID, "not-a-hash"); err != nil {
+	u, err := hn.store.CreateUser(context.Background(), "alice", "not-a-hash", hn.clock.Now())
+	if err != nil {
 		t.Fatal(err)
 	}
 	if rec := hn.post(PathSignIn, signInForm("alice", testPassword)); rec.Code != http.StatusUnauthorized {

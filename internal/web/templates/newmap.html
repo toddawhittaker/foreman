@@ -4,11 +4,10 @@
 {{- if .Page.ShowForm}}<script src="{{static "generateshared.js"}}" defer></script><script src="{{static "generate.js"}}" defer></script><script src="{{static "toggletip.js"}}" defer></script>
 {{- if .Page.CanPreview}}<script src="{{static "viewer.js"}}" defer></script><script src="{{static "largeview.js"}}" defer></script><script src="{{static "preview.js"}}" defer></script>{{end}}
 {{- else if .Page.Loading}}
-{{- /* With script the form part is loaded after the page; without it the page
-     reloads itself and the server waits for the planet list (SPEC 5.6). */}}
+{{- /* With script the form part is loaded after the page; without it a
+     button posts for the page with the form (SPEC 5.6, 14.7). */}}
 <script src="{{static "generateshared.js"}}" defer></script><script src="{{static "generate.js"}}" defer></script><script src="{{static "toggletip.js"}}" defer></script>
 {{- if .Page.CanPreview}}<script src="{{static "viewer.js"}}" defer></script><script src="{{static "largeview.js"}}" defer></script><script src="{{static "preview.js"}}" defer></script>{{end}}
-<noscript><meta http-equiv="refresh" content="0; url={{.Page.WaitPath}}"></noscript>
 {{- end}}{{end}}
 
 
@@ -29,11 +28,15 @@
 {{- end}}
 {{- if .Loading}}
 {{- /* The script writes the text into the live region once the page has loaded, so it is said once (SPEC 17.19). */}}
-<div id="newmap-load" hx-get="{{.WaitPath}}" hx-trigger="load" hx-select="#newmap-body" hx-target="this" hx-swap="outerHTML">
+{{- /* With AskFirst the request may be another site's, so only the button reads the planet list, which can start a game run (SPEC 14.7). */}}
+<div id="newmap-load"{{if not .AskFirst}} hx-get="{{.WaitPath}}" hx-trigger="load" hx-select="#newmap-body" hx-target="this" hx-swap="outerHTML"{{end}}>
+  {{- if not .AskFirst}}
   <p role="status" class="visually-hidden" id="newmap-load-status" data-text="{{t "newmap.loading"}}"></p>
   {{- /* Seen, not read: the status line above says the sentence once. */}}
   <div class="js-only" aria-hidden="true">{{template "working" (t "newmap.loading")}}</div>
-  <p><a href="{{.WaitPath}}">{{t "newmap.loading_link"}}</a></p>
+  {{- end}}
+  {{- /* It posts, so another site's page cannot start the run; the script replaces the whole block. */}}
+  <form method="post" action="{{.ReadPath}}"><button type="submit" id="newmap-wait">{{t "newmap.loading_link"}}</button></form>
 </div>
 {{- else}}
 <div id="newmap-body" data-ready="{{t "newmap.ready"}}">

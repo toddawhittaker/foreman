@@ -64,16 +64,32 @@ func (m *SessionManager) cookie(value string, maxAge int) *http.Cookie {
 // Start creates a session for the user and sets the cookie on w. The
 // cookie has no Expires, so the browser drops it when it closes.
 func (m *SessionManager) Start(ctx context.Context, w http.ResponseWriter, userID int64) error {
+	_, err := m.StartIf(ctx, w, func(ctx context.Context, tokenHash string, now time.Time) (bool, error) {
+		return true, m.store.CreateSession(ctx, tokenHash, userID, now)
+	})
+	return err
+}
+
+// StartIf is Start for a session that may be stored only while a condition
+// holds, such as the password a sign-in checked still being the user's.
+// create stores the session under its token hash, or reports false and
+// stores nothing; the cookie is set only when it stored one.
+func (m *SessionManager) StartIf(ctx context.Context, w http.ResponseWriter,
+	create func(ctx context.Context, tokenHash string, now time.Time) (bool, error),
+) (started bool, err error) {
 	raw := make([]byte, tokenBytes)
 	if _, err := rand.Read(raw); err != nil {
-		return fmt.Errorf("auth: read random session token: %w", err)
+		return false, fmt.Errorf("auth: read random session token: %w", err)
 	}
 	token := base64.RawURLEncoding.EncodeToString(raw)
-	if err := m.store.CreateSession(ctx, hashToken(token), userID, m.now()); err != nil {
-		return fmt.Errorf("auth: create session: %w", err)
+	created, err := create(ctx, hashToken(token), m.now())
+	if err != nil {
+		return false, fmt.Errorf("auth: create session: %w", err)
 	}
-	http.SetCookie(w, m.cookie(token, 0))
-	return nil
+	if created {
+		http.SetCookie(w, m.cookie(token, 0))
+	}
+	return created, nil
 }
 
 // requestTokenHash returns the stored hash for the request's cookie, or ""

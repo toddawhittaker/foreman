@@ -196,6 +196,7 @@
   "mods.settings.edit.default_empty": "По умолчанию в моде: пусто",
   "mods.settings.edit.default_color": "По умолчанию в моде: {color}, непрозрачность {alpha}",
   "mods.settings.edit.retry": "Попробовать снова",
+  "mods.settings.edit.another_site": "Эта страница открыта с другого сайта, например со страницы входа, поэтому Foreman нужен ещё один щелчок, прежде чем запустить игру и прочитать настройки.",
   "mods.settings.edit.upload_link": "Загрузить mod-settings.dat на вкладке «Моды»",
   "mods.settings.edit.unreadable": "Foreman не может прочитать mod-settings.dat этого мира, поэтому не может показать настройки.",
   "mods.settings.edit.run.no_image": "Образ игры для Factorio {version} не скачан, а он нужен Foreman, чтобы прочитать настройки модов. Скачайте образ игры и попробуйте снова.",

@@ -34,12 +34,10 @@ func (FlowModSettingsPage) navItem() string      { return PathWorlds }
 // Path is where the form posts and the retry goes.
 func (p FlowModSettingsPage) Path() string { return flowModSettingsPath(p.World.ID) }
 
-// FormPath is the form part, which can take a game run.
+// FormPath is the form part, which can take a game run. A post there
+// answers with step 3, the form read first, for a browser without script
+// (SPEC 5.6, 9.6).
 func (p FlowModSettingsPage) FormPath() string { return p.Path() + "/form" }
-
-// WaitPath is step 3 with the form read before it answers, for a browser
-// without script (SPEC 5.6, 9.6).
-func (p FlowModSettingsPage) WaitPath() string { return p.Path() + "?" + newMapWaitQuery + "=1" }
 
 // SkipPath is step 4, the map settings.
 func (p FlowModSettingsPage) SkipPath() string { return newMapPath(p.World.ID) }
@@ -62,9 +60,11 @@ func (p FlowModSettingsPage) Back() FlowLink { return flowBack(p.Steps()) }
 func (FlowModSettingsPage) InFlow() bool { return true }
 
 func (s *server) flowModSettingsRoutes() {
-	s.mux.HandleFunc("GET "+PathFlowModSettings, s.requireUser(s.handleFlowModSettings))
-	// A definitions cache miss runs the game, as on the mod settings page.
+	s.mux.HandleFunc("GET "+PathFlowModSettings, s.requireUser(s.thisSiteOnly(fromThisSite, s.handleFlowModSettings)))
+	// A definitions cache miss runs the game, as on the mod settings page,
+	// and a browser without script posts for the page with the form in it.
 	s.handleLong("GET "+PathFlowModSettings+"/form", s.requireUser(s.handleFlowModSettingsForm))
+	s.handleLong("POST "+PathFlowModSettings+"/form", s.requireUser(s.handleFlowModSettingsRead))
 	s.handleUpload("POST "+PathFlowModSettings, fixedLimit(MaxSettingsUpload), s.requireUser(s.handleFlowModSettingsSave))
 }
 
@@ -108,8 +108,9 @@ func (s *server) flowModSettingsPage(ctx context.Context, lang string, p NewMapP
 }
 
 // handleFlowModSettings shows step 3, whose form loads after it. A world
-// with only built-in mods goes straight on to step 4. Without script the
-// page reloads itself with wait, and the server answers with the form.
+// with only built-in mods goes straight on to step 4. A browser without
+// script posts for the form, and a request that cannot be told from
+// another site's navigation gets a button to read it (SPEC 5.6, 14.7).
 func (s *server) handleFlowModSettings(w http.ResponseWriter, r *http.Request, u store.User) {
 	np, ok := s.newMapWorld(w, r, u)
 	if !ok {
@@ -119,8 +120,19 @@ func (s *server) handleFlowModSettings(w http.ResponseWriter, r *http.Request, u
 		http.Redirect(w, r, skippedPath(np.World.ID), http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
 		return
 	}
-	if r.URL.Query().Get(newMapWaitQuery) == "" {
-		s.page(w, r, http.StatusOK, u.Username, FlowModSettingsPage{ModSettingsPage{World: np.World}})
+	s.page(w, r, http.StatusOK, u.Username, FlowModSettingsPage{ModSettingsPage{World: np.World, AskFirst: !mayStartRun(r)}})
+}
+
+// handleFlowModSettingsRead is step 3 with the form read first. It is a
+// post, so the cross-origin check keeps another site's page from starting
+// the run (SPEC 5.6, 14.7).
+func (s *server) handleFlowModSettingsRead(w http.ResponseWriter, r *http.Request, u store.User) {
+	np, ok := s.newMapWorld(w, r, u)
+	if !ok {
+		return
+	}
+	if np.NoModSettings {
+		http.Redirect(w, r, skippedPath(np.World.ID), http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
 		return
 	}
 	p, ok := s.loadFlowModSettings(w, r, np)
@@ -134,11 +146,23 @@ func (s *server) handleFlowModSettings(w http.ResponseWriter, r *http.Request, u
 	s.page(w, s.withWorldIcons(r, np.World.ID), http.StatusOK, u.Username, p)
 }
 
-// handleFlowModSettingsForm is the form part. With no startup setting it
-// sends the browser on to step 4 (SPEC 5.6).
+// handleFlowModSettingsForm is the form part, for the page's own script
+// only, as the mod settings page's is. With no startup setting it sends
+// the browser on to step 4 (SPEC 5.6, 14.7).
 func (s *server) handleFlowModSettingsForm(w http.ResponseWriter, r *http.Request, u store.User) {
 	np, ok := s.newMapWorld(w, r, u)
 	if !ok {
+		return
+	}
+	// A navigation here, such as the language menu's way back from the
+	// page a post answered, gets the page. It starts nothing, so it comes
+	// before the check, whose retry link would lead back here.
+	if !isHTMX(r) {
+		http.Redirect(w, r, flowModSettingsPath(np.World.ID), http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
+		return
+	}
+	if !mayStartRun(r) {
+		s.anotherSite(w, r, u)
 		return
 	}
 	p, ok := s.loadFlowModSettings(w, r, np)

@@ -4,6 +4,7 @@ package web
 // password (SPEC 12.12).
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -308,6 +309,7 @@ func (s *server) handlePasswordChange(w http.ResponseWriter, r *http.Request, u 
 		return
 	}
 	s.limiter.Succeed(u.Username, client)
+	passwordChecked()
 
 	hash, err := auth.Hash(next)
 	if err != nil {
@@ -319,12 +321,24 @@ func (s *server) handlePasswordChange(w http.ResponseWriter, r *http.Request, u 
 		s.fail(w, r, "check the session", err)
 		return
 	}
-	if err := s.store.SetPasswordEndSessions(ctx, u.ID, hash); err != nil {
+	// The change is made only while the hash checked above is still the
+	// user's, so of two changes that checked the same password only the
+	// first is made, and the new session only while the new hash stands
+	// (SPEC 12.12).
+	changed, err := s.store.ChangePasswordEndSessions(ctx, u.ID, u.PasswordHash, hash)
+	if err != nil {
 		s.fail(w, r, "set password", err)
 		return
 	}
+	if !changed {
+		s.log.Info("password change: the password changed meanwhile", "client", client)
+		refuse(http.StatusConflict, PasswordForm{CurrentError: i18n.M("users.password.current.wrong")}, i18n.Msg{})
+		return
+	}
 	if hadSession {
-		err = s.sessions.Start(ctx, w, u.ID)
+		_, err = s.sessions.StartIf(ctx, w, func(ctx context.Context, tokenHash string, now time.Time) (bool, error) {
+			return s.store.CreateSessionIfPassword(ctx, tokenHash, u.ID, hash, "", now)
+		})
 	}
 	if err != nil {
 		s.fail(w, r, "start a session after a password change", err)

@@ -364,22 +364,6 @@ func TestUserLookups(t *testing.T) {
 	}
 }
 
-func TestSetPasswordHash(t *testing.T) {
-	s, _ := openTemp(t)
-	ctx := context.Background()
-	u, _ := s.CreateUser(ctx, "ann", "old", t0)
-	if err := s.SetPasswordHash(ctx, u.ID, "new"); err != nil {
-		t.Fatal(err)
-	}
-	got, _, _ := s.UserByID(ctx, u.ID)
-	if got.PasswordHash != "new" {
-		t.Errorf("hash = %q, want new", got.PasswordHash)
-	}
-	if err := s.SetPasswordHash(ctx, u.ID+100, "x"); err == nil {
-		t.Error("expected an error for a missing user")
-	}
-}
-
 func TestRoleIsChecked(t *testing.T) {
 	s, _ := openTemp(t)
 	_, err := s.db.Exec("INSERT INTO users (username, role, created_at) VALUES ('x', 'viewer', 0)")
@@ -494,9 +478,6 @@ func TestClosedStoreReturnsErrors(t *testing.T) {
 	}
 	if _, _, err := s.UserByID(ctx, 1); err == nil {
 		t.Error("UserByID: expected an error")
-	}
-	if err := s.SetPasswordHash(ctx, 1, "x"); err == nil {
-		t.Error("SetPasswordHash: expected an error")
 	}
 	if err := s.CreateSession(ctx, "a", 1, t0); err == nil {
 		t.Error("CreateSession: expected an error")

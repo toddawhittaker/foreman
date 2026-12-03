@@ -882,7 +882,7 @@ test.describe("without script", () => {
 
   test("the tabs stack, and a new preset is filled before the settings are saved", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!);
-    const id = await openNewMap(page, { name: "Hard" });
+    const id = await openNewMap(page, { name: "Hard", noScript: true });
     for (const p of ["resources", "terrain", "enemy", "advanced"]) await expect(page.locator(`#panel-${p}`)).toBeVisible();
     await expect(page.locator(".tabset")).toBeHidden();
     await expect(page.getByRole("button", { name: "Random seed" })).toBeHidden();
@@ -897,6 +897,7 @@ test.describe("without script", () => {
 
     // Reset works by a round trip.
     await page.goto(newMapPath(id));
+    await page.locator("#newmap-wait").click();
     await page.getByLabel("Width").fill("64");
     await page.locator("#generate-seed").fill("not a number");
     await page.getByRole("button", { name: "Finish" }).click(); // a bad seed: shown again, changed

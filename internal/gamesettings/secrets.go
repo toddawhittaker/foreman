@@ -51,6 +51,67 @@ func StripSecrets(b []byte) (stripped []byte, set map[string]bool) {
 	return rebuild(b, root, func(m member) bool { return !isSecretKey(m.key) }), set
 }
 
+// StripSecretsKeepLines is StripSecrets for text an admin typed and is
+// shown again: each secret member gives way to the line breaks it spanned,
+// so every other line keeps its number and an error can still name it.
+// removed is true when a secret member was taken out. Input that is not
+// one JSON object yields nil.
+func StripSecretsKeepLines(b []byte) (out []byte, removed bool) {
+	if len(b) > MaxBytes {
+		return nil, false
+	}
+	root, fe := parse(b)
+	if fe != nil {
+		return nil, false
+	}
+	var buf bytes.Buffer
+	buf.Write(b[:root.start+1])
+	rest := root.start + 1
+	first := true
+	for _, m := range root.members {
+		rest = m.node.end
+		if isSecretKey(m.key) {
+			buf.Write(lineBreaks(b[m.lead:m.node.end]))
+			removed = true
+			continue
+		}
+		seg := b[m.lead:m.keyStart]
+		if i := bytes.IndexByte(seg, ','); i >= 0 {
+			buf.Write(lineBreaks(seg[:i]))
+			seg = seg[i+1:]
+		}
+		if !first {
+			buf.WriteByte(',')
+		}
+		first = false
+		buf.Write(seg)
+		buf.Write(b[m.keyStart:m.node.end])
+	}
+	buf.Write(b[rest:])
+	return buf.Bytes(), removed
+}
+
+// MayNameSecret reports whether text that is not JSON may hold a secret, so
+// it must not be shown again: a secret key's name appears anywhere in it,
+// in any case and quoted or not, since broken text need not quote a key
+// the usual way; or it holds a \u escape, which could spell one.
+func MayNameSecret(b []byte) bool {
+	if bytes.Contains(b, []byte(`\u`)) {
+		return true
+	}
+	lower := bytes.ToLower(b)
+	for _, k := range SecretKeys {
+		if bytes.Contains(lower, []byte(k)) {
+			return true
+		}
+	}
+	return false
+}
+
+func lineBreaks(b []byte) []byte {
+	return bytes.Repeat([]byte{'\n'}, bytes.Count(b, []byte{'\n'}))
+}
+
 // MergeSecrets puts back into edited every secret key that current has a
 // value for and edited lacks, so saving what StripSecrets produced keeps the
 // secrets. A secret key present in edited wins, which is how an admin sets,

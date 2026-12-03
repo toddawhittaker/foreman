@@ -81,6 +81,7 @@
   "settings.raw.label": "Zawartość {file}",
   "settings.raw.hint": "Jeden obiekt JSON, do {size}. Foreman sprawdza znane sobie klucze, a pozostałe zapisuje bez zmian.",
   "settings.raw.secrets": "Hasło gry, hasło factorio.com i token nie są tu pokazane. Zostają zachowane, dopóki ten tekst nie nada kluczowi nowej wartości. Pusta wartość je usuwa.",
+  "settings.raw.secrets_removed": "Wpisane hasło lub token zostały usunięte, aby nie pokazywać ich ponownie. Przed zapisaniem trzeba wpisać je jeszcze raz.",
   "settings.raw.unreadable": "Foreman nie może odczytać {file} jako JSON, więc jego tekst nie jest pokazany, bo mógłby zawierać hasło. Zapis zastąpi cały plik.",
   "settings.err.with_line": "{problem} Wiersz brzmi: {text}",
   "settings.err.syntax": "Wiersz {line}: to nie jest poprawny JSON. Należy sprawdzić, czy nie brakuje tu przecinka, cudzysłowu lub nawiasu.",

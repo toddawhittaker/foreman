@@ -166,6 +166,7 @@
   "mods.settings.edit.default_empty": "模组默认值：空",
   "mods.settings.edit.default_color": "模组默认值：{color}，不透明度 {alpha}",
   "mods.settings.edit.retry": "重试",
+  "mods.settings.edit.another_site": "此页面是从其他网站（例如登录页）打开的，因此 Foreman 需要再点击一次，才会运行游戏来读取设置。",
   "mods.settings.edit.upload_link": "在“模组”标签页上传 mod-settings.dat",
   "mods.settings.edit.unreadable": "Foreman 无法读取此世界的 mod-settings.dat，因此无法显示设置。",
   "mods.settings.edit.run.no_image": "Factorio {version} 的游戏镜像尚未下载，而 Foreman 需要它来读取模组设置。请先下载游戏镜像，然后重试。",

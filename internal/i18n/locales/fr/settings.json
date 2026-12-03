@@ -81,6 +81,7 @@
   "settings.raw.label": "Contenu de {file}",
   "settings.raw.hint": "Un objet JSON, jusqu’à {size}. Foreman vérifie les clés qu’il connaît et enregistre les autres telles quelles.",
   "settings.raw.secrets": "Le mot de passe de la partie, le mot de passe factorio.com et le jeton ne sont pas affichés ici. Ils sont conservés tant que ce texte ne donne pas de nouvelle valeur à une clé. Une valeur vide les supprime.",
+  "settings.raw.secrets_removed": "Le mot de passe ou le jeton saisi a été retiré pour ne pas être affiché à nouveau. Saisissez-le de nouveau avant d’enregistrer.",
   "settings.raw.unreadable": "Foreman ne peut pas lire {file} comme du JSON, donc son texte n’est pas affiché, au cas où il contiendrait un mot de passe. L’enregistrement remplace tout le fichier.",
   "settings.err.with_line": "{problem} La ligne indique : {text}",
   "settings.err.syntax": "Ligne {line} : ce n’est pas du JSON valide. Vérifiez s’il manque ici une virgule, un guillemet ou une accolade.",

@@ -34,6 +34,21 @@ func TestDiff(t *testing.T) {
 				{Key: "o.a", Kind: KindRemoved, Old: "1"},
 				{Key: "o.b", Kind: KindRemoved, Old: "2"},
 			}},
+		{name: "a dotted key becomes an object", old: `{"mod.option": 1}`, new: `{"mod": {"option": 1}}`,
+			want: []Change{
+				{Key: "mod.option", Kind: KindAdded, New: "1"},
+				{Key: "mod.option", Kind: KindRemoved, Old: "1"},
+			}},
+		{name: "a dotted key beside an object", old: `{"mod.option": 1, "mod": {"option": 2}}`,
+			new: `{"mod.option": 1, "mod": {"option": 3}}`,
+			want: []Change{
+				{Key: "mod.option", Kind: KindChanged, Old: "2", New: "3"},
+			}},
+		{name: "a dotted key changes beside an object", old: `{"mod.option": 1, "mod": {"option": 2}}`,
+			new: `{"mod.option": 5, "mod": {"option": 2}}`,
+			want: []Change{
+				{Key: "mod.option", Kind: KindChanged, Old: "1", New: "5"},
+			}},
 		{name: "object becomes a value", old: `{"o": {"a": 1}}`, new: `{"o": 5}`,
 			want: []Change{
 				{Key: "o", Kind: KindAdded, New: "5"},

@@ -81,6 +81,7 @@
   "settings.raw.label": "{file} 的内容",
   "settings.raw.hint": "一个 JSON 对象，最大 {size}。Foreman 会检查它认识的键，其他键按原样保存。",
   "settings.raw.secrets": "游戏密码、factorio.com 密码和令牌不会在此显示。除非此文本为某个键给出新值，否则它们会保留。空值表示移除。",
+  "settings.raw.secrets_removed": "输入的密码或令牌已被移除，不会再次显示。保存前请重新输入。",
   "settings.raw.unreadable": "Foreman 无法将 {file} 作为 JSON 读取，因此不显示其文本，以免其中含有密码。保存会替换整个文件。",
   "settings.err.with_line": "{problem} 该行内容为：{text}",
   "settings.err.syntax": "第 {line} 行：不是有效的 JSON。请检查此处是否缺少逗号、引号或括号。",

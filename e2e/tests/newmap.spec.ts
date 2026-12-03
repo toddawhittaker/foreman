@@ -129,7 +129,7 @@ test("the wait is said once, then the form's arrival, and focus moves to the hea
   await expect(status).toHaveAttribute("role", "status");
   await expect(status).toContainText("Reading the planets");
   await checkPage(page);
-  await page.locator("#newmap-load a").focus();
+  await page.locator("#newmap-wait").focus();
   release();
   await expect(page.locator("#generate-form")).toBeVisible();
   await expect(page.locator("#announcer")).toHaveText("Map settings ready.");
@@ -157,14 +157,15 @@ test("when the world's planets cannot be read, the page says so and the save is 
 test.describe("without script", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the page reloads itself with the form and saves", async ({ page, foreman, fakeGame }) => {
+  test("a button posts for the form, which saves", async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!);
     await page.goto("/generate");
     await page.locator("#generate-name").fill("Plain");
     await page.locator("#generate-button").click();
     const id = new URL(page.url()).pathname.split("/")[2];
     await page.goto(newMapPath(id));
-    await expect(page).toHaveURL(/new-map\?wait=1/);
+    await page.getByRole("button", { name: "Show the map settings when they are ready" }).click();
+    await expect(page).toHaveURL(/new-map\/form$/);
     await page.locator("#generate-seed").fill("12");
     await page.getByRole("button", { name: "Finish" }).click();
     await expect(page.locator("#world-ready")).toBeVisible();
