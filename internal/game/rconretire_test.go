@@ -30,17 +30,16 @@ func TestAnOldRCONClientSendsNothingToTheNextGameOnTheSidecar(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.start(b)
+	// A command reaches the game only after a login on its connection, so
+	// a login count that does not move shows A's client sent B nothing.
+	// B's own monitor sends commands meanwhile, so they are not counted.
 	spoke := r.rconLogins(b)
-	commands := len(r.commands(b))
 
 	if _, err := old.Exec(ctx, "/players online"); err == nil {
 		t.Fatal("world A's RCON client reached a game after A stopped")
 	}
 	if got := r.rconLogins(b); got != spoke {
 		t.Errorf("world B received %d logins from A's client", got-spoke)
-	}
-	if got := len(r.commands(b)); got != commands {
-		t.Errorf("world B received %d commands from A's client", got-commands)
 	}
 }
 
