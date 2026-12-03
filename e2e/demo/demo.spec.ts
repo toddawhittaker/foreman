@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { test, type Browser, type BrowserContext, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { listeningPort } from "../tests/foreman.js";
+import { renderCards } from "./cards.js";
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,19 +38,6 @@ const speedUp = 8;
 // Which storyboard to record: "short" (about a minute) or "long" (about two
 // and a half). make demo passes STORY as DEMO_STORY.
 const story = process.env.DEMO_STORY || "short";
-
-// The cards before and after the walk-through, per storyboard.
-type Card = { title: string; lines: string[]; code?: string };
-const cardSets: Record<string, { intro: Card; outro: Card }> = {
-  short: {
-    intro: { title: "Self-hosted Factorio servers, run from the browser", lines: ["Each world keeps its own mods, settings and game version."] },
-    outro: { title: "Make a world, add mods, start it, switch.", lines: ["Every risky change takes a snapshot first."], code: "github.com/toddawhittaker/foreman" },
-  },
-  long: {
-    intro: { title: "Self-hosted Factorio servers, run from the browser", lines: ["Each world keeps its own mods, settings and game version."] },
-    outro: { title: "Run it from the browser, or let your AI assistant do it.", lines: ["Every risky change takes a snapshot first."], code: "github.com/toddawhittaker/foreman" },
-  },
-};
 
 // The worlds that exist before the video starts. The last one marked
 // running is the active, running world when the walk-through begins.
@@ -165,11 +153,37 @@ const vulcanus: Scene = {
     await d.click(p.locator(".gen-preview .pictures a.picture").first());
     await p.locator("#large-view").waitFor();
     await d.wait(1200);
-    for (let i = 0; i < 2; i++) {
-      await d.click(p.locator("#large-in"));
-      await d.wait(1100);
+    // Zoom toward the territory label nearest the middle: the wheel zooms
+    // around the pointer, 1.15 times a notch, so ten notches is about 4x.
+    const labels = p.locator("#large-view .territories__label");
+    const nearest = await labels.evaluateAll((els) => {
+      let best = -1, dist = Infinity;
+      els.forEach((el, i) => {
+        const r = el.getBoundingClientRect();
+        const d = Math.hypot(r.x + r.width / 2 - innerWidth / 2, r.y + r.height / 2 - innerHeight / 2);
+        if (r.width > 0 && d < dist) [best, dist] = [i, d];
+      });
+      return best;
+    });
+    await d.point(nearest >= 0 ? labels.nth(nearest) : p.locator("#large-view .map").first(), 800);
+    await d.wait(500);
+    for (let i = 0; i < 10; i++) {
+      await p.mouse.wheel(0, -100);
+      await d.wait(160);
     }
-    await d.wait(1200);
+    await d.wait(1800);
+    // The territories off, then on again.
+    const shown = p.locator("#large-view .territories");
+    const box = p.locator("#large-territories");
+    await d.click(box);
+    await shown.first().waitFor({ state: "detached", timeout: 30_000 });
+    await d.wait(1800);
+    await d.click(box);
+    await d.fast(async () => {
+      await shown.first().waitFor({ timeout: 240_000 });
+      await d.wait(300);
+    });
+    await d.wait(2200);
     await d.click(p.locator("#large-close"));
     await d.wait(500);
     await finish(d);
@@ -444,7 +458,6 @@ const storyboards: Record<string, Scene[]> = {
 };
 if (!storyboards[story]) throw new Error(`no storyboard named ${story}; use short or long`);
 const storyboard = storyboards[story];
-const cards = cardSets[story];
 
 // Waits for the world to run. When it does not, the error carries the page's
 // own account of what failed, such as a container left from another run.
@@ -760,23 +773,10 @@ async function seedWorlds(browser: Browser, url: string, password: string) {
   await ctx.close();
 }
 
-// Writes the cards as 1920 x 1080 pictures in Foreman's own fonts and logo.
-async function renderCards(browser: Browser) {
-  const data = (path: string, type: string) => `data:${type};base64,` + readFileSync(join(repo, path)).toString("base64");
-  const vendor = "internal/web/static/vendor/";
+// Writes the cards' frames in Foreman's own fonts and logo (cards.ts).
+async function writeCards(browser: Browser) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  for (const [name, c] of Object.entries(cards) as [string, Card][]) {
-    await page.setContent(`<!doctype html><html><head><style>
-      @font-face{font-family:Sans;font-weight:100 700;src:url(${data(vendor + "ibm-plex-sans-latin-wght-normal.woff2", "font/woff2")})}
-      @font-face{font-family:Mono;src:url(${data(vendor + "ibm-plex-mono-latin-400-normal.woff2", "font/woff2")})}
-      html,body{margin:0;height:100%;color:#f3f0ea;font-family:Sans,sans-serif}
-      body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:44px;border-top:6px solid #f5a524;box-sizing:border-box;background:radial-gradient(ellipse at 50% 42%,#2a2219 0%,#141414 62%)}
-      img{width:760px} h1{margin:0;font-size:52px;font-weight:600;text-align:center;max-width:1500px;line-height:1.25}
-      p{margin:0;font-size:34px;color:#c9c2b6;text-align:center} code{font-family:Mono,monospace;color:#f5a524;font-size:38px}
-      </style></head><body><img src="${data("docs/brand/foreman-wordmark.webp", "image/webp")}"><h1>${c.title}</h1>${c.lines.map((l) => `<p>${l}</p>`).join("")}${c.code ? `<code>${c.code}</code>` : ""}</body></html>`);
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: join(out, `card-${name}.png`) });
-  }
+  await renderCards(page, repo, out);
   await page.close();
 }
 
@@ -810,7 +810,7 @@ test("the demo video", async ({ browser }) => {
   try {
     const password = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
     await seedWorlds(browser, foreman.url, password);
-    if (record) await renderCards(browser);
+    if (record) await writeCards(browser);
 
     const ctx = await newContext(browser, foreman.url);
     const signIn = await ctx.newPage();
