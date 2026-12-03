@@ -106,6 +106,23 @@ func TestReadModZipChecksEveryEntry(t *testing.T) {
 		"damaged entry": func(zw *zip.Writer) {
 			raw(t, zw, "m_1.0.0/data.lua", crc32.ChecksumIEEE(lua)^1, uint64(len(lua)), lua)
 		},
+		// Which of two entries of one name wins differs between tools, so
+		// what was checked may not be what the game loads.
+		"same name twice": func(zw *zip.Writer) {
+			entry(t, zw, &zip.FileHeader{Name: "m_1.0.0/info.json", Method: zip.Store}, []byte(goodInfo))
+		},
+		"names differing only in case": func(zw *zip.Writer) {
+			entry(t, zw, &zip.FileHeader{Name: "m_1.0.0/data.lua", Method: zip.Store}, lua)
+			entry(t, zw, &zip.FileHeader{Name: "m_1.0.0/Data.lua", Method: zip.Store}, lua)
+		},
+		"file beside a folder of its name": func(zw *zip.Writer) {
+			entry(t, zw, &zip.FileHeader{Name: "m_1.0.0/a", Method: zip.Store}, lua)
+			entry(t, zw, &zip.FileHeader{Name: "m_1.0.0/a/", Method: zip.Store}, nil)
+		},
+		"file used as a folder": func(zw *zip.Writer) {
+			entry(t, zw, &zip.FileHeader{Name: "m_1.0.0/A", Method: zip.Store}, lua)
+			entry(t, zw, &zip.FileHeader{Name: "m_1.0.0/a/b.lua", Method: zip.Store}, lua)
+		},
 	}
 	for name, add := range cases {
 		t.Run(name, func(t *testing.T) {

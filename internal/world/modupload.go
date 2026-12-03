@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -88,9 +89,26 @@ func checkModArchive(r io.ReaderAt, size int64) error {
 		return ErrModZip
 	}
 	var declared uint64
+	// Two entries for one path, even differing only in case or as a file
+	// and a folder, unpack differently by tool and file system, so what was
+	// checked may not be what the game loads.
+	seen := map[string]bool{}
+	files := map[string]bool{}
+	parents := map[string]bool{}
 	for _, zf := range zr.File {
 		if !safeEntryName(zf.Name) {
 			return ErrModArchive
+		}
+		key := strings.ToLower(strings.TrimSuffix(zf.Name, "/"))
+		if seen[key] {
+			return ErrModArchive
+		}
+		seen[key] = true
+		if !zf.Mode().IsDir() {
+			files[key] = true
+		}
+		for p := path.Dir(key); p != "."; p = path.Dir(p) {
+			parents[p] = true
 		}
 		mode := zf.Mode()
 		if !mode.IsRegular() && !mode.IsDir() {
@@ -100,6 +118,11 @@ func checkModArchive(r io.ReaderAt, size int64) error {
 			return ErrModArchive
 		}
 		declared += zf.UncompressedSize64
+	}
+	for p := range parents {
+		if files[p] {
+			return ErrModArchive
+		}
 	}
 	left := int64(maxModExpanded)
 	for _, zf := range zr.File {
