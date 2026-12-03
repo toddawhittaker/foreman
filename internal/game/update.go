@@ -133,7 +133,14 @@ func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, versi
 // "Before restore" snapshot as the undo. A running game is stopped first
 // and started again after; a missing old image refuses that start (SPEC
 // 3.7), with the files already restored and nothing lost.
-func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop StopOptions) (world.Snapshot, error) {
+func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop StopOptions) (_ world.Snapshot, err error) {
+	began := false
+	defer func() {
+		// The operation counts itself once it has begun (SPEC 24.6).
+		if !began {
+			countBeforeOp(AuditRollback, id, err)
+		}
+	}()
 	countdown, err := stopCountdown(stop)
 	if err != nil {
 		return world.Snapshot{}, err
@@ -167,6 +174,7 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 		return world.Snapshot{}, err
 	}
 	ctx, o := c.beginOp(ctx, c.world(id), AuditRollback, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
+	began = true
 	before, err := c.restoreLocked(ctx, o, by, snap.Name, countdown)
 	return before, o.end(err)
 }

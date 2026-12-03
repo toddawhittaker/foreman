@@ -15,8 +15,9 @@ import (
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
-// gameTimeEvery is how often a /time reading may be written into the
-// players record (SPEC 8.15). The monitor reads it more often (sampleEvery).
+// gameTimeEvery is how often the monitor's /time readings may be written
+// into the players record (SPEC 8.15); a reading at a finished save is
+// always written. The monitor reads it more often (sampleEvery).
 const gameTimeEvery = time.Minute
 
 // recordState is the players records' mutexes, one per world, with what
@@ -54,11 +55,16 @@ type trackedWorld struct {
 	lineAt  time.Time
 	// The last /time reading of the running game, true at gameTimeAt;
 	// asking is set while an ask at a save runs. recordedAt is the reading
-	// last written into the record, which is at most once a minute.
+	// last written into the record: the monitor's readings are written at
+	// most once a minute after it.
 	gameTime   time.Duration
 	gameTimeAt time.Time
 	asking     bool
 	recordedAt time.Time
+	// putBacks counts the times a restore began or ended putting the
+	// world's files back, the players record among them, so a /time
+	// answer asked before is not written over the record put back.
+	putBacks uint64
 }
 
 // tracked returns the world's tracking, making it on first use.
@@ -347,12 +353,33 @@ func (c *Controller) liveGameTime(id string) (time.Duration, time.Time, bool) {
 	return t.gameTime, t.gameTimeAt, !t.gameTimeAt.IsZero()
 }
 
-// runEndSeen is the world's newest run end, for takeGameTime.
-func (c *Controller) runEndSeen(id string) time.Time {
+// timeAsk is what tracking knew when a /time ask began, for takeGameTime.
+type timeAsk struct {
+	ended    time.Time // the world's newest run end
+	putBacks uint64    // trackedWorld.putBacks
+	// atSave is set for an ask at a finished save, whose answer is always
+	// written (SPEC 8.15).
+	atSave bool
+}
+
+// askBegins is what tracking knows now, for an ask of the world's game
+// that begins now.
+func (c *Controller) askBegins(id string) timeAsk {
 	t := c.tracked(id)
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.endedAt
+	return timeAsk{ended: t.endedAt, putBacks: t.putBacks}
+}
+
+// recordPutBack marks the world's files as being put back by a restore,
+// before it swaps them and again after: a /time answer asked before either
+// mark is not written into the record (SPEC 6.5, 8.15). An answer written
+// before the first mark is written before the swap, which replaces it.
+func (c *Controller) recordPutBack(id string) {
+	t := c.tracked(id)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.putBacks++
 }
 
 // askGameTimeLocked asks the game for /time in the background, unless an
@@ -361,16 +388,15 @@ func (c *Controller) askGameTimeLocked(id string, t *trackedWorld) {
 	if t.asking {
 		return
 	}
-	ended := t.endedAt
-	if c.spawn(func() { c.readGameTime(id, ended) }) {
+	ask := timeAsk{ended: t.endedAt, putBacks: t.putBacks, atSave: true}
+	if c.spawn(func() { c.readGameTime(id, ask) }) {
 		t.asking = true
 	}
 }
 
 // readGameTime asks the running game for its play time with plain /time,
 // never Lua, so achievements stay on (SPEC 8.15), and keeps the answer.
-// ended is the world's newest run end when the ask began.
-func (c *Controller) readGameTime(id string, ended time.Time) {
+func (c *Controller) readGameTime(id string, ask timeAsk) {
 	d, at, err := c.askGameTime(id)
 	t := c.tracked(id)
 	t.mu.Lock()
@@ -380,22 +406,23 @@ func (c *Controller) readGameTime(id string, ended time.Time) {
 		c.log.Debug("cannot read the game's play time", "world", id, "error", err)
 		return
 	}
-	c.takeGameTime(id, d, at, ended)
+	c.takeGameTime(id, d, at, ask)
 }
 
 // takeGameTime keeps a /time answer d, true at at, unless the run it was
-// asked of has ended since: ended is the newest run end when it was asked.
-// The answer reaches the record, and tells the pages, at most once a minute
-// (SPEC 8.15).
-func (c *Controller) takeGameTime(id string, d time.Duration, at, ended time.Time) {
+// asked of has ended since, or a restore has put the world's files back
+// since (recordPutBack). The answer reaches the record, and tells the
+// pages, at once for an ask at a finished save, so a stop's last save is
+// never dropped, and otherwise at most once a minute (SPEC 8.15).
+func (c *Controller) takeGameTime(id string, d time.Duration, at time.Time, ask timeAsk) {
 	t := c.tracked(id)
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if !t.endedAt.Equal(ended) {
+	if !t.endedAt.Equal(ask.ended) || t.putBacks != ask.putBacks {
 		return
 	}
 	t.gameTime, t.gameTimeAt = d, at
-	if !t.recordedAt.IsZero() && at.Sub(t.recordedAt) < gameTimeEvery {
+	if !ask.atSave && !t.recordedAt.IsZero() && at.Sub(t.recordedAt) < gameTimeEvery {
 		return
 	}
 	t.recordedAt = at

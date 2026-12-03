@@ -22,6 +22,8 @@ type launch struct {
 	network gameNet
 	rconPW  secret.Secret
 	secrets []secret.Secret
+	// autoPause is the auto_pause the run starts with (SPEC 24.7).
+	autoPause bool
 }
 
 // launchLocked starts the world's container, then waits until the game is
@@ -93,7 +95,8 @@ func (c *Controller) prepareContainer(ctx context.Context, o *opRun) (launch, er
 		return launch{}, err
 	}
 	o.done(StepCreate)
-	return launch{cid: cid, save: save, meta: meta, image: ref, network: network, rconPW: rconPW, secrets: secrets}, nil
+	return launch{cid: cid, save: save, meta: meta, image: ref, network: network, rconPW: rconPW, secrets: secrets,
+		autoPause: c.autoPauseOf(id)}, nil
 }
 
 // runContainer starts the prepared container and waits for the game.
@@ -111,6 +114,7 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 	w.containerFacts = containerFacts{
 		containerID: cid, dockerStatus: "created", logMark: w.logs.Mark(),
 		secrets: p.secrets, gameVersion: p.meta.GameVersion, image: p.image,
+		autoPause: p.autoPause, autoPauseKnown: true,
 	}
 	w.stopping = false
 	w.crashFacts = crashFacts{}
