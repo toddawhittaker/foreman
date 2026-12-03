@@ -18,6 +18,10 @@ game or restoring an old save, takes a **snapshot** of the world first. A
 snapshot is a complete copy of the world's folder, so a bad mod update or
 a wrong click is undone in one click, and a save is never lost.
 
+[<img src="docs/screenshots/demo-video.webp" width="640" alt="Foreman in 3 minutes, on YouTube: Factorio servers from your browser. MIT licensed, self-hosted, Docker image.">](https://www.youtube.com/watch?v=fMWBeFxBUB4)
+
+*[Foreman in 3 minutes](https://www.youtube.com/watch?v=fMWBeFxBUB4): make a world, add mods, check Vulcanus for demolishers, and let Claude Code build a world from a favorite.*
+
 <img src="docs/screenshots/server.webp" width="900" alt="The Server page in dark mode with Space Age main running on Factorio 2.1.24: the join address, uptime, snapshot, restart and stop buttons, CPU, memory and play time.">
 
 *The Server page: the running world, the address players join, and one-click snapshot, restart and stop.*
