@@ -30,16 +30,9 @@ func (s *Store) CreateSessionIfPassword(ctx context.Context, tokenHash string, u
 	err = s.inTx(ctx, "create session", func(tx *sql.Tx) error {
 		current := verified
 		if rehash != "" {
-			res, err := tx.ExecContext(ctx, "UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?", rehash, userID, verified)
-			if err != nil {
-				return fmt.Errorf("create session: rehash: %w", err)
-			}
-			n, err := res.RowsAffected()
-			if err != nil {
-				return fmt.Errorf("create session: rehash: %w", err)
-			}
-			if n == 0 {
-				return nil
+			swapped, err := swapPasswordHash(ctx, tx, userID, verified, rehash)
+			if err != nil || !swapped {
+				return err
 			}
 			current = rehash
 		}

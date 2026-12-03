@@ -208,22 +208,6 @@ func (s *Store) queryUser(ctx context.Context, query string, args ...any) (User,
 	return u, true, nil
 }
 
-// SetPasswordHash replaces a user's password hash.
-func (s *Store) SetPasswordHash(ctx context.Context, id int64, hash string) error {
-	res, err := s.db.ExecContext(ctx, "UPDATE users SET password_hash = ? WHERE id = ?", hash, id)
-	if err != nil {
-		return fmt.Errorf("set password hash: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("set password hash: %w", err)
-	}
-	if n == 0 {
-		return fmt.Errorf("set password hash: no user with id %d", id)
-	}
-	return nil
-}
-
 // SetPasswordEndSessions replaces a user's password hash and ends all of
 // their sessions in one transaction, so a failure never leaves old
 // sessions alive under a new password (SPEC 12.12).
@@ -254,16 +238,9 @@ func (s *Store) SetPasswordEndSessions(ctx context.Context, id int64, hash strin
 // no longer old and nothing was done.
 func (s *Store) ChangePasswordEndSessions(ctx context.Context, id int64, old, hash string) (changed bool, err error) {
 	err = s.inTx(ctx, "change password", func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, "UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?", hash, id, old)
-		if err != nil {
-			return fmt.Errorf("change password: %w", err)
-		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("change password: %w", err)
-		}
-		if n == 0 {
-			return nil
+		swapped, err := swapPasswordHash(ctx, tx, id, old, hash)
+		if err != nil || !swapped {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ?", id); err != nil {
 			return fmt.Errorf("change password: end sessions: %w", err)
@@ -272,6 +249,20 @@ func (s *Store) ChangePasswordEndSessions(ctx context.Context, id int64, old, ha
 		return nil
 	})
 	return changed, err
+}
+
+// swapPasswordHash replaces the user's hash old with hash, only while it is
+// still old. swapped is false when it was not.
+func swapPasswordHash(ctx context.Context, tx *sql.Tx, id int64, old, hash string) (swapped bool, err error) {
+	res, err := tx.ExecContext(ctx, "UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?", hash, id, old)
+	if err != nil {
+		return false, fmt.Errorf("swap password hash: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("swap password hash: %w", err)
+	}
+	return n > 0, nil
 }
 
 func isUniqueViolation(err error) bool {
