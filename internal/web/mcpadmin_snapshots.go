@@ -56,9 +56,10 @@ type mcpRestoreOut struct {
 
 // restoreSeen is the state a restore preview shows (SPEC 21.8): the world
 // and snapshot, whether the world is gone, active or running, what the
-// snapshot holds, and the mod steps.
+// snapshot holds, the mod steps, and who is online.
 func restoreSeen(p RestorePage, steps []string) string {
-	return fmt.Sprintf("%s|%s|%v|%v|%v|%d|%d|%q", p.WorldID, p.Snapshot.Name, p.Deleted, p.Active, p.Running, len(p.Snapshot.Files), p.Snapshot.Size(), steps)
+	return fmt.Sprintf("%s|%s|%v|%v|%v|%d|%d|%q|%s", p.WorldID, p.Snapshot.Name, p.Deleted, p.Active, p.Running, len(p.Snapshot.Files), p.Snapshot.Size(), steps,
+		p.Online.seen())
 }
 
 func (s *server) mcpRestoreSnapshot(ctx context.Context, req *mcp.CallToolRequest, in mcpRestoreIn) (*mcp.CallToolResult, mcpRestoreOut, error) {

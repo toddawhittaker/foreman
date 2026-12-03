@@ -496,3 +496,54 @@ func TestMCPTwoStepToolsSpendTheCodeBeforeTheirChecks(t *testing.T) {
 		spent(t, cs, "delete_snapshots", args, code)
 	})
 }
+
+// SPEC 21.8: a player who joins after the preview moves its state, so the
+// confirm returns a fresh preview and code and the game keeps running.
+func TestMCPForceStopRefusesANewRoster(t *testing.T) {
+	g, cs, id := liveRig(t)
+	args := map[string]any{"world_id": id}
+	old := askCode(t, cs, "force_stop", args)
+	g.join(id, "carol")
+	res, out := call(t, cs, "force_stop", withCode(args, old))
+	if fresh, _ := out[confirmCodeKey].(string); !res.IsError || fresh == "" || fresh == old || !strings.Contains(asJSON(out["untrusted_online"]), "carol") {
+		t.Fatalf("a new player since the preview: %s %s", resultText(res), asJSON(out))
+	}
+	if g.hasAudit(game.AuditForceStop) || g.ctrl.Status(id).State != game.StateRunning {
+		t.Errorf("the refused call stopped the game: %s", g.ctrl.Status(id).State)
+	}
+}
+
+// SPEC 21.8: the state a force stop or restore preview shows includes who
+// is online, in any order, whether that could be read, and, for a force
+// stop, when the world was last played.
+func TestPreviewSeenHoldsTheRosterAndProgress(t *testing.T) {
+	sum := world.Summary{ID: "base", Name: "Base"}
+	played := sum
+	played.LastPlayed = time.Date(2026, 11, 2, 11, 30, 0, 0, time.UTC)
+	ab := Online{Asked: true, Names: []string{"a", "b"}}
+	ba := Online{Asked: true, Names: []string{"b", "a"}}
+	if forceStopSeen(sum, game.StateRunning, ab) != forceStopSeen(sum, game.StateRunning, ba) {
+		t.Error("the same roster in another order moved the force stop state")
+	}
+	for name, other := range map[string]string{
+		"another player":      forceStopSeen(sum, game.StateRunning, Online{Asked: true, Names: []string{"a", "b", "c"}}),
+		"unreadable roster":   forceStopSeen(sum, game.StateRunning, Online{Asked: true, Failed: true}),
+		"nobody on":           forceStopSeen(sum, game.StateRunning, Online{Asked: true}),
+		"another last played": forceStopSeen(played, game.StateRunning, ab),
+	} {
+		if other == forceStopSeen(sum, game.StateRunning, ab) {
+			t.Errorf("%s did not move the force stop state", name)
+		}
+	}
+	p := RestorePage{WorldID: "base", Running: true}
+	p.Online = ab
+	q := p
+	q.Online = ba
+	if restoreSeen(p, nil) != restoreSeen(q, nil) {
+		t.Error("the same roster in another order moved the restore state")
+	}
+	q.Online = Online{Asked: true, Names: []string{"a"}}
+	if restoreSeen(p, nil) == restoreSeen(q, nil) {
+		t.Error("another roster did not move the restore state")
+	}
+}

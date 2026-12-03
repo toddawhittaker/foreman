@@ -56,6 +56,12 @@ type mcpForceStopOut struct {
 	mcpActionOut
 }
 
+// forceStopSeen is the state a force stop preview shows (SPEC 21.8): the
+// game's state, who is online and when the world was last played.
+func forceStopSeen(sum world.Summary, state game.State, online Online) string {
+	return fmt.Sprintf("%s|%s|%s|%s", sum.ID, state, mcpTime(sum.LastPlayed), online.seen())
+}
+
 func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in mcpForceStopIn) (*mcp.CallToolResult, mcpForceStopOut, error) {
 	// The code is spent before any check, so a refused confirm spends it too.
 	call, err := s.spendIfCode(req, in)
@@ -72,7 +78,7 @@ func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in 
 	}
 	online := s.online(ctx, sum.ID)
 	return runTwoStep(s, req, in, call, twoStepTool[mcpForceStopOut]{
-		seen: fmt.Sprintf("%s|%s", sum.ID, state),
+		seen: forceStopSeen(sum, state, online),
 		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpForceStopOut, error) {
 			pv.Will, pv.UntrustedOnline = inEnglishAll(ForceStopPage{World: sum, Online: online}.Will()), online.Names
 			out := mcpForceStopOut{mcpPreview: pv}
