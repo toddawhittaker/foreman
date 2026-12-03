@@ -116,7 +116,7 @@ func TestMCPTakeSnapshot(t *testing.T) {
 	res, out := call(t, cs, "take_snapshot", map[string]any{"world_id": id, "label": "Before the boss"})
 	taken, _ := out["snapshots_taken"].([]any)
 	if res.IsError || out["finished"] != true || len(taken) != 1 || !strings.Contains(asJSON(taken), `"untrusted_label":"Before the boss"`) ||
-		resultText(res) != "Foreman took a snapshot of base; its label is in untrusted_label." {
+		resultText(res) != "Foreman took a snapshot of world base; its label is in untrusted_label." {
 		t.Fatalf("snapshot: %s %s", resultText(res), asJSON(out))
 	}
 	list, err := g.worlds.Snapshots(id)
@@ -133,12 +133,12 @@ func TestMCPSwitchWorld(t *testing.T) {
 	old := g.oldWorld("Old")
 	res, out := call(t, cs, "switch_world", map[string]any{"world_id": old})
 	if res.IsError || out["finished"] != true || !strings.Contains(asJSON(out), `"ok":true`) ||
-		!strings.HasPrefix(resultText(res), "The worlds are switched, from base to old.") || strings.Contains(resultText(res), "snapshots were taken") {
+		!strings.HasPrefix(resultText(res), "The worlds are switched, from world base to world old.") || strings.Contains(resultText(res), "snapshots were taken") {
 		t.Fatalf("switch: %s %s", resultText(res), asJSON(out))
 	}
 	// The world switched from words the same result with the target's id.
 	_, st := call(t, cs, "server_status", map[string]any{"world_id": base})
-	if !strings.Contains(asJSON(st), "from base to old") {
+	if !strings.Contains(asJSON(st), "from world base to world old") {
 		t.Errorf("status of the old world: %s", asJSON(st))
 	}
 	sum, err := g.worlds.Get(context.Background(), old)

@@ -152,10 +152,16 @@ func idNamed(p Page) Page {
 		v.World = byID(v.World)
 		return v
 	case SettingsPreviewPage:
-		v.WorldName = v.WorldID
+		v.WorldName = worldInProse(v.WorldID)
 		return v
 	case RestorePage:
-		v.WorldName = v.WorldID
+		v.WorldName = worldInProse(v.WorldID)
+		return v
+	case SnapshotBulkDeletePage:
+		v.Items = slices.Clone(v.Items)
+		for i := range v.Items {
+			v.Items[i].WorldName = worldInProse(v.Items[i].WorldID)
+		}
 		return v
 	}
 	return p

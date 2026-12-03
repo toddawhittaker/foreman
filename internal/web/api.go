@@ -212,7 +212,7 @@ func (s *server) apiCall(w http.ResponseWriter, r *http.Request, sdk http.Handle
 		}
 		text := strings.Join(texts, "\n")
 		result := answer.Result.Structured
-		if answer.Result.IsError && strings.HasPrefix(text, mcpFaultText) {
+		if answer.Result.IsError && isFaultText(text) {
 			// Foreman's own fault, already logged and worded in general
 			// terms by mcpFail, as the call's telemetry counts it.
 			apiError(w, http.StatusInternalServerError, text)

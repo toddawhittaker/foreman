@@ -20,16 +20,16 @@ import (
 func (s *server) addVersionTools(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_game_versions", Annotations: readOnly,
 		Description: "List the Factorio versions that have game images, newest last, marking the stable and experimental releases. " +
-			"With world_id, only versions newer than the world's, which update_game_version can move it to, and whether it can be rolled back."}, s.mcpListGameVersions)
+			"With world_id, only versions newer than the world's, which update_game_version can move it to, and whether it can be rolled back." + worldNameNote}, s.mcpListGameVersions)
 	mcp.AddTool(srv, &mcp.Tool{Name: "update_game_version", Annotations: twoStep,
 		Description: "Move a world to a newer Factorio version, in two steps, as the world's Update page does. " +
 			"The first call changes nothing and returns a preview and a confirm_code; call again with the same arguments and the code to update. " +
 			"A running game is warned, saved and stopped, a \"Before update\" snapshot is taken, and the game starts again on the new version. " +
-			"Updating past the pre-start check's problems is offered only in Foreman's web UI." + mcpWaitNote()}, s.mcpUpdateGameVersion)
+			"Updating past the pre-start check's problems is offered only in Foreman's web UI." + mcpWaitNote() + worldNameNote}, s.mcpUpdateGameVersion)
 	mcp.AddTool(srv, &mcp.Tool{Name: "rollback_game_version", Annotations: twoStep,
 		Description: "Put a world back on the Factorio version it had before its last update, in two steps, as the world's Roll back page does: " +
 			"a \"Before restore\" snapshot is taken, then the \"Before update\" snapshot is restored. Play since the update is lost. " +
-			"The first call changes nothing and returns a preview and a confirm_code; call again with the same arguments and the code to roll back." + mcpWaitNote()}, s.mcpRollbackGameVersion)
+			"The first call changes nothing and returns a preview and a confirm_code; call again with the same arguments and the code to roll back." + mcpWaitNote() + worldNameNote}, s.mcpRollbackGameVersion)
 }
 
 type mcpVersionsIn struct {
@@ -65,7 +65,7 @@ func (s *server) mcpListGameVersions(ctx context.Context, _ *mcp.CallToolRequest
 	}
 	p := s.versionPicker(ctx, above)
 	if p.Unreachable {
-		return nil, mcpVersionsOut{}, errors.New("foreman could not reach Docker Hub to list the game versions; try again later")
+		return nil, mcpVersionsOut{}, errors.New("the game versions could not be listed because Docker Hub could not be reached; try again later")
 	}
 	out.Versions, out.Stable, out.Experimental = nonNil(p.Versions), p.Stable, p.Experimental
 	return mcpText("%d game versions.", len(out.Versions)), out, nil
@@ -83,9 +83,18 @@ type mcpVersionOut struct {
 	mcpActionOut
 }
 
+// runningOnline is who is online in a running world, as an update or
+// rollback preview shows it, or nobody when the game is stopped.
+func (s *server) runningOnline(ctx context.Context, id string, running bool) Online {
+	if !running {
+		return Online{}
+	}
+	return s.online(ctx, id)
+}
+
 // mcpUpdateGameVersion moves a world to a newer game version in two steps
 // (SPEC 21.8, 10.3). The seen state is the world, its version and target,
-// and whether its game runs.
+// whether its game runs, and who is online.
 func (s *server) mcpUpdateGameVersion(ctx context.Context, req *mcp.CallToolRequest, in mcpUpdateIn) (*mcp.CallToolResult, mcpVersionOut, error) {
 	// A confirm call spends its code before any check, so a refused
 	// confirm cannot be tried again with the same code.
@@ -112,19 +121,18 @@ func (s *server) mcpUpdateGameVersion(ctx context.Context, req *mcp.CallToolRequ
 		}
 		return nil, mcpVersionOut{}, s.mcpFail("check the version", err)
 	}
-	seen := strings.Join([]string{sum.ID, sum.GameVersion, target, strconv.FormatBool(p.Running)}, "\n")
+	online := s.runningOnline(ctx, sum.ID, p.Running)
+	seen := strings.Join([]string{sum.ID, sum.GameVersion, target, strconv.FormatBool(p.Running), online.seen()}, "\n")
 	return runTwoStep(s, req, in, call, twoStepTool[mcpVersionOut]{
 		seen: seen,
 		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpVersionOut, error) {
 			named := p
 			named.World = byID(p.World)
 			pv.Will, pv.Snapshot = inEnglishAll(named.Will()), world.LabelBeforeUpdate
-			if p.Running {
-				pv.UntrustedOnline = s.online(ctx, sum.ID).Names
-			}
+			pv.UntrustedOnline = online.Names
 			out := mcpVersionOut{mcpPreview: pv, mcpActionOut: mcpActionOut{World: worldRef(sum), Action: game.AuditUpdate}}
 			return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to update %s from %s to %s.",
-				mcpTool(req), sum.ID, sum.GameVersion, target), out, nil
+				mcpTool(req), worldInProse(sum.ID), sum.GameVersion, target), out, nil
 		},
 		moved: fmt.Sprintf("World %s changed since the preview, so nothing was updated. Here is a fresh preview and code.", sum.ID),
 		act: func() (*mcp.CallToolResult, mcpVersionOut, error) {
@@ -149,7 +157,7 @@ type mcpRollbackIn struct {
 
 // mcpRollbackGameVersion restores a world's "Before update" snapshot in two
 // steps (SPEC 21.8, 10.4). The seen state is the world, the snapshot and
-// version it goes back to, and whether its game runs.
+// version it goes back to, whether its game runs, and who is online.
 func (s *server) mcpRollbackGameVersion(ctx context.Context, req *mcp.CallToolRequest, in mcpRollbackIn) (*mcp.CallToolResult, mcpVersionOut, error) {
 	// A confirm call spends its code before any check, so a refused
 	// confirm cannot be tried again with the same code.
@@ -172,19 +180,18 @@ func (s *server) mcpRollbackGameVersion(ctx context.Context, req *mcp.CallToolRe
 	if err != nil {
 		return nil, mcpVersionOut{}, err
 	}
-	seen := strings.Join([]string{sum.ID, sum.GameVersion, p.Snapshot.Name, p.Version, strconv.FormatBool(p.Running)}, "\n")
+	online := s.runningOnline(ctx, sum.ID, p.Running)
+	seen := strings.Join([]string{sum.ID, sum.GameVersion, p.Snapshot.Name, p.Version, strconv.FormatBool(p.Running), online.seen()}, "\n")
 	return runTwoStep(s, req, in, call, twoStepTool[mcpVersionOut]{
 		seen: seen,
 		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpVersionOut, error) {
 			named := p
 			named.World = byID(p.World)
 			pv.Will, pv.Snapshot = inEnglishAll(named.Will()), world.LabelBeforeRestore
-			if p.Running {
-				pv.UntrustedOnline = s.online(ctx, sum.ID).Names
-			}
+			pv.UntrustedOnline = online.Names
 			out := mcpVersionOut{mcpPreview: pv, mcpActionOut: mcpActionOut{World: worldRef(sum), Action: game.AuditRollback}}
 			return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to roll %s back from %s to %s.",
-				mcpTool(req), sum.ID, sum.GameVersion, p.Version), out, nil
+				mcpTool(req), worldInProse(sum.ID), sum.GameVersion, p.Version), out, nil
 		},
 		moved: fmt.Sprintf("World %s changed since the preview, so nothing was rolled back. Here is a fresh preview and code.", sum.ID),
 		act: func() (*mcp.CallToolResult, mcpVersionOut, error) {

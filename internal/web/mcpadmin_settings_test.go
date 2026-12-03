@@ -94,7 +94,7 @@ func TestMCPChangeGameSettings(t *testing.T) {
 	if res.IsError || out["done"] != false || out["confirm_code"] == "" || out["snapshot"] != world.LabelBeforeSettings ||
 		!strings.Contains(js, `"key":"max_players"`) || !strings.Contains(js, `"key":"game_password"`) ||
 		!strings.Contains(asJSON(out["untrusted_admins_added"]), "Carol") || !strings.Contains(asJSON(out["untrusted_whitelist_added"]), "Dave") ||
-		!strings.Contains(js, "Take an automatic snapshot of "+id) {
+		!strings.Contains(js, "Take an automatic snapshot of world "+id) {
 		t.Fatalf("preview: %s", js)
 	}
 	if strings.Contains(js, "s3cret-pass") {

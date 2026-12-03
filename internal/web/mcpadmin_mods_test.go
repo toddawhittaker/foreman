@@ -152,7 +152,7 @@ func TestMCPChangeModsInstall(t *testing.T) {
 	g.wantUnchanged(was)
 	_, page := g.getStatus(kindPlanPath(id, mods.KindInstall, "alpha"))
 	// The preview names the world by its id (SPEC 14.12).
-	wantWill(t, strs(preview["will"]), strings.ReplaceAll(pageWords(page), "Base", id))
+	wantWill(t, strs(preview["will"]), strings.ReplaceAll(pageWords(page), "Base", worldInProse(id)))
 
 	res, out := call(t, cs, "change_mods", withCode(args, preview["confirm_code"].(string)))
 	if res.IsError || out["done"] != true {
@@ -282,11 +282,11 @@ func TestMCPChangeModsDropsOnARunningWorld(t *testing.T) {
 	if res.IsError || preview["running"] != true {
 		t.Fatalf("preview: %s %s", resultText(res), asJSON(preview))
 	}
-	wantIn(t, "preview", asJSON(preview), "save and stop "+id, "then start "+id+" again")
+	wantIn(t, "preview", asJSON(preview), "save and stop world "+id, "then start world "+id+" again")
 	g.wantUnchanged(was)
 	_, page := g.getStatus(kindPlanPath(id, mods.KindDisable, "alpha"))
 	// The preview names the world by its id (SPEC 14.12).
-	wantWill(t, strs(preview["will"]), strings.ReplaceAll(pageWords(page), "Base", id))
+	wantWill(t, strs(preview["will"]), strings.ReplaceAll(pageWords(page), "Base", worldInProse(id)))
 	res, out := call(t, cs, "change_mods", withCode(args, preview[confirmCodeKey].(string)))
 	if res.IsError || out["done"] != true {
 		t.Fatalf("confirm: %s %s", resultText(res), asJSON(out))
@@ -381,7 +381,7 @@ func TestMCPChangeModSettings(t *testing.T) {
 	g.wantUnchanged(was)
 	page, _ := g.settingsForm(id)
 	// The preview names the world by its id (SPEC 14.12).
-	wantWill(t, strs(preview["will"]), strings.ReplaceAll(pageWords(page), "Base", id))
+	wantWill(t, strs(preview["will"]), strings.ReplaceAll(pageWords(page), "Base", worldInProse(id)))
 
 	res, out := call(t, cs, "change_mod_settings", withCode(args, preview[confirmCodeKey].(string)))
 	if res.IsError || out["done"] != true {
@@ -466,7 +466,7 @@ func TestMCPChangeModsGameStarted(t *testing.T) {
 	if !res.IsError || fresh == "" || fresh == code || out["running"] != true || g.modSnapshots(id) != 0 {
 		t.Fatalf("started: %s %s", resultText(res), asJSON(out))
 	}
-	wantIn(t, "fresh preview", asJSON(out), "save and stop "+id)
+	wantIn(t, "fresh preview", asJSON(out), "save and stop world "+id)
 }
 
 // SPEC 14.19: a confirm refused by any check still spends its code. The
@@ -531,7 +531,7 @@ func TestMCPChangeModsInARun(t *testing.T) {
 			// The editor names the same kept snapshot (SPEC 21.8).
 			page, _ := g.settingsForm(id)
 			// The preview names the world by its id (SPEC 14.12).
-			wantWill(t, strs(preview["will"]), strings.ReplaceAll(pageWords(page), "Base", id))
+			wantWill(t, strs(preview["will"]), strings.ReplaceAll(pageWords(page), "Base", worldInProse(id)))
 		}
 		if res.IsError || out["done"] != true {
 			t.Fatalf("%s: %s %s", tool, resultText(res), asJSON(out))

@@ -58,7 +58,7 @@ func (s *server) addForemanTools(srv *mcp.Server) {
 			"call again with the same arguments and the code to save them. An argument left out keeps its value. " +
 			"The preview shows each change from its old to its new value, how many automatic snapshots across how many worlds the new retention will remove " +
 			"(each world drops its extras at its next automatic snapshot; nothing is deleted when the setting is saved), and how many audit entries the next hourly sweep will delete. " +
-			"If a setting changed after the preview, nothing is saved and a fresh preview and code are returned."}, s.mcpSetSettings)
+			"If a setting changed after the preview, nothing is saved and a fresh preview and code are returned." + worldNameNote}, s.mcpSetSettings)
 }
 
 // presetList and eventList name the choices a webhook tool accepts.
