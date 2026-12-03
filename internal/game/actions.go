@@ -788,8 +788,11 @@ func (c *Controller) countdown(ctx context.Context, o *opRun, rc *rcon.Client, d
 	now := c.now()
 	w.mu.Lock()
 	w.countdownCancel = cancel
+	secrets := w.secrets
 	w.mu.Unlock()
-	o.showCountdown(now.Add(d), w.joins.Online(names, now))
+	// A player chooses their own name, so the pages that show the stop see
+	// it masked as the players list does (SPEC 14.8).
+	o.showCountdown(now.Add(d), safePlayers(w.joins.Online(names, now), secrets))
 
 	err := c.warnPlayers(cdCtx, rc, d)
 
@@ -824,7 +827,9 @@ func (c *Controller) callOffIfOnline(ctx context.Context, o *opRun, rc *rcon.Cli
 	_ = c.exec(ctx, rc, cancelledText)
 	je := &StopJoinedError{}
 	if err == nil {
-		je.Player = names[0]
+		// The name reaches the Server page through the schedule, so it is
+		// masked as the players list is (SPEC 14.8).
+		je.Player = safePlayerName(names[0], o.w.runSecrets()...)
 	}
 	return je
 }

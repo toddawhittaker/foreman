@@ -64,6 +64,30 @@ func (g *Game) Join(name, player string) error {
 	return g.movePlayer(name, player, true)
 }
 
+// JoinAfterNextOnlineAsk makes player join the named game just after it
+// answers the next /players online, so a test can have a player join
+// between two looks at who is on without depending on timing.
+func (g *Game) JoinAfterNextOnlineAsk(name, player string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	b := g.behave[name]
+	b.joinAfterAsk = player
+	g.behave[name] = b
+}
+
+// joinAfterAsk joins the player JoinAfterNextOnlineAsk named, once.
+func (in *instance) joinAfterAsk() {
+	in.g.mu.Lock()
+	b := in.g.behave[in.name]
+	player := b.joinAfterAsk
+	b.joinAfterAsk = ""
+	in.g.behave[in.name] = b
+	in.g.mu.Unlock()
+	if player != "" {
+		_ = in.g.movePlayer(in.name, player, true)
+	}
+}
+
 // Leave removes a player.
 func (g *Game) Leave(name, player string) error {
 	return g.movePlayer(name, player, false)

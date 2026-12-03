@@ -84,11 +84,23 @@ func (c *Controller) Players(ctx context.Context, id string) ([]Player, error) {
 	if err != nil {
 		return nil, err
 	}
-	ps := w.joins.Online(names, c.now())
+	return safePlayers(w.joins.Online(names, c.now()), secrets), nil
+}
+
+// safePlayers is ps with each name passed through safePlayerName.
+func safePlayers(ps []Player, secrets []secret.Secret) []Player {
 	for i := range ps {
 		ps[i].Name = safePlayerName(ps[i].Name, secrets...)
 	}
-	return ps, nil
+	return ps
+}
+
+// runSecrets are the secrets of the world's current run, for masking
+// what a player chose, such as their name (SPEC 14.8).
+func (w *worldRun) runSecrets() []secret.Secret {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.secrets
 }
 
 // safePlayerName is name, or Mask in its place when it holds any of the
