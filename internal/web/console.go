@@ -272,6 +272,8 @@ func (s *server) handleConsoleLog(w http.ResponseWriter, r *http.Request, u stor
 	name := "foreman-" + logFileName.ReplaceAllString(sum.ID, "_") + "-log.txt"
 	h := w.Header()
 	h.Set("Content-Type", "text/plain; charset=utf-8")
+	// The log holds player text; no browser may read it as anything else.
+	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	h.Set("Cache-Control", "no-store")
 	_, _ = w.Write([]byte(b.String()))

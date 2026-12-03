@@ -309,7 +309,7 @@ func (n *Notifier) Update(ctx context.Context, id, revision int64, s Setup, by s
 		stored, _ = n.open(old)
 	}
 	raw, host := "", ""
-	if s.changesAddress() {
+	if s.ChangesAddress() {
 		if raw, host, err = n.address(ctx, s, stored); err != nil {
 			return Webhook{}, err
 		}
@@ -336,8 +336,10 @@ func (n *Notifier) Update(ctx context.Context, id, revision int64, s Setup, by s
 	return w, nil
 }
 
-// changesAddress reports whether s gives a new address or a new key.
-func (s Setup) changesAddress() bool {
+// ChangesAddress reports whether s gives a new address or a new key, so
+// saving it changes where events go. A change of preset is one only with
+// its address or keys; without them Update keeps the stored preset.
+func (s Setup) ChangesAddress() bool {
 	if s.Preset == Pushover {
 		return s.AppToken.Reveal() != "" || s.UserKey.Reveal() != ""
 	}

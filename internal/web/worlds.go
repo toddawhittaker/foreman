@@ -312,17 +312,24 @@ func (s *server) worldBusy(id string) i18n.Msg {
 	return busyText(s.game.Status(id).Operation, s.worldName)
 }
 
+// busyByID is worldBusy for Foreman's own sentences in an MCP or REST
+// answer, which name a switch's worlds by id (SPEC 14.12).
+func (s *server) busyByID(id string) i18n.Msg {
+	return busyText(s.game.Status(id).Operation, worldInProse)
+}
+
 // deleteBusy says what runs on the world by worldWork's rule, or is zero:
 // the busy state the Delete page, delete_world's preview and the delete
 // itself all refuse by (SPEC 5.10). An action of the web layer alone, such
 // as an import, holds no world lock and would store its result under the
-// id after dropWorldState (SPEC 5.2), so it is named too.
-func (s *server) deleteBusy(id string) i18n.Msg {
+// id after dropWorldState (SPEC 5.2), so it is named too. name words a
+// switch's worlds: s.worldName for a page, worldInProse for an MCP answer.
+func (s *server) deleteBusy(id string, name func(id string) string) i18n.Msg {
 	work := s.worldWork(id)
 	if !work.working() {
 		return i18n.Msg{}
 	}
-	if busy := busyText(work.op, s.worldName); !busy.IsZero() {
+	if busy := busyText(work.op, name); !busy.IsZero() {
 		return busy
 	}
 	return i18n.M("worlds.busy.operation", "action", otherAction.busy)
@@ -747,7 +754,7 @@ func (s *server) handleDeleteForm(w http.ResponseWriter, r *http.Request, u stor
 	if !ok {
 		return
 	}
-	s.page(w, r, http.StatusOK, u.Username, DeletePage{World: sum, Busy: s.deleteBusy(sum.ID)})
+	s.page(w, r, http.StatusOK, u.Username, DeletePage{World: sum, Busy: s.deleteBusy(sum.ID, s.worldName)})
 }
 
 // handleDelete deletes a world after its final snapshot (SPEC 5.10). A
@@ -763,7 +770,7 @@ func (s *server) handleDelete(w http.ResponseWriter, r *http.Request, u store.Us
 	p := DeletePage{
 		World:       sum,
 		ConfirmName: r.PostFormValue("confirm_name"),
-		Busy:        s.deleteBusy(sum.ID),
+		Busy:        s.deleteBusy(sum.ID, s.worldName),
 	}
 	err := s.deleteWorld(r.Context(), actor(u), sum, p.ConfirmName)
 	if err == nil {
@@ -807,7 +814,7 @@ func (s *server) deleteWorld(ctx context.Context, by game.Actor, sum world.Summa
 		return world.ErrActive
 	case typedName != sum.Name:
 		return world.ErrWrongName
-	case !s.deleteBusy(sum.ID).IsZero():
+	case !s.deleteBusy(sum.ID, s.worldName).IsZero():
 		return world.ErrBusy
 	}
 	// A world another operation holds is refused before the record is

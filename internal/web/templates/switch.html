@@ -11,7 +11,13 @@
 <div class="actions"><a href="{{.WorldPath}}">{{t "server.back_to" "world" .To.Name}}</a></div>
 {{- else}}
 <section class="confirm">
-  {{- if .Changed}}
+  {{- if .Refused}}
+  {{- /* A switch the new world's problems now refuse says so in the word SPEC 7.13 gives a refusal, coloured as the problems' own message. */}}
+  {{- $kind := "error"}}{{if .CanAnyway}}{{$kind = "warning"}}{{end}}
+  {{template "message-open" (message $kind nil "id" "action-changed" "focus" true "autofocus" true)}}
+    <p>{{template "message-word" $kind}} {{t "server.switch.refused_word"}} {{t "server.switch.refused"}}</p>
+  {{template "message-close"}}
+  {{- else if .Changed}}
   {{template "message" (message "warning" (msg .ChangedLead) "id" "action-changed" "focus" true "autofocus" true)}}
   {{- end}}
   {{- if .HasProblems}}

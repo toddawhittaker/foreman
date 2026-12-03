@@ -311,6 +311,15 @@ func (s *server) routes() {
 	s.mux.HandleFunc("/", s.handleUnknown)
 }
 
+// setPublicHeaders sets the headers every public answer carries (SPEC
+// 14.18): the public routes' and the refusals under the public prefix.
+func setPublicHeaders(h http.Header) {
+	h.Set("Cache-Control", "no-cache")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+	setFrameRefusal(h)
+}
+
 // handleUnknown answers every path no route claims: 405 when the path
 // exists for another method, otherwise 404.
 func (s *server) handleUnknown(w http.ResponseWriter, r *http.Request) {
@@ -319,6 +328,12 @@ func (s *server) handleUnknown(w http.ResponseWriter, r *http.Request) {
 	if s.publicClosed(r) {
 		s.pageNotFound(w, r)
 		return
+	}
+	// While it is on, a refusal under the prefix carries the public
+	// headers, as the public routes' own answers do (SPEC 14.18).
+	public := strings.HasPrefix(r.URL.Path, PathPublic)
+	if public {
+		setPublicHeaders(w.Header())
 	}
 	var allowed []string
 	for _, m := range []string{http.MethodGet, http.MethodPost} {
@@ -334,6 +349,10 @@ func (s *server) handleUnknown(w http.ResponseWriter, r *http.Request) {
 			w.Header().Add("Allow", m)
 		}
 		status = http.StatusMethodNotAllowed
+	}
+	if public {
+		s.page(w, r, status, s.unknownPathUser(r), PublicErrorPage{ErrorPage{Status: status}})
+		return
 	}
 	s.page(w, r, status, s.unknownPathUser(r), ErrorPage{Status: status})
 }

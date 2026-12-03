@@ -493,6 +493,8 @@
   "server.switch.players_lead": "Players could not join {world}:",
   "server.switch.no_from": "The form does not say which world is active. Go back, reload the page and try again.",
   "server.switch.note_refused": "{world} is still the active world, and nothing changed.",
+  "server.switch.refused": "The world to switch to now has problems the page did not show, so Foreman did not switch, and nothing changed. Read them below before you choose.",
+  "server.switch.refused_word": "Refused:",
   "server.switch.note_presented": "{world} is now the active world, but the switch did not finish.",
   "server.switch.note_none": "Nothing was switched. {world} is still the active world.",
   "server.switch.moved": "{world} is now the active world.",

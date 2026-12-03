@@ -493,6 +493,8 @@
   "server.switch.players_lead": "Los jugadores no podrían unirse a {world}:",
   "server.switch.no_from": "El formulario no indica qué mundo está activo. Vuelve atrás, recarga la página y vuelve a intentarlo.",
   "server.switch.note_refused": "{world} sigue siendo el mundo activo, y no cambió nada.",
+  "server.switch.refused": "El mundo al que cambiar tiene ahora problemas que la página no mostraba, así que Foreman no hizo el cambio y nada se modificó. Léelos abajo antes de elegir.",
+  "server.switch.refused_word": "Rechazado:",
   "server.switch.note_presented": "{world} es ahora el mundo activo, pero el cambio no terminó.",
   "server.switch.note_none": "No se cambió nada. {world} sigue siendo el mundo activo.",
   "server.switch.moved": "{world} es ahora el mundo activo.",

@@ -529,6 +529,8 @@
   "server.switch.players_lead": "67c8d14d",
   "server.switch.present": "0f8d56d3",
   "server.switch.problems_lead": "4d8ffd02",
+  "server.switch.refused": "a3226708",
+  "server.switch.refused_word": "5e2e3fe0",
   "server.switch.snapshots": "829a2fd9",
   "server.switch.start": "49bd6614",
   "server.switch.start_after": "3dff4d74",

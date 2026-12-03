@@ -35,21 +35,21 @@ func (s *server) addModTools(srv *mcp.Server) {
 	}
 	mcp.AddTool(srv, &mcp.Tool{Name: "search_mods", Annotations: readOnly,
 		Description: "Search the mod portal for mods that fit a world's game version, as the Mods tab's search does. A pasted mod portal link finds that one mod." +
-			modTextNote}, s.mcpSearchMods)
+			modTextNote + worldNameNote}, s.mcpSearchMods)
 	mcp.AddTool(srv, &mcp.Tool{Name: "change_mods", Annotations: twoStep,
 		Description: "Change a world's mods, as the Mods tab's plan page does: install, update, enable, disable or remove named mods, or sync the mods to the save that loads. " +
 			"Two steps: the first call changes nothing and returns the plan (changes, conflicts, offered optional mods, the save's mods the portal lacks, and the mods whose built things the game deletes) with a confirm_code; " +
 			"call again with the same arguments and confirm_code to apply it. Confirming also accepts the drops listed in untrusted_drops and going on without the mods in untrusted_without. " +
 			"A plan that changed in between is refused with a fresh plan and code. A snapshot is taken first, and a running game is warned, stopped and started again." +
-			modTextNote}, s.mcpChangeMods)
+			modTextNote + worldNameNote}, s.mcpChangeMods)
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_mod_settings", Annotations: oneStep,
 		Description: "List the startup and map settings of a world's enabled mods with their values, as the mod settings editor shows them. " +
-			"Reading them may run the game once, so a first call can take a while." + modTextNote}, s.mcpListModSettings)
+			"Reading them may run the game once, so a first call can take a while." + modTextNote + worldNameNote}, s.mcpListModSettings)
 	mcp.AddTool(srv, &mcp.Tool{Name: "change_mod_settings", Annotations: twoStep,
 		Description: "Change mod settings by setting name, as the mod settings editor does. Values are text as list_mod_settings shows them: true or false, a number, an allowed value, " +
 			"or a colour as #rrggbb with its alpha after a space. Map settings change only on a world whose next start makes a new map. " +
 			"Two steps: the first call changes nothing and returns what will happen with a confirm_code; call again with the same arguments and confirm_code to save. " +
-			"A snapshot is taken first, and a running game is warned and restarted." + modTextNote}, s.mcpChangeModSettings)
+			"A snapshot is taken first, and a running game is warned and restarted." + modTextNote + worldNameNote}, s.mcpChangeModSettings)
 }
 
 type mcpSearchModsIn struct {
@@ -249,6 +249,7 @@ func (s *server) modsPreview(ctx context.Context, p ModPlanPage) mcpChangeModsOu
 // planWill is the plan page's "This will:" steps and the line under them,
 // or none when the page shows none.
 func planWill(p ModPlanPage) []string {
+	p.World = byID(p.World)
 	steps := p.Will()
 	if len(steps) == 0 {
 		return nil
@@ -305,9 +306,14 @@ func (s *server) mcpChangeMods(ctx context.Context, req *mcp.CallToolRequest, in
 		return nil, mcpChangeModsOut{}, errors.New(inEnglish(p.Error))
 	}
 	p.confirmProblems(p.Form)
+	if !p.Busy.IsZero() {
+		// The page names a switch's worlds; Foreman's refusal names them
+		// by id (SPEC 14.12).
+		p.Busy = s.busyByID(sum.ID)
+	}
 	out := s.modsPreview(ctx, p)
 	if p.Nothing() {
-		return mcpText("The plan changes no mod in %s, so there is nothing to apply.", sum.Name), out, nil
+		return mcpText("The plan changes no mod in %s, so there is nothing to apply.", worldInProse(sum.ID)), out, nil
 	}
 	if why := planRefusal(p); why != "" {
 		res := mcpText("%s", why)
@@ -320,9 +326,9 @@ func (s *server) mcpChangeMods(ctx context.Context, req *mcp.CallToolRequest, in
 		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpChangeModsOut, error) {
 			out.ConfirmCode, out.ExpiresAt = pv.ConfirmCode, pv.ExpiresAt
 			return mcpText("Nothing has changed yet. The plan changes %d mods in %s. Call %s again with the same arguments and confirm_code to apply it.",
-				p.Count(), sum.Name, mcpTool(req)), out, nil
+				p.Count(), worldInProse(sum.ID), mcpTool(req)), out, nil
 		},
-		moved: fmt.Sprintf("The plan for %s changed since the preview, so nothing was applied. Here is the new plan and a fresh code.", sum.Name),
+		moved: fmt.Sprintf("The plan for %s changed since the preview, so nothing was applied. Here is the new plan and a fresh code.", worldInProse(sum.ID)),
 		act: func() (*mcp.CallToolResult, mcpChangeModsOut, error) {
 			op, unused, err := s.planOp(p, p.Form)
 			if err != nil {
@@ -418,7 +424,7 @@ func (s *server) mcpListModSettings(ctx context.Context, _ *mcp.CallToolRequest,
 	}
 	out := mcpModSettingsOut{World: worldRef(sum), NewMap: p.NewMap, Running: p.Running, PerUser: p.PerUser,
 		Startup: settingGroupsOut(p.Startup, true), Map: settingGroupsOut(p.Map, p.NewMap)}
-	return mcpText("World %s's enabled mods have %d startup and %d map settings.", sum.Name, countFields(p.Startup), countFields(p.Map)), out, nil
+	return mcpText("World %s's enabled mods have %d startup and %d map settings.", sum.ID, countFields(p.Startup), countFields(p.Map)), out, nil
 }
 
 func countFields(groups []SettingGroup) int {
@@ -459,6 +465,7 @@ func mcpSettingsSeen(p ModSettingsPage, run time.Time) string {
 // modSettingsWill is the editor's "what saving does" text, so the page and
 // the tool name the same snapshot (SPEC 21.8).
 func modSettingsWill(p ModSettingsPage) []string {
+	p.World = byID(p.World)
 	return inEnglishAll(append([]i18n.Msg{p.WillSummary()}, p.Will()...))
 }
 
@@ -512,7 +519,7 @@ func (s *server) mcpChangeModSettings(ctx context.Context, req *mcp.CallToolRequ
 	if len(changes) == 0 {
 		return mcpText("Every value is as it is now, so nothing was changed."), out, nil
 	}
-	if busy := s.worldBusy(sum.ID); !busy.IsZero() {
+	if busy := s.busyByID(sum.ID); !busy.IsZero() {
 		return nil, mcpChangeModSettingsOut{}, errors.New(inEnglish(busy) + " Wait for it to finish, then try again.")
 	}
 	run := p.RunSnapshot
@@ -528,9 +535,9 @@ func (s *server) mcpChangeModSettings(ctx context.Context, req *mcp.CallToolRequ
 			}
 			out.mcpPreview = pv
 			return mcpText("Nothing has changed yet. %d settings of %s will change. Call %s again with the same arguments and confirm_code to save them.",
-				len(changes), sum.Name, mcpTool(req)), out, nil
+				len(changes), worldInProse(sum.ID), mcpTool(req)), out, nil
 		},
-		moved: fmt.Sprintf("The mod settings of %s changed since the preview, or the game started or stopped, so nothing was saved. Here is a fresh preview and code.", sum.Name),
+		moved: fmt.Sprintf("The mod settings of %s changed since the preview, or the game started or stopped, so nothing was saved. Here is a fresh preview and code.", worldInProse(sum.ID)),
 		act: func() (*mcp.CallToolResult, mcpChangeModSettingsOut, error) {
 			op, err := modSettingsOp(p, st, changes)
 			if err != nil {

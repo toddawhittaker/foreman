@@ -493,6 +493,8 @@
   "server.switch.players_lead": "Les joueurs ne pourraient pas rejoindre {world} :",
   "server.switch.no_from": "Le formulaire n’indique pas quel monde est actif. Revenez en arrière, rechargez la page et réessayez.",
   "server.switch.note_refused": "{world} reste le monde actif, et rien n’a changé.",
+  "server.switch.refused": "Le monde vers lequel basculer a maintenant des problèmes que la page n’affichait pas, donc Foreman n’a pas basculé et rien n’a changé. Lisez-les ci-dessous avant de choisir.",
+  "server.switch.refused_word": "Refusé :",
   "server.switch.note_presented": "{world} est maintenant le monde actif, mais le basculement ne s’est pas terminé.",
   "server.switch.note_none": "Rien n’a basculé. {world} reste le monde actif.",
   "server.switch.moved": "{world} est maintenant le monde actif.",

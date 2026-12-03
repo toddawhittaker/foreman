@@ -94,7 +94,7 @@ func TestMCPChangeGameSettings(t *testing.T) {
 	if res.IsError || out["done"] != false || out["confirm_code"] == "" || out["snapshot"] != world.LabelBeforeSettings ||
 		!strings.Contains(js, `"key":"max_players"`) || !strings.Contains(js, `"key":"game_password"`) ||
 		!strings.Contains(asJSON(out["untrusted_admins_added"]), "Carol") || !strings.Contains(asJSON(out["untrusted_whitelist_added"]), "Dave") ||
-		!strings.Contains(js, "Take an automatic snapshot of Base") {
+		!strings.Contains(js, "Take an automatic snapshot of world "+id) {
 		t.Fatalf("preview: %s", js)
 	}
 	if strings.Contains(js, "s3cret-pass") {
@@ -202,7 +202,7 @@ func TestMCPSettingsPreviewParity(t *testing.T) {
 			Settings: changeRows("2.1", []gamesettings.Change{{Key: "max_players", Kind: gamesettings.KindChanged, Old: "8", New: "20"}}),
 			Promote:  []string{"Carol"}, Banned: []string{"Griefer"}, WhitelistAdded: []string{"Dave"},
 			BansLive: running, WhitelistLive: running, TidyKept: 3, TidyRemoved: 2}
-		wantWill(t, settingsWill(p), pageText(t, p))
+		wantWill(t, settingsWill(p), pageText(t, idNamed(p)))
 	}
 }
 

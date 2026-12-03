@@ -508,6 +508,8 @@
   "server.switch.players_lead": "Gracze nie mogliby dołączyć do świata {world}:",
   "server.switch.no_from": "Formularz nie podaje, który świat jest aktywny. Należy wrócić, odświeżyć stronę i spróbować ponownie.",
   "server.switch.note_refused": "{world} nadal jest aktywnym światem i nic się nie zmieniło.",
+  "server.switch.refused": "Świat, na który ma nastąpić przełączenie, ma teraz problemy, których strona nie pokazała, więc Foreman nie przełączył i nic się nie zmieniło. Przed wyborem należy przeczytać je poniżej.",
+  "server.switch.refused_word": "Odrzucone:",
   "server.switch.note_presented": "{world} jest teraz aktywnym światem, ale przełączanie nie zostało dokończone.",
   "server.switch.note_none": "Nic nie przełączono. {world} nadal jest aktywnym światem.",
   "server.switch.moved": "{world} jest teraz aktywnym światem.",

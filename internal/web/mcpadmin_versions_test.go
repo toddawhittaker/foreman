@@ -219,3 +219,42 @@ func TestMCPVersionAndSettingsConfirmSpendsCodeWhenWorldVanishes(t *testing.T) {
 	stArgs := map[string]any{"world_id": st, "settings": map[string]any{"max_players": 20}}
 	wantCodeSpentAfterVanish(t, g, cs, "change_game_settings", st, "Settings", stArgs, askCode(t, cs, "change_game_settings", stArgs))
 }
+
+// SPEC 21.8: a player who joins a running world after an update or
+// rollback preview moves its state, so the confirm returns a fresh preview
+// that lists the player and changes nothing.
+func TestMCPVersionToolsRefuseANewRoster(t *testing.T) {
+	g, cs := t5VersionRig(t)
+	id := g.newWorld("Base", fixtureNoSA, false)
+	g.addImage(newVersion)
+	g.startGame(id)
+	args := map[string]any{"world_id": id, "version": newVersion, "countdown_seconds": 0}
+	old := askCode(t, cs, "update_game_version", args)
+	g.join(id, "carol")
+	res, out := call(t, cs, "update_game_version", withCode(args, old))
+	if fresh, _ := out[confirmCodeKey].(string); !res.IsError || fresh == "" || fresh == old || !strings.Contains(asJSON(out["untrusted_online"]), "carol") {
+		t.Fatalf("update after a new player: %s %s", resultText(res), asJSON(out))
+	}
+	if g.version(id) != oldVersion || g.hasAudit(game.AuditUpdate) {
+		t.Fatalf("the refused update changed the world: %s", g.version(id))
+	}
+
+	if err := g.fake.Leave(game.ContainerName(id), "carol"); err != nil {
+		t.Fatal(err)
+	}
+	_, res, out = confirmCall(t, cs, "update_game_version", args)
+	if res.IsError || out["finished"] != true {
+		t.Fatalf("update: %s %s", resultText(res), asJSON(out))
+	}
+	g.waitPage(running)
+	back := map[string]any{"world_id": id, "countdown_seconds": 0}
+	old = askCode(t, cs, "rollback_game_version", back)
+	g.join(id, "dave")
+	res, out = call(t, cs, "rollback_game_version", withCode(back, old))
+	if fresh, _ := out[confirmCodeKey].(string); !res.IsError || fresh == "" || fresh == old || !strings.Contains(asJSON(out["untrusted_online"]), "dave") {
+		t.Fatalf("rollback after a new player: %s %s", resultText(res), asJSON(out))
+	}
+	if g.version(id) != newVersion || g.hasAudit(game.AuditRollback) {
+		t.Errorf("the refused rollback changed the world: %s", g.version(id))
+	}
+}

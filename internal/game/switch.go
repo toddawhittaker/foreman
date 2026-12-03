@@ -266,6 +266,17 @@ func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop
 	return o.end(err)
 }
 
+// RefuseSwitch records a switch that would start to, refused by plan's
+// pre-start problems before Switch was called: the same log line, audit
+// entry and count as Switch's own refusal (SPEC 7.13, 12.9). A caller that
+// refuses such a switch itself, such as one that answers with the problems
+// rather than offering to go ahead, calls it once per refused attempt. It
+// changes nothing else.
+func (c *Controller) RefuseSwitch(ctx context.Context, from, to string, by Actor, plan SwitchPlan) {
+	detail := switchDetail(from, to, plan, StartOptions{}, true)
+	_ = countSwitchStart(to, true, c.refused(ctx, by, AuditSwitch, from, detail, Refusal(&PrecheckError{Check: plan.Check})))
+}
+
 // downloadStep downloads the game image ref as the operation's download
 // step, which the admin confirmed on the switch or update page (SPEC 3.7,
 // 10.3). An image that arrived since the plan is not downloaded again. A
