@@ -30,13 +30,23 @@ func TestModSettingsRefuseAnotherSite(t *testing.T) {
 	g.writeSettingsFile(id, gameFile(t, "2.0.77"))
 	g.writeSettingsFile(flow, gameFile(t, "2.0.77"))
 
-	paths := []string{
-		modSettingsEditPath(id), modSettingsEditPath(id) + "/form",
-		flowModSettingsPath(flow), flowModSettingsPath(flow) + "/form",
+	// The pages, and the form parts as a script on another site would ask
+	// for them; a navigation to a form part goes to its page.
+	reqs := []struct {
+		path string
+		hx   bool
+	}{
+		{modSettingsEditPath(id), false}, {modSettingsEditPath(id) + "/form", true},
+		{flowModSettingsPath(flow), false}, {flowModSettingsPath(flow) + "/form", true},
 	}
-	for _, p := range paths {
+	for _, q := range reqs {
+		p := q.path
 		for _, site := range []string{"cross-site", "same-site"} {
-			rep := g.do(http.MethodGet, p, nil, http.Header{"Cookie": {g.cookie.String()}, "Sec-Fetch-Site": {site}})
+			h := http.Header{"Cookie": {g.cookie.String()}, "Sec-Fetch-Site": {site}}
+			if q.hx {
+				h.Set("HX-Request", "true")
+			}
+			rep := g.do(http.MethodGet, p, nil, h)
 			if rep.StatusCode != http.StatusForbidden {
 				t.Errorf("%s from %s: %d, want 403", p, site, rep.StatusCode)
 			}
@@ -53,11 +63,15 @@ func TestModSettingsRefuseAnotherSite(t *testing.T) {
 	}
 	// A browser sends no Sec-Fetch-Site over plain HTTP, so there a
 	// request without it may be another site's navigation: the form part
-	// is refused unless the page's own script asks for it, and the page
+	// is read only when the page's own script asks for it, and the page
 	// comes without the script's load, with a button that posts instead.
-	for _, p := range []string{modSettingsEditPath(id) + "/form", flowModSettingsPath(flow) + "/form"} {
-		if rep := g.do(http.MethodGet, p, nil, http.Header{"Cookie": {g.cookie.String()}}); rep.StatusCode != http.StatusForbidden {
-			t.Errorf("%s with no Sec-Fetch-Site: %d, want 403", p, rep.StatusCode)
+	for _, p := range []string{modSettingsEditPath(id), flowModSettingsPath(flow)} {
+		for _, site := range []string{"", "cross-site"} {
+			h := http.Header{"Cookie": {g.cookie.String()}}
+			if site != "" {
+				h.Set("Sec-Fetch-Site", site)
+			}
+			g.wantRedirectTo(p, g.do(http.MethodGet, p+"/form", nil, h))
 		}
 	}
 	for _, p := range []string{modSettingsEditPath(id), flowModSettingsPath(flow)} {

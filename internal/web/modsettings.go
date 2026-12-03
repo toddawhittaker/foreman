@@ -42,28 +42,33 @@ func (s *server) modSettingsRoutes() {
 	// write deadline, and a large mod pack's form outgrows the usual body
 	// limit. The page's script gets the form part; a browser without
 	// script posts for the whole page with the form in it.
-	s.handleLong("GET "+PathModSettingsForm, s.requireUser(s.thisSiteOnly(mayStartRun, s.handleModSettingsForm)))
+	s.handleLong("GET "+PathModSettingsForm, s.requireUser(s.handleModSettingsForm))
 	s.handleLong("POST "+PathModSettingsForm, s.requireUser(s.handleModSettingsRead))
 	s.handleUpload("POST "+PathModSettingsEdit, fixedLimit(MaxSettingsUpload), s.requireUser(s.handleModSettingsSave))
 }
 
 // thisSiteOnly refuses a GET that allowed refuses. Reading the mod settings
 // form can start a game run that holds the shared run slot for minutes, so
-// a navigation from elsewhere may start none. The refusal says why and
-// links to the same address, which the admin's click opens from this site
-// (SPEC 14.3, 14.7).
+// a navigation from elsewhere may start none (SPEC 14.3, 14.7).
 func (s *server) thisSiteOnly(allowed func(*http.Request) bool, h func(http.ResponseWriter, *http.Request, store.User)) func(http.ResponseWriter, *http.Request, store.User) {
 	return func(w http.ResponseWriter, r *http.Request, u store.User) {
 		if allowed(r) {
 			h(w, r, u)
 			return
 		}
-		p := ErrorPage{Status: http.StatusForbidden, Detail: i18n.M("mods.settings.edit.another_site")}
-		if to := r.URL.RequestURI(); len(to) <= maxAddress {
-			p.ActionLabel, p.ActionPath = i18n.M("mods.settings.edit.retry"), to
-		}
-		s.page(w, r, http.StatusForbidden, u.Username, p)
+		s.anotherSite(w, r, u)
 	}
+}
+
+// anotherSite refuses a request that may be another site's. The refusal
+// says why and links to the same address, which the admin's click opens
+// from this site (SPEC 14.3, 14.7).
+func (s *server) anotherSite(w http.ResponseWriter, r *http.Request, u store.User) {
+	p := ErrorPage{Status: http.StatusForbidden, Detail: i18n.M("mods.settings.edit.another_site")}
+	if to := r.URL.RequestURI(); len(to) <= maxAddress {
+		p.ActionLabel, p.ActionPath = i18n.M("mods.settings.edit.retry"), to
+	}
+	s.page(w, r, http.StatusForbidden, u.Username, p)
 }
 
 // mayStartRun reports whether a GET may start a settings run: Foreman's
@@ -347,18 +352,24 @@ func (s *server) handleModSettingsRead(w http.ResponseWriter, r *http.Request, u
 	s.page(w, s.withWorldIcons(r, sum.ID), http.StatusOK, u.Username, p)
 }
 
-// handleModSettingsForm is the form part, which can take a game run. A
-// failure of Foreman's own still answers with the form part, so the page
-// offers the retry, the download and the upload.
+// handleModSettingsForm is the form part, which can take a game run, so
+// only the page's own script may ask for it. A failure of Foreman's own
+// still answers with the form part, so the page offers the retry, the
+// download and the upload.
 func (s *server) handleModSettingsForm(w http.ResponseWriter, r *http.Request, u store.User) {
 	sum, ok := s.modSettingsWorld(w, r, u)
 	if !ok {
 		return
 	}
 	// A navigation here, such as the language menu's way back from the
-	// page a post answered, gets the page.
+	// page a post answered, gets the page. It starts nothing, so it comes
+	// before the check, whose retry link would lead back here.
 	if !isHTMX(r) {
 		http.Redirect(w, r, modSettingsEditPath(sum.ID), http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
+		return
+	}
+	if !mayStartRun(r) {
+		s.anotherSite(w, r, u)
 		return
 	}
 	p, _, err := s.modSettingsPage(r.Context(), localeOf(r).String(), sum, false)
