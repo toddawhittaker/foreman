@@ -329,7 +329,7 @@ func (s *server) publicModsData(ctx context.Context) (PublicModsData, error) {
 	if err != nil || !running {
 		return data, err
 	}
-	share, err := s.worlds.ModShare(sum.ID)
+	share, err := s.worlds.ModShare(ctx, sum.ID)
 	if err != nil {
 		return data, err
 	}
@@ -506,7 +506,7 @@ func (s *server) publicShare(w http.ResponseWriter, r *http.Request) (*world.Mod
 		s.pageNotFound(w, r)
 		return nil, sum, false
 	}
-	share, err := s.worlds.ModShare(sum.ID)
+	share, err := s.worlds.ModShare(r.Context(), sum.ID)
 	if errors.Is(err, fs.ErrNotExist) {
 		s.pageNotFound(w, r)
 		return nil, sum, false

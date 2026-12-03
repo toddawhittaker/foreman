@@ -1,6 +1,7 @@
 package world
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -76,6 +77,7 @@ type shareBuild struct {
 
 // shareHook, when a test sets it, hears "build" as a read starts and
 // "join" as a caller waits for one already running.
+// It is one global: tests that set it must not run in parallel.
 var shareHook func(event string)
 
 // SetModShareHookForTest sets shareHook and returns the function that
@@ -85,9 +87,15 @@ func SetModShareHookForTest(f func(event string)) (restore func()) {
 	return func() { shareHook = nil }
 }
 
+// errShareRead is what callers waiting on a read get when the read stopped
+// without a result, as a panic does.
+var errShareRead = errors.New("the mods folder could not be read")
+
 // ModShare reads the world's mod list now (SPEC 14.18). Callers that ask
-// while a read of the same world runs share its result.
-func (m *Manager) ModShare(id string) (*ModShare, error) {
+// while a read of the same world runs share its result. A caller waiting on
+// another's read stops waiting when ctx ends, so slow reads never pile up
+// requests behind them.
+func (m *Manager) ModShare(ctx context.Context, id string) (*ModShare, error) {
 	k := shareKey{m, id}
 	shareBuilds.Lock()
 	if b, ok := shareBuilds.m[k]; ok {
@@ -95,21 +103,30 @@ func (m *Manager) ModShare(id string) (*ModShare, error) {
 		if shareHook != nil {
 			shareHook("join")
 		}
-		<-b.done
-		return b.share, b.err
+		select {
+		case <-b.done:
+			return b.share, b.err
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
-	b := &shareBuild{done: make(chan struct{})}
+	b := &shareBuild{done: make(chan struct{}), err: errShareRead}
 	shareBuilds.m[k] = b
 	shareBuilds.Unlock()
+	// Deferred, so a panic in the read still frees the callers waiting on it
+	// and lets the next caller read again.
+	defer func() {
+		shareBuilds.Lock()
+		delete(shareBuilds.m, k)
+		shareBuilds.Unlock()
+		close(b.done)
+	}()
 	if shareHook != nil {
 		shareHook("build")
 	}
-	b.share, b.err = m.readModShare(id)
-	shareBuilds.Lock()
-	delete(shareBuilds.m, k)
-	shareBuilds.Unlock()
-	close(b.done)
-	return b.share, b.err
+	share, err := m.readModShare(id)
+	b.share, b.err = share, err
+	return share, err
 }
 
 func (m *Manager) readModShare(id string) (*ModShare, error) {

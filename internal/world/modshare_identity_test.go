@@ -27,7 +27,7 @@ func TestModShareOffersOnlyZipsIdentifiedAsMods(t *testing.T) {
 	// An info.json whose version Foreman cannot name a file with.
 	putModZip(t, dir, "zeta_1.zip", "zeta_1", `{"name":"zeta","version":"1"}`)
 
-	share, err := m.ModShare(id)
+	share, err := m.ModShare(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestModShareOffersOnlyZipsIdentifiedAsMods(t *testing.T) {
 // bytes after the list was made is not served.
 func TestModShareOpenRefusesAZipChangedAfterTheList(t *testing.T) {
 	m, id, dir := sharedWorld(t, "alpha_1.0.0.zip")
-	share, err := m.ModShare(id)
+	share, err := m.ModShare(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
