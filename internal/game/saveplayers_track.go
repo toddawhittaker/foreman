@@ -15,8 +15,8 @@ import (
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
-// gameTimeEvery is how often a page may make Foreman ask a running game for
-// its play time (SPEC 8.15).
+// gameTimeEvery is how often a /time reading may be written into the
+// players record (SPEC 8.15). The monitor reads it more often (sampleEvery).
 const gameTimeEvery = time.Minute
 
 // recordState is the players records' mutexes, one per world, with what
@@ -53,11 +53,12 @@ type trackedWorld struct {
 	endedAt time.Time
 	lineAt  time.Time
 	// The last /time reading of the running game, true at gameTimeAt;
-	// asked is when the last ask began, and asking is set while it runs.
+	// asking is set while an ask at a save runs. recordedAt is the reading
+	// last written into the record, which is at most once a minute.
 	gameTime   time.Duration
 	gameTimeAt time.Time
-	asked      time.Time
 	asking     bool
+	recordedAt time.Time
 }
 
 // tracked returns the world's tracking, making it on first use.
@@ -337,16 +338,21 @@ func (c *Controller) trackReattach(id string) {
 }
 
 // liveGameTime returns the last /time reading of the world's running game
-// and when it was true. When it is a minute old, or there is none, the game
-// is asked again in the background, and the record follows (SPEC 8.15).
+// and when it was true. It asks the game nothing: the monitor reads it every
+// sampleEvery (SPEC 8.15, 24.7).
 func (c *Controller) liveGameTime(id string) (time.Duration, time.Time, bool) {
 	t := c.tracked(id)
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if c.now().Sub(t.asked) >= gameTimeEvery {
-		c.askGameTimeLocked(id, t)
-	}
 	return t.gameTime, t.gameTimeAt, !t.gameTimeAt.IsZero()
+}
+
+// runEndSeen is the world's newest run end, for takeGameTime.
+func (c *Controller) runEndSeen(id string) time.Time {
+	t := c.tracked(id)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.endedAt
 }
 
 // askGameTimeLocked asks the game for /time in the background, unless an
@@ -357,7 +363,7 @@ func (c *Controller) askGameTimeLocked(id string, t *trackedWorld) {
 	}
 	ended := t.endedAt
 	if c.spawn(func() { c.readGameTime(id, ended) }) {
-		t.asking, t.asked = true, c.now()
+		t.asking = true
 	}
 }
 
@@ -366,11 +372,11 @@ func (c *Controller) askGameTimeLocked(id string, t *trackedWorld) {
 // ended is the world's newest run end when the ask began.
 func (c *Controller) readGameTime(id string, ended time.Time) {
 	d, at, err := c.askGameTime(id)
+	t := c.tracked(id)
+	t.mu.Lock()
+	t.asking = false
+	t.mu.Unlock()
 	if err != nil {
-		t := c.tracked(id)
-		t.mu.Lock()
-		t.asking = false
-		t.mu.Unlock()
 		c.log.Debug("cannot read the game's play time", "world", id, "error", err)
 		return
 	}
@@ -379,15 +385,20 @@ func (c *Controller) readGameTime(id string, ended time.Time) {
 
 // takeGameTime keeps a /time answer d, true at at, unless the run it was
 // asked of has ended since: ended is the newest run end when it was asked.
+// The answer reaches the record, and tells the pages, at most once a minute
+// (SPEC 8.15).
 func (c *Controller) takeGameTime(id string, d time.Duration, at, ended time.Time) {
 	t := c.tracked(id)
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.asking = false
 	if !t.endedAt.Equal(ended) {
 		return
 	}
 	t.gameTime, t.gameTimeAt = d, at
+	if !t.recordedAt.IsZero() && at.Sub(t.recordedAt) < gameTimeEvery {
+		return
+	}
+	t.recordedAt = at
 	written := c.trackRecord(id, func(r *saveplayers.Record) {
 		r.SetGameTicks(int64(d/time.Second)*saveplayers.TicksPerSecond, at)
 	})

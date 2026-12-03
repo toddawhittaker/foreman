@@ -189,14 +189,14 @@ func (c *Controller) readPlayersRecord(id string) (rec saveplayers.Record, ok, n
 	b, err := c.worlds.ReadPlayersRecord(id)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
-			c.log.Warn("cannot read the players record", "world", id, "err", err)
+			c.log.Warn("cannot read the players record", "world", id, "error", err)
 		}
 		return saveplayers.Record{}, false, false
 	}
 	rec, err = saveplayers.Parse(b, c.now())
 	if err != nil {
 		newer = errors.Is(err, saveplayers.ErrNewerFormat)
-		c.log.Warn("the players record is refused", "world", id, "newer", newer, "err", err)
+		c.log.Warn("the players record is refused", "world", id, "newer", newer, "error", err)
 		return saveplayers.Record{}, false, newer
 	}
 	return rec, true, false
@@ -389,7 +389,7 @@ func (c *Controller) keepSeed(ctx context.Context, id string) {
 		return nil
 	})
 	if err != nil {
-		c.log.Warn("cannot write the players record", "world", id, "err", err)
+		c.log.Warn("cannot write the players record", "world", id, "error", err)
 	}
 	// The write refuses a world made newer since the check above.
 	c.unkeptIfNewer(id, rec.Basis)
@@ -434,15 +434,15 @@ func (c *Controller) seedRecord(ctx context.Context, id string) (saveplayers.Rec
 	if err != nil {
 		result := seedFailure(err)
 		if result == "" {
-			c.log.Info("the players read did not finish", "world", id, "err", err)
+			c.log.Info("the players read did not finish", "world", id, "error", err)
 			return saveplayers.Record{}, false
 		}
-		c.log.Info("the players read failed", "world", id, "result", result, "err", err)
+		c.log.Info("the players read failed", "world", id, "result", result, "error", err)
 		return saveplayers.Failed(result, basis, c.now()), true
 	}
 	seed, err := saveplayers.ParseSeed(out)
 	if err != nil {
-		c.log.Info("the players read made no usable output", "world", id, "err", err)
+		c.log.Info("the players read made no usable output", "world", id, "error", err)
 		return saveplayers.Failed(saveplayers.ResultBadOutput, basis, c.now()), true
 	}
 	return saveplayers.FromSeed(seed, basis, c.now()), true
