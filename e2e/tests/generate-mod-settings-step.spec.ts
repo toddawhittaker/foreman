@@ -22,11 +22,11 @@ function addFakePlanet(dataDir: string, id: string) {
   writeFileSync(listFile, JSON.stringify(list));
 }
 
-async function modded(page: Page, foreman: Parameters<typeof seedWorld>[0], fakeGame: { call: (p: string, b: Record<string, unknown>) => Promise<void> }): Promise<string> {
+async function modded(page: Page, foreman: Parameters<typeof seedWorld>[0], fakeGame: { call: (p: string, b: Record<string, unknown>) => Promise<void> }, noScript = false): Promise<string> {
   await createAdmin(page);
   seedWorld(foreman);
   await fakeGame.call("/image", { ref: image21, on: true });
-  const id = await openNewMap(page, { name: "Modded" });
+  const id = await openNewMap(page, { name: "Modded", noScript });
   addFakePlanet(foreman.dataDir, id);
   return id;
 }
@@ -137,7 +137,7 @@ test("a world with only built-in mods skips step 3 and marks it (none)", { tag: 
 test.describe("step 3 without script", () => {
   test.use({ javaScriptEnabled: false });
   test("the page claims no load and its button has the server read the form", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
-    const id = await modded(page, foreman, fakeGame!);
+    const id = await modded(page, foreman, fakeGame!, true);
     await page.goto(stepPath(id));
     // As on the mod settings page (SPEC 9.6): no loading words without script.
     await expect(page.locator(".mod-settings-loading")).toBeHidden();
