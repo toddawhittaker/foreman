@@ -223,6 +223,18 @@ func TestMayNameSecret(t *testing.T) {
 	if !MayNameSecret([]byte(`{"pass\u0077ord": "pw",`)) {
 		t.Error("an escaped key was not found")
 	}
+	// Text that is not JSON need not quote a key the usual way: a broken
+	// quote, single quotes, no quotes or another case still name one.
+	for _, in := range []string{
+		`{"game_password:"hunter2"}`,
+		`{'token': 'abc'}`,
+		`game_password: "x"`,
+		`{"Game_Password": "x",`,
+	} {
+		if !MayNameSecret([]byte(in)) {
+			t.Errorf("%s: not found", in)
+		}
+	}
 	if MayNameSecret([]byte("{\n  \"name\": \"x\"\n  \"max_players\": 1\n}")) {
 		t.Error("text with no secret key was held back")
 	}

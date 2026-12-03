@@ -92,14 +92,16 @@ func StripSecretsKeepLines(b []byte) (out []byte, removed bool) {
 }
 
 // MayNameSecret reports whether text that is not JSON may hold a secret, so
-// it must not be shown again: it holds a secret key in quotes, or a \u
-// escape, which could spell one.
+// it must not be shown again: a secret key's name appears anywhere in it,
+// in any case and quoted or not, since broken text need not quote a key
+// the usual way; or it holds a \u escape, which could spell one.
 func MayNameSecret(b []byte) bool {
 	if bytes.Contains(b, []byte(`\u`)) {
 		return true
 	}
+	lower := bytes.ToLower(b)
 	for _, k := range SecretKeys {
-		if bytes.Contains(b, []byte(`"`+k+`"`)) {
+		if bytes.Contains(lower, []byte(k)) {
 			return true
 		}
 	}
