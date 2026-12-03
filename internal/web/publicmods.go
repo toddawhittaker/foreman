@@ -67,8 +67,16 @@ func (s *server) publicModsOn(ctx context.Context) bool {
 
 // setPublicMods stores the admin's choice and takes effect at once. The caller
 // audits it (SPEC 9.16). v is PublicModsOn or PublicModsOff.
+// Turning the page off ends every public download in progress (SPEC
+// 14.18).
 func (s *server) setPublicMods(ctx context.Context, v, by string) error {
-	return s.store.SetAppSetting(ctx, SettingPublicMods, v, by, s.now())
+	if err := s.store.SetAppSetting(ctx, SettingPublicMods, v, by, s.now()); err != nil {
+		return err
+	}
+	if v == PublicModsOff {
+		s.publicTransfers().revokeAll()
+	}
+	return nil
 }
 
 // publicClosed reports whether r is for a public path while the page is off.
@@ -94,6 +102,9 @@ func setFrameRefusal(h http.Header) {
 // h must not call identify or anything that reads a session.
 func (s *server) handlePublic(pattern string, h http.HandlerFunc) {
 	s.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		// The generation is read before the setting, so a download admitted
+		// under an "on" that has since been turned off is refused at admit.
+		gen := s.publicTransfers().generation()
 		if !s.publicModsOn(r.Context()) {
 			s.pageNotFound(w, r)
 			return
@@ -109,22 +120,138 @@ func (s *server) handlePublic(pattern string, h http.HandlerFunc) {
 			s.page(w, r, http.StatusMethodNotAllowed, "", ErrorPage{Status: http.StatusMethodNotAllowed})
 			return
 		}
-		h(w, r)
+		h(w, r.WithContext(context.WithValue(r.Context(), publicGenKey{}, gen)))
 	})
 }
 
-// publicIdle lifts the server's fixed deadlines for a download anyone may
-// ask for and gives each write idleLimit to make progress instead (SPEC
-// 14.6, 14.18). handleLong does the same for signed-in users only.
-func publicIdle(w http.ResponseWriter) (http.ResponseWriter, error) {
-	rc := http.NewResponseController(w)
-	if err := rc.SetReadDeadline(time.Time{}); err != nil {
-		return nil, err
+// publicGenKey carries, in a public request's context, the generation of
+// the public switch read before the setting was.
+type publicGenKey struct{}
+
+// transfersByServer holds each server's public downloads in progress.
+var transfersByServer sync.Map // *server -> *transfers
+
+func (s *server) publicTransfers() *transfers {
+	v, _ := transfersByServer.LoadOrStore(s, &transfers{active: map[*transfer]struct{}{}})
+	return v.(*transfers) //nolint:forcetypeassert // only *transfers is stored
+}
+
+// transfers are the public downloads in progress. Turning the page off
+// moves to a new generation and revokes every one; a download admitted
+// under an older generation is refused, so none starts after the switch.
+type transfers struct {
+	mu     sync.Mutex
+	gen    uint64
+	active map[*transfer]struct{}
+}
+
+func (ts *transfers) generation() uint64 {
+	ts.mu.Lock()
+	defer ts.mu.Unlock()
+	return ts.gen
+}
+
+// admit registers a download that passed the switch in generation gen. It
+// returns false when the page has been turned off since.
+func (ts *transfers) admit(gen uint64, t *transfer) bool {
+	ts.mu.Lock()
+	defer ts.mu.Unlock()
+	if gen != ts.gen {
+		return false
 	}
-	if err := rc.SetWriteDeadline(time.Time{}); err != nil {
-		return nil, err
+	ts.active[t] = struct{}{}
+	return true
+}
+
+func (ts *transfers) done(t *transfer) {
+	ts.mu.Lock()
+	defer ts.mu.Unlock()
+	delete(ts.active, t)
+}
+
+func (ts *transfers) revokeAll() {
+	ts.mu.Lock()
+	defer ts.mu.Unlock()
+	ts.gen++
+	for t := range ts.active {
+		t.revoke()
+		delete(ts.active, t)
 	}
-	return idleWriter{ResponseWriter: w, rc: rc}, nil
+}
+
+// errRevoked ends a public download whose page was turned off.
+var errRevoked = errors.New("the public mods page was turned off")
+
+// transfer is one public download's writer. Each write gets idleLimit to
+// make progress (SPEC 14.6, 14.18); a revoked transfer writes nothing more,
+// and a write blocked when it is revoked is cut off at once.
+type transfer struct {
+	http.ResponseWriter
+	rc *http.ResponseController
+
+	mu      sync.Mutex
+	revoked bool
+}
+
+func (t *transfer) Write(p []byte) (int, error) {
+	t.mu.Lock()
+	if t.revoked {
+		t.mu.Unlock()
+		return 0, errRevoked
+	}
+	_ = t.rc.SetWriteDeadline(time.Now().Add(idleLimit))
+	t.mu.Unlock()
+	return t.ResponseWriter.Write(p)
+}
+
+// Unwrap lets http.ResponseController reach the real writer.
+func (t *transfer) Unwrap() http.ResponseWriter { return t.ResponseWriter }
+
+func (t *transfer) revoke() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.revoked = true
+	_ = t.rc.SetWriteDeadline(time.Unix(1, 0))
+}
+
+func (t *transfer) isRevoked() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.revoked
+}
+
+// startPublicDownload lifts the server's fixed deadlines for a download
+// anyone may ask for and registers it, so turning the page off ends it
+// (SPEC 14.6, 14.18). handleLong lifts them for signed-in users only. It
+// answers the request itself and returns false when the page was turned
+// off after the request passed the switch. The caller calls end.
+func (s *server) startPublicDownload(w http.ResponseWriter, r *http.Request) (t *transfer, ok bool) {
+	gen, _ := r.Context().Value(publicGenKey{}).(uint64)
+	t = &transfer{ResponseWriter: w, rc: http.NewResponseController(w)}
+	if !s.publicTransfers().admit(gen, t) {
+		s.pageNotFound(w, r)
+		return nil, false
+	}
+	if err := t.rc.SetReadDeadline(time.Time{}); err != nil {
+		s.publicTransfers().done(t)
+		s.fail(w, r, "lift the download deadlines", err)
+		return nil, false
+	}
+	if err := t.rc.SetWriteDeadline(time.Time{}); err != nil {
+		s.publicTransfers().done(t)
+		s.fail(w, r, "lift the download deadlines", err)
+		return nil, false
+	}
+	return t, true
+}
+
+// endPublicDownload unregisters t. A download the switch revoked is cut
+// off, so a reply that stopped early never looks whole.
+func (s *server) endPublicDownload(t *transfer) {
+	s.publicTransfers().done(t)
+	if t.isRevoked() {
+		panic(http.ErrAbortHandler)
+	}
 }
 
 func (s *server) publicModsRoutes() {
@@ -202,7 +329,7 @@ func (s *server) publicModsData(ctx context.Context) (PublicModsData, error) {
 	if err != nil || !running {
 		return data, err
 	}
-	share, err := s.worlds.ModShare(sum.ID)
+	share, err := s.worlds.ModShare(ctx, sum.ID)
 	if err != nil {
 		return data, err
 	}
@@ -211,7 +338,7 @@ func (s *server) publicModsData(ctx context.Context) (PublicModsData, error) {
 	var marks map[modKey]mark
 	if slices.ContainsFunc(share.Mods, func(m world.InstalledMod) bool { return !m.Local }) {
 		var checked bool
-		marks, checked = s.publicMarks(ctx, sum.ID)
+		marks, checked = s.publicMarks(ctx, sum.ID, share.Fingerprint)
 		data.PortalUnchecked = !checked
 	}
 	pw := PublicWorld{ID: sum.ID, Name: sum.Name, GameVersion: sum.GameVersion}
@@ -234,16 +361,11 @@ type modKey struct{ name, version string }
 // mark is what the portal check says about one mod.
 type mark struct{ notOnPortal, hidden bool }
 
-// publicMarks returns the portal marks of a world's mods. checked is false
-// when the portal could not be asked, in time or at all, or when Foreman has
-// no portal.
-func (s *server) publicMarks(ctx context.Context, id string) (marks map[modKey]mark, checked bool) {
+// publicMarks returns the portal marks of a world's mods, whose folder fp
+// fingerprints. checked is false when the portal could not be asked, in
+// time or at all, or when Foreman has no portal.
+func (s *server) publicMarks(ctx context.Context, id, fp string) (marks map[modKey]mark, checked bool) {
 	if s.marks == nil {
-		return nil, false
-	}
-	fp, err := s.worlds.ModsFingerprint(id)
-	if err != nil {
-		s.log.Warn("fingerprint the mods for the public page", "world", id, "error", err)
 		return nil, false
 	}
 	flags, ok := s.marks.get(ctx, id, fp)
@@ -384,7 +506,7 @@ func (s *server) publicShare(w http.ResponseWriter, r *http.Request) (*world.Mod
 		s.pageNotFound(w, r)
 		return nil, sum, false
 	}
-	share, err := s.worlds.ModShare(sum.ID)
+	share, err := s.worlds.ModShare(r.Context(), sum.ID)
 	if errors.Is(err, fs.ErrNotExist) {
 		s.pageNotFound(w, r)
 		return nil, sum, false
@@ -413,7 +535,15 @@ func (s *server) releasePublicSlot() { <-s.publicSlots }
 
 // handlePublicModFile sends one mod zip, answering conditional and range
 // requests as a save download does (SPEC 9.16, 5.11).
+//
+// The place is taken before the mods folder is read, so however many
+// requests a stranger sends, for any file name, at most four read it at once
+// (SPEC 14.18).
 func (s *server) handlePublicModFile(w http.ResponseWriter, r *http.Request) {
+	if !s.takePublicSlot(w, r) {
+		return
+	}
+	defer s.releasePublicSlot()
 	share, _, ok := s.publicShare(w, r)
 	if !ok {
 		return
@@ -428,24 +558,25 @@ func (s *server) handlePublicModFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = f.Close() }()
-	if !s.takePublicSlot(w, r) {
+	t, ok := s.startPublicDownload(w, r)
+	if !ok {
 		return
 	}
-	defer s.releasePublicSlot()
-	iw, err := publicIdle(w)
-	if err != nil {
-		s.fail(w, r, "lift the download deadlines", err)
-		return
-	}
+	defer s.endPublicDownload(t)
 	h := w.Header()
 	h.Set("Content-Type", "application/zip")
 	h.Set("Content-Disposition", attachment(info.Name()))
-	http.ServeContent(iw, r, info.Name(), info.ModTime(), f)
+	http.ServeContent(t, r, info.Name(), info.ModTime(), f)
 }
 
 // handlePublicModsAll streams every downloadable mod zip as one zip, stored
 // without compression, named for the world (SPEC 9.16).
+// The place is taken first, as for one zip.
 func (s *server) handlePublicModsAll(w http.ResponseWriter, r *http.Request) {
+	if !s.takePublicSlot(w, r) {
+		return
+	}
+	defer s.releasePublicSlot()
 	share, sum, ok := s.publicShare(w, r)
 	if !ok {
 		return
@@ -460,24 +591,20 @@ func (s *server) handlePublicModsAll(w http.ResponseWriter, r *http.Request) {
 		s.pageNotFound(w, r)
 		return
 	}
-	if !s.takePublicSlot(w, r) {
+	t, ok := s.startPublicDownload(w, r)
+	if !ok {
 		return
 	}
-	defer s.releasePublicSlot()
-	iw, err := publicIdle(w)
-	if err != nil {
-		s.fail(w, r, "lift the download deadlines", err)
-		return
-	}
+	defer s.endPublicDownload(t)
 	h := w.Header()
 	h.Set("Content-Type", "application/zip")
 	h.Set("Content-Disposition", attachment(downloadStem(sum.Name, "mods", "")+".zip"))
-	zw := zip.NewWriter(iw)
+	zw := zip.NewWriter(t)
 	for _, mod := range files {
 		if err := addModZip(zw, share, mod.File); err != nil {
 			// The reply has started, so end the connection: a download that
 			// stops early must not look like a whole zip.
-			if !clientGone(r, err) {
+			if !clientGone(r, err) && !t.isRevoked() {
 				s.log.Warn("stream the mods zip", "world", sum.ID, "error", err)
 			}
 			panic(http.ErrAbortHandler)

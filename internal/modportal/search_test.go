@@ -3,6 +3,7 @@ package modportal
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -279,5 +280,25 @@ func TestLimitsAreTheRulings(t *testing.T) {
 		maxList != 16<<20 || maxFull != 2<<20 || cacheLifetime != 15*time.Minute ||
 		maxRedirects != 2 || cap(c.full) != 4 {
 		t.Errorf("a limit differs from the documented limits: %+v", c)
+	}
+}
+
+// A search hit offers an install, so a row whose name or latest version
+// Foreman could never install is left out (SPEC 9.1, 14.10).
+func TestSearchLeavesOutRowsForemanCannotInstall(t *testing.T) {
+	c := handlerClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `{"results":[
+			{"name":"good-mod","title":"good","latest_release":{"version":"1.0.0"}},
+			{"name":"good-bad-version","title":"good","latest_release":{"version":"1.0.0-beta"}},
+			{"name":"good-no-version","title":"good","latest_release":{"version":""}},
+			{"name":"../good","title":"good","latest_release":{"version":"1.0.0"}},
+			{"name":".good","title":"good","latest_release":{"version":"1.0.0"}}]}`)
+	})
+	hits, err := c.Search(context.Background(), "2.0", "good")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 1 || hits[0].Name != "good-mod" {
+		t.Errorf("hits %+v, want only good-mod", hits)
 	}
 }

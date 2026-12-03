@@ -36,7 +36,6 @@ func (e *TooLargeError) Unwrap() error { return ErrTooLarge }
 // caller removes the file. The username and token go in the query string, as
 // the portal asks, so no error returned from here carries a URL.
 func (c *Client) Download(ctx context.Context, username, token string, r Release, dst *os.File, maxBytes int64) error {
-	secrets := []string{token, username}
 	if err := checkRelease(r); err != nil {
 		return err
 	}
@@ -54,7 +53,7 @@ func (c *Client) Download(ctx context.Context, username, token string, r Release
 	}
 	resp, err := c.dl.Do(req)
 	if err != nil {
-		return requestError(err, secrets...)
+		return requestError(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
@@ -79,7 +78,7 @@ func (c *Client) Download(ctx context.Context, username, token string, r Release
 		return fmt.Errorf("modportal: writing the file: %w", out.err)
 	case err != nil:
 		_ = dst.Truncate(0)
-		return requestError(err, secrets...)
+		return requestError(err)
 	case n > maxBytes:
 		_ = dst.Truncate(0)
 		return &TooLargeError{Limit: maxBytes}
@@ -96,7 +95,8 @@ func checkRelease(r Release) error {
 	suffix := "_" + r.Version + ".zip"
 	if !safeName(r.Version) || !safeName(r.FileName) ||
 		!strings.HasSuffix(r.FileName, suffix) || len(r.FileName) == len(suffix) {
-		return fmt.Errorf("modportal: refusing release file name %q", r.FileName)
+		// The name is the portal's text, so it is not repeated.
+		return errors.New("modportal: refusing a release whose file name is not <name>_<version>.zip")
 	}
 	return nil
 }
@@ -108,7 +108,7 @@ func downloadPath(raw string) (string, error) {
 	if err != nil || u.Scheme != "" || u.Host != "" || u.RawQuery != "" || u.Fragment != "" ||
 		!strings.HasPrefix(u.Path, "/download/") || strings.Contains(u.Path, "..") ||
 		strings.ContainsAny(raw, `\`) {
-		return "", fmt.Errorf("modportal: refusing download address %q", raw)
+		return "", errors.New("modportal: refusing a download address that is not a plain portal download path")
 	}
 	return u.EscapedPath(), nil
 }

@@ -49,7 +49,7 @@ func shareFiles(share *ModShare) []string {
 // SPEC 9.16, 9.15: one entry per mod, the zip the game loads.
 func TestModShareListsTheHighestVersionOfEachMod(t *testing.T) {
 	m, id, _ := sharedWorld(t, "alpha_1.0.0.zip", "alpha_1.10.0.zip", "alpha_1.2.0.zip", "beta_0.1.0.zip")
-	share, err := m.ModShare(id)
+	share, err := m.ModShare(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestModShareLeavesOutBuiltInAndTurnedOffMods(t *testing.T) {
 	m, id, dir := sharedWorld(t, "alpha_1.0.0.zip", "beta_1.0.0.zip")
 	writeFile(t, filepath.Join(dir, ModsDir, ModListFile),
 		`{"mods":[{"name":"base","enabled":true},{"name":"alpha","enabled":true},{"name":"beta","enabled":false}]}`)
-	share, err := m.ModShare(id)
+	share, err := m.ModShare(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestModShareKeepsAFolderModWithNoDownload(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(folder, "info.json"), `{"name":"local","version":"2.0.0"}`)
-	share, err := m.ModShare(id)
+	share, err := m.ModShare(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestShareableModsPrefersAZipOverAFolderOfTheSameVersion(t *testing.T) {
 // openModFile lists the world's mods and opens one zip, as the public
 // download does.
 func openModFile(m *Manager, id, file string) (*os.File, fs.FileInfo, error) {
-	share, err := m.ModShare(id)
+	share, err := m.ModShare(context.Background(), id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -203,7 +203,7 @@ func TestModShareOpenOtherWorldAndBadIDs(t *testing.T) {
 // serves nothing.
 func TestModShareOpenRefusesALinkAndASwappedWorld(t *testing.T) {
 	m, id, dir := sharedWorld(t, "alpha_1.0.0.zip")
-	share, err := m.ModShare(id)
+	share, err := m.ModShare(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestModShareOpenRefusesALinkAndASwappedWorld(t *testing.T) {
 		}
 		t.Errorf("a link in the zip's place: %v, want not found", err)
 	}
-	if share, err := m.ModShare(id); err != nil || len(share.Mods) != 0 {
+	if share, err := m.ModShare(t.Context(), id); err != nil || len(share.Mods) != 0 {
 		t.Errorf("a link is listed as a mod: %v, %+v", err, share)
 	}
 
@@ -231,7 +231,7 @@ func TestModShareOpenRefusesALinkAndASwappedWorld(t *testing.T) {
 		t.Fatal(err)
 	}
 	putModZip(t, dir, "alpha_1.0.0.zip", "alpha_1.0.0", `{"name":"alpha","version":"1.0.0"}`)
-	share, err = m.ModShare(id)
+	share, err = m.ModShare(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestModShareOpenRefusesALinkAndASwappedWorld(t *testing.T) {
 // list was read or became one after.
 func TestModShareRefusesAModsFolderThatIsALink(t *testing.T) {
 	m, id, dir := sharedWorld(t, "alpha_1.0.0.zip")
-	share, err := m.ModShare(id)
+	share, err := m.ModShare(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +280,7 @@ func TestModShareRefusesAModsFolderThatIsALink(t *testing.T) {
 		}
 		t.Errorf("a list read before the swap: %v, want not found", err)
 	}
-	fresh, err := m.ModShare(id)
+	fresh, err := m.ModShare(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
