@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -16,8 +17,13 @@ var ErrTimeReply = errors.New("unrecognised /time reply")
 // minutes, seconds, each at most once, with zero parts left out (SPEC 8.15).
 // The parts are joined with ", " and the last with " and", as in "1 hour,
 // 1 minute and 10 seconds"; a count of one takes the singular. The hour count
-// is capped at seven digits so the duration cannot overflow.
+// is capped at seven digits so the sum in whole seconds fits an int64; the
+// total is then checked against the largest duration before converting.
 var timePart = regexp.MustCompile(`^([0-9]{1,7}) (hour|minute|second)(s?)$`)
+
+// maxDurationSeconds is the largest whole number of seconds a time.Duration
+// holds.
+const maxDurationSeconds = math.MaxInt64 / int64(time.Second)
 
 // timeUnits is the order the parts must come in.
 var timeUnits = []string{"hour", "minute", "second"}
@@ -38,8 +44,8 @@ func ParseTimeReply(reply string) (time.Duration, error) {
 	if head, last, found := strings.Cut(text, " and "); found {
 		parts = append(strings.Split(head, ", "), last)
 	}
-	var total time.Duration
-	next := 0 // the earliest unit still allowed, as an index into timeUnits
+	var seconds int64 // whole seconds; seven-digit hours cannot overflow it
+	next := 0         // the earliest unit still allowed, as an index into timeUnits
 	for _, part := range parts {
 		m := timePart.FindStringSubmatch(part)
 		if m == nil {
@@ -58,21 +64,24 @@ func ParseTimeReply(reply string) (time.Duration, error) {
 		}
 		switch unit {
 		case 0:
-			total += time.Duration(value) * time.Hour
+			seconds += int64(value) * 3600
 		case 1:
 			if value >= 60 {
 				return 0, ErrTimeReply
 			}
-			total += time.Duration(value) * time.Minute
+			seconds += int64(value) * 60
 		case 2:
 			if value >= 60 {
 				return 0, ErrTimeReply
 			}
-			total += time.Duration(value) * time.Second
+			seconds += int64(value)
 		}
 		next = unit + 1
 	}
-	return total, nil
+	if seconds > maxDurationSeconds {
+		return 0, ErrTimeReply // would wrap to a wrong duration
+	}
+	return time.Duration(seconds) * time.Second, nil
 }
 
 // indexFrom returns the index of word in units at or after from, or -1.

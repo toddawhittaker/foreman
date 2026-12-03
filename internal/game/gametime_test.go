@@ -106,3 +106,24 @@ func TestParseTimeReplyRefusesAnythingElse(t *testing.T) {
 		}
 	}
 }
+
+// SPEC 14.1: a reply from the game is untrusted input, so a play time too
+// long for a duration is refused rather than wrapped to a wrong one. The
+// largest whole-second duration is 2562047 hours, 47 minutes and 16 seconds.
+func TestParseTimeReplyRefusesAPlayTimeThatOverflows(t *testing.T) {
+	largest := "2562047 hours, 47 minutes and 16 seconds"
+	want := 2562047*time.Hour + 47*time.Minute + 16*time.Second
+	if got, err := ParseTimeReply(largest); err != nil || got != want {
+		t.Errorf("ParseTimeReply(%q) = %v, %v; want %v, nil", largest, got, err, want)
+	}
+	for _, reply := range []string{
+		"2562047 hours, 47 minutes and 17 seconds", // one second past the largest
+		"2562048 hours", // the hours alone overflow
+		"9999999 hours", // the hour part wraps on multiplication
+		"5124095 hours and 1 second",
+	} {
+		if got, err := ParseTimeReply(reply); err == nil {
+			t.Errorf("ParseTimeReply(%q) = %v, nil; want an error", reply, got)
+		}
+	}
+}
