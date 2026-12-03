@@ -690,9 +690,11 @@ func oneColor(b []byte) bool {
 	if err != nil || cfg.Width > game.PreviewSizeMax || cfg.Height > game.PreviewSizeMax {
 		return false
 	}
+	// The slot is held until sampling ends, so only one decoded picture is
+	// in memory at a time.
 	previewDecodeSlot <- struct{}{}
+	defer func() { <-previewDecodeSlot }()
 	img, err := decodePreview(bytes.NewReader(b))
-	<-previewDecodeSlot
 	if err != nil {
 		return false
 	}

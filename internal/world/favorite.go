@@ -581,5 +581,5 @@ func checkFavoriteFiles(files FavoriteFiles) (FavoriteFiles, error) {
 // bare value is not.
 func isJSONObject(b []byte) bool {
 	var m map[string]json.RawMessage
-	return json.Valid(b) && json.Unmarshal(b, &m) == nil && m != nil
+	return json.Unmarshal(b, &m) == nil && m != nil
 }
