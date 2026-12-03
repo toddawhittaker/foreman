@@ -303,10 +303,9 @@ func TestPausedUsesTheAutoPauseTheRunStartedWith(t *testing.T) {
 	}
 }
 
-// SPEC 24.6, 7.13: a start, restart, restore or rollback that returns
-// before its operation began is counted once as refused: a busy world, a
-// world that is not the active one, a refusal before a restore or a
-// rollback. One refused inside its operation is counted once by it.
+// SPEC 24.6, 7.13: every action in opNames that returns before its
+// operation began is counted once as refused: a busy world, a world that
+// is not the active one, a refusal before a restore or a rollback. One refused inside its operation is counted once by it.
 func TestEarlyRefusalsCountedOnce(t *testing.T) {
 	ctx := context.Background()
 	// snap is a snapshot of the world, taken before set.
@@ -323,6 +322,11 @@ func TestEarlyRefusalsCountedOnce(t *testing.T) {
 		_, err := r.c.Rollback(ctx, id, admin, StopOptions{})
 		return err
 	}
+	update := func(r *rig, id, _ string) error {
+		return r.c.Update(ctx, id, "2.0.99", admin, StopOptions{}, StartOptions{})
+	}
+	mods := func(r *rig, id, _ string) error { return r.c.ApplyMods(ctx, id, admin, ModOp{}, StopOptions{}) }
+	stop := func(r *rig, id, _ string) error { return r.c.Stop(ctx, id, admin, StopOptions{}) }
 	busy := func(r *rig, id string) func() {
 		unlock, err := r.worlds.Lock(id)
 		if err != nil {
@@ -345,6 +349,9 @@ func TestEarlyRefusalsCountedOnce(t *testing.T) {
 		{"restart busy", telemetry.OpRestart, true, busy, restart},
 		{"restore busy", telemetry.OpRestore, false, busy, restore},
 		{"rollback busy", telemetry.OpRollback, false, busy, rollback},
+		{"update busy", telemetry.OpUpdate, false, busy, update},
+		{"mod change busy", telemetry.OpMods, false, busy, mods},
+		{"stop busy", telemetry.OpStop, false, busy, stop},
 		{"restore of a newer world", telemetry.OpRestore, false, newerWorld, restore},
 		{"rollback of a newer world", telemetry.OpRollback, false, newerWorld, rollback},
 		{"restore of a newer snapshot", telemetry.OpRestore, false, func(*rig, string) func() { return func() {} },

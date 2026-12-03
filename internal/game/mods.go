@@ -102,15 +102,18 @@ type ModOp struct {
 func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModOp, stop StopOptions) error {
 	countdown, err := stopCountdown(stop)
 	if err != nil {
+		countBeforeOp(AuditMods, id, err)
 		return err
 	}
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
+		countBeforeOp(AuditMods, id, err)
 		return err
 	}
 	defer unlock()
 	meta, err := c.readMeta(id)
 	if err != nil {
+		countBeforeOp(AuditMods, id, err)
 		return err
 	}
 	// Whatever the outcome, no staged file outlives the operation; the
@@ -131,6 +134,7 @@ func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModO
 		return c.refused(ctx, by, AuditMods, id, detail, Refusal(world.ErrNewerFormat))
 	}
 	if got, err := c.worlds.ModsFingerprint(id); err != nil {
+		countBeforeOp(AuditMods, id, err)
 		return err
 	} else if got != op.Fingerprint {
 		return c.refused(ctx, by, AuditMods, id, detail, world.ErrModsChanged)
@@ -149,6 +153,7 @@ func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModO
 		return c.refused(ctx, by, AuditMods, id, detail, ErrNoModFetcher)
 	}
 	if err := c.audit(ctx, by, AuditMods, id, detail); err != nil {
+		countBeforeOp(AuditMods, id, err)
 		return err
 	}
 	ctx, run := c.beginOpOn(ctx, []*worldRun{c.world(id)}, newOperation(AuditMods, modSteps...))
