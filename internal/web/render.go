@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"text/template/parse"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -471,14 +472,14 @@ func crumbs(pairs ...string) ([]crumbStep, error) {
 // Renderer holds the parsed templates, once per language, and the
 // embedded static files.
 type Renderer struct {
-	// base holds each page parsed with English functions. It is only ever
-	// copied, never executed: a template that has run can no longer be
-	// copied.
-	base   map[string]*template.Template
+	// base holds each page parsed with English functions, and the files
+	// each was parsed from.
+	base   map[string]parsedPage
 	static map[string]staticFile
 
-	// mu guards pages, each language's copy of a page, made on first use:
-	// copying every page for every language at start took about a second.
+	// mu guards pages, each other language's parse of a page, made on
+	// first use: parsing every page for every language at start would take
+	// about a second and hold a copy of every page per language.
 	mu    sync.Mutex
 	pages map[pageKey]*template.Template
 }
@@ -615,19 +616,16 @@ func localeFuncs(loc i18n.Locale) template.FuncMap {
 	}
 }
 
-// partials are template files that no route renders on their own: every page
-// loads them, and each defines templates the pages include.
+// partials are template files that no route renders on their own. Each
+// defines templates that pages include; a page is parsed with only the
+// partials it calls (parseTemplates).
 var partials = []string{"mapgenform", "generatepreview", "failure", "modportal", "dropzone", "mapexchange", "saveplayers", "worldexportcard", "genflowsteps", "modsettingsform", "components", "pagehead", "toast"}
 
-var partialFiles = func() []string {
-	out := make([]string, len(partials))
-	for i, p := range partials {
-		out[i] = "templates/" + p + ".html"
-	}
-	return out
-}()
-
 func isPartial(name string) bool { return slices.Contains(partials, name) }
+
+const layoutFile = "templates/layout.html"
+
+func templateFile(name string) string { return "templates/" + name + ".html" }
 
 // sharedRenderer is the one Renderer of the process. A Renderer's parsed
 // templates and static files never change after NewRenderer returns, so
@@ -636,35 +634,135 @@ func isPartial(name string) bool { return slices.Contains(partials, name) }
 // handlers, run out of memory.
 var sharedRenderer = sync.OnceValues(NewRenderer)
 
-// NewRenderer parses every template once and hashes every static file once.
+// parsedPage is one page parsed in English, and the files it was parsed
+// from, so another language can parse the same files.
+type parsedPage struct {
+	tmpl  *template.Template
+	files []string
+}
+
+// NewRenderer parses every page once and hashes every static file once.
 // Parsing at start means a broken template stops Foreman before it serves
-// anything; each language's copy is made when first rendered.
+// anything; each other language's parse is made when first rendered.
 func NewRenderer() (*Renderer, error) {
-	r := &Renderer{base: map[string]*template.Template{}, static: map[string]staticFile{}, pages: map[pageKey]*template.Template{}}
+	r := &Renderer{static: map[string]staticFile{}, pages: map[pageKey]*template.Template{}}
 	if err := r.loadStatic(); err != nil {
 		return nil, err
 	}
-	funcs := r.sharedFuncs()
-	for k, f := range localeFuncs(i18n.English) {
-		funcs[k] = f
-	}
-	files, err := fs.Glob(templateFS, "templates/*.html")
+	base, err := parseTemplates(templateFS, partials, r.funcs(i18n.English))
 	if err != nil {
 		return nil, err
 	}
+	r.base = base
+	return r, nil
+}
+
+// funcs are the template functions for loc's language.
+func (r *Renderer) funcs(loc i18n.Locale) template.FuncMap {
+	funcs := r.sharedFuncs()
+	for k, f := range localeFuncs(loc) {
+		funcs[k] = f
+	}
+	return funcs
+}
+
+// parseTemplates parses each page under templates in fsys with the layout
+// and only the partials it calls, directly or through another partial.
+// Parsing every page with every partial held about 65 MB of parse trees
+// at start, most of Foreman's idle memory (SPEC 16.2). The files are
+// parsed in the order layout, page, partials, so a partial's empty
+// default never replaces a page's own definition. A call to a template no
+// file defines is an error here, wherever the call sits, rather than on
+// the request that reaches it.
+func parseTemplates(fsys fs.FS, partials []string, funcs template.FuncMap) (map[string]parsedPage, error) {
+	definedIn := map[string]string{}
+	callsIn := map[string][]string{}
+	for _, p := range partials {
+		f := templateFile(p)
+		t, err := template.New(p).Funcs(funcs).ParseFS(fsys, f)
+		if err != nil {
+			return nil, fmt.Errorf("parse template %s: %w", p, err)
+		}
+		for _, d := range t.Templates() {
+			definedIn[d.Name()] = f
+			callsIn[f] = append(callsIn[f], calledTemplates(d)...)
+		}
+	}
+	files, err := fs.Glob(fsys, "templates/*.html")
+	if err != nil {
+		return nil, err
+	}
+	pages := map[string]parsedPage{}
 	for _, f := range files {
 		name := strings.TrimSuffix(path.Base(f), ".html")
-		if name == "layout" || isPartial(name) {
+		if f == layoutFile || slices.Contains(partials, name) {
 			continue
 		}
-		base, err := template.New(name).Funcs(funcs).ParseFS(templateFS,
-			slices.Concat([]string{"templates/layout.html", "templates/" + name + ".html"}, partialFiles)...)
+		own, err := template.New(name).Funcs(funcs).ParseFS(fsys, layoutFile, f)
 		if err != nil {
 			return nil, fmt.Errorf("parse template %s: %w", name, err)
 		}
-		r.base[name] = base
+		var queue []string
+		for _, d := range own.Templates() {
+			queue = append(queue, calledTemplates(d)...)
+		}
+		need := []string{layoutFile, f}
+		for len(queue) > 0 {
+			call := queue[0]
+			queue = queue[1:]
+			pf, ok := definedIn[call]
+			if !ok {
+				if own.Lookup(call) == nil {
+					return nil, fmt.Errorf("template %s calls template %q, which no template file defines", name, call)
+				}
+				continue
+			}
+			if !slices.Contains(need, pf) {
+				need = append(need, pf)
+				queue = append(queue, callsIn[pf]...)
+			}
+		}
+		t := own
+		if len(need) > 2 {
+			if t, err = template.New(name).Funcs(funcs).ParseFS(fsys, need...); err != nil {
+				return nil, fmt.Errorf("parse template %s: %w", name, err)
+			}
+		}
+		pages[name] = parsedPage{tmpl: t, files: need}
 	}
-	return r, nil
+	return pages, nil
+}
+
+// calledTemplates names every template that t calls, in any branch.
+func calledTemplates(t *template.Template) []string {
+	if t.Tree == nil {
+		return nil
+	}
+	var out []string
+	var walk func(n parse.Node)
+	walk = func(n parse.Node) {
+		switch n := n.(type) {
+		case *parse.ListNode:
+			if n != nil {
+				for _, c := range n.Nodes {
+					walk(c)
+				}
+			}
+		case *parse.TemplateNode:
+			out = append(out, n.Name)
+		case *parse.IfNode:
+			walk(n.List)
+			walk(n.ElseList)
+		case *parse.RangeNode:
+			walk(n.List)
+			walk(n.ElseList)
+		case *parse.WithNode:
+			walk(n.List)
+			walk(n.ElseList)
+		}
+	}
+	walk(t.Tree.Root)
+	return out
 }
 
 func (r *Renderer) template(loc i18n.Locale, p Page) (*template.Template, error) {
@@ -675,9 +773,11 @@ func (r *Renderer) template(loc i18n.Locale, p Page) (*template.Template, error)
 }
 
 // page is the named page's template in loc's language, or in English for a
-// language Foreman does not have. The first call for a language and page
-// copies the parsed page and gives it that language's functions; later
-// calls, and calls racing the first, get the same copy.
+// language Foreman does not have. English is the parse made at start. The
+// first call for another language parses the page's files again with that
+// language's functions, which holds less than copying the English parse
+// would (html/template copies every parse tree); later calls, and calls
+// racing the first, get the same parse.
 func (r *Renderer) page(loc i18n.Locale, name string) (*template.Template, error) {
 	if !slices.ContainsFunc(i18n.Languages, func(l i18n.Language) bool { return l.Tag == loc }) {
 		loc = i18n.English
@@ -686,17 +786,19 @@ func (r *Renderer) page(loc i18n.Locale, name string) (*template.Template, error
 	if !ok {
 		return nil, fmt.Errorf("no template %q", name)
 	}
+	if loc == i18n.English {
+		return base.tmpl, nil
+	}
 	key := pageKey{loc, name}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if t, ok := r.pages[key]; ok {
 		return t, nil
 	}
-	t, err := base.Clone()
+	t, err := template.New(name).Funcs(r.funcs(loc)).ParseFS(templateFS, base.files...)
 	if err != nil {
-		return nil, fmt.Errorf("copy template %s: %w", name, err)
+		return nil, fmt.Errorf("parse template %s in %s: %w", name, loc, err)
 	}
-	t = t.Funcs(localeFuncs(loc))
 	r.pages[key] = t
 	return t, nil
 }

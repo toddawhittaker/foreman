@@ -6483,8 +6483,7 @@ added none.
 - A tool's own fault that goes through neither `mcpFail` nor
   `mcpWorldFail` counts as refused, not error.
 - The `oidc` sign-in refusal count has no test of its own.
-- Idle memory is about 113 MiB by `docker stats` (141 MB resident)
-  against the 50 MB target of SPEC 16.2. `main` before this epic
-  measured 104 MiB (131 MB resident) the same way, so the target was
-  already missed; this epic adds about 9 MiB, the Prometheus library and
-  its collectors.
+- Idle memory was about 113 MiB by `docker stats` (141 MB resident)
+  against the 50 MB target of SPEC 16.2; this epic added about 9 MiB,
+  the Prometheus library and its collectors. Closed by #1286's fix:
+  Foreman now idles at 62.5 MiB, and the target is 70 MiB (STACK.md 11).

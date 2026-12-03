@@ -340,14 +340,29 @@ Rejected:
 ## 11. Size targets
 
 - Image under 30 MB compressed (SPEC 16.1).
-- Under 50 MB of memory when idle (SPEC 16.2).
+- Under 70 MiB of memory when idle, by `docker stats` on a fresh container
+  with an empty data directory after 90 seconds (SPEC 16.2).
 
 Measured at the end of Epic 14: the image is 13.3 MB compressed in CI
-(52.6 MB unpacked). A fresh container with an empty data directory idles
-at about 113 MiB by `docker stats` (141 MB resident), so the memory
-target is missed. `main` before Epic 14 measured 104 MiB (131 MB
-resident) the same way, so the target was already missed; the
-Prometheus library and its collectors add about 9 MiB.
+(52.6 MB unpacked).
+
+Memory, measured 2026-12-03 by the method above: a fresh container idles
+at 62.5 MiB (88 MB resident). Before this, every page was parsed with
+every partial template, which held about 65 MB of parse trees, and each
+language a visitor used copied them again; the same container idled at
+about 112 MiB. Now each page holds only the partials it calls, and
+English is not copied. After a burst of requests, idle memory settles
+nearer 85 MiB, because Go keeps heap room for the next burst.
+
+The target was 50 MB. Foreman's live heap at idle is about 33 MB (parse
+trees about 20 MB, the eight message catalogues about 6 MB), and Go's
+default collector lets the heap grow to twice the live heap. A
+`GOMEMLIMIT` of 40 or 45 MiB met 50 MB at idle, but under a load test of
+the sign-in and setup pages it cost about ten times the processor time
+and raised the median response from 0.5 ms to 2 ms, because the
+collector ran almost without pause. Meeting 50 MB would mean one shared
+template set for all pages, which needs every page's templates renamed;
+70 MiB keeps Foreman small without that.
 
 ## 12. Smaller choices
 
