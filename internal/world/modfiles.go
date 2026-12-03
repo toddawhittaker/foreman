@@ -47,9 +47,9 @@ type ModShare struct {
 	Mods []InstalledMod
 	// Fingerprint is the mods folder's ModsFingerprint, read with the list.
 	Fingerprint string
-	m      *Manager
-	id     string
-	opened fs.FileInfo
+	m           *Manager
+	id          string
+	opened      fs.FileInfo
 	// checked holds, for each zip in Mods, the file its identity was read
 	// from; Open serves only that same file.
 	checked map[string]fs.FileInfo

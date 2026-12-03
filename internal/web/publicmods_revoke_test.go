@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -29,7 +30,7 @@ func TestTurningThePageOffEndsDownloadsInProgress(t *testing.T) {
 		}
 	}()
 	for _, path := range []string{file, all, file, all} {
-		resp, err := http.Get(p.url + path) //nolint:gosec,noctx // the test's own server
+		resp, err := http.Get(p.url + path) //nolint:gosec,noctx,bodyclose // the test's own server
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -56,7 +57,7 @@ func TestTurningThePageOffEndsDownloadsInProgress(t *testing.T) {
 		}()
 		select {
 		case err := <-got:
-			if err == io.ErrNoProgress {
+			if errors.Is(err, io.ErrNoProgress) {
 				t.Errorf("download %d ran to the end after the page was turned off", i+1)
 			}
 		case <-time.After(10 * time.Second):
@@ -72,7 +73,7 @@ func TestTurningThePageOffEndsDownloadsInProgress(t *testing.T) {
 	// Every place came back.
 	p.setting(true)
 	for _, path := range []string{file, all, file, all} {
-		resp, err := http.Get(p.url + path) //nolint:gosec,noctx // the test's own server
+		resp, err := http.Get(p.url + path) //nolint:gosec,noctx,bodyclose // the test's own server
 		if err != nil {
 			t.Fatal(err)
 		}

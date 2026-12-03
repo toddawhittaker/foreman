@@ -28,7 +28,7 @@ func TestPublicRequestsBoundTheModsFolderReads(t *testing.T) {
 		}
 	}()
 	for range maxPublicDownloads {
-		resp, err := http.Get(p.url + big) //nolint:gosec,noctx // the test's own server
+		resp, err := http.Get(p.url + big) //nolint:gosec,noctx,bodyclose // the test's own server
 		if err != nil {
 			t.Fatal(err)
 		}

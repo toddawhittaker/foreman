@@ -71,4 +71,3 @@ func TestModShareOpenRefusesAZipChangedAfterTheList(t *testing.T) {
 		t.Errorf("Open of a replaced zip = %v, want not found", err)
 	}
 }
-

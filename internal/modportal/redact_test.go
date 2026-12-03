@@ -127,7 +127,7 @@ func TestRequestErrorKeepsItsCategories(t *testing.T) {
 		{errors.New("token=secret"), ErrUnreachable},
 	} {
 		err := requestError(tc.in)
-		if !errors.Is(err, tc.want) || !errors.Is(err, ErrUnreachable) && tc.want != ErrUnauthorized {
+		if !errors.Is(err, tc.want) || !errors.Is(err, ErrUnreachable) && !errors.Is(tc.want, ErrUnauthorized) {
 			t.Errorf("%v: got %v", tc.in, err)
 		}
 		if strings.Contains(err.Error(), "secret") || strings.Contains(err.Error(), "x\"") {
