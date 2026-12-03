@@ -81,6 +81,7 @@
   "settings.raw.label": "Contents of {file}",
   "settings.raw.hint": "One JSON object, up to {size}. Foreman checks the keys it knows and saves any other key as written.",
   "settings.raw.secrets": "The game password, factorio.com password and token are not shown here. They are kept unless this text gives a key a new value. An empty value removes it.",
+  "settings.raw.secrets_removed": "The password or token you typed was taken out so it is not shown again. Type it again before you save.",
   "settings.raw.unreadable": "Foreman cannot read {file} as JSON, so its text is not shown, in case it holds a password. Saving replaces the whole file.",
   "settings.err.with_line": "{problem} The line reads: {text}",
   "settings.err.syntax": "Line {line}: this is not valid JSON. Check for a missing comma, quote or bracket.",

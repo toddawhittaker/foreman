@@ -54,39 +54,56 @@ func StripSecrets(b []byte) (stripped []byte, set map[string]bool) {
 // StripSecretsKeepLines is StripSecrets for text an admin typed and is
 // shown again: each secret member gives way to the line breaks it spanned,
 // so every other line keeps its number and an error can still name it.
-// Input that is not one JSON object yields nil.
-func StripSecretsKeepLines(b []byte) []byte {
+// removed is true when a secret member was taken out. Input that is not
+// one JSON object yields nil.
+func StripSecretsKeepLines(b []byte) (out []byte, removed bool) {
 	if len(b) > MaxBytes {
-		return nil
+		return nil, false
 	}
 	root, fe := parse(b)
 	if fe != nil {
-		return nil
+		return nil, false
 	}
-	var out bytes.Buffer
-	out.Write(b[:root.start+1])
+	var buf bytes.Buffer
+	buf.Write(b[:root.start+1])
 	rest := root.start + 1
 	first := true
 	for _, m := range root.members {
 		rest = m.node.end
 		if isSecretKey(m.key) {
-			out.Write(lineBreaks(b[m.lead:m.node.end]))
+			buf.Write(lineBreaks(b[m.lead:m.node.end]))
+			removed = true
 			continue
 		}
 		seg := b[m.lead:m.keyStart]
 		if i := bytes.IndexByte(seg, ','); i >= 0 {
-			out.Write(lineBreaks(seg[:i]))
+			buf.Write(lineBreaks(seg[:i]))
 			seg = seg[i+1:]
 		}
 		if !first {
-			out.WriteByte(',')
+			buf.WriteByte(',')
 		}
 		first = false
-		out.Write(seg)
-		out.Write(b[m.keyStart:m.node.end])
+		buf.Write(seg)
+		buf.Write(b[m.keyStart:m.node.end])
 	}
-	out.Write(b[rest:])
-	return out.Bytes()
+	buf.Write(b[rest:])
+	return buf.Bytes(), removed
+}
+
+// MayNameSecret reports whether text that is not JSON may hold a secret, so
+// it must not be shown again: it holds a secret key in quotes, or a \u
+// escape, which could spell one.
+func MayNameSecret(b []byte) bool {
+	if bytes.Contains(b, []byte(`\u`)) {
+		return true
+	}
+	for _, k := range SecretKeys {
+		if bytes.Contains(b, []byte(`"`+k+`"`)) {
+			return true
+		}
+	}
+	return false
 }
 
 func lineBreaks(b []byte) []byte {

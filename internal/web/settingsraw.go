@@ -32,7 +32,10 @@ type SettingsRawPage struct {
 	Errors     []Problem
 	// ErrorLines holds, for each of Errors in order, the line it names, or 0.
 	ErrorLines []int
-	Error      i18n.Msg
+	// SecretsRemoved says a refused edit is shown without the secrets typed
+	// into it, which must be typed again.
+	SecretsRemoved bool
+	Error          i18n.Msg
 }
 
 func (SettingsRawPage) templateName() string { return "settingsraw" }
@@ -139,11 +142,15 @@ func (h *settingsHandlers) handleRawPreview(w http.ResponseWriter, r *http.Reque
 		p := h.rawPage(sw, sw.text())
 		// The editor and its quotes show the typed text only once the
 		// secrets typed into it are out, line numbers kept. Text that is not
-		// JSON cannot be cleaned, so the editor keeps the saved text and the
-		// errors name their lines without quoting them (SPEC 11.4, 14.8).
-		if safe := gamesettings.StripSecretsKeepLines([]byte(content)); safe != nil {
-			p.Text, p.Unreadable = string(safe), false
+		// JSON cannot be cleaned, so it is shown only when it names no secret
+		// key; otherwise the editor keeps the saved text and the errors name
+		// their lines without quoting them (SPEC 11.4, 14.8).
+		if safe, removed := gamesettings.StripSecretsKeepLines([]byte(content)); safe != nil {
+			p.Text, p.Unreadable, p.SecretsRemoved = string(safe), false, removed
 			p.Errors, p.ErrorLines = rawProblems(errs, p.Text)
+		} else if !gamesettings.MayNameSecret([]byte(content)) {
+			p.Text, p.Unreadable = content, false
+			p.Errors, p.ErrorLines = rawProblems(errs, content)
 		} else {
 			p.Errors, p.ErrorLines = rawProblems(errs, "")
 			clear(p.ErrorLines)

@@ -55,16 +55,32 @@ func TestSettingsRawRefusalShowsNoTypedSecret(t *testing.T) {
 		"  \"token\": \"newpass-typed\",\n  \"auto_pause\": 3,\n  \"description\": \"\",\n" +
 		"  \"visibility\": {\"public\": false, \"lan\": true}\n}\n"
 	body := r.postAs(r.cookie, path, url.Values{"content": {sameLine}}).Body.String()
-	for _, want := range []string{`data-error-lines="3,5"`, "max_players", "auto_pause"} {
+	for _, want := range []string{`data-error-lines="3,5"`, "max_players", "auto_pause", `id="raw-secrets-removed"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("refused editor lacks %q:\n%s", want, body)
 		}
 	}
+	// With no secret typed, nothing was taken out and the page says nothing of it.
+	plain := "{\n  \"name\": \"x\",\n  \"max_players\": \"ten\"\n}\n"
+	body = r.postAs(r.cookie, path, url.Values{"content": {plain}}).Body.String()
+	if strings.Contains(body, `id="raw-secrets-removed"`) {
+		t.Errorf("a refusal with no secret typed says one was taken out:\n%s", body)
+	}
 
-	// Text that is not JSON cannot be cleaned, so the editor goes back to
-	// the saved file and the error names the line without quoting it.
+	// Text that is not JSON and names no secret key is shown again as
+	// typed, so a syntax error does not throw the edit away.
+	typo := "{\n  \"name\": \"typed-name\",\n  \"max_players\": 1 \"auto_pause\": true\n}\n"
+	rec := r.postAs(r.cookie, path, url.Values{"content": {typo}})
+	body = rec.Body.String()
+	if rec.Code != 400 || !strings.Contains(body, "typed-name") || !strings.Contains(body, `data-error-lines="3"`) {
+		t.Errorf("syntax error without a secret: %d\n%s", rec.Code, body)
+	}
+
+	// Text that is not JSON and names a secret key cannot be cleaned, so
+	// the editor goes back to the saved file and the error names the line
+	// without quoting it.
 	malformed := "{\n  \"name\": \"x\",\n  \"game_password\": \"newpass-typed\" \"max_players\": 1\n}\n"
-	rec := r.postAs(r.cookie, path, url.Values{"content": {malformed}})
+	rec = r.postAs(r.cookie, path, url.Values{"content": {malformed}})
 	body = rec.Body.String()
 	if rec.Code != 400 || !strings.Contains(body, "Family base") || strings.Contains(body, `data-error-lines="3"`) {
 		t.Errorf("malformed refusal: %d\n%s", rec.Code, body)

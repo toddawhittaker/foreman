@@ -178,9 +178,12 @@ func TestStripSecretsKeepLines(t *testing.T) {
 		"{}",
 	}
 	for _, in := range tests {
-		out := StripSecretsKeepLines([]byte(in))
+		out, removed := StripSecretsKeepLines([]byte(in))
 		if out == nil {
 			t.Fatalf("%q: nil", in)
+		}
+		if removed != (in != "{}") {
+			t.Errorf("%q: removed %v", in, removed)
 		}
 		for _, s := range []string{"pw", "tk", `"u"`, `"a"`, `"b"`, "password", "token", "username"} {
 			if strings.Contains(string(out), s) {
@@ -201,7 +204,26 @@ func TestStripSecretsKeepLines(t *testing.T) {
 			}
 		}
 	}
-	if StripSecretsKeepLines([]byte(`{"password": "pw",`)) != nil {
+	if out, _ := StripSecretsKeepLines([]byte(`{"password": "pw",`)); out != nil {
 		t.Error("malformed text was returned")
+	}
+	if out, removed := StripSecretsKeepLines([]byte("{\n  \"name\": \"x\" , \"max_players\": 1\n}")); out == nil || removed {
+		t.Errorf("text with no secret: %q, removed %v", out, removed)
+	}
+}
+
+// SPEC 11.4, 14.8: text that is not JSON is shown again only when it cannot
+// hold a secret: no secret key in quotes and no \u escape that could spell one.
+func TestMayNameSecret(t *testing.T) {
+	for _, k := range SecretKeys {
+		if !MayNameSecret([]byte(`{"name": "x", "` + k + `": "pw",`)) {
+			t.Errorf("%s: not found", k)
+		}
+	}
+	if !MayNameSecret([]byte(`{"pass\u0077ord": "pw",`)) {
+		t.Error("an escaped key was not found")
+	}
+	if MayNameSecret([]byte("{\n  \"name\": \"x\"\n  \"max_players\": 1\n}")) {
+		t.Error("text with no secret key was held back")
 	}
 }
