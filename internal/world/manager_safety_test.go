@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // SPEC 5.5: a failed import leaves no world at all, not an empty one that
@@ -248,4 +250,58 @@ func TestCheckSpaceReserveIsFixed(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "needs 4.0 GB, including 2.0 GB kept free") {
 		t.Errorf("message should give the need with the reserve: %v", err)
 	}
+}
+
+// SPEC 6.11: a write that finishes and releases its reservation while
+// another write reads the free space must still be counted by that other
+// write, on the disk or as promised. Here the first write's read is held
+// while the second finishes: the disk drops by its size and it releases.
+func TestReserveSeesAWriteThatFinishedDuringTheRead(t *testing.T) {
+	const n = 1_000_000
+	var free atomic.Uint64
+	free.Store(SpaceReserve + n + n/2) // room for one write of n, not two
+	reading := make(chan struct{})
+	proceed := make(chan struct{})
+	first := true
+	old := readFree
+	readFree = func(string) (uint64, error) {
+		v := free.Load()
+		if first {
+			first = false
+			close(reading)
+			<-proceed
+		}
+		return v, nil
+	}
+	t.Cleanup(func() { readFree = old })
+
+	releaseB, err := reserveFree(free.Load(), n) // write B is in flight
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan error, 1)
+	go func() {
+		release, err := Reserve("unused", n) // write A
+		if err == nil {
+			release()
+		}
+		result <- err
+	}()
+	<-reading
+	// Write B finishes: its bytes are on the disk and it releases.
+	released := make(chan struct{})
+	go func() {
+		free.Store(SpaceReserve + n/2)
+		releaseB()
+		close(released)
+	}()
+	select {
+	case <-released:
+	case <-time.After(200 * time.Millisecond): // the release waits for A, as it should
+	}
+	close(proceed)
+	if err := <-result; !errors.Is(err, ErrNoSpace) {
+		t.Errorf("write A: %v, want ErrNoSpace (B was counted neither on disk nor as promised)", err)
+	}
+	<-released
 }

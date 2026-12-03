@@ -255,17 +255,29 @@ var promised struct {
 // SpaceReserve. On success n stays promised until release is called;
 // release is safe to call more than once.
 func Reserve(dir string, n uint64) (release func(), err error) {
-	free, err := FreeBytes(dir)
+	promised.mu.Lock()
+	defer promised.mu.Unlock()
+	// Read under the lock: a write that finished and released after a read
+	// taken outside it would be counted neither on the disk nor as promised.
+	free, err := readFree(dir)
 	if err != nil {
 		return nil, err
 	}
-	return reserveFree(free, n)
+	return reserveLocked(free, n)
 }
+
+// readFree is FreeBytes; a test swaps it to control when the read happens.
+var readFree = FreeBytes
 
 // reserveFree is Reserve given the free space already read.
 func reserveFree(free, n uint64) (release func(), err error) {
 	promised.mu.Lock()
 	defer promised.mu.Unlock()
+	return reserveLocked(free, n)
+}
+
+// reserveLocked is reserveFree with promised.mu already held.
+func reserveLocked(free, n uint64) (release func(), err error) {
 	if err := checkSpace(free, promised.n, n); err != nil {
 		return nil, err
 	}
