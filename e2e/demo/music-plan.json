@@ -1,0 +1,125 @@
+{
+  "model_id": "music_v1",
+  "respect_sections_durations": true,
+  "composition_plan": {
+    "positive_global_styles": [
+      "one continuous song, not a medley",
+      "a single recurring melodic motif that carries through the whole track",
+      "same key and same tempo from start to finish",
+      "seamless transitions: each section grows out of the one before",
+      "instrumental ambient industrial electronica",
+      "software product demo background music",
+      "focused, optimistic, quietly determined",
+      "a factory slowly coming to life and running smoothly",
+      "around 100 BPM, steady and unhurried",
+      "warm analog synth pads",
+      "soft arpeggiated synth line",
+      "gentle mechanical pulse like distant conveyor belts and machinery",
+      "muted metallic ticks, soft clanks, filtered hi-hats",
+      "round sub bass",
+      "clean and spacious mix"
+    ],
+    "negative_global_styles": [
+      "vocals",
+      "singing",
+      "aggressive",
+      "big drops",
+      "heavy distortion",
+      "dubstep",
+      "orchestral trailer"
+    ],
+    "sections": [
+      {
+        "section_name": "Intro: the motif alone",
+        "positive_local_styles": [
+          "the main motif introduced softly on warm synth pads",
+          "a single soft ticking pulse",
+          "calm start, fading in from silence"
+        ],
+        "negative_local_styles": [
+          "drums",
+          "busy arpeggio"
+        ],
+        "duration_ms": 12000,
+        "lines": []
+      },
+      {
+        "section_name": "Build: layers join",
+        "positive_local_styles": [
+          "the same motif continues",
+          "the arpeggio enters under it",
+          "light percussion joins layer by layer",
+          "gradually rising energy"
+        ],
+        "negative_local_styles": [
+          "key change",
+          "new melody",
+          "loud"
+        ],
+        "duration_ms": 34000,
+        "lines": []
+      },
+      {
+        "section_name": "Breathe: the motif in the low register",
+        "positive_local_styles": [
+          "the same motif and tempo, played lower and warmer",
+          "percussion thins to the pulse",
+          "pads swell slowly, a moment of curiosity"
+        ],
+        "negative_local_styles": [
+          "key change",
+          "new melody",
+          "stopping",
+          "scary"
+        ],
+        "duration_ms": 24000,
+        "lines": []
+      },
+      {
+        "section_name": "Full: the motif at full strength",
+        "positive_local_styles": [
+          "the motif returns at full strength",
+          "confident steady groove",
+          "every layer playing",
+          "the factory at full production"
+        ],
+        "negative_local_styles": [
+          "drop",
+          "aggressive",
+          "new melody"
+        ],
+        "duration_ms": 64000,
+        "lines": []
+      },
+      {
+        "section_name": "Lift: the motif with a bright counter-line",
+        "positive_local_styles": [
+          "the same groove, slightly lighter",
+          "the motif answered by a bright sparkling arpeggio",
+          "playful, a sense of the work running itself"
+        ],
+        "negative_local_styles": [
+          "key change",
+          "new melody",
+          "heavy drums"
+        ],
+        "duration_ms": 33000,
+        "lines": []
+      },
+      {
+        "section_name": "Outro: the motif resolves",
+        "positive_local_styles": [
+          "the motif one last time, slower",
+          "eases back to pads and the pulse",
+          "resolves on a warm chord and fades to silence"
+        ],
+        "negative_local_styles": [
+          "abrupt ending",
+          "drums"
+        ],
+        "duration_ms": 7767,
+        "lines": []
+      }
+    ]
+  }
+}

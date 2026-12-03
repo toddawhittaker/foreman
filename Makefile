@@ -464,7 +464,8 @@ e2e-game: build e2e-deps
 # .cache/demo/foreman-demo-long.mp4. Its Claude scene runs the Claude Code
 # pinned in e2e/demo/claude in a browser terminal (ttyd, pinned below by
 # checksum), signed in with a token from `claude setup-token` held in the
-# file DEMO_CLAUDE_TOKEN_FILE.
+# file DEMO_CLAUDE_TOKEN_FILE. DEMO_MUSIC, when set, is the long cut's music
+# track, made from e2e/demo/music-plan.json (docs/STACK.md, section 13).
 # Mods download with the factorio.com account in DEMO_FACTORIO_USERNAME and
 # DEMO_FACTORIO_TOKEN_FILE (a file holding the token); set them in local.mk.
 # The game publishes UDP 34197 on the host, so no other world may be running.
@@ -472,6 +473,7 @@ e2e-game: build e2e-deps
 DEMO_FACTORIO_USERNAME ?=
 DEMO_FACTORIO_TOKEN_FILE ?=
 DEMO_CLAUDE_TOKEN_FILE ?=
+DEMO_MUSIC ?=
 STORY ?= short
 TTYD_URL    := https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64
 TTYD_SHA256 := 8a217c968aba172e0dbf3f34447218dc015bc4d5e59bf51db2f2cd12b7be4f55
@@ -510,7 +512,7 @@ demo demo-check: build e2e-deps $(if $(filter long,$(STORY)),$(CACHE)/demo-tools
 		$(if $(filter long,$(STORY)),-e DEMO_CLAUDE_TOKEN_FILE=/run/demo-claude-token -v '$(DEMO_CLAUDE_TOKEN_FILE)':/run/demo-claude-token:ro) \
 		--ipc=host -v $(DOCKER_SOCK):/var/run/docker.sock --group-add $$(stat -c %g $(DOCKER_SOCK)) \
 		-w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) sh -c 'npx --no-install tsc --noEmit -p demo && npx --no-install playwright test -c demo' \
-		$(if $(filter 1,$(DEMO_RECORD)),&& e2e/demo/build.sh $(CACHE)/demo foreman-demo$(if $(filter long,$(STORY)),-long))
+		$(if $(filter 1,$(DEMO_RECORD)),&& e2e/demo/build.sh $(CACHE)/demo foreman-demo$(if $(filter long,$(STORY)),-long '$(DEMO_MUSIC)'))
 
 # Build the image from this checkout and recreate only Foreman in a local
 # Compose stack, so the proxy, the sign-in outpost and a running game stay up.
