@@ -1750,6 +1750,63 @@
   "{\"args\":null,\"error\":false,\"out\":{\"worlds\":[{\"active\":true,\"archived\":false,\"game_version\":\"2.1.24\",\"id\":\"base\",\"last_played\":\"\\u003ctime\\u003e\",\"name\":\"Base\",\"space_age\":false}]},\"text\":\"1 worlds; the active world is Base.\",\"tool\":\"list_worlds\"}",
   "{\"args\":{\"world_id\":\"nope\"},\"error\":true,\"out\":null,\"text\":\"no world has the id \\\"nope\\\"; list_worlds lists them\",\"tool\":\"server_status\"}"
  ],
+ "TestMetricsAPICalls": [
+  "{\"allow\":\"\",\"body\":\"{}\",\"reply\":\"{\\\"message\\\":\\\"0 worlds; the active world is none.\\\",\\\"result\\\":{\\\"worlds\\\":[]}}\\n\",\"request\":\"POST /api/v1/tools/list_worlds\",\"retry_after\":\"\",\"status\":200}"
+ ],
+ "TestMetricsScrapeLeaksNothing": [
+  "{\"allow\":\"\",\"body\":\"{}\",\"reply\":\"{\\\"message\\\":\\\"1 worlds; the active world is Zq7 Secret Base.\\\",\\\"result\\\":{\\\"worlds\\\":[{\\\"active\\\":true,\\\"archived\\\":false,\\\"game_version\\\":\\\"2.1.24\\\",\\\"id\\\":\\\"zq7-secret-base\\\",\\\"last_played\\\":\\\"\\u003ctime\\u003e\\\",\\\"name\\\":\\\"Zq7 Secret Base\\\",\\\"space_age\\\":false}]}}\\n\",\"request\":\"POST /api/v1/tools/list_worlds\",\"retry_after\":\"\",\"status\":200}"
+ ],
+ "TestMetricsSharesTokenBudget": [
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}"
+ ],
+ "TestMetricsTokenRefusedOnMCPAndAPI": [
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/nope\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:8c3748afd003ded94b6e5c6d5298f5487d80cd72a62626ff5a1a4c0677063c0a (6868 bytes)\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":200}",
+  "{\"allow\":\"\",\"body\":\"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1,\\\"method\\\":\\\"initialize\\\",\\\"params\\\":{\\\"protocolVersion\\\":\\\"2025-06-18\\\",\\\"capabilities\\\":{},\\\"clientInfo\\\":{\\\"name\\\":\\\"t\\\",\\\"version\\\":\\\"1\\\"}}}\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"POST /mcp\",\"retry_after\":\"\",\"status\":403}",
+  "{\"allow\":\"\",\"body\":\"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1,\\\"method\\\":\\\"initialize\\\",\\\"params\\\":{\\\"protocolVersion\\\":\\\"2025-06-18\\\",\\\"capabilities\\\":{},\\\"clientInfo\\\":{\\\"name\\\":\\\"t\\\",\\\"version\\\":\\\"1\\\"}}}\",\"reply\":\"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1,\\\"result\\\":{\\\"capabilities\\\":{\\\"logging\\\":{},\\\"tools\\\":{\\\"listChanged\\\":true}},\\\"protocolVersion\\\":\\\"2025-06-18\\\",\\\"serverInfo\\\":{\\\"name\\\":\\\"foreman\\\",\\\"version\\\":\\\"dev\\\"}}}\",\"request\":\"POST /mcp\",\"retry_after\":\"\",\"status\":200}",
+  "{\"allow\":\"\",\"body\":\"{}\",\"reply\":\"This token's scope reads only /metrics.\\n\",\"request\":\"POST /api/v1/tools/list_worlds\",\"retry_after\":\"\",\"status\":403}"
+ ],
  "TestNewerFormatActiveWorldIsNotStarted": [
   "{\"args\":{\"world_id\":\"base\"},\"error\":false,\"out\":{\"action\":\"start\",\"finished\":true,\"outcome\":{\"action\":\"start\",\"ended_at\":\"\\u003ctime\\u003e\",\"ok\":false,\"untrusted_failure\":\"A newer version of Foreman wrote this world, so this version cannot change it.\"},\"world\":{\"id\":\"base\",\"name\":\"Base\"}},\"text\":\"The start on Base failed; see outcome.\",\"tool\":\"start_server\"}"
  ],

@@ -61,6 +61,13 @@ is a copy and goes stale if they change without it.
   5.6): its `font/opentype` rasteriser and the Go Bold font, because the
   standard library cannot draw text. A committed subset of Noto Sans CJK
   SC Bold (OFL licence, 2.5 KB) covers the Chinese labels (ADR 0011).
+- `github.com/prometheus/client_golang` v1.25.0, direct from Epic 14, for
+  `/metrics` (SPEC 24). It brings in `prometheus/client_model` v0.6.3,
+  `prometheus/common` v0.72.0, `prometheus/procfs` v0.22.0,
+  `google.golang.org/protobuf` v1.36.12, `cespare/xxhash/v2` v2.3.0,
+  `beorn7/perks` v1.0.1 and `munnerz/goautoneg`, all indirect.
+  `klauspost/compress` is not compiled in: only the opt-in
+  `promhttp/zstd` package imports it, and Foreman does not.
 - govulncheck v1.9.0, run by `make vuln`.
 - CI: GitHub Actions on the `ubuntu-24.04` runner. Every action is
   pinned to a full commit: `actions/checkout` v7.0.1,
@@ -241,8 +248,9 @@ saved.
   library, with the key derived through HKDF from `FOREMAN_SECRET_KEY`.
   Each stored value starts with a version byte so the format can change.
   Hard to undo (ADR 0013).
-- **Logging secrets (SPEC 14.8, 15.1)**: logs use `log/slog` in JSON.
-  Secrets are held in a `Secret` type that always logs as "[redacted]".
+- **Logging secrets (SPEC 14.8, 15.1)**: logs use `log/slog` in JSON, or
+  text with `FOREMAN_LOG_FORMAT`. A wrapping handler cleans every value
+  (SPEC 15.4). Secrets are held in a `Secret` type that always logs as "[redacted]".
 
 ## 8. MCP: the official Go SDK
 
@@ -334,6 +342,13 @@ Rejected:
 - Image under 30 MB compressed (SPEC 16.1).
 - Under 50 MB of memory when idle (SPEC 16.2).
 
+Measured at the end of Epic 14: the image is 13.3 MB compressed in CI
+(52.6 MB unpacked). A fresh container with an empty data directory idles
+at about 113 MiB by `docker stats` (141 MB resident), so the memory
+target is missed. `main` before Epic 14 measured 104 MiB (131 MB
+resident) the same way, so the target was already missed; the
+Prometheus library and its collectors add about 9 MiB.
+
 ## 12. Smaller choices
 
 - **Scheduled restarts (SPEC 7.12)**: a hand-written daily scheduler using
@@ -354,6 +369,13 @@ Rejected:
   The game data the Generate form needs (presets, planets, autoplace
   controls) is read from each image by `go generate ./internal/mapgen` and
   embedded.
+- **Metrics (SPEC 24)**: `prometheus/client_golang` on Foreman's own
+  registry, never the global default. Only `internal/telemetry` and
+  `internal/web/metrics.go` import it. Rejected: a hand-written text
+  format (no dependency, but OpenMetrics, compression and histograms would
+  be mine to get right) and `VictoriaMetrics/metrics` (fewer dependencies,
+  but not the reference library). Reasons for the scope and the read-only
+  scrape are in ADR 0042.
 - **Linting**: golangci-lint v2.
 - **Vulnerability scan**: govulncheck.
 

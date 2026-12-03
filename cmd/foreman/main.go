@@ -12,7 +12,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/toddawhittaker/foreman/internal/releases"
 	"io"
 	"log/slog"
 	"net"
@@ -32,8 +31,10 @@ import (
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/modportal"
 	"github.com/toddawhittaker/foreman/internal/notify"
+	"github.com/toddawhittaker/foreman/internal/releases"
 	"github.com/toddawhittaker/foreman/internal/schedule"
 	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 	"github.com/toddawhittaker/foreman/internal/updatecheck"
 	"github.com/toddawhittaker/foreman/internal/version"
 	"github.com/toddawhittaker/foreman/internal/web"
@@ -52,7 +53,9 @@ func main() {
 			fmt.Fprintf(os.Stderr, "foreman: the configuration has problems:\n%v\n", err)
 			os.Exit(2)
 		}
-		slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
+		slog.SetDefault(slog.New(telemetry.NewLogHandler(os.Stdout, cfg.LogFormat == config.LogText, &slog.HandlerOptions{Level: slog.LevelInfo})))
+		build := version.Get()
+		telemetry.SetBuild(build.Version, build.Commit, time.Now())
 		if err := serve(cfg); err != nil {
 			slog.Error("foreman stopped", "error", err)
 			os.Exit(1)
@@ -230,9 +233,11 @@ func serve(cfg *config.Config) error {
 	}
 	// The check reads the switch from the store, so it stops before the
 	// store closes (SPEC 14.10).
+	gameReleases := releases.New()
 	updates := updatecheck.New(version.Get().Version, web.UpdateCheckEnabled(st), slog.Default())
+	updates.WatchGame(gameReleases)
 	defer startWorker(context.Background(), updates.Run)()
-	handler, err := web.NewHandler(web.Deps{Updates: updates, Config: cfg, Store: st, Worlds: worlds, Favorites: favorites, Game: games, Releases: releases.New(), Previewer: games, Account: portalAccount, Portal: modportal.New(), Notifier: notifier, Scheduler: scheduler, HostDataDir: hostDir, HostImportDir: hostImports, Log: slog.Default()})
+	handler, err := web.NewHandler(web.Deps{Updates: updates, Config: cfg, Store: st, Worlds: worlds, Favorites: favorites, Game: games, Releases: gameReleases, Previewer: games, Account: portalAccount, Portal: modportal.New(), Notifier: notifier, Scheduler: scheduler, HostDataDir: hostDir, HostImportDir: hostImports, Log: slog.Default()})
 	if err != nil {
 		return err
 	}

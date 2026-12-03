@@ -12,6 +12,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/auth"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 const (
@@ -202,6 +203,7 @@ func (s *server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 	// before any of them fails (SPEC 12.4).
 	if ok, wait := s.limiter.Allow(username, client); !ok {
 		s.log.Info("sign-in refused: too many failures", "client", client)
+		telemetry.SigninRefused(telemetry.SigninRateLimited)
 		retryAfter(w, wait)
 		s.page(w, r, http.StatusTooManyRequests, "", s.signInPage(SignInPage{Username: username, Next: next, RateLimited: true, RetryAfter: wait}))
 		return
@@ -253,6 +255,7 @@ func (s *server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 // only: a mistyped password often lands in the username field.
 func (s *server) signInFailed(w http.ResponseWriter, r *http.Request, pg SignInPage, client string) {
 	s.log.Info("sign-in failed", "client", client)
+	telemetry.SigninRefused(telemetry.SigninPassword)
 	pg.PasswordError = i18n.M("accounts.signin.bad")
 	s.page(w, r, http.StatusUnauthorized, "", pg)
 }
@@ -262,6 +265,7 @@ func (s *server) signInFailed(w http.ResponseWriter, r *http.Request, pg SignInP
 func (s *server) signInBusy(w http.ResponseWriter, r *http.Request, pg SignInPage, client string) {
 	s.limiter.Release(pg.Username, client)
 	s.log.Info("sign-in refused: busy", "client", client)
+	telemetry.SigninRefused(telemetry.SigninBusy)
 	pg.Busy = true
 	w.Header().Set("Retry-After", "1")
 	s.page(w, r, http.StatusServiceUnavailable, "", pg)

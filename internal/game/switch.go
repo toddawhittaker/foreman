@@ -11,6 +11,7 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -224,12 +225,12 @@ func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop
 	plan, err := c.planSwitch(ctx, from, to, start)
 	detail := switchDetail(from, to, plan, opts, start)
 	if err != nil {
-		return c.checkFailed(ctx, by, AuditSwitch, from, detail, err)
+		return countSwitchStart(to, start, c.checkFailed(ctx, by, AuditSwitch, from, detail, err))
 	}
 	opts.running = plan.Running
 	if start {
 		if err := c.allowStart(plan.Check, opts); err != nil {
-			return c.checkFailed(ctx, by, AuditSwitch, from, detail, err)
+			return countSwitchStart(to, start, c.checkFailed(ctx, by, AuditSwitch, from, detail, err))
 		}
 	}
 	// Compared before the stop; the check after the snapshots does not.
@@ -461,4 +462,13 @@ func unfinishedStep(last, fromName, toName string) string {
 		return "making " + toName + " active"
 	}
 	return "step " + last
+}
+
+// countSwitchStart counts a switch that would have started to, ended by its
+// checks before it began (SPEC 7.13, 24.6), and returns err.
+func countSwitchStart(to string, start bool, err error) error {
+	if start {
+		telemetry.GameStart(to, telemetry.ResultOf(err, IsRefusal))
+	}
+	return err
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/notify"
 	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 // Limits of a schedule (SPEC 7.12).
@@ -299,6 +300,7 @@ func (s *Scheduler) step(ctx context.Context) time.Duration {
 	s.changedLocked()
 	s.mu.Unlock()
 	if missed {
+		telemetry.ScheduledRestart(telemetry.RestartMissed)
 		s.cfg.Log.Info("a scheduled restart was missed while Foreman was not running, and is not made up", "time", due)
 		return pollIdle
 	}
@@ -443,6 +445,7 @@ func (s *Scheduler) restartEnded(ctx context.Context, err error) {
 	}
 	switch {
 	case err == nil:
+		telemetry.ScheduledRestart(telemetry.RestartDone)
 		s.emitLocked(false)
 		s.st = State{Next: s.next}
 	case errors.Is(err, game.ErrStopCancelled) && s.cancelled:
@@ -462,11 +465,19 @@ func (s *Scheduler) restartEnded(ctx context.Context, err error) {
 	s.changedLocked()
 }
 
+// skipOutcomes names each skip in foreman_scheduled_restarts_total (SPEC 24.6).
+var skipOutcomes = map[SkipReason]telemetry.RestartOutcome{
+	SkipPlayers: telemetry.RestartSkipped,
+	SkipAdmin:   telemetry.RestartCancelled,
+	SkipMissed:  telemetry.RestartMissed,
+}
+
 // skipLocked ends today's restart without running it, and says so. Only a
 // skip for players sends an event: its message names that reason, and an
 // admin who cancelled knows already.
 func (s *Scheduler) skipLocked(why SkipReason, now time.Time) {
 	s.cfg.Log.Info("today's scheduled restart was skipped", "world", s.st.WorldID, "reason", string(why))
+	telemetry.ScheduledRestart(skipOutcomes[why])
 	if why == SkipPlayers {
 		s.emitLocked(true)
 	}

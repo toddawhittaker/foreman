@@ -117,6 +117,7 @@ func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartO
 	defer c.beginStartSaveCopies(id)()
 	ctx, asked, err := c.askStart(ctx, id)
 	if err != nil {
+		countBeforeOp(AuditStart, id, err)
 		return err
 	}
 	defer asked()
@@ -126,17 +127,22 @@ func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartO
 	c.warmNewMapCatalogue(ctx, id)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
+		countBeforeOp(AuditStart, id, err)
 		return err
 	}
 	defer unlock()
 	if ctx.Err() != nil {
 		// A stop came first: nothing was done.
-		return stopAsked(ctx, ctx.Err())
+		err := stopAsked(ctx, ctx.Err())
+		countBeforeOp(AuditStart, id, err)
+		return err
 	}
+	// checkStartable counts its own refusal.
 	if err := c.checkStartable(ctx, by, AuditStart, id); err != nil {
 		return err
 	}
 	if err := c.checkActive(ctx, id); err != nil {
+		countBeforeOp(AuditStart, id, err)
 		return err
 	}
 	// The check runs as the first step, so a refusal shows in the step
@@ -488,15 +494,18 @@ var ErrPaused = errors.New("the game container is paused in Docker. Foreman neve
 func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOptions) error {
 	countdown, err := stopCountdown(stop)
 	if err != nil {
+		countBeforeOp(AuditStop, id, err)
 		return err
 	}
 	unlock, ended, err := c.lockForStop(ctx, id, by)
 	if err != nil {
+		countBeforeOp(AuditStop, id, err)
 		return err
 	}
 	defer unlock()
 	if !ended {
 		if err := c.audit(ctx, by, AuditStop, id, ""); err != nil {
+			countBeforeOp(AuditStop, id, err)
 			return err
 		}
 	}
@@ -1015,15 +1024,18 @@ func (c *Controller) markStopping(w *worldRun) (restore func()) {
 func (c *Controller) Restart(ctx context.Context, id string, by Actor, stop StopOptions, opts StartOptions) error {
 	countdown, err := stopCountdown(stop)
 	if err != nil {
+		countBeforeOp(AuditRestart, id, err)
 		return err
 	}
 	c.warmNewMapCatalogue(ctx, id)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
+		countBeforeOp(AuditRestart, id, err)
 		return err
 	}
 	defer unlock()
 	if err := c.checkActive(ctx, id); err != nil {
+		countBeforeOp(AuditRestart, id, err)
 		return err
 	}
 	c.catchUpWorld(ctx, id)
@@ -1048,6 +1060,7 @@ func (c *Controller) Restart(ctx context.Context, id string, by Actor, stop Stop
 	opts.confirmed = true
 	opts.carryPortal(check)
 	if err := c.audit(ctx, by, AuditRestart, id, opts.auditDetail()); err != nil {
+		countBeforeOp(AuditRestart, id, err)
 		return err
 	}
 	ctx, o := c.beginOp(ctx, c.world(id), AuditRestart, stopSteps, startSteps(opts))

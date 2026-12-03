@@ -123,6 +123,7 @@ func (c *Controller) tick(ctx context.Context) {
 		c.observeInspect(ctx, w, cont, err, ops[w])
 	}
 	c.refreshSubnets(ctx, allSeen)
+	c.sampleGames()
 }
 
 // observeInspect takes in one inspect of the world's container, read
@@ -797,11 +798,14 @@ func (c *Controller) relayLine(w *worldRun, cid, text string) (ev Event, loaded 
 		w.joins.Observe(ev)
 		publish = false
 		if live {
-			e := notify.PlayerJoin
+			e, msg := notify.PlayerJoin, "player joined"
 			if ev.Kind == KindPlayerLeft {
-				e = notify.PlayerLeave
+				e, msg = notify.PlayerLeave, "player left"
 			}
 			c.emitLocked(w, notify.Message{Event: e, Player: ev.Player})
+			// The name is the player's own text, so it goes in a field
+			// (SPEC 15.3, 15.5).
+			c.log.Info(msg, "world", w.id, "player", ev.Player)
 		}
 	default:
 		publish = false
@@ -862,7 +866,8 @@ func (c *Controller) readUsage(ctx context.Context, w *worldRun, cid string) {
 }
 
 func usageFrom(s docker.Stats) usage {
-	u := usage{ok: true, memory: s.MemoryUsage, limit: s.MemoryLimit}
+	// Docker gives the CPU total in nanoseconds.
+	u := usage{ok: true, memory: s.MemoryUsage, limit: s.MemoryLimit, cpuSeconds: float64(s.CPUTotal) / 1e9}
 	if s.MemoryInactive < s.MemoryUsage {
 		u.memory = s.MemoryUsage - s.MemoryInactive
 	}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/auth"
 	"github.com/toddawhittaker/foreman/internal/i18n"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 // The OIDC sign-in routes (SPEC 12.7). The provider sends the browser back
@@ -77,6 +78,7 @@ func (o *oidcSignIn) start(w http.ResponseWriter, r *http.Request) {
 	client := auth.ClientAddr(r, s.cfg.TrustedProxies)
 	if ok, wait := o.starts.Allow(client); !ok {
 		s.log.Info("single sign-on start refused: too many starts", "client", client)
+		telemetry.SigninRefused(telemetry.SigninRateLimited)
 		o.tooMany(w, r, wait)
 		return
 	}
@@ -111,6 +113,7 @@ func (o *oidcSignIn) callback(w http.ResponseWriter, r *http.Request) {
 	var next string
 	failed := func(status int, detail i18n.Msg, retry bool, reason string) {
 		s.log.Info("single sign-on failed", "client", client, "reason", reason)
+		telemetry.SigninRefused(telemetry.SigninOIDC)
 		s.page(w, r, status, "", oidcRefusal(status, detail, retry, next))
 	}
 	tryAgain := i18n.M("accounts.oidc.failed")
@@ -130,6 +133,7 @@ func (o *oidcSignIn) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	if ok, wait := s.limiter.AllowAddr(client); !ok {
 		s.log.Info("sign-in refused: too many failures", "client", client)
+		telemetry.SigninRefused(telemetry.SigninRateLimited)
 		o.tooMany(w, r, wait)
 		return
 	}

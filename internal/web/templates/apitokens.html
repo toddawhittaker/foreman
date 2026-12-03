@@ -8,14 +8,15 @@
     <div class="token-card__owner"><dt>{{t "apitokens.fact.owner"}}</dt><dd>{{.Owner}}</dd></div>
     <div class="token-card__scope"><dt>{{t "apitokens.fact.scope"}}</dt><dd>{{msg .ScopeWord}}</dd></div>
     {{- if not .Revoked}}
-    <div class="token-card__expires"><dt>{{t "apitokens.fact.expires"}}</dt><dd>{{template "when" .Expires}}</dd></div>
+    <div class="token-card__expires"><dt>{{t "apitokens.fact.expires"}}</dt><dd>{{if .NeverExpires}}{{t "apitokens.expires.never"}}{{else}}{{template "when" .Expires}}{{end}}</dd></div>
     {{- end}}
     <div class="token-card__created"><dt>{{t "apitokens.fact.created"}}</dt><dd>{{template "when" .Created}}</dd></div>
     <div class="token-card__used"><dt>{{t "apitokens.fact.used"}}</dt><dd>{{if .LastUsed.IsZero}}{{t "apitokens.fact.never"}}{{else}}{{template "when" .LastUsed}}{{end}}</dd></div>
   </dl>
   {{- if not .Revoked}}
   <div class="actions">
-    {{- if .Mine}}
+    {{- /* A metrics token never expires, so it has no Renew (SPEC 12.10, "Period"). */}}
+    {{- if and .Mine (not .NeverExpires)}}
     <form method="post" action="{{.RenewPath}}" hx-post="{{.RenewPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
       <button type="submit" class="button" id="act-token-renew-{{.ID}}" aria-label="{{t "apitokens.renew.name" "name" .Name}}">{{t "apitokens.renew"}}</button>
     </form>
@@ -89,10 +90,6 @@
 <section class="panel" id="create-token" aria-labelledby="create-heading">
   <h2 id="create-heading">{{t "apitokens.create.heading"}}</h2>
   <form method="post" action="{{.Path}}" class="token-create" novalidate>
-    {{- /* The access plates above hold the switches; here one note says what that means for this token, before it is made (SPEC 12.10). */}}
-    {{- if not (or .MCPOn .APIOn)}}
-    {{template "message" (message "note" (t "apitokens.both_off") "id" "token-access-off")}}
-    {{- end}}
     {{template "required-note"}}
     <div class="field">
       <label for="token-name" class="required">{{t "apitokens.create.name"}}</label>
@@ -103,7 +100,7 @@
       <p class="error" id="token-name-error"><strong>{{t "common.error.label"}}</strong> {{msg .Form.NameError}}</p>
       {{- end}}
     </div>
-    {{- /* The scopes are three cards in one row; each card's label holds only the scope's name, its description stays a description. */}}
+    {{- /* The scopes are four cards, two to a row; each card's label holds only the scope's name, its description stays a description. */}}
     <fieldset class="scope-cards" aria-describedby="scope-hint">
       <legend>{{t "apitokens.create.scope"}}</legend>
       <p class="hint" id="scope-hint">{{t "apitokens.create.scope.hint"}}</p>
@@ -114,6 +111,10 @@
       </div>
       {{- end}}
     </fieldset>
+    {{- /* The access plates above hold the switches; here one note says what that means for this token, before it is made (SPEC 12.10). It sits below the scopes, so hiding it for a metrics token moves nothing above it. */}}
+    {{- if not (or .MCPOn .APIOn)}}
+    {{template "message" (message "note" (t "apitokens.both_off") "id" "token-access-off")}}
+    {{- end}}
     {{- /* SPEC 14.19: the two-step confirm guards mistakes, not an AI steered by what it reads. */}}
     {{template "message" (message "warning" (t "apitokens.create.admin_warning") "id" "scope-admin-warning")}}
     {{template "form-foot" (formFoot "submit" (t "apitokens.create.button") "submitID" "act-token-create")}}

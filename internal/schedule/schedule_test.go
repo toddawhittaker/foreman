@@ -13,6 +13,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/notify"
 	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 // fakeGame is the controller as the schedule sees it. A restart runs until
@@ -222,6 +223,7 @@ func (x *rig) waitPhase(want Phase) State {
 }
 
 func TestRunsWhenNobodyIsOnline(t *testing.T) {
+	counted := countOutcome(t, telemetry.RestartDone)
 	x := newRig(t, at(3, 0), nightly(1))
 	if got := x.s.State().Next; !got.Equal(at(4, 0)) {
 		t.Fatalf("next = %v, want 04:00", got)
@@ -258,6 +260,7 @@ func TestRunsWhenNobodyIsOnline(t *testing.T) {
 	if len(got) != 1 || got[0].Event != notify.ScheduledRestart || got[0].Skipped || got[0].World != (notify.World{ID: "w1", Name: "Family base"}) {
 		t.Errorf("events = %+v, want one scheduled restart that ran", got)
 	}
+	counted(1)
 }
 
 func TestNeverStartsAGameThatIsNotRunning(t *testing.T) {
@@ -303,6 +306,7 @@ func TestWaitsForNobodyOnlineThenRuns(t *testing.T) {
 }
 
 func TestSkipsWhenPlayersStayPastTheLimit(t *testing.T) {
+	counted := countOutcome(t, telemetry.RestartSkipped)
 	x := newRig(t, at(3, 0), nightly(1))
 	x.g.setPlayers("alice")
 	x.stepAt(at(4, 0))
@@ -322,6 +326,7 @@ func TestSkipsWhenPlayersStayPastTheLimit(t *testing.T) {
 	if r, _ := x.g.count(); r != 0 {
 		t.Error("restarted with a player online")
 	}
+	counted(1)
 }
 
 func TestSkippedStaysUntilTheNextSetTime(t *testing.T) {
@@ -427,6 +432,7 @@ func TestJoinDuringTheCountdownCancelsAndWaitsAgain(t *testing.T) {
 }
 
 func TestAnAdminsCancelSkipsToday(t *testing.T) {
+	counted := countOutcome(t, telemetry.RestartCancelled)
 	x := newRig(t, at(3, 0), nightly(1))
 	x.stepAt(at(4, 0))
 	x.g.waitEntered(t)
@@ -443,9 +449,11 @@ func TestAnAdminsCancelSkipsToday(t *testing.T) {
 	if r, _ := x.g.count(); r != 1 {
 		t.Error("restarted again after an admin cancelled")
 	}
+	counted(1)
 }
 
 func TestAFailedRestartEndsTheDay(t *testing.T) {
+	counted := countOutcome(t, telemetry.RestartDone)
 	x := newRig(t, at(3, 0), nightly(1))
 	x.stepAt(at(4, 0))
 	x.g.waitEntered(t)
@@ -455,6 +463,7 @@ func TestAFailedRestartEndsTheDay(t *testing.T) {
 	if r, _ := x.g.count(); r != 1 {
 		t.Error("tried again the same day")
 	}
+	counted(0)
 }
 
 func TestARestartByHandEndsTheWait(t *testing.T) {
@@ -502,6 +511,7 @@ func TestWaitsWhileAnotherOperationRuns(t *testing.T) {
 }
 
 func TestAMissedRestartIsNotMadeUp(t *testing.T) {
+	counted := countOutcome(t, telemetry.RestartMissed)
 	// Foreman starts after the set time: the next is tomorrow.
 	x := newRig(t, at(4, 30), nightly(1))
 	if got := x.s.State().Next; !got.Equal(at(4, 0).AddDate(0, 0, 1)) {
@@ -521,6 +531,7 @@ func TestAMissedRestartIsNotMadeUp(t *testing.T) {
 	if got := y.s.State().Next; !got.Equal(at(4, 0).AddDate(0, 0, 1)) {
 		t.Errorf("next = %v, want tomorrow", got)
 	}
+	counted(1)
 }
 
 func TestTurningOffEndsAWait(t *testing.T) {
@@ -600,6 +611,7 @@ func TestRunStopsWithItsContext(t *testing.T) {
 // A wait the loop wakes into long after its limit is not made up, even
 // with nobody online: the host slept, or the game was busy, past it.
 func TestAWaitPastItsLimitIsNotMadeUp(t *testing.T) {
+	counted := countOutcome(t, telemetry.RestartMissed)
 	x := newRig(t, at(3, 0), nightly(1))
 	x.g.setPlayers("alice")
 	x.stepAt(at(4, 0))
@@ -614,6 +626,7 @@ func TestAWaitPastItsLimitIsNotMadeUp(t *testing.T) {
 	if len(x.emits.all()) != 0 {
 		t.Error("an event was sent for a missed wait; its message names players")
 	}
+	counted(1)
 }
 
 // A zero limit still restarts an empty server when the loop is a little
@@ -639,5 +652,21 @@ func TestNextAfterALongSuspendIsInTheFuture(t *testing.T) {
 	}
 	if r, _ := x.g.count(); r != 0 {
 		t.Error("made up a missed restart")
+	}
+}
+
+// countOutcome reads foreman_scheduled_restarts_total for outcome now; the
+// function it returns checks that it rose by want (SPEC 24.6).
+func countOutcome(t *testing.T, outcome telemetry.RestartOutcome) func(want float64) {
+	t.Helper()
+	read := func() float64 {
+		return telemetry.Read("foreman_scheduled_restarts_total", map[string]string{"outcome": string(outcome)})
+	}
+	before := read()
+	return func(want float64) {
+		t.Helper()
+		if got := read() - before; got != want {
+			t.Errorf("scheduled restarts %s rose by %v, want %v", outcome, got, want)
+		}
 	}
 }

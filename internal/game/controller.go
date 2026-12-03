@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,6 +20,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/rcon"
 	"github.com/toddawhittaker/foreman/internal/secret"
 	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -417,9 +419,17 @@ type worldRun struct {
 	// or taken on. It outlives the container (SPEC 8.7, 8.9).
 	crashFacts
 	crashStopping bool // a crash-loop stop is waiting on Docker; one at a time (SPEC 8.9)
-	run           runState
-	save          saveCount
-	changed       chan struct{} // closed and replaced whenever the game's state moves
+	// sampling is set while a reading of the game runs, and sampledAt is
+	// when the last one began (SPEC 24.7).
+	sampling  bool
+	sampledAt time.Time
+	// shownState is the state Status last found, and stateSince when it
+	// became that state (SPEC 24.6); "" before the first.
+	shownState State
+	stateSince time.Time
+	run        runState
+	save       saveCount
+	changed    chan struct{} // closed and replaced whenever the game's state moves
 
 	// followGen counts the followers started, and followDone is closed
 	// when the current follower has handled its last line, the players
@@ -511,6 +521,15 @@ type containerFacts struct {
 	usage       usage
 	// lanUnpublished is Status.LANUnpublished for the current container.
 	lanUnpublished string
+	// readings is what the monitor last read from the game over RCON
+	// (SPEC 24.7); a new container starts with none.
+	readings readings
+	// autoPause is the auto_pause the container's runs started with, read
+	// as Foreman launched it; autoPauseKnown is false for a container taken
+	// on after a restart, whose first reading reads the settings file
+	// (SPEC 24.7).
+	autoPause      bool
+	autoPauseKnown bool
 
 	following    bool
 	followCancel context.CancelFunc
@@ -562,10 +581,11 @@ type runState struct {
 }
 
 type usage struct {
-	ok     bool
-	cpu    float64
-	memory uint64
-	limit  uint64
+	ok         bool
+	cpu        float64
+	cpuSeconds float64 // the container's CPU time so far
+	memory     uint64
+	limit      uint64
 }
 
 // world returns the record for id, making it on first use.
@@ -739,6 +759,9 @@ type opRun struct {
 	op     *Operation  // shared by every world in ws
 	cancel context.CancelFunc
 	ended  chan struct{}
+	// began is when the operation began, on the monotonic clock, for its
+	// duration (SPEC 24.6).
+	began time.Time
 }
 
 // beginOp records an operation on one world and shows its steps. The
@@ -759,7 +782,7 @@ func (c *Controller) beginOpOn(ctx context.Context, ws []*worldRun, op *Operatio
 		c.catchUpWorld(ctx, w.id)
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	o := &opRun{c: c, w: ws[0], ws: ws, op: op, cancel: cancel, ended: make(chan struct{})}
+	o := &opRun{c: c, w: ws[0], ws: ws, op: op, cancel: cancel, ended: make(chan struct{}), began: time.Now()}
 	o.lockAll()
 	for _, w := range ws {
 		w.op, w.opState, w.opCancel, w.opDone, w.opRun = op, "", cancel, o.ended, o
@@ -853,6 +876,7 @@ func (o *opRun) end(err error) error {
 	o.unlockAll()
 	close(o.ended)
 	o.c.pokeMonitor()
+	o.count(err)
 	return err
 }
 
@@ -879,9 +903,28 @@ type Status struct {
 	GameVersion string
 	Image       string
 	// Save is the save the current run loaded, from its log.
-	Save        string
-	HaveUsage   bool
-	CPUPercent  float64
+	Save string
+	// StateSince is when the game moved to State, as this Foreman saw it:
+	// the first look after Foreman started for the state it found then.
+	StateSince time.Time
+	// The monitor's last reading of the run over RCON (SPEC 24.7), only
+	// while the state is running. Ticks is the game's time in ticks, valid
+	// when TicksKnown. UPS is valid when UPSKnown: never while paused, and
+	// not until two good readings of the same run. Paused is the run having
+	// started with auto_pause on and nobody online. Online is who the last
+	// reading saw online, in the game's order; nil when unknown; empty when
+	// nobody is online.
+	Ticks      int64
+	TicksKnown bool
+	UPS        float64
+	UPSKnown   bool
+	Paused     bool
+	Online     []string
+	HaveUsage  bool
+	CPUPercent float64
+	// CPUSeconds is the CPU time the current container has used, which
+	// starts again with each new container; valid with HaveUsage.
+	CPUSeconds  float64
 	MemoryBytes uint64
 	// MemoryLimit is the most memory the container may use, as Docker
 	// reports it (the host's memory when no limit is set); 0 when unknown.
@@ -955,14 +998,8 @@ func (c *Controller) statusLocked(w *worldRun) Status {
 		n := *w.notice
 		st.Notice = &n
 	}
-	st.State, st.Unknown = c.stateLocked(w)
-	if st.State == StateCrashLooping && (w.dockerStatus == "running" || w.dockerStatus == "restarting") {
-		// The crash-loop stop has not held yet, or Docker refused it, so
-		// Docker may run the game again at any moment: until the stop holds
-		// it shows as crashed, a game that may be up (SPEC 6.5, 7.7, 8.9).
-		// Its events still name the crash loop from the look that found it.
-		st.State = StateCrashed
-	}
+	st.State, st.Unknown = c.shownStateLocked(w)
+	st.StateSince = c.noteStateLocked(w, st.State)
 	st.Reason = st.Unknown.Text()
 	if st.State == StateRunning || st.State == StateStarting || st.State == StateStopping || st.State == StateCrashed {
 		if w.dockerStatus == "running" && !w.startedAt.IsZero() {
@@ -972,6 +1009,12 @@ func (c *Controller) statusLocked(w *worldRun) Status {
 	}
 	if w.dockerStatus == "running" && w.usage.ok {
 		st.HaveUsage, st.CPUPercent, st.MemoryBytes, st.MemoryLimit = true, w.usage.cpu, w.usage.memory, w.usage.limit
+		st.CPUSeconds = w.usage.cpuSeconds
+	}
+	if r := w.readings; st.State == StateRunning && r.run == (runKey{container: w.containerID, started: w.startedAt}) {
+		st.Ticks, st.TicksKnown = r.ticks, r.ticksKnown
+		st.UPS, st.UPSKnown = r.ups, r.upsKnown
+		st.Paused, st.Online = r.paused, slices.Clone(r.online)
 	}
 	if w.dockerStatus == "running" {
 		st.LowDisk, st.FreeBytes = c.diskLow()
@@ -982,6 +1025,28 @@ func (c *Controller) statusLocked(w *worldRun) Status {
 		st.CrashReason = strings.TrimSuffix(st.Crash.text(), ".")
 	}
 	return st
+}
+
+// shownStateLocked is the state a page shows. w.mu is held.
+func (c *Controller) shownStateLocked(w *worldRun) (State, UnknownReason) {
+	st, why := c.stateLocked(w)
+	if st == StateCrashLooping && (w.dockerStatus == "running" || w.dockerStatus == "restarting") {
+		// The crash-loop stop has not held yet, or Docker refused it, so
+		// Docker may run the game again at any moment: until the stop holds
+		// it shows as crashed, a game that may be up (SPEC 6.5, 7.7, 8.9).
+		// Its events still name the crash loop from the look that found it.
+		st = StateCrashed
+	}
+	return st, why
+}
+
+// noteStateLocked records when the shown state became st and returns that
+// time (SPEC 24.6). w.mu is held.
+func (c *Controller) noteStateLocked(w *worldRun, st State) time.Time {
+	if w.shownState != st {
+		w.shownState, w.stateSince = st, c.now()
+	}
+	return w.stateSince
 }
 
 // stateLocked decides the state from what Docker and the log said
@@ -1123,6 +1188,8 @@ func (c *Controller) logFault(msg string, before, err error, args ...any) {
 // publish is set, sends the status to watching pages. w.mu is held.
 func (c *Controller) changedLocked(w *worldRun, publish bool) {
 	c.noteEventsLocked(w)
+	st, _ := c.shownStateLocked(w)
+	c.noteStateLocked(w, st)
 	close(w.changed)
 	w.changed = make(chan struct{})
 	if publish {
@@ -1226,6 +1293,7 @@ func (c *Controller) checkFailed(ctx context.Context, by Actor, action, id, deta
 	if IsRefusal(err) {
 		return c.refused(ctx, by, action, id, detail, err)
 	}
+	c.countEarlyEnd(action, id, telemetry.ResultFailed)
 	if aerr := c.audit(ctx, by, action, id, detail); aerr != nil {
 		// Only the audit fault is returned, so the check's own is logged.
 		c.log.Error("a check before the action failed, and so did its audit entry", "world", id, "action", action, "error", err)
@@ -1244,6 +1312,7 @@ func (c *Controller) refused(ctx context.Context, by Actor, action, id, detail s
 		reason = detail + ": " + reason
 	}
 	c.log.Warn(action+" refused", "world", id, "user", by.Username, "token", by.Token, "reason", reason)
+	c.countEarlyEnd(action, id, telemetry.ResultRefused)
 	if aerr := c.audit(ctx, by, refusedActions[action], id, reason); aerr != nil {
 		c.log.Error("could not record the refusal in the audit log", "world", id, "action", action, "error", aerr)
 	}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/auth"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 // statusWriter remembers the status so the access log can report it.
@@ -38,12 +39,16 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // accessLog writes one Info line per request (SPEC 15.1). It logs the path
-// only, never the query string, headers, cookies or body (SPEC 14.8).
+// only, never the query string, headers, cookies or body (SPEC 14.8). It
+// counts the request by the route pattern the router matched, never the
+// path (SPEC 24.10).
 func (s *server) accessLog(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		route := s.routeLabel(r)
 		defer func() {
+			telemetry.HTTPRequest(route, sw.status, time.Since(start))
 			s.log.Info("request",
 				"method", r.Method,
 				"path", r.URL.Path,
@@ -53,6 +58,20 @@ func (s *server) accessLog(next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(sw, r)
 	})
+}
+
+// routeLabel is the pattern the router matches for r, or "unmatched" when
+// only the catch-all answers it (SPEC 24.10). With no router, as when a
+// handler is wrapped on its own, nothing matched.
+func (s *server) routeLabel(r *http.Request) string {
+	if s.mux == nil {
+		return "unmatched"
+	}
+	_, pattern := s.mux.Handler(r)
+	if pattern == "" || pattern == "/" {
+		return "unmatched"
+	}
+	return pattern
 }
 
 // recoverPanic logs a panic and answers 500, so one bad request cannot

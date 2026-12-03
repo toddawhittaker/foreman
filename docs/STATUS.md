@@ -6341,3 +6341,150 @@ Rulings:
 - A live redraw during the wait for the next page drops the busy ring
   from the redrawn button; presses are still refused.
 
+
+## Epic 14: Telemetry
+
+Serves SPEC 24, with 3.2, 3.7, 8.15, 12.10, 14.1, 14.7, 14.8, 14.10,
+14.19, 14.20, 15.1 to 15.5, 18.14 and 23.9, STACK 1, 7, 11 and 12, and
+ADR 0042. Issue #1058. The pull requests were #1270 (the plan), #1271
+(task 1, the spec), #1272 (task 2, the core), #1274 (task 2's review
+fixes), #1273 (task 3, the metrics scope), #1276 (task 4, game
+readings), #1277 and #1279 (task 4's review fixes), #1275 (task 6, the
+tokens page), #1278 (task 5, `/metrics`, with its review fixes), #1280
+(the integration review's fixes), #1281 (task 7, the tests), #1282
+(date-dependent e2e assertions), #1283 (two faults in
+`TestRealGameMetrics`) and this closing work.
+
+Rulings:
+
+1. `FOREMAN_LOG_FORMAT` is `json` (the default, as before) or `text`;
+   any other value stops Foreman at startup, so every install keeps its
+   output.
+2. `/metrics` has no on or off switch: the token is the switch, and
+   revoking it closes the endpoint.
+3. Only metrics tokens read `/metrics`, and a metrics token gets 403 on
+   `/mcp` and `/api/`; the scope stands outside the read, operate and
+   admin ladder.
+4. `/metrics` shares the checks and the request budget of `/mcp` and
+   `/api/` (14.19).
+5. Histogram buckets are the fixed lists in 24.6, not the library's
+   defaults, which stop at 10 seconds.
+6. The operator guide gets a scrape config, the forward-auth note and
+   four example alerts in prose; no Grafana dashboard.
+7. The background update check also reads the factorio.com release list,
+   under its existing switch, for a separate
+   `foreman_game_update_available{world}` metric.
+8. A scrape only reads; a 20-second sampler in the monitor sends plain
+   `/time` and `/players online` and keeps the answers in memory.
+9. The approved metric list gained the states `crash-looping` and
+   `unknown`, the outcome `skipped` (7.12's word for `waited`), and the
+   operations `start`, `stop`, `restart`, `update` and `rollback`.
+10. Migration 0014 rebuilds `api_tokens` to allow the `metrics` scope;
+    never expiring follows from the scope and nothing stores it.
+11. The core log keys are frozen in 15.1, and the six `err` keys in
+    `saveplayers_seed.go` became `error`.
+12. Counters and histograms are pushed where the event happens; gauges
+    are read at scrape time from memory; snapshot figures are cached for
+    5 minutes; only `internal/telemetry` and `internal/web/metrics.go`
+    import client_golang, on Foreman's own registry.
+
+Ruled during the epic:
+
+13. A reading taken at a finished save always writes the players record;
+    the once-a-minute limit applies only to the 20-second sampler
+    (SPEC 8.15).
+14. A start that a stop overtook before it began counts as refused
+    (SPEC 24.6).
+15. `foreman_worlds` shares the 5-minute snapshot cache, because counting
+    worlds walks every world folder (SPEC 24.3).
+16. The scrape-time collector lives on the `/metrics` handler's own
+    registry, merged with telemetry's through `prometheus.Gatherers`, not
+    on the shared one, so the web tests' many handlers never clash.
+17. A tool not in the scope's tool list is labelled `unknown`.
+18. The access note on the token form sits below the scopes, so picking
+    Metrics moves nothing.
+19. Renewing a metrics token answers 409.
+
+### Delivered
+
+- **The spec (task 1, #1271).** SPEC 24 and its edits elsewhere, the
+  STACK entries and ADR 0042.
+- **The core (task 2, #1272, #1274).** `prometheus/client_golang`
+  v1.25.0 on Foreman's own registry with the Go and process collectors;
+  every pushed metric of 24.6 behind typed helpers; `CleanLabel` (24.9);
+  a log handler that cleans every value in both formats and keeps a
+  `secret.Secret` redacted, even inside a struct that does not print
+  itself; `FOREMAN_LOG_FORMAT`; snapshot, import and purge durations
+  (a mistyped purge name counts as refused); scheduled-restart outcomes;
+  upstream counts for the mod portal, factorio.com, Docker Hub and
+  GitHub; and the game release read in the update check (24.12).
+- **The metrics scope (task 3, #1273).** Migration 0014, never-expiring
+  metrics tokens with no reminder, banner or renewal, and 403 for them on
+  `/mcp` and `/api/` after the shared token checks.
+- **Game readings (task 4, #1276, #1277, #1279).** The 20-second sampler
+  with ticks, UPS, paused, the cached online list, time in state and CPU
+  seconds on `game.Status`, which still makes no RCON or Docker call.
+  Start, operation, crash and OOM counts; early refusals of start,
+  restart, restore and rollback count once with duration 0. Join and
+  leave log lines. A failed `/players online` makes the list unknown and
+  paused 0; a play time asked before a restore is never written over the
+  record the restore put back; `auto_pause` is read at launch.
+- **The tokens page (task 6, #1275).** A Metrics scope card, the
+  `/metrics` address and the bearer hint on the created page, "Never" as
+  the expiry with no Renew, and 409 for a renew, in all eight languages.
+- **`/metrics` (task 5, #1278).** The endpoint and its gate, sharing one
+  failure limit and one token budget with `/mcp` and `/api/`; the
+  scrape-time collector; HTTP counts by route pattern; tool-call counts;
+  sign-in refusal counts, with header-network counted once per request.
+- **Integration fixes (#1280).** Update, mod change and stop count their
+  early refusals too; a failed snapshot count marks both snapshot
+  metrics invalid; `telemetry.Register` removed; `auth.ValidScope`
+  shared.
+- **Tests (task 7, #1281, #1283).** A scrape leak test after a world ran,
+  a log leak and control-character test in both formats, and
+  `TestRealGameMetrics` for the 18.14 gate. #1283 fixed its settings path
+  and its wait for a restart Docker never makes after a `docker kill`.
+- **A date in two e2e specs (#1282).** A seeded save's age may read
+  "last month".
+- **This closing work.** SPEC 8.15, 24.3, 24.6, 24.11 and 24.12 take the
+  rulings above; STACK 1 corrects the dependency list and STACK 11
+  records the measured sizes; the operator guide gains "Read metrics
+  with Prometheus" and `FOREMAN_LOG_FORMAT`; the glossary gains the
+  metrics scope.
+
+### Verification
+
+The real-game check: `make test-game` on 5de1b5d8 passed every test
+except `TestRealGameMetrics`, whose two test faults #1283 fixed;
+`TestRealGameMetrics` then passed on 1.1.110, 2.0.77 and 2.1.24, with
+UPS between 58.6 and 59.4. CI was green on df4fe283. The image is
+13.3 MB compressed in CI (52.6 MB unpacked). `e2e/shard-times.json` was
+not refreshed: the epic changed four e2e spec files by a few lines and
+added none.
+
+### Gaps
+
+- A scheduled restart that fails counts no outcome.
+- Restore, rollback and update counting is complete only for refusals
+  the code returns before an operation or through `refused` and
+  `checkFailed`.
+- The 2.x `auto_pause_when_players_connect` pause cannot be seen
+  without Lua.
+- An admin's pause with players online reads UPS 0 and paused 0
+  (SPEC 24.7 accepts this).
+- A development build, with no release version, never shows
+  `foreman_game_update_available`.
+- `headers.Identify` now runs on every request from a game network.
+  This has no security effect.
+- A failed `/time` keeps the last ticks shown.
+- A container re-attached after Foreman restarts reads `auto_pause` from
+  the settings file at its first reading, so an edit made since its
+  launch is taken as the run's.
+- A tool's own fault that goes through neither `mcpFail` nor
+  `mcpWorldFail` counts as refused, not error.
+- The `oidc` sign-in refusal count has no test of its own.
+- Idle memory is about 113 MiB by `docker stats` (141 MB resident)
+  against the 50 MB target of SPEC 16.2. `main` before this epic
+  measured 104 MiB (131 MB resident) the same way, so the target was
+  already missed; this epic adds about 9 MiB, the Prometheus library and
+  its collectors.

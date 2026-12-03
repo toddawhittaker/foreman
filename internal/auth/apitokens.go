@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -30,14 +31,21 @@ const (
 	tokenSecretLen = len(TokenPrefix) + 43 // 32 bytes in unpadded base64url
 )
 
-// Token scopes, each including the one before (SPEC 12.10).
+// Token scopes (SPEC 12.10). Read, operate and admin each include the one
+// before. Metrics stands outside them: it allows only GET /metrics,
+// includes none of them, and none of them includes it.
 const (
 	ScopeRead    = "read"
 	ScopeOperate = "operate"
 	ScopeAdmin   = "admin"
+	ScopeMetrics = "metrics"
 )
 
 var scopeRank = map[string]int{ScopeRead: 1, ScopeOperate: 2, ScopeAdmin: 3}
+
+// ValidScope reports whether scope is one a token may have: read, operate,
+// admin or metrics.
+func ValidScope(scope string) bool { return scopeRank[scope] > 0 || scope == ScopeMetrics }
 
 // roleMaxScope is the widest scope a user of each role may use. v1 has
 // only the admin role (SPEC 12.1); a role missing here allows nothing.
@@ -45,11 +53,15 @@ var roleMaxScope = map[string]string{"admin": ScopeAdmin}
 
 // capScope returns the narrower of a token's scope and the widest its
 // owner's role allows, or "" when either allows nothing, so a token never
-// does more than its owner may do now (SPEC 12.10).
+// does more than its owner may do now (SPEC 12.10). The metrics read is a
+// subset of what read allows, so any role that may read may use it.
 func capScope(scope, role string) string {
 	widest := roleMaxScope[role]
-	if scopeRank[scope] == 0 || scopeRank[widest] == 0 {
+	if !ValidScope(scope) || scopeRank[widest] == 0 {
 		return ""
+	}
+	if scope == ScopeMetrics {
+		return scope
 	}
 	if scopeRank[scope] > scopeRank[widest] {
 		return widest
@@ -58,8 +70,12 @@ func capScope(scope, role string) string {
 }
 
 // ScopeIncludes reports whether a token of scope have may do what scope
-// need allows. An unknown scope includes nothing.
+// need allows. An unknown scope includes nothing, and metrics includes only
+// itself (SPEC 12.10).
 func ScopeIncludes(have, need string) bool {
+	if have == ScopeMetrics || need == ScopeMetrics {
+		return have == need
+	}
 	h, n := scopeRank[have], scopeRank[need]
 	return h > 0 && n > 0 && h >= n
 }
@@ -86,6 +102,10 @@ var (
 	ErrTokenName  = errors.New("auth: token name must be 1 to 32 letters, digits, spaces, dots, underscores or hyphens")
 	ErrTokenScope = errors.New("auth: unknown token scope")
 )
+
+// ErrTokenNotRenewable is Renew's answer for a token that never expires
+// (SPEC 12.10).
+var ErrTokenNotRenewable = errors.New("auth: this API token never expires and cannot be renewed")
 
 // APITokenStore is the storage the token manager needs. *store.Store
 // satisfies it.
@@ -115,14 +135,27 @@ func NewAPITokens(s APITokenStore, now func() time.Time) *APITokens {
 	return &APITokens{store: s, now: now}
 }
 
-// ExpiresAt is when the token's current period ends.
-func ExpiresAt(t store.APIToken) time.Time { return t.PeriodStart.Add(TokenPeriod) }
+// NeverExpires reports whether the token has no period: a metrics token
+// stays Valid until revoked, gets no reminder or banner, and cannot be
+// renewed. It follows from the scope; nothing stores it (SPEC 12.10).
+func NeverExpires(t store.APIToken) bool { return t.Scope == ScopeMetrics }
+
+// ExpiresAt is when the token's current period ends, or the zero time for a
+// token that never expires.
+func ExpiresAt(t store.APIToken) time.Time {
+	if NeverExpires(t) {
+		return time.Time{}
+	}
+	return t.PeriodStart.Add(TokenPeriod)
+}
 
 // State works out the token's state at now.
 func State(t store.APIToken, now time.Time) TokenState {
 	switch {
 	case !t.RevokedAt.IsZero():
 		return TokenRevoked
+	case NeverExpires(t):
+		return TokenWorking
 	case !now.Before(ExpiresAt(t)):
 		return TokenExpired
 	default:
@@ -154,7 +187,7 @@ func (m *APITokens) Create(ctx context.Context, userID int64, name, scope string
 	if err != nil {
 		return "", store.APIToken{}, err
 	}
-	if scopeRank[scope] == 0 {
+	if !ValidScope(scope) {
 		return "", store.APIToken{}, ErrTokenScope
 	}
 	raw := make([]byte, tokenBytes)
@@ -244,9 +277,18 @@ func (m *APITokens) Get(ctx context.Context, id int64) (store.APIToken, error) {
 
 // Renew starts a new 30-day period for the owner's token, keeping its
 // secret. Another user's token is store.ErrTokenNotFound and a revoked one
-// store.ErrTokenRevoked. The caller must be signed in through a browser,
+// store.ErrTokenRevoked, and a working token that never expires
+// ErrTokenNotRenewable. The caller must be signed in through a browser,
 // never through a token (SPEC 12.10).
 func (m *APITokens) Renew(ctx context.Context, id, ownerID int64) (store.APIToken, error) {
+	t, err := m.store.APIToken(ctx, id)
+	if err != nil {
+		return store.APIToken{}, err
+	}
+	// A scope is fixed for the token's life, so this cannot race a change.
+	if t.UserID == ownerID && t.RevokedAt.IsZero() && NeverExpires(t) {
+		return store.APIToken{}, ErrTokenNotRenewable
+	}
 	return m.store.RenewAPIToken(ctx, id, ownerID, m.now())
 }
 
@@ -267,9 +309,14 @@ func (m *APITokens) OwnedBy(ctx context.Context, userID int64) ([]store.APIToken
 }
 
 // Expiring returns the user's tokens that expire within 5 days or have
-// expired and are not revoked, soonest first: the banner's lines.
+// expired and are not revoked, soonest first: the banner's lines. A token
+// that never expires is never on it.
 func (m *APITokens) Expiring(ctx context.Context, userID int64) ([]store.APIToken, error) {
-	return m.store.APITokensStartedBy(ctx, userID, m.now().Add(TokenWarnBefore-TokenPeriod))
+	ts, err := m.store.APITokensStartedBy(ctx, userID, m.now().Add(TokenWarnBefore-TokenPeriod))
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(ts, NeverExpires), nil
 }
 
 // Reminder is a token-expiring reminder that is due: N is 1 for the 5-day
@@ -280,7 +327,8 @@ type Reminder struct {
 }
 
 // DueReminders returns the reminders to send now. A working token owed both
-// gets only the later one; an expired or revoked token gets none.
+// gets only the later one; an expired or revoked token, or one that never
+// expires, gets none.
 func (m *APITokens) DueReminders(ctx context.Context) ([]Reminder, error) {
 	now := m.now()
 	ts, err := m.store.APITokensDueReminder(ctx,
@@ -290,6 +338,9 @@ func (m *APITokens) DueReminders(ctx context.Context) ([]Reminder, error) {
 	}
 	out := make([]Reminder, 0, len(ts))
 	for _, t := range ts {
+		if NeverExpires(t) {
+			continue
+		}
 		n := 1
 		if !now.Before(ExpiresAt(t).Add(-TokenLastWarnBefore)) {
 			n = 2

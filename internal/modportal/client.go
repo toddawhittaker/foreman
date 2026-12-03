@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 const (
@@ -59,8 +61,9 @@ func NewForTest(base string) *Client {
 }
 
 func newClient(base string, redirectOK func(*url.URL) bool) *Client {
-	tr := http.DefaultTransport.(*http.Transport).Clone()
-	tr.Proxy = http.ProxyFromEnvironment
+	plain := http.DefaultTransport.(*http.Transport).Clone()
+	plain.Proxy = http.ProxyFromEnvironment
+	tr := telemetry.Upstream(telemetry.ServiceModPortal, plain)
 	return &Client{
 		base: base,
 		api: &http.Client{

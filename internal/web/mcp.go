@@ -8,13 +8,16 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	mcpauth "github.com/modelcontextprotocol/go-sdk/auth"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/toddawhittaker/foreman/internal/auth"
 	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 	"github.com/toddawhittaker/foreman/internal/version"
 )
 
@@ -28,14 +31,25 @@ const mcpMaxBody = 4 << 20
 // waits up to mcpActionWait, plus room for the answer (SPEC 21.5).
 const mcpWriteTime = mcpActionWait + 15*time.Second
 
+// mcpFaultText starts the tool error for a fault Foreman cannot word,
+// which toolCallResult counts as an error rather than a refusal.
+const mcpFaultText = "foreman could not "
+
+// mcpFault is the tool error for a fault Foreman cannot word, said only in
+// general terms; mcpFail and mcpWorldFail give it.
+func mcpFault(what string) error {
+	return errors.New(mcpFaultText + what + "; the reason is in its log")
+}
+
 // mcpTokenKey holds the request's API token in the SDK's TokenInfo.
 const mcpTokenKey = "foreman_token"
 
-// mcpRoutes adds the MCP endpoint (SPEC 21) and the REST API (SPEC 23),
-// which share one set of token checks and so one budget per token and per
-// address (SPEC 23.9). Each /mcp request passes, in order: MCP on (403), no
+// mcpRoutes adds the MCP endpoint (SPEC 21), the REST API (SPEC 23) and
+// /metrics (SPEC 24.2), which share one set of token checks and so one
+// budget per token and per address (SPEC 23.9). Each /mcp request passes, in order: MCP on (403), no
 // foreign Origin (403), POST only (405), the shared checks of tokenChecks,
-// and one JSON-RPC message per body (400).
+// a scope on the read, operate and admin ladder (403), and one JSON-RPC
+// message per body (400).
 // Nothing here reads a cookie or a trusted header (SPEC 14.19).
 func (s *server) mcpRoutes() {
 	servers := s.mcpServers()
@@ -48,7 +62,8 @@ func (s *server) mcpRoutes() {
 		// trip the SDK's own check. limitBody caps the body.
 		DisableLocalhostProtection: true,
 	})
-	checks := s.tokenChecks()
+	shared := s.tokenChecks()
+	checks := func(next http.Handler) http.Handler { return shared(ladderScope(next)) }
 	inner := checks(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !oneMessage(w, r) {
 			return
@@ -67,14 +82,15 @@ func (s *server) mcpRoutes() {
 		inner.ServeHTTP(w, r)
 	})
 	s.apiRoutes(checks, sdk, servers)
+	s.metricsRoutes(shared)
 }
 
 // tokenChecks builds the checks a token request passes after its path's own
 // gate: the per-address failure limit (429), the bearer token (401), the
 // per-token limits (429), the whole body read (413, 400) and the token
-// checked again once the body is in. Its limiters are made once, so /mcp
-// and /api/ share them (SPEC 23.9). The wrapped handler gets the body back
-// unread.
+// checked again once the body is in. mcpRoutes calls it once, so /mcp,
+// /api/ and /metrics share its limiters (SPEC 23.9). The wrapped handler
+// gets the body back unread.
 func (s *server) tokenChecks() func(http.Handler) http.Handler {
 	limits := auth.NewTokenLimiter(s.now)
 	addrs := auth.NewAddrLimiter(s.now)
@@ -115,6 +131,20 @@ func (s *server) tokenChecks() func(http.Handler) http.Handler {
 			checked.ServeHTTP(w, r)
 		})
 	}
+}
+
+// ladderScope refuses a token whose scope is off the read, operate and
+// admin ladder: a metrics token reads only /metrics (SPEC 24.2). It runs
+// after tokenChecks, so the request counts toward the token's limits.
+func ladderScope(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tok := mcpRequestToken(mcpauth.TokenInfoFromContext(r.Context()))
+		if !auth.ScopeIncludes(tok.Scope, auth.ScopeRead) {
+			http.Error(w, "This token's scope reads only /metrics.", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // mcpOrigin reports whether a request's Origin may reach /mcp: none, or
@@ -237,5 +267,55 @@ func (s *server) mcpServers() map[string]*mcp.Server {
 		}
 		out[scope] = srv
 	}
+	for scope, tools := range apiToolLists(out) {
+		known := map[string]bool{}
+		for _, t := range tools {
+			known[t.Name] = true
+		}
+		out[scope].AddReceivingMiddleware(countToolCalls(scope, known))
+	}
 	return out
+}
+
+// countToolCalls counts each tools/call by tool, scope and result in
+// foreman_api_calls_total. REST calls run through the same servers, so they
+// count here too (SPEC 23.2). A name the scope does not list counts as
+// "unknown", so a client cannot make up label values (SPEC 24.9). The token
+// and its name are never a label (SPEC 24.11).
+func countToolCalls(scope string, known map[string]bool) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			res, err := next(ctx, method, req)
+			if method != "tools/call" {
+				return res, err
+			}
+			tool := "unknown"
+			if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok && known[p.Name] {
+				tool = p.Name
+			}
+			telemetry.APICall(tool, scope, toolCallResult(res, err))
+			return res, err
+		}
+	}
+}
+
+// toolCallResult sorts a call's end: Foreman's own fault is an error, any
+// other refusal, by the SDK or by the tool, is refused.
+func toolCallResult(res mcp.Result, err error) telemetry.APIResult {
+	if err != nil {
+		if rpc, ok := errors.AsType[*jsonrpc.Error](err); ok && rpc.Code != jsonrpc.CodeInternalError {
+			return telemetry.APIRefused
+		}
+		return telemetry.APIError
+	}
+	r, ok := res.(*mcp.CallToolResult)
+	if !ok || !r.IsError {
+		return telemetry.APIOK
+	}
+	for _, c := range r.Content {
+		if t, ok := c.(*mcp.TextContent); ok && strings.HasPrefix(t.Text, mcpFaultText) {
+			return telemetry.APIError
+		}
+	}
+	return telemetry.APIRefused
 }

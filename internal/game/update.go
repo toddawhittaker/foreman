@@ -31,16 +31,19 @@ var updateSteps = [][]string{{StepDownload}, stopSteps, {StepSnapshotUpdate, Ste
 func (c *Controller) Update(ctx context.Context, id, version string, by Actor, stop StopOptions, opts StartOptions) error {
 	countdown, err := stopCountdown(stop)
 	if err != nil {
+		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	c.warmNewMapCatalogue(ctx, id)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
+		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	defer unlock()
 	meta, err := c.readMeta(id)
 	if err != nil {
+		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	detail := updateDetail(meta.GameVersion, version, opts)
@@ -69,9 +72,11 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 	opts.confirmed = true
 	ref, err := c.imageFor(version)
 	if err != nil {
+		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	if err := c.audit(ctx, by, AuditUpdate, id, detail); err != nil {
+		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	op := newOperation(AuditUpdate, updateSteps...)
@@ -133,7 +138,14 @@ func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, versi
 // "Before restore" snapshot as the undo. A running game is stopped first
 // and started again after; a missing old image refuses that start (SPEC
 // 3.7), with the files already restored and nothing lost.
-func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop StopOptions) (world.Snapshot, error) {
+func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop StopOptions) (_ world.Snapshot, err error) {
+	began := false
+	defer func() {
+		// The operation counts itself once it has begun (SPEC 24.6).
+		if !began {
+			countBeforeOp(AuditRollback, id, err)
+		}
+	}()
 	countdown, err := stopCountdown(stop)
 	if err != nil {
 		return world.Snapshot{}, err
@@ -167,6 +179,7 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 		return world.Snapshot{}, err
 	}
 	ctx, o := c.beginOp(ctx, c.world(id), AuditRollback, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
+	began = true
 	before, err := c.restoreLocked(ctx, o, by, snap.Name, countdown)
 	return before, o.end(err)
 }

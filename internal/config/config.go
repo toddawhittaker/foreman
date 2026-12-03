@@ -32,6 +32,12 @@ const (
 	DefaultGamePort = "34197"
 )
 
+// Log formats for FOREMAN_LOG_FORMAT (SPEC 3.2, 15.1).
+const (
+	LogJSON = "json"
+	LogText = "text"
+)
+
 // Variable names.
 const (
 	varDataDir          = "FOREMAN_DATA_DIR"
@@ -59,6 +65,7 @@ const (
 	varOIDCClientID     = "FOREMAN_OIDC_CLIENT_ID"
 	varOIDCSecret       = "FOREMAN_OIDC_CLIENT_SECRET" //nolint:gosec // a variable name, not a credential
 	varOIDCGroup        = "FOREMAN_OIDC_REQUIRED_GROUP"
+	varLogFormat        = "FOREMAN_LOG_FORMAT"
 )
 
 // Config is Foreman's validated configuration.
@@ -99,6 +106,8 @@ type Config struct {
 	// OIDC is the identity provider's settings; zero unless AuthOIDC
 	// (SPEC 12.7).
 	OIDC OIDC
+	// LogFormat is LogJSON or LogText (SPEC 15.1).
+	LogFormat string
 }
 
 // SecureCookies reports whether session cookies carry the Secure flag,
@@ -157,6 +166,11 @@ func load(e env) (*Config, error) {
 		RequiredGroup: str(varGroup, ""),
 		DockerHost:    str(varDockerHost, DefaultDockerHost),
 		GameNetwork:   str(varGameNetwork, ""),
+		LogFormat:     str(varLogFormat, LogJSON),
+	}
+
+	if c.LogFormat != LogJSON && c.LogFormat != LogText {
+		fail("%s must be %s or %s, not %q", varLogFormat, LogJSON, LogText, c.LogFormat)
 	}
 
 	var err error

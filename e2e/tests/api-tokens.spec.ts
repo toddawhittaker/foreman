@@ -225,6 +225,43 @@ test("a new token's page shows both addresses, each with its own copy button", {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/mcp$/);
 });
 
+// SPEC 12.10 and 24.2: a metrics token reads only /metrics and never expires,
+// so its created page gives that address and how to send the token, and the
+// list shows its expiry as Never with no Renew.
+test("a metrics token shows the /metrics address, Never as its expiry and no Renew", { tag: "@looks" }, async ({ page, foreman }) => {
+  await createAdmin(page);
+  await openTokens(page);
+  const metrics = page.getByRole("radio", { name: "Metrics" });
+  await expect(metrics).toHaveAccessibleDescription(/Only reads \/metrics, for a monitoring tool such as Prometheus/);
+  await expect(page.locator("#token-access-off")).toBeVisible();
+  // Measured on the page, not the viewport, so checking it (which scrolls) does not count.
+  const top = () => metrics.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const before = await top();
+  await metrics.check();
+  // MCP and REST API access do not apply to /metrics, so their warning goes,
+  // and since it sits below the scopes, the card just picked does not move.
+  await expect(page.locator("#token-access-off")).toBeHidden();
+  expect(await top()).toBe(before);
+  await create(page, "Prometheus");
+  await expect(page.getByLabel("Metrics address")).toHaveValue(/^http:\/\/[^/]+\/metrics$/);
+  await expect(page.locator("#token-metrics-hint")).toHaveText("Send the token in the Authorization: Bearer header.");
+  await expect(page.locator("#token-endpoint, #token-api-base, #access-off-note")).toHaveCount(0);
+  await checkPage(page);
+
+  await page.getByRole("link", { name: "Back to API tokens" }).click();
+  const id = Number(sql(foreman, "SELECT id FROM api_tokens WHERE name = 'Prometheus'")[0].id);
+  // Far past 30 days, a metrics token is still Valid and never expires.
+  sql(foreman, "UPDATE api_tokens SET period_start = period_start - ? WHERE id = ?", 400 * 86400, id);
+  await page.reload();
+  const card = page.locator("#token-" + id);
+  await expect(card.locator(".token-card__expires dd")).toHaveText("Never");
+  await expect(card).toContainText("Valid");
+  await expect(card.getByRole("button", { name: /Renew/ })).toHaveCount(0);
+  await expect(card.getByRole("link", { name: /^Revoke Prometheus/ })).toBeVisible();
+  await expect(page.locator("#token-banner")).toHaveCount(0);
+  await checkPage(page);
+});
+
 // The 320 px language sweep (the i18n-*layout* specs) does not visit this page, so its two screens
 // are checked here: the longest translations still fit at 320 px and pass axe.
 for (const lang of languages) {
@@ -237,6 +274,13 @@ for (const lang of languages) {
     await page.locator("#token-name").fill("T-" + lang);
     await page.locator("#act-token-create").click();
     await expect(page.locator("#token-api-base")).toBeVisible();
+    await checkPage(page);
+    // A metrics token's created page holds its own address and hint instead.
+    await page.goto("/settings/api-tokens");
+    await page.locator("#token-name").fill("M-" + lang);
+    await page.locator("#scope-metrics").check();
+    await page.locator("#act-token-create").click();
+    await expect(page.locator("#token-metrics")).toBeVisible();
     await checkPage(page);
   });
 }
