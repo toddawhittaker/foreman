@@ -311,14 +311,10 @@ func (s *server) routes() {
 	s.mux.HandleFunc("/", s.handleUnknown)
 }
 
-// publicCacheControl is the Cache-Control of every public answer. Render
-// keeps it on a refusal under the public prefix (SPEC 14.18).
-const publicCacheControl = "no-cache"
-
 // setPublicHeaders sets the headers every public answer carries (SPEC
-// 14.18). handlePublic sets the same for the public routes.
+// 14.18): the public routes' and the refusals under the public prefix.
 func setPublicHeaders(h http.Header) {
-	h.Set("Cache-Control", publicCacheControl)
+	h.Set("Cache-Control", "no-cache")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
 	setFrameRefusal(h)
@@ -335,7 +331,8 @@ func (s *server) handleUnknown(w http.ResponseWriter, r *http.Request) {
 	}
 	// While it is on, a refusal under the prefix carries the public
 	// headers, as the public routes' own answers do (SPEC 14.18).
-	if strings.HasPrefix(r.URL.Path, PathPublic) {
+	public := strings.HasPrefix(r.URL.Path, PathPublic)
+	if public {
 		setPublicHeaders(w.Header())
 	}
 	var allowed []string
@@ -352,6 +349,10 @@ func (s *server) handleUnknown(w http.ResponseWriter, r *http.Request) {
 			w.Header().Add("Allow", m)
 		}
 		status = http.StatusMethodNotAllowed
+	}
+	if public {
+		s.page(w, r, status, s.unknownPathUser(r), PublicErrorPage{ErrorPage{Status: status}})
+		return
 	}
 	s.page(w, r, status, s.unknownPathUser(r), ErrorPage{Status: status})
 }

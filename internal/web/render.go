@@ -186,6 +186,22 @@ type publicPage interface {
 	public()
 }
 
+// PublicErrorPage is a refusal under the public prefix while the public
+// page is on, such as a 405 or an unknown public path. It is drawn as any
+// ErrorPage, in the signed-in layout's shell, but answers as the public
+// page around it: its no-cache stays and it never allows wiki images
+// (SPEC 14.10, 14.18). handleUnknown and handlePublic send it.
+type PublicErrorPage struct{ ErrorPage }
+
+// publicAnswer marks a page whose answer keeps the public headers: a
+// public page, or a refusal under the public prefix.
+type publicAnswer interface {
+	Page
+	publicAnswer()
+}
+
+func (PublicErrorPage) publicAnswer() {}
+
 func (SignedOutPage) templateName() string { return "signedout" }
 func (SignInPage) templateName() string    { return "signin" }
 func (SetupPage) templateName() string     { return "setup" }
@@ -919,12 +935,11 @@ func (r *Renderer) Render(w http.ResponseWriter, req *http.Request, status int, 
 	}
 	page := buf.Bytes()
 	h := w.Header()
-	// A refusal under the public prefix while the page is on, such as a 405,
-	// arrives with the public headers already set (setPublicHeaders). It
-	// keeps them, so it answers like the public page around it (SPEC 14.18).
-	// While the page is off nothing sets them, and the answer matches an
-	// unknown path's (SPEC 9.16).
-	publicAnswer := public || (strings.HasPrefix(req.URL.Path, PathPublic) && h.Get("Cache-Control") == publicCacheControl)
+	// A refusal under the public prefix while the page is on comes as a
+	// PublicErrorPage, with the public headers already set. It keeps them,
+	// so it answers like the public page around it (SPEC 14.18).
+	_, refusal := p.(publicAnswer)
+	publicAnswer := public || refusal
 	// A public answer never uses wiki icons (SPEC 14.10).
 	wiki := wikiIconsOf(req) && !publicAnswer
 	// A mod's own icon comes first; the wiki's picks up the rest (SPEC 14.10).

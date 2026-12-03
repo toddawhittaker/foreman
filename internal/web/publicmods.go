@@ -99,14 +99,11 @@ func (s *server) handlePublic(pattern string, h http.HandlerFunc) {
 			return
 		}
 		hd := w.Header()
-		hd.Set("Cache-Control", "no-cache")
-		hd.Set("X-Content-Type-Options", "nosniff")
-		hd.Set("Referrer-Policy", "no-referrer")
-		setFrameRefusal(hd)
+		setPublicHeaders(hd)
 		// A GET pattern also answers HEAD, which would run a whole download.
 		if r.Method == http.MethodHead {
 			hd.Set("Allow", http.MethodGet)
-			s.page(w, r, http.StatusMethodNotAllowed, "", ErrorPage{Status: http.StatusMethodNotAllowed})
+			s.page(w, r, http.StatusMethodNotAllowed, "", PublicErrorPage{ErrorPage{Status: http.StatusMethodNotAllowed}})
 			return
 		}
 		h(w, r)

@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -112,6 +113,38 @@ func TestPublicOffAnswersAsUnknown(t *testing.T) {
 			if rep.Header.Get(k) != unknown.Header.Get(k) {
 				t.Errorf("%s while off: %s %q, an unknown path has %q", method, k, rep.Header.Get(k), unknown.Header.Get(k))
 			}
+		}
+	}
+}
+
+// SPEC 14.10, 14.18: only a page that says it is a public answer keeps the
+// public no-cache and goes without wiki images; Render does not guess from
+// the address.
+func TestRenderKeepsPublicHeadersOnlyForAPublicAnswer(t *testing.T) {
+	r, err := NewRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		page  Page
+		cache string
+		wiki  bool
+	}{
+		{ErrorPage{Status: http.StatusNotFound}, "no-store", true},
+		{PublicErrorPage{ErrorPage{Status: http.StatusNotFound}}, "no-cache", false},
+	} {
+		req := httptest.NewRequest(http.MethodGet, PathPublic+"no-such-thing", nil)
+		req = req.WithContext(context.WithValue(req.Context(), wikiIconsKey{}, true))
+		rec := httptest.NewRecorder()
+		setPublicHeaders(rec.Header())
+		if err := r.Render(rec, req, http.StatusNotFound, "", LiveState{}, nil, "", c.page); err != nil {
+			t.Fatal(err)
+		}
+		if got := rec.Header().Get("Cache-Control"); got != c.cache {
+			t.Errorf("%T: Cache-Control %q, want %q", c.page, got, c.cache)
+		}
+		if got := rec.Header().Get("Content-Security-Policy"); got != pageCSP(c.wiki) {
+			t.Errorf("%T: Content-Security-Policy %q, want %q", c.page, got, pageCSP(c.wiki))
 		}
 	}
 }

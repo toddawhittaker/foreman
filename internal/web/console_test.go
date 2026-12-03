@@ -168,6 +168,10 @@ func TestConsoleLogDownload(t *testing.T) {
 	if got := h.Get("Content-Disposition"); got != `attachment; filename="foreman-`+id+`-log.txt"` {
 		t.Errorf("Content-Disposition %q", got)
 	}
+	// The log holds player text, so no browser may read it as a page.
+	if got := h.Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options %q, want nosniff", got)
+	}
 	if got := strings.Count(rec.Body.String(), "\n"); got != len(g.ctrl.Lines(id)) {
 		t.Errorf("%d lines sent, the Console keeps %d", got, len(g.ctrl.Lines(id)))
 	}
