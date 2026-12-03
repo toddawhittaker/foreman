@@ -53,6 +53,9 @@ type SwitchPage struct {
 	// Changed is set when the switch was not done because what the page
 	// showed is no longer true.
 	Changed bool
+	// Refused is set when the switch was not done because the new world's
+	// problems now refuse its start; it is audited as refused (SPEC 7.13).
+	Refused bool
 	// Refusal replaces the form when the switch cannot go ahead.
 	Refusal i18n.Msg
 }
@@ -231,6 +234,7 @@ func (s *server) handleSwitch(w http.ResponseWriter, r *http.Request, u store.Us
 	// 7.13). A page sent back only because the game's state moved is not.
 	if p.Changed && start && p.HasProblems() {
 		s.game.RefuseSwitch(r.Context(), from, to.ID, actor(u), p.Plan)
+		p.Refused = true
 	}
 	if shownRunning != p.Plan.Running {
 		p.Changed = true

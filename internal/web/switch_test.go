@@ -212,7 +212,10 @@ func TestSwitchAnywayRefusedWhenNotAllowed(t *testing.T) {
 		if rep.StatusCode != http.StatusConflict {
 			t.Errorf("%v: status %d", v, rep.StatusCode)
 		}
-		g.wantContains("changed page", rep.body, "changed since the page showed it", "The world has no save.")
+		// The page says "Refused", as the audit entry does (SPEC 7.13).
+		g.wantContains("refused page", rep.body, `id="action-changed" tabindex="-1" autofocus>`,
+			"<p><strong>Refused:</strong> The world to switch to now has problems the page did not show", "The world has no save.")
+		g.wantMissing("refused page", rep.body, "changed since the page showed it")
 	}
 	if list, _ := g.worlds.Snapshots(a); len(list) != 0 {
 		t.Errorf("a refused switch took snapshots: %+v", list)
