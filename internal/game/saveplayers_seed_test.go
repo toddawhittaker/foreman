@@ -687,10 +687,6 @@ func (r *seedRig) containerRunning(id string) bool {
 	return err == nil && cont.State.Status == "running"
 }
 
-// Decision 2026-11-29: a start, a restart, a switch and a restore that
-// starts read a due record before the game's container starts, while no
-// game runs on this Foreman; a read that fails is recorded and does not stop
-// the start.
 // markInexact marks the world's record inexact while its game runs. It goes
 // through the record's lock, as Foreman's own writers do: the game just
 // started writes the record as it loads, saves and reports its time, and a
@@ -710,6 +706,10 @@ func (r *seedRig) markInexact() {
 	}
 }
 
+// Decision 2026-11-29: a start, a restart, a switch and a restore that
+// starts read a due record before the game's container starts, while no
+// game runs on this Foreman; a read that fails is recorded and does not stop
+// the start.
 func TestStartReadsADueRecordFirst(t *testing.T) {
 	type probe struct {
 		reads   int
