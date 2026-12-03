@@ -18,7 +18,9 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -170,14 +172,21 @@ func (g *metricsGate) time() (string, time.Duration) {
 // server settings, keeping the rest.
 func (g *metricsGate) setSettings(autoPause bool, gamePW string) {
 	g.t.Helper()
-	p := filepath.Join(g.ls.worlds.Dirs().Worlds, g.id, world.ServerSettingsFile)
-	b, err := os.ReadFile(p) //nolint:gosec // a test temp folder
-	if err != nil {
-		g.t.Fatal(err)
-	}
+	// The world's settings files live in its config folder.
+	p := filepath.Join(g.ls.worlds.Dirs().Worlds, g.id, world.ConfigDir, world.ServerSettingsFile)
 	doc := map[string]any{}
-	if err := json.Unmarshal(b, &doc); err != nil {
+	b, err := os.ReadFile(p) //nolint:gosec // a test temp folder
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			g.t.Fatal(err)
+		}
+	case err != nil:
 		g.t.Fatal(err)
+	default:
+		if err := json.Unmarshal(b, &doc); err != nil {
+			g.t.Fatal(err)
+		}
 	}
 	doc["auto_pause"], doc["game_password"] = autoPause, gamePW
 	if b, err = json.Marshal(doc); err != nil {
@@ -328,12 +337,14 @@ func runMetricsGate(t *testing.T, dc *docker.Client, version string) {
 	g.waitScrape(60*time.Second, "one more crash", func(all []sample) bool {
 		return sum(all, "foreman_game_crashes_total", map[string]string{"world": id}) == crashes+1
 	})
-	waitUntil(t, 3*time.Minute, "Docker's restart to reach the game", func() bool {
-		return g.ctrl.Status(id).State == game.StateRunning
-	})
+	// Docker does not restart a container killed through its API, so the
+	// world stays crashed; the next start begins from there. Stop it only if
+	// something brought it back.
 	lines = append(lines, g.ctrl.Lines(id)...)
-	if err := g.ctrl.Stop(ctx, id, g.alice, game.StopOptions{}); err != nil {
-		t.Fatalf("stop: %v", err)
+	if g.ctrl.Status(id).State == game.StateRunning {
+		if err := g.ctrl.Stop(ctx, id, g.alice, game.StopOptions{}); err != nil {
+			t.Fatalf("stop: %v", err)
+		}
 	}
 
 	// With auto_pause on and nobody online (SPEC 18.14, 24.7).
