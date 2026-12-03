@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/toddawhittaker/foreman/internal/savefile"
 )
 
 var importLimits = WorldFileLimits{Save: 1 << 20, Mod: 1 << 20}
@@ -563,4 +565,45 @@ func TestWorldFileEntryCollisionRefused(t *testing.T) {
 	if list, _ := m.List(context.Background()); len(list) != 0 {
 		t.Errorf("worlds %v", list)
 	}
+}
+
+// overBudgetSave is a real save padded to one entry more than any save
+// reader reads, so a reader without the limit would read it.
+func overBudgetSave(t *testing.T) []byte {
+	t.Helper()
+	real, err := zip.OpenReader(filepath.Join("..", "savefile", "testdata", "2.0.77-no-space-age.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = real.Close() }()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, f := range real.File {
+		if err := zw.Copy(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := len(real.File); i <= savefile.MaxZipEntries; i++ {
+		if _, err := zw.CreateHeader(&zip.FileHeader{Name: "s/" + strconv.Itoa(i), Method: zip.Store}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// SPEC 14.6: a save inside a world file gets the same zip directory limits
+// as every save reader, before the world exists, so no later pre-start
+// check or export builds an over-budget directory from it.
+func TestWorldFileRefusesAnOverBudgetSave(t *testing.T) {
+	m, _ := newTestManager(t)
+	entries := append(goodWorldFile(), importEntry{name: "saves/huge.zip", body: overBudgetSave(t), method: zip.Store})
+	temp := stageImport(t, m, importZip(t, entries))
+	lim := WorldFileLimits{Save: 64 << 20, Mod: 1 << 20}
+	if _, err := m.ImportWorldFile(context.Background(), temp, "W", lim); !errors.Is(err, ErrWorldFileBad) {
+		t.Fatalf("err %v, want ErrWorldFileBad", err)
+	}
+	worldsHoldOnly(t, m)
 }
