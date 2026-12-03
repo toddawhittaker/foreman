@@ -114,14 +114,12 @@ type statusError struct{ code int }
 func (e *statusError) Error() string { return fmt.Sprintf("%v: status %d", ErrUnreachable, e.code) }
 func (e *statusError) Unwrap() error { return ErrUnreachable }
 
-// requestError rebuilds an error from the HTTP client without the request
-// URL: Go's *url.Error prints the whole URL, and a download URL carries the
-// token. secrets are also removed from any text that is left.
-func requestError(err error, secrets ...string) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		err = ue.Err
-	}
+// requestError turns an error from the HTTP client into a fixed reason.
+// Nothing of Go's own text is kept: a *url.Error prints the whole URL, and
+// a reply can put any part of the request, the download token included and
+// under any escaping, into a malformed header or redirect that Go quotes
+// (SPEC 14.8, 14.10).
+func requestError(err error) error {
 	switch {
 	case errors.Is(err, errLoginRedirect):
 		return fmt.Errorf("%w: %w", ErrUnauthorized, errLoginRedirect)
@@ -129,15 +127,14 @@ func requestError(err error, secrets ...string) error {
 		return fmt.Errorf("%w: timed out", ErrUnreachable)
 	case errors.Is(err, context.Canceled):
 		return fmt.Errorf("%w: %w", ErrUnreachable, context.Canceled)
+	case errors.Is(err, errTooManyRedirects):
+		return fmt.Errorf("%w: %w", ErrUnreachable, errTooManyRedirects)
+	case errors.Is(err, errRedirectRefused):
+		return fmt.Errorf("%w: %w", ErrUnreachable, errRedirectRefused)
+	case errors.Is(err, errNoRedirects):
+		return fmt.Errorf("%w: %w", ErrUnreachable, errNoRedirects)
 	}
-	msg := err.Error()
-	for _, s := range secrets {
-		if s != "" {
-			msg = strings.ReplaceAll(msg, s, "[removed]")
-			msg = strings.ReplaceAll(msg, url.QueryEscape(s), "[removed]")
-		}
-	}
-	return fmt.Errorf("%w: %s", ErrUnreachable, msg)
+	return fmt.Errorf("%w: the request failed", ErrUnreachable)
 }
 
 // get fetches a JSON reply of at most limit bytes. The body never appears in
