@@ -1337,10 +1337,10 @@ func factoryMapCase(refused bool) FactoryMapPage {
 	return p
 }
 
-// Every page's copy in every language is made when first rendered, not at
-// start, so this makes each one: a copy that fails would otherwise surface
-// only on a live request. TestEveryPageRenders runs each copy (SPEC 22.1).
-func TestEveryTemplateCopiesInEveryLanguage(t *testing.T) {
+// Every page in every other language is parsed when first rendered, not at
+// start, so this makes each one: a parse that fails would otherwise surface
+// only on a live request. TestEveryPageRenders runs each one (SPEC 22.1).
+func TestEveryTemplateParsesInEveryLanguage(t *testing.T) {
 	r, err := NewRenderer()
 	if err != nil {
 		t.Fatal(err)
@@ -1356,15 +1356,15 @@ func TestEveryTemplateCopiesInEveryLanguage(t *testing.T) {
 				continue
 			}
 			if tpl.Lookup("layout") == nil {
-				t.Errorf("%s/%s: copy has no layout", l.Tag, name)
+				t.Errorf("%s/%s: parse has no layout", l.Tag, name)
 			}
 		}
 	}
 }
 
 // Two first renders of the same page in the same language at once share one
-// copy of its template, so a page is never copied twice (SPEC 22.1).
-func TestTemplateCopyIsSharedByConcurrentFirstUse(t *testing.T) {
+// parse of its template, so a page is never parsed twice (SPEC 22.1).
+func TestTemplateParseIsSharedByConcurrentFirstUse(t *testing.T) {
 	r, err := NewRenderer()
 	if err != nil {
 		t.Fatal(err)
