@@ -52,7 +52,7 @@ func TestWillListsMatchThePage(t *testing.T) {
 			continue
 		}
 		var will []string
-		switch p := c.page.(type) {
+		switch p := idNamed(c.page).(type) {
 		case DeletePage:
 			if !p.Refusal().IsZero() {
 				continue
@@ -88,7 +88,7 @@ func TestWillListsMatchThePage(t *testing.T) {
 			continue
 		}
 		pinned[fmt.Sprintf("%T", c.page)] = true
-		t.Run(c.name, func(t *testing.T) { wantWill(t, will, pageText(t, c.page)) })
+		t.Run(c.name, func(t *testing.T) { wantWill(t, will, pageText(t, idNamed(c.page))) })
 	}
 	if len(pinned) != 8 {
 		t.Errorf("only these pages had a list to check: %v", pinned)

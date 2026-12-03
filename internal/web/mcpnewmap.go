@@ -335,7 +335,7 @@ func (s *server) mcpGetNewMap(ctx context.Context, _ *mcp.CallToolRequest, in mc
 		}
 		out.Planets = append(out.Planets, planet)
 	}
-	text := fmt.Sprintf("The map settings of %s: preset %s, %d planets.", w.sum.Name, preset, len(out.Planets))
+	text := fmt.Sprintf("The map settings of %s: preset %s, %d planets.", w.sum.ID, preset, len(out.Planets))
 	if w.builtIn {
 		text += " " + mcpNewMapBuiltInNote
 	}
@@ -597,5 +597,5 @@ func (s *server) mcpSetNewMap(ctx context.Context, req *mcp.CallToolRequest, in 
 	if files.Seed != nil {
 		out.Seed = strconv.FormatUint(uint64(*files.Seed), 10)
 	}
-	return mcpText("The map settings of %s were saved (%s).", w.sum.Name, newMapDetail(f, w.meta.GameVersion)), out, nil
+	return mcpText("The map settings of %s were saved (%s).", w.sum.ID, newMapDetail(f, w.meta.GameVersion)), out, nil
 }

@@ -117,7 +117,7 @@ func (s *server) mcpGetGameSettings(ctx context.Context, _ *mcp.CallToolRequest,
 			delete(out.Settings, "auto_pause_when_players_connect")
 		}
 	}
-	return mcpText("The settings of %s.", sw.sum.Name), out, nil
+	return mcpText("The settings of %s.", sw.sum.ID), out, nil
 }
 
 func nonNil(names []string) []string {
@@ -254,6 +254,7 @@ func settingsSeen(sw settingsWorld) string {
 // settingsWill is the settings preview page's sentences in English: its
 // notes, then its steps.
 func settingsWill(p SettingsPreviewPage) []string {
+	p.WorldName = p.WorldID
 	var will []string
 	for _, n := range p.Notes() {
 		will = append(will, inEnglish(n.Text))
@@ -334,9 +335,9 @@ func (s *server) mcpChangeGameSettings(ctx context.Context, req *mcp.CallToolReq
 		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpChangeSettingsOut, error) {
 			out := settingsPreviewOut(sw, h.previewPage(sw, pendingChange{WorldID: sw.sum.ID, Files: files}))
 			out.ConfirmCode, out.ExpiresAt = pv.ConfirmCode, pv.ExpiresAt
-			return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to save the settings of %s.", mcpTool(req), sw.sum.Name), out, nil
+			return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to save the settings of %s.", mcpTool(req), sw.sum.ID), out, nil
 		},
-		moved: fmt.Sprintf("The settings of %s changed since the preview, so nothing was saved. Here is a fresh preview and code.", sw.sum.Name),
+		moved: fmt.Sprintf("The settings of %s changed since the preview, so nothing was saved. Here is a fresh preview and code.", sw.sum.ID),
 		act: func() (*mcp.CallToolResult, mcpChangeSettingsOut, error) {
 			res, err := h.save(ctx, mcpActor(req), sw.sum.ID, files)
 			switch {
@@ -350,7 +351,7 @@ func (s *server) mcpChangeGameSettings(ctx context.Context, req *mcp.CallToolReq
 			}
 			snap := snapshotItem(res.Snapshot)
 			out := mcpChangeSettingsOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sw.sum), SnapshotTaken: &snap, RestartNeeded: res.RestartNeeded}
-			text := fmt.Sprintf("The settings of %s were saved after a snapshot.", sw.sum.Name)
+			text := fmt.Sprintf("The settings of %s were saved after a snapshot.", sw.sum.ID)
 			if res.RestartNeeded {
 				text += " The game is running; restart it to use the change."
 			}
@@ -402,7 +403,7 @@ func (s *server) mcpSetWhitelistSwitch(ctx context.Context, req *mcp.CallToolReq
 	if in.On {
 		key = "settings.whitelist.done_on"
 	}
-	text := inEnglish(i18n.M(key, "world", sw.sum.Name))
+	text := inEnglish(i18n.M(key, "world", sw.sum.ID))
 	if out.RestartNeeded {
 		text += " The running game uses the change after a restart."
 	}

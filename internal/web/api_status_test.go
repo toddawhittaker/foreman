@@ -21,7 +21,7 @@ func TestAPIToolFaultAnswers500(t *testing.T) {
 	if err := os.Chmod(dir, 0); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o750) })
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a folder needs its search bit
 	if _, err := os.ReadDir(dir); err == nil {
 		t.Skip("the worlds folder is readable without permission (running as root)")
 	}

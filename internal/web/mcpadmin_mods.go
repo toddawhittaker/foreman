@@ -249,6 +249,7 @@ func (s *server) modsPreview(ctx context.Context, p ModPlanPage) mcpChangeModsOu
 // planWill is the plan page's "This will:" steps and the line under them,
 // or none when the page shows none.
 func planWill(p ModPlanPage) []string {
+	p.World = byID(p.World)
 	steps := p.Will()
 	if len(steps) == 0 {
 		return nil
@@ -307,7 +308,7 @@ func (s *server) mcpChangeMods(ctx context.Context, req *mcp.CallToolRequest, in
 	p.confirmProblems(p.Form)
 	out := s.modsPreview(ctx, p)
 	if p.Nothing() {
-		return mcpText("The plan changes no mod in %s, so there is nothing to apply.", sum.Name), out, nil
+		return mcpText("The plan changes no mod in %s, so there is nothing to apply.", sum.ID), out, nil
 	}
 	if why := planRefusal(p); why != "" {
 		res := mcpText("%s", why)
@@ -320,9 +321,9 @@ func (s *server) mcpChangeMods(ctx context.Context, req *mcp.CallToolRequest, in
 		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpChangeModsOut, error) {
 			out.ConfirmCode, out.ExpiresAt = pv.ConfirmCode, pv.ExpiresAt
 			return mcpText("Nothing has changed yet. The plan changes %d mods in %s. Call %s again with the same arguments and confirm_code to apply it.",
-				p.Count(), sum.Name, mcpTool(req)), out, nil
+				p.Count(), sum.ID, mcpTool(req)), out, nil
 		},
-		moved: fmt.Sprintf("The plan for %s changed since the preview, so nothing was applied. Here is the new plan and a fresh code.", sum.Name),
+		moved: fmt.Sprintf("The plan for %s changed since the preview, so nothing was applied. Here is the new plan and a fresh code.", sum.ID),
 		act: func() (*mcp.CallToolResult, mcpChangeModsOut, error) {
 			op, unused, err := s.planOp(p, p.Form)
 			if err != nil {
@@ -418,7 +419,7 @@ func (s *server) mcpListModSettings(ctx context.Context, _ *mcp.CallToolRequest,
 	}
 	out := mcpModSettingsOut{World: worldRef(sum), NewMap: p.NewMap, Running: p.Running, PerUser: p.PerUser,
 		Startup: settingGroupsOut(p.Startup, true), Map: settingGroupsOut(p.Map, p.NewMap)}
-	return mcpText("World %s's enabled mods have %d startup and %d map settings.", sum.Name, countFields(p.Startup), countFields(p.Map)), out, nil
+	return mcpText("World %s's enabled mods have %d startup and %d map settings.", sum.ID, countFields(p.Startup), countFields(p.Map)), out, nil
 }
 
 func countFields(groups []SettingGroup) int {
@@ -459,6 +460,7 @@ func mcpSettingsSeen(p ModSettingsPage, run time.Time) string {
 // modSettingsWill is the editor's "what saving does" text, so the page and
 // the tool name the same snapshot (SPEC 21.8).
 func modSettingsWill(p ModSettingsPage) []string {
+	p.World = byID(p.World)
 	return inEnglishAll(append([]i18n.Msg{p.WillSummary()}, p.Will()...))
 }
 
@@ -528,9 +530,9 @@ func (s *server) mcpChangeModSettings(ctx context.Context, req *mcp.CallToolRequ
 			}
 			out.mcpPreview = pv
 			return mcpText("Nothing has changed yet. %d settings of %s will change. Call %s again with the same arguments and confirm_code to save them.",
-				len(changes), sum.Name, mcpTool(req)), out, nil
+				len(changes), sum.ID, mcpTool(req)), out, nil
 		},
-		moved: fmt.Sprintf("The mod settings of %s changed since the preview, or the game started or stopped, so nothing was saved. Here is a fresh preview and code.", sum.Name),
+		moved: fmt.Sprintf("The mod settings of %s changed since the preview, or the game started or stopped, so nothing was saved. Here is a fresh preview and code.", sum.ID),
 		act: func() (*mcp.CallToolResult, mcpChangeModSettingsOut, error) {
 			op, err := modSettingsOp(p, st, changes)
 			if err != nil {

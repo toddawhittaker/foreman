@@ -928,7 +928,7 @@ func TestModSettingsWillMatchesThePage(t *testing.T) {
 		if !p.Loaded || len(p.Startup) == 0 {
 			continue
 		}
-		t.Run(c.name, func(t *testing.T) { wantWill(t, modSettingsWill(p), pageText(t, p)) })
+		t.Run(c.name, func(t *testing.T) { wantWill(t, modSettingsWill(p), pageText(t, idNamed(p))) })
 	}
 }
 

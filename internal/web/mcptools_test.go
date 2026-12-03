@@ -91,7 +91,7 @@ func TestMCPWorldsAndStatus(t *testing.T) {
 		t.Errorf("list_worlds: %s %s", resultText(res), asJSON(out))
 	}
 	res, out = call(t, cs, "server_status", nil)
-	if res.IsError || out["state"] != string(game.StateRunning) || !strings.Contains(resultText(res), "Base is running") {
+	if res.IsError || out["state"] != string(game.StateRunning) || !strings.Contains(resultText(res), "base is running") {
 		t.Errorf("server_status: %s %s", resultText(res), asJSON(out))
 	}
 	// The start the page made is the last result, worded as the page does.

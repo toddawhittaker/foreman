@@ -99,7 +99,7 @@ func TestMCPRestoreSnapshot(t *testing.T) {
 	if res.IsError || out["done"] != false || out["snapshot"] != "Before restore" || out[confirmCodeKey] == "" {
 		t.Fatalf("preview: %s %s", resultText(res), asJSON(out))
 	}
-	if !strings.Contains(asJSON(out["will"]), `First, take a snapshot of Base, labeled \"Before restore\"`) {
+	if !strings.Contains(asJSON(out["will"]), `First, take a snapshot of base, labeled \"Before restore\"`) {
 		t.Errorf("will: %s", asJSON(out["will"]))
 	}
 	if dataDigest(t, g.worlds.Dirs()) != digest || len(g.audit()) != audits {

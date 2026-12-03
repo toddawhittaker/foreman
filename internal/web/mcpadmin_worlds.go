@@ -185,7 +185,7 @@ func (s *server) mcpGenerate(ctx context.Context, req *mcp.CallToolRequest, in m
 			out.UntrustedFavoriteMods = append(out.UntrustedFavoriteMods, m.Name)
 		}
 	}
-	text := fmt.Sprintf("World %s was made, with id %s.", nw.Name, id)
+	text := fmt.Sprintf("A world was made, with id %s; its name is in world.name.", id)
 	if len(out.UntrustedFavoriteMods) > 0 {
 		text += " The favorite's mods are not installed yet; untrusted_favorite_mods names them for change_mods."
 	}
@@ -236,10 +236,10 @@ func (s *server) mcpClone(ctx context.Context, req *mcp.CallToolRequest, in mcpC
 	case err != nil:
 		return nil, mcpCloneOut{}, err
 	case !finished:
-		return mcpText("The clone of %s is still running; list_worlds shows the new world when it ends.", sum.Name), out, nil
+		return mcpText("The clone of %s is still running; list_worlds shows the new world when it ends.", sum.ID), out, nil
 	}
 	out.World = &mcpWorldRef{ID: id, Name: strings.TrimSpace(in.Name)}
-	return mcpText("World %s was cloned to %s, with id %s.", sum.Name, out.World.Name, id), out, nil
+	return mcpText("World %s was cloned to a new world with id %s; its name is in world.name.", sum.ID, id), out, nil
 }
 
 type mcpRenameWorldIn struct {
@@ -258,7 +258,7 @@ func (s *server) mcpRenameWorld(ctx context.Context, _ *mcp.CallToolRequest, in 
 	// An open Server page of the world shows the new name (SPEC 16.3).
 	s.runs.worldEdited(sum.ID)
 	ref := mcpWorldRef{ID: sum.ID, Name: strings.TrimSpace(in.Name)}
-	return mcpText("World %s is now named %s.", sum.Name, ref.Name), ref, nil
+	return mcpText("World %s was renamed; its new name is in name.", sum.ID), ref, nil
 }
 
 type mcpArchiveWorldIn struct {
@@ -288,9 +288,9 @@ func (s *server) mcpSetArchived(ctx context.Context, req *mcp.CallToolRequest, i
 	}
 	out := mcpArchiveWorldOut{World: worldRef(sum), Archived: on}
 	if on {
-		return mcpText("World %s is archived.", sum.Name), out, nil
+		return mcpText("World %s is archived.", sum.ID), out, nil
 	}
-	return mcpText("World %s is unarchived.", sum.Name), out, nil
+	return mcpText("World %s is unarchived.", sum.ID), out, nil
 }
 
 type mcpDeleteWorldIn struct {
@@ -333,10 +333,10 @@ func (s *server) mcpDeleteWorld(ctx context.Context, req *mcp.CallToolRequest, i
 		seen: seen,
 		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpDeleteWorldOut, error) {
 			pv.Will, pv.Snapshot = inEnglishAll(p.Will()), world.LabelBeforeDelete
-			return mcpText("Nothing has changed yet. Call delete_world again with the same arguments and confirm_code to delete %s.", sum.Name),
+			return mcpText("Nothing has changed yet. Call delete_world again with the same arguments and confirm_code to delete %s.", sum.ID),
 				mcpDeleteWorldOut{mcpPreview: pv, World: worldRef(sum)}, nil
 		},
-		moved: fmt.Sprintf("World %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", sum.Name),
+		moved: fmt.Sprintf("World %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", sum.ID),
 		act: func() (*mcp.CallToolResult, mcpDeleteWorldOut, error) {
 			by := mcpActor(req)
 			finished, err := s.mcpDetached(ctx, func(ctx context.Context) error {
@@ -349,9 +349,9 @@ func (s *server) mcpDeleteWorld(ctx context.Context, req *mcp.CallToolRequest, i
 			case err != nil:
 				return nil, mcpDeleteWorldOut{}, err
 			case !finished:
-				return mcpText("The delete of %s is still running; list_worlds and list_deleted_worlds show it when it ends.", sum.Name), out, nil
+				return mcpText("The delete of %s is still running; list_worlds and list_deleted_worlds show it when it ends.", sum.ID), out, nil
 			}
-			return mcpText("World %s was deleted.", sum.Name), out, nil
+			return mcpText("World %s was deleted.", sum.ID), out, nil
 		},
 	})
 }
@@ -425,10 +425,10 @@ func (s *server) mcpDeleteForGood(ctx context.Context, req *mcp.CallToolRequest,
 		seen: seen,
 		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpDeleteForGoodOut, error) {
 			pv.Will = inEnglishAll(p.Will())
-			return mcpText("Nothing has changed yet. Call delete_world_for_good again with the same arguments and confirm_code to delete %s for good.", p.World.Name),
+			return mcpText("Nothing has changed yet. Call delete_world_for_good again with the same arguments and confirm_code to delete %s for good.", p.World.ID),
 				mcpDeleteForGoodOut{mcpPreview: pv, World: ref}, nil
 		},
-		moved: fmt.Sprintf("The snapshots of %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", p.World.Name),
+		moved: fmt.Sprintf("The snapshots of %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", p.World.ID),
 		act: func() (*mcp.CallToolResult, mcpDeleteForGoodOut, error) {
 			if err := s.deleteForGood(ctx, mcpActor(req), p.World.ID, p.World.Name); err != nil {
 				if reason, busy := busyReason(err); busy {
@@ -436,7 +436,7 @@ func (s *server) mcpDeleteForGood(ctx context.Context, req *mcp.CallToolRequest,
 				}
 				return nil, mcpDeleteForGoodOut{}, s.mcpWorldFail("delete the world for good", err)
 			}
-			return mcpText("World %s was deleted for good.", p.World.Name), mcpDeleteForGoodOut{mcpPreview: mcpPreview{Done: true}, World: ref}, nil
+			return mcpText("World %s was deleted for good.", p.World.ID), mcpDeleteForGoodOut{mcpPreview: mcpPreview{Done: true}, World: ref}, nil
 		},
 	})
 }
@@ -510,7 +510,7 @@ func (s *server) mcpMakeFavorite(ctx context.Context, _ *mcp.CallToolRequest, in
 	if err != nil {
 		return nil, mcpFavoriteRef{}, s.mcpFail("read the new favorite", err)
 	}
-	return mcpText("A favorite was made from %s, with id %s; its name is in untrusted_name.", sum.Name, id), mcpFavoriteRef{ID: id, UntrustedName: fav.Name}, nil
+	return mcpText("A favorite was made from %s, with id %s; its name is in untrusted_name.", sum.ID, id), mcpFavoriteRef{ID: id, UntrustedName: fav.Name}, nil
 }
 
 type mcpRenameFavoriteIn struct {
@@ -622,7 +622,7 @@ func (s *server) mcpSaves(ctx context.Context, _ *mcp.CallToolRequest, in mcpAct
 	for _, r := range p.Rows {
 		out.Saves = append(out.Saves, mcpSaveItem{Name: r.Name, Bytes: r.Size, SavedAt: mcpTime(r.Saved), LoadsNext: r.Loads})
 	}
-	return mcpText("World %s has %d saves.", sum.Name, len(out.Saves)), out, nil
+	return mcpText("World %s has %d saves.", sum.ID, len(out.Saves)), out, nil
 }
 
 type mcpChooseSaveIn struct {
@@ -646,7 +646,7 @@ func (s *server) mcpChooseSave(ctx context.Context, _ *mcp.CallToolRequest, in m
 		return nil, mcpSavesOut{}, err
 	}
 	if in.Save == "" {
-		return mcpText("World %s loads its newest save at its next start.", sum.Name), out, nil
+		return mcpText("World %s loads its newest save at its next start.", sum.ID), out, nil
 	}
-	return mcpText("World %s loads %s at its next start.", sum.Name, in.Save), out, nil
+	return mcpText("World %s loads the save named in the call at its next start.", sum.ID), out, nil
 }

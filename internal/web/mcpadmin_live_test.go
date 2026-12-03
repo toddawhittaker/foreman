@@ -200,7 +200,7 @@ func TestMCPKickPlayer(t *testing.T) {
 	audits := g.playerAudits()
 
 	res, out := call(t, cs, "kick_player", args)
-	if res.IsError || out["done"] != false || out[confirmCodeKey] == "" || !strings.Contains(asJSON(out["will"]), "Disconnect bob now.") {
+	if res.IsError || out["done"] != false || out[confirmCodeKey] == "" || !strings.Contains(asJSON(out["will"]), "Disconnect the player named in the call now.") {
 		t.Fatalf("preview: %s %s", resultText(res), asJSON(out))
 	}
 	if len(g.playerCommands(id)) != 0 || g.playerAudits() != audits {

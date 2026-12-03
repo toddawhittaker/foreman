@@ -74,7 +74,7 @@ func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in 
 	}
 	state := s.game.Status(sum.ID).State
 	if !game.MayForceStop(state) {
-		return nil, mcpForceStopOut{}, fmt.Errorf("the game on %s is %s, so there is nothing to force stop", sum.Name, inEnglish(stateWord(state)))
+		return nil, mcpForceStopOut{}, fmt.Errorf("the game on %s is %s, so there is nothing to force stop", sum.ID, inEnglish(stateWord(state)))
 	}
 	online := s.online(ctx, sum.ID)
 	return runTwoStep(s, req, in, call, twoStepTool[mcpForceStopOut]{
@@ -84,9 +84,9 @@ func (s *server) mcpForceStop(ctx context.Context, req *mcp.CallToolRequest, in 
 			out := mcpForceStopOut{mcpPreview: pv}
 			out.World, out.Action = worldRef(sum), game.AuditForceStop
 			return mcpText("Nothing has changed yet. Call force_stop again with the same arguments and confirm_code to stop %s at once, "+
-				"without saving.", sum.Name), out, nil
+				"without saving.", sum.ID), out, nil
 		},
-		moved: fmt.Sprintf("The game on %s changed state since the preview, so nothing was stopped. Here is a fresh preview and code.", sum.Name),
+		moved: fmt.Sprintf("The game on %s changed state since the preview, so nothing was stopped. Here is a fresh preview and code.", sum.ID),
 		act: func() (*mcp.CallToolResult, mcpForceStopOut, error) {
 			by := mcpActor(req)
 			res, act, err := s.mcpRun(ctx, req, sum, game.AuditForceStop, []string{sum.ID}, true, func(ctx context.Context) actionResult {
@@ -132,6 +132,10 @@ type mcpPlayerOut struct {
 	UntrustedReply string `json:"untrusted_reply,omitempty"`
 }
 
+// playerInCall stands for the player's name in Foreman's sentences: the
+// name is player text, and the caller gave it (SPEC 14.12).
+const playerInCall = "The player named in the call"
+
 // playerCheck words a name or reason the console would misread
 // (SPEC 14.9), or returns nil.
 func playerCheck(action game.PlayerAction, name, reason string) error {
@@ -152,14 +156,15 @@ func (s *server) mcpPlayerDone(ctx context.Context, req *mcp.CallToolRequest, su
 	reply, err := s.game.Player(ctx, sum.ID, mcpActor(req), action, name, reason)
 	out := mcpPlayerOut{mcpPreview: mcpPreview{Done: err == nil}, World: worldRef(sum), Action: string(action), UntrustedReply: reply}
 	if err != nil {
-		msg, refusal, _ := s.playerError("mcp: "+mcpTool(req), sum, name, err)
+		msg, refusal, _ := s.playerError("mcp: "+mcpTool(req), byID(sum), name, err)
 		out.UntrustedReply = refusal
 		res := mcpText("%s", inEnglish(msg))
 		res.IsError = true
 		res.StructuredContent = errorOut(out)
 		return res, out, nil
 	}
-	done := PlayerResult{WorldName: sum.Name, Action: action, Name: name}.Done()
+	// The player's name is in the call, not in Foreman's sentence (SPEC 14.12).
+	done := PlayerResult{WorldName: sum.ID, Action: action, Name: playerInCall}.Done()
 	return mcpText("%s", inEnglish(done)), out, nil
 }
 
@@ -188,12 +193,14 @@ func (s *server) mcpKickBan(ctx context.Context, req *mcp.CallToolRequest, in mc
 	case !p.Error.IsZero():
 		return nil, mcpPlayerOut{}, errors.New(inEnglish(p.Error))
 	case p.Gone && !p.IsBan():
-		return nil, mcpPlayerOut{}, errors.New(inEnglish(i18n.M("players.kick.gone", "name", in.Name)))
+		return nil, mcpPlayerOut{}, errors.New(inEnglish(i18n.M("players.kick.gone", "name", playerInCall)))
 	}
 	return runTwoStep(s, req, in, call, twoStepTool[mcpPlayerOut]{
 		seen: fmt.Sprintf("%s|%s|%s|%v", sum.ID, action, in.Name, p.Gone),
 		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpPlayerOut, error) {
-			pv.Will = inEnglishAll(p.Will())
+			named := p
+			named.Name = "the player named in the call"
+			pv.Will = inEnglishAll(named.Will())
 			return mcpText("Nothing has changed yet. Call %s again with the same arguments and confirm_code to go ahead.", mcpTool(req)),
 				mcpPlayerOut{mcpPreview: pv, World: worldRef(sum), Action: string(action)}, nil
 		},
@@ -256,7 +263,7 @@ type mcpConsoleOut struct {
 // has no confirm page in the UI, so there is nothing to compare it with.
 func consoleWill(sum world.Summary) []string {
 	return []string{
-		"Send the command shown in command to the game on " + sum.Name + ", which is running, exactly as given.",
+		"Send the command shown in command to the game on " + sum.ID + ", which is running, exactly as given.",
 		"Record the command in the audit log, with a password argument replaced; the game's answer comes back in untrusted_reply, " +
 			"and an answer that would print a password is replaced by a mask.",
 	}
@@ -283,10 +290,10 @@ func (s *server) mcpConsole(ctx context.Context, req *mcp.CallToolRequest, in mc
 		seen: sum.ID + "|running",
 		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpConsoleOut, error) {
 			pv.Will = consoleWill(sum)
-			return mcpText("Nothing has been sent yet. Call run_console_command again with the same arguments and confirm_code to send the command to %s.", sum.Name),
+			return mcpText("Nothing has been sent yet. Call run_console_command again with the same arguments and confirm_code to send the command to %s.", sum.ID),
 				mcpConsoleOut{mcpPreview: pv, World: worldRef(sum), Command: shown}, nil
 		},
-		moved: fmt.Sprintf("The game on %s changed state since the preview, so nothing was sent. Here is a fresh preview and code.", sum.Name),
+		moved: fmt.Sprintf("The game on %s changed state since the preview, so nothing was sent. Here is a fresh preview and code.", sum.ID),
 		act: func() (*mcp.CallToolResult, mcpConsoleOut, error) {
 			sent, failure, err := s.sendConsole(ctx, sum.ID, mcpActor(req), in.Command)
 			if err != nil {
@@ -297,7 +304,7 @@ func (s *server) mcpConsole(ctx context.Context, req *mcp.CallToolRequest, in mc
 			}
 			out := mcpConsoleOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), Command: sent.Command}
 			out.UntrustedReply, out.ReplyCut = cutUTF8(sent.Reply, maxReplyBytes)
-			return mcpText("The command was sent to %s; the game's answer is in untrusted_reply.", sum.Name), out, nil
+			return mcpText("The command was sent to %s; the game's answer is in untrusted_reply.", sum.ID), out, nil
 		},
 	})
 }

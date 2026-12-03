@@ -947,7 +947,7 @@ func TestMCPWebhookPushoverKeysTakeTheConfirm(t *testing.T) {
 	}{
 		{"new user key", push.ID, map[string]any{"user_key": "otherUSER77"}},
 		{"new application token", push.ID, map[string]any{"app_token": "otherTOKEN77"}},
-		{"to pushover", disc.ID, map[string]any{"preset": "pushover", "app_token": "convTOKEN88", "user_key": "convUSER88"}},
+		{"to pushover", disc.ID, map[string]any{"preset": "pushover", "app_token": "convTOKEN88", "user_key": "convUSER88"}}, //nolint:gosec // made up, to prove they never leak
 	} {
 		for _, transport := range []string{"mcp", "rest"} {
 			args := map[string]any{"webhook_id": c.id}

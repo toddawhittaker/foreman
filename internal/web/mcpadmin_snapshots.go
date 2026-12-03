@@ -92,7 +92,9 @@ func (s *server) mcpRestoreSnapshot(ctx context.Context, req *mcp.CallToolReques
 	return runTwoStep(s, req, in, call, twoStepTool[mcpRestoreOut]{
 		seen: seen,
 		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpRestoreOut, error) {
-			pv.Will = inEnglishAll(p.Will())
+			named := p
+			named.WorldName = p.WorldID
+			pv.Will = inEnglishAll(named.Will())
 			if !p.Deleted {
 				pv.Snapshot = world.LabelBeforeRestore
 			}
@@ -102,7 +104,7 @@ func (s *server) mcpRestoreSnapshot(ctx context.Context, req *mcp.CallToolReques
 			out := mcpRestoreOut{mcpPreview: pv, Restoring: snapshotItem(p.Snapshot), Deleted: p.Deleted, UntrustedModSteps: steps}
 			out.World = mcpWorldRef{ID: p.WorldID, Name: p.WorldName}
 			return mcpText("Nothing has changed yet. Call restore_snapshot again with the same arguments and confirm_code to restore snapshot %s of %s. "+
-				"The preview lists what the restore does.", p.Snapshot.Name, p.WorldName), out, nil
+				"The preview lists what the restore does.", p.Snapshot.Name, p.WorldID), out, nil
 		},
 		moved: "The world or the snapshot changed since the preview, so nothing was restored. Here is a fresh preview and code.",
 		act: func() (*mcp.CallToolResult, mcpRestoreOut, error) {

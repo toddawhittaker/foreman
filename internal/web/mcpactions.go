@@ -200,11 +200,11 @@ func (s *server) mcpRun(ctx context.Context, req *mcp.CallToolRequest, sum world
 	text := ""
 	switch {
 	case !out.Finished:
-		text = fmt.Sprintf("The %s is still running on %s; server_status reports its result when it ends.", action, sum.Name)
+		text = fmt.Sprintf("The %s is still running on %s; server_status reports its result when it ends.", action, sum.ID)
 	case out.Outcome.OK:
 		text = out.Outcome.Result
 	default:
-		text = fmt.Sprintf("The %s on %s failed; see outcome.", action, sum.Name)
+		text = fmt.Sprintf("The %s on %s failed; see outcome.", action, sum.ID)
 	}
 	switch n := len(out.SnapshotsTaken); {
 	case n == 0 || out.Outcome != nil && out.Outcome.named:
@@ -317,7 +317,7 @@ func (s *server) mcpSwitch(ctx context.Context, req *mcp.CallToolRequest, in mcp
 			out.UntrustedProblems = append(out.UntrustedProblems, inEnglish(pr))
 		}
 		res := mcpText("The switch to %s was refused: the pre-start check found problems, listed in untrusted_problems. "+
-			"Switching without starting, or starting anyway, is offered in Foreman's web UI.", to.Name)
+			"Switching without starting, or starting anyway, is offered in Foreman's web UI.", to.ID)
 		res.IsError = true
 		res.StructuredContent = errorOut(out)
 		return res, out, nil
@@ -345,7 +345,7 @@ func (s *server) mcpSnapshot(ctx context.Context, req *mcp.CallToolRequest, in m
 	}
 	if n >= world.MaxTokenSnapshots {
 		return nil, mcpActionOut{}, fmt.Errorf("world %s has reached the limit of %d snapshots taken through API tokens; "+
-			"delete some, in Foreman's web UI or, with an admin token, with delete_snapshots, before another can be taken", sum.Name, world.MaxTokenSnapshots)
+			"delete some, in Foreman's web UI or, with an admin token, with delete_snapshots, before another can be taken", sum.ID, world.MaxTokenSnapshots)
 	}
 	by := mcpActor(req)
 	return s.mcpRun(ctx, req, sum, actionSnapshot, []string{sum.ID}, true, func(ctx context.Context) actionResult {
@@ -369,11 +369,11 @@ func (s *server) mcpCancelStop(ctx context.Context, req *mcp.CallToolRequest, in
 	case errors.Is(err, game.ErrNoCountdown):
 		// A countdown that ended just before the cancel has nothing to cancel.
 		out.Finished, out.Nothing = false, true
-		return mcpText("There was no stop countdown on %s to cancel, so nothing was cancelled; server_status shows how the action went on.", sum.Name), out, nil
+		return mcpText("There was no stop countdown on %s to cancel, so nothing was cancelled; server_status shows how the action went on.", sum.ID), out, nil
 	case err != nil:
 		return nil, mcpActionOut{}, s.mcpFail("cancel the stop", err)
 	}
-	return mcpText("The stop countdown on %s was cancelled.", sum.Name), out, nil
+	return mcpText("The stop countdown on %s was cancelled.", sum.ID), out, nil
 }
 
 type mcpChatOut struct {
@@ -409,5 +409,5 @@ func (s *server) mcpChat(ctx context.Context, req *mcp.CallToolRequest, in mcpCh
 	default:
 		return nil, mcpChatOut{}, s.mcpFail("send the chat message", err)
 	}
-	return mcpText("Said in %s's chat: %s", sum.Name, line), mcpChatOut{World: worldRef(sum), Sent: line}, nil
+	return mcpText("Said in the chat of world %s; sent holds the whole line.", sum.ID), mcpChatOut{World: worldRef(sum), Sent: line}, nil
 }

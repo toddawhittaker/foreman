@@ -133,3 +133,30 @@ func diffStat(was, now map[string]string) string {
 	slices.Sort(out)
 	return strings.Join(out, "; ")
 }
+
+// idNamed is p with each world's name replaced by its id, as a two-step
+// tool's preview words it (SPEC 14.12), so the preview can be compared with
+// the confirm page built from it (SPEC 21.8).
+func idNamed(p Page) Page {
+	switch v := p.(type) {
+	case ModPlanPage:
+		v.World = byID(v.World)
+		return v
+	case UpdatePage:
+		v.World = byID(v.World)
+		return v
+	case RollbackPage:
+		v.World = byID(v.World)
+		return v
+	case ModSettingsPage:
+		v.World = byID(v.World)
+		return v
+	case SettingsPreviewPage:
+		v.WorldName = v.WorldID
+		return v
+	case RestorePage:
+		v.WorldName = v.WorldID
+		return v
+	}
+	return p
+}
