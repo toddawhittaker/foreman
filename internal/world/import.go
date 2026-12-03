@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/toddawhittaker/foreman/internal/gamesettings"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 // InboxFolder is one subfolder of the import inbox (SPEC 5.5).
@@ -368,7 +369,8 @@ func importPlan(src *os.Root) (saves, mods, config []importFile, err error) {
 // are copied, never linked or moved, so the source is left exactly as it
 // was (SPEC 5.5). It refuses
 // up front when the disk lacks room for the copy (SPEC 6.11).
-func (m *Manager) ImportFolder(ctx context.Context, folder, name, gameVersion string, spaceAge bool) (string, error) {
+func (m *Manager) ImportFolder(ctx context.Context, folder, name, gameVersion string, spaceAge bool) (_ string, err error) {
+	defer timeOp(telemetry.OpImport)(&err)
 	if err := m.checkNew(ctx, name, gameVersion, spaceAge); err != nil {
 		return "", err
 	}
@@ -446,7 +448,8 @@ func writeNewServerSettings(dst *os.Root, name string) error {
 // name relative to that folder), so moving it into the new world is a
 // rename. A zip CheckSaveZip refuses is refused (SPEC 14.5, 14.6). temp is
 // removed whatever happens.
-func (m *Manager) ImportSave(ctx context.Context, name, gameVersion string, spaceAge bool, saveName, temp string) (string, error) {
+func (m *Manager) ImportSave(ctx context.Context, name, gameVersion string, spaceAge bool, saveName, temp string) (_ string, err error) {
+	defer timeOp(telemetry.OpImport)(&err)
 	worlds, err := openFolder(m.dirs.Worlds)
 	if err != nil {
 		return "", err

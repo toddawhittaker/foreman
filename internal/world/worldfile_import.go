@@ -16,6 +16,7 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/gamesettings"
 	"github.com/toddawhittaker/foreman/internal/mapgen"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 // Limits of a world file's small entries (SPEC 14.6).
@@ -103,7 +104,8 @@ func (m *Manager) ReadWorldFile(temp string, lim WorldFileLimits) (WorldFileInfo
 // given, and returns its id. It removes temp on success and on a bad file,
 // and keeps it on a refusal the form can fix: a name in use, or too little
 // disk space (SPEC 5.14).
-func (m *Manager) ImportWorldFile(ctx context.Context, temp, name string, lim WorldFileLimits) (string, error) {
+func (m *Manager) ImportWorldFile(ctx context.Context, temp, name string, lim WorldFileLimits) (_ string, err error) {
+	defer timeOp(telemetry.OpImport)(&err)
 	worlds, err := openFolder(m.dirs.Worlds)
 	if err != nil {
 		return "", err

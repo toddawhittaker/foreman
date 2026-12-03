@@ -431,15 +431,21 @@ func TestVersionsConcurrentCallsMakeOneFetch(t *testing.T) {
 // and refuses to follow any redirect.
 func TestNewBuildsAClientWithProxyAndNoRedirects(t *testing.T) {
 	c := New()
-	tr, ok := c.hc.Transport.(*http.Transport)
-	if !ok || tr.Proxy == nil {
-		t.Fatal("New's transport does not use a proxy function")
-	}
-	if c.hc.CheckRedirect == nil {
-		t.Fatal("New's client has no redirect policy")
-	}
-	req, _ := http.NewRequest(http.MethodGet, "http://example.invalid/", nil)
-	if err := c.hc.CheckRedirect(req, []*http.Request{req}); err == nil {
-		t.Fatal("New's client follows redirects")
+	for _, hc := range []*http.Client{c.hubHC, c.latestHC} {
+		counted, ok := hc.Transport.(interface{ Unwrap() http.RoundTripper })
+		if !ok {
+			t.Fatal("New's transport is not counted for the metrics")
+		}
+		tr, ok := counted.Unwrap().(*http.Transport)
+		if !ok || tr.Proxy == nil {
+			t.Fatal("New's transport does not use a proxy function")
+		}
+		if hc.CheckRedirect == nil {
+			t.Fatal("New's client has no redirect policy")
+		}
+		req, _ := http.NewRequest(http.MethodGet, "http://example.invalid/", nil)
+		if err := hc.CheckRedirect(req, []*http.Request{req}); err == nil {
+			t.Fatal("New's client follows redirects")
+		}
 	}
 }

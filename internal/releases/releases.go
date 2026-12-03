@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/mapgen"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -52,7 +53,7 @@ type entry[T any] struct {
 // Client fetches and caches release information.
 type Client struct {
 	hubURL, latestURL string
-	hc                *http.Client
+	hubHC, latestHC   *http.Client // the same client, counted as its own service
 	now               func() time.Time
 
 	versions entry[[]string]
@@ -64,6 +65,12 @@ type Client struct {
 
 // New returns a client for the real Docker Hub and factorio.com.
 func New() *Client {
+	return NewForTest(realTagsURL, realLatestURL)
+}
+
+// NewForTest returns a client for a fake tag list and release list, with
+// the real client's rules.
+func NewForTest(hubURL, latestURL string) *Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.Proxy = http.ProxyFromEnvironment
 	hc := &http.Client{
@@ -72,11 +79,20 @@ func New() *Client {
 			return errors.New("redirects are not followed")
 		},
 	}
-	return newClient(realTagsURL, realLatestURL, hc, time.Now)
+	return newClient(hubURL, latestURL, hc, time.Now)
 }
 
 func newClient(hubURL, latestURL string, hc *http.Client, now func() time.Time) *Client {
-	return &Client{hubURL: hubURL, latestURL: latestURL, hc: hc, now: now}
+	return &Client{hubURL: hubURL, latestURL: latestURL, now: now,
+		hubHC:    counted(hc, telemetry.ServiceDockerHub),
+		latestHC: counted(hc, telemetry.ServiceFactorioReleases)}
+}
+
+// counted copies hc with each request counted for service (SPEC 24.6).
+func counted(hc *http.Client, service telemetry.Service) *http.Client {
+	c := *hc
+	c.Transport = telemetry.Upstream(service, hc.Transport)
+	return &c
 }
 
 // Versions lists the published patch releases of the supported lines, newest
@@ -107,7 +123,7 @@ func (c *Client) ImageSize(ctx context.Context, version string) (int64, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, sizeTimeout)
 	defer cancel()
-	body, err := c.get(ctx, c.hubURL+"/"+version, maxTag)
+	body, err := c.get(ctx, c.hubHC, c.hubURL+"/"+version, maxTag)
 	if err != nil {
 		return 0, err
 	}
@@ -184,7 +200,7 @@ func (c *Client) tagPage(ctx context.Context, line string, page int) ([]string, 
 	q.Set("page", strconv.Itoa(page))
 	u.RawQuery = q.Encode()
 
-	body, err := c.get(ctx, u.String(), maxTagPage)
+	body, err := c.get(ctx, c.hubHC, u.String(), maxTagPage)
 	if err != nil {
 		return nil, false, err
 	}
@@ -207,7 +223,7 @@ func (c *Client) tagPage(ctx context.Context, line string, page int) ([]string, 
 }
 
 func (c *Client) fetchLatest(ctx context.Context) (Latest, error) {
-	body, err := c.get(ctx, c.latestURL, maxLatest)
+	body, err := c.get(ctx, c.latestHC, c.latestURL, maxLatest)
 	if err != nil {
 		return Latest{}, err
 	}
@@ -239,13 +255,13 @@ func (c *Client) fetchLatest(ctx context.Context) (Latest, error) {
 
 // get fetches rawURL and returns at most limit bytes of body; a longer body
 // is an error. The body never appears in an error.
-func (c *Client) get(ctx context.Context, rawURL string, limit int64) ([]byte, error) {
+func (c *Client) get(ctx context.Context, hc *http.Client, rawURL string, limit int64) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: bad address", ErrUnreachable)
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := c.hc.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
