@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -267,5 +269,98 @@ func TestAPITokensOfIsOneUsers(t *testing.T) {
 	list, err := s.APITokensOf(ctx, ann)
 	if err != nil || len(list) != 2 || list[0].Name != "a" || list[1].Name != "z" {
 		t.Errorf("tokens of ann (revoked included, by name): %+v %v", list, err)
+	}
+}
+
+// SPEC 12.10, Storage: rebuilding api_tokens to allow the metrics scope
+// keeps every row and column, the unique live name, and the owner cascade.
+func TestMetricsScopeMigrationKeepsTokens(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", dsn(filepath.Join(t.TempDir(), "f.db")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	ms, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := applyMigrations(ctx, db, ms[:13]); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, username, password_hash, role, created_at) VALUES (1, 'ann', 'h', 'admin', 0), (2, 'bob', 'h', 'admin', 0)`,
+		`INSERT INTO api_tokens (id, user_id, name, scope, secret_hash, created_at, period_start, revoked_at, last_used_at, reminded)
+		 VALUES (3, 1, 'Claude', 'read', 'h3', 10, 20, NULL, NULL, 0),
+		        (7, 1, 'Ops', 'operate', 'h7', 11, 21, 31, 41, 1),
+		        (9, 2, 'Root', 'admin', 'h9', 12, 22, NULL, 42, 2)`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const all = `SELECT id, user_id, name, scope, secret_hash, created_at, period_start,
+		IFNULL(revoked_at, -1), IFNULL(last_used_at, -1), reminded FROM api_tokens ORDER BY id`
+	dump := func() []string {
+		t.Helper()
+		rows, err := db.QueryContext(ctx, all)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = rows.Close() }()
+		var out []string
+		for rows.Next() {
+			var id, user, created, start, revoked, used, reminded int64
+			var name, scope, hash string
+			if err := rows.Scan(&id, &user, &name, &scope, &hash, &created, &start, &revoked, &used, &reminded); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, fmt.Sprint(id, user, name, scope, hash, created, start, revoked, used, reminded))
+		}
+		return out
+	}
+	before := dump()
+	if err := applyMigrations(ctx, db, ms); err != nil {
+		t.Fatal(err)
+	}
+	if after := dump(); !slices.Equal(before, after) {
+		t.Errorf("rows changed:\n before %q\n after  %q", before, after)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO api_tokens (user_id, name, scope, secret_hash, created_at, period_start)
+		VALUES (2, 'Prometheus', 'metrics', 'h10', 0, 0)`); err != nil {
+		t.Errorf("a metrics token: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO api_tokens (user_id, name, scope, secret_hash, created_at, period_start)
+		VALUES (2, 'x', 'root', 'h11', 0, 0)`); err == nil {
+		t.Error("an unknown scope was stored")
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO api_tokens (user_id, name, scope, secret_hash, created_at, period_start)
+		VALUES (1, 'claude', 'read', 'h12', 0, 0)`); err == nil {
+		t.Error("a second live token named claude was stored")
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO api_tokens (user_id, name, scope, secret_hash, created_at, period_start)
+		VALUES (5, 'y', 'read', 'h13', 0, 0)`); err == nil {
+		t.Error("a token of no user was stored")
+	}
+	if _, err := db.ExecContext(ctx, "DELETE FROM users WHERE id = 2"); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM api_tokens WHERE user_id = 2").Scan(&left); err != nil || left != 0 {
+		t.Errorf("bob's tokens after bob was deleted: %d %v", left, err)
+	}
+	var idx int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_schema WHERE type = 'index' AND tbl_name = 'api_tokens'
+		AND name IN ('api_tokens_name', 'api_tokens_user_id')`).Scan(&idx); err != nil || idx != 2 {
+		t.Errorf("indexes after the rebuild: %d %v", idx, err)
+	}
+}
+
+func TestMetricsTokenStored(t *testing.T) {
+	s, _ := openTemp(t)
+	ann := tokenUser(t, s, "ann")
+	tok, err := s.CreateAPIToken(context.Background(), ann, "Prometheus", "metrics", "h", t0)
+	if err != nil || tok.Scope != "metrics" {
+		t.Errorf("metrics token: %+v %v", tok, err)
 	}
 }

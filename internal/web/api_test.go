@@ -355,3 +355,45 @@ func TestAPIOutlastsTheWriteTimeout(t *testing.T) {
 		t.Errorf("status %d, %v\n%s", resp.StatusCode, err, body)
 	}
 }
+
+// SPEC 24.2, 12.10: a metrics token reads only /metrics. It gets 403 on
+// /mcp and on every /api/ path, while a read token from the same owner
+// still works.
+func TestMetricsTokenRefusedOnMCPAndAPI(t *testing.T) {
+	hn := newHarness(t, nil)
+	apiOnFor(t, hn)
+	u, _, _ := hn.store.UserByUsername(context.Background(), "alice")
+	metrics, _ := apiToken(t, hn, u, "Prometheus", auth.ScopeMetrics)
+	read, _ := apiToken(t, hn, u, "Script", auth.ScopeRead)
+
+	mcpReq := func(secret string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, PathMCP, strings.NewReader(initMessage))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Accept", "application/json, text/event-stream")
+		r.Header.Set("Authorization", "Bearer "+secret)
+		r.RemoteAddr = peerUntrusted
+		rec := hn.serve(r)
+		recordHTTP(t, http.MethodPost, PathMCP, initMessage, rec.Code, rec.Header(), rec.Body.String())
+		return rec
+	}
+	if rec := mcpReq(metrics); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "/metrics") {
+		t.Errorf("/mcp with a metrics token: %d %q", rec.Code, rec.Body)
+	}
+	if rec := mcpReq(read); rec.Code != http.StatusOK {
+		t.Errorf("/mcp with a read token: %d %q", rec.Code, rec.Body)
+	}
+	for _, c := range []struct{ method, path, body string }{
+		{http.MethodGet, PathAPITools, ""},
+		{http.MethodPost, toolPath("list_worlds"), "{}"},
+		{http.MethodGet, PathAPIOpenAPI, ""},
+		{http.MethodGet, "/api/v1/nope", ""},
+	} {
+		rec := apiReq(hn, c.method, c.path, c.body, bearer(metrics))
+		if rec.Code != http.StatusForbidden || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") {
+			t.Errorf("%s %s with a metrics token: %d %q", c.method, c.path, rec.Code, rec.Body)
+		}
+	}
+	if rec := apiReq(hn, http.MethodGet, PathAPITools, "", bearer(read)); rec.Code != http.StatusOK {
+		t.Errorf("/api/ with a read token: %d %q", rec.Code, rec.Body)
+	}
+}
