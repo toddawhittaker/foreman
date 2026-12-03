@@ -1,7 +1,9 @@
 package world
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -41,7 +43,7 @@ func worldsTop(t *testing.T, m *Manager) []string {
 	}
 	var out []string
 	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), PrefixPartial) {
+		if strings.HasPrefix(e.Name(), PrefixPartial) || strings.HasPrefix(e.Name(), PrefixModUndo) {
 			out = append(out, e.Name())
 		}
 	}
@@ -81,7 +83,7 @@ func TestApplyModsThatFailsPartWayPutsEverythingBack(t *testing.T) {
 			if !errors.Is(err, fault) {
 				t.Fatalf("ApplyModsHeld = %v, want the fault", err)
 			}
-			if !strings.Contains(err.Error(), "nothing was changed") {
+			if !strings.Contains(err.Error(), "the old mods were put back") {
 				t.Errorf("the error %q does not say the change was undone", err)
 			}
 			if after := folderState(t, dir); !maps.Equal(before, after) {
@@ -121,8 +123,90 @@ func TestApplyModsWholeChangeLeavesNoUndoFolder(t *testing.T) {
 }
 
 // setModStepFault sets the fault for a test and returns the function that
-// clears it.
+// clears it. modStepFault is one global, so tests that set it must not run
+// in parallel.
 func setModStepFault(f func(string) error) func() {
 	modStepFault = f
 	return func() { modStepFault = nil }
+}
+
+// SPEC 6.2, 9.4: a crash part way through a mod change leaves the zips it
+// set aside in a folder named for the world. The next start puts them back
+// and warns, instead of throwing them away as a leftover.
+func TestRecoverModUndoPutsBackTheZipsACrashLeftAside(t *testing.T) {
+	m, id, dir := checkWorld(t, "2.0.77", false)
+	if err := m.EnsureModList(id); err != nil {
+		t.Fatal(err)
+	}
+	putModFor(t, dir, "flib", "0.16.1", "2.0")
+	putModFor(t, dir, "gone", "1.0.0", "2.0")
+	change := ModChange{
+		Add:    []string{stage(t, m, "flib", "0.16.2")},
+		Remove: []string{"flib_0.16.1.zip", "gone_1.0.0.zip"},
+	}
+	// A panic at the list step stands in for a crash: no rollback runs.
+	t.Cleanup(setModStepFault(func(s string) error {
+		if s == modStepList {
+			panic("crash")
+		}
+		return nil
+	}))
+	func() {
+		defer func() { _ = recover() }()
+		_ = m.ApplyModsHeld(id, taken(t, m, id), change, fingerprint(t, m, id))
+	}()
+	left := worldsTop(t, m)
+	if len(left) != 1 || !strings.HasPrefix(left[0], PrefixModUndo+id+"-") {
+		t.Fatalf("after the crash the top of the worlds folder holds %v, want one folder for world %s", left, id)
+	}
+	if isLeftover(left[0]) {
+		t.Fatalf("%s is thrown away by startup recovery as a leftover", left[0])
+	}
+
+	var logs bytes.Buffer
+	RecoverModUndo(m.Dirs().Worlds, slog.New(slog.NewTextHandler(&logs, nil)))
+
+	mods := filepath.Join(dir, ModsDir)
+	for _, f := range []string{"flib_0.16.1.zip", "gone_1.0.0.zip", "flib_0.16.2.zip"} {
+		if !exists(filepath.Join(mods, f)) {
+			t.Errorf("%s is not in the mods folder after recovery", f)
+		}
+	}
+	if left := worldsTop(t, m); len(left) != 0 {
+		t.Errorf("left at the top of the worlds folder: %v", left)
+	}
+	out := logs.String()
+	if !strings.Contains(out, "level=WARN") || !strings.Contains(out, "world="+id) || !strings.Contains(out, LabelBeforeMods) {
+		t.Errorf("recovery log %q does not warn naming the world and the %q snapshot", out, LabelBeforeMods)
+	}
+}
+
+// A set-aside zip whose name the mods folder already holds is not put over
+// it, and a folder whose world is gone is removed.
+func TestRecoverModUndoKeepsWhatIsThereAndDropsAGoneWorld(t *testing.T) {
+	m, id, dir := checkWorld(t, "2.0.77", false)
+	putModFor(t, dir, "same", "1.0.0", "2.0")
+	kept, err := os.ReadFile(filepath.Join(dir, ModsDir, "same_1.0.0.zip")) //nolint:gosec // a test temp folder
+	if err != nil {
+		t.Fatal(err)
+	}
+	worlds := m.Dirs().Worlds
+	undo := filepath.Join(worlds, PrefixModUndo+id+"-0123456789abcdef")
+	gone := filepath.Join(worlds, PrefixModUndo+"no-such-world-0123456789abcdef")
+	for _, d := range []string{undo, gone} {
+		if err := os.Mkdir(d, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile(t, filepath.Join(undo, "same_1.0.0.zip"), "set aside")
+	writeFile(t, filepath.Join(gone, "x_1.0.0.zip"), "set aside")
+
+	RecoverModUndo(worlds, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+
+	if got, _ := os.ReadFile(filepath.Join(dir, ModsDir, "same_1.0.0.zip")); !bytes.Equal(got, kept) { //nolint:gosec // a test temp folder
+		t.Error("a set-aside zip replaced the file of the same name in the mods folder")
+	}
+	if left := worldsTop(t, m); len(left) != 0 {
+		t.Errorf("left at the top of the worlds folder: %v", left)
+	}
 }

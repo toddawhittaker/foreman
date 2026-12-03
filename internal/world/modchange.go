@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -196,10 +197,10 @@ func (m *Manager) ApplyModsHeld(id string, before Snapshot, change ModChange, fi
 	}
 	if err := u.apply(m, meta, change, adds, newList); err != nil {
 		if uerr := u.rollback(); uerr != nil {
-			return fmt.Errorf("change the mods: %w; putting the old mods back also failed (%w), so undo the change with the snapshot taken before it", err, uerr)
+			return fmt.Errorf("the mods could not be changed: %w; putting the old mods back also failed (%w), so restore the %q snapshot to go back", err, uerr, LabelBeforeMods)
 		}
 		u.finish()
-		return fmt.Errorf("change the mods, so nothing was changed: %w", err)
+		return fmt.Errorf("the mods could not be changed, and the old mods were put back: %w", err)
 	}
 	u.finish()
 	return nil
@@ -214,6 +215,7 @@ const (
 )
 
 // modStepFault, when set by a test, fails the step it names.
+// It is one global: tests that set it must not run in parallel.
 var modStepFault func(step string) error
 
 func stepFault(step string) error {
@@ -225,10 +227,108 @@ func stepFault(step string) error {
 
 // PrefixModUndo starts the name of the folder, at the top of the worlds
 // folder, that holds the zips a mod change replaces or removes until the
-// change is whole. It starts with PrefixPartial: after a crash, startup
-// recovery clears it and the snapshot taken before the change is the way
-// back.
-const PrefixModUndo = PrefixPartial + "mod-undo-"
+// change is whole: PrefixModUndo + world ID + "-" + a random suffix. It
+// does not start with PrefixPartial, so startup recovery does not throw it
+// away as a leftover: RecoverModUndo puts its zips back instead.
+const PrefixModUndo = ".mod-undo-"
+
+// modUndoWorld gives the world ID in the name of a folder of set-aside
+// zips, and false for any other name.
+func modUndoWorld(name string) (string, bool) {
+	rest, ok := strings.CutPrefix(name, PrefixModUndo)
+	if !ok {
+		return "", false
+	}
+	i := strings.LastIndexByte(rest, '-')
+	if i < 0 {
+		return "", false
+	}
+	return rest[:i], ValidID(rest[:i])
+}
+
+// RecoverModUndo runs at startup, after interrupted restores are settled,
+// and settles each mod change a crash stopped part way (SPEC 6.2, 9.4). It
+// moves each zip the change set aside back into its world's mods folder
+// when the folder lacks that file, warns that the world's mods may be part
+// changed and that the "Before mod change" snapshot is the way back, and
+// removes the folder. A zip that cannot be moved back is kept, with its
+// folder, and logged. Failures are logged, never returned: they leave the
+// world as the crash did, which a start must not refuse.
+func RecoverModUndo(worldsDir string, log *slog.Logger) {
+	worlds, err := openFolder(worldsDir)
+	if err != nil {
+		log.Error("could not check for interrupted mod changes", "error", err)
+		return
+	}
+	defer func() { _ = worlds.Close() }()
+	entries, err := fs.ReadDir(worlds.FS(), ".")
+	if err != nil {
+		log.Error("could not check for interrupted mod changes", "error", err)
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !strings.HasPrefix(e.Name(), PrefixModUndo) {
+			continue
+		}
+		recoverModUndoDir(worlds, e.Name(), log)
+	}
+}
+
+func recoverModUndoDir(worlds *os.Root, dir string, log *slog.Logger) {
+	id, ok := modUndoWorld(dir)
+	if ok {
+		if info, err := worlds.Lstat(id); err != nil || !info.IsDir() {
+			ok = false
+		}
+	}
+	if !ok {
+		log.Warn("removed the mods set aside by an interrupted mod change, since their world is gone", "path", dir)
+		_ = worlds.RemoveAll(dir)
+		return
+	}
+	mods := path.Join(id, ModsDir)
+	if err := worlds.Mkdir(mods, DirMode); err != nil && !errors.Is(err, fs.ErrExist) {
+		log.Error("could not put back the mods set aside by an interrupted mod change", "world", id, "error", err)
+		return
+	}
+	if info, err := worlds.Lstat(mods); err != nil || !info.IsDir() {
+		log.Error("could not put back the mods set aside by an interrupted mod change, since the world's mods folder is not a folder", "world", id)
+		return
+	}
+	entries, err := fs.ReadDir(worlds.FS(), dir)
+	if err != nil {
+		log.Error("could not put back the mods set aside by an interrupted mod change", "world", id, "error", err)
+		return
+	}
+	var back []string
+	failed := false
+	for _, e := range entries {
+		if !e.Type().IsRegular() {
+			continue
+		}
+		to := path.Join(mods, e.Name())
+		if _, err := worlds.Lstat(to); err == nil {
+			continue
+		}
+		if err := worlds.Rename(path.Join(dir, e.Name()), to); err != nil {
+			log.Error("could not put back a mod set aside by an interrupted mod change", "world", id, "file", e.Name(), "error", err)
+			failed = true
+			continue
+		}
+		back = append(back, e.Name())
+	}
+	if len(back) > 0 {
+		if root, err := openDir(worlds, id); err == nil {
+			_ = syncDir(root, ModsDir)
+			_ = root.Close()
+		}
+	}
+	log.Warn("a mod change was interrupted, so the world's mods may be part changed; the mods it had set aside were put back. Check the world's mods, or restore its \"Before mod change\" snapshot to go back",
+		"world", id, "put back", back)
+	if !failed {
+		_ = worlds.RemoveAll(dir)
+	}
+}
 
 // modUndo records each step of a mod change so a failed change can be
 // undone whole: the next start then sees the old mods, list, settings and
@@ -248,7 +348,7 @@ type modUndo struct {
 }
 
 func newModUndo(worlds, root *os.Root, id string) (*modUndo, error) {
-	dir := PrefixModUndo + randomSuffix()
+	dir := PrefixModUndo + id + "-" + randomSuffix()
 	if err := Mkdir(worlds, dir); err != nil {
 		return nil, err
 	}
@@ -369,7 +469,8 @@ func (u *modUndo) rollback() error {
 }
 
 // finish removes the folder of set-aside zips, unless a failed rollback
-// left zips in it. A failure leaves it for startup recovery.
+// left zips in it. A folder left is settled by RecoverModUndo at the next
+// start.
 func (u *modUndo) finish() {
 	if !u.keep {
 		_ = u.worlds.RemoveAll(u.dir)
