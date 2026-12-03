@@ -98,6 +98,7 @@ as unset. Foreman reports every problem with them at once, in plain words.
 | `FOREMAN_SECRET_KEY` | none | At least 32 characters; a shorter key is a startup error. It seals secrets an admin enters in the UI (9.11). Without it, an account cannot be stored in the UI. Changing it makes stored secrets unreadable, so they must be entered again. It may use its `_FILE` form |
 | `FOREMAN_MCP` | none | `off` forces MCP access off (21.2). The setting then shows that the environment turned it off and cannot be changed. Any other value is a startup error |
 | `FOREMAN_API` | none | `off` forces REST API access off (23.8), as `FOREMAN_MCP` does for MCP. Any other value is a startup error |
+| `FOREMAN_LOG_FORMAT` | `json` | `json` or `text` (15.1). Any other value is a startup error |
 | `DOCKER_HOST` | `unix:///var/run/docker.sock` | The Docker socket, or a socket proxy |
 
 A `tcp://` `DOCKER_HOST` is not encrypted and not authenticated. Use it
@@ -140,7 +141,9 @@ the setting, because the game would run as root (14.11). (P0)
 3.7. **No downloads at startup.** Foreman never downloads anything when it
 starts. It downloads only a game image or a mod the admin asked for, and
 reads the mod portal, the game's release list and the list of game image
-tags (10.7) when the admin opens a page that shows them. Starting the game
+tags (10.7) when the admin opens a page that shows them. The one exception is the
+update check (14.10), which also reads the release list in the background
+while its switch is on (24.12). Starting the game
 never downloads its image. When the local Docker holds no image under the
 world's version tag (`factoriotools/factorio:<version>`, 4.2), the start is
 refused and the Server page offers a separate "Download game image" button,
@@ -2424,8 +2427,9 @@ they were last seen. (P1)
 8.15. **Total play time.** A world shows how long its map has been played,
 as hours and minutes. It is `game.tick`, which the game's `/time` command
 reports. While the game runs it comes from plain `/time` over RCON, never
-from Lua, so achievements stay on; Foreman asks at most once a minute and
-at each finished save. `/time` reports hours, minutes and seconds, so the
+from Lua, so achievements stay on; Foreman asks every 20 seconds while the game is
+in game (24.7) and at each finished save, and writes the figure into the
+players record (8.14) at most once a minute. `/time` reports hours, minutes and seconds, so the
 figure is true to the second; a map at tick 0 answers with nothing, which
 is a play time of zero, and a good read of a save at tick 0 is zero too
 (Todd's ruling, 2026-11-28). Any other reply in a form Foreman has not seen
@@ -3432,7 +3436,8 @@ P0)
 
 12.10. **API tokens.** A personal API token lets a program, such as an
 AI assistant or a script, act as the user who made it. Only the MCP
-endpoint (section 21) and the REST API (section 23) accept one. (P1)
+endpoint (section 21), the REST API (section 23) and the metrics endpoint
+(24.2) accept one. (P1)
 
 - **Creating.** On the API tokens page (`/settings/api-tokens`), a
   signed-in user names a token and picks its scope. Read is picked by
@@ -3443,14 +3448,18 @@ endpoint (section 21) and the REST API (section 23) accept one. (P1)
   REST API's base address (23.1). These are `FOREMAN_PUBLIC_URL` plus
   `/mcp` and `/api/v1` when it is set. Otherwise they use
   the request's host, and takes its scheme from `X-Forwarded-Proto` only
-  when the request comes from a trusted proxy (12.5). Foreman stores
-  only its hash (14.19).
-- **Scope**, fixed for the token's life, each including the one before:
+  when the request comes from a trusted proxy (12.5). For a metrics token
+  the page shows the address of `/metrics` instead, built the same way.
+  Foreman stores only its hash (14.19).
+- **Scope**, fixed for the token's life. Read, operate and admin each
+  include the one before:
   - **read**: the read tools (21.4);
   - **operate**: also the action tools (21.5) and chat (21.6);
   - **admin**: also the admin tools (21.7). These cover everything an
     admin can do in the UI except managing users, API tokens and MCP
-    access (21.2), plus the exclusions in 21.7.
+    access (21.2), plus the exclusions in 21.7;
+  - **metrics**: only `GET /metrics` (24.2). It stands apart from the
+    three above: it includes none of them, and none of them includes it.
 
   A token never does more than its owner may do at the time of the call
   (12.1).
@@ -3458,8 +3467,10 @@ endpoint (section 21) and the REST API (section 23) accept one. (P1)
   is refused, and its owner can renew it. **Revoked**: ended by its
   owner or an admin. It is refused, and this is final: it can never be
   renewed.
-- **Period.** Every token, whatever its scope, expires 30 days after it
-  was created or last renewed. This is not a setting.
+- **Period.** Every token except a metrics token expires 30 days after it
+  was created or last renewed. This is not a setting. A metrics token
+  never expires. It stays Valid until it is revoked, has no reminder or
+  banner, cannot be renewed, and the list shows its expiry as "Never".
 - **Renewing** restarts the 30 days from now and keeps the same secret,
   so the program needs no change. Only the owner renews, from a browser
   signed in by any method of 12.2, never through an API token. So a
@@ -3487,7 +3498,8 @@ endpoint (section 21) and the REST API (section 23) accept one. (P1)
   creation time, the start of its current period, the time it was
   revoked (if it was), its last use, and which reminders were sent in
   the current period. The state is worked out from these fields, never
-  stored. A user's tokens are deleted with the user. Audit entries keep
+  stored. Never expiring follows from the scope; no field stores it. A
+  user's tokens are deleted with the user. Audit entries keep
   both names.
 
 12.11. **Sign-in limits.** A username is allowed 5 failed attempts and an
@@ -3603,6 +3615,7 @@ reviews against.
 | Identity provider | The OIDC provider an operator configured (12.7) | Only the ID tokens it signs for this client; nothing else it sends |
 | Internet | Mod portal, image registry and its tag list, release list, GitHub's latest Foreman release, webhook targets; the Factorio wiki, which only a viewer's browser contacts, and only when an admin turns on its icons (14.10) | Nothing |
 | AI client | A program, usually an AI assistant, calling the MCP endpoint with an API token (section 21) | Only its token's scope; steerable by text it reads (14.12) |
+| Metrics reader | A program such as Prometheus reading `/metrics` with a metrics token | Only reading `/metrics` |
 | Player | Anyone who can reach the public mods page (9.16) | Nothing; may be a script |
 
 14.2. **Docker access is root on the host.** Whoever controls Foreman's
@@ -3893,8 +3906,9 @@ that opens a new tab points off the site, and a test checks it. (P0)
 protection against cross-site request forgery. A browser post is
 accepted only from Foreman's own origin, or from the origin of
 `FOREMAN_PUBLIC_URL` when that is set, which covers a proxy that
-rewrites the `Host` header. The MCP endpoint (`/mcp`) and the REST API
-(`/api/`) are the exceptions. Each takes only a bearer API token and never reads a cookie or
+rewrites the `Host` header. The MCP endpoint (`/mcp`), the REST API
+(`/api/`) and the metrics endpoint (`/metrics`, GET only) are the
+exceptions. Each takes only a bearer API token and never reads a cookie or
 trusted header. A browser does not send that header on its own, so a
 forged cross-site request carries no identity. It still refuses a
 request whose `Origin` header is present and is not one of the origins
@@ -3904,7 +3918,7 @@ above (14.19). (P0)
 secret, the game password, the factorio.com `username`, `password` and
 `token` keys of `server-settings.json`, `FOREMAN_SECRET_KEY`, webhook
 URLs, session tokens, and API token secrets) never appear in a log line,
-an API response, an error message, the audit log, or the UI. This
+a metric, an API response, an error message, the audit log, or the UI. This
 includes game log lines Foreman relays: it removes the RCON password,
 the game password and those factorio.com values from every line (8.6),
 parsing the line before it redacts so a short password cannot hide what
@@ -3948,7 +3962,9 @@ takes at most 10 seconds, reads at most 64 KB, and sends a `User-Agent` of
 "Foreman/" and its version, nothing about the user. Only `tag_name` is
 read; it is cut to version characters and must be major.minor.patch, and
 About links to the release page built from that version, never to an
-address GitHub sent. The answer is kept in memory only. A failure logs one
+address GitHub sent. The answer is kept in memory only. While its switch is on it also reads
+the factorio.com release list on the same schedule, with the release
+list's limits above (24.12). A failure logs one
 warning line and shows nothing. About names the release only when it is
 strictly newer than the running build's major.minor.patch (P1).
 Game icons from the wiki are the one request a viewer's browser makes
@@ -4146,12 +4162,12 @@ a condition for shipping sections 21 and 23. (P1)
   Each token may make 120 requests a minute (fixed window) with at most
   4 running at once. Beyond any of these limits the answer is 429 with
   `Retry-After`. Counts are in memory, and `/mcp` and `/api/` requests
-  count together. A request body is at most 4 MiB. On `/mcp` it holds
+  count together with `/metrics` requests. A request body is at most 4 MiB. On `/mcp` it holds
   one JSON-RPC message, on `/api/` one JSON object.
 - **Off means off.** While MCP access is off (21.2), every `/mcp`
   request gets 403 saying so, before its token is read. While REST API
   access is off (23.8), every `/api/` request does the same.
-- **Origin.** On `/mcp` and `/api/`, any request with an `Origin` header is refused
+- **Origin.** On `/mcp`, `/api/` and `/metrics`, any request with an `Origin` header is refused
   unless it is exactly the origin of `FOREMAN_PUBLIC_URL`. With that
   unset, any `Origin` is refused. Real MCP clients send none. The
   generic same-origin check is not enough here: under DNS rebinding (a
@@ -4163,30 +4179,59 @@ a condition for shipping sections 21 and 23. (P1)
   held in memory, so a Foreman restart voids them. A token holds at most
   10 at once, and an eleventh drops the oldest. A code is never logged.
 - **Forward-auth proxies.** A proxy that demands its own sign-in blocks
-  bearer clients. The operator guide says to either let `/mcp` and
-  `/api/` reach
+  bearer clients. The operator guide says to either let `/mcp`,
+  `/api/` and `/metrics` reach
   Foreman without proxy sign-in, or point the client at Foreman directly
   on a trusted network. It names no particular proxy. Trusted headers
-  are never read on `/mcp` or `/api/` (12.5).
+  are never read on `/mcp`, `/api/` or `/metrics` (12.5).
 - **Accepted risks.**
   - Renewing keeps the secret, so a leaked token must be revoked, not
     renewed.
   - A user removed at the proxy or the OIDC provider keeps their Valid
     tokens until those expire, at most 30 days later (renewing needs a
     browser sign-in), or until an admin revokes them.
+  - A metrics token never expires. A user removed at the proxy or the
+    OIDC provider keeps a working metrics token until an admin revokes
+    it. A leaked one shows who is online and the state of the worlds, and
+    nothing else. The token list shows each token's owner and last use.
   - The two-step confirm guards against mistakes, not against a steered
     client: an AI steered by player text can make both calls. The token
     page says this beside the admin scope and suggests the smallest
     scope that does the job.
 
+14.20. **Telemetry.** Logs and metrics never hold a secret (14.8), a
+player's network address, chat text or the game's own log lines. Text
+from players, mods, files or the game is cleaned before it is logged
+(15.4) or used as a label (24.9). Untrusted text goes in a field, never in
+a log message. Foreman's own pages never rely on another tool to escape
+these values. (P0)
+
 ## 15. Logging
 
-15.1. Foreman writes structured logs to standard output: time, level,
-event, and the world or user involved. (P0)
+15.1. Foreman writes structured logs to standard output, one line per
+event: a JSON object by default, or `key=value` text when
+`FOREMAN_LOG_FORMAT` is `text` (3.2). The keys `time`, `level`, `msg`,
+`world`, `user`, `player`, `client` and `error` keep their names and
+meanings. (P0)
 
 15.2. Logs never contain secrets (14.8), and never contain save or mod
 file contents. Game log lines are shown in the UI but not copied into
-Foreman's own log. (P0)
+Foreman's own log. Foreman's own join and leave lines
+(15.5) are not copies of the game's lines. (P0)
+
+15.3. Text from outside Foreman goes in a field, never in the message:
+player names, chat, world, save, mod and file names, request paths, and
+error text that may quote them. (P0)
+
+15.4. Every logged value, message included, has C0 and C1 control
+characters, DEL, Unicode bidirectional controls and invalid UTF-8 bytes
+replaced with U+FFFD before either format writes the line, so a player's
+name or a requested path cannot recolour or rewrite a line in `docker
+logs`. (P0)
+
+15.5. Foreman logs a `player joined` and a `player left` line at Info,
+with `world` and `player`, for each join and leave it sees (8.1). It never
+logs or exports a player's network address. (P1)
 
 ## 16. Performance and size
 
@@ -4670,6 +4715,24 @@ post at a time and the focus order of 17.24; a busy button that keeps its
 words and size (DESIGN 7.1); the same-page uploads with a progress bar
 over the drop zone (DESIGN 7.10); ADR 0041. Built; see STATUS.md, Epic 13.
 
+18.14. **Epic 14: Telemetry** (#1058). Section 24; the metrics scope
+and its never-expiring tokens (12.10, 14.19); `/time` every 20 seconds
+(8.15); the game release read in the update check (3.7, 14.10); JSON
+or text logs, cleaned values and join and leave lines (3.2, 15); 14.20.
+**Gate:** against real `factoriotools/factorio` containers on 1.1.110,
+2.0.77 and 2.1.24, using `curl` and a metrics token: with `auto_pause`
+off, `/metrics` shows the world `running`, its ticks rising and its UPS
+between 57 and 63 within 60 seconds of reaching InGame, and CPU and
+memory for the game container; with `auto_pause` on and nobody online,
+`foreman_game_paused` is 1, UPS is absent and the ticks stop; a
+snapshot adds 1 to the operation histogram's `snapshot` count; a
+`docker kill` of the game adds 1 to `foreman_game_crashes_total` and
+the state reads `crashed`. The same request without a token gets 401
+and with an admin token gets 403, and the metrics token gets 403 on
+`/mcp` and `/api/`. The game's log holds no `/c`, `/sc` or
+`/silent-command`, and neither the scrape nor Foreman's log holds the
+RCON password, the game password or the token.
+
 ## 19. Milestone gates
 
 At each gate the project stops and proves something before going further.
@@ -5043,9 +5106,127 @@ off, every `/api/` request is refused (14.19). (P1)
 
 23.9. **Shared limits.** The per-address failure limit and each token's
 120 requests a minute with at most 4 running at once (14.19) count
-`/mcp` and `/api/` requests together. (P1)
+`/mcp`, `/api/` and `/metrics` requests together. (P1)
 
 23.10. **OpenAPI.** `GET /api/v1/openapi.json` serves an OpenAPI 3.1
 document generated at startup from the same tool schemas, describing
 the tools the token's scope allows. It needs a token, like the tool
 list, and is never written by hand. (P1)
+
+## 24. Telemetry
+
+24.1. **Metrics endpoint.** Foreman serves Prometheus metrics at
+`GET /metrics` on its main listener, in the Prometheus text format, or
+OpenMetrics when the scraper asks for it. Any other method answers 405. (P1)
+
+24.2. **Who may read.** Only an API token whose scope is `metrics`
+(12.10), sent in `Authorization: Bearer`. Another scope gets 403, no
+token or a bad one gets 401, and a metrics token gets 403 on `/mcp` and
+`/api/`. The checks of 14.19 apply as on `/mcp`: the per-address failure
+limit, the token's own 120 requests a minute with at most 4 at once, and
+the Origin rule. The endpoint never reads a cookie, a session or a
+trusted header. It has no on or off switch: with no metrics token, nobody
+can read it, and revoking the token closes it at once. (P1)
+
+24.3. **A scrape only reads.** Answering `/metrics` never sends an RCON
+command, never calls Docker, never contacts the internet, and writes
+nothing but the token's last use (12.10). It reports what Foreman holds
+in memory, plus free space and the size of the save that loads next,
+read from the file system. Figures that need a walk of the snapshot
+folders are at most 5 minutes old. One collector that fails leaves its
+own metrics out and the rest of the answer stands. (P1)
+
+24.4. **A stable contract.** Every metric name starts with `foreman_`
+and carries its unit (`_seconds`, `_bytes`, `_total`). Foreman may add
+metrics and label values. It never renames or removes one, or changes
+what one means, without saying so in the release notes of a new major
+version. Prometheus's own Go and process metrics (`go_`, `process_`)
+come from the library as they are. (P1)
+
+24.5. **Worlds in labels.** A per-world metric's `world` label is the
+world's id (5.2), never its name, so a rename keeps the series and no
+name a person typed becomes a label. Game metrics cover every active
+world (3.4), so a second running world needs no new metric. Snapshot
+metrics cover every world that is not deleted. (P1)
+
+24.6. **The metrics.**
+
+| Metric | Type | Labels | Meaning |
+|---|---|---|---|
+| `foreman_game_state` | gauge | world, state | 1 for the current state of 7.1 (`stopped`, `starting`, `running`, `stopping`, `crashed`, `crash-looping`, `unknown`), 0 for each of the others |
+| `foreman_game_state_seconds` | gauge | world | Seconds since the state last changed |
+| `foreman_players_online` | gauge | world | Players online now (8.1) |
+| `foreman_player_online` | gauge | world, player | 1 per player online now (24.8) |
+| `foreman_game_ticks` | gauge | world | Game time in ticks, from plain `/time` (24.7) |
+| `foreman_game_ups` | gauge | world | Updates per second (24.7); absent while paused or unknown |
+| `foreman_game_paused` | gauge | world | 1 while Foreman knows the game is paused (24.7) |
+| `foreman_game_crashes_total` | counter | world, reason | Crashes by reason id of 8.7, or `unknown` |
+| `foreman_game_starts_total` | counter | world, result | Starts, restarts and switch starts: `ok`, `refused`, `failed` (7.13) |
+| `foreman_scheduled_restarts_total` | counter | outcome | `done`, `skipped` (players stayed online), `cancelled` (an admin's Cancel stop), `missed` (7.12) |
+| `foreman_game_cpu_seconds_total` | counter | world | CPU time the game container used, from Docker; starts again at each new container |
+| `foreman_game_memory_bytes` | gauge | world | Memory in use, as 7.2 shows it |
+| `foreman_game_memory_limit_bytes` | gauge | world | Docker's limit, which is the host's memory when none is set |
+| `foreman_game_oom_kills_total` | counter | world | Crashes named `out-of-memory` (8.7) |
+| `foreman_save_size_bytes` | gauge | world | Size of the save that loads next (7.11) |
+| `foreman_game_update_available` | gauge | world | 1 when the release list holds a stable game release newer than the world's version (24.12) |
+| `foreman_worlds` | gauge | state | Worlds by state: `ready`, `unfinished`, `archived`, `deleted` |
+| `foreman_snapshot_last_timestamp_seconds` | gauge | world | When the newest snapshot was taken |
+| `foreman_snapshots_bytes` | gauge | world | The space the world's snapshots add (6.12) |
+| `foreman_data_volume_free_bytes` | gauge | | Free space on the disk that holds the worlds (8.13) |
+| `foreman_operation_duration_seconds` | histogram | op, result | `start`, `stop`, `restart`, `switch`, `update`, `rollback`, `mods`, `restore`, `snapshot`, `import`, `purge`; result `ok`, `refused`, `failed` |
+| `foreman_build_info` | gauge | version, commit | Always 1 |
+| `foreman_start_time_seconds` | gauge | | When Foreman started |
+| `foreman_http_requests_total` | counter | route, code | Requests by route (24.10) and status |
+| `foreman_http_request_duration_seconds` | histogram | route | Time to answer |
+| `foreman_signin_refused_total` | counter | reason | `password`, `rate-limited`, `busy`, `oidc`, `header-network` |
+| `foreman_api_calls_total` | counter | tool, scope, result | MCP and REST tool calls: `ok`, `refused`, `error`. Never the token or its name |
+| `foreman_upstream_requests_total` | counter | service, result | `mod-portal`, `factorio-releases`, `docker-hub`, `github`; result `ok`, `http-error`, `failed` |
+| `foreman_upstream_duration_seconds` | histogram | service | Time per request |
+| `foreman_update_available` | gauge | component | `foreman`: 1 when the update check (14.10) found a newer release |
+
+Histogram buckets, in seconds: HTTP 0.005, 0.01, 0.025, 0.05, 0.1,
+0.25, 0.5, 1, 2.5, 5, 10, 30, 60; upstream 0.1, 0.25, 0.5, 1, 2.5, 5,
+10, 30, 60, 300; operations 1, 5, 10, 30, 60, 120, 300, 600, 1800,
+3600. (P1)
+
+24.7. **Ticks, UPS and pause.** Every 20 seconds while a game is in
+game, Foreman sends plain `/time` and `/players online` over RCON, never
+Lua, so achievements stay on (8.15). Ticks are the `/time` seconds times
+60. UPS is the change in ticks divided by the wall-clock seconds between
+two readings of the same run, so it is good to about 3 UPS. A start, a
+switch, a restart, re-attaching after Foreman restarts, or a failed
+reading gives no UPS until two good readings follow. `foreman_game_paused`
+is 1 while the run was started with `auto_pause` on and nobody is online.
+UPS is then absent rather than 0. An admin's pause with players online
+reads 0 UPS with paused at 0: without Lua it cannot be told apart from a
+frozen game, and this is accepted. (P1)
+
+24.8. **Players in metrics.** Only players online now: one series each,
+value 1, removed when they leave. There is no player history, no
+per-player counter and no address in metrics; joins and leaves with
+names go to the log (15.5). A name is cleaned (24.9). Names that clean
+to the same text share one series. At most 200 player series per world;
+`foreman_players_online` still counts everyone. (P1)
+
+24.9. **Label values from outside.** A label value that comes from the
+game, today only a player's name, has every C0 and C1 control character,
+DEL, Unicode bidirectional control and invalid UTF-8 byte replaced with
+U+FFFD, and is cut to 64 bytes at a character boundary. A value that is
+empty afterwards is left out. Every other label value comes from a fixed
+list in 24.6, a world id, a route pattern, a tool name or Foreman's own
+version. (P0)
+
+24.10. **Routes.** The `route` label is the pattern the router matched,
+such as `GET /worlds/{id}`, or `unmatched`. It is never the request's
+path or query. (P1)
+
+24.11. **Never in metrics.** No secret (14.8), no token or token name, no
+user name, no player address, no chat, no log line, and no world, save,
+mod or file name. (P0)
+
+24.12. **Game updates.** While the update check is on (13.1), it also
+reads the factorio.com release list on the same schedule (14.10) and
+keeps the newest stable version in memory. A world's
+`foreman_game_update_available` is 1 when that version is newer than the
+world's pinned version, for each active world, and absent until the
+first good read. A failed read keeps the last answer. (P1)
