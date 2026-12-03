@@ -400,10 +400,7 @@ func TestMetricsScrapeStoppedWorld(t *testing.T) {
 	if got := one(t, all, "foreman_game_state", map[string]string{"world": id, "state": "stopped"}); got != 1 {
 		t.Errorf("stopped %v", got)
 	}
-	if got := one(t, all, "foreman_players_online", w); got != 0 {
-		t.Errorf("players %v", got)
-	}
-	for _, name := range []string{"foreman_player_online", "foreman_game_ticks", "foreman_game_ups",
+	for _, name := range []string{"foreman_players_online", "foreman_player_online", "foreman_game_ticks", "foreman_game_ups",
 		"foreman_game_cpu_seconds_total", "foreman_game_memory_bytes", "foreman_game_memory_limit_bytes",
 		"foreman_game_update_available", "foreman_snapshot_last_timestamp_seconds"} {
 		absent(t, all, name, w)
@@ -480,6 +477,27 @@ func TestMetricsPlayerLabels(t *testing.T) {
 	// The first 200 distinct names are kept, in the game's order.
 	one(t, all, "foreman_player_online", map[string]string{"world": id, "player": "p197"})
 	absent(t, all, "foreman_player_online", map[string]string{"world": id, "player": "p198"})
+}
+
+// SPEC 24.6, 24.8: an unknown list (nil) gives no player count and no
+// names; an empty one is nobody online.
+func TestMetricsPlayersUnknownOrNobody(t *testing.T) {
+	hn := newHarness(t, nil)
+	id := metricsWorld(t, hn, "Base", 10)
+	st := runningStatus(id)
+	hn.srv().metrics.status = func(string) game.Status { return st }
+	secret := metricsSecret(t, hn)
+	w := map[string]string{"world": id}
+	st.Online = nil
+	all := samples(t, scrape(t, hn, secret))
+	absent(t, all, "foreman_players_online", w)
+	absent(t, all, "foreman_player_online", w)
+	st.Online = []string{}
+	all = samples(t, scrape(t, hn, secret))
+	if got := one(t, all, "foreman_players_online", w); got != 0 {
+		t.Errorf("nobody online: %v", got)
+	}
+	absent(t, all, "foreman_player_online", w)
 }
 
 // SPEC 24.3: snapshot figures are kept for 5 minutes, then read again.

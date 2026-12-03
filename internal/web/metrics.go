@@ -182,9 +182,13 @@ func (c *scrapeCollector) collectGame(ch chan<- prometheus.Metric, id, newestGam
 	if !st.StateSince.IsZero() {
 		gauge(telemetry.GameStateSeconds, max(time.Since(st.StateSince).Seconds(), 0))
 	}
-	gauge(telemetry.PlayersOnline, float64(len(st.Online)))
-	for _, name := range playerLabels(st.Online) {
-		gauge(telemetry.PlayerOnline, 1, name)
+	// A nil list is unknown, so neither the count nor the names are given;
+	// an empty one is nobody online.
+	if st.Online != nil {
+		gauge(telemetry.PlayersOnline, float64(len(st.Online)))
+		for _, name := range playerLabels(st.Online) {
+			gauge(telemetry.PlayerOnline, 1, name)
+		}
 	}
 	if st.TicksKnown {
 		gauge(telemetry.GameTicks, float64(st.Ticks))
