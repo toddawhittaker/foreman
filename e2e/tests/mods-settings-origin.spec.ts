@@ -137,14 +137,14 @@ for (const [dep, chosen] of [["fmtest", ["fake-planet", "fmtest"]], ["? fmtest",
 test.describe("without script", () => {
   test.use({ javaScriptEnabled: false });
 
-  // SPEC 9.6: the form is loaded by script, so without it a link asks the server to read it first.
-  test("a link reaches the form", async ({ page, foreman, fakeGame }) => {
+  // SPEC 9.6, 14.7: the form is loaded by script, so without it a button posts to have the server read it first.
+  test("a button reaches the form", async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!, ["fmtest"]);
     await page.goto("/worlds/base/mods/settings");
-    // No script, no request: the page does not say it is loading, and the link is there.
+    // No script, no request: the page does not say it is loading, and the button is there.
     await expect(page.getByText("Reading the mods' settings")).toBeHidden();
-    await expect(page.getByRole("link", { name: "Show the settings when they are ready" })).toBeVisible();
-    await page.getByRole("link", { name: "Show the settings when they are ready" }).click();
+    await expect(page.getByRole("button", { name: "Show the settings when they are ready" })).toBeVisible();
+    await page.getByRole("button", { name: "Show the settings when they are ready" }).click();
     await expect(page.getByLabel("Startup integer")).toBeVisible(live);
     await expect(group(page, "FM test").locator(".mod-origin")).toHaveText("Required by Fake planet");
   });

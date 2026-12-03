@@ -136,7 +136,7 @@ test("a world with only built-in mods skips step 3 and marks it (none)", { tag: 
 
 test.describe("step 3 without script", () => {
   test.use({ javaScriptEnabled: false });
-  test("the page claims no load and its link has the server read the form", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+  test("the page claims no load and its button has the server read the form", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
     const id = await modded(page, foreman, fakeGame!);
     await page.goto(stepPath(id));
     // As on the mod settings page (SPEC 9.6): no loading words without script.
