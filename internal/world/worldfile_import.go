@@ -16,6 +16,7 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/gamesettings"
 	"github.com/toddawhittaker/foreman/internal/mapgen"
+	"github.com/toddawhittaker/foreman/internal/savefile"
 	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
@@ -223,7 +224,8 @@ func (wf *worldFile) check(lim WorldFileLimits) error {
 	if !info.Mode().IsRegular() || size <= 0 || size > MaxWorldFile {
 		return ErrWorldFileBad
 	}
-	if zipEntriesOver(wf.f, size, maxWorldFileEntries) {
+	// Measure the directory before zip.NewReader builds it (SPEC 14.6).
+	if savefile.DirOver(wf.f, size, maxWorldFileEntries, savefile.MaxZipDirBytes) {
 		return ErrWorldFileBad
 	}
 	zr, err := zip.NewReader(wf.f, size)
@@ -420,11 +422,31 @@ func (wf *worldFile) extract(ctx context.Context, dst *os.Root, name string) err
 		if err := extractEntry(dst, f.e, f.limit); err != nil {
 			return err
 		}
+		if path.Dir(f.e.Name) == SavesDir {
+			if err := checkEmbeddedSave(dst, f.e.Name); err != nil {
+				return err
+			}
+		}
 	}
 	if wf.server == nil {
 		return writeNewServerSettings(dst, name)
 	}
 	return writeFileAtomicMode(dst, path.Join(ConfigDir, ServerSettingsFile), wf.server)
+}
+
+// checkEmbeddedSave refuses a save from the world file whose zip directory
+// is over the limits every save reader applies, so the world never holds a
+// save that would cost Foreman that memory on each later read (SPEC 14.6).
+func checkEmbeddedSave(dst *os.Root, name string) error {
+	f, info, err := openRegular(dst, name)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	if savefile.CheckZipDir(f, info.Size()) != nil {
+		return ErrWorldFileBad
+	}
+	return nil
 }
 
 // extractEntry writes one entry through a temp file, refusing it once it
@@ -459,13 +481,22 @@ func extractEntry(dst *os.Root, e *zip.File, limit int64) error {
 		err = dst.Chtimes(temp, e.Modified, e.Modified)
 	}
 	if err == nil {
-		err = Commit(dst, temp, e.Name)
+		beforeExtractCommit(dst, e.Name)
+		// Two names that differ only in case are one file on a case-folding
+		// volume: the second must not replace the first unseen (SPEC 5.14).
+		if err = CommitNew(dst, temp, e.Name); errors.Is(err, fs.ErrExist) {
+			err = ErrWorldFileBad
+		}
 	}
 	if err != nil {
 		_ = dst.Remove(temp)
 	}
 	return err
 }
+
+// beforeExtractCommit runs just before extractEntry publishes a file; a test
+// uses it to stand in for a case-folding volume where the name is taken.
+var beforeExtractCommit = func(*os.Root, string) {}
 
 // entryReader notes whether reading an entry failed, so extractEntry can
 // tell a damaged file from a failed write.

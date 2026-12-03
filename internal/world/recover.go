@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -22,8 +23,13 @@ func (m *Manager) Recover(log *slog.Logger) error {
 	if err := m.finishSwaps(log); err != nil {
 		return err
 	}
-	for _, dir := range []string{m.dirs.Worlds, m.dirs.Snapshots} {
-		if err := removeLeftovers(dir, log); err != nil {
+	// A world sits one level into the worlds folder and a snapshot's copy
+	// of one two levels into the snapshots folder.
+	for _, d := range []struct {
+		dir   string
+		depth int
+	}{{m.dirs.Worlds, 1}, {m.dirs.Snapshots, 2}} {
+		if err := removeLeftovers(d.dir, d.depth, log); err != nil {
 			return err
 		}
 	}
@@ -79,8 +85,11 @@ func narrowFolders(root *os.Root, dir string, depth int) error {
 }
 
 // removeLeftovers deletes every file or folder under dir whose name starts
-// with a leftover prefix.
-func removeLeftovers(dir string, log *slog.Logger) error {
+// with a leftover prefix and that sits where Foreman puts its work in
+// progress (leftoverPlace). Each world or snapshot copy is worldDepth
+// levels below dir. A name deeper inside, such as a folder mod's own file,
+// is the world's and is kept.
+func removeLeftovers(dir string, worldDepth int, log *slog.Logger) error {
 	root, err := openFolder(dir)
 	if err != nil {
 		return err
@@ -91,11 +100,19 @@ func removeLeftovers(dir string, log *slog.Logger) error {
 		if err != nil {
 			return err
 		}
-		if p != "." && isLeftover(d.Name()) {
+		if p == "." {
+			return nil
+		}
+		if isLeftover(d.Name()) && leftoverPlace(p, worldDepth) {
 			found = append(found, p)
 			if d.IsDir() {
 				return fs.SkipDir
 			}
+			return nil
+		}
+		// Nothing deeper can be Foreman's, so the walk stops there.
+		if d.IsDir() && !leftoverPlace(p+"/x", worldDepth) {
+			return fs.SkipDir
 		}
 		return nil
 	})
@@ -109,6 +126,22 @@ func removeLeftovers(dir string, log *slog.Logger) error {
 		log.Info("removed leftover from an interrupted operation", "path", path.Join(dir, p))
 	}
 	return nil
+}
+
+// leftoverPlace reports whether p, a slash path worldDepth levels above a
+// world folder's own, is where Foreman puts work in progress: anywhere
+// above or in a world folder, and in its saves, mods and config folders.
+// Below those, as inside a folder mod, a name is the world's own file
+// whatever it starts with (SPEC 5.14, 6.1).
+func leftoverPlace(p string, worldDepth int) bool {
+	seg := strings.Split(p, "/")
+	switch {
+	case len(seg) <= worldDepth+1:
+		return true
+	case len(seg) == worldDepth+2:
+		return slices.Contains([]string{SavesDir, ModsDir, ConfigDir}, seg[worldDepth])
+	}
+	return false
 }
 
 func isLeftover(name string) bool {

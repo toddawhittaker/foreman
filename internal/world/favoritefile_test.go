@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/toddawhittaker/foreman/internal/savefile"
 )
 
 // exportedFavorite makes a favorite with every settings file and mods, and
@@ -204,5 +206,57 @@ func TestFavoriteImportReservesWhatItWrites(t *testing.T) {
 	}
 	if entries, err := os.ReadDir(f.dir); err != nil || len(entries) != 0 {
 		t.Errorf("favorites folder holds %v (err %v), want nothing", entries, err)
+	}
+}
+
+// SPEC 14.6: a favorite file whose directory is far larger than its few
+// files need is refused before it is read; the same file with short
+// comments is imported.
+func TestFavoriteImportRefusesAHugeDirectory(t *testing.T) {
+	build := func(comment int) []byte {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		for _, e := range [][2]string{{FavoriteFormatFile, goodFormat}, {FavoriteFile, goodDesc("")}} {
+			w, err := zw.CreateHeader(&zip.FileHeader{Name: e[0], Method: zip.Deflate, Comment: strings.Repeat("c", comment)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write([]byte(e[1])); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	f, _ := newTestFavorites(t)
+	if _, err := f.Import(context.Background(), build(0xffff)); !errors.Is(err, ErrFavoriteFileBad) {
+		t.Fatalf("long comments: %v, want ErrFavoriteFileBad", err)
+	}
+	if _, err := f.Import(context.Background(), build(10)); err != nil {
+		t.Fatalf("short comments: %v", err)
+	}
+}
+
+// SPEC 14.6: a favorite file listing more entries than a favorite can hold
+// is refused before its directory is built.
+func TestFavoriteZipEntryLimit(t *testing.T) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for i := 0; i <= maxFavoriteZipEntries; i++ {
+		if _, err := zw.Create(FavoriteFile); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !savefile.DirOver(bytes.NewReader(buf.Bytes()), int64(buf.Len()), maxFavoriteZipEntries, maxFavoriteZipDirBytes) {
+		t.Fatal("the directory check passed a favorite of too many entries")
+	}
+	f, _ := newTestFavorites(t)
+	if _, err := f.Import(context.Background(), buf.Bytes()); !errors.Is(err, ErrFavoriteFileBad) {
+		t.Fatalf("got %v, want ErrFavoriteFileBad", err)
 	}
 }
