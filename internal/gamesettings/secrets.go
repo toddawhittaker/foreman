@@ -51,6 +51,48 @@ func StripSecrets(b []byte) (stripped []byte, set map[string]bool) {
 	return rebuild(b, root, func(m member) bool { return !isSecretKey(m.key) }), set
 }
 
+// StripSecretsKeepLines is StripSecrets for text an admin typed and is
+// shown again: each secret member gives way to the line breaks it spanned,
+// so every other line keeps its number and an error can still name it.
+// Input that is not one JSON object yields nil.
+func StripSecretsKeepLines(b []byte) []byte {
+	if len(b) > MaxBytes {
+		return nil
+	}
+	root, fe := parse(b)
+	if fe != nil {
+		return nil
+	}
+	var out bytes.Buffer
+	out.Write(b[:root.start+1])
+	rest := root.start + 1
+	first := true
+	for _, m := range root.members {
+		rest = m.node.end
+		if isSecretKey(m.key) {
+			out.Write(lineBreaks(b[m.lead:m.node.end]))
+			continue
+		}
+		seg := b[m.lead:m.keyStart]
+		if i := bytes.IndexByte(seg, ','); i >= 0 {
+			out.Write(lineBreaks(seg[:i]))
+			seg = seg[i+1:]
+		}
+		if !first {
+			out.WriteByte(',')
+		}
+		first = false
+		out.Write(seg)
+		out.Write(b[m.keyStart:m.node.end])
+	}
+	out.Write(b[rest:])
+	return out.Bytes()
+}
+
+func lineBreaks(b []byte) []byte {
+	return bytes.Repeat([]byte{'\n'}, bytes.Count(b, []byte{'\n'}))
+}
+
 // MergeSecrets puts back into edited every secret key that current has a
 // value for and edited lacks, so saving what StripSecrets produced keeps the
 // secrets. A secret key present in edited wins, which is how an admin sets,

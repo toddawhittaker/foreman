@@ -137,8 +137,17 @@ func (h *settingsHandlers) handleRawPreview(w http.ResponseWriter, r *http.Reque
 	}
 	if errs := gamesettings.Validate(gamesettings.FileServerSettings, sw.line, []byte(content)); len(errs) > 0 {
 		p := h.rawPage(sw, sw.text())
-		p.Text, p.Unreadable = content, false
-		p.Errors, p.ErrorLines = rawProblems(errs, content)
+		// The editor and its quotes show the typed text only once the
+		// secrets typed into it are out, line numbers kept. Text that is not
+		// JSON cannot be cleaned, so the editor keeps the saved text and the
+		// errors name their lines without quoting them (SPEC 11.4, 14.8).
+		if safe := gamesettings.StripSecretsKeepLines([]byte(content)); safe != nil {
+			p.Text, p.Unreadable = string(safe), false
+			p.Errors, p.ErrorLines = rawProblems(errs, p.Text)
+		} else {
+			p.Errors, p.ErrorLines = rawProblems(errs, "")
+			clear(p.ErrorLines)
+		}
 		s.page(w, r, http.StatusBadRequest, u.Username, p)
 		return
 	}

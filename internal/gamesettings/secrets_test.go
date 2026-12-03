@@ -164,3 +164,44 @@ func TestStripSecretsOnExampleFile(t *testing.T) {
 		t.Error("comment keys were lost")
 	}
 }
+
+// SPEC 11.2, 11.4: text echoed back to the raw editor keeps no secret key,
+// stays one JSON object, and keeps every other line where it was, so an
+// error's line number still names the right line.
+func TestStripSecretsKeepLines(t *testing.T) {
+	tests := []string{
+		"{\n  \"name\": \"x\",\n  \"game_password\": \"pw\",\n  \"max_players\": 1\n}\n",
+		"{\"game_password\": \"pw\", \"max_players\": \"ten\",\n  \"token\":\n    \"tk\"\n}",
+		"{\n  \"name\": \"x\"\n  , \"password\": \"pw\"\n  , \"username\": \"u\"\n}",
+		"{\"token\": \"tk\"}",
+		"{\n  \"password\": \"a\",\n  \"password\": \"b\"\n}\n",
+		"{}",
+	}
+	for _, in := range tests {
+		out := StripSecretsKeepLines([]byte(in))
+		if out == nil {
+			t.Fatalf("%q: nil", in)
+		}
+		for _, s := range []string{"pw", "tk", `"u"`, `"a"`, `"b"`, "password", "token", "username"} {
+			if strings.Contains(string(out), s) {
+				t.Errorf("%q kept %q: %q", in, s, out)
+			}
+		}
+		if strings.Count(string(out), "\n") != strings.Count(in, "\n") {
+			t.Errorf("%q changed its line count: %q", in, out)
+		}
+		var v map[string]any
+		if err := json.Unmarshal(out, &v); err != nil {
+			t.Errorf("%q gave invalid JSON %q: %v", in, out, err)
+		}
+		inLines, outLines := strings.Split(in, "\n"), strings.Split(string(out), "\n")
+		for i, l := range inLines {
+			if strings.Contains(l, "max_players") && !strings.Contains(outLines[i], "max_players") {
+				t.Errorf("%q moved line %d: %q", in, i+1, out)
+			}
+		}
+	}
+	if StripSecretsKeepLines([]byte(`{"password": "pw",`)) != nil {
+		t.Error("malformed text was returned")
+	}
+}

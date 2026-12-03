@@ -41,3 +41,30 @@ func TestSettingsRawEditorNamesTheLinesForTheCaret(t *testing.T) {
 		t.Errorf("a missing key was given a line:\n%s", body)
 	}
 }
+
+// SPEC 11.2, 11.4, 14.8: a refused raw edit shows its text again without
+// the secrets typed into it, quotes no line that held one, and still names
+// the right lines; postAs fails on any secret in the answer.
+func TestSettingsRawRefusalShowsNoTypedSecret(t *testing.T) {
+	r := newSettingsRig(t)
+	path := r.path("/raw/server-settings.json")
+
+	sameLine := "{\n  \"name\": \"x\",\n  \"game_password\": \"newpass-typed\", \"max_players\": \"ten\",\n" +
+		"  \"token\": \"newpass-typed\",\n  \"auto_pause\": 3,\n  \"description\": \"\",\n" +
+		"  \"visibility\": {\"public\": false, \"lan\": true}\n}\n"
+	body := r.postAs(r.cookie, path, url.Values{"content": {sameLine}}).Body.String()
+	for _, want := range []string{`data-error-lines="3,5"`, "max_players", "auto_pause"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("refused editor lacks %q:\n%s", want, body)
+		}
+	}
+
+	// Text that is not JSON cannot be cleaned, so the editor goes back to
+	// the saved file and the error names the line without quoting it.
+	malformed := "{\n  \"name\": \"x\",\n  \"game_password\": \"newpass-typed\" \"max_players\": 1\n}\n"
+	rec := r.postAs(r.cookie, path, url.Values{"content": {malformed}})
+	body = rec.Body.String()
+	if rec.Code != 400 || !strings.Contains(body, "Family base") || strings.Contains(body, `data-error-lines="3"`) {
+		t.Errorf("malformed refusal: %d\n%s", rec.Code, body)
+	}
+}
