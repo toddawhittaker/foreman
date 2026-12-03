@@ -415,7 +415,7 @@ func TestReadTerritoriesRefusesANamedPipe(t *testing.T) {
 func TestReadPreviewsRefusesANamedPipe(t *testing.T) {
 	base := fifoAt(t, "nauvis.png")
 	err := failsPromptly(t, func() error {
-		_, err := readPreviews(base, "p", []string{"nauvis"})
+		_, err := readPreviews(base, "p", []string{"nauvis"}, PreviewSizeDefault)
 		return err
 	})
 	if err == nil {
