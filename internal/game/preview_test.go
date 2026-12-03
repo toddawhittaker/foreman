@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/binary"
 	"errors"
+	"hash/crc32"
+	"image"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -429,14 +432,14 @@ func TestReadPreviewsRefusesWhatIsNotAPicture(t *testing.T) {
 		}
 	}
 	put("nauvis.png", []byte("not a png"))
-	if _, err := readPreviews(base, "p", []string{"nauvis"}); err == nil {
+	if _, err := readPreviews(base, "p", []string{"nauvis"}, PreviewSizeDefault); err == nil {
 		t.Error("a file that is not a PNG was accepted")
 	}
 	put("nauvis.png", append(append([]byte{}, pngSignature...), make([]byte, MaxPreviewPNG)...))
-	if _, err := readPreviews(base, "p", []string{"nauvis"}); err == nil {
+	if _, err := readPreviews(base, "p", []string{"nauvis"}, PreviewSizeDefault); err == nil {
 		t.Error("a picture over the cap was accepted")
 	}
-	if _, err := readPreviews(base, "p", []string{"gleba"}); err == nil {
+	if _, err := readPreviews(base, "p", []string{"gleba"}, PreviewSizeDefault); err == nil {
 		t.Error("a missing picture was accepted")
 	}
 }
@@ -556,5 +559,51 @@ func TestPreviewRefusesTooManyWaiters(t *testing.T) {
 	}
 	if time.Since(start) > PreviewWait/2 {
 		t.Error("the extra preview waited instead of being refused at once")
+	}
+}
+
+// pngDeclaring is a small, valid PNG whose header says it is w by h pixels:
+// a one-pixel picture with its IHDR sizes rewritten and its checksum fixed.
+func pngDeclaring(t *testing.T, w, h uint32) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
+	out := b.Bytes()
+	// The signature (8), the IHDR length (4) and type (4), then width, height.
+	binary.BigEndian.PutUint32(out[16:], w)
+	binary.BigEndian.PutUint32(out[20:], h)
+	binary.BigEndian.PutUint32(out[29:], crc32.ChecksumIEEE(out[12:29]))
+	return out
+}
+
+// SPEC 5.6, 14.1, 14.6: a picture whose header claims more pixels than the
+// size asked for is refused before anything decodes it, so a small file
+// cannot make Foreman allocate a huge raster. A picture of the size asked
+// for still reads.
+func TestReadPreviewsRefusesPicturesLargerThanAsked(t *testing.T) {
+	base, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = base.Close() }()
+	if err := base.Mkdir("p", 0o750); err != nil {
+		t.Fatal(err)
+	}
+	put := func(b []byte) {
+		if err := base.WriteFile(filepath.Join("p", "nauvis.png"), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct{ w, h uint32 }{{100000, 100000}, {1280, 1281}, {1281, 1280}, {0, 1280}} {
+		put(pngDeclaring(t, c.w, c.h))
+		if _, err := readPreviews(base, "p", []string{"nauvis"}, 1280); err == nil {
+			t.Errorf("a picture declaring %dx%d was accepted for 1280", c.w, c.h)
+		}
+	}
+	put(pngDeclaring(t, 1280, 1280))
+	if _, err := readPreviews(base, "p", []string{"nauvis"}, 1280); err != nil {
+		t.Errorf("a picture of the size asked for was refused: %v", err)
 	}
 }

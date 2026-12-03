@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/png"
 	"io/fs"
 	"os"
 	"path"
@@ -239,7 +240,7 @@ func (c *Controller) Preview(ctx context.Context, req PreviewRequest) ([]PNG, er
 		if err := container(spec); err != nil {
 			return err
 		}
-		pngs, err = readPreviews(base, name, req.Planets)
+		pngs, err = readPreviews(base, name, req.Planets, req.size())
 		return err
 	})
 	if err != nil {
@@ -735,9 +736,12 @@ func (c *Controller) removeStalePreviews(ctx context.Context, base *os.Root) {
 var pngSignature = []byte("\x89PNG\r\n\x1a\n")
 
 // readPreviews reads the picture of each planet, at most MaxPreviewPNG bytes
-// each, and checks it is a PNG. Each must be a regular file, so a named pipe
-// the game left cannot hold the preview slot (SPEC 14.1).
-func readPreviews(base *os.Root, dir string, planets []string) ([]PNG, error) {
+// each, and checks it is a PNG of at most size pixels a side. Only the
+// header is read for that, so a small file that claims a huge picture is
+// refused before anything decodes it (SPEC 14.1, 14.6). Each must be a
+// regular file, so a named pipe the game left cannot hold the preview slot
+// (SPEC 14.1).
+func readPreviews(base *os.Root, dir string, planets []string, size int) ([]PNG, error) {
 	root, err := base.OpenRoot(dir)
 	if err != nil {
 		return nil, err
@@ -749,9 +753,15 @@ func readPreviews(base *os.Root, dir string, planets []string) ([]PNG, error) {
 		if err != nil {
 			return nil, fmt.Errorf("the game made no usable picture of %s: %w", p, err)
 		}
-		switch {
-		case !bytes.HasPrefix(data, pngSignature):
+		if !bytes.HasPrefix(data, pngSignature) {
 			return nil, fmt.Errorf("the picture of %s is not a PNG", p)
+		}
+		cfg, err := png.DecodeConfig(bytes.NewReader(data))
+		if err != nil {
+			return nil, fmt.Errorf("the picture of %s is not a PNG: %w", p, err)
+		}
+		if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > size || cfg.Height > size {
+			return nil, fmt.Errorf("the picture of %s is %dx%d pixels, larger than the %d asked for", p, cfg.Width, cfg.Height, size)
 		}
 		out = append(out, PNG{Planet: p, Data: data})
 	}
