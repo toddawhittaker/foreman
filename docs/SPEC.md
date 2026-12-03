@@ -2428,8 +2428,9 @@ they were last seen. (P1)
 as hours and minutes. It is `game.tick`, which the game's `/time` command
 reports. While the game runs it comes from plain `/time` over RCON, never
 from Lua, so achievements stay on; Foreman asks every 20 seconds while the game is
-in game (24.7) and at each finished save, and writes the figure into the
-players record (8.14) at most once a minute. `/time` reports hours, minutes and seconds, so the
+in game (24.7) and at each finished save. A reading at a finished save is
+always written into the players record (8.14); the 20-second readings
+write it at most once a minute. `/time` reports hours, minutes and seconds, so the
 figure is true to the second; a map at tick 0 answers with nothing, which
 is a play time of zero, and a good read of a save at tick 0 is zero too
 (Todd's ruling, 2026-11-28). Any other reply in a form Foreman has not seen
@@ -5132,8 +5133,8 @@ can read it, and revoking the token closes it at once. (P1)
 command, never calls Docker, never contacts the internet, and writes
 nothing but the token's last use (12.10). It reports what Foreman holds
 in memory, plus free space and the size of the save that loads next,
-read from the file system. Figures that need a walk of the snapshot
-folders are at most 5 minutes old. One collector that fails leaves its
+read from the file system. Figures that need a walk of the world or
+snapshot folders are at most 5 minutes old. One collector that fails leaves its
 own metrics out and the rest of the answer stands. (P1)
 
 24.4. **A stable contract.** Every metric name starts with `foreman_`
@@ -5187,7 +5188,13 @@ metrics cover every world that is not deleted. (P1)
 Histogram buckets, in seconds: HTTP 0.005, 0.01, 0.025, 0.05, 0.1,
 0.25, 0.5, 1, 2.5, 5, 10, 30, 60; upstream 0.1, 0.25, 0.5, 1, 2.5, 5,
 10, 30, 60, 300; operations 1, 5, 10, 30, 60, 120, 300, 600, 1800,
-3600. (P1)
+3600.
+
+`foreman_game_state_seconds` starts again when Foreman restarts. The
+`snapshot` operation also counts the automatic "Before ..." snapshots
+taken inside a restore, an update, a switch or a mod change. An action
+refused before its operation began counts with a duration of 0, and a
+start that a stop asked for before it began counts as refused. (P1)
 
 24.7. **Ticks, UPS and pause.** Every 20 seconds while a game is in
 game, Foreman sends plain `/time` and `/players online` over RCON, never
@@ -5222,11 +5229,15 @@ path or query. (P1)
 
 24.11. **Never in metrics.** No secret (14.8), no token or token name, no
 user name, no player address, no chat, no log line, and no world, save,
-mod or file name. (P0)
+mod or file name. The world id of 24.5 is made from the name when the
+world is created (5.2), so a label may echo it; what this rule forbids is
+the display name as typed and any later rename. (P0)
 
 24.12. **Game updates.** While the update check is on (13.1), it also
 reads the factorio.com release list on the same schedule (14.10) and
 keeps the newest stable version in memory. A world's
 `foreman_game_update_available` is 1 when that version is newer than the
 world's pinned version, for each active world, and absent until the
-first good read. A failed read keeps the last answer. (P1)
+first good read. A failed read keeps the last answer. A build without a
+release version never runs the update check, so the metric never appears
+on one. (P1)

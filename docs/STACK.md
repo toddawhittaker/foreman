@@ -62,9 +62,12 @@ is a copy and goes stale if they change without it.
   standard library cannot draw text. A committed subset of Noto Sans CJK
   SC Bold (OFL licence, 2.5 KB) covers the Chinese labels (ADR 0011).
 - `github.com/prometheus/client_golang` v1.25.0, direct from Epic 14, for
-  `/metrics` (SPEC 24). It brings in `client_model`, `common`, `procfs`,
-  `google.golang.org/protobuf`, `xxhash`, `perks`, `goautoneg` and
-  `klauspost/compress`, all indirect.
+  `/metrics` (SPEC 24). It brings in `prometheus/client_model` v0.6.3,
+  `prometheus/common` v0.72.0, `prometheus/procfs` v0.22.0,
+  `google.golang.org/protobuf` v1.36.12, `cespare/xxhash/v2` v2.3.0,
+  `beorn7/perks` v1.0.1 and `munnerz/goautoneg`, all indirect.
+  `klauspost/compress` is not compiled in: only the opt-in
+  `promhttp/zstd` package imports it, and Foreman does not.
 - govulncheck v1.9.0, run by `make vuln`.
 - CI: GitHub Actions on the `ubuntu-24.04` runner. Every action is
   pinned to a full commit: `actions/checkout` v7.0.1,
@@ -338,6 +341,13 @@ Rejected:
 
 - Image under 30 MB compressed (SPEC 16.1).
 - Under 50 MB of memory when idle (SPEC 16.2).
+
+Measured at the end of Epic 14: the image is 13.3 MB compressed in CI
+(52.6 MB unpacked). A fresh container with an empty data directory idles
+at about 113 MiB by `docker stats` (141 MB resident), so the memory
+target is missed. `main` before Epic 14 measured 104 MiB (131 MB
+resident) the same way, so the target was already missed; the
+Prometheus library and its collectors add about 9 MiB.
 
 ## 12. Smaller choices
 
