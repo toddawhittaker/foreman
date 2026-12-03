@@ -31,41 +31,55 @@ const (
 	PathModSettingsForm = "/worlds/{id}/mods/settings/form"
 )
 
-// modSettingsWaitQuery asks for the whole page with the form in it, so the
-// server waits for the settings run.
-const modSettingsWaitQuery = "wait"
-
 func modSettingsEditPath(id string) string { return modsPath(id) + "/settings" }
 
 // modSettingDefs reads a world's setting definitions; tests replace it.
 var modSettingDefs = (*game.Controller).ModSettingDefs
 
 func (s *server) modSettingsRoutes() {
-	s.mux.HandleFunc("GET "+PathModSettingsEdit, s.requireUser(s.thisSiteOnly(s.handleModSettingsPage)))
+	s.mux.HandleFunc("GET "+PathModSettingsEdit, s.requireUser(s.thisSiteOnly(fromThisSite, s.handleModSettingsPage)))
 	// A definitions cache miss runs the game, which can outlast the usual
 	// write deadline, and a large mod pack's form outgrows the usual body
-	// limit.
-	s.handleLong("GET "+PathModSettingsForm, s.requireUser(s.thisSiteOnly(s.handleModSettingsForm)))
+	// limit. The page's script gets the form part; a browser without
+	// script posts for the whole page with the form in it.
+	s.handleLong("GET "+PathModSettingsForm, s.requireUser(s.thisSiteOnly(mayStartRun, s.handleModSettingsForm)))
+	s.handleLong("POST "+PathModSettingsForm, s.requireUser(s.handleModSettingsRead))
 	s.handleUpload("POST "+PathModSettingsEdit, fixedLimit(MaxSettingsUpload), s.requireUser(s.handleModSettingsSave))
 }
 
-// thisSiteOnly refuses a GET that another site's page made. Reading the
-// mod settings form can start a game run that holds the shared run slot for
-// minutes, and the page's own script asks for the form, so a navigation
-// from elsewhere may start neither. The refusal links to the same address,
-// which the admin's click opens from this site (SPEC 14.3, 14.7).
-func (s *server) thisSiteOnly(h func(http.ResponseWriter, *http.Request, store.User)) func(http.ResponseWriter, *http.Request, store.User) {
+// thisSiteOnly refuses a GET that allowed refuses. Reading the mod settings
+// form can start a game run that holds the shared run slot for minutes, so
+// a navigation from elsewhere may start none. The refusal says why and
+// links to the same address, which the admin's click opens from this site
+// (SPEC 14.3, 14.7).
+func (s *server) thisSiteOnly(allowed func(*http.Request) bool, h func(http.ResponseWriter, *http.Request, store.User)) func(http.ResponseWriter, *http.Request, store.User) {
 	return func(w http.ResponseWriter, r *http.Request, u store.User) {
-		if fromThisSite(r) {
+		if allowed(r) {
 			h(w, r, u)
 			return
 		}
-		p := ErrorPage{Status: http.StatusForbidden}
+		p := ErrorPage{Status: http.StatusForbidden, Detail: i18n.M("mods.settings.edit.another_site")}
 		if to := r.URL.RequestURI(); len(to) <= maxAddress {
 			p.ActionLabel, p.ActionPath = i18n.M("mods.settings.edit.retry"), to
 		}
 		s.page(w, r, http.StatusForbidden, u.Username, p)
 	}
+}
+
+// mayStartRun reports whether a GET may start a settings run: Foreman's
+// own page or the browser itself made it. A browser sends Sec-Fetch-Site
+// only to HTTPS and localhost, so over plain HTTP the request must carry
+// HX-Request, which only the page's own script sends: another site's page
+// can neither navigate with it nor send it without a CORS preflight that
+// Foreman never answers (SPEC 14.7).
+func mayStartRun(r *http.Request) bool {
+	switch r.Header.Get("Sec-Fetch-Site") {
+	case "same-origin", "none":
+		return true
+	case "":
+		return isHTMX(r)
+	}
+	return false
 }
 
 // Field kinds, one control each.
@@ -183,6 +197,9 @@ type ModSettingsPage struct {
 	// Fragment says the form part is answered on its own, so it tells
 	// screen readers that it loaded (WCAG 4.1.3).
 	Fragment bool
+	// AskFirst leaves out the script's load: the form is read only once
+	// the admin presses the button that posts for it (SPEC 14.7).
+	AskFirst bool
 }
 
 // WillSummary is the line that says what saving does, and Will the full
@@ -225,14 +242,12 @@ func (p ModSettingsPage) Tabs() WorldTabs {
 	return t
 }
 
-func (p ModSettingsPage) Path() string     { return modSettingsEditPath(p.World.ID) }
-func (p ModSettingsPage) FormPath() string { return modSettingsEditPath(p.World.ID) + "/form" }
+func (p ModSettingsPage) Path() string { return modSettingsEditPath(p.World.ID) }
 
-// WaitPath is the page again with the form read before it answers, for a
-// browser without script (SPEC 9.6).
-func (p ModSettingsPage) WaitPath() string {
-	return modSettingsEditPath(p.World.ID) + "?" + modSettingsWaitQuery + "=1"
-}
+// FormPath is the form part, which can take a game run. A post there
+// answers with the whole page, the form read first, for a browser without
+// script (SPEC 9.6).
+func (p ModSettingsPage) FormPath() string { return modSettingsEditPath(p.World.ID) + "/form" }
 func (p ModSettingsPage) ModsPath() string { return modsPath(p.World.ID) }
 
 // InFlow is false: the mod settings page's footer has Cancel, not Back.
@@ -302,25 +317,34 @@ func (s *server) modSettingsWorld(w http.ResponseWriter, r *http.Request, u stor
 }
 
 // handleModSettingsPage answers at once, and the page's script loads the
-// form. With wait the form is read first and comes in the page, which is
-// how a browser without script gets it (SPEC 9.6).
+// form; a browser without script posts for it (SPEC 9.6). A request that
+// cannot be told from another site's navigation gets the page with a
+// button to read the form instead of the script's load (SPEC 14.7).
 func (s *server) handleModSettingsPage(w http.ResponseWriter, r *http.Request, u store.User) {
 	sum, ok := s.modSettingsWorld(w, r, u)
 	if !ok {
 		return
 	}
-	p := ModSettingsPage{World: sum}
-	if r.URL.Query().Get(modSettingsWaitQuery) != "" {
-		var err error
-		if p, _, err = s.modSettingsPage(r.Context(), localeOf(r).String(), sum, false); err != nil {
-			if r.Context().Err() == nil {
-				s.log.Error("read the mod settings", "world", sum.ID, "error", err)
-			}
-			p = ModSettingsPage{World: sum, Loaded: true, HasFile: p.HasFile, RunError: i18n.M("mods.settings.edit.run.failed")}
-		}
-		r = s.withWorldIcons(r, sum.ID)
+	s.page(w, r, http.StatusOK, u.Username, ModSettingsPage{World: sum, AskFirst: !mayStartRun(r)})
+}
+
+// handleModSettingsRead is the page with the form read first, for a
+// browser without script or a page that asked first. It is a post, so the
+// cross-origin check keeps another site's page from starting the run
+// (SPEC 9.6, 14.7).
+func (s *server) handleModSettingsRead(w http.ResponseWriter, r *http.Request, u store.User) {
+	sum, ok := s.modSettingsWorld(w, r, u)
+	if !ok {
+		return
 	}
-	s.page(w, r, http.StatusOK, u.Username, p)
+	p, _, err := s.modSettingsPage(r.Context(), localeOf(r).String(), sum, false)
+	if err != nil {
+		if r.Context().Err() == nil {
+			s.log.Error("read the mod settings", "world", sum.ID, "error", err)
+		}
+		p = ModSettingsPage{World: sum, Loaded: true, HasFile: p.HasFile, RunError: i18n.M("mods.settings.edit.run.failed")}
+	}
+	s.page(w, s.withWorldIcons(r, sum.ID), http.StatusOK, u.Username, p)
 }
 
 // handleModSettingsForm is the form part, which can take a game run. A
@@ -329,6 +353,12 @@ func (s *server) handleModSettingsPage(w http.ResponseWriter, r *http.Request, u
 func (s *server) handleModSettingsForm(w http.ResponseWriter, r *http.Request, u store.User) {
 	sum, ok := s.modSettingsWorld(w, r, u)
 	if !ok {
+		return
+	}
+	// A navigation here, such as the language menu's way back from the
+	// page a post answered, gets the page.
+	if !isHTMX(r) {
+		http.Redirect(w, r, modSettingsEditPath(sum.ID), http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
 		return
 	}
 	p, _, err := s.modSettingsPage(r.Context(), localeOf(r).String(), sum, false)

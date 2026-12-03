@@ -393,7 +393,7 @@ func TestModSettingsFormShowsModIcons(t *testing.T) {
 	fakeDefs(t, g.defs, nil)
 	g.writeSettingsFile(g.id, gameFile(t, "2.0.77"))
 	form := func() (string, http.Header) {
-		rep := g.do(http.MethodGet, modSettingsEditPath(g.id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}})
+		rep := g.do(http.MethodGet, modSettingsEditPath(g.id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "HX-Request": {"true"}})
 		return rep.body, rep.Header
 	}
 	widget := `<img class="rt-obj-icon" src="/worlds/` + g.id + `/icons/item/fake-widget.png" alt="Fake widget" loading="lazy" onerror="this.replaceWith(this.alt)">`
@@ -459,5 +459,5 @@ func TestFlowModSettingsShowsModIcons(t *testing.T) {
 	widget := `src="/worlds/` + g.id + `/icons/item/fake-widget.png" alt="Fake widget"`
 	body, _ := g.flowForm(g.id)
 	wantIn(t, "form", body, widget)
-	wantIn(t, "waited page", g.get(flowModSettingsPath(g.id)+"?wait=1"), widget)
+	wantIn(t, "waited page", g.readFirst(flowModSettingsPath(g.id)).body, widget)
 }

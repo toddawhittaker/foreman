@@ -14,7 +14,7 @@ import (
 // SPEC 14.3, 14.7: reading the mod settings form can start a game run, so
 // another site's page may not make a signed-in browser open the editor or
 // its form part, nor step 3 of the guided Generate. The refusal starts no
-// run and offers this site's own link to try again, which does.
+// run, says why, and offers this site's own link to try again, which does.
 func TestModSettingsRefuseAnotherSite(t *testing.T) {
 	g := newModsRig(t, false)
 	id := g.world20("Base", "fmtest_1.0.0")
@@ -31,8 +31,8 @@ func TestModSettingsRefuseAnotherSite(t *testing.T) {
 	g.writeSettingsFile(flow, gameFile(t, "2.0.77"))
 
 	paths := []string{
-		modSettingsEditPath(id), modSettingsEditPath(id) + "?wait=1", modSettingsEditPath(id) + "/form",
-		flowModSettingsPath(flow), flowModSettingsPath(flow) + "?wait=1", flowModSettingsPath(flow) + "/form",
+		modSettingsEditPath(id), modSettingsEditPath(id) + "/form",
+		flowModSettingsPath(flow), flowModSettingsPath(flow) + "/form",
 	}
 	for _, p := range paths {
 		for _, site := range []string{"cross-site", "same-site"} {
@@ -40,16 +40,61 @@ func TestModSettingsRefuseAnotherSite(t *testing.T) {
 			if rep.StatusCode != http.StatusForbidden {
 				t.Errorf("%s from %s: %d, want 403", p, site, rep.StatusCode)
 			}
-			if !strings.Contains(html.UnescapeString(rep.body), `href="`+p+`"`) {
+			body := html.UnescapeString(rep.body)
+			if !strings.Contains(body, `href="`+p+`"`) {
 				t.Errorf("%s from %s offers no link to try again:\n%s", p, site, rep.body)
+			}
+			// After a sign-in through another site the admin lands here, so
+			// the refusal says why one more click is needed.
+			if !strings.Contains(body, "one more click") {
+				t.Errorf("%s from %s does not say why:\n%s", p, site, rep.body)
 			}
 		}
 	}
-	if n := runs.Load(); n != 0 {
-		t.Fatalf("requests from another site read the definitions %d times", n)
+	// A browser sends no Sec-Fetch-Site over plain HTTP, so there a
+	// request without it may be another site's navigation: the form part
+	// is refused unless the page's own script asks for it, and the page
+	// comes without the script's load, with a button that posts instead.
+	for _, p := range []string{modSettingsEditPath(id) + "/form", flowModSettingsPath(flow) + "/form"} {
+		if rep := g.do(http.MethodGet, p, nil, http.Header{"Cookie": {g.cookie.String()}}); rep.StatusCode != http.StatusForbidden {
+			t.Errorf("%s with no Sec-Fetch-Site: %d, want 403", p, rep.StatusCode)
+		}
 	}
-	rep := g.do(http.MethodGet, modSettingsEditPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "Sec-Fetch-Site": {"same-origin"}})
-	if rep.StatusCode != http.StatusOK || runs.Load() != 1 {
-		t.Errorf("this site's own request: %d, %d runs", rep.StatusCode, runs.Load())
+	for _, p := range []string{modSettingsEditPath(id), flowModSettingsPath(flow)} {
+		rep := g.do(http.MethodGet, p, nil, http.Header{"Cookie": {g.cookie.String()}})
+		if rep.StatusCode != http.StatusOK || strings.Contains(rep.body, "hx-trigger") ||
+			!strings.Contains(rep.body, `<form method="post" action="`+p+`/form"><button type="submit" id="mod-settings-wait">`) {
+			t.Errorf("%s with no Sec-Fetch-Site: %d, want the page with a button to read the form\n%s", p, rep.StatusCode, rep.body)
+		}
+		// The old way without script, a GET with wait, starts nothing.
+		g.do(http.MethodGet, p+"?wait=1", nil, http.Header{"Cookie": {g.cookie.String()}})
+	}
+	if n := runs.Load(); n != 0 {
+		t.Fatalf("requests that may be another site's read the definitions %d times", n)
+	}
+
+	// This site's own requests read the form: the script's, over HTTPS or
+	// plain HTTP, and the button's post.
+	for i, h := range []http.Header{{"Sec-Fetch-Site": {"same-origin"}, "HX-Request": {"true"}}, {"HX-Request": {"true"}}} {
+		h.Set("Cookie", g.cookie.String())
+		if rep := g.do(http.MethodGet, modSettingsEditPath(id)+"/form", nil, h); rep.StatusCode != http.StatusOK || runs.Load() != int32(i+1) {
+			t.Errorf("this site's own request %v: %d, %d runs", h, rep.StatusCode, runs.Load())
+		}
+	}
+	// A navigation to the form part, such as the language menu's way back
+	// from the page the button's post answered, goes to the page.
+	if rep := g.do(http.MethodGet, modSettingsEditPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "Sec-Fetch-Site": {"same-origin"}}); rep.StatusCode != http.StatusSeeOther {
+		t.Errorf("a navigation to the form part: %d, want 303", rep.StatusCode)
+	}
+	// A typed address or a bookmark shows the page with the script's load.
+	rep := g.do(http.MethodGet, modSettingsEditPath(id), nil, http.Header{"Cookie": {g.cookie.String()}, "Sec-Fetch-Site": {"none"}})
+	if rep.StatusCode != http.StatusOK || !strings.Contains(rep.body, `hx-trigger="load"`) {
+		t.Errorf("a typed address: %d\n%s", rep.StatusCode, rep.body)
+	}
+	for _, p := range []string{modSettingsEditPath(id), flowModSettingsPath(flow)} {
+		rep := g.readFirst(p)
+		if rep.StatusCode != http.StatusOK || !strings.Contains(rep.body, "Startup integer") {
+			t.Errorf("the button's post to %s: %d\n%s", p, rep.StatusCode, rep.body)
+		}
 	}
 }

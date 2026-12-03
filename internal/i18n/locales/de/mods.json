@@ -181,6 +181,7 @@
   "mods.settings.edit.default_empty": "Standard der Mod: leer",
   "mods.settings.edit.default_color": "Standard der Mod: {color}, Deckkraft {alpha}",
   "mods.settings.edit.retry": "Erneut versuchen",
+  "mods.settings.edit.another_site": "Diese Seite wurde von einer anderen Website aus geöffnet, etwa einer Anmeldeseite, deshalb braucht Foreman noch einen Klick, bevor es das Spiel startet, um die Einstellungen zu lesen.",
   "mods.settings.edit.upload_link": "mod-settings.dat im Tab Mods hochladen",
   "mods.settings.edit.unreadable": "Foreman kann die mod-settings.dat dieser Welt nicht lesen und daher die Einstellungen nicht anzeigen.",
   "mods.settings.edit.run.no_image": "Das Spiel-Image für Factorio {version} ist nicht heruntergeladen, und Foreman braucht es, um die Mod-Einstellungen zu lesen. Lade das Spiel-Image herunter und versuche es dann erneut.",

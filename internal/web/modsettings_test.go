@@ -142,9 +142,22 @@ var (
 
 // settingsForm reads the form part and the values a browser would post
 // with nothing changed: every field, and a box only when it is ticked.
+// fromHere opens path as this site's own link does over HTTPS.
+func (g *modsRig) fromHere(path string) string {
+	g.t.Helper()
+	return g.do(http.MethodGet, path, nil, http.Header{"Cookie": {g.cookie.String()}, "Sec-Fetch-Site": {"same-origin"}}).body
+}
+
+// readFirst posts as the button that has the server read the form first,
+// for a browser without script, does. page is the page's own address.
+func (g *modsRig) readFirst(page string) reply {
+	g.t.Helper()
+	return g.do(http.MethodPost, page+"/form", nil, http.Header{"Cookie": {g.cookie.String()}})
+}
+
 func (g *modsRig) settingsForm(id string) (string, url.Values) {
 	g.t.Helper()
-	rep := g.do(http.MethodGet, modSettingsEditPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}})
+	rep := g.do(http.MethodGet, modSettingsEditPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "HX-Request": {"true"}})
 	code, body := rep.StatusCode, rep.body
 	if code != http.StatusOK {
 		g.t.Fatalf("form: %d\n%s", code, body)
@@ -184,10 +197,7 @@ func TestModSettingsPageLoadsTheFormAfter(t *testing.T) {
 		t.Errorf("Edit mod settings is not the panel's first action:\n%s", panel)
 	}
 	wantIn(t, "tab", tab, `href="/worlds/`+id+`/mods/settings"`)
-	code, page := g.getStatus(modSettingsEditPath(id))
-	if code != http.StatusOK {
-		t.Fatalf("page: %d", code)
-	}
+	page := g.fromHere(modSettingsEditPath(id))
 	wantIn(t, "page", page, `hx-get="/worlds/`+id+`/mods/settings/form" hx-trigger="load"`, `role="status"`, "Reading the mods&#39; settings.")
 	if strings.Contains(page, "<form method=\"post\" action=\"/worlds/"+id+"/mods/settings\"") {
 		t.Error("the page drew the form before the definitions were read")
@@ -225,7 +235,7 @@ func TestModSettingsFormShowsTheSettings(t *testing.T) {
 		}
 	}
 	// SPEC 22.3: text the mod has only in English is marked so on a German page.
-	de := g.do(http.MethodGet, modSettingsEditPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String() + "; " + LangCookie + "=de"}})
+	de := g.do(http.MethodGet, modSettingsEditPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String() + "; " + LangCookie + "=de"}, "HX-Request": {"true"}})
 	wantIn(t, "German form", de.body, `<label for="`+intID+`" lang="en" class="required">Startup integer</label>`, `id="`+intID+`-hint" lang="en"`)
 }
 
@@ -903,17 +913,18 @@ func TestModSettingsOriginLinksAcrossTheTwoLists(t *testing.T) {
 	wantIn(t, "cross-list origin", body, `class="hint mod-origin">Required by <a href="#`+testID+`" class="mod-title ident" translate="no">FM test</a>`)
 }
 
-// SPEC 9.6: without script, the page with wait read the form first and holds it.
+// SPEC 9.6, 14.7: without script, the button posts for the page with the
+// form read first.
 func TestModSettingsPageWithWaitHoldsTheForm(t *testing.T) {
 	g := newModsRig(t, false)
 	id := g.world20("Base", "fmtest_1.0.0")
 	fakeDefs(t, fmtestSettingDefs(t), nil)
 	g.writeSettingsFile(id, gameFile(t, "2.0.77"))
-	_, page := g.getStatus(modSettingsEditPath(id))
-	wantIn(t, "page", page, `href="/worlds/`+id+`/mods/settings?wait=1" id="mod-settings-wait"`)
+	page := g.fromHere(modSettingsEditPath(id))
+	wantIn(t, "page", page, `<form method="post" action="/worlds/`+id+`/mods/settings/form"><button type="submit" id="mod-settings-wait">`)
 	// The loading words are the status only while the script's request runs (SPEC 9.6).
 	wantIn(t, "loading", page, `<div class="wait mod-settings-loading" role="status"><span class="working inline-row">`)
-	_, page = g.getStatus(modSettingsEditPath(id) + "?wait=1")
+	page = g.readFirst(modSettingsEditPath(id)).body
 	wantIn(t, "waited page", page, "Startup integer", "Save settings")
 	if strings.Contains(page, "hx-trigger=\"load\"") {
 		t.Error("the waited page still loads the form by script")

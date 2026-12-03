@@ -1,15 +1,16 @@
 {{/* The form part before it loads: the script fetches it, and without
-     script a link has the server read it first. Takes a page with FormPath
-     and WaitPath. */}}
+     script a button posts for the page with the form read first. With
+     AskFirst only the button reads it. Takes a page with FormPath and
+     AskFirst. */}}
 {{define "modsettings-loading" -}}
 {{- /* A cache miss runs the world's game for a few seconds, so the form loads after the page (SPEC 9.6). */}}
-<div id="mod-settings-form" class="mod-settings" hx-get="{{.FormPath}}" hx-trigger="load" hx-swap="outerHTML">
+<div id="mod-settings-form" class="mod-settings"{{if not .AskFirst}} hx-get="{{.FormPath}}" hx-trigger="load" hx-swap="outerHTML"{{end}}>
   <section class="panel" aria-labelledby="mod-settings-heading">
     <h2 id="mod-settings-heading">{{t "mods.settings.edit.heading"}}</h2>
     {{- /* The moving bar is the one Generate shows while it waits; the words carry the meaning (DESIGN 6, Motion). */}}
     <div class="wait mod-settings-loading" role="status">{{template "working" (t "mods.settings.edit.loading")}}</div>
-    {{- /* The words above show only while the script's request runs, so without script they do not claim a load that never comes; the link asks the server to read the form first. The script replaces the whole block (SPEC 9.6). */}}
-    <p><a href="{{.WaitPath}}" id="mod-settings-wait">{{t "mods.settings.edit.loading_link"}}</a></p>
+    {{- /* The words above show only while the script's request runs, so without script they do not claim a load that never comes; the button asks the server to read the form first. It posts, so another site's page cannot start the run (SPEC 9.6, 14.7). The script replaces the whole block. */}}
+    <form method="post" action="{{.FormPath}}"><button type="submit" id="mod-settings-wait">{{t "mods.settings.edit.loading_link"}}</button></form>
   </section>
 </div>
 {{- end}}
