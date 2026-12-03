@@ -158,6 +158,7 @@ test.describe("step 4 without script", () => {
     await page.getByRole("button", { name: "Next: Mods" }).click();
     await expect(page).toHaveURL(/\/worlds\/no-script\/mods(\?generated=1)?$/);
     await page.goto(newMapPath("no-script"));
+    await page.locator("#newmap-wait").click();
     await expect(page.locator("#generate-form")).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: "Preview map" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Map settings");

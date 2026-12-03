@@ -26,11 +26,13 @@ func newMapWorld(t *testing.T, hn *harness, c *http.Cookie) string {
 	return idFromLocation(t, hn.postLong(PathGenerate, generateForm(), c))
 }
 
-// getLong reads a long route (step 3's page waits for the planet list).
+// getLong reads a long route (step 3's page waits for the planet list),
+// as this site's own page asks for it.
 func getLong(hn *harness, p string, c *http.Cookie) *httptest.ResponseRecorder {
 	hn.t.Helper()
 	r := httptest.NewRequest(http.MethodGet, p, nil)
 	r.AddCookie(c)
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
 	return hn.serveLong(r)
 }
 
@@ -43,7 +45,7 @@ func newMapPost(extra ...string) url.Values {
 }
 
 // SPEC 5.6, 17.19: without wait the page comes at once, with the form to
-// load after it and a reload for a browser without script; with wait it
+// load after it and a button for a browser without script; with wait it
 // holds the form, the step bar marking step 3.
 func TestNewMapPageLoadsItsFormAfterThePage(t *testing.T) {
 	hn := newGenerateHarness(t, nil)
@@ -55,7 +57,7 @@ func TestNewMapPageLoadsItsFormAfterThePage(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
 	}
-	for _, want := range []string{`id="newmap-load"`, `hx-get="` + newMapPath(id) + `?wait=1"`, `<noscript><meta http-equiv="refresh"`} {
+	for _, want := range []string{`id="newmap-load"`, `hx-get="` + newMapPath(id) + `?wait=1"`, `<form method="post" action="` + newMapPath(id) + `/form"><button type="submit" id="newmap-wait">`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %s in the first page", want)
 		}
@@ -301,7 +303,7 @@ func TestFlowStepBarRendering(t *testing.T) {
 	if strings.Count(bar, "(done)") != 2 {
 		t.Errorf("want steps 1 and 2 done:\n%s", bar)
 	}
-	form := g.do(http.MethodGet, newMapPath(bare)+"?"+newMapWaitQuery+"=1", nil, http.Header{"Cookie": {g.cookie.String()}}).body
+	form := g.do(http.MethodGet, newMapPath(bare)+"?"+newMapWaitQuery+"=1", nil, http.Header{"Cookie": {g.cookie.String()}, "Sec-Fetch-Site": {"same-origin"}}).body
 	wantIn(t, "step 4's footer", form, `<a href="`+modsPath(bare)+`" class="flow-back" id="flow-back">Back to the mods</a>`, `id="newmap-save">Finish</button>`)
 }
 

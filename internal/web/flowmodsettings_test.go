@@ -192,7 +192,8 @@ func TestFlowModSettingsSkipSaysWhy(t *testing.T) {
 		return g.do(http.MethodGet, path, nil, http.Header{"Cookie": {g.cookie.String()}}).body
 	}
 	wantIn(t, "skipped step 4", get(skipped), `id="newmap-skipped"`, `class="flow-step flow-step--skipped"`)
-	wantIn(t, "skipped step 4 without script", get(skipped+"&"+newMapWaitQuery+"=1"), `id="newmap-skipped"`)
+	wantIn(t, "skipped step 4 without script", g.readFirst(newMapPath(bare)).body, `id="generate-form"`)
+	wantIn(t, "skipped step 4 without script", g.do(http.MethodPost, newMapPath(bare)+"/form?"+newMapSkippedQuery+"=1", nil, http.Header{"Cookie": {g.cookie.String()}}).body, `id="newmap-skipped"`)
 	if strings.Contains(get(newMapPath(bare)), `id="newmap-skipped"`) {
 		t.Error("step 4 opened directly shows the skip note")
 	}

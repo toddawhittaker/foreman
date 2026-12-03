@@ -9,6 +9,9 @@ import (
 	"testing"
 
 	"github.com/toddawhittaker/foreman/internal/game"
+	"github.com/toddawhittaker/foreman/internal/i18n"
+	"github.com/toddawhittaker/foreman/internal/mapgen"
+	"github.com/toddawhittaker/foreman/internal/world"
 )
 
 // SPEC 14.3, 14.7: reading the mod settings form can start a game run, so
@@ -110,5 +113,69 @@ func TestModSettingsRefuseAnotherSite(t *testing.T) {
 		if rep.StatusCode != http.StatusOK || !strings.Contains(rep.body, "Startup integer") {
 			t.Errorf("the button's post to %s: %d\n%s", p, rep.StatusCode, rep.body)
 		}
+	}
+}
+
+// SPEC 5.6, 14.3, 14.7: step 4 of the guided Generate reads the world's
+// planet list, which can start a game run, so a request that may be
+// another site's starts none. It gets the page with a button that posts
+// for the form instead of the script's load; this site's own requests,
+// the script's and the button's post, read the list.
+func TestNewMapRefusesAnotherSite(t *testing.T) {
+	g := newModsRig(t, false)
+	id := g.world20("Bare")
+	g.makeNewMap(id)
+	var runs atomic.Int32
+	old := worldCatalogue
+	worldCatalogue = func(*server, context.Context, world.Summary, i18n.Locale) (mapgen.Catalogue, error) {
+		runs.Add(1)
+		return mapgen.Builtin("2.0", true), nil
+	}
+	t.Cleanup(func() { worldCatalogue = old })
+
+	page, wait := newMapPath(id), newMapPath(id)+"?"+newMapWaitQuery+"=1"
+	button := `<form method="post" action="` + page + `/form"><button type="submit" id="newmap-wait">`
+	for _, h := range []http.Header{{"Sec-Fetch-Site": {"cross-site"}}, {"Sec-Fetch-Site": {"same-site"}}, {}} {
+		h.Set("Cookie", g.cookie.String())
+		for _, p := range []string{page, wait} {
+			rep := g.do(http.MethodGet, p, nil, h)
+			if rep.StatusCode != http.StatusOK || strings.Contains(rep.body, "hx-trigger") || strings.Contains(rep.body, "http-equiv") ||
+				strings.Contains(rep.body, `id="generate-form"`) || !strings.Contains(rep.body, button) {
+				t.Errorf("%s with %v: %d, want the page with a button to read the form\n%s", p, h, rep.StatusCode, rep.body)
+			}
+		}
+	}
+	if n := runs.Load(); n != 0 {
+		t.Fatalf("requests that may be another site's read the planet list %d times", n)
+	}
+
+	// A typed address or a bookmark loads the form after the page.
+	rep := g.do(http.MethodGet, page, nil, http.Header{"Cookie": {g.cookie.String()}, "Sec-Fetch-Site": {"none"}})
+	if rep.StatusCode != http.StatusOK || !strings.Contains(rep.body, `hx-get="`+wait+`" hx-trigger="load"`) || !strings.Contains(rep.body, button) {
+		t.Errorf("a typed address: %d\n%s", rep.StatusCode, rep.body)
+	}
+	for i, h := range []http.Header{{"Sec-Fetch-Site": {"same-origin"}, "HX-Request": {"true"}}, {"HX-Request": {"true"}}, {"Sec-Fetch-Site": {"none"}}} {
+		h.Set("Cookie", g.cookie.String())
+		if rep := g.do(http.MethodGet, wait, nil, h); rep.StatusCode != http.StatusOK || !strings.Contains(rep.body, `id="generate-form"`) || runs.Load() != int32(i+1) {
+			t.Errorf("this site's own request %v: %d, %d runs", h, rep.StatusCode, runs.Load())
+		}
+	}
+	rep = g.do(http.MethodPost, page+"/form", nil, http.Header{"Cookie": {g.cookie.String()}})
+	if rep.StatusCode != http.StatusOK || !strings.Contains(rep.body, `id="generate-form"`) || runs.Load() != 4 {
+		t.Errorf("the button's post: %d, %d runs\n%s", rep.StatusCode, runs.Load(), rep.body)
+	}
+	// The button keeps step 3's skip note, and a navigation to where it
+	// posts, such as the language menu's, goes to the page.
+	skipped := skippedPath(id)
+	if rep := g.do(http.MethodGet, skipped, nil, http.Header{"Cookie": {g.cookie.String()}}); !strings.Contains(rep.body, `action="`+page+`/form?skipped=1"`) {
+		t.Errorf("the skipped page's button:\n%s", rep.body)
+	}
+	if rep := g.do(http.MethodPost, page+"/form?skipped=1", nil, http.Header{"Cookie": {g.cookie.String()}}); !strings.Contains(rep.body, `id="newmap-skipped"`) {
+		t.Errorf("the skipped page's post has no skip note:\n%s", rep.body)
+	}
+	g.wantRedirectTo(page, g.do(http.MethodGet, page+"/form", nil, http.Header{"Cookie": {g.cookie.String()}}))
+	g.wantRedirectTo(skipped, g.do(http.MethodGet, page+"/form?skipped=1", nil, http.Header{"Cookie": {g.cookie.String()}}))
+	if n := runs.Load(); n != 5 {
+		t.Errorf("%d runs, want 5", n)
 	}
 }
