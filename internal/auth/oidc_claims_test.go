@@ -20,6 +20,14 @@ import (
 // code with an ID token holding the claims edit leaves.
 func tokenProvider(t *testing.T, edit func(claims map[string]any)) *OIDC {
 	t.Helper()
+	return tokenProviderAt(t, "", edit)
+}
+
+// tokenProviderAt is tokenProvider under the issuer name issuer, its
+// requests sent to the test server whatever host they name; "" is the
+// test server's own address.
+func tokenProviderAt(t *testing.T, issuer string, edit func(claims map[string]any)) *OIDC {
+	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -33,7 +41,7 @@ func tokenProvider(t *testing.T, edit func(claims map[string]any)) *OIDC {
 	mux.HandleFunc("POST /token", func(w http.ResponseWriter, _ *http.Request) {
 		now := time.Now()
 		claims := map[string]any{
-			"iss": srv.URL, "sub": "subject", "aud": "c", "nonce": "n",
+			"iss": issuer, "sub": "subject", "aud": "c", "nonce": "n",
 			"exp": now.Add(time.Minute).Unix(), "iat": now.Unix(),
 			"preferred_username": "player", "groups": []string{"g"},
 		}
@@ -48,8 +56,25 @@ func tokenProvider(t *testing.T, edit func(claims map[string]any)) *OIDC {
 	mux.Handle("/", disc)
 	srv = httptest.NewTLSServer(mux)
 	t.Cleanup(srv.Close)
-	disc.SetIssuer(srv.URL)
-	return oidcFor(srv)
+	if issuer == "" {
+		issuer = srv.URL
+		disc.SetIssuer(issuer)
+		return oidcFor(srv)
+	}
+	disc.SetIssuer(issuer)
+	o := oidcFor(srv)
+	o.set.Issuer = issuer
+	o.client.Transport = cappedTransport{base: toServer{srv}}
+	return o
+}
+
+// toServer sends every request to the test server.
+type toServer struct{ srv *httptest.Server }
+
+func (s toServer) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.URL.Host = strings.TrimPrefix(s.srv.URL, "https://")
+	return s.srv.Client().Transport.RoundTrip(r)
 }
 
 // SPEC 12.7, 14.1: an ID token is Foreman's only when Foreman is its sole
@@ -90,6 +115,34 @@ func TestOIDCFinishChecksAudienceAndAuthorizedParty(t *testing.T) {
 				t.Errorf("the error quotes a claim: %v", err)
 			}
 		})
+	}
+}
+
+// SPEC 12.7, 14.1: an ID token is Foreman's only under the configured
+// issuer exactly. The library takes "accounts.google.com" for the issuer
+// "https://accounts.google.com"; Foreman does not, since an account link is
+// keyed by the issuer string.
+func TestOIDCFinishRefusesAnotherIssuerName(t *testing.T) {
+	const issuer = "https://accounts.google.com"
+	o := tokenProviderAt(t, issuer, func(map[string]any) {})
+	if id, err := o.Finish(context.Background(), "code", "verifier", "n"); err != nil || id.Issuer != issuer {
+		t.Fatalf("the configured issuer: %+v, %v", id, err)
+	}
+	o = tokenProviderAt(t, issuer, func(c map[string]any) { c["iss"] = "accounts.google.com" })
+	if _, err := o.Finish(context.Background(), "code", "verifier", "n"); !errors.Is(err, ErrOIDCRefused) {
+		t.Fatalf("Finish: %v, want ErrOIDCRefused", err)
+	}
+}
+
+// SPEC 14.8, 14.14: a fetch that never reached the provider keeps the
+// network error, so an operator can tell why; it quotes no answer.
+func TestOIDCDiscoveryKeepsTheNetworkError(t *testing.T) {
+	srv := discoveryServer(t, func(http.ResponseWriter, *http.Request) {})
+	o := oidcFor(srv)
+	srv.Close()
+	_, err := o.Begin(context.Background())
+	if !errors.Is(err, ErrOIDCUnavailable) || !strings.Contains(err.Error(), "connection refused") {
+		t.Fatalf("Begin: %v, want ErrOIDCUnavailable with the network error", err)
 	}
 }
 

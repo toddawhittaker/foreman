@@ -143,10 +143,12 @@ func (o *OIDC) fetchProvider(ctx context.Context) (*oidc.Provider, error) {
 	if err != nil {
 		// The library's error can quote the provider's answer: an error
 		// page's body or the issuer it named. Only fixed words go on, since
-		// the caller logs this (SPEC 14.8, 14.14).
+		// the caller logs this, but for the network error under a failed
+		// fetch, such as a refused connection, which no answer is in and
+		// which an operator needs to debug (SPEC 14.8, 14.14).
 		var netErr *url.Error
 		if errors.As(err, &netErr) {
-			return nil, fmt.Errorf("%w: the discovery document could not be fetched", ErrOIDCUnavailable)
+			return nil, fmt.Errorf("%w: the discovery document could not be fetched: %w", ErrOIDCUnavailable, netErr.Err)
 		}
 		return nil, fmt.Errorf("%w: the discovery answer was refused", ErrOIDCUnavailable)
 	}
