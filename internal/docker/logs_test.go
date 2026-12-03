@@ -70,13 +70,6 @@ func TestLogStreamKeepsEmptyLines(t *testing.T) {
 	}
 }
 
-func TestLogStreamCutsAVeryLongLine(t *testing.T) {
-	got := drain(t, streamOf(frame(Stdout, strings.Repeat("x", maxLine+10)+"\n")))
-	if len(got) != 2 || len(got[0].Text) != maxLine || len(got[1].Text) != 10 {
-		t.Errorf("got %d lines", len(got))
-	}
-}
-
 func TestLogStreamRefusesWhatIsNotFramed(t *testing.T) {
 	cases := map[string][]byte{
 		"plain text (a terminal)": []byte("2026-01-01 hello from a tty\n"),
@@ -105,5 +98,43 @@ func TestLogStreamTruncatedIsAnErrorNotAnEnd(t *testing.T) {
 func TestLogStreamEmptyIsEOF(t *testing.T) {
 	if _, err := streamOf().Next(); !errors.Is(err, io.EOF) {
 		t.Errorf("got %v", err)
+	}
+}
+
+// SPEC 8.6, 14.8: a line too long to keep is dropped whole, up to its line
+// ending, so a secret across the limit never reaches the reader in two
+// pieces, and the rest is not taken for a line of its own.
+func TestLogStreamDropsAVeryLongLineWhole(t *testing.T) {
+	const ts = "2026-11-03T10:00:00.123456789Z "
+	secretAcross := "zq-secret-across"
+	long := ts + strings.Repeat("x", maxLine-len(ts)-5) + secretAcross + " Loading map /factorio/saves/evil.zip: 1 bytes."
+	s := streamOf(
+		frame(Stdout, long[:maxLine/2]),
+		frame(Stdout, long[maxLine/2:]+"\n"+ts+"after\n"),
+	)
+	s.timestamps = true
+	got := drain(t, s)
+	if len(got) != 2 {
+		t.Fatalf("got %d lines, want the placeholder and the next line", len(got))
+	}
+	if got[0].Text != ts+LongLineOmitted {
+		t.Errorf("first line %q, want the placeholder with its time", got[0].Text[:min(len(got[0].Text), 80)])
+	}
+	if got[1].Text != ts+"after" {
+		t.Errorf("next line %q", got[1].Text)
+	}
+	for _, l := range got {
+		if strings.Contains(l.Text, "zq-secret") || strings.Contains(l.Text, "Loading map") {
+			t.Errorf("a piece of the long line came through: %q", l.Text[:min(len(l.Text), 80)])
+		}
+	}
+}
+
+// A long line with no line ending at the end of the stream is dropped too,
+// and a line without a time gets the placeholder alone.
+func TestLogStreamDropsAVeryLongLastLine(t *testing.T) {
+	got := drain(t, streamOf(frame(Stdout, strings.Repeat("y", maxLine+1))))
+	if len(got) != 1 || got[0].Text != LongLineOmitted {
+		t.Errorf("got %d lines", len(got))
 	}
 }
