@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/toddawhittaker/foreman/internal/world"
 )
 
 // SPEC 11.2, 17: a raw edit refused for lines hands the page those lines in
@@ -66,5 +68,20 @@ func TestSettingsRawRefusalShowsNoTypedSecret(t *testing.T) {
 	body = rec.Body.String()
 	if rec.Code != 400 || !strings.Contains(body, "Family base") || strings.Contains(body, `data-error-lines="3"`) {
 		t.Errorf("malformed refusal: %d\n%s", rec.Code, body)
+	}
+}
+
+// SPEC 11.2, 11.3: a raw edit that turns a key "a.b" into a key "b" inside
+// "a" is a change to confirm, though both have the same dotted name.
+func TestSettingsRawDottedKeyToObjectIsAChange(t *testing.T) {
+	r := newSettingsRig(t)
+	path := r.path("/raw/server-settings.json")
+	const head = "{\n  \"name\": \"x\",\n  \"description\": \"\",\n  \"max_players\": 0,\n" +
+		"  \"visibility\": {\"public\": false, \"lan\": true},\n"
+	r.write(world.ServerSettingsFile, head+"  \"mod.option\": 1\n}\n")
+	edit := head + "  \"mod\": {\"option\": 1}\n}\n"
+	body := r.postAs(r.cookie, path, url.Values{"content": {edit}}).Body.String()
+	if !strings.Contains(body, `name="token"`) || !strings.Contains(body, "mod.option") {
+		t.Errorf("the edit was not staged for confirmation:\n%s", body)
 	}
 }

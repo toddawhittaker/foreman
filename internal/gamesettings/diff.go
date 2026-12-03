@@ -29,33 +29,41 @@ type Change struct {
 type leaf struct {
 	n   *node
 	raw string
+	// path is the dotted key shown to people; secret is true for a
+	// top-level secret key.
+	path   string
+	secret bool
 }
 
+// leafSet is keyed by each leaf's place in the file, not its dotted path:
+// a key "a.b" and a key "b" inside "a" are different settings with the
+// same dotted path.
 type leafSet struct {
 	order  []string
 	leaves map[string]leaf
 }
 
-// flatten lists the leaves of root under dotted keys. A non-empty object is
-// walked into, except under a secret key; it is not a leaf. Where a key repeats the last one wins.
+// flatten lists the leaves of root. A non-empty object is walked into,
+// except under a secret key; it is not a leaf. Where a key repeats the last
+// one wins.
 func flatten(b []byte, root *node) leafSet {
 	ls := leafSet{leaves: map[string]leaf{}}
-	var walk func(n *node, start int, path string, whole bool)
-	walk = func(n *node, start int, path string, whole bool) {
-		if n.kind == kObject && len(n.members) > 0 && !whole {
+	var walk func(n *node, start int, id, path string, secret bool)
+	walk = func(n *node, start int, id, path string, secret bool) {
+		if n.kind == kObject && len(n.members) > 0 && !secret {
 			for _, m := range n.members {
-				walk(m.node, m.valStart, joinPath(path, m.key), false)
+				walk(m.node, m.valStart, id+"/"+strconv.Quote(m.key), joinPath(path, m.key), false)
 			}
 			return
 		}
-		if _, seen := ls.leaves[path]; !seen {
-			ls.order = append(ls.order, path)
+		if _, seen := ls.leaves[id]; !seen {
+			ls.order = append(ls.order, id)
 		}
-		ls.leaves[path] = leaf{n: n, raw: string(compact(b[start:n.end]))}
+		ls.leaves[id] = leaf{n: n, raw: string(compact(b[start:n.end])), path: path, secret: secret}
 	}
 	for _, m := range root.members {
 		// A secret is one value, whatever it holds, so no part of it is listed.
-		walk(m.node, m.valStart, m.key, isSecretKey(m.key))
+		walk(m.node, m.valStart, strconv.Quote(m.key), m.key, isSecretKey(m.key))
 	}
 	return ls
 }
@@ -91,16 +99,15 @@ func Diff(oldB, newB []byte) []Change {
 	for _, k := range newSet.order {
 		nl := newSet.leaves[k]
 		ol, had := oldSet.leaves[k]
-		secret := isSecretKey(k)
 		switch {
-		case secret:
-			if c, ok := secretChange(k, ol, had, nl); ok {
+		case nl.secret:
+			if c, ok := secretChange(nl.path, ol, had, nl); ok {
 				out = append(out, c)
 			}
 		case !had:
-			out = append(out, Change{Key: k, Kind: KindAdded, New: nl.raw})
+			out = append(out, Change{Key: nl.path, Kind: KindAdded, New: nl.raw})
 		case !sameValue(ol, nl):
-			out = append(out, Change{Key: k, Kind: KindChanged, Old: ol.raw, New: nl.raw})
+			out = append(out, Change{Key: nl.path, Kind: KindChanged, Old: ol.raw, New: nl.raw})
 		}
 	}
 	for _, k := range oldSet.order {
@@ -109,12 +116,12 @@ func Diff(oldB, newB []byte) []Change {
 		}
 		ol := oldSet.leaves[k]
 		switch {
-		case isSecretKey(k):
+		case ol.secret:
 			if isSet(ol.n) {
-				out = append(out, Change{Key: k, Kind: KindRemoved, Secret: true})
+				out = append(out, Change{Key: ol.path, Kind: KindRemoved, Secret: true})
 			}
 		default:
-			out = append(out, Change{Key: k, Kind: KindRemoved, Old: ol.raw})
+			out = append(out, Change{Key: ol.path, Kind: KindRemoved, Old: ol.raw})
 		}
 	}
 	return out
