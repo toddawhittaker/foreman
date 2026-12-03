@@ -326,8 +326,9 @@ func readInfoJSON(zf *zip.File) (ModInfo, bool) {
 		return ModInfo{}, false
 	}
 	defer func() { _ = rc.Close() }()
-	b, err := io.ReadAll(io.LimitReader(rc, maxInfoJSON))
-	if err != nil {
+	// One byte over the limit tells a file over it from one that fits.
+	b, err := io.ReadAll(io.LimitReader(rc, maxInfoJSON+1))
+	if err != nil || len(b) > maxInfoJSON {
 		return ModInfo{}, false
 	}
 	return parseInfoJSON(b)

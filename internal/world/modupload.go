@@ -1,7 +1,9 @@
 package world
 
 import (
+	"archive/zip"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,7 +16,23 @@ var (
 	ErrModZip    = errors.New("this is not a mod zip: it has no readable info.json in a top-level folder")
 	ErrModName   = errors.New("the mod's info.json gives a name or version Foreman cannot use as a file name")
 	ErrModTooBig = errors.New("the mod zip is too big")
+	// ErrModArchive is also an ErrModZip, so every page that words a
+	// refused mod zip words this one. It names no entry: the names come
+	// from the file.
+	ErrModArchive error = modArchiveError{}
 )
+
+type modArchiveError struct{}
+
+func (modArchiveError) Error() string {
+	return "the mod zip holds an entry Foreman refuses: an unsafe path, a link, a damaged entry, or more data than a mod may unpack to"
+}
+
+func (modArchiveError) Is(target error) bool { return target == ErrModZip }
+
+// maxModExpanded is the most bytes the entries of a mod zip may unpack to
+// together, twice the largest zip opened (SPEC 14.6).
+const maxModExpanded = 2 * MaxModZip
 
 var modVersionRE = regexp.MustCompile(`^\d+(\.\d+){1,3}$`)
 
@@ -22,8 +40,10 @@ var modVersionRE = regexp.MustCompile(`^\d+(\.\d+){1,3}$`)
 const maxModNameLen = 200
 
 // ReadModZip reads the info.json of the mod zip at path, such as an
-// uploaded or downloaded file, and refuses one Foreman cannot name safely.
-// The zip is placed as ModFileName(info).
+// uploaded or downloaded file, and refuses one Foreman cannot name safely
+// or that is not whole: every entry is checked and read to its end, since
+// the game will read them all (SPEC 9.5, 9.12, 14.6). The zip is placed as
+// ModFileName(info).
 func ReadModZip(path string) (ModInfo, error) {
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
@@ -50,7 +70,74 @@ func readModZipIn(root *os.Root, name string) (ModInfo, error) {
 	if !ValidModName(info.Name) || !ValidModVersion(info.Version) {
 		return ModInfo{}, ErrModName
 	}
+	if err := checkModArchive(f, st.Size()); err != nil {
+		return ModInfo{}, err
+	}
 	return info, nil
+}
+
+// checkModArchive checks every entry of a mod zip: a safe slash-separated
+// path, a regular file or folder, and a total that unpacks to at most
+// maxModExpanded, first as declared and then as read. Each file is read to
+// its end, so a damaged entry or a checksum that does not match fails
+// here, before the game is stopped, and not when the game loads it.
+// readZipInfo has already counted the entries.
+func checkModArchive(r io.ReaderAt, size int64) error {
+	zr, err := zip.NewReader(r, size)
+	if err != nil {
+		return ErrModZip
+	}
+	var declared uint64
+	for _, zf := range zr.File {
+		if !safeEntryName(zf.Name) {
+			return ErrModArchive
+		}
+		mode := zf.Mode()
+		if !mode.IsRegular() && !mode.IsDir() {
+			return ErrModArchive
+		}
+		if zf.UncompressedSize64 > maxModExpanded-declared {
+			return ErrModArchive
+		}
+		declared += zf.UncompressedSize64
+	}
+	left := int64(maxModExpanded)
+	for _, zf := range zr.File {
+		if zf.Mode().IsDir() {
+			continue
+		}
+		rc, err := zf.Open()
+		if err != nil {
+			return ErrModArchive
+		}
+		n, err := io.Copy(io.Discard, io.LimitReader(rc, left+1))
+		_ = rc.Close()
+		if err != nil || n > left {
+			return ErrModArchive
+		}
+		left -= n
+	}
+	return nil
+}
+
+// safeEntryName accepts a zip entry path of slash-separated parts, each
+// neither empty, "." nor "..", with no backslash or control character. A
+// folder's name may end in one slash.
+func safeEntryName(name string) bool {
+	if name == "" || strings.ContainsRune(name, '\\') {
+		return false
+	}
+	for _, r := range name {
+		if unicode.IsControl(r) || r == unicode.ReplacementChar {
+			return false
+		}
+	}
+	for _, part := range strings.Split(strings.TrimSuffix(name, "/"), "/") {
+		if part == "" || part == "." || part == ".." {
+			return false
+		}
+	}
+	return true
 }
 
 // ValidModVersion accepts a mod version Foreman can name a zip with: two to
