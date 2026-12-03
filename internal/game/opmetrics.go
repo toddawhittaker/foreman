@@ -1,10 +1,12 @@
 package game
 
 import (
+	"errors"
 	"slices"
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/telemetry"
+	"github.com/toddawhittaker/foreman/internal/world"
 )
 
 // opNames maps each operation's audit action to its name in
@@ -57,6 +59,33 @@ func (c *Controller) countEarlyEnd(action, id string, result telemetry.Result) {
 	if inOp {
 		return
 	}
+	countNoOp(action, id, result)
+}
+
+// countBeforeOp records a start, restart, restore or rollback that
+// returned err before its operation began, and before refused or
+// checkFailed counted it (SPEC 7.13, 24.6): a busy world, one that is not
+// the active world, or a restore's or rollback's own checks. Each is a
+// check that changed nothing, so it counts as refused, as IsRefusal's
+// refusals do; any other error, such as a disk fault, as failed.
+func countBeforeOp(action, id string, err error) {
+	countNoOp(action, id, telemetry.ResultOf(err, refusedBeforeOp))
+}
+
+// refusedBeforeOp reports whether err, returned before an operation
+// began, is a check refusing it.
+func refusedBeforeOp(err error) bool {
+	for _, r := range []error{world.ErrBusy, ErrWorldNotActive, ErrCountdown, world.ErrNoSnapshot, world.ErrNoRollback} {
+		if errors.Is(err, r) {
+			return true
+		}
+	}
+	return IsRefusal(err)
+}
+
+// countNoOp records an action that ended before any operation began. It
+// took no time worth timing, so its duration is 0.
+func countNoOp(action, id string, result telemetry.Result) {
 	if op, ok := opNames[action]; ok {
 		telemetry.ObserveOperation(op, result, 0)
 	}

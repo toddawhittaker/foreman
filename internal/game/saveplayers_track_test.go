@@ -483,7 +483,7 @@ func TestGameTimeAnswerKeptOnlyForItsRun(t *testing.T) {
 	updates, stop := r.c.world(id).hub.Subscribe()
 	defer stop()
 
-	r.c.takeGameTime(id, time.Hour, trackT0.Add(time.Minute), time.Time{})
+	r.c.takeGameTime(id, time.Hour, trackT0.Add(time.Minute), timeAsk{})
 	if got := r.playersRecord(id).GameTicks; got != 3600*saveplayers.TicksPerSecond {
 		t.Errorf("game ticks %d after a kept answer", got)
 	}
@@ -493,7 +493,7 @@ func TestGameTimeAnswerKeptOnlyForItsRun(t *testing.T) {
 
 	r.c.trackRunEnd(id, runEnd{at: trackT0.Add(2 * time.Minute), started: trackT0})
 	countUpdates(updates, UpdateSavePlayers)
-	r.c.takeGameTime(id, 2*time.Hour, trackT0.Add(3*time.Minute), time.Time{})
+	r.c.takeGameTime(id, 2*time.Hour, trackT0.Add(3*time.Minute), timeAsk{})
 	if got := r.playersRecord(id).GameTicks; got != 3600*saveplayers.TicksPerSecond {
 		t.Errorf("game ticks %d: an answer from an ended run was kept", got)
 	}
