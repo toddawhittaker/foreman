@@ -829,7 +829,7 @@ func (c *Controller) callOffIfOnline(ctx context.Context, o *opRun, rc *rcon.Cli
 	if err == nil {
 		// The name reaches the Server page through the schedule, so it is
 		// masked as the players list is (SPEC 14.8).
-		je.Player = safePlayerName(names[0], o.w.runSecrets()...)
+		je.Player = SafePlayerName(names[0], o.w.runSecrets()...)
 	}
 	return je
 }

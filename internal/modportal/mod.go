@@ -111,7 +111,7 @@ func parseMod(name string, body []byte) (Mod, error) {
 			} `json:"info_json"`
 		} `json:"releases"`
 	}
-	if err := json.Unmarshal(body, &doc); err != nil || !world.ValidModName(doc.Name) || !world.ValidModName(name) || !strings.EqualFold(doc.Name, name) {
+	if err := json.Unmarshal(body, &doc); err != nil || !world.ValidModName(doc.Name) || !world.ValidModName(name) || !equalASCIIFold(doc.Name, name) {
 		return Mod{}, fmt.Errorf("%w: the mod reply is not valid", ErrUnreachable)
 	}
 	m := Mod{
@@ -145,6 +145,29 @@ func parseMod(name string, body []byte) (Mod, error) {
 		return world.CompareVersions(a.Version, b.Version)
 	})
 	return m, nil
+}
+
+// equalASCIIFold reports whether a and b are equal but for ASCII case.
+// strings.EqualFold also folds Unicode, so the Kelvin sign would match k,
+// and equal byte lengths do not rule that out ("ssK" and "ſſk" are both
+// five bytes); every byte outside A-Z must match exactly.
+func equalASCIIFold(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range len(a) {
+		if lowerASCII(a[i]) != lowerASCII(b[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func lowerASCII(c byte) byte {
+	if 'A' <= c && c <= 'Z' {
+		return c + 'a' - 'A'
+	}
+	return c
 }
 
 // installable reports whether a release of the mod name passes every check

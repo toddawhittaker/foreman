@@ -137,7 +137,7 @@ func (m *Manager) readZipIcon(id, name, rest string) ([]byte, error) {
 		return nil, refuseIcon("the mod zip is not a regular file")
 	}
 	defer func() { _ = f.Close() }()
-	if st.Size() > MaxModZip || zipEntriesOver(f, st.Size(), maxModZipEntries) {
+	if st.Size() > MaxModZip || modZipDirOver(f, st.Size()) {
 		return nil, refuseIcon("the mod zip is too big")
 	}
 	zr, err := zip.NewReader(f, st.Size())

@@ -2,7 +2,10 @@ package game
 
 import (
 	"context"
+	"errors"
 	"testing"
+
+	"github.com/toddawhittaker/foreman/internal/rcon"
 )
 
 // SPEC 5.2 makes a world's id from its name, so a new world can get the id
@@ -54,5 +57,25 @@ func TestForgetUnknownWorld(t *testing.T) {
 	r.c.ForgetWorld("never-seen")
 	if n := len(r.c.allRuns()); n != 0 {
 		t.Errorf("%d records after forgetting an unknown world", n)
+	}
+}
+
+// #1292: the RCON client of a forgotten world is retired, not just closed,
+// so a later command can never dial whatever game now has its address.
+func TestForgetWorldRetiresItsRCONClient(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Gone")
+	r.start(id)
+	r.waitState(id, StateRunning)
+	w := r.c.world(id)
+	w.mu.Lock()
+	rc := w.rc
+	w.mu.Unlock()
+	if rc == nil {
+		t.Fatal("a running world has no RCON client, so the test shows nothing")
+	}
+	r.c.ForgetWorld(id)
+	if _, err := rc.Exec(context.Background(), "/version"); !errors.Is(err, rcon.ErrRetired) {
+		t.Errorf("a command on the forgotten world's client: %v, want rcon.ErrRetired", err)
 	}
 }

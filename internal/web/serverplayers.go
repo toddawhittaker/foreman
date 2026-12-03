@@ -47,7 +47,9 @@ func (r ServerPlayer) TotalText() i18n.Msg {
 
 // mergePlayers lists who is online first, longest session first, then the
 // rest of the save by play time, most first (SPEC 8.1). A name in both lists
-// is one row, online, carrying the save's figures.
+// is one row, online, carrying the save's figures. A masked name is no
+// player's name (SPEC 14.8), so masked rows are never merged, and a save
+// row has no actions.
 func mergePlayers(online []PlayerRow, save []game.SavePlayer) []ServerPlayer {
 	out := make([]ServerPlayer, 0, len(online)+len(save))
 	at := map[string]int{}
@@ -56,7 +58,7 @@ func mergePlayers(online []PlayerRow, save []game.SavePlayer) []ServerPlayer {
 		out = append(out, ServerPlayer{PlayerRow: r, Online: true})
 	}
 	for _, sp := range save {
-		if i, ok := at[strings.ToLower(sp.Name)]; ok {
+		if i, ok := at[strings.ToLower(sp.Name)]; ok && sp.Name != game.Mask {
 			out[i].PlayTime, out[i].HavePlayTime, out[i].LastSeen, out[i].BeforeForeman = sp.PlayTime, true, sp.LastSeen, sp.BeforeForeman
 			continue
 		}

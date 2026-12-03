@@ -14,6 +14,16 @@ import (
 	"github.com/toddawhittaker/foreman/internal/savefile"
 )
 
+// Zip record signatures and sizes (PKWARE APPNOTE 4.3), for building
+// crafted zips.
+const (
+	zipEndLen       = 22
+	zip64LocatorSig = 0x07064b50
+	zip64LocatorLen = 20
+	zip64EndSig     = 0x06064b50
+	zip64EndLen     = 56
+)
+
 // zipBytes is a zip holding entries, each of the given size.
 func zipBytes(t *testing.T, entries map[string]int) []byte {
 	t.Helper()
