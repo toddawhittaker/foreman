@@ -54,11 +54,18 @@ func (s *server) fragmentStatus(w http.ResponseWriter, r *http.Request, status i
 	if id, idx, ok := modIconsOf(r); ok {
 		body = modsettings.ShowModIcons(body, id, idx)
 	}
-	if wikiIconsOf(s.readWikiIcons(r)) {
+	wiki := wikiIconsOf(s.readWikiIcons(r))
+	if wiki {
 		body = modsettings.ShowWikiIcons(body)
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cache-Control", "no-store")
+	// A fragment's address can be loaded on its own, so it refuses frames
+	// and limits images as a whole page does (SPEC 14.10, 14.13).
+	setFrameRefusal(h)
+	h.Set("Content-Security-Policy", pageCSP(wiki))
 	w.WriteHeader(status)
 	_, _ = w.Write(body)
 }

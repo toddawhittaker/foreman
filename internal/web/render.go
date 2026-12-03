@@ -918,8 +918,15 @@ func (r *Renderer) Render(w http.ResponseWriter, req *http.Request, status int, 
 		return fmt.Errorf("render %s: %w", p.templateName(), err)
 	}
 	page := buf.Bytes()
-	// A public page never uses wiki icons (SPEC 14.10).
-	wiki := wikiIconsOf(req) && !public
+	h := w.Header()
+	// A refusal under the public prefix while the page is on, such as a 405,
+	// arrives with the public headers already set (setPublicHeaders). It
+	// keeps them, so it answers like the public page around it (SPEC 14.18).
+	// While the page is off nothing sets them, and the answer matches an
+	// unknown path's (SPEC 9.16).
+	publicAnswer := public || (strings.HasPrefix(req.URL.Path, PathPublic) && h.Get("Cache-Control") == publicCacheControl)
+	// A public answer never uses wiki icons (SPEC 14.10).
+	wiki := wikiIconsOf(req) && !publicAnswer
 	// A mod's own icon comes first; the wiki's picks up the rest (SPEC 14.10).
 	if id, idx, ok := modIconsOf(req); ok && !public {
 		page = modsettings.ShowModIcons(page, id, idx)
@@ -927,11 +934,11 @@ func (r *Renderer) Render(w http.ResponseWriter, req *http.Request, status int, 
 	if wiki {
 		page = modsettings.ShowWikiIcons(page)
 	}
-	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("X-Content-Type-Options", "nosniff")
 	// Pages can show who is signed in; the back button after sign-out must
-	// not. A public page shows nobody and keeps handlePublic's no-cache.
-	if !public {
+	// not. A public answer shows nobody and keeps the public no-cache.
+	if !publicAnswer {
 		h.Set("Cache-Control", "no-store")
 	}
 	// Pages carry sign-in forms, so no other site may frame them. Images

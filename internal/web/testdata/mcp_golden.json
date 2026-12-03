@@ -183,6 +183,10 @@
   "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:e182fbf70820c461705bf880c58b5c14d7b16ba2d8405a87425cf8b6596d1946 (20055 bytes)\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":200}",
   "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:fc272f364ca2cb7e25397cdc6c107f90f2bb4eafb1f5b047a28b377f1a05475b (104646 bytes)\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":200}"
  ],
+ "TestAPIRefusedActionAnswers422": [
+  "{\"allow\":\"\",\"body\":\"{\\\"world_id\\\":\\\"base\\\",\\\"countdown_seconds\\\":0}\",\"reply\":\"{\\\"message\\\":\\\"World Base is stopped.\\\",\\\"result\\\":{\\\"action\\\":\\\"stop\\\",\\\"finished\\\":true,\\\"outcome\\\":{\\\"action\\\":\\\"stop\\\",\\\"ended_at\\\":\\\"\\u003ctime\\u003e\\\",\\\"ok\\\":true,\\\"result\\\":\\\"World Base is stopped.\\\"},\\\"world\\\":{\\\"id\\\":\\\"base\\\",\\\"name\\\":\\\"Base\\\"}}}\\n\",\"request\":\"POST /api/v1/tools/stop_server\",\"retry_after\":\"\",\"status\":200}",
+  "{\"allow\":\"\",\"body\":\"{\\\"world_id\\\":\\\"base\\\"}\",\"reply\":\"{\\\"error\\\":\\\"The start on Base failed; see outcome.\\\",\\\"result\\\":{\\\"action\\\":\\\"start\\\",\\\"finished\\\":true,\\\"outcome\\\":{\\\"action\\\":\\\"start\\\",\\\"ended_at\\\":\\\"\\u003ctime\\u003e\\\",\\\"ok\\\":false,\\\"untrusted_failure\\\":\\\"The game is already running. Stop it first.\\\"},\\\"world\\\":{\\\"id\\\":\\\"base\\\",\\\"name\\\":\\\"Base\\\"}}}\\n\",\"request\":\"POST /api/v1/tools/start_server\",\"retry_after\":\"\",\"status\":422}"
+ ],
  "TestAPISec401NamesTheState": [
   "{\"allow\":\"\",\"body\":\"\",\"reply\":\"invalid token\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":401}",
   "{\"allow\":\"\",\"body\":\"{}\",\"reply\":\"invalid token: this token has been revoked; make a new one\\n\",\"request\":\"POST /api/v1/tools/list_worlds\",\"retry_after\":\"\",\"status\":401}",
@@ -536,6 +540,13 @@
   "{\"allow\":\"GET\",\"body\":\"\",\"reply\":\"Method Not Allowed\\n\",\"request\":\"POST /api/v1/tools\",\"retry_after\":\"\",\"status\":405}",
   "{\"allow\":\"POST\",\"body\":\"\",\"reply\":\"Method Not Allowed\\n\",\"request\":\"GET /api/v1/tools/list_worlds\",\"retry_after\":\"\",\"status\":405}",
   "{\"allow\":\"POST\",\"body\":\"{}\",\"reply\":\"Method Not Allowed\\n\",\"request\":\"PUT /api/v1/tools/list_worlds\",\"retry_after\":\"\",\"status\":405}"
+ ],
+ "TestAPISuccessCarriesNosniff": [
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:8c3748afd003ded94b6e5c6d5298f5487d80cd72a62626ff5a1a4c0677063c0a (6868 bytes)\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":200}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"{\\\"message\\\":\\\"0 worlds; the active world is none.\\\",\\\"result\\\":{\\\"worlds\\\":[]}}\\n\",\"request\":\"POST /api/v1/tools/list_worlds\",\"retry_after\":\"\",\"status\":200}"
+ ],
+ "TestAPIToolFaultAnswers500": [
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"{\\\"error\\\":\\\"foreman could not list the worlds; the reason is in its log\\\"}\\n\",\"request\":\"POST /api/v1/tools/list_worlds\",\"retry_after\":\"\",\"status\":500}"
  ],
  "TestArchiveAgainIsNotAuditedAgain": [
   "{\"args\":{\"world_id\":\"second\"},\"error\":false,\"out\":{\"archived\":true,\"world\":{\"id\":\"second\",\"name\":\"Second\"}},\"text\":\"World Second is archived.\",\"tool\":\"archive_world\"}"
