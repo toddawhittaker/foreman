@@ -124,7 +124,18 @@ func (c *Controller) Console(ctx context.Context, id string, by Actor, command, 
 	if err != nil {
 		return "", "", err
 	}
-	return shown, Redact(reply, secrets...), nil
+	return shown, Redact(maskSecretCommands(reply), secrets...), nil
+}
+
+// maskSecretCommands masks, on each line of a console reply, a command
+// that sets a secret, which a Lua command can print, as the log masks it
+// (SPEC 8.4, 8.6, 14.8).
+func maskSecretCommands(reply string) string {
+	lines := strings.Split(reply, "\n")
+	for i, l := range lines {
+		lines[i] = maskSecretCommand(l)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // saveCount follows the saves the game logs. The game writes one save at
