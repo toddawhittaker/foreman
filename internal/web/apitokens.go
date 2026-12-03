@@ -25,10 +25,6 @@ const (
 	pathAPIToken    = PathAPITokens + "/{id}"
 )
 
-// metricsAddress is the path a metrics token reads (SPEC 24.1), shown on
-// its created page.
-const metricsAddress = "/metrics"
-
 // Audit actions of SPEC 12.9.
 const (
 	AuditTokenCreate = "token-create"
@@ -360,7 +356,7 @@ func (s *server) handleAPITokenCreate(w http.ResponseWriter, r *http.Request, u 
 	p := APITokenCreatedPage{Token: tokenRow(t, u.ID, s.now()), Secret: secret, Admin: isAdmin(u)}
 	if t.Scope == auth.ScopeMetrics {
 		// MCP and REST API access do not apply to /metrics (SPEC 24.2).
-		p.Metrics, p.AccessOn = s.publicAddress(r, metricsAddress), true
+		p.Metrics, p.AccessOn = s.publicAddress(r, PathMetrics), true
 	} else {
 		p.Endpoint, p.APIBase = s.publicAddress(r, PathMCP), s.publicAddress(r, path.Dir(PathAPITools))
 		p.AccessOn = s.accessOn(r.Context(), mcpAccess) || s.accessOn(r.Context(), apiAccess)

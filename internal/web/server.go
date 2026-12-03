@@ -121,7 +121,9 @@ type server struct {
 	sessions      *auth.SessionManager
 	limiter       *auth.Limiter
 	// tokens manages API tokens (SPEC 12.10).
-	tokens  *auth.APITokens
+	tokens *auth.APITokens
+	// metrics reads the gauges of /metrics at scrape time (SPEC 24.3).
+	metrics *scrapeCollector
 	headers auth.HeaderConfig
 	// gameNets and gameSeen: the ranges to refuse headers from, and the
 	// ones already logged.

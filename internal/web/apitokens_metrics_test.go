@@ -102,3 +102,21 @@ func TestAPITokenRenewMetricsRefused(t *testing.T) {
 		t.Errorf("%d renew audits, want 0", n)
 	}
 }
+
+// SPEC 12.10: another user's renew of a metrics token is not found, as for
+// any other token, before the never-expires refusal could say it exists.
+func TestAPITokenRenewMetricsOtherUserNotFound(t *testing.T) {
+	hn := newHarness(t, nil)
+	alice := hn.signIn()
+	hn.createToken(alice, "Prometheus", auth.ScopeMetrics)
+	tok := hn.tokenNamed("Prometheus")
+	hn.addUser("bob", testPassword)
+	bob := sessionCookie(hn.post(PathSignIn, signInForm("bob", testPassword)))
+	rec := hn.post(tokenPath(tok.ID, "renew"), url.Values{}, withCookie(bob))
+	if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "never expires") {
+		t.Errorf("bob renewing alice's metrics token: %d", rec.Code)
+	}
+	if n := len(hn.audits(AuditTokenRenew)); n != 0 {
+		t.Errorf("%d renew audits, want 0", n)
+	}
+}
