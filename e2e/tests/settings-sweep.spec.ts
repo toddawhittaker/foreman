@@ -64,13 +64,15 @@ test("the Service cards and the Scope cards are one radio card", async ({ page }
     await page.goto("/settings/api-tokens");
     const scope = await cards(page, ".scope-cards > :not(legend, .hint)");
     expect(service).toHaveLength(4);
-    expect(scope).toHaveLength(3);
+    expect(scope).toHaveLength(4);
     const all = [...service, ...scope];
     // The radio sits at one inset in every card.
     for (const c of all) expect([c.dx, c.dy], scheme).toEqual([all[0].dx, all[0].dy]);
     // The cards sharing a row put their radios on one line (the ntfy hint holds a code).
     expect(service[1].top, `${scheme}: ntfy's radio`).toBe(service[0].top);
     expect(service[3].top, `${scheme}: Generic JSON's radio`).toBe(service[2].top);
+    expect(scope[1].top, `${scheme}: Operate's radio`).toBe(scope[0].top);
+    expect(scope[3].top, `${scheme}: Metrics' radio`).toBe(scope[2].top);
     // One rest look and one chosen look.
     const chosen = all.filter((c) => c.checked).map((c) => c.look);
     const rest = all.filter((c) => !c.checked).map((c) => c.look);
