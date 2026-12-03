@@ -71,7 +71,7 @@ func settingsKey(req game.PreviewRequest, cat mapgen.Catalogue, mods string) pre
 }
 
 // splitControls takes each planet's own autoplace controls out of the
-// map-gen settings. Anything that is not a known planet's control stays in
+// map-gen settings; a control several planets have is in each one's own. Anything that is not a known planet's control stays in
 // rest, so it is in every planet's key. ok is false when the settings are
 // not a JSON object. cat is the request's planets and controls.
 func splitControls(cat mapgen.Catalogue, mapGen []byte) (rest []byte, own map[string]map[string]json.RawMessage, ok bool) {
@@ -84,6 +84,7 @@ func splitControls(cat mapgen.Catalogue, mapGen []byte) (rest []byte, own map[st
 		return nil, nil, false
 	}
 	own = map[string]map[string]json.RawMessage{}
+	taken := map[string]bool{}
 	for _, p := range cat.PlanetNames() {
 		for _, c := range cat.PlanetControls(p) {
 			v, has := controls[c.Name]
@@ -94,8 +95,13 @@ func splitControls(cat mapgen.Catalogue, mapGen []byte) (rest []byte, own map[st
 				own[p] = map[string]json.RawMessage{}
 			}
 			own[p][c.Name] = v
-			delete(controls, c.Name)
+			taken[c.Name] = true
 		}
+	}
+	// A control two planets share goes to each of them before it leaves
+	// rest (SPEC 5.6, Per planet).
+	for n := range taken {
+		delete(controls, n)
 	}
 	// The run passes the request's seed with --map-gen-seed, and that seed is
 	// in the key already; the file's own is null until a setting changes.

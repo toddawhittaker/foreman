@@ -197,3 +197,49 @@ func builtinKey(req game.PreviewRequest) previewKey {
 	line, _ := mapgen.Line(req.GameVersion)
 	return settingsKey(req, mapgen.Builtin(line, req.SpaceAge && world.HasSpaceAge(line)), "")
 }
+
+// sharedControlCatalogue is the base game's catalogue with three modded
+// planets: alpha and beta share the autoplace control shared_ore, gamma has
+// gamma_ore alone.
+func sharedControlCatalogue() mapgen.Catalogue {
+	cat := mapgen.Builtin("2.1", true)
+	controls := map[string]mapgen.CatalogueControl{}
+	for k, v := range cat.Controls {
+		controls[k] = v
+	}
+	controls["shared_ore"] = mapgen.CatalogueControl{Control: mapgen.Control{Name: "shared_ore", Category: mapgen.CategoryResource, Richness: true},
+		Label: "Shared ore", Planets: []string{"alpha", "beta"}}
+	controls["gamma_ore"] = mapgen.CatalogueControl{Control: mapgen.Control{Name: "gamma_ore", Category: mapgen.CategoryResource, Richness: true},
+		Label: "Gamma ore", Planets: []string{"gamma"}}
+	cat.Controls = controls
+	cat.Planets = append(slices.Clone(cat.Planets),
+		mapgen.Planet{Name: "alpha", Label: "Alpha", Controls: []string{"shared_ore"}},
+		mapgen.Planet{Name: "beta", Label: "Beta", Controls: []string{"shared_ore"}},
+		mapgen.Planet{Name: "gamma", Label: "Gamma", Controls: []string{"gamma_ore"}})
+	return cat
+}
+
+// SPEC 5.6, Per planet: a control two planets share is in both planets'
+// keys, so a change to it draws and counts both again; a planet without it
+// keeps its key.
+func TestSettingsKeyGivesASharedControlToEachPlanet(t *testing.T) {
+	cat := sharedControlCatalogue()
+	key := func(shared map[string]any) previewKey {
+		return settingsKey(spaceAgeReq(t, map[string]any{"shared_ore": shared, "gamma_ore": map[string]any{"size": 1}}), cat, "mods")
+	}
+	before, after := key(map[string]any{"size": 1}), key(bigControl)
+	for _, p := range []string{"alpha", "beta"} {
+		if before.planet(p) == after.planet(p) {
+			t.Errorf("a change to the shared control left %s's key the same", p)
+		}
+		if chartKey(spaceAgeReq(t, map[string]any{"shared_ore": map[string]any{"size": 1}}), cat, "mods", p) ==
+			chartKey(spaceAgeReq(t, map[string]any{"shared_ore": bigControl}), cat, "mods", p) {
+			t.Errorf("a change to the shared control left %s's real-game picture key the same", p)
+		}
+	}
+	for _, p := range []string{"gamma", "nauvis", "vulcanus"} {
+		if before.planet(p) != after.planet(p) {
+			t.Errorf("a change to alpha and beta's control changed %s's key", p)
+		}
+	}
+}
