@@ -107,8 +107,6 @@ func (o *oidcSignIn) callback(w http.ResponseWriter, r *http.Request) {
 	s := o.s
 	ctx := r.Context()
 	client := auth.ClientAddr(r, s.cfg.TrustedProxies)
-	// The cookie has done its job whatever happens next.
-	http.SetCookie(w, o.cookie("", -1))
 	// next is the page the sign-in was for, known once its state is found.
 	var next string
 	failed := func(status int, detail i18n.Msg, retry bool, reason string) {
@@ -125,6 +123,10 @@ func (o *oidcSignIn) callback(w http.ResponseWriter, r *http.Request) {
 		failed(http.StatusBadRequest, tryAgain, true, "the state does not match the browser's cookie")
 		return
 	}
+	// The callback is for the sign-in this browser started, so the cookie
+	// has done its job whatever happens next. A callback that names another
+	// sign-in leaves it, so the browser's own can still finish.
+	http.SetCookie(w, o.cookie("", -1))
 	started, ok := o.pending.take(state)
 	next = started.next
 	if !ok {
