@@ -249,7 +249,19 @@ func (c *Controller) Snapshot(ctx context.Context, id string, by Actor, label st
 // world package takes the "Before restore" snapshot, which is returned as
 // the undo, with any error. It is recorded in the audit log first, and not
 // done when the entry cannot be written (SPEC 12.9).
-func (c *Controller) Restore(ctx context.Context, id string, by Actor, name string, stop StopOptions) (_ world.Snapshot, err error) {
+func (c *Controller) Restore(ctx context.Context, id string, by Actor, name string, stop StopOptions) (world.Snapshot, error) {
+	return c.restore(ctx, id, by, name, stop, false)
+}
+
+// RestoreDeleted is Restore for a world confirmed as deleted, such as from
+// Deleted worlds (SPEC 6.5, 6.6). It refuses with world.ErrNotDeleted a
+// world that is not deleted once its lock is held, so a world restored or
+// made live since the confirmation is left alone.
+func (c *Controller) RestoreDeleted(ctx context.Context, id string, by Actor, name string, stop StopOptions) (world.Snapshot, error) {
+	return c.restore(ctx, id, by, name, stop, true)
+}
+
+func (c *Controller) restore(ctx context.Context, id string, by Actor, name string, stop StopOptions, deletedOnly bool) (_ world.Snapshot, err error) {
 	began := false
 	defer func() {
 		// The operation counts itself once it has begun (SPEC 24.6).
@@ -266,6 +278,15 @@ func (c *Controller) Restore(ctx context.Context, id string, by Actor, name stri
 		return world.Snapshot{}, err
 	}
 	defer unlock()
+	// A world confirmed as deleted is checked again under the lock: another
+	// request may have restored it since.
+	if deletedOnly {
+		if err := c.worlds.FolderThere(id); err == nil {
+			return world.Snapshot{}, world.ErrNotDeleted
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return world.Snapshot{}, err
+		}
+	}
 	// A missing snapshot is refused before the game is stopped.
 	snap, err := c.worlds.Snapshot(id, name)
 	if err != nil {
