@@ -498,7 +498,9 @@ func filesUnder(w *os.Root, start string) ([]ManifestEntry, error) {
 		if err != nil {
 			return err
 		}
-		if p != start && (isLeftover(d.Name()) || strings.HasPrefix(d.Name(), PrefixRestoreOld)) {
+		// Only where Foreman puts its work in progress; a folder mod's own
+		// file of the same look is kept (SPEC 6.8).
+		if p != start && leftoverPlace(p, 0) && (isLeftover(d.Name()) || strings.HasPrefix(d.Name(), PrefixRestoreOld)) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
