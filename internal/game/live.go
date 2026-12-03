@@ -33,6 +33,16 @@ func (c *Controller) execReply(ctx context.Context, rc *rcon.Client, command str
 	return reply, nil
 }
 
+// retireRCON retires the RCON client of a container that is gone or
+// replaced, if there is one, so it never logs in again wherever its game
+// was (rcon.Client.Retire). Like closeRCON it waits for a command in
+// flight, so it is never done while holding a world's mu.
+func retireRCON(rc *rcon.Client) {
+	if rc != nil {
+		_ = rc.Retire()
+	}
+}
+
 // online asks the game who is on (SPEC 8.1).
 func (c *Controller) online(ctx context.Context, rc *rcon.Client) ([]string, error) {
 	reply, err := c.execReply(ctx, rc, "/players online")

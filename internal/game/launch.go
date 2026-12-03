@@ -123,7 +123,7 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 	// The save count is left alone: the new run's map-loading line ends the
 	// last run's saves, and nothing waits on a save before that line.
 	w.mu.Unlock()
-	closeRCON(stale)
+	retireRCON(stale)
 	o.show(StateStarting)
 	c.noteStartSubnets(ctx, p.network)
 	if err := c.docker.StartContainer(ctx, cid); err != nil {
