@@ -218,7 +218,7 @@ func (c *Controller) rconClient(cont docker.Container, addr string, pw secret.Se
 			return errGameEnded
 		}
 		if !strings.HasPrefix(now.NetworkMode, "container:") {
-			if rconAddress(now) != addr {
+			if !listensAt(now, addr) {
 				return errGameEnded
 			}
 			return nil
@@ -232,6 +232,19 @@ func (c *Controller) rconClient(cont docker.Container, addr string, pw secret.Se
 		}
 		return nil
 	})
+}
+
+// listensAt reports whether addr is the game's RCON port at one of the
+// addresses Docker gives cont. Any of them will do: Docker lists a
+// container's networks in no fixed order, so a client may have been made
+// with any of its addresses.
+func listensAt(cont docker.Container, addr string) bool {
+	for _, n := range cont.Networks {
+		if n.IPAddress != "" && net.JoinHostPort(n.IPAddress, RCONPort) == addr {
+			return true
+		}
+	}
+	return false
 }
 
 // sharedRCON checks the RCON endpoint in the game's environment against the
