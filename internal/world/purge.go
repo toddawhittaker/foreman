@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"time"
+
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 // DeletedFile records when a world was deleted. It lives in
@@ -140,7 +142,8 @@ func removeSnapshotsExcept(snaps *os.Root, keep string) error {
 // world is held and known to be deleted, so the caller can check it and
 // record the removal; its error stops it. A failure partway leaves the
 // rest of the snapshots listed.
-func (m *Manager) DeleteForGood(id string, before func(DeletedWorld) error) error {
+func (m *Manager) DeleteForGood(id string, before func(DeletedWorld) error) (err error) {
+	defer timeOp(telemetry.OpPurge)(&err)
 	if !ValidID(id) {
 		return ErrNotDeleted
 	}

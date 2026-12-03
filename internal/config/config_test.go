@@ -28,6 +28,7 @@ func TestLoadDefaults(t *testing.T) {
 		AuthLocal:   true,
 		SessionIdle: 168 * time.Hour,
 		DockerHost:  "unix:///var/run/docker.sock",
+		LogFormat:   "json",
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("defaults:\n got %+v\nwant %+v", c, want)
@@ -53,6 +54,7 @@ func TestLoadAllSet(t *testing.T) {
 		"FOREMAN_SESSION_IDLE":        "30m",
 		"DOCKER_HOST":                 "tcp://socket-proxy:2375",
 		"FOREMAN_GAME_NETWORK":        "games",
+		"FOREMAN_LOG_FORMAT":          "text",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -78,6 +80,7 @@ func TestLoadAllSet(t *testing.T) {
 		SessionIdle: 30 * time.Minute,
 		DockerHost:  "tcp://socket-proxy:2375",
 		GameNetwork: "games",
+		LogFormat:   "text",
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("\n got %+v\nwant %+v", c, want)
@@ -284,6 +287,23 @@ func TestLoadMCPOff(t *testing.T) {
 		c, err := load(vars)
 		if err != nil || c.MCPForcedOff {
 			t.Errorf("%v: forced off=%v err=%v", vars, c != nil && c.MCPForcedOff, err)
+		}
+	}
+}
+
+// SPEC 3.2, 15.1: json is the default, text the one other choice, and
+// anything else stops Foreman at startup with the other problems.
+func TestLoadLogFormat(t *testing.T) {
+	for raw, want := range map[string]string{"": "json", "json": "json", "text": "text"} {
+		c, err := load(map[string]string{"FOREMAN_LOG_FORMAT": raw})
+		if err != nil || c.LogFormat != want {
+			t.Errorf("FOREMAN_LOG_FORMAT=%q: got %+v, %v; want %s", raw, c, err, want)
+		}
+	}
+	for _, raw := range []string{"xml", "JSON", "text ", "logfmt"} {
+		_, err := load(map[string]string{"FOREMAN_LOG_FORMAT": raw, "FOREMAN_LISTEN": "nope"})
+		if err == nil || !strings.Contains(err.Error(), "FOREMAN_LOG_FORMAT") || !strings.Contains(err.Error(), "FOREMAN_LISTEN") {
+			t.Errorf("FOREMAN_LOG_FORMAT=%q: want it listed with the other problems, got %v", raw, err)
 		}
 	}
 }

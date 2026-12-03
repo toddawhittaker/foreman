@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 // ManifestFile is the snapshot's record of what it holds (SPEC 6.1, 6.7).
@@ -251,6 +253,8 @@ func (m *Manager) TokenSnapshots(id string) (int, error) {
 func (m *Manager) TakeSnapshot(id, label, by string) (Snapshot, error) {
 	unlock, err := m.Lock(id)
 	if err != nil {
+		// A busy world is refused before snapshot, which times the rest, runs.
+		telemetry.ObserveOperation(telemetry.OpSnapshot, telemetry.ResultRefused, 0)
 		return Snapshot{}, err
 	}
 	defer unlock()
@@ -288,7 +292,8 @@ func (m *Manager) pruneOrWarn(id string) {
 // snapshot copies a world into snapshots/<id>/<time>. It builds in a
 // partial folder and renames it into place, so a failure or crash leaves
 // nothing that looks like a snapshot.
-func (m *Manager) snapshot(id string, reason Reason, label, by string, viaToken bool) (Snapshot, error) {
+func (m *Manager) snapshot(id string, reason Reason, label, by string, viaToken bool) (_ Snapshot, err error) {
+	defer timeOp(telemetry.OpSnapshot)(&err)
 	w, err := m.OpenWorld(id)
 	if err != nil {
 		return Snapshot{}, err

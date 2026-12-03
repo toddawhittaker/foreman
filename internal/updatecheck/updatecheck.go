@@ -1,6 +1,8 @@
 // Package updatecheck asks GitHub, in the background, whether a newer
 // Foreman release than the running one is out, so About can say so
-// (SPEC 14.10, 17). The last good answer is kept in memory only.
+// (SPEC 14.10, 17). On the same schedule it reads the game's release list
+// for the metrics (SPEC 24.12). The last good answers are kept in memory
+// only.
 package updatecheck
 
 import (
@@ -15,6 +17,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/toddawhittaker/foreman/internal/releases"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 const (
@@ -41,9 +46,17 @@ type Checker struct {
 	every   time.Duration
 	limit   time.Duration // the most one call to GitHub may take
 	soon    chan struct{} // CheckSoon's request to Run, at most one waiting
+	game    GameReleases  // nil reads no game releases
 
-	mu     sync.Mutex
-	latest string // the newer release's plain version, or empty
+	mu         sync.Mutex
+	latest     string // the newer release's plain version, or empty
+	gameNewest string // the newest stable game release, or empty before a good read
+}
+
+// GameReleases reads the factorio.com release list, within its limits
+// (SPEC 14.10). *releases.Client implements it.
+type GameReleases interface {
+	Latest(context.Context) (releases.Latest, error)
 }
 
 // New returns a checker for the real GitHub. running is this build's
@@ -52,7 +65,7 @@ func New(running string, enabled func(context.Context) bool, log *slog.Logger) *
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.Proxy = http.ProxyFromEnvironment
 	hc := &http.Client{
-		Transport: tr,
+		Transport: telemetry.Upstream(telemetry.ServiceGitHub, tr),
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return errors.New("redirects are not followed")
 		},
@@ -75,6 +88,26 @@ func (c *Checker) Newer(ctx context.Context) string {
 		return ""
 	}
 	return latest
+}
+
+// WatchGame makes every check also read the game's release list from r
+// (SPEC 24.12). Call it before Run.
+func (c *Checker) WatchGame(r GameReleases) { c.game = r }
+
+// NewestGame returns the newest stable game release the last good read of
+// the release list found. It is false before the first good read and
+// whenever the switch is off.
+func (c *Checker) NewestGame(ctx context.Context) (string, bool) {
+	if c == nil {
+		return "", false
+	}
+	c.mu.Lock()
+	newest := c.gameNewest
+	c.mu.Unlock()
+	if newest == "" || !c.enabled(ctx) {
+		return "", false
+	}
+	return newest, true
 }
 
 // Run checks after the first delay and then on every interval until ctx
@@ -107,21 +140,36 @@ func (c *Checker) CheckSoon() {
 	}
 }
 
-// checkOnce asks GitHub when the switch is on. A failure keeps the last
-// good answer and logs one line; users never see it as an error.
+// checkOnce asks GitHub, and reads the game's release list, when the
+// switch is on. Each failure keeps that answer's last good value and logs
+// one line; users never see it as an error.
 func (c *Checker) checkOnce(ctx context.Context) {
 	if !c.enabled(ctx) {
 		return
 	}
-	tag, err := c.fetch(ctx)
-	if err != nil {
+	if tag, err := c.fetch(ctx); err != nil {
 		c.log.Warn("could not check GitHub for a newer Foreman release", "error", err)
+	} else {
+		newer, _ := Newer(tag, c.running)
+		c.mu.Lock()
+		c.latest = newer
+		c.mu.Unlock()
+	}
+	if c.game == nil {
 		return
 	}
-	newer, _ := Newer(tag, c.running)
-	c.mu.Lock()
-	c.latest = newer
-	c.mu.Unlock()
+	latest, err := c.game.Latest(ctx)
+	if err != nil {
+		c.log.Warn("could not read the game's release list", "error", err)
+		return
+	}
+	// A list whose stable release is on a game line Foreman does not
+	// support has no usable answer, so the last one stands.
+	if latest.Stable != "" {
+		c.mu.Lock()
+		c.gameNewest = latest.Stable
+		c.mu.Unlock()
+	}
 }
 
 func (c *Checker) fetch(ctx context.Context) (string, error) {
