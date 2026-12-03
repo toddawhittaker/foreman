@@ -154,3 +154,33 @@ func TestUsageCPUSeconds(t *testing.T) {
 		t.Errorf("CPU seconds %v, want 3.5", u.cpuSeconds)
 	}
 }
+
+// SPEC 24.6, 24.7: a /players online that fails leaves who is online
+// unknown, so paused, which is 1 only while Foreman knows the game is
+// paused, reads 0. The last good ticks are kept.
+func TestFailedPlayersReadingForgetsOnlineAndPaused(t *testing.T) {
+	failed := sample{at: readT0.Add(20 * time.Second), played: 120 * time.Second, onlineErr: errors.New("no answer")}
+
+	var r readings
+	r.take(run1, true, good(readT0, 100))
+	if !r.paused {
+		t.Fatal("setup: not paused with auto_pause on and nobody online")
+	}
+	r.take(run1, true, failed)
+	if r.paused {
+		t.Error("paused after a failed /players online")
+	}
+	if r.online != nil {
+		t.Errorf("online %v after a failed /players online, want unknown", r.online)
+	}
+	if !r.ticksKnown || r.ticks != 7200 {
+		t.Errorf("ticks %d (known %v), want 7200 from the good /time", r.ticks, r.ticksKnown)
+	}
+
+	r = readings{}
+	r.take(run1, false, good(readT0, 100, "ann"))
+	r.take(run1, false, failed)
+	if r.online != nil {
+		t.Errorf("online %v after a failed /players online, want unknown", r.online)
+	}
+}

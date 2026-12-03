@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -147,12 +148,12 @@ func TestGameTimeRecordWrittenOnceAMinute(t *testing.T) {
 	id := r.newWorld("Readings record")
 	r.putPlayersRecord(id, trackT0)
 	ticks := func() int64 { return r.playersRecord(id).GameTicks }
-	r.c.takeGameTime(id, 100*time.Second, trackT0, time.Time{})
+	r.c.takeGameTime(id, 100*time.Second, trackT0, timeAsk{})
 	if got := ticks(); got != 6000 {
 		t.Fatalf("game ticks %d after the first reading, want 6000", got)
 	}
-	r.c.takeGameTime(id, 120*time.Second, trackT0.Add(20*time.Second), time.Time{})
-	r.c.takeGameTime(id, 140*time.Second, trackT0.Add(40*time.Second), time.Time{})
+	r.c.takeGameTime(id, 120*time.Second, trackT0.Add(20*time.Second), timeAsk{})
+	r.c.takeGameTime(id, 140*time.Second, trackT0.Add(40*time.Second), timeAsk{})
 	if got := ticks(); got != 6000 {
 		t.Errorf("game ticks %d: the record was written again within a minute", got)
 	}
@@ -160,7 +161,7 @@ func TestGameTimeRecordWrittenOnceAMinute(t *testing.T) {
 	if d, _, ok := r.c.liveGameTime(id); !ok || d != 140*time.Second {
 		t.Errorf("live game time %v (%v), want the newest reading", d, ok)
 	}
-	r.c.takeGameTime(id, 160*time.Second, trackT0.Add(60*time.Second), time.Time{})
+	r.c.takeGameTime(id, 160*time.Second, trackT0.Add(60*time.Second), timeAsk{})
 	if got := ticks(); got != 9600 {
 		t.Errorf("game ticks %d a minute after the last write, want 9600", got)
 	}
@@ -231,6 +232,201 @@ func TestStartCountersByResult(t *testing.T) {
 		if got := startsOf(id, telemetry.ResultOK); got != 0 {
 			t.Errorf("%s counted %v ok starts", id, got)
 		}
+	}
+}
+
+// SPEC 8.15: a reading at a finished save is always written into the
+// players record and starts the minute again, so a stop's last save is
+// never dropped for landing within a minute of the 20-second reading's
+// write. The once-a-minute limit holds for those readings only.
+func TestGameTimeAtASaveAlwaysWritten(t *testing.T) {
+	r := newRig(t, rigOptions{noRun: true})
+	id := r.newWorld("Readings at a save")
+	r.putPlayersRecord(id, trackT0)
+	ticks := func() int64 { return r.playersRecord(id).GameTicks }
+	r.c.takeGameTime(id, 100*time.Second, trackT0, timeAsk{})
+	r.c.takeGameTime(id, 110*time.Second, trackT0.Add(10*time.Second), timeAsk{atSave: true})
+	if got := ticks(); got != 6600 {
+		t.Fatalf("game ticks %d after a reading at a save 10 seconds after a write, want 6600", got)
+	}
+	r.c.takeGameTime(id, 160*time.Second, trackT0.Add(60*time.Second), timeAsk{})
+	if got := ticks(); got != 6600 {
+		t.Errorf("game ticks %d: a reading 50 seconds after the save's write was written", got)
+	}
+	r.c.takeGameTime(id, 170*time.Second, trackT0.Add(70*time.Second), timeAsk{})
+	if got := ticks(); got != 10200 {
+		t.Errorf("game ticks %d a minute after the save's write, want 10200", got)
+	}
+}
+
+// SPEC 6.5, 8.15: a /time answer asked before a restore put the world's
+// files back is not written over the players record the restore put back.
+// One asked after it is.
+func TestGameTimeAskedBeforeARestoreIsNotWritten(t *testing.T) {
+	r := newRig(t, rigOptions{noRun: true})
+	id := r.newWorld("Readings across a restore")
+	r.putPlayersRecord(id, trackT0)
+	ctx := context.Background()
+	snap, err := r.c.Snapshot(ctx, id, admin, "before")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, atSave := range []bool{false, true} {
+		ask := r.c.askBegins(id)
+		ask.atSave = atSave
+		if _, err := r.c.Restore(ctx, id, admin, snap.Name, StopOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		r.c.takeGameTime(id, time.Hour, trackT0.Add(time.Minute), ask)
+		if got := r.playersRecord(id).GameTicks; got != 0 {
+			t.Errorf("game ticks %d (at a save %v): an answer asked before the restore was written over its record", got, atSave)
+		}
+	}
+	r.c.takeGameTime(id, time.Hour, trackT0.Add(2*time.Minute), r.c.askBegins(id))
+	if got := r.playersRecord(id).GameTicks; got != 3600*saveplayers.TicksPerSecond {
+		t.Errorf("game ticks %d from an answer asked after the restore, want %d", got, 3600*saveplayers.TicksPerSecond)
+	}
+}
+
+// SPEC 24.7: paused follows the auto_pause the run was started with, read
+// as it was launched; a change to the settings file while it runs is the
+// next run's.
+func TestPausedUsesTheAutoPauseTheRunStartedWith(t *testing.T) {
+	r := newRig(t, rigOptions{noRun: true})
+	id := r.newWorld("Readings auto pause at launch")
+	r.start(id) // a new world's settings have auto_pause on
+	r.writeFile(id, path.Join(world.ConfigDir, world.ServerSettingsFile), []byte(`{"name": "x", "auto_pause": false}`))
+	r.c.sampleGames()
+	eventually(t, func() bool { return r.c.Status(id).TicksKnown }, "a reading of the game's ticks")
+	if !r.c.Status(id).Paused {
+		t.Error("not paused with nobody online: the reading used the settings changed after the launch")
+	}
+}
+
+// SPEC 24.6, 7.13: a start, restart, restore or rollback that returns
+// before its operation began is counted once as refused: a busy world, a
+// world that is not the active one, a refusal before a restore or a
+// rollback. One refused inside its operation is counted once by it.
+func TestEarlyRefusalsCountedOnce(t *testing.T) {
+	ctx := context.Background()
+	// snap is a snapshot of the world, taken before set.
+	type act func(r *rig, id, snap string) error
+	start := func(r *rig, id, _ string) error { return r.c.Start(ctx, id, admin, StartOptions{}) }
+	restart := func(r *rig, id, _ string) error {
+		return r.c.Restart(ctx, id, admin, StopOptions{}, StartOptions{})
+	}
+	restore := func(r *rig, id, snap string) error {
+		_, err := r.c.Restore(ctx, id, admin, snap, StopOptions{})
+		return err
+	}
+	rollback := func(r *rig, id, _ string) error {
+		_, err := r.c.Rollback(ctx, id, admin, StopOptions{})
+		return err
+	}
+	busy := func(r *rig, id string) func() {
+		unlock, err := r.worlds.Lock(id)
+		if err != nil {
+			r.t.Fatal(err)
+		}
+		return unlock
+	}
+	newerWorld := func(r *rig, id string) func() {
+		writeNewerMeta(r.t, filepath.Join(r.worldDir(id), world.MetaFile))
+		return func() {}
+	}
+	cases := []struct {
+		name   string
+		op     telemetry.Op
+		starts bool // counted in foreman_game_starts_total too
+		set    func(r *rig, id string) func()
+		act    act
+	}{
+		{"start busy", telemetry.OpStart, true, busy, start},
+		{"restart busy", telemetry.OpRestart, true, busy, restart},
+		{"restore busy", telemetry.OpRestore, false, busy, restore},
+		{"rollback busy", telemetry.OpRollback, false, busy, rollback},
+		{"restore of a newer world", telemetry.OpRestore, false, newerWorld, restore},
+		{"rollback of a newer world", telemetry.OpRollback, false, newerWorld, rollback},
+		{"restore of a newer snapshot", telemetry.OpRestore, false, func(*rig, string) func() { return func() {} },
+			func(r *rig, id, snap string) error {
+				writeNewerMeta(r.t, filepath.Join(r.worlds.Dirs().Snapshots, id, snap, world.MetaFile))
+				return restore(r, id, snap)
+			}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t, rigOptions{})
+			id := r.newWorld("Counted " + tc.name)
+			snap, err := r.worlds.TakeSnapshot(id, "kept", admin.Username)
+			if err != nil {
+				t.Fatal(err)
+			}
+			undo := tc.set(r, id)
+			before := map[telemetry.Result]float64{}
+			for _, res := range []telemetry.Result{telemetry.ResultOK, telemetry.ResultRefused, telemetry.ResultFailed} {
+				before[res] = opsOf(tc.op, res)
+			}
+			if err := tc.act(r, id, snap.Name); err == nil {
+				t.Fatal("the action ran, want it refused")
+			}
+			undo()
+			for res, was := range before {
+				want := 0.0
+				if res == telemetry.ResultRefused {
+					want = 1
+				}
+				if d := opsOf(tc.op, res) - was; d != want {
+					t.Errorf("%s %s operations rose by %v, want %v", tc.op, res, d, want)
+				}
+				wantStarts := 0.0
+				if tc.starts {
+					wantStarts = want
+				}
+				if got := startsOf(id, res); got != wantStarts {
+					t.Errorf("%s starts %v, want %v", res, got, wantStarts)
+				}
+			}
+		})
+	}
+
+	// A restore that runs is counted by its operation alone.
+	t.Run("restore that runs", func(t *testing.T) {
+		r := newRig(t, rigOptions{})
+		id := r.newWorld("Counted restore that runs")
+		snap, err := r.worlds.TakeSnapshot(id, "kept", admin.Username)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ok, refused := opsOf(telemetry.OpRestore, telemetry.ResultOK), opsOf(telemetry.OpRestore, telemetry.ResultRefused)
+		if err := restore(r, id, snap.Name); err != nil {
+			t.Fatal(err)
+		}
+		if d := opsOf(telemetry.OpRestore, telemetry.ResultOK) - ok; d != 1 {
+			t.Errorf("restore ok operations rose by %v, want 1", d)
+		}
+		if d := opsOf(telemetry.OpRestore, telemetry.ResultRefused) - refused; d != 0 {
+			t.Errorf("restore refused operations rose by %v, want 0", d)
+		}
+	})
+
+	// Not the active world: Beta, beside the active Alpha.
+	for name, a := range map[string]act{"start": start, "restart": restart} {
+		t.Run(name+" not active", func(t *testing.T) {
+			v := newInvRig(t, "Alpha", "Beta")
+			b := v.ids[1]
+			op := map[string]telemetry.Op{"start": telemetry.OpStart, "restart": telemetry.OpRestart}[name]
+			// World ids come from names, so each rig's Beta shares a series.
+			was, starts := opsOf(op, telemetry.ResultRefused), startsOf(b, telemetry.ResultRefused)
+			if err := a(v.rig, b, ""); !errors.Is(err, ErrWorldNotActive) {
+				t.Fatalf("%s = %v, want the not-active refusal", name, err)
+			}
+			if d := opsOf(op, telemetry.ResultRefused) - was; d != 1 {
+				t.Errorf("%s refused operations rose by %v, want 1", op, d)
+			}
+			if d := startsOf(b, telemetry.ResultRefused) - starts; d != 1 {
+				t.Errorf("refused starts rose by %v, want 1", d)
+			}
+		})
 	}
 }
 

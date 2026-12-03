@@ -67,6 +67,10 @@ func (r *readings) take(run runKey, autoPause bool, s sample) {
 	if s.onlineErr == nil {
 		r.online = slices.Clone(s.online)
 		r.paused = r.autoPause && len(s.online) == 0
+	} else {
+		// Who is online is not known, so neither is a pause: paused is
+		// only what Foreman knows (SPEC 24.6). The last ticks stay.
+		r.online, r.paused = nil, false
 	}
 	r.ups, r.upsKnown = 0, false
 	if s.timeErr != nil || s.onlineErr != nil || r.paused {
@@ -113,10 +117,13 @@ func (c *Controller) sampleGames() {
 		// A new run is read at once, so its first UPS is not held back.
 		due := w.containerID != "" && w.dockerStatus == "running" && w.run.inGame && w.rc != nil &&
 			w.opDone == nil && !w.stopping && !w.sampling && (!known || c.now().Sub(w.sampledAt) >= sampleEvery)
-		autoPause := w.readings.autoPause
+		autoPause, pauseKnown := w.autoPause, w.autoPauseKnown
+		if known {
+			autoPause, pauseKnown = w.readings.autoPause, true
+		}
 		if due {
 			rc := w.rc
-			if c.spawn(func() { c.sampleGame(w, run, known, autoPause, rc) }) {
+			if c.spawn(func() { c.sampleGame(w, run, pauseKnown, autoPause, rc) }) {
 				w.sampling, w.sampledAt = true, c.now()
 			}
 		}
@@ -126,13 +133,15 @@ func (c *Controller) sampleGames() {
 
 // sampleGame reads a run of the game with plain /time and /players online,
 // never Lua, so achievements stay on (SPEC 8.15, 24.7), and keeps the
-// answers. known says the run's auto_pause was read already. The play time
-// goes on to the players record (takeGameTime).
-func (c *Controller) sampleGame(w *worldRun, run runKey, known, autoPause bool, rc *rcon.Client) {
-	if !known {
+// answers. pauseKnown says the run's auto_pause is known already, as it is
+// for a run Foreman launched; a run taken on after a restart reads it from
+// the settings file. The play time goes on to the players record
+// (takeGameTime).
+func (c *Controller) sampleGame(w *worldRun, run runKey, pauseKnown, autoPause bool, rc *rcon.Client) {
+	if !pauseKnown {
 		autoPause = c.autoPauseOf(w.id)
 	}
-	ended := c.runEndSeen(w.id)
+	ask := c.askBegins(w.id)
 	var s sample
 	var reply string
 	reply, s.timeErr = c.execReply(c.ctx, rc, "/time")
@@ -153,6 +162,6 @@ func (c *Controller) sampleGame(w *worldRun, run runKey, known, autoPause bool, 
 			"error", errors.Join(s.timeErr, s.onlineErr))
 	}
 	if current && s.timeErr == nil {
-		c.takeGameTime(w.id, s.played, s.at, ended)
+		c.takeGameTime(w.id, s.played, s.at, ask)
 	}
 }

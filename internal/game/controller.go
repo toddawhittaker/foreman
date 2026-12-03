@@ -524,6 +524,12 @@ type containerFacts struct {
 	// readings is what the monitor last read from the game over RCON
 	// (SPEC 24.7); a new container starts with none.
 	readings readings
+	// autoPause is the auto_pause the container's runs started with, read
+	// as Foreman launched it; autoPauseKnown is false for a container taken
+	// on after a restart, whose first reading reads the settings file
+	// (SPEC 24.7).
+	autoPause      bool
+	autoPauseKnown bool
 
 	following    bool
 	followCancel context.CancelFunc

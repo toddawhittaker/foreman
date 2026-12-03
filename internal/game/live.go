@@ -249,7 +249,14 @@ func (c *Controller) Snapshot(ctx context.Context, id string, by Actor, label st
 // world package takes the "Before restore" snapshot, which is returned as
 // the undo, with any error. It is recorded in the audit log first, and not
 // done when the entry cannot be written (SPEC 12.9).
-func (c *Controller) Restore(ctx context.Context, id string, by Actor, name string, stop StopOptions) (world.Snapshot, error) {
+func (c *Controller) Restore(ctx context.Context, id string, by Actor, name string, stop StopOptions) (_ world.Snapshot, err error) {
+	began := false
+	defer func() {
+		// The operation counts itself once it has begun (SPEC 24.6).
+		if !began {
+			countBeforeOp(AuditRestore, id, err)
+		}
+	}()
 	countdown, err := stopCountdown(stop)
 	if err != nil {
 		return world.Snapshot{}, err
@@ -287,6 +294,7 @@ func (c *Controller) Restore(ctx context.Context, id string, by Actor, name stri
 		return world.Snapshot{}, err
 	}
 	ctx, o := c.beginOp(ctx, c.world(id), AuditRestore, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
+	began = true
 	before, err := c.restoreLocked(ctx, o, by, name, countdown)
 	return before, o.end(err)
 }
@@ -330,7 +338,9 @@ func (c *Controller) restoreLocked(ctx context.Context, o *opRun, by Actor, name
 	o.begin(StepRestore)
 	// Once the files are being swapped the restore runs to its end, even if
 	// a forced stop arrives.
+	c.recordPutBack(o.w.id)
 	before, err := c.worlds.RestoreHeld(context.WithoutCancel(ctx), o.w.id, name, by.Username)
+	c.recordPutBack(o.w.id)
 	if err != nil {
 		return before, err
 	}
