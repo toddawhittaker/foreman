@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path"
 	"slices"
 )
 
@@ -44,6 +45,9 @@ type ModShare struct {
 	m      *Manager
 	id     string
 	opened fs.FileInfo
+	// checked holds, for each zip in Mods, the file its identity was read
+	// from; Open serves only that same file.
+	checked map[string]fs.FileInfo
 }
 
 // ModShare reads the world's mod list now (SPEC 14.18).
@@ -66,7 +70,46 @@ func (m *Manager) ModShare(id string) (*ModShare, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &ModShare{Mods: ShareableMods(list), m: m, id: id, opened: opened}, nil
+	share := &ModShare{m: m, id: id, opened: opened, checked: map[string]fs.FileInfo{}}
+	for _, mod := range ShareableMods(list) {
+		if !mod.Local {
+			info, ok := identifiedZip(root, mod.File)
+			if !ok {
+				continue
+			}
+			share.checked[mod.File] = info
+		}
+		share.Mods = append(share.Mods, mod)
+	}
+	return share, nil
+}
+
+// identifiedZip reports whether the zip file in the mods folder is a mod
+// zip: its info.json reads, gives a name and version Foreman accepts, and
+// file is <name>_<version>.zip for them. An archive that only sits in the
+// folder is not offered to strangers (SPEC 9.16, 14.18); the Mods tab
+// still lists it by file name. It returns the file that was read, so the
+// download can serve that file and no other.
+func identifiedZip(root *os.Root, file string) (fs.FileInfo, bool) {
+	p := path.Join(ModsDir, file)
+	before, err := root.Lstat(p)
+	if err != nil || !before.Mode().IsRegular() {
+		return nil, false
+	}
+	info, ok := zipModInfo(root, p)
+	if !ok || !ValidModName(info.Name) || !ValidModVersion(info.Version) || ModFileName(info) != file {
+		return nil, false
+	}
+	after, err := root.Lstat(p)
+	if err != nil || !sameFileState(before, after) {
+		return nil, false
+	}
+	return after, true
+}
+
+// sameFileState reports whether a and b are the same file, unchanged.
+func sameFileState(a, b fs.FileInfo) bool {
+	return os.SameFile(a, b) && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
 }
 
 // Open opens one mod zip for download. file must equal, byte for byte, the
@@ -115,5 +158,13 @@ func (s *ModShare) Open(file string) (*os.File, fs.FileInfo, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, ErrModFileNotFound
 	}
-	return f, info, err
+	if err != nil {
+		return nil, nil, err
+	}
+	// The file must be the one whose identity ModShare read.
+	if want, ok := s.checked[file]; !ok || !sameFileState(want, info) {
+		_ = f.Close()
+		return nil, nil, ErrModFileNotFound
+	}
+	return f, info, nil
 }
