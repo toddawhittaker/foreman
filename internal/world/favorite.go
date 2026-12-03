@@ -555,12 +555,12 @@ func readFavoriteFiles(dir *os.Root) (FavoriteFiles, error) {
 	return checkFavoriteFiles(files)
 }
 
-// checkFavoriteFiles checks a favorite's settings files: the JSON ones must
-// be valid, and server settings are stripped of secrets again in case one
-// was planted.
+// checkFavoriteFiles checks a favorite's settings files: each JSON one that
+// is there must be one JSON object (SPEC 5.12, 14.6), and server settings
+// are stripped of secrets again in case one was planted.
 func checkFavoriteFiles(files FavoriteFiles) (FavoriteFiles, error) {
 	for _, b := range [][]byte{files.MapGenSettings, files.MapSettings, files.ServerSettings} {
-		if int64(len(b)) > maxConfigFile || len(b) > 0 && !json.Valid(b) {
+		if int64(len(b)) > maxConfigFile || len(b) > 0 && !isJSONObject(b) {
 			return FavoriteFiles{}, ErrFavoriteBroken
 		}
 	}
@@ -575,4 +575,11 @@ func checkFavoriteFiles(files FavoriteFiles) (FavoriteFiles, error) {
 		files.ServerSettings = stripped
 	}
 	return files, nil
+}
+
+// isJSONObject reports whether b is one valid JSON object; null, a list or a
+// bare value is not.
+func isJSONObject(b []byte) bool {
+	var m map[string]json.RawMessage
+	return json.Valid(b) && json.Unmarshal(b, &m) == nil && m != nil
 }

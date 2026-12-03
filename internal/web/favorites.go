@@ -580,7 +580,7 @@ func (s *server) favoriteMapFilesFrom(f *GenerateForm, nw *world.NewWorld, files
 
 // overlayFields copies each value the map-settings fields cover from the
 // form's file into the favorite's, leaving the rest of the favorite's file
-// as it is.
+// as it is. Both must be one JSON object.
 func overlayFields(fav, form []byte) ([]byte, error) {
 	var dst, src map[string]any
 	if err := decodeNumbers(fav, &dst); err != nil {
@@ -588,6 +588,9 @@ func overlayFields(fav, form []byte) ([]byte, error) {
 	}
 	if err := decodeNumbers(form, &src); err != nil {
 		return nil, err
+	}
+	if dst == nil || src == nil {
+		return nil, errors.New("map settings are not a JSON object")
 	}
 	for _, g := range msGroups {
 		for _, d := range g.defs {

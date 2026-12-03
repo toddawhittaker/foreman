@@ -140,6 +140,9 @@ func TestFavoriteImportRefusals(t *testing.T) {
 		"bad title":          zipOf(t, [2]string{FavoriteFormatFile, goodFormat}, [2]string{FavoriteFile, strings.Replace(goodDesc(""), `"0.12.9"`, `"0.12.9","title":"a\u0007b"`, 1)}),
 		"bad game version":   zipOf(t, [2]string{FavoriteFormatFile, goodFormat}, [2]string{FavoriteFile, strings.Replace(goodDesc(""), "2.0.77", "latest", 1)}),
 		"bad settings JSON":  zipOf(t, [2]string{FavoriteFormatFile, goodFormat}, [2]string{FavoriteFile, goodDesc("")}, [2]string{MapSettingsFile, "{"}),
+		"null map settings":  zipOf(t, [2]string{FavoriteFormatFile, goodFormat}, [2]string{FavoriteFile, goodDesc("")}, [2]string{MapSettingsFile, "null"}),
+		"list map gen":       zipOf(t, [2]string{FavoriteFormatFile, goodFormat}, [2]string{FavoriteFile, goodDesc("")}, [2]string{MapGenSettingsFile, "[1]"}),
+		"string server":      zipOf(t, [2]string{FavoriteFormatFile, goodFormat}, [2]string{FavoriteFile, goodDesc("")}, [2]string{ServerSettingsFile, `"x"`}),
 		"entry too big":      zipOf(t, [2]string{FavoriteFormatFile, goodFormat}, [2]string{FavoriteFile, goodDesc("")}, [2]string{ServerSettingsFile, `"` + strings.Repeat("a", maxConfigFile) + `"`}),
 	}
 	for name, data := range tests {

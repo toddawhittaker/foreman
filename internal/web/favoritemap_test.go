@@ -354,3 +354,41 @@ func TestDamagedFavoriteMapSettingsAreRefusedOnGenerate(t *testing.T) {
 		t.Error("a world was made from damaged map settings")
 	}
 }
+
+// SPEC 5.12, 14.6: map settings that are not one JSON object are an
+// ordinary error when laid over, never a panic.
+func TestOverlayFieldsRefusesWhatIsNotAnObject(t *testing.T) {
+	form := []byte(`{"pollution":{"enabled":true}}`)
+	for _, fav := range []string{"null", "[]", `"x"`, "1"} {
+		if _, err := overlayFields([]byte(fav), form); err == nil {
+			t.Errorf("favorite map settings %s were laid over", fav)
+		}
+		if _, err := overlayFields(form, []byte(fav)); err == nil {
+			t.Errorf("form map settings %s were laid over", fav)
+		}
+	}
+}
+
+// SPEC 5.12: a favorite on disk whose map settings are JSON null is a
+// damaged favorite, refused on Generate rather than crashing it.
+func TestNullFavoriteMapSettingsAreRefusedOnGenerate(t *testing.T) {
+	hn, favs := newFavoritesHarness(t)
+	c := hn.signIn()
+	hn.withActive(favVersion)
+	src, err := hn.worlds.Generate(context.Background(), world.NewWorld{Name: "Null", GameVersion: favVersion, SpaceAge: true,
+		MapSettings: []byte("null")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	favID, err := favs.Make(context.Background(), src, "Null start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := hn.worldCount()
+	if rec := hn.postLong(PathGenerate, generateForm("name", "Null", "favorite", favID), c); rec.Code != http.StatusBadRequest {
+		t.Errorf("generate: %d", rec.Code)
+	}
+	if hn.worldCount() != n {
+		t.Error("a world was made from damaged map settings")
+	}
+}
