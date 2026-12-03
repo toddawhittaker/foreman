@@ -34,6 +34,9 @@ const viewport = { width: 1440, height: 810 };
 const scale = 4 / 3;
 // How much faster the video plays a wait wrapped in d.fast.
 const speedUp = 8;
+// How much longer every pause and pointer glide lasts than the scenes say.
+// The long storyboard runs slower so each result has time to land.
+const pace = (process.env.DEMO_STORY || "short") === "long" ? 1.2 : 1;
 
 // Which storyboard to record: "short" (about a minute) or "long" (about two
 // and a half). make demo passes STORY as DEMO_STORY.
@@ -229,25 +232,6 @@ const runningMod: Scene = {
   },
 };
 
-const console_: Scene = {
-  caption: "Chat and console commands while it runs",
-  run: async (d) => {
-    const p = d.page;
-    await d.click(p.getByRole("link", { name: "Console", exact: true }).first());
-    await d.wait(700);
-    const command = p.getByLabel("Command", { exact: true });
-    for (const line of ["Hello, engineers! New mod is in.", "/evolution"]) {
-      await d.type(command, line);
-      await d.wait(300);
-      await d.click(p.locator("#send"));
-      await d.fast(() => d.settled(400));
-      await d.wait(1200);
-    }
-    await d.point(p.locator("#last-reply"), 600);
-    await d.wait(1600);
-  },
-};
-
 const favorite: Scene = {
   caption: "Save the whole setup as a favorite",
   run: async (d) => {
@@ -344,7 +328,7 @@ const claude: Scene = {
     await d.caption(d.scene, claude.caption);
     await d.wait(800);
     await d.click(p.locator(".xterm-screen"));
-    await d.typeTerm('claude mcp add --transport http foreman "$FOREMAN_MCP" --header "Authorization: Bearer $FOREMAN_TOKEN"');
+    await d.typeTerm('claude mcp add --transport http foreman "$FOREMAN_MCP" --header "Authorization: Bearer $FOREMAN_TOKEN"', 20);
     await p.keyboard.press("Enter");
     await d.termShows(/Added HTTP MCP server foreman/, 30_000);
     await d.wait(1200);
@@ -369,7 +353,7 @@ const claude: Scene = {
       await d.page.evaluate(() => (window as unknown as Demo).__demo.ripple());
       await p.keyboard.press("Enter");
     }
-    await d.wait(5000);
+    await d.wait(4000);
   },
 };
 
@@ -448,7 +432,6 @@ const storyboards: Record<string, Scene[]> = {
     vulcanus,
     start,
     runningMod,
-    console_,
     favorite,
     switchFrom((d) => d.click(d.page.getByRole("link", { name: "Worlds", exact: true }).first())),
     token,
@@ -486,7 +469,7 @@ class Director {
     this.marks.push({ name, t: Date.now() / 1000 });
   }
   wait(ms: number) {
-    return this.page.waitForTimeout(ms);
+    return this.page.waitForTimeout(ms * pace);
   }
   async settled(ms = 400) {
     await this.page.waitForLoadState("load");
@@ -498,7 +481,7 @@ class Director {
     const box = (await loc.boundingBox())!;
     const x = box.x + Math.min(box.width / 2, 60 + box.width * 0.2);
     const y = box.y + box.height / 2;
-    await this.page.evaluate(([x, y, ms]) => (window as unknown as Demo).__demo.move(x, y, ms), [x, y, ms]);
+    await this.page.evaluate(([x, y, ms]) => (window as unknown as Demo).__demo.move(x, y, ms), [x, y, ms * pace]);
     await this.page.mouse.move(x, y);
   }
   async click(loc: Locator, ms?: number) {
