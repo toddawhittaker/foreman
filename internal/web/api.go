@@ -212,7 +212,13 @@ func (s *server) apiCall(w http.ResponseWriter, r *http.Request, sdk http.Handle
 		}
 		text := strings.Join(texts, "\n")
 		result := answer.Result.Structured
-		if answer.Result.IsError {
+		if answer.Result.IsError && strings.HasPrefix(text, mcpFaultText) {
+			// Foreman's own fault, already logged and worded in general
+			// terms by mcpFail, as the call's telemetry counts it.
+			apiError(w, http.StatusInternalServerError, text)
+			return
+		}
+		if answer.Result.IsError || actionRefused(result) {
 			out := map[string]any{"error": text}
 			if len(result) > 0 && string(result) != "null" {
 				out["result"] = result
@@ -225,6 +231,23 @@ func (s *server) apiCall(w http.ResponseWriter, r *http.Request, sdk http.Handle
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"message": text, "result": result})
 	}
+}
+
+// actionRefused reports whether result is an action that ended without
+// doing what it was asked, such as a start of a game already running. MCP
+// carries that in outcome.ok; REST answers it as the refusal it is (SPEC
+// 23.5).
+func actionRefused(result json.RawMessage) bool {
+	var out struct {
+		Finished bool `json:"finished"`
+		Outcome  *struct {
+			OK bool `json:"ok"`
+		} `json:"outcome"`
+	}
+	if json.Unmarshal(result, &out) != nil {
+		return false
+	}
+	return out.Finished && out.Outcome != nil && !out.Outcome.OK
 }
 
 func apiHasTool(tools []apiTool, name string) bool {
