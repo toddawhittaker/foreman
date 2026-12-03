@@ -138,3 +138,66 @@ func TestLogStreamDropsAVeryLongLastLine(t *testing.T) {
 		t.Errorf("got %d lines", len(got))
 	}
 }
+
+// partialFrames splits a line as Docker's json-file driver does with
+// timestamps on: the line is cut into pieces of at most 16 KiB, each its
+// own log entry, and each entry gets its own time, the continuations too.
+// Only the last piece carries the line ending.
+func partialFrames(st Stream, line string, stamps ...string) [][]byte {
+	const piece = 16 << 10
+	var out [][]byte
+	for i := 0; len(line) > 0; i++ {
+		n := min(piece, len(line))
+		text := stamps[i%len(stamps)] + " " + line[:n]
+		line = line[n:]
+		if line == "" {
+			text += "\n"
+		}
+		out = append(out, frame(st, text))
+	}
+	return out
+}
+
+// SPEC 8.6, 14.8: a line Docker wrote as several partial entries comes back
+// whole with one time at its start, so a secret or a command across a cut
+// is one piece of text again.
+func TestLogStreamJoinsPartialEntriesWithoutTheirTimes(t *testing.T) {
+	const ts1, ts2, ts3 = "2026-11-03T10:00:00.000000001Z", "2026-11-03T10:00:00.000000002Z", "2026-11-03T10:00:00.000000003Z"
+	cases := map[string]string{
+		"a secret across a cut":  strings.Repeat("x", 16<<10-4) + "zq-secret-across rest",
+		"a command across a cut": strings.Repeat("y", 16<<10-25) + "[COMMAND] /config set password zq-new",
+		"a long ordinary line":   strings.Repeat("z", 40<<10) + " end",
+	}
+	for name, line := range cases {
+		t.Run(name, func(t *testing.T) {
+			parts := partialFrames(Stdout, line, ts1, ts2, ts3)
+			if len(parts) < 2 {
+				t.Fatal("the line was not split")
+			}
+			parts = append(parts, frame(Stdout, ts3+" after\n"))
+			s := streamOf(parts...)
+			s.timestamps = true
+			got := drain(t, s)
+			if len(got) != 2 {
+				t.Fatalf("got %d lines, want 2", len(got))
+			}
+			if got[0].Text != ts1+" "+line {
+				t.Errorf("joined line differs from the one written; stray time: %v",
+					strings.Contains(got[0].Text[len(ts1):], "2026-11-03T"))
+			}
+			if got[1].Text != ts3+" after" {
+				t.Errorf("next line %q", got[1].Text)
+			}
+		})
+	}
+}
+
+// Without timestamps a continuation is kept as it came: text that looks
+// like a time is the game's own.
+func TestLogStreamKeepsATimeLikeContinuationWithoutTimestamps(t *testing.T) {
+	const ts = "2026-11-03T10:00:00.000000001Z"
+	got := drain(t, streamOf(frame(Stdout, "start "), frame(Stdout, ts+" rest\n")))
+	if len(got) != 1 || got[0].Text != "start "+ts+" rest" {
+		t.Errorf("got %v", got)
+	}
+}

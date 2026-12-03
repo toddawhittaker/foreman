@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	mcpauth "github.com/modelcontextprotocol/go-sdk/auth"
@@ -240,7 +239,7 @@ func playerLabels(online []string) []string {
 		}
 		// A name that held a world secret is counted but gets no series
 		// (SPEC 14.8, 24.9).
-		if strings.Contains(name, game.Mask) {
+		if name == game.Mask {
 			continue
 		}
 		clean := telemetry.CleanLabel(name)

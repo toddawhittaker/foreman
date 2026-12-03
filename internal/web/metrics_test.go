@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -602,28 +603,62 @@ func TestMetricsRouteIsPattern(t *testing.T) {
 	}
 }
 
-// SPEC 24.11: a scrape holds no token, token name, RCON password, game
-// password or world name.
+// SPEC 24.11, 14.8: a scrape holds no token, token name, RCON password,
+// game password or world name. The world runs on the fake game with its
+// game password in the server settings the product reads, and a player
+// whose name holds that password is online: the scrape counts the player
+// and names neither.
 func TestMetricsScrapeLeaksNothing(t *testing.T) {
-	hn := newHarness(t, nil)
-	id := metricsWorld(t, hn, "Zq7 Secret Base", 10)
-	const gamePW = "zq7-game-password" //nolint:gosec // a fake secret the test looks for
-	settings := filepath.Join(hn.worlds.Dirs().Worlds, id, world.ServerSettingsFile)
-	if err := os.WriteFile(settings, []byte(`{"name":"Zq7 Server","game_password":"`+gamePW+`"}`), 0o600); err != nil {
+	rig := newGameRig(t, image21)
+	hn := rig.harness
+	ctx := context.Background()
+	id, err := hn.worlds.Create(ctx, "Zq7 Secret Base", "2.1.24", false)
+	if err != nil {
 		t.Fatal(err)
 	}
+	fixture, err := os.ReadFile(filepath.Join("..", "savefile", "testdata", "2.1.24-no-space-age.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hn.worlds.Dirs().Worlds, id, world.SavesDir, "base.zip"), fixture, 0o600); err != nil { //nolint:gosec // a test temp folder
+		t.Fatal(err)
+	}
+	if err := hn.store.SetActiveWorld(ctx, id, hn.clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	const gamePW = "zq7-game-password" //nolint:gosec // a fake secret the test looks for
+	setGamePassword(t, hn, id, gamePW)
 	rcon, err := hn.worlds.RCONPassword(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := runningStatus(id)
-	hn.srv().metrics.status = func(string) game.Status { return st }
+	rig.wantRedirectHome(rig.post(gamePath(id, "start"), url.Values{}))
+	rig.waitPage(running)
+	for _, p := range []string{"carol", gamePW + "_fan"} {
+		if err := rig.fake.Join(game.ContainerName(id), p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for st := rig.ctrl.Status(id); len(st.Online) != 2; st = rig.ctrl.Status(id) {
+		rig.clock.Advance(time.Second)
+		if time.Now().After(deadline) {
+			t.Fatalf("the monitor never read both players: %+v", st)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 	apiOnFor(t, hn)
 	read, _ := apiToken(t, hn, aliceUser(t, hn), "Zq7 read token", auth.ScopeRead)
 	apiReq(hn, http.MethodPost, toolPath("list_worlds"), "{}", bearer(read))
 	secret := metricsSecret(t, hn)
 	body := scrape(t, hn, secret)
-	for _, s := range []string{secret, read, auth.TokenPrefix, "Prometheus scraper", "Zq7", rcon.Reveal(), gamePW} {
+	if !strings.Contains(body, `foreman_players_online{world="`+id+`"} 2`) {
+		t.Errorf("the scrape does not count both players:\n%s", body)
+	}
+	if !strings.Contains(body, `player="carol"`) {
+		t.Errorf("the ordinary player has no series:\n%s", body)
+	}
+	for _, s := range []string{secret, read, auth.TokenPrefix, "Prometheus scraper", "Zq7", rcon.Reveal(), gamePW, "_fan", game.Mask} {
 		if s != "" && strings.Contains(body, s) {
 			t.Errorf("the scrape holds %q", s)
 		}

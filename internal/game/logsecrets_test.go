@@ -8,6 +8,7 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/notify"
+	"github.com/toddawhittaker/foreman/internal/secret"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -57,12 +58,16 @@ func TestPlayerNamedAsASecretIsRedacted(t *testing.T) {
 	r.writeFile(id, filepath.Join(world.ConfigDir, "server-settings.json"), []byte(`{"username":"`+pw+`"}`))
 	r.start(id)
 	r.waitReading(id)
-	for _, p := range []string{pw, "carol"} {
+	// A name holding the secret and more text is hidden whole: masking
+	// only the secret would show the rest, and with it the secret's length
+	// and place (SPEC 14.8).
+	fan := pw + "_fan"
+	for _, p := range []string{fan, "carol"} {
 		if err := r.game.Join(ContainerName(id), p); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := r.game.Leave(ContainerName(id), pw); err != nil {
+	if err := r.game.Leave(ContainerName(id), fan); err != nil {
 		t.Fatal(err)
 	}
 	waitEvents(t, n, notify.Start, notify.PlayerJoin, notify.PlayerJoin, notify.PlayerLeave)
@@ -74,17 +79,40 @@ func TestPlayerNamedAsASecretIsRedacted(t *testing.T) {
 		t.Errorf("notified players %q, want %q", names, want)
 	}
 	eventually(t, func() bool { return strings.Count(logs.String(), `msg="player left"`) == 1 }, "the leave log line")
-	if strings.Contains(logs.String(), pw) {
+	if strings.Contains(logs.String(), pw) || strings.Contains(logs.String(), "_fan") {
 		t.Errorf("the app log holds the secret:\n%s", logs.String())
 	}
-	if err := r.game.Join(ContainerName(id), pw); err != nil {
+	if err := r.game.Join(ContainerName(id), fan); err != nil {
 		t.Fatal(err)
 	}
 	r.clock.Advance(sampleEvery)
 	eventually(t, func() bool { return len(r.c.Status(id).Online) == 2 },
 		"a reading with two players online, have %v", func() any { return r.c.Status(id).Online })
 	online := r.c.Status(id).Online
-	if !slices.Contains(online, "carol") || slices.Contains(online, pw) {
-		t.Errorf("online %q, want carol and the secret masked", online)
+	if !slices.Contains(online, "carol") || !slices.Contains(online, Mask) {
+		t.Errorf("online %q, want carol and the name hidden whole", online)
+	}
+}
+
+// SPEC 14.8: a player name holding any secret, in whole or in part, is
+// replaced whole, so no part of it hints at the secret; other names, and
+// empty secrets, change nothing.
+func TestSafePlayerName(t *testing.T) {
+	secrets := []secret.Secret{secret.New("bob"), secret.New("factorio"), secret.New("")}
+	cases := map[string]string{
+		"bob":          Mask,
+		"bobby":        Mask,
+		"factorio_fan": Mask,
+		"xfactoriox":   Mask,
+		"carol":        "carol",
+		"":             "",
+	}
+	for name, want := range cases {
+		if got := SafePlayerName(name, secrets...); got != want {
+			t.Errorf("SafePlayerName(%q) = %q, want %q", name, got, want)
+		}
+	}
+	if got := SafePlayerName("bobby"); got != "bobby" {
+		t.Errorf("with no secrets: %q", got)
 	}
 }

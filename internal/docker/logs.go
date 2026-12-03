@@ -145,6 +145,13 @@ func (s *LogStream) readFrame() error {
 		}
 		return fmt.Errorf("the log stream broke off: %w", err)
 	}
+	if s.timestamps && (len(s.partial[st]) > 0 || s.long[st]) {
+		// Docker's json-file driver splits a long line into entries of
+		// 16 KiB and gives each its own time. One here continues a line
+		// already started, so its time goes: left in, it would split a
+		// secret or a command in the joined line (SPEC 8.6, 14.8).
+		payload = trimTime(payload)
+	}
 	for len(payload) > 0 {
 		seg, rest, ended := bytes.Cut(payload, []byte("\n"))
 		payload = rest
@@ -162,6 +169,19 @@ func (s *LogStream) readFrame() error {
 		}
 	}
 	return nil
+}
+
+// trimTime removes Docker's time and the space after it from the start of
+// text, and returns text unchanged when it starts with none.
+func trimTime(text []byte) []byte {
+	first, rest, ok := bytes.Cut(text, []byte(" "))
+	if !ok {
+		return text
+	}
+	if _, err := time.Parse(time.RFC3339Nano, string(first)); err != nil {
+		return text
+	}
+	return rest
 }
 
 // omitted is the placeholder for a dropped line that starts with head,

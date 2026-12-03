@@ -802,10 +802,10 @@ func (c *Controller) relayLine(w *worldRun, cid, text string) (ev Event, loaded 
 			if ev.Kind == KindPlayerLeft {
 				e, msg = notify.PlayerLeave, "player left"
 			}
-			// The game reports the name, which may be a world secret, so
-			// it is redacted as the relayed line is (SPEC 14.8). The joins
-			// record keeps it whole, to match the online list.
-			player := w.redact(ev.Player)
+			// The game reports the name, which may hold a world secret,
+			// so a name that does is hidden whole (SPEC 14.8). The joins
+			// record keeps it as written, to match the online list.
+			player := SafePlayerName(ev.Player, w.secrets...)
 			c.emitLocked(w, notify.Message{Event: e, Player: player})
 			// The name is the player's own text, so it goes in a field
 			// (SPEC 15.3, 15.5).
