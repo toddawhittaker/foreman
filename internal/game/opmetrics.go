@@ -73,9 +73,10 @@ func countBeforeOp(action, id string, err error) {
 }
 
 // refusedBeforeOp reports whether err, returned before an operation
-// began, is a check refusing it.
+// began, is a check refusing it. A stop asked before a start began is a
+// refusal too: nothing was done (SPEC 7.13).
 func refusedBeforeOp(err error) bool {
-	for _, r := range []error{world.ErrBusy, ErrWorldNotActive, ErrCountdown, world.ErrNoSnapshot, world.ErrNoRollback} {
+	for _, r := range []error{world.ErrBusy, ErrWorldNotActive, ErrCountdown, world.ErrNoSnapshot, world.ErrNoRollback, ErrCancelled} {
 		if errors.Is(err, r) {
 			return true
 		}
