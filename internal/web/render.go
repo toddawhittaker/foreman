@@ -698,6 +698,7 @@ func parseTemplates(fsys fs.FS, partials []string, funcs template.FuncMap) (map[
 		if f == layoutFile || slices.Contains(partials, name) {
 			continue
 		}
+		// The layout and page alone, parsed only to find what they call.
 		own, err := template.New(name).Funcs(funcs).ParseFS(fsys, layoutFile, f)
 		if err != nil {
 			return nil, fmt.Errorf("parse template %s: %w", name, err)
@@ -713,7 +714,7 @@ func parseTemplates(fsys fs.FS, partials []string, funcs template.FuncMap) (map[
 			pf, ok := definedIn[call]
 			if !ok {
 				if own.Lookup(call) == nil {
-					return nil, fmt.Errorf("template %s calls template %q, which no template file defines", name, call)
+					return nil, fmt.Errorf("template %s, or a partial it loads, calls template %q, which no template file defines", name, call)
 				}
 				continue
 			}
@@ -722,11 +723,9 @@ func parseTemplates(fsys fs.FS, partials []string, funcs template.FuncMap) (map[
 				queue = append(queue, callsIn[pf]...)
 			}
 		}
-		t := own
-		if len(need) > 2 {
-			if t, err = template.New(name).Funcs(funcs).ParseFS(fsys, need...); err != nil {
-				return nil, fmt.Errorf("parse template %s: %w", name, err)
-			}
+		t, err := template.New(name).Funcs(funcs).ParseFS(fsys, need...)
+		if err != nil {
+			return nil, fmt.Errorf("parse template %s: %w", name, err)
 		}
 		pages[name] = parsedPage{tmpl: t, files: need}
 	}

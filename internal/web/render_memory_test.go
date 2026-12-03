@@ -19,9 +19,10 @@ func liveHeap() uint64 {
 }
 
 // The parsed templates are most of what Foreman holds while idle, so they
-// must stay small for it to idle under 50 MB (SPEC 16.2, STACK 11). Each
+// must stay small for it to idle under 70 MiB (SPEC 16.2, STACK 11). Each
 // page holds only the partials it calls, and English, the language of the
-// parse at start, is not copied again. Parsing every page with every
+// parse at start, is not parsed or copied again: about 21 MB, against
+// about 38 MB if English were copied. Parsing every page with every
 // partial held about 65 MB at start and about 120 MB once each page had
 // been shown in English.
 func TestTemplatesStaySmall(t *testing.T) {
@@ -83,5 +84,45 @@ func TestPageHoldsOnlyThePartialsItCalls(t *testing.T) {
 	}
 	if p.tmpl.Lookup("unused") != nil {
 		t.Error("page holds a partial it never calls")
+	}
+}
+
+// Go code renders these templates on their own, for live updates and
+// htmx swaps, so each must be in its page's set. The start-up check covers
+// only calls between templates, and a page holds only the partials it
+// calls, so a name defined in a partial the page stops calling would
+// otherwise fail only on the request that renders it.
+func TestEveryFragmentIsInItsPage(t *testing.T) {
+	r := newTestRenderer(t)
+	fragments := map[string][]string{
+		"factorymap":      {factoryStateRegion},
+		"modsearch":       {"plan-update"},
+		"world":           {"save-players-body"},
+		"server":          {"mods-notice", "server-toast"},
+		"newmap":          {"generate-territories", "generate-preview-invalid", "generate-preview", "generate-chart", "generate-resources", "starmap-svg"},
+		"mods":            {"mod-status"},
+		"console":         {"console-response"},
+		"modsettings":     {"modsettings-form"},
+		"flowmodsettings": {"modsettings-form"},
+		"versions":        {"version-list", "release-notice"},
+		"chat":            {"chat-response", "chat-rows"},
+		"publicmods":      {"public-layout"},
+	}
+	for _, region := range liveRegions {
+		fragments["server"] = append(fragments["server"], "server-"+region)
+	}
+	for page, names := range fragments {
+		for _, l := range []i18n.Locale{i18n.English, i18n.Locale("de")} {
+			tpl, err := r.page(l, page)
+			if err != nil {
+				t.Errorf("%s/%s: %v", l, page, err)
+				continue
+			}
+			for _, n := range names {
+				if tpl.Lookup(n) == nil {
+					t.Errorf("%s/%s has no template %s", l, page, n)
+				}
+			}
+		}
 	}
 }

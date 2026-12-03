@@ -1340,7 +1340,7 @@ func factoryMapCase(refused bool) FactoryMapPage {
 // Every page in every other language is parsed when first rendered, not at
 // start, so this makes each one: a parse that fails would otherwise surface
 // only on a live request. TestEveryPageRenders runs each one (SPEC 22.1).
-func TestEveryTemplateCopiesInEveryLanguage(t *testing.T) {
+func TestEveryTemplateParsesInEveryLanguage(t *testing.T) {
 	r, err := NewRenderer()
 	if err != nil {
 		t.Fatal(err)
@@ -1364,7 +1364,7 @@ func TestEveryTemplateCopiesInEveryLanguage(t *testing.T) {
 
 // Two first renders of the same page in the same language at once share one
 // parse of its template, so a page is never parsed twice (SPEC 22.1).
-func TestTemplateCopyIsSharedByConcurrentFirstUse(t *testing.T) {
+func TestTemplateParseIsSharedByConcurrentFirstUse(t *testing.T) {
 	r, err := NewRenderer()
 	if err != nil {
 		t.Fatal(err)
