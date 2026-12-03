@@ -34,10 +34,21 @@ const scale = 4 / 3;
 // How much faster the video plays a wait wrapped in d.fast.
 const speedUp = 8;
 
-// The cards before and after the walk-through.
-const cards = {
-  intro: { title: "Self-hosted Factorio servers, run from the browser", lines: ["Each world keeps its own mods, settings and game version."] },
-  outro: { title: "Make a world, add mods, start it, switch.", lines: ["Every risky change takes a snapshot first."], code: "github.com/toddawhittaker/foreman" },
+// Which storyboard to record: "short" (about a minute) or "long" (about two
+// and a half). make demo passes STORY as DEMO_STORY.
+const story = process.env.DEMO_STORY || "short";
+
+// The cards before and after the walk-through, per storyboard.
+type Card = { title: string; lines: string[]; code?: string };
+const cardSets: Record<string, { intro: Card; outro: Card }> = {
+  short: {
+    intro: { title: "Self-hosted Factorio servers, run from the browser", lines: ["Each world keeps its own mods, settings and game version."] },
+    outro: { title: "Make a world, add mods, start it, switch.", lines: ["Every risky change takes a snapshot first."], code: "github.com/toddawhittaker/foreman" },
+  },
+  long: {
+    intro: { title: "Self-hosted Factorio servers, run from the browser", lines: ["Each world keeps its own mods, settings and game version."] },
+    outro: { title: "Run it from the browser, or let your AI assistant do it.", lines: ["Every risky change takes a snapshot first."], code: "github.com/toddawhittaker/foreman" },
+  },
 };
 
 // The worlds that exist before the video starts. The last one marked
@@ -50,105 +61,390 @@ const seed: { name: string; version: string; spaceAge: boolean; run: boolean }[]
 
 type Scene = { caption: string; run: (d: Director) => Promise<void> };
 
-const storyboard: Scene[] = [
-  {
-    caption: "Generate a new world",
-    run: async (d) => {
-      await d.click(d.page.getByRole("link", { name: "Generate a world" }));
-      await d.type(d.page.getByLabel("World name"), "Weekend megabase");
-      // The game version defaults to the active world's; point at it.
-      await d.point(d.page.getByLabel("Game version"));
-      await d.wait(900);
-      await d.click(d.page.getByRole("button", { name: "Next: Mods" }));
+// What scenes started, such as the terminal, stopped when the run ends or fails.
+const cleanups: (() => void)[] = [];
+
+// Step 4 of Generate draws a preview as it opens and again after each change:
+// these wait until the picture's address changes and the new picture has loaded.
+const previewSrc = (p: Page) => p.evaluate(() => document.querySelector(".gen-preview .pictures img")?.getAttribute("src") ?? "");
+const drawnAfter = (p: Page, old: string) =>
+  p.waitForFunction(
+    (old) => {
+      const img = document.querySelector<HTMLImageElement>(".gen-preview .pictures img");
+      return !!img && !!img.getAttribute("src") && img.getAttribute("src") !== old && img.complete && img.naturalWidth > 0;
     },
+    old,
+    { timeout: 180_000 },
+  );
+
+const generate: Scene = {
+  caption: "Generate a new world",
+  run: async (d) => {
+    await d.click(d.page.getByRole("link", { name: "Generate a world" }));
+    await d.type(d.page.getByLabel("World name"), "Weekend megabase");
+    // The game version defaults to the active world's; point at it.
+    await d.point(d.page.getByLabel("Game version"));
+    await d.wait(900);
+    await d.click(d.page.getByRole("button", { name: "Next: Mods" }));
   },
-  {
-    caption: "Add mods straight from the mod portal",
-    run: async (d) => {
-      const search = d.page.getByLabel("Mod name");
-      for (const [query, id] of [["squeak", "squeak-through-2"], ["rate calc", "RateCalculator"], ["bottleneck lite", "BottleneckLite"]]) {
-        await d.click(search, 500);
-        await search.fill("");
-        await search.pressSequentially(query, { delay: 55 });
-        const add = d.page.getByRole("button", { name: `Add ${id} to the plan` });
-        await add.waitFor();
-        await d.wait(450);
-        await d.click(add);
-        await d.wait(550);
-      }
-      await d.wait(900);
-      await d.click(d.page.getByRole("link", { name: /Next: Review/ }));
+};
+
+const portalMods: Scene = {
+  caption: "Add mods straight from the mod portal",
+  run: async (d) => {
+    await d.addMods([["squeak", "squeak-through-2"], ["rate calc", "RateCalculator"], ["bottleneck lite", "BottleneckLite"]]);
+    await d.wait(900);
+    await d.click(d.page.getByRole("link", { name: /Next: Review/ }));
+    await d.wait(1200);
+    // Next installs the mods, then opens step 3.
+    await d.click(d.page.getByRole("button", { name: "Next: Mod settings" }).or(d.page.getByRole("link", { name: "Next: Mod settings" })));
+    await d.fast(async () => {
+      await d.page.getByRole("heading", { level: 1, name: "Mod settings" }).waitFor({ timeout: 120_000 });
+      await d.page.locator(".mod-settings-loading").waitFor({ state: "hidden", timeout: 120_000 });
+      await d.settled(300);
+    });
+  },
+};
+
+// A mod setting, then step 4 with Rich resources and the amounts drawn on
+// the preview. The scene that follows presses Finish.
+async function mapSettings(d: Director, linger: number) {
+  const p = d.page;
+  await d.wait(600);
+  await d.click(p.getByLabel("Glowing indicators"));
+  await d.wait(600);
+  await d.click(p.getByRole("button", { name: "Next: Map settings" }).or(p.getByRole("link", { name: "Next: Map settings" })));
+  await p.locator("#generate-form").waitFor({ timeout: 120_000 });
+  await d.settled(500);
+  await d.fast(() => drawnAfter(p, ""));
+  const before = await previewSrc(p);
+  await d.choose(p.locator("#generate-preset"), { label: "Rich resources" });
+  await d.fast(() => drawnAfter(p, before));
+  await d.wait(500);
+  await d.click(p.locator("#preview-amounts"));
+  await d.fast(async () => {
+    await p.waitForFunction(() => document.querySelectorAll(".gen-preview .resources__label").length > 3, null, { timeout: 180_000 });
+    await d.wait(300);
+  });
+  await d.point(p.locator(".gen-preview .pictures .map").first(), 700);
+  await d.wait(linger);
+}
+
+const finish = (d: Director) => d.click(d.page.getByRole("button", { name: "Finish" }));
+
+const settings: Scene = {
+  caption: "Adjust mod settings and map settings",
+  run: async (d) => {
+    await mapSettings(d, 2600);
+    await finish(d);
+  },
+};
+
+const settingsOnly: Scene = {
+  caption: "Adjust mod settings and map settings",
+  run: (d) => mapSettings(d, 1600),
+};
+
+// Vulcanus's preview with the demolisher territories, then the large view.
+const vulcanus: Scene = {
+  caption: "Check Vulcanus before you commit: where the demolishers live",
+  run: async (d) => {
+    const p = d.page;
+    const before = await previewSrc(p);
+    await d.click(p.locator("#mg-resources-vulcanus > summary"));
+    await d.fast(() => drawnAfter(p, before));
+    console.log(`demo: the map seed is ${await p.locator("#preview").getAttribute("data-seed")}`);
+    await d.wait(600);
+    await d.click(p.locator("#preview-territories"));
+    await d.fast(async () => {
+      await p.getByRole("main").getByText(/Demolisher territories in this picture|no demolisher territories/).first().waitFor({ timeout: 240_000 });
+      await d.wait(300);
+    });
+    await d.point(p.getByRole("main").getByText(/Demolisher territories in this picture/).first(), 600);
+    await d.wait(1400);
+    await d.click(p.locator(".gen-preview .pictures a.picture").first());
+    await p.locator("#large-view").waitFor();
+    await d.wait(1200);
+    for (let i = 0; i < 2; i++) {
+      await d.click(p.locator("#large-in"));
+      await d.wait(1100);
+    }
+    await d.wait(1200);
+    await d.click(p.locator("#large-close"));
+    await d.wait(500);
+    await finish(d);
+  },
+};
+
+const start: Scene = {
+  caption: "Start it: Foreman snapshots both worlds first",
+  run: async (d) => {
+    await d.wait(700);
+    await d.click(d.page.getByRole("link", { name: "Switch to this world" }));
+    await d.wait(900);
+    await d.click(d.page.locator("section.confirm").getByRole("button", { name: "Switch to Weekend megabase" }));
+    await d.fast(() => running(d.page));
+    await d.wait(2200);
+  },
+};
+
+// From the running world's page: one more mod, with a short countdown for
+// the players before the restart.
+const runningMod: Scene = {
+  caption: "Add a mod to a running world: players get a countdown",
+  run: async (d) => {
+    const p = d.page;
+    await d.click(p.getByRole("link", { name: "Mods", exact: true }).first());
+    await d.wait(600);
+    await d.addMods([["far reach", "far-reach"]]);
+    await d.wait(700);
+    await d.click(p.getByRole("link", { name: /^Review and install 1 mod/ }));
+    await d.wait(900);
+    const countdown = p.getByLabel("Countdown in seconds");
+    await d.click(countdown);
+    await countdown.fill("");
+    await countdown.pressSequentially("10", { delay: 90 });
+    await d.wait(600);
+    await d.click(p.getByRole("button", { name: /^Install 1 mod/ }));
+    await d.fast(async () => {
+      // The world stops after the countdown, then starts with the new mod.
+      await p.locator("main h1 .state", { hasText: "Running" }).first().waitFor({ state: "detached", timeout: 120_000 });
+      await running(p);
+    });
+    await d.wait(2200);
+  },
+};
+
+const console_: Scene = {
+  caption: "Chat and console commands while it runs",
+  run: async (d) => {
+    const p = d.page;
+    await d.click(p.getByRole("link", { name: "Console", exact: true }).first());
+    await d.wait(700);
+    const command = p.getByLabel("Command", { exact: true });
+    for (const line of ["Hello, engineers! New mod is in.", "/evolution"]) {
+      await d.type(command, line);
+      await d.wait(300);
+      await d.click(p.locator("#send"));
+      await d.fast(() => d.settled(400));
       await d.wait(1200);
-      // Next installs the mods, then opens step 3.
-      await d.click(d.page.getByRole("button", { name: "Next: Mod settings" }).or(d.page.getByRole("link", { name: "Next: Mod settings" })));
+    }
+    await d.point(p.locator("#last-reply"), 600);
+    await d.wait(1600);
+  },
+};
+
+const favorite: Scene = {
+  caption: "Save the whole setup as a favorite",
+  run: async (d) => {
+    const p = d.page;
+    await d.click(p.getByRole("link", { name: "Worlds", exact: true }).first());
+    await d.wait(600);
+    await d.click(p.getByRole("main").getByRole("link", { name: "Weekend megabase", exact: true }).first());
+    await d.wait(700);
+    // The field starts with the world's name; replace it.
+    await d.click(p.getByLabel("Favorite name"));
+    await p.getByLabel("Favorite name").fill("");
+    await p.getByLabel("Favorite name").pressSequentially("Rich Space Age", { delay: 55 });
+    await d.wait(300);
+    await d.click(p.getByRole("button", { name: "Make favorite" }));
+    await p.getByText(/Made the favorite/).first().waitFor();
+    await d.wait(1300);
+    await d.click(p.getByRole("link", { name: "See all favorites" }));
+    await d.wait(2200);
+  },
+};
+
+const switchFrom = (start: (d: Director) => Promise<void>): Scene => ({
+  caption: "Switch to another world in a few clicks",
+  run: async (d) => {
+    await start(d);
+    await d.wait(900);
+    await d.click(d.page.getByRole("link", { name: "Switch to Friends co-op" }).or(d.page.getByRole("button", { name: "Switch to Friends co-op" })).first());
+    await d.wait(900);
+    await d.click(d.page.locator("section.confirm").getByRole("button", { name: "Switch to Friends co-op" }));
+    await d.fast(() => running(d.page));
+    await d.wait(2500);
+  },
+});
+
+const token: Scene = {
+  caption: "Turn on AI access and make a token",
+  run: async (d) => {
+    const p = d.page;
+    await d.click(p.getByRole("link", { name: "Settings", exact: true }).first());
+    await d.wait(600);
+    await d.click(p.getByRole("link", { name: "API tokens", exact: true }).first());
+    await d.wait(800);
+    await d.click(p.getByRole("button", { name: "Turn on MCP access" }));
+    await p.getByRole("button", { name: "Turn off MCP access" }).waitFor();
+    await d.wait(900);
+    await d.type(p.getByLabel("Name", { exact: true }), "Claude");
+    await d.wait(300);
+    await d.click(p.getByLabel("Admin", { exact: true }));
+    await d.wait(500);
+    await d.click(p.getByRole("button", { name: "Create token" }));
+    await p.locator("#token-endpoint").waitFor();
+    d.mcp = { endpoint: await p.locator("#token-endpoint").inputValue(), secret: await p.locator("#token-secret").inputValue() };
+    await d.wait(700);
+    await d.point(p.locator("#token-secret"), 600);
+    await d.wait(1200);
+    await d.point(p.locator("#token-endpoint"), 600);
+    await d.wait(1600);
+  },
+};
+
+// The world Claude makes from the favorite in the Claude scene.
+const claudeWorld = "Speedrun practice";
+const claudeAsk = `Make a new world called ${claudeWorld} from my Rich Space Age favorite, with all its mods, and start it.`;
+
+// Whether Foreman's active world is Claude's world, running: the Server
+// page, read in a second tab the video does not show.
+async function claudeDone(p: Page) {
+  const tab = await p.context().newPage();
+  try {
+    await tab.goto("/");
+    const title = await tab.locator("main h1").first().innerText();
+    return title.includes(claudeWorld) && (await tab.locator("main h1 .state", { hasText: "Running" }).count()) > 0;
+  } finally {
+    await tab.close();
+  }
+}
+
+// A real Claude Code in a terminal in the browser (ttyd), so the scene is
+// recorded like the others. Its home is made fresh for each run: past the
+// first-run screens, and allowed to use the foreman MCP server's tools.
+const claude: Scene = {
+  caption: "Ask your AI assistant to do the work",
+  run: async (d) => {
+    const p = d.page;
+    const term = await startTerminal(d.mcp!);
+    cleanups.push(term.stop);
+    await p.goto(term.url);
+    await p.waitForFunction(() => !!(window as unknown as Term).term, null, { timeout: 30_000 });
+    // A margin around the terminal, and the terminal refitted to it, so no
+    // line runs off the edge; then the caption again, on this page.
+    await p.addStyleTag({ content: "html,body{margin:0;background:#141414} #terminal-container{position:fixed;inset:130px 36px 28px 36px;width:auto!important;height:auto!important}" });
+    await p.evaluate(() => window.dispatchEvent(new Event("resize")));
+    await d.wait(300);
+    await d.caption(d.scene, claude.caption);
+    await d.wait(800);
+    await d.click(p.locator(".xterm-screen"));
+    await d.typeTerm('claude mcp add --transport http foreman "$FOREMAN_MCP" --header "Authorization: Bearer $FOREMAN_TOKEN"');
+    await p.keyboard.press("Enter");
+    await d.termShows(/Added HTTP MCP server foreman/, 30_000);
+    await d.wait(1200);
+    await d.typeTerm("claude");
+    await p.keyboard.press("Enter");
+    await d.fast(() => d.termShows(/❯/, 60_000));
+    await d.wait(1000);
+    await d.typeTerm(claudeAsk, 28);
+    await d.wait(500);
+    await p.keyboard.press("Enter");
+    // Claude works: the tool calls scroll by, played faster; then its summary.
+    // Claude may stop to ask before it switches worlds: the video shows the
+    // question at full speed and the recommended answer chosen.
+    for (let asked = 0; ; asked++) {
+      let question = false;
       await d.fast(async () => {
-        await d.page.getByRole("heading", { level: 1, name: "Mod settings" }).waitFor({ timeout: 120_000 });
-        await d.page.locator(".mod-settings-loading").waitFor({ state: "hidden", timeout: 120_000 });
-        await d.settled(300);
+        question = (await d.termIdle(claudeDone, 400_000)) === "question";
       });
-    },
-  },
-  {
-    caption: "Adjust mod settings and map settings",
-    run: async (d) => {
-      const p = d.page;
-      await d.wait(600);
-      await d.click(p.getByLabel("Glowing indicators"));
-      await d.wait(600);
-      await d.click(p.getByRole("button", { name: "Next: Map settings" }).or(p.getByRole("link", { name: "Next: Map settings" })));
-      await p.locator("#generate-form").waitFor({ timeout: 120_000 });
-      await d.settled(500);
-      // Step 4 draws a preview as it opens and again after each change: wait
-      // until the picture's address changes and the new picture has loaded.
-      const src = () => p.evaluate(() => document.querySelector(".gen-preview .pictures img")?.getAttribute("src") ?? "");
-      const drawnAfter = (old: string) =>
-        p.waitForFunction(
-          (old) => {
-            const img = document.querySelector<HTMLImageElement>(".gen-preview .pictures img");
-            return !!img && !!img.getAttribute("src") && img.getAttribute("src") !== old && img.complete && img.naturalWidth > 0;
-          },
-          old,
-          { timeout: 180_000 },
-        );
-      await d.fast(() => drawnAfter(""));
-      const before = await src();
-      await d.choose(p.locator("#generate-preset"), { label: "Rich resources" });
-      await d.fast(() => drawnAfter(before));
-      await d.wait(500);
-      await d.click(p.locator("#preview-amounts"));
-      await d.fast(async () => {
-        await p.waitForFunction(() => document.querySelectorAll(".gen-preview .resources__label").length > 3, null, { timeout: 180_000 });
-        await d.wait(300);
-      });
-      await d.point(p.locator(".gen-preview .pictures .map").first(), 700);
-      await d.wait(2600);
-      await d.click(p.getByRole("button", { name: "Finish" }));
-    },
-  },
-  {
-    caption: "Start it: Foreman snapshots both worlds first",
-    run: async (d) => {
-      await d.wait(700);
-      await d.click(d.page.getByRole("link", { name: "Switch to this world" }));
-      await d.wait(900);
-      await d.click(d.page.locator("section.confirm").getByRole("button", { name: "Switch to Weekend megabase" }));
-      await d.fast(() => running(d.page));
-      await d.wait(2200);
-    },
-  },
-  {
-    caption: "Switch to another world in a few clicks",
-    run: async (d) => {
-      await d.click(d.page.getByRole("link", { name: "Switch world" }).first());
-      await d.wait(900);
-      await d.click(d.page.getByRole("link", { name: "Switch to Friends co-op" }).or(d.page.getByRole("button", { name: "Switch to Friends co-op" })).first());
-      await d.wait(900);
-      await d.click(d.page.locator("section.confirm").getByRole("button", { name: "Switch to Friends co-op" }));
-      await d.fast(() => running(d.page));
+      if (!question) break;
+      if (asked > 2) throw new Error("Claude kept asking questions");
       await d.wait(2500);
-    },
+      await d.page.evaluate(() => (window as unknown as Demo).__demo.ripple());
+      await p.keyboard.press("Enter");
+    }
+    await d.wait(5000);
   },
-];
+};
+
+// Back in Foreman: the world Claude made, running, with the favorite's mods.
+const result: Scene = {
+  caption: "Done: a new world from your favorite, already running",
+  run: async (d) => {
+    const p = d.page;
+    await p.goto("/worlds");
+    await d.caption(d.scene, result.caption);
+    await d.settled(600);
+    await d.point(p.getByRole("main").getByRole("link", { name: claudeWorld, exact: true }).first());
+    await d.wait(1600);
+    await d.click(p.getByRole("main").getByRole("link", { name: claudeWorld, exact: true }).first());
+    await d.wait(1200);
+    await d.click(p.getByRole("link", { name: "Mods", exact: true }).first());
+    await d.wait(3000);
+  },
+};
+
+type Term = { term: { buffer: { active: { length: number; getLine(i: number): { translateToString(trim: boolean): string } | undefined } } } };
+
+// ttyd on this container's loopback, running a shell with Claude Code on its
+// path and the token scene's MCP endpoint and token in its environment.
+async function startTerminal(mcp: { endpoint: string; secret: string }) {
+  const home = join(out, "claude-home");
+  const work = join(home, "factorio-ops");
+  rmSync(home, { recursive: true, force: true });
+  mkdirSync(join(home, ".claude"), { recursive: true });
+  mkdirSync(work, { recursive: true });
+  writeFileSync(
+    join(home, ".claude.json"),
+    JSON.stringify({ hasCompletedOnboarding: true, theme: "dark", projects: { [work]: { hasTrustDialogAccepted: true, hasCompletedProjectOnboarding: true } } }),
+  );
+  writeFileSync(join(home, ".claude", "settings.json"), JSON.stringify({ permissions: { allow: ["mcp__foreman"] } }));
+  const port = 7681;
+  const proc = spawn(
+    join(repo, ".cache", "demo-tools", "ttyd"),
+    ["-i", "lo", "-p", String(port), "-W", "-t", "fontSize=19", "-t", "disableLeaveAlert=true", "-t", "disableResizeOverlay=true",
+      // The DOM renderer: the default WebGL one draws past the box at this page's scale.
+      "-t", "rendererType=dom", "-t", "titleFixed=Terminal",
+      "-t", 'theme={"background":"#141414","foreground":"#f3f0ea","cursor":"#f5a524"}',
+      "bash", "--noprofile", "--norc"],
+    {
+      cwd: work,
+      env: {
+        PATH: `${join(repo, "e2e", "demo", "claude", "node_modules", ".bin")}:/usr/local/bin:/usr/bin:/bin`,
+        HOME: home,
+        TERM: "xterm-256color",
+        LANG: "C.UTF-8",
+        PS1: "\\[\\e[38;5;214m\\]factorio-ops\\[\\e[0m\\] $ ",
+        CLAUDE_CODE_OAUTH_TOKEN: readFileSync(process.env.DEMO_CLAUDE_TOKEN_FILE!, "utf8").trim(),
+        DISABLE_AUTOUPDATER: "1",
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        FOREMAN_MCP: mcp.endpoint,
+        FOREMAN_TOKEN: mcp.secret,
+      },
+      stdio: "ignore",
+    },
+  );
+  const url = `http://127.0.0.1:${port}/`;
+  for (let i = 0; ; i++) {
+    if (await fetch(url).then((r) => r.ok, () => false)) break;
+    if (i > 50) throw new Error("ttyd did not start");
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  return { url, stop: () => proc.kill("SIGTERM") };
+}
+
+const storyboards: Record<string, Scene[]> = {
+  short: [generate, portalMods, settings, start, switchFrom((d) => d.click(d.page.getByRole("link", { name: "Switch world" }).first()))],
+  long: [
+    generate,
+    portalMods,
+    settingsOnly,
+    vulcanus,
+    start,
+    runningMod,
+    console_,
+    favorite,
+    switchFrom((d) => d.click(d.page.getByRole("link", { name: "Worlds", exact: true }).first())),
+    token,
+    claude,
+    result,
+  ],
+};
+if (!storyboards[story]) throw new Error(`no storyboard named ${story}; use short or long`);
+const storyboard = storyboards[story];
+const cards = cardSets[story];
 
 // Waits for the world to run. When it does not, the error carries the page's
 // own account of what failed, such as a container left from another run.
@@ -166,6 +462,10 @@ class Director {
   page: Page;
   marks: { name: string; t: number }[] = [];
   shots = 0;
+  // The MCP endpoint and token the token scene made, for the Claude scene.
+  mcp?: { endpoint: string; secret: string };
+  // The number of the scene being recorded, for its caption.
+  scene = 0;
   constructor(page: Page) {
     this.page = page;
   }
@@ -206,6 +506,63 @@ class Director {
     await this.page.evaluate(() => (window as unknown as Demo).__demo.ripple());
     await select.selectOption(option);
   }
+  // Types into the terminal at a typist's pace.
+  async typeTerm(text: string, delay = 40) {
+    await this.page.keyboard.type(text, { delay });
+  }
+  // The terminal's text, all of its lines.
+  termText() {
+    return this.page.evaluate(() => {
+      const b = (window as unknown as Term).term.buffer.active;
+      const lines: string[] = [];
+      for (let i = 0; i < b.length; i++) lines.push(b.getLine(i)?.translateToString(true) ?? "");
+      return lines.join("\n");
+    });
+  }
+  async termShows(re: RegExp, timeout: number) {
+    const until = Date.now() + timeout;
+    while (!re.test(await this.termText())) {
+      if (Date.now() > until) throw new Error(`the terminal never showed ${re}:\n${(await this.termText()).trim().split("\n").slice(-30).join("\n")}`);
+      await this.wait(250);
+    }
+  }
+  // Waits until done() holds and the terminal has not changed for 4 s:
+  // Claude has finished the work and written its summary.
+  // Returns "question" instead when Claude is waiting for an answer.
+  async termIdle(done: (p: Page) => Promise<boolean>, timeout: number): Promise<"done" | "question"> {
+    const until = Date.now() + timeout;
+    let last = "";
+    let checks = 0;
+    let quietSince = Date.now();
+    for (;;) {
+      const text = await this.termText();
+      if (text !== last) {
+        last = text;
+        quietSince = Date.now();
+      } else if (Date.now() - quietSince > 1500 && /Enter to select/.test(text)) {
+        return "question";
+      } else if (Date.now() - quietSince > 4000) {
+        if (await done(this.page)) return "done";
+        checks++;
+      }
+      if (Date.now() > until) throw new Error(`Claude was still working after ${timeout / 1000} s (the result was checked ${checks} times):\n${(await this.termText()).trim().split("\n").slice(-30).join("\n")}`);
+      await this.wait(250);
+    }
+  }
+  // Searches the mod portal for each query and adds the mod with that id.
+  async addMods(mods: string[][]) {
+    const search = this.page.getByLabel("Mod name");
+    for (const [query, id] of mods) {
+      await this.click(search, 500);
+      await search.fill("");
+      await search.pressSequentially(query, { delay: 55 });
+      const add = this.page.getByRole("button", { name: `Add ${id} to the plan` });
+      await add.waitFor();
+      await this.wait(450);
+      await this.click(add);
+      await this.wait(550);
+    }
+  }
   // A wait the video plays faster.
   async fast(fn: () => Promise<unknown>) {
     this.mark("fast-start");
@@ -225,6 +582,15 @@ type Demo = { __demo: { move(x: number, y: number, ms: number): Promise<void>; r
 // Runs in every page: a drawn mouse pointer (a scripted browser shows none)
 // and the caption, both kept across page loads in sessionStorage.
 function overlay() {
+  // The terminal page paints white before its own dark terminal draws.
+  if (location.port === "7681") {
+    const paint = () => {
+      if (!document.documentElement) return false;
+      document.documentElement.style.background = "#141414";
+      return true;
+    };
+    if (!paint()) new MutationObserver((_, o) => paint() && o.disconnect()).observe(document, { childList: true });
+  }
   const key = "__demo";
   const state = (): { x?: number; y?: number; cap?: string } => {
     try {
@@ -399,7 +765,7 @@ async function renderCards(browser: Browser) {
   const data = (path: string, type: string) => `data:${type};base64,` + readFileSync(join(repo, path)).toString("base64");
   const vendor = "internal/web/static/vendor/";
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  for (const [name, c] of Object.entries(cards) as [string, { title: string; lines: string[]; code?: string }][]) {
+  for (const [name, c] of Object.entries(cards) as [string, Card][]) {
     await page.setContent(`<!doctype html><html><head><style>
       @font-face{font-family:Sans;font-weight:100 700;src:url(${data(vendor + "ibm-plex-sans-latin-wght-normal.woff2", "font/woff2")})}
       @font-face{font-family:Mono;src:url(${data(vendor + "ibm-plex-mono-latin-400-normal.woff2", "font/woff2")})}
@@ -476,6 +842,7 @@ test("the demo video", async ({ browser }) => {
     await d.wait(1500);
     for (const [i, scene] of storyboard.entries()) {
       await test.step(`${i + 1}. ${scene.caption}`, async () => {
+        d.scene = i + 1;
         await d.caption(i + 1, scene.caption);
         await scene.run(d);
         await d.shot(scene.caption.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
@@ -499,6 +866,7 @@ test("the demo video", async ({ browser }) => {
     console.log(foreman.log().split("\n").slice(-40).join("\n"));
     throw e;
   } finally {
+    for (const stop of cleanups) stop();
     foreman.stop();
   }
 });

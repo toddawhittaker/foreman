@@ -2,10 +2,11 @@
 # Builds the demo video from what `make demo` recorded in .cache/demo: the
 # walk-through from concat.txt (each frame's time, with the fast-forward
 # spans already shortened), then the intro card fading into it and it into
-# the outro card. Writes .cache/demo/foreman-demo.mp4 (1920 x 1080, 60 fps,
-# H.264) and a contact sheet, sheet.png, one frame every two seconds.
+# the outro card. Writes <name>.mp4 (1920 x 1080, 60 fps, H.264) and a
+# contact sheet, <name>-sheet.png, one frame every two seconds.
 set -eu
-out=${1:?usage: build.sh <demo folder>}
+out=${1:?usage: build.sh <demo folder> [name]}
+name=${2:-foreman-demo}
 command -v ffmpeg >/dev/null || { echo "make demo needs ffmpeg on this host, for example: sudo apt install ffmpeg"; exit 1; }
 cd "$out"
 
@@ -23,7 +24,8 @@ end=$(awk "BEGIN{print $second + $outro - 0.5}")
 ffmpeg -loglevel error -y \
 	-loop 1 -t "$intro" -framerate 60 -i card-intro.png -i walk.mp4 -loop 1 -t "$outro" -framerate 60 -i card-outro.png \
 	-filter_complex "[0]fps=60,format=yuv420p,setsar=1,settb=1/60[i];[1]fps=60,format=yuv420p,setsar=1,settb=1/60[w];[2]fps=60,format=yuv420p,setsar=1,settb=1/60[o];[i][w]xfade=transition=fade:duration=$fade_in:offset=$(awk "BEGIN{print $intro - $fade_in}")[a];[a][o]xfade=transition=fade:duration=$fade_out:offset=$second,fade=t=out:st=$end:d=0.5" \
-	-c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -r 60 -movflags +faststart foreman-demo.mp4
-ffmpeg -loglevel error -y -i foreman-demo.mp4 -vf "fps=1/2,scale=480:-1,tile=5x7" -frames:v 1 sheet.png
+	-c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -r 60 -movflags +faststart "$name.mp4"
+rows=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$name.mp4" | awk '{print int(($1 / 2 + 4) / 5)}')
+ffmpeg -loglevel error -y -i "$name.mp4" -vf "fps=1/2,scale=480:-1,tile=5x$rows" -frames:v 1 "$name-sheet.png"
 rm walk.mp4
-printf '%s: %s seconds\n' "$out/foreman-demo.mp4" "$(ffprobe -v error -show_entries format=duration -of csv=p=0 foreman-demo.mp4)"
+printf '%s: %s seconds\n' "$out/$name.mp4" "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$name.mp4")"

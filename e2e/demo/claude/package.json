@@ -1,0 +1,8 @@
+{
+  "name": "foreman-demo-claude",
+  "private": true,
+  "description": "Claude Code for the demo video's MCP scene (make demo STORY=long).",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.332"
+  }
+}
