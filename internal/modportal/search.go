@@ -96,7 +96,9 @@ func (c *Client) modList(ctx context.Context, line string) ([]listEntry, error) 
 	}
 	list := make([]listEntry, 0, len(doc.Results))
 	for _, r := range doc.Results {
-		if r.Name == "" || r.Latest == nil {
+		// A hit offers an install, so a mod Foreman could never install
+		// is left out (SPEC 9.1, 14.10).
+		if r.Latest == nil || !world.ValidModName(r.Name) || !world.ValidModVersion(r.Latest.Version) {
 			continue
 		}
 		list = append(list, listEntry{

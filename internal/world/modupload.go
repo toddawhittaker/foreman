@@ -47,11 +47,15 @@ func readModZipIn(root *os.Root, name string) (ModInfo, error) {
 	if !ok {
 		return ModInfo{}, ErrModZip
 	}
-	if !ValidModName(info.Name) || !modVersionRE.MatchString(info.Version) {
+	if !ValidModName(info.Name) || !ValidModVersion(info.Version) {
 		return ModInfo{}, ErrModName
 	}
 	return info, nil
 }
+
+// ValidModVersion accepts a mod version Foreman can name a zip with: two to
+// four dotted numbers.
+func ValidModVersion(v string) bool { return modVersionRE.MatchString(v) }
 
 // ModFileName is the file name the game looks for: <name>_<version>.zip.
 func ModFileName(info ModInfo) string {

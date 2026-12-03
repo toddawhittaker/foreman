@@ -42,7 +42,7 @@ func (c *Client) Mod(ctx context.Context, name string) (Mod, error) {
 		}
 		return Mod{}, err
 	}
-	m, err := parseMod(body)
+	m, err := parseMod(name, body)
 	if err != nil {
 		return Mod{}, err
 	}
@@ -88,7 +88,11 @@ func (c *Client) Mods(ctx context.Context, names []string) map[string]ModResult 
 	return out
 }
 
-func parseMod(body []byte) (Mod, error) {
+// parseMod reads a /full reply for the mod asked as name. A reply about
+// another mod is refused, so it is never cached under name. The portal
+// matches names without regard to ASCII case, so a reply that differs from
+// name only in case is the same mod.
+func parseMod(name string, body []byte) (Mod, error) {
 	var doc struct {
 		Name       string `json:"name"`
 		Title      string `json:"title"`
@@ -107,7 +111,7 @@ func parseMod(body []byte) (Mod, error) {
 			} `json:"info_json"`
 		} `json:"releases"`
 	}
-	if err := json.Unmarshal(body, &doc); err != nil || doc.Name == "" {
+	if err := json.Unmarshal(body, &doc); err != nil || !world.ValidModName(doc.Name) || !asciiEqualFold(doc.Name, name) {
 		return Mod{}, fmt.Errorf("%w: the mod reply is not valid", ErrUnreachable)
 	}
 	m := Mod{
@@ -118,12 +122,7 @@ func parseMod(body []byte) (Mod, error) {
 		Deprecated: doc.Deprecated,
 	}
 	for _, r := range doc.Releases {
-		// SPEC 14.10: a release is named
-		// <name>_<version>.zip, or it is not used.
-		if r.Version == "" || r.FileName != doc.Name+"_"+r.Version+".zip" {
-			continue
-		}
-		m.Releases = append(m.Releases, Release{
+		rel := Release{
 			Version:         r.Version,
 			FileName:        r.FileName,
 			DownloadURL:     r.DownloadURL,
@@ -131,7 +130,14 @@ func parseMod(body []byte) (Mod, error) {
 			FactorioVersion: r.Info.FactorioVersion,
 			Dependencies:    r.Info.Dependencies,
 			ReleasedAt:      parseReleasedAt(r.ReleasedAt),
-		})
+		}
+		// SPEC 9.13, 14.10: a release is named <name>_<version>.zip with a
+		// version a staged zip may have, and downloads from a portal path,
+		// or it is not offered, since Foreman could never install it.
+		if !installable(doc.Name, rel) {
+			continue
+		}
+		m.Releases = append(m.Releases, rel)
 	}
 	// The portal lists oldest first; the contract says so, so sort rather
 	// than trust it.
@@ -139,6 +145,37 @@ func parseMod(body []byte) (Mod, error) {
 		return world.CompareVersions(a.Version, b.Version)
 	})
 	return m, nil
+}
+
+// installable reports whether a release of the mod name passes every check
+// the download and the staged zip make before it is fetched.
+func installable(name string, r Release) bool {
+	if !world.ValidModVersion(r.Version) || r.FileName != name+"_"+r.Version+".zip" || checkRelease(r) != nil {
+		return false
+	}
+	_, err := downloadPath(r.DownloadURL)
+	return err == nil
+}
+
+// asciiEqualFold compares two names, ignoring the case of ASCII letters
+// only.
+func asciiEqualFold(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range len(a) {
+		x, y := a[i], b[i]
+		if 'A' <= x && x <= 'Z' {
+			x += 'a' - 'A'
+		}
+		if 'A' <= y && y <= 'Z' {
+			y += 'a' - 'A'
+		}
+		if x != y {
+			return false
+		}
+	}
+	return true
 }
 
 // parseReleasedAt reads the portal's release date. A date that is missing or
