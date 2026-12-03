@@ -61,8 +61,12 @@ func (s *server) accessLog(next http.Handler) http.Handler {
 }
 
 // routeLabel is the pattern the router matches for r, or "unmatched" when
-// only the catch-all answers it (SPEC 24.10).
+// only the catch-all answers it (SPEC 24.10). With no router, as when a
+// handler is wrapped on its own, nothing matched.
 func (s *server) routeLabel(r *http.Request) string {
+	if s.mux == nil {
+		return "unmatched"
+	}
 	_, pattern := s.mux.Handler(r)
 	if pattern == "" || pattern == "/" {
 		return "unmatched"
