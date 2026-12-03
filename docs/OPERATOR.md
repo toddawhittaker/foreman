@@ -537,6 +537,68 @@ Within `/api/v1/`, Foreman may add tools, optional arguments and result
 fields. It will not remove or rename them, or change what one means,
 without a new version path.
 
+### Read metrics with Prometheus
+
+Foreman serves Prometheus metrics at `/metrics`: each world's state,
+players online, ticks and UPS, CPU and memory, crashes, snapshots, free
+disk space, and how long operations take (SPEC section 24 lists them).
+Only a token with the **Metrics** scope can read it.
+
+1. Open **Settings**, **API tokens**, and create a token with the
+   **Metrics** scope. It can read `/metrics` and nothing else, and it
+   cannot use `/mcp` or `/api/`. It never expires: it works until you
+   revoke it. There is no switch for `/metrics`; with no metrics token
+   nobody can read it, and revoking the token closes it at once.
+2. The page that shows the new secret also shows the `/metrics` address.
+   Save the secret in a file that only Prometheus can read, such as
+   `/etc/prometheus/foreman.token`.
+3. Add a scrape job to Prometheus:
+
+```yaml
+scrape_configs:
+  - job_name: foreman
+    scheme: https
+    metrics_path: /metrics
+    scrape_interval: 30s
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/foreman.token
+    static_configs:
+      - targets: ["factorio.example.com"]
+```
+
+A scrape only reads what Foreman already holds: it never sends a command
+to the game, never calls Docker and never reaches the internet. Snapshot
+and world counts may be up to 5 minutes old.
+
+- If a proxy in front of Foreman asks people to sign in, let requests
+  whose path is `/metrics` go to Foreman without the proxy's forward-auth,
+  as for `/mcp` and `/api/` in "Connect an AI assistant" above. Foreman
+  checks the token itself and ignores any sign-in header there. Or let
+  Prometheus reach Foreman directly on a network you trust.
+- `/metrics` shares its limits with `/mcp` and `/api/`: a token may make
+  120 requests a minute in all. Scrape every 15 seconds or slower.
+- A world's `world` label is its id, not its name, so renaming a world
+  keeps its series.
+
+Four alerts worth having, in PromQL:
+
+- **The game is not running.** For the active world,
+  `foreman_game_state{state="running"} == 0` held for 5 minutes. Use
+  `for: 5m`, so a restart or a switch does not fire it.
+- **No snapshot in 24 hours.**
+  `time() - foreman_snapshot_last_timestamp_seconds > 86400`.
+- **Low disk.** `foreman_data_volume_free_bytes < 5e9`, with the
+  threshold set to what your worlds and snapshots need; Foreman's own
+  warning is in section 13.
+- **Crashing.** `increase(foreman_game_crashes_total[1h]) > 2`.
+
+`foreman_players_online` is absent, not 0, while Foreman does not know
+who is online, for example right after a start or when a reading fails.
+An alert on `foreman_players_online == 0` stays silent then, so if you
+need to know, alert on its absence separately, such as
+`absent(foreman_players_online)` while the game is running.
+
 ## 7. First run: create the admin
 
 Open `http://<your host>:8080`. Foreman shows **Create the first admin
@@ -979,7 +1041,10 @@ makes are recorded under the name "restart schedule".
   page that says "the details are in Foreman's log" means this log. It
   never holds a password or token. Foreman writes it to standard output as
   JSON (one object per line, with the time, level and message), so any log
-  collector that reads Docker's logs can keep it. Docker keeps it only as
+  collector that reads Docker's logs can keep it. Set
+  `FOREMAN_LOG_FORMAT: text` for `key=value` lines instead (section 22).
+  Control characters in a value, such as in a player's name, are replaced
+  with `�`, so nothing can rewrite or recolour a line. Docker keeps it only as
   long as the container exists; set up log rotation or a collector if you
   need history.
 - **The game's log.** Choose **Console** in the menu: it streams the
@@ -1758,6 +1823,7 @@ variable stops Foreman at startup.
 | `FOREMAN_FACTORIO_USERNAME`, `FOREMAN_FACTORIO_TOKEN` | none | The factorio.com account for mod downloads, instead of entering it in the web pages. Set both or neither. File form, each. |
 | `FOREMAN_MCP` | none | `off` keeps MCP access off whatever the settings page says. Any other value stops Foreman at startup (section 6). |
 | `FOREMAN_API` | none | `off` keeps REST API access off whatever the settings page says. Any other value stops Foreman at startup (section 6). |
+| `FOREMAN_LOG_FORMAT` | `json` | How Foreman writes its log: `json`, one object per line, or `text`, `key=value` lines. Any other value stops Foreman at startup (section 15). |
 | `DOCKER_HOST` | `unix:///var/run/docker.sock` | How Foreman reaches Docker; with the compose file, the socket proxy (sections 4 and 5). |
 
 Foreman also passes a few `FOREMAN_*` variables to the game's container
