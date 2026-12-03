@@ -127,9 +127,9 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 	o.show(StateStarting)
 	c.noteStartSubnets(ctx, p.network)
 	if err := c.docker.StartContainer(ctx, cid); err != nil {
-		if ctx.Err() != nil {
-			// A stop ended the start; Docker may have started the game
-			// before the cancel reached it.
+		if ctx.Err() != nil || docker.OutcomeUnknown(err) {
+			// A stop ended the start, or Docker's answer was lost: either
+			// way Docker may have started the game.
 			return c.stopFailedStart(ctx, w, cid, err)
 		}
 		return startRefused(err)

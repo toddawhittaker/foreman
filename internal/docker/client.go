@@ -216,6 +216,23 @@ func (e *APIError) Is(target error) bool {
 	return false
 }
 
+// OutcomeUnknown reports whether err leaves it unknown whether the daemon
+// did what was asked: no answer reached Foreman, or a gateway in front of
+// the daemon, such as a socket proxy, answered in its place. An answer from
+// the daemon itself is definite.
+func OutcomeUnknown(err error) bool {
+	if _, ok := errors.AsType[*UnreachableError](err); ok {
+		return true
+	}
+	if e, ok := errors.AsType[*APIError](err); ok {
+		switch e.Status {
+		case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			return true
+		}
+	}
+	return false
+}
+
 // Ping asks the daemon whether it is up.
 func (c *Client) Ping(ctx context.Context) error {
 	resp, err := c.do(ctx, request{method: http.MethodGet, path: "/_ping"})
