@@ -31,16 +31,19 @@ var updateSteps = [][]string{{StepDownload}, stopSteps, {StepSnapshotUpdate, Ste
 func (c *Controller) Update(ctx context.Context, id, version string, by Actor, stop StopOptions, opts StartOptions) error {
 	countdown, err := stopCountdown(stop)
 	if err != nil {
+		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	c.warmNewMapCatalogue(ctx, id)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
+		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	defer unlock()
 	meta, err := c.readMeta(id)
 	if err != nil {
+		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	detail := updateDetail(meta.GameVersion, version, opts)
@@ -69,9 +72,11 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 	opts.confirmed = true
 	ref, err := c.imageFor(version)
 	if err != nil {
+		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	if err := c.audit(ctx, by, AuditUpdate, id, detail); err != nil {
+		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	op := newOperation(AuditUpdate, updateSteps...)

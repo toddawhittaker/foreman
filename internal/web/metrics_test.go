@@ -774,3 +774,32 @@ func TestMetricsStuckWalkEnds(t *testing.T) {
 	close(release)
 	one(t, samples(t, scrape(t, hn, secret)), "foreman_worlds", map[string]string{"state": "ready"})
 }
+
+// SPEC 24.3: a snapshot count that fails leaves both snapshot metrics out,
+// and names each in the log, so the timestamp never just disappears.
+func TestMetricsSnapshotFailureLogsBoth(t *testing.T) {
+	hn := newHarness(t, nil)
+	id := metricsWorld(t, hn, "Base", 10)
+	if _, err := hn.worlds.TakeSnapshot(id, "Manual", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	c := hn.srv().metrics
+	normal := c.walk
+	c.walk = func(ctx context.Context, m *world.Manager, now time.Time) *folderFigures {
+		f := normal(ctx, m, now)
+		f.snapErr = fmt.Errorf("the snapshots folder is unreadable")
+		return f
+	}
+	mark := len(hn.logs.String())
+	all := samples(t, scrape(t, hn, metricsSecret(t, hn)))
+	w := map[string]string{"world": id}
+	absent(t, all, "foreman_snapshot_last_timestamp_seconds", w)
+	absent(t, all, "foreman_snapshots_bytes", w)
+	one(t, all, "foreman_worlds", map[string]string{"state": "ready"})
+	logs := hn.logs.String()[mark:]
+	for _, name := range []string{"foreman_snapshot_last_timestamp_seconds", "foreman_snapshots_bytes"} {
+		if !strings.Contains(logs, name) {
+			t.Errorf("the log does not name %s's failure:\n%s", name, logs)
+		}
+	}
+}

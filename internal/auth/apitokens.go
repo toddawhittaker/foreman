@@ -43,8 +43,9 @@ const (
 
 var scopeRank = map[string]int{ScopeRead: 1, ScopeOperate: 2, ScopeAdmin: 3}
 
-// validScope reports whether scope is one a token may have.
-func validScope(scope string) bool { return scopeRank[scope] > 0 || scope == ScopeMetrics }
+// ValidScope reports whether scope is one a token may have: read, operate,
+// admin or metrics.
+func ValidScope(scope string) bool { return scopeRank[scope] > 0 || scope == ScopeMetrics }
 
 // roleMaxScope is the widest scope a user of each role may use. v1 has
 // only the admin role (SPEC 12.1); a role missing here allows nothing.
@@ -56,7 +57,7 @@ var roleMaxScope = map[string]string{"admin": ScopeAdmin}
 // subset of what read allows, so any role that may read may use it.
 func capScope(scope, role string) string {
 	widest := roleMaxScope[role]
-	if !validScope(scope) || scopeRank[widest] == 0 {
+	if !ValidScope(scope) || scopeRank[widest] == 0 {
 		return ""
 	}
 	if scope == ScopeMetrics {
@@ -186,7 +187,7 @@ func (m *APITokens) Create(ctx context.Context, userID int64, name, scope string
 	if err != nil {
 		return "", store.APIToken{}, err
 	}
-	if !validScope(scope) {
+	if !ValidScope(scope) {
 		return "", store.APIToken{}, ErrTokenScope
 	}
 	raw := make([]byte, tokenBytes)

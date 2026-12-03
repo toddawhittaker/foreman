@@ -912,7 +912,8 @@ type Status struct {
 	// when TicksKnown. UPS is valid when UPSKnown: never while paused, and
 	// not until two good readings of the same run. Paused is the run having
 	// started with auto_pause on and nobody online. Online is who the last
-	// reading saw online, in the game's order; nil when unknown or nobody.
+	// reading saw online, in the game's order; nil when unknown; empty when
+	// nobody is online.
 	Ticks      int64
 	TicksKnown bool
 	UPS        float64

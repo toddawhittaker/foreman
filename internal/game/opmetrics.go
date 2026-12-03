@@ -46,8 +46,8 @@ func (o *opRun) startsWorld() (string, bool) {
 	return "", false
 }
 
-// countEarlyEnd records a start, restart, update or mod change that its
-// checks ended before any operation began, as refused or failed (SPEC
+// countEarlyEnd records any action in opNames that its checks ended
+// before any operation began, as refused or failed (SPEC
 // 7.13). One the operation itself ended is counted by opRun.end instead.
 // It took no time worth timing, so its duration is 0. A switch's start is
 // counted by Switch, which knows the world it would start.
@@ -62,10 +62,10 @@ func (c *Controller) countEarlyEnd(action, id string, result telemetry.Result) {
 	countNoOp(action, id, result)
 }
 
-// countBeforeOp records a start, restart, restore or rollback that
-// returned err before its operation began, and before refused or
-// checkFailed counted it (SPEC 7.13, 24.6): a busy world, one that is not
-// the active world, or a restore's or rollback's own checks. Each is a
+// countBeforeOp records any action in opNames that returned err before
+// its operation began, and before refused or checkFailed counted it
+// (SPEC 7.13, 24.6): a busy world, one that is not the active world, or
+// a restore's or rollback's own checks. Each is a
 // check that changed nothing, so it counts as refused, as IsRefusal's
 // refusals do; any other error, such as a disk fault, as failed.
 func countBeforeOp(action, id string, err error) {

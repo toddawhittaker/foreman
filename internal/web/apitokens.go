@@ -327,7 +327,7 @@ func (s *server) handleAPITokenCreate(w http.ResponseWriter, r *http.Request, u 
 	f := TokenForm{Name: r.PostFormValue("name"), Scope: r.PostFormValue("scope")}
 	// Read, operate, admin or metrics; the owner's role caps it when the
 	// token is used (SPEC 12.10).
-	if !auth.ScopeIncludes(f.Scope, auth.ScopeRead) && f.Scope != auth.ScopeMetrics {
+	if !auth.ValidScope(f.Scope) {
 		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
 		return
 	}

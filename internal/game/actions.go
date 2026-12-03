@@ -494,15 +494,18 @@ var ErrPaused = errors.New("the game container is paused in Docker. Foreman neve
 func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOptions) error {
 	countdown, err := stopCountdown(stop)
 	if err != nil {
+		countBeforeOp(AuditStop, id, err)
 		return err
 	}
 	unlock, ended, err := c.lockForStop(ctx, id, by)
 	if err != nil {
+		countBeforeOp(AuditStop, id, err)
 		return err
 	}
 	defer unlock()
 	if !ended {
 		if err := c.audit(ctx, by, AuditStop, id, ""); err != nil {
+			countBeforeOp(AuditStop, id, err)
 			return err
 		}
 	}

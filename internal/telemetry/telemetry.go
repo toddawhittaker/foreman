@@ -5,8 +5,9 @@
 // (STACK 12).
 //
 // Counters and histograms are written where the event happens, through the
-// helpers below. Gauges are read when Prometheus scrapes, by a collector
-// registered with Register, using the descriptors in gauges.go.
+// helpers below. Gauges are read when Prometheus scrapes, by a collector on
+// the /metrics handler's own registry (internal/web/metrics.go), using the
+// descriptors in gauges.go.
 package telemetry
 
 import (
@@ -28,10 +29,6 @@ var registry = prometheus.NewRegistry()
 
 // Registry is Foreman's own registry, for the /metrics handler.
 func Registry() *prometheus.Registry { return registry }
-
-// Register adds a collector, such as the one that reads gauges at scrape
-// time (SPEC 24.3).
-func Register(c prometheus.Collector) error { return registry.Register(c) }
 
 // Op names an operation in foreman_operation_duration_seconds.
 type Op string

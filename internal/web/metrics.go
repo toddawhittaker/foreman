@@ -257,6 +257,7 @@ func (c *scrapeCollector) collectFolders(ctx context.Context, ch chan<- promethe
 	if err != nil {
 		ch <- prometheus.NewInvalidMetric(telemetry.Worlds, err)
 		ch <- prometheus.NewInvalidMetric(telemetry.SnapshotsBytes, err)
+		ch <- prometheus.NewInvalidMetric(telemetry.SnapshotLastTimestamp, err)
 		return
 	}
 	if f.worldErr != nil {
@@ -266,8 +267,11 @@ func (c *scrapeCollector) collectFolders(ctx context.Context, ch chan<- promethe
 			ch <- prometheus.MustNewConstMetric(telemetry.Worlds, prometheus.GaugeValue, float64(f.byState[state]), state)
 		}
 	}
+	// Both snapshot metrics come from the one count, so a failed count
+	// shows in the log under each.
 	if f.snapErr != nil {
 		ch <- prometheus.NewInvalidMetric(telemetry.SnapshotsBytes, f.snapErr)
+		ch <- prometheus.NewInvalidMetric(telemetry.SnapshotLastTimestamp, f.snapErr)
 		return
 	}
 	for _, id := range f.worlds {
