@@ -464,11 +464,32 @@ type StopOptions struct {
 	// when there is no game in game to stop: stopped, or crashed even if
 	// the monitor has not seen it yet. For the scheduled restart (SPEC 7.12).
 	OnlyRunning bool
+	// CancelIfOnline asks who is online once more as the warning ends, and
+	// calls the stop off, with StopJoinedError, when anyone is or the game
+	// cannot be asked. For the scheduled restart, which runs only when
+	// nobody is online (SPEC 7.12).
+	CancelIfOnline bool
 	// startEnded says the stop ended a start in progress: its game is
 	// stopped without a warning or save, since the start had not yet seen
 	// RCON answer and no player can join before it does (SPEC 7.6, 8.7).
 	startEnded bool
 }
+
+// StopJoinedError is ErrStopCancelled for a stop that called itself off
+// because someone was online as its warning ended (StopOptions.
+// CancelIfOnline). Player is the first online, "" when the game could not
+// be asked.
+type StopJoinedError struct{ Player string }
+
+func (e *StopJoinedError) Error() string {
+	if e.Player == "" {
+		return ErrStopCancelled.Error() + ": the game could not be asked who is online as the warning ended"
+	}
+	return ErrStopCancelled.Error() + ": a player was online as the warning ended"
+}
+
+// Is makes errors.Is(err, ErrStopCancelled) true.
+func (e *StopJoinedError) Is(target error) bool { return target == ErrStopCancelled }
 
 // stopCountdown returns the countdown to use, or ErrCountdown.
 func stopCountdown(o StopOptions) (time.Duration, error) {
@@ -717,6 +738,11 @@ func (c *Controller) stopWarn(ctx context.Context, o *opRun, countdown time.Dura
 			if err := c.countdown(ctx, o, rc, countdown, names); err != nil {
 				return err
 			}
+			if opts.CancelIfOnline {
+				if err := c.callOffIfOnline(ctx, o, rc); err != nil {
+					return err
+				}
+			}
 			o.done(StepWarn)
 		}
 		o.begin(StepSave)
@@ -781,6 +807,26 @@ func (c *Controller) countdown(ctx context.Context, o *opRun, rc *rcon.Client, d
 		return ErrStopCancelled
 	}
 	return err
+}
+
+// callOffIfOnline ends a stop whose warning has run out with someone
+// online, or with the game not answering who is, as a cancel does: before
+// anything is saved or stopped, telling the players in chat. A player who
+// joined after the last look of a scheduled restart is not kicked by it
+// (SPEC 7.12).
+func (c *Controller) callOffIfOnline(ctx context.Context, o *opRun, rc *rcon.Client) error {
+	names, err := c.online(ctx, rc)
+	if err == nil && len(names) == 0 {
+		return nil
+	}
+	o.skip(stopSteps...)
+	// Best effort, as for a cancel.
+	_ = c.exec(ctx, rc, cancelledText)
+	je := &StopJoinedError{}
+	if err == nil {
+		je.Player = names[0]
+	}
+	return je
 }
 
 // showCountdown records when the countdown ends and who was online, for
