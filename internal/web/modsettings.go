@@ -41,12 +41,31 @@ func modSettingsEditPath(id string) string { return modsPath(id) + "/settings" }
 var modSettingDefs = (*game.Controller).ModSettingDefs
 
 func (s *server) modSettingsRoutes() {
-	s.mux.HandleFunc("GET "+PathModSettingsEdit, s.requireUser(s.handleModSettingsPage))
+	s.mux.HandleFunc("GET "+PathModSettingsEdit, s.requireUser(s.thisSiteOnly(s.handleModSettingsPage)))
 	// A definitions cache miss runs the game, which can outlast the usual
 	// write deadline, and a large mod pack's form outgrows the usual body
 	// limit.
-	s.handleLong("GET "+PathModSettingsForm, s.requireUser(s.handleModSettingsForm))
+	s.handleLong("GET "+PathModSettingsForm, s.requireUser(s.thisSiteOnly(s.handleModSettingsForm)))
 	s.handleUpload("POST "+PathModSettingsEdit, fixedLimit(MaxSettingsUpload), s.requireUser(s.handleModSettingsSave))
+}
+
+// thisSiteOnly refuses a GET that another site's page made. Reading the
+// mod settings form can start a game run that holds the shared run slot for
+// minutes, and the page's own script asks for the form, so a navigation
+// from elsewhere may start neither. The refusal links to the same address,
+// which the admin's click opens from this site (SPEC 14.3, 14.7).
+func (s *server) thisSiteOnly(h func(http.ResponseWriter, *http.Request, store.User)) func(http.ResponseWriter, *http.Request, store.User) {
+	return func(w http.ResponseWriter, r *http.Request, u store.User) {
+		if fromThisSite(r) {
+			h(w, r, u)
+			return
+		}
+		p := ErrorPage{Status: http.StatusForbidden}
+		if to := r.URL.RequestURI(); len(to) <= maxAddress {
+			p.ActionLabel, p.ActionPath = i18n.M("mods.settings.edit.retry"), to
+		}
+		s.page(w, r, http.StatusForbidden, u.Username, p)
+	}
 }
 
 // Field kinds, one control each.

@@ -62,9 +62,9 @@ func (p FlowModSettingsPage) Back() FlowLink { return flowBack(p.Steps()) }
 func (FlowModSettingsPage) InFlow() bool { return true }
 
 func (s *server) flowModSettingsRoutes() {
-	s.mux.HandleFunc("GET "+PathFlowModSettings, s.requireUser(s.handleFlowModSettings))
+	s.mux.HandleFunc("GET "+PathFlowModSettings, s.requireUser(s.thisSiteOnly(s.handleFlowModSettings)))
 	// A definitions cache miss runs the game, as on the mod settings page.
-	s.handleLong("GET "+PathFlowModSettings+"/form", s.requireUser(s.handleFlowModSettingsForm))
+	s.handleLong("GET "+PathFlowModSettings+"/form", s.requireUser(s.thisSiteOnly(s.handleFlowModSettingsForm)))
 	s.handleUpload("POST "+PathFlowModSettings, fixedLimit(MaxSettingsUpload), s.requireUser(s.handleFlowModSettingsSave))
 }
 
