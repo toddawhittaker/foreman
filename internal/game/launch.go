@@ -244,12 +244,59 @@ func (c *Controller) forgetUncleared(id string) {
 func (c *Controller) stopFailedStart(ctx context.Context, w *worldRun, cid string, err error) error {
 	ctx = context.WithoutCancel(ctx)
 	restore := c.markStopping(w)
-	if stopErr := c.docker.StopContainer(ctx, cid, CrashLoopStopGraceSeconds); stopErr != nil && !errors.Is(stopErr, docker.ErrNotModified) && !errors.Is(stopErr, docker.ErrNotFound) {
+	if stopErr := c.stopAfterFailedStart(ctx, cid); stopErr != nil {
 		restore()
 		c.log.Warn("could not stop the game after its start failed", "world", w.id, "container", cid, "error", stopErr)
 		return err
 	}
 	c.refresh(ctx, w, cid)
+	return err
+}
+
+// Bounds on stopAfterFailedStart's second looks at the container.
+const (
+	failedStartStopTries   = 4
+	failedStartStopTimeout = CrashLoopStopGraceSeconds*time.Second + 30*time.Second
+)
+
+// stopAfterFailedStart stops container cid. When Docker does not answer
+// the stop, the container is inspected again a few times, on a deadline of
+// its own, and stopped if it runs: Docker may still be out of reach after
+// losing the start's reply, and a game Foreman reports as failed to start
+// must not be left running (SPEC 7.3).
+func (c *Controller) stopAfterFailedStart(ctx context.Context, cid string) error {
+	ctx, cancel := context.WithTimeout(ctx, failedStartStopTimeout)
+	defer cancel()
+	err := c.stopStarted(ctx, cid)
+	for try := 1; err != nil && try < failedStartStopTries; try++ {
+		t := time.NewTimer(c.pollInterval)
+		select {
+		case <-t.C:
+		case <-ctx.Done():
+			t.Stop()
+			return err
+		}
+		cont, ierr := c.docker.InspectContainer(ctx, cid)
+		switch {
+		case errors.Is(ierr, docker.ErrNotFound):
+			return nil
+		case ierr != nil:
+			err = ierr
+		case cont.State.Status == "exited" || cont.State.Status == "created" || cont.State.Status == "dead":
+			return nil
+		default:
+			err = c.stopStarted(ctx, cid)
+		}
+	}
+	return err
+}
+
+// stopStarted stops container cid; one already stopped or gone is no error.
+func (c *Controller) stopStarted(ctx context.Context, cid string) error {
+	err := c.docker.StopContainer(ctx, cid, CrashLoopStopGraceSeconds)
+	if errors.Is(err, docker.ErrNotModified) || errors.Is(err, docker.ErrNotFound) {
+		return nil
+	}
 	return err
 }
 

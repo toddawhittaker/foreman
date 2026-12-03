@@ -87,3 +87,47 @@ func TestStartDockerRefusesSendsNoStop(t *testing.T) {
 		}
 	}
 }
+
+// SPEC 7.3: when the start's reply is lost and Docker is still out of
+// reach for the stop that follows, the game may be running while Foreman
+// reports the start failed. Foreman looks at the container again, on its
+// own deadline, and stops it once Docker answers.
+func TestStartWhoseReplyIsLostStopsTheGameWhenTheFirstStopFails(t *testing.T) {
+	r := newRig(t, rigOptions{noRun: true})
+	var mu sync.Mutex
+	lostStart, failedStop := false, false
+	stops := 0
+	r.proxyDocker(rigOptions{}, func(w http.ResponseWriter, req *http.Request, next http.Handler) {
+		mu.Lock()
+		start := !lostStart && req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/start")
+		lostStart = lostStart || start
+		stop := req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/stop")
+		if stop {
+			stops++
+		}
+		failStop := stop && !failedStop
+		failedStop = failedStop || failStop
+		mu.Unlock()
+		switch {
+		case start:
+			next.ServeHTTP(httptest.NewRecorder(), req)
+			w.WriteHeader(http.StatusGatewayTimeout)
+		case failStop:
+			w.WriteHeader(http.StatusBadGateway)
+		default:
+			next.ServeHTTP(w, req)
+		}
+	})
+	id := r.newWorld("Lost start, lost stop")
+	if err := r.c.Start(context.Background(), id, admin, StartOptions{}); err == nil {
+		t.Fatal("the start reported success, want the lost reply")
+	}
+	if s := r.container(id).Status; s == "running" {
+		t.Errorf("container %s after the failed start, want it stopped", s)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if stops < 2 {
+		t.Errorf("%d stops sent, want the failed one sent again", stops)
+	}
+}
