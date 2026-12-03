@@ -40,7 +40,7 @@ func (s *server) addForemanTools(srv *mcp.Server) {
 		Description: "Change a webhook. Leave url out to keep its stored address, and the change is made in one call. " +
 			"A new url replaces it and is never shown again; it takes two calls: the first returns a preview and a confirm_code and changes nothing; " +
 			"call again with the same arguments and the code to save it. An address on Foreman's own machine, a link-local address or Foreman's Docker connection is refused. " +
-			"For pushover, app_token and user_key each keep their stored value when left out. " +
+			"For pushover, app_token and user_key each keep their stored value when left out; giving either, or changing a webhook to pushover, takes the same two calls. " +
 			"A preset, events or lang left out keeps its saved value. webhook_id is from foreman_settings."}, s.mcpChangeWebhook)
 	mcp.AddTool(srv, &mcp.Tool{Name: "delete_webhook", Annotations: twoStep,
 		Description: "Delete a webhook, in two calls: the first returns a preview and a confirm_code and changes nothing; " +
@@ -439,12 +439,13 @@ func (s *server) mcpChangeWebhook(ctx context.Context, req *mcp.CallToolRequest,
 		return mcpText("Webhook %d was saved: %s, %s.", saved.ID, saved.Preset, saved.Host),
 			mcpChangeWebhookOut{mcpPreview: mcpPreview{Done: true}, Webhook: mcpWebhookOf(saved)}, nil
 	}
-	// A new address is what an AI client steered by chat would change, so
-	// only that takes the confirm (SPEC 14.12, 21.8). A code is still
-	// checked against the stored webhook, whatever the preset is now: a
-	// preset changed since the preview can turn arguments the preview
-	// ignored, such as Pushover keys, into what is saved.
-	if confirms := st.Preset != notify.Pushover && st.URL.Reveal() != ""; !confirms {
+	// A new destination is what an AI client steered by chat would change,
+	// so only that takes the confirm: a new address, a new Pushover key, or
+	// a change to Pushover with its keys, as Update decides (SPEC 14.12,
+	// 21.8). A code is still checked against the stored webhook, whatever
+	// the preset is now: a preset changed since the preview can turn
+	// arguments the preview ignored into what is saved.
+	if !st.ChangesAddress() {
 		if call.confirming && call.moved(seen) {
 			return nil, mcpChangeWebhookOut{}, fmt.Errorf("webhook %d changed since the preview, so nothing was saved; call change_webhook again", hook.ID)
 		}
@@ -461,6 +462,10 @@ func (s *server) mcpChangeWebhook(ctx context.Context, req *mcp.CallToolRequest,
 		preview: func(pv mcpPreview) (*mcp.CallToolResult, mcpChangeWebhookOut, error) {
 			host := webhookHost(st)
 			pv.Will = webhookSendWill(st, host)
+			if st.Preset == notify.Pushover {
+				// The keys are write-only, so the preview says only that they change.
+				pv.Will = append(pv.Will, "Replace the Pushover application token or user key given; neither is shown, and a key left out keeps its stored value.")
+			}
 			return mcpText("Nothing has changed yet. Call change_webhook again with the same arguments and confirm_code to send webhook %d to %s.", hook.ID, host),
 				mcpChangeWebhookOut{mcpPreview: pv, Webhook: mcpWebhookOf(hook)}, nil
 		},
