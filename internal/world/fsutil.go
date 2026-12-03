@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -88,19 +89,44 @@ func Commit(root *os.Root, temp, final string) error {
 // matching fs.ErrExist and leaves both files as they were. A hard link
 // publishes the temp file only where nothing is, so a file another writer
 // (the game, say) put there after the caller looked is kept (SPEC 5.11).
-// The temp file must already be synced and closed; the caller still
-// removes it on error.
+// On a volume without hard links (SPEC 6.8) it checks final is still free
+// and renames, which leaves only the moment between the check and the
+// rename open. The temp file must already be synced and closed; the
+// caller still removes it on error.
 func CommitNew(root *os.Root, temp, final string) error {
-	if err := root.Link(temp, final); err != nil {
+	err := commitLink(root, temp, final)
+	if errors.Is(err, fs.ErrExist) {
 		return err
 	}
-	// A crash before this leaves only a second name for the published file,
-	// a temp name startup clears.
-	if err := root.Remove(temp); err != nil {
-		return err
+	if err != nil {
+		return renameIfFree(root, temp, final)
+	}
+	// The save is published; a temp name left by a failed remove is a
+	// second name for it, which startup clears.
+	if err := commitRemove(root, temp); err != nil {
+		slog.Warn("could not remove a temp file after publishing it", "file", temp, "err", err)
 	}
 	return syncDir(root, path.Dir(final))
 }
+
+// renameIfFree renames temp to final when nothing is at final, else it
+// returns an error matching fs.ErrExist.
+func renameIfFree(root *os.Root, temp, final string) error {
+	if _, err := root.Lstat(final); err == nil {
+		return &fs.PathError{Op: "link", Path: final, Err: fs.ErrExist}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return Commit(root, temp, final)
+}
+
+// commitLink and commitRemove are root.Link and root.Remove for CommitNew; a
+// test swaps them
+// to make one fail.
+var (
+	commitLink   = (*os.Root).Link
+	commitRemove = (*os.Root).Remove
+)
 
 // WriteFileAtomic writes data to name inside root: temp file, fsync,
 // rename, fsync the folder. Readers see the old file or the new one, never
@@ -269,14 +295,7 @@ func Reserve(dir string, n uint64) (release func(), err error) {
 // readFree is FreeBytes; a test swaps it to control when the read happens.
 var readFree = FreeBytes
 
-// reserveFree is Reserve given the free space already read.
-func reserveFree(free, n uint64) (release func(), err error) {
-	promised.mu.Lock()
-	defer promised.mu.Unlock()
-	return reserveLocked(free, n)
-}
-
-// reserveLocked is reserveFree with promised.mu already held.
+// reserveLocked is Reserve given the free space, with promised.mu held.
 func reserveLocked(free, n uint64) (release func(), err error) {
 	if err := checkSpace(free, promised.n, n); err != nil {
 		return nil, err

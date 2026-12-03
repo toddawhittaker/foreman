@@ -202,27 +202,36 @@ func TestListShowsSizeUnknown(t *testing.T) {
 func TestReserveCountsWritesInFlight(t *testing.T) {
 	// A made-up free size, so the test does not depend on the runner's disk.
 	free := SpaceReserve + 1_000_000
+	fixFree(t, free)
 	half := (free - SpaceReserve) / 2
-	r1, err := reserveFree(free, half)
+	r1, err := Reserve("unused", half)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r2, err := reserveFree(free, half)
+	r2, err := Reserve("unused", half)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reserveFree(free, half); !errors.Is(err, ErrNoSpace) {
+	if _, err := Reserve("unused", half); !errors.Is(err, ErrNoSpace) {
 		t.Errorf("third reserve: %v, want ErrNoSpace", err)
 	}
 	r1()
 	r1() // releasing twice is harmless
-	r3, err := reserveFree(free, half)
+	r3, err := Reserve("unused", half)
 	if err != nil {
 		t.Errorf("after a release: %v", err)
 	} else {
 		r3()
 	}
 	r2()
+}
+
+// fixFree makes Reserve read free bytes free for the rest of the test.
+func fixFree(t *testing.T, free uint64) {
+	t.Helper()
+	old := readFree
+	readFree = func(string) (uint64, error) { return free, nil }
+	t.Cleanup(func() { readFree = old })
 }
 
 // SPEC 6.11: the reserve is a fixed 2 GB, whatever the disk's size.
@@ -263,7 +272,11 @@ func TestReserveSeesAWriteThatFinishedDuringTheRead(t *testing.T) {
 	reading := make(chan struct{})
 	proceed := make(chan struct{})
 	first := true
-	old := readFree
+	fixFree(t, free.Load())
+	releaseB, err := Reserve("unused", n) // write B is in flight
+	if err != nil {
+		t.Fatal(err)
+	}
 	readFree = func(string) (uint64, error) {
 		v := free.Load()
 		if first {
@@ -272,12 +285,6 @@ func TestReserveSeesAWriteThatFinishedDuringTheRead(t *testing.T) {
 			<-proceed
 		}
 		return v, nil
-	}
-	t.Cleanup(func() { readFree = old })
-
-	releaseB, err := reserveFree(free.Load(), n) // write B is in flight
-	if err != nil {
-		t.Fatal(err)
 	}
 	result := make(chan error, 1)
 	go func() {
