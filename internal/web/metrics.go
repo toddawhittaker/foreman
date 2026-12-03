@@ -237,6 +237,11 @@ func playerLabels(online []string) []string {
 		if len(out) == maxPlayerSeries {
 			break
 		}
+		// A name that held a world secret is counted but gets no series
+		// (SPEC 14.8, 24.9).
+		if name == game.Mask {
+			continue
+		}
 		clean := telemetry.CleanLabel(name)
 		if clean == "" || seen[clean] {
 			continue

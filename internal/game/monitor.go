@@ -802,10 +802,14 @@ func (c *Controller) relayLine(w *worldRun, cid, text string) (ev Event, loaded 
 			if ev.Kind == KindPlayerLeft {
 				e, msg = notify.PlayerLeave, "player left"
 			}
-			c.emitLocked(w, notify.Message{Event: e, Player: ev.Player})
+			// The game reports the name, which may hold a world secret,
+			// so a name that does is hidden whole (SPEC 14.8). The joins
+			// record keeps it as written, to match the online list.
+			player := SafePlayerName(ev.Player, w.secrets...)
+			c.emitLocked(w, notify.Message{Event: e, Player: player})
 			// The name is the player's own text, so it goes in a field
 			// (SPEC 15.3, 15.5).
-			c.log.Info(msg, "world", w.id, "player", ev.Player)
+			c.log.Info(msg, "world", w.id, "player", player)
 		}
 	default:
 		publish = false
@@ -818,9 +822,11 @@ func (c *Controller) relayLine(w *worldRun, cid, text string) (ev Event, loaded 
 }
 
 // redact hides the world's secrets and any secret a printed command set,
-// for text that a page may show (SPEC 8.6, 14.8). w.mu is held.
+// for text that a page may show (SPEC 8.6, 14.8). The command goes first:
+// a known secret inside the command's words would otherwise hide the
+// command and leave the new value it sets. w.mu is held.
 func (w *worldRun) redact(s string) string {
-	return maskSecretCommand(Redact(s, w.secrets...))
+	return Redact(maskSecretCommand(s), w.secrets...)
 }
 
 // saveName reads the save's name from the unredacted line, so a short

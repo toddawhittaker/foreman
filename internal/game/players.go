@@ -8,7 +8,24 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/toddawhittaker/foreman/internal/secret"
 )
+
+// SafePlayerName returns a player name fit to show or send: the name itself,
+// or Mask in its place when it holds any of the secrets, or a secret a
+// command would set (SPEC 14.8). The game reports the names, so one may be
+// a world secret, or contain one, such as the factorio.com username of a
+// player who owns the server. Masking only the secret inside the name would
+// show the rest of it, and with that the secret's length and place, so the
+// whole name goes. Use it for webhooks, logs, pages and readings; matching
+// a join to a leave needs the name as the game wrote it.
+func SafePlayerName(name string, secrets ...secret.Secret) string {
+	if Redact(maskSecretCommand(name), secrets...) != name {
+		return Mask
+	}
+	return name
+}
 
 // ErrPlayersReply means the /players online reply was not in a known form.
 var ErrPlayersReply = errors.New("unrecognised /players online reply")
