@@ -211,7 +211,7 @@ func (s *server) publicModsData(ctx context.Context) (PublicModsData, error) {
 	var marks map[modKey]mark
 	if slices.ContainsFunc(share.Mods, func(m world.InstalledMod) bool { return !m.Local }) {
 		var checked bool
-		marks, checked = s.publicMarks(ctx, sum.ID)
+		marks, checked = s.publicMarks(ctx, sum.ID, share.Fingerprint)
 		data.PortalUnchecked = !checked
 	}
 	pw := PublicWorld{ID: sum.ID, Name: sum.Name, GameVersion: sum.GameVersion}
@@ -234,16 +234,11 @@ type modKey struct{ name, version string }
 // mark is what the portal check says about one mod.
 type mark struct{ notOnPortal, hidden bool }
 
-// publicMarks returns the portal marks of a world's mods. checked is false
-// when the portal could not be asked, in time or at all, or when Foreman has
-// no portal.
-func (s *server) publicMarks(ctx context.Context, id string) (marks map[modKey]mark, checked bool) {
+// publicMarks returns the portal marks of a world's mods, whose folder fp
+// fingerprints. checked is false when the portal could not be asked, in
+// time or at all, or when Foreman has no portal.
+func (s *server) publicMarks(ctx context.Context, id, fp string) (marks map[modKey]mark, checked bool) {
 	if s.marks == nil {
-		return nil, false
-	}
-	fp, err := s.worlds.ModsFingerprint(id)
-	if err != nil {
-		s.log.Warn("fingerprint the mods for the public page", "world", id, "error", err)
 		return nil, false
 	}
 	flags, ok := s.marks.get(ctx, id, fp)
@@ -413,7 +408,15 @@ func (s *server) releasePublicSlot() { <-s.publicSlots }
 
 // handlePublicModFile sends one mod zip, answering conditional and range
 // requests as a save download does (SPEC 9.16, 5.11).
+//
+// The place is taken before the mods folder is read, so however many
+// requests a stranger sends, for any file name, at most four read it at once
+// (SPEC 14.18).
 func (s *server) handlePublicModFile(w http.ResponseWriter, r *http.Request) {
+	if !s.takePublicSlot(w, r) {
+		return
+	}
+	defer s.releasePublicSlot()
 	share, _, ok := s.publicShare(w, r)
 	if !ok {
 		return
@@ -428,10 +431,6 @@ func (s *server) handlePublicModFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = f.Close() }()
-	if !s.takePublicSlot(w, r) {
-		return
-	}
-	defer s.releasePublicSlot()
 	iw, err := publicIdle(w)
 	if err != nil {
 		s.fail(w, r, "lift the download deadlines", err)
@@ -445,7 +444,12 @@ func (s *server) handlePublicModFile(w http.ResponseWriter, r *http.Request) {
 
 // handlePublicModsAll streams every downloadable mod zip as one zip, stored
 // without compression, named for the world (SPEC 9.16).
+// The place is taken first, as for one zip.
 func (s *server) handlePublicModsAll(w http.ResponseWriter, r *http.Request) {
+	if !s.takePublicSlot(w, r) {
+		return
+	}
+	defer s.releasePublicSlot()
 	share, sum, ok := s.publicShare(w, r)
 	if !ok {
 		return
@@ -460,10 +464,6 @@ func (s *server) handlePublicModsAll(w http.ResponseWriter, r *http.Request) {
 		s.pageNotFound(w, r)
 		return
 	}
-	if !s.takePublicSlot(w, r) {
-		return
-	}
-	defer s.releasePublicSlot()
 	iw, err := publicIdle(w)
 	if err != nil {
 		s.fail(w, r, "lift the download deadlines", err)

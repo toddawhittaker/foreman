@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"slices"
+	"sync"
 )
 
 // ErrModFileNotFound is returned for a mod zip the world does not offer for
@@ -19,12 +20,14 @@ var ErrModFileNotFound = errors.New("this world offers no mod zip with that name
 // a folder have the same version, the zip wins because it can be downloaded.
 func ShareableMods(list []InstalledMod) []InstalledMod {
 	var out []InstalledMod
+	at := map[string]int{}
 	for _, mod := range list {
 		if !mod.Enabled || mod.BuiltIn {
 			continue
 		}
-		i := slices.IndexFunc(out, func(o InstalledMod) bool { return o.Name == mod.Name })
-		if i < 0 {
+		i, seen := at[mod.Name]
+		if !seen {
+			at[mod.Name] = len(out)
 			out = append(out, mod)
 			continue
 		}
@@ -41,7 +44,9 @@ func ShareableMods(list []InstalledMod) []InstalledMod {
 // list was read from, so a world replaced in between serves nothing.
 type ModShare struct {
 	// Mods are in name order.
-	Mods   []InstalledMod
+	Mods []InstalledMod
+	// Fingerprint is the mods folder's ModsFingerprint, read with the list.
+	Fingerprint string
 	m      *Manager
 	id     string
 	opened fs.FileInfo
@@ -50,8 +55,64 @@ type ModShare struct {
 	checked map[string]fs.FileInfo
 }
 
-// ModShare reads the world's mod list now (SPEC 14.18).
+// shareBuilds holds the ModShare reads in progress, by manager and world:
+// a stranger's requests, however many arrive at once, read the folder once
+// between them (SPEC 14.18).
+var shareBuilds = struct {
+	sync.Mutex
+	m map[shareKey]*shareBuild
+}{m: map[shareKey]*shareBuild{}}
+
+type shareKey struct {
+	m  *Manager
+	id string
+}
+
+type shareBuild struct {
+	done  chan struct{}
+	share *ModShare
+	err   error
+}
+
+// shareHook, when a test sets it, hears "build" as a read starts and
+// "join" as a caller waits for one already running.
+var shareHook func(event string)
+
+// SetModShareHookForTest sets shareHook and returns the function that
+// clears it. Never call it outside tests.
+func SetModShareHookForTest(f func(event string)) (restore func()) {
+	shareHook = f
+	return func() { shareHook = nil }
+}
+
+// ModShare reads the world's mod list now (SPEC 14.18). Callers that ask
+// while a read of the same world runs share its result.
 func (m *Manager) ModShare(id string) (*ModShare, error) {
+	k := shareKey{m, id}
+	shareBuilds.Lock()
+	if b, ok := shareBuilds.m[k]; ok {
+		shareBuilds.Unlock()
+		if shareHook != nil {
+			shareHook("join")
+		}
+		<-b.done
+		return b.share, b.err
+	}
+	b := &shareBuild{done: make(chan struct{})}
+	shareBuilds.m[k] = b
+	shareBuilds.Unlock()
+	if shareHook != nil {
+		shareHook("build")
+	}
+	b.share, b.err = m.readModShare(id)
+	shareBuilds.Lock()
+	delete(shareBuilds.m, k)
+	shareBuilds.Unlock()
+	close(b.done)
+	return b.share, b.err
+}
+
+func (m *Manager) readModShare(id string) (*ModShare, error) {
 	root, err := m.OpenWorld(id)
 	if err != nil {
 		return nil, err
@@ -66,11 +127,15 @@ func (m *Manager) ModShare(id string) (*ModShare, error) {
 	if info, err := root.Lstat(ModsDir); err == nil && !info.IsDir() {
 		return &ModShare{m: m, id: id, opened: opened}, nil
 	}
+	fp, err := modsFingerprint(root)
+	if err != nil {
+		return nil, err
+	}
 	list, err := m.Mods(id)
 	if err != nil {
 		return nil, err
 	}
-	share := &ModShare{m: m, id: id, opened: opened, checked: map[string]fs.FileInfo{}}
+	share := &ModShare{Fingerprint: fp, m: m, id: id, opened: opened, checked: map[string]fs.FileInfo{}}
 	for _, mod := range ShareableMods(list) {
 		if !mod.Local {
 			info, ok := identifiedZip(root, mod.File)
