@@ -90,10 +90,6 @@
 <section class="panel" id="create-token" aria-labelledby="create-heading">
   <h2 id="create-heading">{{t "apitokens.create.heading"}}</h2>
   <form method="post" action="{{.Path}}" class="token-create" novalidate>
-    {{- /* The access plates above hold the switches; here one note says what that means for this token, before it is made (SPEC 12.10). */}}
-    {{- if not (or .MCPOn .APIOn)}}
-    {{template "message" (message "note" (t "apitokens.both_off") "id" "token-access-off")}}
-    {{- end}}
     {{template "required-note"}}
     <div class="field">
       <label for="token-name" class="required">{{t "apitokens.create.name"}}</label>
@@ -115,6 +111,10 @@
       </div>
       {{- end}}
     </fieldset>
+    {{- /* The access plates above hold the switches; here one note says what that means for this token, before it is made (SPEC 12.10). It sits below the scopes, so hiding it for a metrics token moves nothing above it. */}}
+    {{- if not (or .MCPOn .APIOn)}}
+    {{template "message" (message "note" (t "apitokens.both_off") "id" "token-access-off")}}
+    {{- end}}
     {{- /* SPEC 14.19: the two-step confirm guards mistakes, not an AI steered by what it reads. */}}
     {{template "message" (message "warning" (t "apitokens.create.admin_warning") "id" "scope-admin-warning")}}
     {{template "form-foot" (formFoot "submit" (t "apitokens.create.button") "submitID" "act-token-create")}}

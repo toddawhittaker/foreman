@@ -234,9 +234,14 @@ test("a metrics token shows the /metrics address, Never as its expiry and no Ren
   const metrics = page.getByRole("radio", { name: "Metrics" });
   await expect(metrics).toHaveAccessibleDescription(/Only reads \/metrics, for a monitoring tool such as Prometheus/);
   await expect(page.locator("#token-access-off")).toBeVisible();
+  // Measured on the page, not the viewport, so checking it (which scrolls) does not count.
+  const top = () => metrics.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const before = await top();
   await metrics.check();
-  // MCP and REST API access do not apply to /metrics, so their warning goes.
+  // MCP and REST API access do not apply to /metrics, so their warning goes,
+  // and since it sits below the scopes, the card just picked does not move.
   await expect(page.locator("#token-access-off")).toBeHidden();
+  expect(await top()).toBe(before);
   await create(page, "Prometheus");
   await expect(page.getByLabel("Metrics address")).toHaveValue(/^http:\/\/[^/]+\/metrics$/);
   await expect(page.locator("#token-metrics-hint")).toHaveText("Send the token in the Authorization: Bearer header.");

@@ -753,7 +753,7 @@
 }
 
 /* A metrics token does not use MCP or REST API access (SPEC 24.2). */
-.token-create:has(#scope-metrics:checked) > #token-access-off {
+.token-create:has(input[name="scope"][value="metrics"]:checked) > #token-access-off {
   display: none;
 }
 
@@ -1058,7 +1058,7 @@ form.general-grid.setting-rows > .form-foot {
   gap: var(--space-2) var(--space-3);
 }
 
-/* Four scope cards, two to a row, as the webhook Service cards sit. */
+/* Four scope cards, two to a row, so the fourth never sits alone. */
 @container (min-width: 40rem) {
   .scope-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
