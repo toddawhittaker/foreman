@@ -90,8 +90,8 @@ func (c *Client) Mods(ctx context.Context, names []string) map[string]ModResult 
 
 // parseMod reads a /full reply for the mod asked as name. A reply about
 // another mod is refused, so it is never cached under name. The portal
-// matches names without regard to ASCII case, so a reply that differs from
-// name only in case is the same mod.
+// matches names without regard to case, so a reply that differs from name
+// only in case is the same mod. Both names must be valid mod names.
 func parseMod(name string, body []byte) (Mod, error) {
 	var doc struct {
 		Name       string `json:"name"`
@@ -111,7 +111,7 @@ func parseMod(name string, body []byte) (Mod, error) {
 			} `json:"info_json"`
 		} `json:"releases"`
 	}
-	if err := json.Unmarshal(body, &doc); err != nil || !world.ValidModName(doc.Name) || !asciiEqualFold(doc.Name, name) {
+	if err := json.Unmarshal(body, &doc); err != nil || !world.ValidModName(doc.Name) || !world.ValidModName(name) || !strings.EqualFold(doc.Name, name) {
 		return Mod{}, fmt.Errorf("%w: the mod reply is not valid", ErrUnreachable)
 	}
 	m := Mod{
@@ -155,27 +155,6 @@ func installable(name string, r Release) bool {
 	}
 	_, err := downloadPath(r.DownloadURL)
 	return err == nil
-}
-
-// asciiEqualFold compares two names, ignoring the case of ASCII letters
-// only.
-func asciiEqualFold(a, b string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range len(a) {
-		x, y := a[i], b[i]
-		if 'A' <= x && x <= 'Z' {
-			x += 'a' - 'A'
-		}
-		if 'A' <= y && y <= 'Z' {
-			y += 'a' - 'A'
-		}
-		if x != y {
-			return false
-		}
-	}
-	return true
 }
 
 // parseReleasedAt reads the portal's release date. A date that is missing or
