@@ -475,10 +475,15 @@ func (v *invRig) statuses() map[string]string {
 	return out
 }
 
+// allCommands is every RCON command each game was sent, less the monitor's
+// own readings: it reads /time and /players online from any game in game,
+// on its own timer, and they change nothing (SPEC 24.7).
 func (v *invRig) allCommands() map[string][]string {
 	out := map[string][]string{}
 	for _, cs := range v.game.State().Containers {
-		out[cs.Name] = slices.Clone(cs.Commands)
+		out[cs.Name] = slices.DeleteFunc(slices.Clone(cs.Commands), func(c string) bool {
+			return c == "/time" || c == "/players online"
+		})
 	}
 	return out
 }

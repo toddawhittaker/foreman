@@ -5,6 +5,7 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/game/crashreasons"
 	"github.com/toddawhittaker/foreman/internal/notify"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -111,10 +112,12 @@ func (c *Controller) noteEventsLocked(w *worldRun) {
 			c.emitLocked(w, notify.Message{Event: notify.Stop})
 		}
 	case StateCrashed:
-		w.crashEvent = &pendingCrash{event: notify.Crash, at: c.now()}
+		w.crashEvent = &pendingCrash{event: notify.Crash, at: c.now(), count: true}
 		c.flushCrashLocked(w, false)
 	case StateCrashLooping:
-		w.crashEvent = &pendingCrash{event: notify.CrashLoop, at: c.now()}
+		// A loop seen straight from a running game is a crash no look saw
+		// as one; after a crash it is that same crash.
+		w.crashEvent = &pendingCrash{event: notify.CrashLoop, at: c.now(), count: prev != StateCrashed}
 		c.flushCrashLocked(w, false)
 	}
 }
@@ -123,6 +126,9 @@ func (c *Controller) noteEventsLocked(w *worldRun) {
 type pendingCrash struct {
 	event notify.Event
 	at    time.Time
+	// count says the event is a crash for foreman_game_crashes_total
+	// (SPEC 24.6).
+	count bool
 }
 
 // flushCrashLocked sends the waiting crash event once the reason is final
@@ -146,6 +152,12 @@ func (c *Controller) flushCrashLocked(w *worldRun, force bool) {
 	}
 	w.crashEvent = nil
 	c.emitLocked(w, notify.Message{Event: p.event, Time: p.at, Reason: reason})
+	if p.count {
+		telemetry.GameCrash(w.id, reason)
+		if reason == crashreasons.OutOfMemory {
+			telemetry.GameOOMKill(w.id)
+		}
+	}
 }
 
 // liveLineLocked reports whether a log line Docker stamped at is newer than

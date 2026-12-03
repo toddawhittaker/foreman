@@ -320,32 +320,26 @@ func (r *rig) waitTracked(c *Controller, id, player string) time.Time {
 	return at
 }
 
-// SPEC 8.15: a page makes Foreman ask /time at most once a minute.
-func TestGameTimeAskedOnceAMinute(t *testing.T) {
+// SPEC 8.15, 24.7: the monitor asks a game in game for /time every 20
+// seconds; a page reading the play time asks nothing.
+func TestGameTimeAskedEveryTwentySeconds(t *testing.T) {
 	r := newRig(t, rigOptions{})
 	id := r.newWorld("Time")
 	r.start(id)
 	asks := func() int {
 		return len(slices.DeleteFunc(r.commands(id), func(c string) bool { return c != "/time" }))
 	}
-	r.c.liveGameTime(id)
 	eventually(t, func() bool { return asks() == 1 }, "one /time")
-	eventually(t, func() bool {
-		tw := r.c.tracked(id)
-		tw.mu.Lock()
-		defer tw.mu.Unlock()
-		return !tw.asking
-	}, "the ask to end")
-	r.c.liveGameTime(id)
-	r.clock.Advance(30 * time.Second)
-	r.c.liveGameTime(id)
-	time.Sleep(50 * time.Millisecond)
-	if n := asks(); n != 1 {
-		t.Errorf("%d /time commands within a minute, want 1", n)
+	for range 20 {
+		r.c.liveGameTime(id)
 	}
-	r.clock.Advance(31 * time.Second)
-	r.c.liveGameTime(id)
-	eventually(t, func() bool { return asks() == 2 }, "a second /time after a minute")
+	r.clock.Advance(sampleEvery / 2)
+	time.Sleep(100 * time.Millisecond)
+	if n := asks(); n != 1 {
+		t.Errorf("%d /time commands within 20 seconds, want 1", n)
+	}
+	r.clock.Advance(sampleEvery / 2)
+	eventually(t, func() bool { return asks() == 2 }, "a second /time after 20 seconds")
 }
 
 // SPEC 8.15: the /time answer becomes the record's game time.
