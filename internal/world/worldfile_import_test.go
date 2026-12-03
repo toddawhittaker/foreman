@@ -538,3 +538,29 @@ func TestWorldFileFailsPartway(t *testing.T) {
 		t.Errorf("worlds %v", list)
 	}
 }
+
+// SPEC 5.14: on a case-folding volume two entries that differ only in case
+// land on one file. The second must not replace the first: the import is
+// refused and no world appears. The hook stands in for such a volume by
+// taking the name just before the entry is published.
+func TestWorldFileEntryCollisionRefused(t *testing.T) {
+	m, _ := newTestManager(t)
+	old := beforeExtractCommit
+	beforeExtractCommit = func(dst *os.Root, name string) {
+		if name == "saves/b.zip" {
+			if err := dst.WriteFile(name, []byte("the other spelling"), 0o600); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	t.Cleanup(func() { beforeExtractCommit = old })
+
+	temp := stageImport(t, m, importZip(t, goodWorldFile()))
+	if _, err := m.ImportWorldFile(context.Background(), temp, "W", importLimits); !errors.Is(err, ErrWorldFileBad) {
+		t.Fatalf("err %v, want ErrWorldFileBad", err)
+	}
+	worldsHoldOnly(t, m)
+	if list, _ := m.List(context.Background()); len(list) != 0 {
+		t.Errorf("worlds %v", list)
+	}
+}

@@ -459,13 +459,22 @@ func extractEntry(dst *os.Root, e *zip.File, limit int64) error {
 		err = dst.Chtimes(temp, e.Modified, e.Modified)
 	}
 	if err == nil {
-		err = Commit(dst, temp, e.Name)
+		beforeExtractCommit(dst, e.Name)
+		// Two names that differ only in case are one file on a case-folding
+		// volume: the second must not replace the first unseen (SPEC 5.14).
+		if err = CommitNew(dst, temp, e.Name); errors.Is(err, fs.ErrExist) {
+			err = ErrWorldFileBad
+		}
 	}
 	if err != nil {
 		_ = dst.Remove(temp)
 	}
 	return err
 }
+
+// beforeExtractCommit runs just before extractEntry publishes a file; a test
+// uses it to stand in for a case-folding volume where the name is taken.
+var beforeExtractCommit = func(*os.Root, string) {}
 
 // entryReader notes whether reading an entry failed, so extractEntry can
 // tell a damaged file from a failed write.
