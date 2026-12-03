@@ -226,6 +226,12 @@ func (s *server) handleSwitch(w http.ResponseWriter, r *http.Request, u store.Us
 	default:
 		p.Changed = start && p.HasProblems()
 	}
+	// A start the pre-start check now refuses is a refused switch, audited
+	// as one although the page, not the controller, sends it back (SPEC
+	// 7.13). A page sent back only because the game's state moved is not.
+	if p.Changed && start && p.HasProblems() {
+		s.game.RefuseSwitch(r.Context(), from, to.ID, actor(u), p.Plan)
+	}
 	if shownRunning != p.Plan.Running {
 		p.Changed = true
 		// A game that was running is wanted running again after the switch,

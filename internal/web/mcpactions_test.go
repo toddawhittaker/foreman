@@ -212,6 +212,32 @@ func TestMCPSwitchRefusesStartWithProblems(t *testing.T) {
 	if sum, _ := g.worlds.Get(context.Background(), id); sum.Active {
 		t.Error("the refused switch made the world active")
 	}
+	// A refusal is audited, with the token's name (SPEC 7.13, 12.9).
+	if got := g.auditByToken(game.AuditSwitchRefused); len(got) != 1 || got[0].WorldID != "base" || !strings.Contains(got[0].Detail, "from base to "+id) {
+		t.Errorf("switch-refused audit: %+v (all: %+v)", got, g.audit())
+	}
+	if len(g.auditByToken(game.AuditSwitch)) != 0 {
+		t.Errorf("a refused switch was audited as a switch: %+v", g.audit())
+	}
+	// The same refusal over REST is audited the same way (SPEC 23.2).
+	apiOnFor(t, g.harness)
+	u, _, _ := g.store.UserByUsername(context.Background(), "alice")
+	secret, _ := apiToken(t, g.harness, u, "Script", auth.ScopeOperate)
+	if rec := apiReq(g.harness, "POST", toolPath("switch_world"), `{"world_id":"`+id+`","start":true}`, bearer(secret)); rec.Code != 422 {
+		t.Errorf("REST switch: %d %q", rec.Code, rec.Body)
+	}
+	var rest []store.AuditEntry
+	for _, e := range g.audit() {
+		if e.Action == game.AuditSwitchRefused && e.TokenName == "Script" {
+			rest = append(rest, e)
+		}
+	}
+	if len(rest) != 1 {
+		t.Errorf("REST switch-refused audit: %+v", g.audit())
+	}
+	if g.ctrl.Status("base").State != game.StateStopped {
+		t.Errorf("a refused switch changed the game: %s", g.ctrl.Status("base").State)
+	}
 }
 
 // SPEC 7.6, 21.5: a stop with no countdown given warns players for the

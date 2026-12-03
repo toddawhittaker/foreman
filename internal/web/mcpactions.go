@@ -311,6 +311,7 @@ func (s *server) mcpSwitch(ctx context.Context, req *mcp.CallToolRequest, in mcp
 	}
 	start := p.Plan.Running || in.Start
 	if start && p.HasProblems() {
+		s.game.RefuseSwitch(ctx, p.From.ID, to.ID, mcpActor(req), p.Plan)
 		out := mcpActionOut{World: worldRef(to), Action: game.AuditSwitch, UntrustedProblems: []string{inEnglish(p.Lead)}}
 		for _, pr := range p.CheckProblems {
 			out.UntrustedProblems = append(out.UntrustedProblems, inEnglish(pr))
