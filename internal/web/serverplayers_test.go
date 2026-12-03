@@ -55,6 +55,24 @@ func TestMergePlayersOrdersOnlineThenPlayTime(t *testing.T) {
 	}
 }
 
+// SPEC 14.8: a masked name is no player's name. A masked save player is a
+// row of its own with no actions, and is not merged into a masked online
+// player, who may be someone else.
+func TestMergePlayersKeepsMaskedNamesApart(t *testing.T) {
+	online := []PlayerRow{{Player: game.Player{Name: game.Mask}}}
+	save := []game.SavePlayer{{Name: game.Mask, PlayTime: time.Hour}, {Name: "carol", PlayTime: time.Minute}}
+	got := mergePlayers(online, save)
+	if want := game.Mask + "*," + game.Mask + ",carol"; names(got) != want {
+		t.Fatalf("rows %s, want %s", names(got), want)
+	}
+	if got[0].HavePlayTime {
+		t.Errorf("the masked online row took a masked save player's figures: %+v", got[0])
+	}
+	if got[1].Actions {
+		t.Errorf("a masked save row offers actions: %+v", got[1])
+	}
+}
+
 // SPEC 8.1: at most ten rows, then "All N players" with the full count.
 func TestServerPlayersCapAtTenWithLink(t *testing.T) {
 	var save []game.SavePlayer

@@ -389,3 +389,20 @@ func TestModRefusesAReplyForAnotherMod(t *testing.T) {
 		t.Errorf("case-only difference: %+v, %v", m, err)
 	}
 }
+
+// SPEC 14.10, fail safe: the portal's name may differ from the asked name
+// only in ASCII case. strings.EqualFold also folds Unicode, so the Kelvin
+// sign would match "k"; such a reply is refused.
+func TestParseModMatchesNameInASCIICaseOnly(t *testing.T) {
+	m, err := parseMod("kmod", []byte(`{"name":"Kmod"}`))
+	if err != nil || m.Name != "Kmod" {
+		t.Errorf("ASCII case: %+v, %v; want Kmod", m, err)
+	}
+	if _, err := parseMod("kmod", []byte(`{"name":"Kmod"}`)); err == nil {
+		t.Error("a name with the Kelvin sign matched kmod")
+	}
+	// Same byte length, still not ASCII case: ſ is 2 bytes, the Kelvin sign 3.
+	if _, err := parseMod("ss\u212a", []byte(`{"name":"\u017f\u017fk"}`)); err == nil {
+		t.Error("ſſk matched ssK (Kelvin sign)")
+	}
+}

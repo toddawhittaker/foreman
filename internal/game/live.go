@@ -87,10 +87,10 @@ func (c *Controller) Players(ctx context.Context, id string) ([]Player, error) {
 	return safePlayers(w.joins.Online(names, c.now()), secrets), nil
 }
 
-// safePlayers is ps with each name passed through safePlayerName.
+// safePlayers is ps with each name passed through SafePlayerName.
 func safePlayers(ps []Player, secrets []secret.Secret) []Player {
 	for i := range ps {
-		ps[i].Name = safePlayerName(ps[i].Name, secrets...)
+		ps[i].Name = SafePlayerName(ps[i].Name, secrets...)
 	}
 	return ps
 }
@@ -101,18 +101,6 @@ func (w *worldRun) runSecrets() []secret.Secret {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.secrets
-}
-
-// safePlayerName is name, or Mask in its place when it holds any of the
-// secrets: masking only that part would still show the secret's length
-// and what is around it (SPEC 14.8).
-func safePlayerName(name string, secrets ...secret.Secret) string {
-	for _, s := range secrets {
-		if v := s.Reveal(); v != "" && strings.Contains(name, v) {
-			return Mask
-		}
-	}
-	return name
 }
 
 // Console sends one command the admin typed and returns the game's reply

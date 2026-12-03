@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -150,6 +151,18 @@ func (c *Controller) SavePlayers(ctx context.Context, id string) (SavePlayersVie
 	if have {
 		v = c.savePlayersView(id, rec)
 		v.Stale = !matches
+		// A player chooses their own name, so the world's secrets are
+		// masked in it, as for the players online (SPEC 14.8). The record
+		// keeps the names as the save has them. The settings are read
+		// too, since a stopped world's run may hold no secrets.
+		fromSettings, err := c.settingsSecrets(id)
+		if err != nil {
+			return SavePlayersView{}, err
+		}
+		secrets := append(slices.Clone(c.world(id).runSecrets()), fromSettings...)
+		for i := range v.Players {
+			v.Players[i].Name = SafePlayerName(v.Players[i].Name, secrets...)
+		}
 	}
 	if reading {
 		v.State = SavePlayersReading

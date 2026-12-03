@@ -210,3 +210,25 @@ func TestRecoverModUndoKeepsWhatIsThereAndDropsAGoneWorld(t *testing.T) {
 		t.Errorf("left at the top of the worlds folder: %v", left)
 	}
 }
+
+// SPEC 6.2, 9.4: startup recovery puts a zip a crashed mod change set
+// aside back in its world's mods folder.
+func TestRecoverPutsBackASetAsideModZip(t *testing.T) {
+	m, id, dir := checkWorld(t, "2.0.77", false)
+	undo := filepath.Join(m.Dirs().Worlds, PrefixModUndo+id+"-0123456789abcdef")
+	if err := os.Mkdir(undo, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(undo, "old_1.0.0.zip"), "set aside")
+
+	if err := m.Recover(slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, _ := os.ReadFile(filepath.Join(dir, ModsDir, "old_1.0.0.zip")); string(got) != "set aside" { //nolint:gosec // a test temp folder
+		t.Errorf("the set-aside zip was not put back: %q", got)
+	}
+	if left := worldsTop(t, m); len(left) != 0 {
+		t.Errorf("left at the top of the worlds folder: %v", left)
+	}
+}

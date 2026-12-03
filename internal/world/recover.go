@@ -12,7 +12,9 @@ import (
 )
 
 // leftoverPrefixes name work that a crash interrupted and that is safe to
-// throw away: none of it was ever the real copy of anything.
+// throw away: none of it was ever the real copy of anything. A mod change's
+// set-aside zips (PrefixModUndo) are not among them: RecoverModUndo puts
+// them back first.
 var leftoverPrefixes = []string{PrefixPartial, PrefixStaging, PrefixDeleting}
 
 // Recover runs once at startup, before anything else touches the worlds or
@@ -23,6 +25,7 @@ func (m *Manager) Recover(log *slog.Logger) error {
 	if err := m.finishSwaps(log); err != nil {
 		return err
 	}
+	RecoverModUndo(m.dirs.Worlds, log)
 	// A world sits one level into the worlds folder and a snapshot's copy
 	// of one two levels into the snapshots folder.
 	for _, d := range []struct {

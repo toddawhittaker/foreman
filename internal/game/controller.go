@@ -622,7 +622,7 @@ func (c *Controller) ForgetWorld(id string) {
 	w.mu.Lock()
 	old := c.dropContainerLocked(w)
 	w.mu.Unlock()
-	closeRCON(old)
+	retireRCON(old)
 }
 
 // allRuns returns every world record known so far.

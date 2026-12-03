@@ -829,3 +829,18 @@ func TestStartReadsADueRecordFirst(t *testing.T) {
 		}
 	})
 }
+
+// SPEC 14.8 (#1290): a player chooses their own name, so a save player
+// whose name holds the world's game password is shown as the mask, while
+// the record keeps the name as the save has it.
+func TestSavePlayersMasksANameHoldingASecret(t *testing.T) {
+	r := newSeedRig(t)
+	r.writeFile(r.id, filepath.Join(world.ConfigDir, "server-settings.json"), []byte(`{"game_password":"OrcScorpion"}`))
+	v := r.view()
+	if len(v.Players) != 2 || v.Players[0].Name != Mask || v.Players[1].Name != "toddawhittaker" {
+		t.Fatalf("players %+v, want the mask then toddawhittaker", v.Players)
+	}
+	if rec, ok := r.record(); !ok || rec.Players[0].Name != "OrcScorpion" {
+		t.Fatalf("record %+v (present %v): the stored name must stay raw", rec, ok)
+	}
+}
