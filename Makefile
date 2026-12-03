@@ -460,20 +460,42 @@ e2e-game: build e2e-deps
 # make demo-check runs it and saves a screenshot after each scene in
 # .cache/demo/shots; make demo records it and builds
 # .cache/demo/foreman-demo.mp4 with e2e/demo/build.sh, which needs ffmpeg.
+# STORY=long records the two-and-a-half-minute storyboard instead, into
+# .cache/demo/foreman-demo-long.mp4. Its Claude scene runs the Claude Code
+# pinned in e2e/demo/claude in a browser terminal (ttyd, pinned below by
+# checksum), signed in with a token from `claude setup-token` held in the
+# file DEMO_CLAUDE_TOKEN_FILE. DEMO_MUSIC, when set, is the long cut's music
+# track, made from e2e/demo/music-plan.json (docs/STACK.md, section 13).
 # Mods download with the factorio.com account in DEMO_FACTORIO_USERNAME and
 # DEMO_FACTORIO_TOKEN_FILE (a file holding the token); set them in local.mk.
 # The game publishes UDP 34197 on the host, so no other world may be running.
 # Like e2e-game, it removes the game containers and the network on exit.
 DEMO_FACTORIO_USERNAME ?=
 DEMO_FACTORIO_TOKEN_FILE ?=
+DEMO_CLAUDE_TOKEN_FILE ?=
+DEMO_MUSIC ?=
+STORY ?= short
+TTYD_URL    := https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64
+TTYD_SHA256 := 8a217c968aba172e0dbf3f34447218dc015bc4d5e59bf51db2f2cd12b7be4f55
+$(CACHE)/demo-tools/ttyd:
+	@mkdir -p $(@D)
+	curl -fsSL -o $@.part $(TTYD_URL)
+	echo '$(TTYD_SHA256)  $@.part' | sha256sum -c --quiet
+	chmod +x $@.part && mv $@.part $@
+e2e/demo/claude/node_modules/.package-lock.json: e2e/demo/claude/package.json e2e/demo/claude/package-lock.json
+	@mkdir -p $(CACHE)/home
+	$(DOCKER_RUN) -w $(CURDIR)/e2e/demo/claude $(PLAYWRIGHT_IMAGE) npm ci --no-audit --no-fund
+	@touch $@
 demo-check: DEMO_RECORD := 0
 demo: DEMO_RECORD := 1
-demo demo-check: build e2e-deps
+demo demo-check: build e2e-deps $(if $(filter long,$(STORY)),$(CACHE)/demo-tools/ttyd e2e/demo/claude/node_modules/.package-lock.json)
 	$(call CHECK_GAME_IMAGE,$(GAME_IMAGE_2_1))
 	$(call CHECK_GAME_IMAGE,$(GAME_IMAGE_1_1))
 	@test -S $(DOCKER_SOCK) || { echo "$(DOCKER_SOCK) is not a Docker socket. Set DOCKER_SOCK to the host's."; exit 1; }
 	@test -n '$(DEMO_FACTORIO_USERNAME)' && test -r '$(DEMO_FACTORIO_TOKEN_FILE)' || { \
 		echo "Set DEMO_FACTORIO_USERNAME and DEMO_FACTORIO_TOKEN_FILE (a file holding the token), for example in local.mk."; exit 1; }
+	@test '$(STORY)' != long || test -r '$(DEMO_CLAUDE_TOKEN_FILE)' || { \
+		echo "STORY=long needs DEMO_CLAUDE_TOKEN_FILE, a file holding a token from claude setup-token, for example in local.mk."; exit 1; }
 	@busy=$$(docker ps --filter publish=34197/udp --format '{{.Names}}'); [ -z "$$busy" ] || { \
 		echo "$$busy holds the game port, UDP 34197. Stop that world first: the demo starts its own."; exit 1; }
 	@mkdir -p $(CACHE)/home $(CACHE)/demo
@@ -484,12 +506,13 @@ demo demo-check: build e2e-deps
 		rm -rf $(CACHE)/demo/data; }; \
 	trap clean EXIT; trap 'exit 130' INT TERM; \
 	docker network create $$net >/dev/null && \
-	$(DOCKER_RUN) --network $$net -e FOREMAN_DEMO_NETWORK=$$net -e DEMO_RECORD=$(DEMO_RECORD) \
+	$(DOCKER_RUN) --network $$net -e FOREMAN_DEMO_NETWORK=$$net -e DEMO_RECORD=$(DEMO_RECORD) -e DEMO_STORY=$(STORY) \
 		-e FOREMAN_FACTORIO_USERNAME='$(DEMO_FACTORIO_USERNAME)' -e FOREMAN_FACTORIO_TOKEN_FILE=/run/demo-factorio-token \
 		-v '$(DEMO_FACTORIO_TOKEN_FILE)':/run/demo-factorio-token:ro \
+		$(if $(filter long,$(STORY)),-e DEMO_CLAUDE_TOKEN_FILE=/run/demo-claude-token -v '$(DEMO_CLAUDE_TOKEN_FILE)':/run/demo-claude-token:ro) \
 		--ipc=host -v $(DOCKER_SOCK):/var/run/docker.sock --group-add $$(stat -c %g $(DOCKER_SOCK)) \
 		-w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) sh -c 'npx --no-install tsc --noEmit -p demo && npx --no-install playwright test -c demo' \
-		$(if $(filter 1,$(DEMO_RECORD)),&& e2e/demo/build.sh $(CACHE)/demo)
+		$(if $(filter 1,$(DEMO_RECORD)),&& e2e/demo/build.sh $(CACHE)/demo foreman-demo$(if $(filter long,$(STORY)),-long '$(DEMO_MUSIC)'))
 
 # Build the image from this checkout and recreate only Foreman in a local
 # Compose stack, so the proxy, the sign-in outpost and a running game stay up.
