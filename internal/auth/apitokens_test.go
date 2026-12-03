@@ -253,6 +253,11 @@ func TestScopeIncludes(t *testing.T) {
 		{ScopeOperate, ScopeAdmin, false},
 		{"", "", false},
 		{"root", ScopeRead, false},
+		// SPEC 12.10: metrics stands outside the ladder.
+		{ScopeMetrics, ScopeMetrics, true},
+		{ScopeMetrics, ScopeRead, false},
+		{ScopeAdmin, ScopeMetrics, false},
+		{ScopeRead, ScopeMetrics, false},
 	}
 	for _, c := range cases {
 		if got := ScopeIncludes(c.have, c.need); got != c.want {
@@ -362,9 +367,79 @@ func TestCapScope(t *testing.T) {
 		{ScopeRead, "viewer", ScopeRead},
 		{ScopeAdmin, "", ""},
 		{"bogus", "admin", ""},
+		{ScopeMetrics, "admin", ScopeMetrics},
+		{ScopeMetrics, "viewer", ScopeMetrics},
+		{ScopeMetrics, "", ""},
 	} {
 		if got := capScope(c.scope, c.role); got != c.want {
 			t.Errorf("capScope(%q, %q) = %q, want %q", c.scope, c.role, got, c.want)
 		}
+	}
+}
+
+// SPEC 12.10, Period: a metrics token never expires. It stays Valid until
+// revoked, has no reminder or banner, and cannot be renewed.
+func TestMetricsTokenNeverExpires(t *testing.T) {
+	m, _, clk, ann := newTokens(t)
+	ctx := context.Background()
+	secret, tok, err := m.Create(ctx, ann, "Prometheus", ScopeMetrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !NeverExpires(tok) || !ExpiresAt(tok).IsZero() {
+		t.Errorf("NeverExpires = %v, ExpiresAt = %v", NeverExpires(tok), ExpiresAt(tok))
+	}
+	_, read, _ := m.Create(ctx, ann, "c", ScopeRead)
+	if NeverExpires(read) {
+		t.Error("a read token never expires")
+	}
+	for _, at := range []time.Duration{TokenPeriod - TokenWarnBefore, TokenPeriod - time.Hour, TokenPeriod, 400 * day} {
+		clk.Advance(at - clk.Now().Sub(tok.CreatedAt))
+		got, err := m.Check(ctx, secret)
+		if err != nil || got.Scope != ScopeMetrics {
+			t.Errorf("after %v: %+v %v", at, got, err)
+		}
+		if State(tok, clk.Now()) != TokenWorking {
+			t.Errorf("after %v: state %v", at, State(tok, clk.Now()))
+		}
+		if err := m.Recheck(ctx, tok.ID); err != nil {
+			t.Errorf("recheck after %v: %v", at, err)
+		}
+		exp, err := m.Expiring(ctx, ann)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range exp {
+			if e.ID == tok.ID {
+				t.Errorf("after %v: the metrics token is on the banner", at)
+			}
+		}
+		due, err := m.DueReminders(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range due {
+			if r.Token.ID == tok.ID {
+				t.Errorf("after %v: a reminder is due for the metrics token", at)
+			}
+		}
+	}
+	if _, err := m.Renew(ctx, tok.ID, ann); !errors.Is(err, ErrTokenNotRenewable) {
+		t.Errorf("renew: err = %v, want ErrTokenNotRenewable", err)
+	}
+	if _, err := m.Renew(ctx, tok.ID, ann+1); !errors.Is(err, store.ErrTokenNotFound) {
+		t.Errorf("renew by another: err = %v, want store.ErrTokenNotFound", err)
+	}
+	if got, _ := m.Get(ctx, tok.ID); !got.PeriodStart.Equal(tok.PeriodStart) {
+		t.Errorf("a refused renewal moved the period to %v", got.PeriodStart)
+	}
+	if _, err := m.Revoke(ctx, tok.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Check(ctx, secret); !errors.Is(err, ErrTokenRevoked) {
+		t.Errorf("after revoke: err = %v", err)
+	}
+	if _, err := m.Renew(ctx, tok.ID, ann); !errors.Is(err, store.ErrTokenRevoked) {
+		t.Errorf("renew revoked: err = %v, want store.ErrTokenRevoked", err)
 	}
 }

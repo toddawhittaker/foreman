@@ -35,7 +35,8 @@ const mcpTokenKey = "foreman_token"
 // which share one set of token checks and so one budget per token and per
 // address (SPEC 23.9). Each /mcp request passes, in order: MCP on (403), no
 // foreign Origin (403), POST only (405), the shared checks of tokenChecks,
-// and one JSON-RPC message per body (400).
+// a scope on the read, operate and admin ladder (403), and one JSON-RPC
+// message per body (400).
 // Nothing here reads a cookie or a trusted header (SPEC 14.19).
 func (s *server) mcpRoutes() {
 	servers := s.mcpServers()
@@ -48,7 +49,8 @@ func (s *server) mcpRoutes() {
 		// trip the SDK's own check. limitBody caps the body.
 		DisableLocalhostProtection: true,
 	})
-	checks := s.tokenChecks()
+	shared := s.tokenChecks()
+	checks := func(next http.Handler) http.Handler { return shared(ladderScope(next)) }
 	inner := checks(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !oneMessage(w, r) {
 			return
@@ -115,6 +117,20 @@ func (s *server) tokenChecks() func(http.Handler) http.Handler {
 			checked.ServeHTTP(w, r)
 		})
 	}
+}
+
+// ladderScope refuses a token whose scope is off the read, operate and
+// admin ladder: a metrics token reads only /metrics (SPEC 24.2). It runs
+// after tokenChecks, so the request counts toward the token's limits.
+func ladderScope(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tok := mcpRequestToken(mcpauth.TokenInfoFromContext(r.Context()))
+		if !auth.ScopeIncludes(tok.Scope, auth.ScopeRead) {
+			http.Error(w, "This token's scope reads only /metrics.", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // mcpOrigin reports whether a request's Origin may reach /mcp: none, or
