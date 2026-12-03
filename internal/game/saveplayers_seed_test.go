@@ -687,6 +687,25 @@ func (r *seedRig) containerRunning(id string) bool {
 	return err == nil && cont.State.Status == "running"
 }
 
+// markInexact marks the world's record inexact while its game runs. It goes
+// through the record's lock, as Foreman's own writers do: the game just
+// started writes the record as it loads, saves and reports its time, and a
+// write past the lock is lost when one of those read the record before it
+// (#1337).
+func (r *seedRig) markInexact() {
+	r.t.Helper()
+	err := r.c.updatePlayersRecord(r.id, func(rec *saveplayers.Record) error {
+		rec.Inexact = true
+		return nil
+	})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	if rec, _ := r.record(); !rec.Inexact {
+		r.t.Fatal("the record is not inexact")
+	}
+}
+
 // Decision 2026-11-29: a start, a restart, a switch and a restore that
 // starts read a due record before the game's container starts, while no
 // game runs on this Foreman; a read that fails is recorded and does not stop
@@ -741,9 +760,7 @@ func TestStartReadsADueRecordFirst(t *testing.T) {
 		r, p := newProbe(t, false)
 		r.start(r.id)
 		r.waitState(r.id, StateRunning)
-		rec, _ := r.record()
-		rec.Inexact = true
-		r.writePlayersRecord(r.id, rec)
+		r.markInexact()
 		if err := r.c.Restart(context.Background(), r.id, admin, StopOptions{}, StartOptions{}); err != nil {
 			t.Fatal(err)
 		}
@@ -793,9 +810,7 @@ func TestStartReadsADueRecordFirst(t *testing.T) {
 		r.waitState(r.id, StateRunning)
 		// The snapshot keeps the record, and the restore brings it back: an
 		// inexact one is due.
-		rec, _ := r.record()
-		rec.Inexact = true
-		r.writePlayersRecord(r.id, rec)
+		r.markInexact()
 		snap, err := r.c.Snapshot(context.Background(), r.id, admin, "good")
 		if err != nil {
 			t.Fatal(err)
