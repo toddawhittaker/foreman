@@ -83,6 +83,25 @@ func Commit(root *os.Root, temp, final string) error {
 	return syncDir(root, path.Dir(final))
 }
 
+// CommitNew is Commit that never replaces: when final already exists,
+// whatever its spelling on a case-folding volume, it returns an error
+// matching fs.ErrExist and leaves both files as they were. A hard link
+// publishes the temp file only where nothing is, so a file another writer
+// (the game, say) put there after the caller looked is kept (SPEC 5.11).
+// The temp file must already be synced and closed; the caller still
+// removes it on error.
+func CommitNew(root *os.Root, temp, final string) error {
+	if err := root.Link(temp, final); err != nil {
+		return err
+	}
+	// A crash before this leaves only a second name for the published file,
+	// a temp name startup clears.
+	if err := root.Remove(temp); err != nil {
+		return err
+	}
+	return syncDir(root, path.Dir(final))
+}
+
 // WriteFileAtomic writes data to name inside root: temp file, fsync,
 // rename, fsync the folder. Readers see the old file or the new one, never
 // half of either.

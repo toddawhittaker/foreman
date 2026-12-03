@@ -509,3 +509,60 @@ func TestAddSaveRefusedKeepsThePlayersRecord(t *testing.T) {
 		t.Fatalf("record after refused uploads: %q, %v", got, err)
 	}
 }
+
+// SPEC 5.11: no upload overwrites a save, even one the running game wrote
+// after AddSave looked for the name. The game's bytes survive and the
+// upload is refused.
+func TestAddSaveKeepsASaveTheGameWroteMeanwhile(t *testing.T) {
+	m, _ := newTestManager(t)
+	id, dir := madeWorld(t, m)
+	final := filepath.Join(dir, SavesDir, "race.zip")
+	game := saveZip(t, "the game's own save")
+	old := beforeAddSaveCommit
+	beforeAddSaveCommit = func() {
+		if err := os.WriteFile(final, game, 0o600); err != nil {
+			t.Error(err)
+		}
+	}
+	t.Cleanup(func() { beforeAddSaveCommit = old })
+
+	if err := m.AddSave(id, "race.zip", uploadTemp(t, m, id, "upload")); !errors.Is(err, ErrSaveExists) {
+		t.Fatalf("AddSave over the game's save: %v, want ErrSaveExists", err)
+	}
+	b, err := os.ReadFile(final) //nolint:gosec // a test temp file
+	if err != nil || !bytes.Equal(b, game) {
+		t.Fatalf("the game's save became %q, %v", b, err)
+	}
+	assertSavesFolder(t, dir, "race.zip")
+}
+
+// CommitNew refuses an occupied name and leaves both files alone.
+func TestCommitNewNeverReplaces(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	if err := os.WriteFile(filepath.Join(dir, "final"), []byte("first"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, PrefixPartial+"x"), []byte("second"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CommitNew(root, PrefixPartial+"x", "final"); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("CommitNew over a file: %v, want fs.ErrExist", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "final")); string(b) != "first" { //nolint:gosec // a test temp file
+		t.Errorf("final became %q", b)
+	}
+	if err := CommitNew(root, PrefixPartial+"x", "other"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "other")); string(b) != "second" { //nolint:gosec // a test temp file
+		t.Errorf("other is %q", b)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, PrefixPartial+"x")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("temp left behind: %v", err)
+	}
+}

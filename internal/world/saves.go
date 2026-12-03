@@ -267,8 +267,20 @@ func (m *Manager) AddSave(id, name, temp string) error {
 	if err := removePlayersFile(root); err != nil {
 		return err
 	}
-	return Commit(root, temp, final)
+	// The game runs outside the world lock and can have written a save of
+	// this name since the look above, so the commit never replaces one.
+	beforeAddSaveCommit()
+	if err := CommitNew(root, temp, final); errors.Is(err, fs.ErrExist) {
+		return ErrSaveExists
+	} else if err != nil {
+		return err
+	}
+	return nil
 }
+
+// beforeAddSaveCommit runs just before AddSave publishes its file; a test
+// uses it to stand in for the game writing a save of the same name.
+var beforeAddSaveCommit = func() {}
 
 // sameWorld returns ErrWorldChanged unless worlds/<id> is the folder that
 // opened describes.
