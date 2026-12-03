@@ -247,6 +247,33 @@ func (s *Store) SetPasswordEndSessions(ctx context.Context, id int64, hash strin
 	})
 }
 
+// ChangePasswordEndSessions is SetPasswordEndSessions for a change that
+// checked the current password: it replaces the hash only while it is still
+// old, the one checked, so of two changes that checked the same password
+// only the first is made (SPEC 12.12). changed is false when the hash was
+// no longer old and nothing was done.
+func (s *Store) ChangePasswordEndSessions(ctx context.Context, id int64, old, hash string) (changed bool, err error) {
+	err = s.inTx(ctx, "change password", func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, "UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?", hash, id, old)
+		if err != nil {
+			return fmt.Errorf("change password: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("change password: %w", err)
+		}
+		if n == 0 {
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ?", id); err != nil {
+			return fmt.Errorf("change password: end sessions: %w", err)
+		}
+		changed = true
+		return nil
+	})
+	return changed, err
+}
+
 func isUniqueViolation(err error) bool {
 	var se *sqlite.Error
 	return errors.As(err, &se) && se.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE

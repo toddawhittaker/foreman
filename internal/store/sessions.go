@@ -20,6 +20,46 @@ func (s *Store) CreateSession(ctx context.Context, tokenHash string, userID int6
 	return nil
 }
 
+// CreateSessionIfPassword records a session for a password sign-in only
+// while the user's hash is still verified, the one the sign-in checked, so
+// a sign-in that raced a password change gets no session (SPEC 12.12).
+// With rehash set it first replaces verified with rehash under the same
+// condition, in the same transaction, so a stale rehash cannot put an old
+// password back. created is false when the hash had changed.
+func (s *Store) CreateSessionIfPassword(ctx context.Context, tokenHash string, userID int64, verified, rehash string, now time.Time) (created bool, err error) {
+	err = s.inTx(ctx, "create session", func(tx *sql.Tx) error {
+		current := verified
+		if rehash != "" {
+			res, err := tx.ExecContext(ctx, "UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?", rehash, userID, verified)
+			if err != nil {
+				return fmt.Errorf("create session: rehash: %w", err)
+			}
+			n, err := res.RowsAffected()
+			if err != nil {
+				return fmt.Errorf("create session: rehash: %w", err)
+			}
+			if n == 0 {
+				return nil
+			}
+			current = rehash
+		}
+		res, err := tx.ExecContext(ctx,
+			"INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at) "+
+				"SELECT ?, id, ?, ? FROM users WHERE id = ? AND password_hash = ?",
+			tokenHash, now.Unix(), now.Unix(), userID, current)
+		if err != nil {
+			return fmt.Errorf("create session: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("create session: %w", err)
+		}
+		created = n > 0
+		return nil
+	})
+	return created, err
+}
+
 // SessionUser returns the session's user and last-seen time. found is false
 // when no such session exists.
 func (s *Store) SessionUser(ctx context.Context, tokenHash string) (userID int64, lastSeen time.Time, found bool, err error) {

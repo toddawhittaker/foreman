@@ -1,11 +1,13 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/netip"
 	"net/url"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -237,14 +239,26 @@ func (s *server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.limiter.Succeed(username, client)
+	passwordChecked()
+	rehash := ""
 	if needsRehash {
-		s.rehash(r, u.ID, password)
+		rehash = s.rehash(u.ID, password)
 	}
-	if err := s.sessions.Start(ctx, w, u.ID); err != nil {
+	// The session, and the fresh hash, are stored only while the hash this
+	// sign-in checked is still the user's: a password change that landed
+	// meanwhile wins (SPEC 12.12).
+	started, err := s.sessions.StartIf(ctx, w, func(ctx context.Context, tokenHash string, now time.Time) (bool, error) {
+		return s.store.CreateSessionIfPassword(ctx, tokenHash, u.ID, u.PasswordHash, rehash, now)
+	})
+	if err != nil {
 		s.fail(w, r, "start session", err)
 		return
 	}
+	if !started {
+		s.signInFailed(w, r, pg, client)
+		return
+	}
+	s.limiter.Succeed(username, client)
 	if next == "" {
 		next = s.home()
 	}
@@ -271,17 +285,22 @@ func (s *server) signInBusy(w http.ResponseWriter, r *http.Request, pg SignInPag
 	s.page(w, r, http.StatusServiceUnavailable, "", pg)
 }
 
-// rehash stores a fresh hash after a good sign-in with an older one. A
-// failure is logged and ignored: the old hash still works.
-func (s *server) rehash(r *http.Request, userID int64, password string) {
+// rehash makes a fresh hash after a good sign-in with an older one, for
+// the sign-in to store with its session. A failure is logged and gives "":
+// the old hash still works.
+func (s *server) rehash(userID int64, password string) string {
 	hash, err := auth.Hash(password)
-	if err == nil {
-		err = s.store.SetPasswordHash(r.Context(), userID, hash)
-	}
 	if err != nil {
 		s.log.Error("rehash password", "user_id", userID, "error", err)
+		return ""
 	}
+	return hash
 }
+
+// passwordChecked runs once a sign-in or a password change has checked the
+// password and before it stores anything. Tests replace it to land a
+// password change in between.
+var passwordChecked = func() {}
 
 // handleSignOut ends the session, if there is one. Header users have none;
 // the proxy decides whether they stay signed in.
