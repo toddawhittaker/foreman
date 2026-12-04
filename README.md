@@ -328,7 +328,7 @@ the mark says how far it goes.
   </thead>
   <tbody>
     <tr>
-      <th colspan="5" align="left">Running servers</th>
+      <th colspan="5" align="center"><h3>Running servers</h3></th>
     </tr>
     <tr>
       <td>Runs several servers at once</td>
@@ -359,7 +359,7 @@ the mark says how far it goes.
       <td>✅</td>
     </tr>
     <tr>
-      <th colspan="5" align="left">Worlds and game versions</th>
+      <th colspan="5" align="center"><h3>Worlds and game versions</h3></th>
     </tr>
     <tr>
       <td>Keeps separate setups, each with its own map, mods, settings and game version</td>
@@ -397,7 +397,7 @@ the mark says how far it goes.
       <td>✅ Between its machines</td>
     </tr>
     <tr>
-      <th colspan="5" align="left">Saves and backups</th>
+      <th colspan="5" align="center"><h3>Saves and backups</h3></th>
     </tr>
     <tr>
       <td>Copies the world before every risky change</td>
@@ -421,7 +421,7 @@ the mark says how far it goes.
       <td>✅ S3</td>
     </tr>
     <tr>
-      <th colspan="5" align="left">New maps</th>
+      <th colspan="5" align="center"><h3>New maps</h3></th>
     </tr>
     <tr>
       <td>Previews the map with the real game</td>
@@ -445,7 +445,7 @@ the mark says how far it goes.
       <td>❌</td>
     </tr>
     <tr>
-      <th colspan="5" align="left">Mods</th>
+      <th colspan="5" align="center"><h3>Mods</h3></th>
     </tr>
     <tr>
       <td>Searches the mod portal</td>
@@ -476,7 +476,7 @@ the mark says how far it goes.
       <td>❌</td>
     </tr>
     <tr>
-      <th colspan="5" align="left">Running the game</th>
+      <th colspan="5" align="center"><h3>Running the game</h3></th>
     </tr>
     <tr>
       <td>Has a live console</td>
@@ -514,7 +514,7 @@ the mark says how far it goes.
       <td>❌ Graphs only</td>
     </tr>
     <tr>
-      <th colspan="5" align="left">People and access</th>
+      <th colspan="5" align="center"><h3>People and access</h3></th>
     </tr>
     <tr>
       <td>Has several user accounts</td>
@@ -559,7 +559,7 @@ the mark says how far it goes.
       <td>✅ Many</td>
     </tr>
     <tr>
-      <th colspan="5" align="left">Installing</th>
+      <th colspan="5" align="center"><h3>Installing</h3></th>
     </tr>
     <tr>
       <td>Has an Unraid template</td>
