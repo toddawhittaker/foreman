@@ -348,52 +348,53 @@ scoped tools through MCP, and speaks eight languages.
 
 ### Feature by feature
 
-"Yes" means the project's documentation describes the feature. A dash (—)
-means it does not describe one, which usually means the project does not
-have it.
+✅ means the project's documentation describes the feature. ❌ means it
+does not, which usually means the project does not have it. A note after
+the mark says how far it goes.
 
-| | Foreman | Factorio Server Control | Factorio Stack Manager | Pelican Panel |
+| | Foreman | [Factorio Server Control](https://github.com/Tricade/factorio-server-manager) | [Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager) | [Pelican Panel](https://github.com/pelican-dev/panel) |
 |---|---|---|---|---|
 | **Running servers** | | | | |
-| Servers running at once | One | One per manager; run more managers for more | Many, on one host | Many, across several machines |
-| A subdomain for each server | — | — | Yes, through Cloudflare SRV records and dynamic DNS | — |
-| Games other than Factorio | — | — | — | Yes, many |
-| Restarts on a schedule | Daily, waiting until nobody is online | — | — (daily image updates wait until nobody is online) | Yes, with general scheduled tasks |
+| Runs several servers at once | ❌ One world at a time | ❌ One per manager; run more managers for more | ✅ On one host | ✅ Across several machines |
+| Gives each server its own subdomain | ❌ | ❌ | ✅ Cloudflare SRV records and dynamic DNS | ❌ |
+| Runs games other than Factorio | ❌ | ❌ | ❌ | ✅ Many |
+| Restarts on a schedule | ✅ Daily, once nobody is online | ❌ | ❌ Only for image updates, once nobody is online | ✅ Scheduled tasks |
 | **Worlds and game versions** | | | | |
-| One setup holds a map, its mods, settings and game version | Yes, a world; one runs at a time | Yes, a profile; one runs at a time | Yes, each server | Each server, edited as files and variables |
-| Exact game version for each setup | Yes, an exact image tag | Yes, from Factorio's release archive | Yes, with a custom tag; `stable` and `latest` move | One version variable per server, applied on reinstall |
-| Updating the game version with a way back | Snapshot first, rollback in one step | Staged replacement with rollback | A recovery save is kept | — |
-| Import an existing save | Yes, from a folder or an upload | Yes, and installs the save's mods | Yes, and fetches the save's mods at their saved versions | As a file, by upload or SFTP |
-| Move a setup to another install | Yes, as one world file | Yes, as a profile backup | Saves upload; mod packs and map templates export | Server transfers between machines |
+| Keeps setups that each have their own map, mods, settings and game version | ✅ Worlds | ✅ Profiles | ✅ Each server | ✅ Each server, as files and variables |
+| Pins an exact game version for each setup | ✅ An exact image tag | ✅ From Factorio's release archive | ✅ With a custom tag; `stable` and `latest` move | ✅ A version variable, applied on reinstall |
+| Rolls back a game update | ✅ Snapshot first, one step back | ✅ Staged, with rollback | ✅ Keeps a recovery save | ❌ |
+| Imports an existing save | ✅ From a folder or an upload | ✅ And installs the save's mods | ✅ And fetches the save's mods at their saved versions | ✅ As a file, by upload or SFTP |
+| Moves a whole setup to another install | ✅ As one world file | ✅ As a profile backup | ❌ Saves, mod packs and map templates move separately | ✅ Server transfers between machines |
 | **Saves and backups** | | | | |
-| A copy before every risky change | Yes: switching, mods, settings, updates, restores | Before switching profiles; mod and version changes are staged | Before an image update | — |
-| Backups on a schedule | — | Yes: on an interval, when the last player leaves, at clean shutdown | Yes, with retention | Yes |
-| Backups stored off the host | — | — | — | Yes, S3-compatible storage |
+| Copies the world before every risky change | ✅ Switching, mods, settings, updates and restores | ❌ Only before switching profiles; mod and version changes are staged | ❌ Only before image updates | ❌ |
+| Takes backups on a schedule | ❌ | ✅ On an interval, when the last player leaves, and at clean shutdown | ✅ With retention | ✅ |
+| Stores backups off the host | ❌ | ❌ | ❌ | ✅ S3-compatible storage |
 | **New maps** | | | | |
-| Map preview drawn by the real game | Yes, per planet, with resource amounts, demolisher territories, mod planets and a star map | Yes, per planet | Yes, per planet, plus a test start before the server is made | — |
-| Map exchange strings | Yes | — | Yes, import and export | — |
-| Reusable setups for new maps | Favorites: mods, mod settings, map and server settings | Mod packs | Modpacks and map-generation templates | — |
+| Previews the map with the real game | ✅ Per planet, with resource amounts, demolisher territories, mod planets and a star map | ✅ Per planet | ✅ Per planet, plus a test start | ❌ |
+| Reads map exchange strings | ✅ | ❌ | ✅ Import and export | ❌ |
+| Saves reusable setups for new worlds | ✅ Favorites: mods, mod settings, map and server settings | ✅ Mod packs | ✅ Modpacks and map templates | ❌ |
 | **Mods** | | | | |
-| Search the mod portal | Yes, for the world's game version | Yes, for the profile's game version | Yes | — (the egg can update installed mods) |
-| Dependency resolution | Yes, in one reviewed plan | Yes, with optional dependencies on request | — (out of scope for now) | — |
-| Mod startup settings editor | Yes | Yes | — | — |
-| A public mods page for players | Yes | — | — | — |
+| Searches the mod portal | ✅ For the world's game version | ✅ For the profile's game version | ✅ | ❌ The egg can update mods already installed |
+| Resolves mod dependencies | ✅ In one reviewed plan | ✅ Optional ones on request | ❌ | ❌ |
+| Edits mod startup settings | ✅ | ✅ | ❌ | ❌ |
+| Has a public mods page for players | ✅ | ❌ | ❌ | ❌ |
 | **Running the game** | | | | |
-| Live console | Yes | Yes | Yes | Yes |
-| Players: kick and ban | On the page | Through the console | Through the console | Through the console |
-| Factory map of a world's save | Yes | Yes, including space platforms | — | — |
-| Webhooks | Discord, ntfy, Pushover or any web address | — | — | Yes |
-| Metrics | Prometheus | — | — | CPU, memory and network graphs in the panel |
+| Has a live console | ✅ | ✅ | ✅ | ✅ |
+| Kicks and bans players from the page | ✅ | ❌ Through the console | ❌ Through the console | ❌ Through the console |
+| Draws a factory map of a save | ✅ | ✅ Including space platforms | ❌ | ❌ |
+| Sends webhooks | ✅ Discord, ntfy, Pushover or any web address | ❌ | ❌ | ✅ |
+| Exports metrics | ✅ Prometheus | ❌ | ❌ | ❌ Usage graphs in the panel only |
 | **People and access** | | | | |
-| Users | Several, all admins | Admins and read-only viewers | One admin password | Users and subusers with detailed permissions |
-| Single sign-on | OIDC, or trusted headers from a reverse proxy | — | — | OAuth with Discord, Steam, GitHub, Google, Authentik and others |
-| API for scripts | REST API with scoped tokens | HTTP and WebSocket API with a signed-in session | API keys, read-only or read-write | Yes, with API keys |
-| AI assistants through MCP | Yes | — | — | — |
-| Languages | Eight | English | English | Many, community-translated |
+| Has several user accounts | ✅ | ✅ | ❌ One admin password | ✅ |
+| Has read-only or limited roles | ❌ Every user is an admin; only API tokens have scopes | ✅ A read-only viewer role | ❌ | ✅ Subusers with detailed permissions |
+| Offers single sign-on | ✅ OIDC, or trusted headers from a reverse proxy | ❌ | ❌ | ✅ OAuth with Discord, Steam, GitHub, Google, Authentik and others |
+| Has an API for scripts | ✅ REST, with scoped tokens | ✅ With a signed-in session | ✅ Read-only or read-write keys | ✅ With API keys |
+| Has tools for AI assistants (MCP) | ✅ | ❌ | ❌ | ❌ |
+| Has a translated interface | ✅ Eight languages | ❌ English only | ❌ English only | ✅ Many, translated by the community |
 | **Installing** | | | | |
+| Has a published release | ❌ Not yet; build from source | ✅ 0.21 | ✅ 2.3 | ✅ 1.0 release candidate; Pterodactyl 1.15 is stable |
+| Has an Unraid template | ❌ | ✅ | ✅ | ❌ |
 | What you run | Foreman and a Docker socket proxy; Foreman makes the game's container | One container with the game inside | One container with Docker access; it makes the game containers | The panel with its database, plus the Wings agent on each machine |
-| Unraid template | — | Yes | Yes | — |
-| Released | Not yet; build from source | 0.21 | 2.3 | 1.0 release candidate (Pterodactyl 1.15 is stable) |
 | License | MIT | MIT | MIT | AGPL-3.0 |
 
 ## Quick start
