@@ -39,10 +39,11 @@ a wrong click is undone in one click, and a save is never lost.
 
 ## Features
 
-Each area below opens with a click. The first is open to start.
+Each area below is folded to keep this page short. Click a ▶ heading to
+open it and see its features and screenshots.
 
-<details open>
-<summary><strong>Worlds, versions and snapshots</strong></summary>
+<details>
+<summary><strong>Worlds, versions and snapshots</strong>: pinned game versions, snapshots, import, clone and export</summary>
 
 - **Worlds with pinned game versions.** Each world runs on the exact
   Factorio version it was made with, from 1.1 to 2.1. Switching to another
@@ -80,7 +81,7 @@ Each area below opens with a click. The first is open to start.
 </details>
 
 <details>
-<summary><strong>Generating worlds, with a real map preview</strong></summary>
+<summary><strong>Generating worlds, with a real map preview</strong>: resource amounts, demolisher territories, mod planets and the star map</summary>
 
 Generate a world in four short steps: the world, its mods, the mods'
 startup settings, then the map settings. Only the first step is needed,
@@ -139,7 +140,7 @@ what you see is the map you get.
 </details>
 
 <details>
-<summary><strong>Mods</strong></summary>
+<summary><strong>Mods</strong>: mod portal search, dependencies, mod settings and favorites</summary>
 
 - **Mods from the mod portal**, searched from the world's Mods tab. Only
   mods that fit the world's game version are listed.
@@ -182,7 +183,7 @@ what you see is the map you get.
 </details>
 
 <details>
-<summary><strong>Factory map</strong></summary>
+<summary><strong>Factory map</strong>: the game's own map of a save, with building layers</summary>
 
 A world's Factory map tab draws each surface of its newest save as the
 game's own map, with optional layers that outline belts, production,
@@ -194,7 +195,7 @@ stopped for a while, if you set it to. It needs Factorio 2.0.61 or newer.
 </details>
 
 <details>
-<summary><strong>Running the server</strong></summary>
+<summary><strong>Running the server</strong>: start and stop, players, console, schedules, webhooks and metrics</summary>
 
 - **Start, stop and restart** with a countdown that warns players in the
   game's chat. After a crash the game is restarted, and after three
@@ -223,7 +224,7 @@ stopped for a while, if you set it to. It needs Factorio 2.0.61 or newer.
 </details>
 
 <details>
-<summary><strong>AI assistants through MCP</strong></summary>
+<summary><strong>AI assistants through MCP</strong>: scoped tokens for AI assistants and scripts</summary>
 
 Foreman has an MCP (Model Context Protocol) endpoint, so an AI assistant
 such as Claude Code can read the server's state and run it for you. Each
@@ -241,7 +242,7 @@ REST API, so a script can call the same tools with `curl`.
 </details>
 
 <details>
-<summary><strong>Sign-in, languages and the interface</strong></summary>
+<summary><strong>Sign-in, languages and the interface</strong>: single sign-on, the audit log, eight languages and phones</summary>
 
 - **Three ways to sign in**: a local username and password; trusted
   headers from a reverse proxy that signs people in for Foreman; or
