@@ -20,7 +20,8 @@ a wrong click is undone in one click, and a save is never lost.
 
 [<img src="docs/screenshots/demo-video.webp" width="640" alt="Foreman in 3 minutes, on YouTube: Factorio servers from your browser. MIT licensed, self-hosted, Docker image.">](https://www.youtube.com/watch?v=fMWBeFxBUB4)
 
-*[Foreman in 3 minutes](https://www.youtube.com/watch?v=fMWBeFxBUB4): make a world, add mods, check Vulcanus for demolishers, and let Claude Code build a world from a favorite.*
+*[Foreman in 3 minutes](https://www.youtube.com/watch?v=fMWBeFxBUB4): make a world, add mods, check Vulcanus for demolishers, and let Claude Code build a world from a favorite.
+To keep this page open, middle-click the video, or Ctrl-click it (Cmd-click on a Mac), to watch it in a new tab.*
 
 <img src="docs/screenshots/server.webp" width="900" alt="The Server page in dark mode with Space Age main running on Factorio 2.1.24: the join address, uptime, snapshot, restart and stop buttons, CPU, memory and play time.">
 
@@ -310,44 +311,6 @@ interface. [Clusterio](https://github.com/clusterio/clusterio) links many
 servers into one game, which is a different goal. The original
 [Factorio Server Manager](https://github.com/OpenFactorioServerManager/factorio-server-manager)
 last released in 2021.
-
-### Where the others are ahead
-
-- **Several servers at once.** Foreman runs one world at a time. Its data
-  model leaves room for more, but that is not built. Factorio Stack
-  Manager and Pelican run as many servers as the host can carry.
-- **A subdomain for each server.** Factorio Stack Manager keeps Cloudflare
-  DNS records up to date, an SRV record per server plus dynamic DNS for
-  the home IP address, so players join `factory1.example.com` with no port
-  number. Foreman has nothing like it.
-- **More than one machine, and more than Factorio.** Pelican spreads
-  servers across machines and runs many other games beside Factorio.
-- **Scheduled backups, and backups stored off the host.** Foreman takes a
-  snapshot before every risky change and when asked, but none on a timer.
-  Factorio Server Control takes checkpoints on a schedule, when the last
-  player leaves and at a clean shutdown. Factorio Stack Manager has
-  scheduled backups. Pelican has scheduled backups and can store them in
-  S3-compatible storage.
-- **Finer permissions.** In Foreman every user is an admin, and only API
-  tokens have narrower scopes. Factorio Server Control has a read-only
-  viewer role, and Pelican has subusers with detailed permissions.
-- **More sign-in providers and languages.** Pelican offers sign-in with
-  Discord, Steam, GitHub, Google, Authentik and others, and community
-  translations into many languages.
-- **Ready to install.** Factorio Server Control and Factorio Stack Manager
-  publish releases and Unraid templates. Foreman has no release yet, so
-  for now it is built from source.
-
-### Where Foreman is ahead
-
-Foreman takes a snapshot before every risky change, not only before some.
-Its map preview labels each resource patch with its amount and draws
-Vulcanus's demolisher territories, mod planets and the star map. It signs
-people in through a reverse proxy's trusted headers or OpenID Connect
-(OIDC), sends webhooks, exports Prometheus metrics, gives AI assistants
-scoped tools through MCP, and speaks eight languages.
-
-### Feature by feature
 
 ✅ means the project's documentation describes the feature. ❌ means it
 does not, which usually means the project does not have it. A note after
