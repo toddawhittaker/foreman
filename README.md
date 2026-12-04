@@ -335,7 +335,7 @@ the mark says how far it goes.
 | Stores backups off the host | ❌ | ❌ | ❌ | ✅ S3-compatible storage |
 | **New maps** | | | | |
 | Previews the map with the real game | ✅ Per planet, with resource amounts, demolisher territories, mod planets and a star map | ✅ Per planet | ✅ Per planet, plus a test start | ❌ |
-| Reads map exchange strings | ✅ | ❌ | ✅ Import and export | ❌ |
+| Imports and exports map exchange strings | ✅ | ❌ | ✅ | ❌ |
 | Saves reusable setups for new worlds | ✅ Favorites: mods, mod settings, map and server settings | ✅ Mod packs | ✅ Modpacks and map templates | ❌ |
 | **Mods** | | | | |
 | Searches the mod portal | ✅ For the world's game version | ✅ For the profile's game version | ✅ | ❌ The egg can update mods already installed |
