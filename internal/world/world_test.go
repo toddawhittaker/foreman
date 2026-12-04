@@ -61,6 +61,36 @@ func mode(t *testing.T, p string) os.FileMode {
 	return info.Mode().Perm()
 }
 
+func TestNewManagerCreatesInboxWithSharedPermissions(t *testing.T) {
+	old := syscall.Umask(0o077)
+	defer syscall.Umask(old)
+	m, _ := newTestManager(t)
+	if got := mode(t, m.dirs.Imports); got != DirMode {
+		t.Errorf("inbox mode %v, want %v", got, DirMode)
+	}
+}
+
+func TestNewManagerRefusesInvalidInbox(t *testing.T) {
+	for _, kind := range []string{"file", "symlink"} {
+		t.Run(kind, func(t *testing.T) {
+			m, active := newTestManager(t)
+			if err := os.Remove(m.dirs.Imports); err != nil {
+				t.Fatal(err)
+			}
+			if kind == "file" {
+				if err := os.WriteFile(m.dirs.Imports, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.Symlink(t.TempDir(), m.dirs.Imports); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := NewManager(m.dirs, active, nil); !errors.Is(err, ErrNotFolder) {
+				t.Fatalf("%s inbox: got %v, want ErrNotFolder", kind, err)
+			}
+		})
+	}
+}
+
 func TestIDFromName(t *testing.T) {
 	cases := map[string]string{
 		"Family base 2025":                   "family-base-2025",
