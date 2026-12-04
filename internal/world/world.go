@@ -99,8 +99,20 @@ func NewManager(dirs Dirs, active ActiveStore, now func() time.Time) (*Manager, 
 		return nil, fmt.Errorf("%w: %s", ErrWorldsIsLink, dirs.Worlds)
 	}
 	for _, d := range []string{dirs.Worlds, dirs.Snapshots, dirs.Imports} {
-		if err := os.Mkdir(d, DirMode); err != nil && !errors.Is(err, fs.ErrExist) {
+		err := os.Mkdir(d, DirMode)
+		if err != nil && !errors.Is(err, fs.ErrExist) {
 			return nil, fmt.Errorf("make folder %s: %w", d, err)
+		}
+		if d == dirs.Imports && errors.Is(err, fs.ErrExist) {
+			// The inbox may be an operator's read-only mount. Import only
+			// reads it (SPEC 5.5), so preserve its permissions, but still
+			// refuse a file or symlink in its place (SPEC 14.5).
+			inbox, err := openFolder(d)
+			if err != nil {
+				return nil, fmt.Errorf("open import folder %s: %w", d, err)
+			}
+			_ = inbox.Close()
+			continue
 		}
 		if err := chmodFolder(d, DirMode); err != nil {
 			return nil, fmt.Errorf("set mode of %s: %w", d, err)

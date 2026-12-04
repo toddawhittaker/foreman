@@ -91,6 +91,41 @@ func seedInbox(t *testing.T, m *Manager) string {
 	return src
 }
 
+// SPEC 5.5: startup and import leave an existing inbox's contents and
+// permissions alone, whether the operator makes it writable or read-only.
+func TestNewManagerPreservesExistingInbox(t *testing.T) {
+	for _, perm := range []fs.FileMode{0o555, 0o750} {
+		t.Run(perm.String(), func(t *testing.T) {
+			m, active := newTestManager(t)
+			seedInbox(t, m)
+			if err := os.Chmod(m.dirs.Imports, perm); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(m.dirs.Imports, DirMode) })
+			before := tree(t, m.dirs.Imports)
+			restarted, err := NewManager(m.dirs, active, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			folders, err := restarted.Inbox(context.Background())
+			if err != nil || len(folders) != 1 {
+				t.Fatalf("inbox: %v, %v", folders, err)
+			}
+			id, err := restarted.ImportFolder(context.Background(), folders[0].Name, "Old game", "2.0.72", true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(filepath.Join(m.dirs.Worlds, id, SavesDir, "base.zip")) //nolint:gosec // a test temp file
+			if err != nil || string(got) != "save-one" {
+				t.Fatalf("copied save: %q, %v", got, err)
+			}
+			if after := tree(t, m.dirs.Imports); !slices.Equal(before, after) {
+				t.Errorf("inbox changed:\nbefore %v\nafter %v", before, after)
+			}
+		})
+	}
+}
+
 func TestImportFolderCopiesSavesAndModsAndLeavesSourceAlone(t *testing.T) {
 	m, active := newTestManager(t)
 	src := seedInbox(t, m)

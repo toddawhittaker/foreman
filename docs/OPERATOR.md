@@ -655,14 +655,15 @@ from a path someone types, because it can see only what is mounted into
 its container. Copy a folder into `data/import/<name>/` and it is offered
 on the Import page ([user guide](USER-GUIDE.md#import-a-world)). To import
 from a folder that lives elsewhere on the host, mount it as the inbox in
-your compose file instead of copying it. Mount it read-write: Foreman sets
-the inbox's mode at start and does not yet start with a read-only inbox
-(#1343).
+your compose file instead of copying it. It can be read-only: Foreman
+preserves an existing inbox's permissions and only reads its contents.
+Give Foreman's user read and search access to the folders and read access
+to the files to import.
 
 ```yaml
     volumes:
       - ./data:/data
-      - /srv/factorio-old:/data/import
+      - /srv/factorio-old:/data/import:ro
 ```
 
 Restart Foreman. Each folder inside `/srv/factorio-old` is then offered under
