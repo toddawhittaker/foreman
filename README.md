@@ -569,6 +569,20 @@ the mark says how far it goes.
       <td>❌</td>
     </tr>
     <tr>
+      <td>Uses a distroless image</td>
+      <td>✅</td>
+      <td>❌ Ubuntu</td>
+      <td>❌ Debian with Node</td>
+      <td>❌ Alpine with PHP</td>
+    </tr>
+    <tr>
+      <td>Runs as a non-root user</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅ Panel only; Wings runs as root</td>
+    </tr>
+    <tr>
       <td>What you run</td>
       <td>Foreman and a socket proxy; it makes the game's container</td>
       <td>One container, game inside</td>
