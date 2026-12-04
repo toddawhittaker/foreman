@@ -12,7 +12,7 @@
   <Category>Tools:</Category>
   <TemplateURL>https://raw.githubusercontent.com/toddawhittaker/foreman/main/templates/foreman-socket-proxy.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/toddawhittaker/foreman/main/docs/brand/foreman-logo.webp</Icon>
-  <ExtraParams/>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
   <PostArgs/>
   <Config Name="Docker socket" Target="/var/run/docker.sock" Default="/var/run/docker.sock" Mode="ro" Description="The host's Docker socket, read-only." Type="Path" Display="advanced" Required="true" Mask="false">/var/run/docker.sock</Config>
   <Config Name="Containers" Target="CONTAINERS" Default="1" Description="Lets Foreman list, create, start, stop and remove containers." Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>

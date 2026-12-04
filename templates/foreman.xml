@@ -13,7 +13,7 @@
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/toddawhittaker/foreman/main/templates/foreman.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/toddawhittaker/foreman/main/docs/brand/foreman-logo.webp</Icon>
-  <ExtraParams>--network=foreman-game --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
+  <ExtraParams>--restart=unless-stopped --network=foreman-game --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
   <PostArgs/>
   <Config Name="Web UI port" Target="8080" Default="8080" Mode="tcp" Description="The port Foreman's web pages are served on, over plain HTTP. Use it only on a home network you trust; anywhere else, put Foreman behind a reverse proxy with HTTPS." Type="Port" Display="always" Required="true" Mask="false">8080</Config>
   <Config Name="Data" Target="/data" Default="/mnt/user/appdata/foreman" Mode="rw" Description="Worlds, snapshots and Foreman's database. Make it before the first start, owned by 845:845." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/foreman</Config>

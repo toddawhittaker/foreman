@@ -267,10 +267,12 @@ Unraid installs one container per template, so Foreman comes as two
 templates in `templates/`: `foreman-socket-proxy.xml` for the socket proxy
 and `foreman.xml` for Foreman. Together they set up the same two
 containers, networks and settings as the compose file above. Neither is
-listed in Community Applications yet, so you add them by hand.
+listed in Community Applications yet, so you add them by hand. They need
+Unraid 7 or newer: Foreman joins two networks when it is created, which
+needs Docker 25 or newer, and Unraid 6.12 ships an older Docker.
 
-1. In **Settings → Docker**, stop Docker, set **Preserve user defined
-   networks** to **Yes**, and start Docker again. Without it, Unraid
+1. In **Settings → Docker**, switch to **Advanced View**, stop Docker, set
+   **Preserve user defined networks** to **Yes**, and start Docker again. Without it, Unraid
    removes the networks below when Docker restarts.
 2. In the Unraid terminal, make the two networks and the data folder:
 
@@ -299,11 +301,20 @@ listed in Community Applications yet, so you add them by hand.
    work as in the compose file. Its extra parameters put it on
    `foreman-game` as well and apply the same limits as the compose file:
    read-only, no capabilities, no new privileges.
-6. On the Docker page, keep foreman-socket-proxy above foreman and turn
-   autostart on for both, so the proxy is up before Foreman starts.
+6. On the Docker page, keep foreman-socket-proxy above foreman, turn
+   autostart on for both, and give the proxy a wait of 5 seconds, so it
+   is up before Foreman starts. Both templates also restart their
+   container unless you stopped it, as the compose file does.
 
 The game containers Foreman makes appear on the Docker page without
 templates of their own. Manage them from Foreman, not from Unraid.
+Do not run **Tools → Docker Safe New Perms** on the data folder: it gives
+the folder to another user, and Foreman and the game then cannot write
+to it. Give it back with `chown -R 845:845 /mnt/user/appdata/foreman`.
+
+The proxy template pins the same version as the compose file, `v0.5.0`,
+but without the image digest, because Unraid reads the version from the
+image name to check for updates.
 
 ## 6. Optional: behind a reverse proxy
 
