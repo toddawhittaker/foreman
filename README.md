@@ -26,9 +26,23 @@ a wrong click is undone in one click, and a save is never lost.
 
 *The Server page: the running world, the address players join, and one-click snapshot, restart and stop.*
 
+## Contents
+
+- [Features](#features): worlds and snapshots, generating worlds, mods,
+  the factory map, running the server, AI assistants, and sign-in.
+- [How Foreman compares](#how-foreman-compares) with three other ways
+  to run Factorio yourself.
+- [Quick start](#quick-start)
+- [Documentation](#documentation)
+- [Development](#development)
+- [License](#license)
+
 ## Features
 
-### Worlds, versions and snapshots
+Each area below opens with a click. The first is open to start.
+
+<details open>
+<summary><strong>Worlds, versions and snapshots</strong></summary>
 
 - **Worlds with pinned game versions.** Each world runs on the exact
   Factorio version it was made with, from 1.1 to 2.1. Switching to another
@@ -63,7 +77,10 @@ a wrong click is undone in one click, and a save is never lost.
 
 *Updating a world's game version. Foreman says what it will download and takes a snapshot first, so the update can be rolled back.*
 
-### Generating worlds, with a real map preview
+</details>
+
+<details>
+<summary><strong>Generating worlds, with a real map preview</strong></summary>
 
 Generate a world in four short steps: the world, its mods, the mods'
 startup settings, then the map settings. Only the first step is needed,
@@ -119,7 +136,10 @@ what you see is the map you get.
 
 *The large view zooms and pans any picture, here a moon added by a mod.*
 
-### Mods
+</details>
+
+<details>
+<summary><strong>Mods</strong></summary>
 
 - **Mods from the mod portal**, searched from the world's Mods tab. Only
   mods that fit the world's game version are listed.
@@ -159,7 +179,10 @@ what you see is the map you get.
 
 *Mod settings, edited in Foreman, with the mods' coloured text and icons as the game shows them.*
 
-### Factory map
+</details>
+
+<details>
+<summary><strong>Factory map</strong></summary>
 
 A world's Factory map tab draws each surface of its newest save as the
 game's own map, with optional layers that outline belts, production,
@@ -168,7 +191,10 @@ picture. Foreman draws it from a copy of the save, so the game is never
 touched. It draws when you click, or by itself once the world has been
 stopped for a while, if you set it to. It needs Factorio 2.0.61 or newer.
 
-### Running the server
+</details>
+
+<details>
+<summary><strong>Running the server</strong></summary>
 
 - **Start, stop and restart** with a countdown that warns players in the
   game's chat. After a crash the game is restarted, and after three
@@ -194,7 +220,10 @@ stopped for a while, if you set it to. It needs Factorio 2.0.61 or newer.
 
 *The Console tab: the game's live log, a command box, and a history of commands with the game's replies.*
 
-### AI assistants through MCP
+</details>
+
+<details>
+<summary><strong>AI assistants through MCP</strong></summary>
 
 Foreman has an MCP (Model Context Protocol) endpoint, so an AI assistant
 such as Claude Code can read the server's state and run it for you. Each
@@ -209,7 +238,10 @@ REST API, so a script can call the same tools with `curl`.
 
 *API tokens for AI assistants and scripts, each with its own scope and expiry date.*
 
-### Sign-in, languages and the interface
+</details>
+
+<details>
+<summary><strong>Sign-in, languages and the interface</strong></summary>
 
 - **Three ways to sign in**: a local username and password; trusted
   headers from a reverse proxy that signs people in for Foreman; or
@@ -247,6 +279,122 @@ REST API, so a script can call the same tools with `curl`.
     <td><img src="docs/screenshots/phone-dark.webp" width="260" alt="The Server page on a phone, in dark mode."><br><em>The Server page on a phone, dark mode.</em></td>
   </tr>
 </table>
+
+</details>
+
+## How Foreman compares
+
+People run Factorio at home in several ways, and each of the projects
+below is a sound choice for someone. I compared Foreman with three of
+them, using each project's own README and documentation as of 4 December
+2026. If I have something wrong, please open an issue.
+
+- **[Factorio Server Control](https://github.com/Tricade/factorio-server-manager)**
+  is a maintained fork of the original Factorio Server Manager. It is the
+  closest to Foreman: one server, with "profiles" that each keep their
+  own saves, mods and game version.
+- **[Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager)**
+  runs many Factorio servers at once on one home host, each at its own
+  subdomain.
+- **[Pelican Panel](https://github.com/pelican-dev/panel)** is a general
+  game-server panel and the newer fork of
+  [Pterodactyl](https://github.com/pterodactyl/panel). Many self-hosters
+  already run one for other games and add Factorio to it with a template,
+  which Pelican calls an "egg".
+
+I left out three others. Plain
+[`factoriotools/factorio`](https://github.com/factoriotools/factorio-docker)
+with Docker Compose is the image Foreman itself runs, with no web
+interface. [Clusterio](https://github.com/clusterio/clusterio) links many
+servers into one game, which is a different goal. The original
+[Factorio Server Manager](https://github.com/OpenFactorioServerManager/factorio-server-manager)
+last released in 2021.
+
+### Where the others are ahead
+
+- **Several servers at once.** Foreman runs one world at a time. Its data
+  model leaves room for more, but that is not built. Factorio Stack
+  Manager and Pelican run as many servers as the host can carry.
+- **A subdomain for each server.** Factorio Stack Manager keeps Cloudflare
+  DNS records up to date, an SRV record per server plus dynamic DNS for
+  the home IP address, so players join `factory1.example.com` with no port
+  number. Foreman has nothing like it.
+- **More than one machine, and more than Factorio.** Pelican spreads
+  servers across machines and runs many other games beside Factorio.
+- **Scheduled backups, and backups stored off the host.** Foreman takes a
+  snapshot before every risky change and when asked, but none on a timer.
+  Factorio Server Control takes checkpoints on a schedule, when the last
+  player leaves and at a clean shutdown. Factorio Stack Manager has
+  scheduled backups. Pelican has scheduled backups and can store them in
+  S3-compatible storage.
+- **Finer permissions.** In Foreman every user is an admin, and only API
+  tokens have narrower scopes. Factorio Server Control has a read-only
+  viewer role, and Pelican has subusers with detailed permissions.
+- **More sign-in providers and languages.** Pelican offers sign-in with
+  Discord, Steam, GitHub, Google, Authentik and others, and community
+  translations into many languages.
+- **Ready to install.** Factorio Server Control and Factorio Stack Manager
+  publish releases and Unraid templates. Foreman has no release yet, so
+  for now it is built from source.
+
+### Where Foreman is ahead
+
+Foreman takes a snapshot before every risky change, not only before some.
+Its map preview labels each resource patch with its amount and draws
+Vulcanus's demolisher territories, mod planets and the star map. It signs
+people in through a reverse proxy's trusted headers or OpenID Connect
+(OIDC), sends webhooks, exports Prometheus metrics, gives AI assistants
+scoped tools through MCP, and speaks eight languages.
+
+### Feature by feature
+
+"Yes" means the project's documentation describes the feature. A dash (—)
+means it does not describe one, which usually means the project does not
+have it.
+
+| | Foreman | Factorio Server Control | Factorio Stack Manager | Pelican Panel |
+|---|---|---|---|---|
+| **Running servers** | | | | |
+| Servers running at once | One | One per manager; run more managers for more | Many, on one host | Many, across several machines |
+| A subdomain for each server | — | — | Yes, through Cloudflare SRV records and dynamic DNS | — |
+| Games other than Factorio | — | — | — | Yes, many |
+| Restarts on a schedule | Daily, waiting until nobody is online | — | — (daily image updates wait until nobody is online) | Yes, with general scheduled tasks |
+| **Worlds and game versions** | | | | |
+| One setup holds a map, its mods, settings and game version | Yes, a world; one runs at a time | Yes, a profile; one runs at a time | Yes, each server | Each server, edited as files and variables |
+| Exact game version for each setup | Yes, an exact image tag | Yes, from Factorio's release archive | Yes, with a custom tag; `stable` and `latest` move | One version variable per server, applied on reinstall |
+| Updating the game version with a way back | Snapshot first, rollback in one step | Staged replacement with rollback | A recovery save is kept | — |
+| Import an existing save | Yes, from a folder or an upload | Yes, and installs the save's mods | Yes, and fetches the save's mods at their saved versions | As a file, by upload or SFTP |
+| Move a setup to another install | Yes, as one world file | Yes, as a profile backup | Saves upload; mod packs and map templates export | Server transfers between machines |
+| **Saves and backups** | | | | |
+| A copy before every risky change | Yes: switching, mods, settings, updates, restores | Before switching profiles; mod and version changes are staged | Before an image update | — |
+| Backups on a schedule | — | Yes: on an interval, when the last player leaves, at clean shutdown | Yes, with retention | Yes |
+| Backups stored off the host | — | — | — | Yes, S3-compatible storage |
+| **New maps** | | | | |
+| Map preview drawn by the real game | Yes, per planet, with resource amounts, demolisher territories, mod planets and a star map | Yes, per planet | Yes, per planet, plus a test start before the server is made | — |
+| Map exchange strings | Yes | — | Yes, import and export | — |
+| Reusable setups for new maps | Favorites: mods, mod settings, map and server settings | Mod packs | Modpacks and map-generation templates | — |
+| **Mods** | | | | |
+| Search the mod portal | Yes, for the world's game version | Yes, for the profile's game version | Yes | — (the egg can update installed mods) |
+| Dependency resolution | Yes, in one reviewed plan | Yes, with optional dependencies on request | — (out of scope for now) | — |
+| Mod startup settings editor | Yes | Yes | — | — |
+| A public mods page for players | Yes | — | — | — |
+| **Running the game** | | | | |
+| Live console | Yes | Yes | Yes | Yes |
+| Players: kick and ban | On the page | Through the console | Through the console | Through the console |
+| Factory map of a world's save | Yes | Yes, including space platforms | — | — |
+| Webhooks | Discord, ntfy, Pushover or any web address | — | — | Yes |
+| Metrics | Prometheus | — | — | CPU, memory and network graphs in the panel |
+| **People and access** | | | | |
+| Users | Several, all admins | Admins and read-only viewers | One admin password | Users and subusers with detailed permissions |
+| Single sign-on | OIDC, or trusted headers from a reverse proxy | — | — | OAuth with Discord, Steam, GitHub, Google, Authentik and others |
+| API for scripts | REST API with scoped tokens | HTTP and WebSocket API with a signed-in session | API keys, read-only or read-write | Yes, with API keys |
+| AI assistants through MCP | Yes | — | — | — |
+| Languages | Eight | English | English | Many, community-translated |
+| **Installing** | | | | |
+| What you run | Foreman and a Docker socket proxy; Foreman makes the game's container | One container with the game inside | One container with Docker access; it makes the game containers | The panel with its database, plus the Wings agent on each machine |
+| Unraid template | — | Yes | Yes | — |
+| Released | Not yet; build from source | 0.21 | 2.3 | 1.0 release candidate (Pterodactyl 1.15 is stable) |
+| License | MIT | MIT | MIT | AGPL-3.0 |
 
 ## Quick start
 
