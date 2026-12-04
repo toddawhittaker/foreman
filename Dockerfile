@@ -1,3 +1,4 @@
+# check=skip=InvalidDefaultArgInFrom
 # GO_IMAGE has no default: the Makefile passes the pinned image, so the Go
 # version is named in one place and checked by `make verify`.
 ARG GO_IMAGE
