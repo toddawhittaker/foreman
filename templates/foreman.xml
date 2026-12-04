@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>foreman</Name>
+  <Repository>ghcr.io/toddawhittaker/foreman:1.0.0</Repository>
+  <Registry>https://github.com/toddawhittaker/foreman/pkgs/container/foreman</Registry>
+  <Network>foreman-game</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/toddawhittaker/foreman/issues</Support>
+  <Project>https://github.com/toddawhittaker/foreman</Project>
+  <Overview>Foreman runs Factorio servers through Docker and manages worlds: a map with its own mods, settings and pinned game version, with a snapshot before every risky change. Read the Unraid steps in the operator guide (docs/OPERATOR.md, section 5, "On Unraid") before you start this container. It reaches Docker through the host's Docker socket, so control of Foreman is control of the host: treat its admin accounts like root.</Overview>
+  <Category>GameServers: Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/toddawhittaker/foreman/main/templates/foreman.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/toddawhittaker/foreman/main/docs/brand/foreman-logo.webp</Icon>
+  <ExtraParams>--restart=unless-stopped --group-add=DOCKER_SOCKET_GROUP --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
+  <PostArgs/>
+  <Config Name="Web UI port" Target="8080" Default="8080" Mode="tcp" Description="The port Foreman's web pages are served on, over plain HTTP. Use it only on a home network you trust; anywhere else, put Foreman behind a reverse proxy with HTTPS." Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/foreman" Mode="rw" Description="Worlds, snapshots and Foreman's database. Make it before the first start, owned by 845:845." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/foreman</Config>
+  <Config Name="Join address" Target="FOREMAN_PUBLIC_ADDRESS" Default="" Description="The host name or IP address players type into Factorio, shown on the Server page. Leave it empty to show no join address." Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Secret key" Target="FOREMAN_SECRET_KEY" Default="" Description="At least 32 random characters, for example from: openssl rand -hex 32. It encrypts the factorio.com token Foreman stores; keep a copy outside the data folder." Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="Docker socket" Target="/var/run/docker.sock" Default="/var/run/docker.sock" Mode="ro" Description="The host's Docker socket. Foreman uses it to create, start and stop the game." Type="Path" Display="advanced" Required="true" Mask="false">/var/run/docker.sock</Config>
+  <Config Name="Game network" Target="FOREMAN_GAME_NETWORK" Default="foreman-game" Description="The Docker network the game joins. It must hold only Foreman and the game." Type="Variable" Display="advanced" Required="true" Mask="false">foreman-game</Config>
+  <Config Name="Data folder in the container" Target="FOREMAN_DATA_DIR" Default="/data" Description="Leave as /data." Type="Variable" Display="advanced-hide" Required="true" Mask="false">/data</Config>
+</Container>

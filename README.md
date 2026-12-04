@@ -563,7 +563,7 @@ the mark says how far it goes.
     </tr>
     <tr>
       <td>Has an Unraid template</td>
-      <td>❌</td>
+      <td>✅</td>
       <td>✅</td>
       <td>✅</td>
       <td>❌</td>
@@ -609,6 +609,10 @@ section 2).
    for example `ghcr.io/toddawhittaker/foreman:1.0.0`.
 3. Start it with `docker compose up -d`, open `http://<your host>:8080`,
    and create the first admin account.
+
+On Unraid, use the template in [`templates/`](templates/) instead. It
+skips the socket proxy; the operator guide, section 5, "On Unraid", has
+the steps and what that costs.
 
 Read the operator guide's security advice (section 4) before you put
 Foreman anywhere but a home network you trust: access to Docker is root

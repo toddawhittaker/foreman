@@ -109,8 +109,9 @@ game would then run as root; Foreman refuses to start if you try.
 
 Whoever controls Foreman's access to Docker controls the host. Foreman
 needs Docker to create, start and stop the game. Do not mount
-`/var/run/docker.sock` into Foreman. Put a Docker socket proxy between
-them instead: a small container that holds the socket and passes on only
+`/var/run/docker.sock` into Foreman, except with the Unraid template
+(section 5, "On Unraid"), which trades the proxy for a simpler install.
+Put a Docker socket proxy between them instead: a small container that holds the socket and passes on only
 the kinds of request it is told to allow.
 
 Foreman calls only these Docker endpoints: ping and version; list,
@@ -260,6 +261,57 @@ Start it:
 ```sh
 docker compose up -d
 ```
+
+### On Unraid
+
+On Unraid, Foreman comes as one template, `templates/foreman.xml`. It
+is not listed in Community Applications yet, so you add it by hand.
+
+Unlike the compose file, the template has no socket proxy: Foreman
+reaches Docker through the host's Docker socket. That keeps the install to
+one container and one network, at a cost. Foreman can make any Docker
+request, not only the ones it needs (section 4). The proxy never stopped
+the worst case, a privileged container, so control of Foreman was
+already control of the host; without the proxy, the same is true with
+fewer steps for an attacker. Treat Foreman's admin accounts like root.
+
+1. In **Settings → Docker**, switch to **Advanced View**, stop Docker, set
+   **Preserve user defined networks** to **Yes**, and start Docker again.
+   Without it, Unraid removes the network below when Docker restarts.
+2. In the Unraid terminal, make the game network and the data folder, and
+   find the group that owns the Docker socket:
+
+   ```sh
+   docker network create foreman-game
+   mkdir -p /mnt/user/appdata/foreman
+   chown 845:845 /mnt/user/appdata/foreman
+   stat -c %g /var/run/docker.sock
+   ```
+
+   `foreman-game` holds only Foreman and the game (section 4). The last
+   command prints a number: the socket's group.
+3. Copy the template into `/boot/config/plugins/dockerMan/templates-user/`:
+
+   ```sh
+   cd /boot/config/plugins/dockerMan/templates-user/
+   wget https://raw.githubusercontent.com/toddawhittaker/foreman/main/templates/foreman.xml
+   ```
+
+4. In **Docker → Add Container**, pick **foreman** from the template list.
+   Set its image to the newest release (section 2), and fill in the join
+   address and the secret key, which work as in the compose file.
+5. In **Extra Parameters**, replace `DOCKER_SOCKET_GROUP` with the number
+   from step 2. Foreman runs as user 845, not root, and this group lets it
+   open the socket. The other extra parameters apply the compose file's
+   limits: restart unless stopped, read-only, no capabilities, no new
+   privileges.
+6. Apply, and turn on autostart.
+
+The game containers Foreman makes appear on the Docker page without
+templates of their own. Manage them from Foreman, not from Unraid.
+Do not run **Tools → Docker Safe New Perms** on the data folder: it gives
+the folder to another user, and Foreman and the game then cannot write
+to it. Give it back with `chown -R 845:845 /mnt/user/appdata/foreman`.
 
 ## 6. Optional: behind a reverse proxy
 
