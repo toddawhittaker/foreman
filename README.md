@@ -20,15 +20,31 @@ a wrong click is undone in one click, and a save is never lost.
 
 [<img src="docs/screenshots/demo-video.webp" width="640" alt="Foreman in 3 minutes, on YouTube: Factorio servers from your browser. MIT licensed, self-hosted, Docker image.">](https://www.youtube.com/watch?v=fMWBeFxBUB4)
 
-*[Foreman in 3 minutes](https://www.youtube.com/watch?v=fMWBeFxBUB4): make a world, add mods, check Vulcanus for demolishers, and let Claude Code build a world from a favorite.*
+*[Foreman in 3 minutes](https://www.youtube.com/watch?v=fMWBeFxBUB4): make a world, add mods, check Vulcanus for demolishers, and let Claude Code build a world from a favorite.
+To keep this page open, middle-click the video, or Ctrl-click it (Cmd-click on a Mac), to watch it in a new tab.*
 
 <img src="docs/screenshots/server.webp" width="900" alt="The Server page in dark mode with Space Age main running on Factorio 2.1.24: the join address, uptime, snapshot, restart and stop buttons, CPU, memory and play time.">
 
 *The Server page: the running world, the address players join, and one-click snapshot, restart and stop.*
 
+## Contents
+
+- [Features](#features): worlds and snapshots, generating worlds, mods,
+  the factory map, running the server, AI assistants, and sign-in.
+- [How Foreman compares](#how-foreman-compares) with three other ways
+  to run Factorio yourself.
+- [Quick start](#quick-start)
+- [Documentation](#documentation)
+- [Development](#development)
+- [License](#license)
+
 ## Features
 
-### Worlds, versions and snapshots
+Each area below is folded to keep this page short. Click a ▶ heading to
+open it and see its features and screenshots.
+
+<details>
+<summary><strong>Worlds, versions and snapshots</strong>: pinned game versions, snapshots, import, clone and export</summary>
 
 - **Worlds with pinned game versions.** Each world runs on the exact
   Factorio version it was made with, from 1.1 to 2.1. Switching to another
@@ -63,7 +79,10 @@ a wrong click is undone in one click, and a save is never lost.
 
 *Updating a world's game version. Foreman says what it will download and takes a snapshot first, so the update can be rolled back.*
 
-### Generating worlds, with a real map preview
+</details>
+
+<details>
+<summary><strong>Generating worlds, with a real map preview</strong>: resource amounts, demolisher territories, mod planets and the star map</summary>
 
 Generate a world in four short steps: the world, its mods, the mods'
 startup settings, then the map settings. Only the first step is needed,
@@ -119,7 +138,10 @@ what you see is the map you get.
 
 *The large view zooms and pans any picture, here a moon added by a mod.*
 
-### Mods
+</details>
+
+<details>
+<summary><strong>Mods</strong>: mod portal search, dependencies, mod settings and favorites</summary>
 
 - **Mods from the mod portal**, searched from the world's Mods tab. Only
   mods that fit the world's game version are listed.
@@ -159,7 +181,10 @@ what you see is the map you get.
 
 *Mod settings, edited in Foreman, with the mods' coloured text and icons as the game shows them.*
 
-### Factory map
+</details>
+
+<details>
+<summary><strong>Factory map</strong>: the game's own map of a save, with building layers</summary>
 
 A world's Factory map tab draws each surface of its newest save as the
 game's own map, with optional layers that outline belts, production,
@@ -168,7 +193,10 @@ picture. Foreman draws it from a copy of the save, so the game is never
 touched. It draws when you click, or by itself once the world has been
 stopped for a while, if you set it to. It needs Factorio 2.0.61 or newer.
 
-### Running the server
+</details>
+
+<details>
+<summary><strong>Running the server</strong>: start and stop, players, console, schedules, webhooks and metrics</summary>
 
 - **Start, stop and restart** with a countdown that warns players in the
   game's chat. After a crash the game is restarted, and after three
@@ -194,7 +222,10 @@ stopped for a while, if you set it to. It needs Factorio 2.0.61 or newer.
 
 *The Console tab: the game's live log, a command box, and a history of commands with the game's replies.*
 
-### AI assistants through MCP
+</details>
+
+<details>
+<summary><strong>AI assistants through MCP</strong>: scoped tokens for AI assistants and scripts</summary>
 
 Foreman has an MCP (Model Context Protocol) endpoint, so an AI assistant
 such as Claude Code can read the server's state and run it for you. Each
@@ -209,7 +240,10 @@ REST API, so a script can call the same tools with `curl`.
 
 *API tokens for AI assistants and scripts, each with its own scope and expiry date.*
 
-### Sign-in, languages and the interface
+</details>
+
+<details>
+<summary><strong>Sign-in, languages and the interface</strong>: single sign-on, the audit log, eight languages and phones</summary>
 
 - **Three ways to sign in**: a local username and password; trusted
   headers from a reverse proxy that signs people in for Foreman; or
@@ -246,6 +280,309 @@ REST API, so a script can call the same tools with `curl`.
     <td><img src="docs/screenshots/phone.webp" width="260" alt="The Server page on a phone, in light mode."><br><em>The Server page on a phone, light mode.</em></td>
     <td><img src="docs/screenshots/phone-dark.webp" width="260" alt="The Server page on a phone, in dark mode."><br><em>The Server page on a phone, dark mode.</em></td>
   </tr>
+</table>
+
+</details>
+
+## How Foreman compares
+
+People run Factorio at home in several ways, and each of the projects
+below is a sound choice for someone. I compared Foreman with three of
+them, using each project's own README and documentation as of 4 December
+2026. If I have something wrong, please open an issue.
+
+- **[Factorio Server Control](https://github.com/Tricade/factorio-server-manager)**
+  is a maintained fork of the original Factorio Server Manager. It is the
+  closest to Foreman: one server, with "profiles" that each keep their
+  own saves, mods and game version.
+- **[Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager)**
+  runs many Factorio servers at once on one home host, each at its own
+  subdomain.
+- **[Pelican Panel](https://github.com/pelican-dev/panel)** is a general
+  game-server panel and the newer fork of
+  [Pterodactyl](https://github.com/pterodactyl/panel). Many self-hosters
+  already run one for other games and add Factorio to it with a template,
+  which Pelican calls an "egg".
+
+I left out three others. Plain
+[`factoriotools/factorio`](https://github.com/factoriotools/factorio-docker)
+with Docker Compose is the image Foreman itself runs, with no web
+interface. [Clusterio](https://github.com/clusterio/clusterio) links many
+servers into one game, which is a different goal. The original
+[Factorio Server Manager](https://github.com/OpenFactorioServerManager/factorio-server-manager)
+last released in 2021.
+
+✅ means the project's documentation describes the feature. ❌ means it
+does not, which usually means the project does not have it. A note after
+the mark says how far it goes.
+
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Foreman</th>
+      <th><a href="https://github.com/Tricade/factorio-server-manager">Factorio Server Control</a></th>
+      <th><a href="https://github.com/BrennanWoodbury/factorio-stack-manager">Factorio Stack Manager</a></th>
+      <th><a href="https://github.com/pelican-dev/panel">Pelican Panel</a></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th colspan="5" align="center"><h3>Running servers</h3></th>
+    </tr>
+    <tr>
+      <td>Runs several servers at once</td>
+      <td>❌</td>
+      <td>❌ One manager per server</td>
+      <td>✅</td>
+      <td>✅ Across machines</td>
+    </tr>
+    <tr>
+      <td>Gives each server its own subdomain</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅ Through Cloudflare</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Runs games other than Factorio</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Restarts on a schedule</td>
+      <td>✅ Waits for an empty server</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="center"><h3>Worlds and game versions</h3></th>
+    </tr>
+    <tr>
+      <td>Keeps separate setups, each with its own map, mods, settings and game version</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅ Edited as files</td>
+    </tr>
+    <tr>
+      <td>Pins an exact game version for each setup</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Rolls back a game update</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅ Recovery save only</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Imports an existing save</td>
+      <td>✅</td>
+      <td>✅ Installs its mods</td>
+      <td>✅ Installs its mods</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Moves a whole setup to another install</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>❌ Piece by piece</td>
+      <td>✅ Between its machines</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="center"><h3>Saves and backups</h3></th>
+    </tr>
+    <tr>
+      <td>Copies the world before every risky change</td>
+      <td>✅</td>
+      <td>❌ Only when switching profiles</td>
+      <td>❌ Only before image updates</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Takes backups on a schedule</td>
+      <td>❌</td>
+      <td>✅ Also when the last player leaves</td>
+      <td>✅</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Stores backups off the host</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅ S3</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="center"><h3>New maps</h3></th>
+    </tr>
+    <tr>
+      <td>Previews the map with the real game</td>
+      <td>✅ With resource amounts and mod planets</td>
+      <td>✅</td>
+      <td>✅ Plus a test start</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Imports and exports map exchange strings</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>✅</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Saves reusable setups for new worlds</td>
+      <td>✅ Mods and all settings</td>
+      <td>✅ Mods only</td>
+      <td>✅ Mods and map settings</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="center"><h3>Mods</h3></th>
+    </tr>
+    <tr>
+      <td>Searches the mod portal</td>
+      <td>✅ Matches the game version</td>
+      <td>✅ Matches the game version</td>
+      <td>✅</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Resolves mod dependencies</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Edits mod startup settings</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Has a public mods page for players</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="center"><h3>Running the game</h3></th>
+    </tr>
+    <tr>
+      <td>Has a live console</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Kicks and bans players from the page</td>
+      <td>✅</td>
+      <td>❌ Console only</td>
+      <td>❌ Console only</td>
+      <td>❌ Console only</td>
+    </tr>
+    <tr>
+      <td>Draws a factory map of a save</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Sends webhooks</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Exports metrics</td>
+      <td>✅ Prometheus</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>❌ Graphs only</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="center"><h3>People and access</h3></th>
+    </tr>
+    <tr>
+      <td>Has several user accounts</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>❌ One password</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Has read-only or limited roles</td>
+      <td>❌ All users are admins</td>
+      <td>✅ Viewer</td>
+      <td>❌</td>
+      <td>✅ Detailed</td>
+    </tr>
+    <tr>
+      <td>Offers single sign-on</td>
+      <td>✅ OIDC or proxy headers</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅ OAuth providers</td>
+    </tr>
+    <tr>
+      <td>Has an API for scripts</td>
+      <td>✅ Scoped tokens</td>
+      <td>✅ Session only</td>
+      <td>✅</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Has tools for AI assistants (MCP)</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Has a translated interface</td>
+      <td>✅ Eight languages</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅ Many</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="center"><h3>Installing</h3></th>
+    </tr>
+    <tr>
+      <td>Has an Unraid template</td>
+      <td>❌</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>What you run</td>
+      <td>Foreman and a socket proxy; it makes the game's container</td>
+      <td>One container, game inside</td>
+      <td>One container; it makes the game containers</td>
+      <td>The panel, a database, and an agent per machine</td>
+    </tr>
+    <tr>
+      <td>License</td>
+      <td>MIT</td>
+      <td>MIT</td>
+      <td>MIT</td>
+      <td>AGPL-3.0</td>
+    </tr>
+  </tbody>
 </table>
 
 ## Quick start
