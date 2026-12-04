@@ -316,46 +316,75 @@ last released in 2021.
 does not, which usually means the project does not have it. A note after
 the mark says how far it goes.
 
+### Running servers
+
 | | Foreman | [Factorio Server Control](https://github.com/Tricade/factorio-server-manager) | [Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager) | [Pelican Panel](https://github.com/pelican-dev/panel) |
 |---|---|---|---|---|
-| **Running servers** | | | | |
 | Runs several servers at once | ❌ | ❌ One manager per server | ✅ | ✅ Across machines |
 | Gives each server its own subdomain | ❌ | ❌ | ✅ Through Cloudflare | ❌ |
 | Runs games other than Factorio | ❌ | ❌ | ❌ | ✅ |
 | Restarts on a schedule | ✅ Waits for an empty server | ❌ | ❌ | ✅ |
-| **Worlds and game versions** | | | | |
+
+### Worlds and game versions
+
+| | Foreman | [Factorio Server Control](https://github.com/Tricade/factorio-server-manager) | [Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager) | [Pelican Panel](https://github.com/pelican-dev/panel) |
+|---|---|---|---|---|
 | Keeps separate setups, each with its own map, mods, settings and game version | ✅ | ✅ | ✅ | ✅ Edited as files |
 | Pins an exact game version for each setup | ✅ | ✅ | ✅ | ✅ |
 | Rolls back a game update | ✅ | ✅ | ✅ Recovery save only | ❌ |
 | Imports an existing save | ✅ | ✅ Installs its mods | ✅ Installs its mods | ✅ |
 | Moves a whole setup to another install | ✅ | ✅ | ❌ Piece by piece | ✅ Between its machines |
-| **Saves and backups** | | | | |
+
+### Saves and backups
+
+| | Foreman | [Factorio Server Control](https://github.com/Tricade/factorio-server-manager) | [Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager) | [Pelican Panel](https://github.com/pelican-dev/panel) |
+|---|---|---|---|---|
 | Copies the world before every risky change | ✅ | ❌ Only when switching profiles | ❌ Only before image updates | ❌ |
 | Takes backups on a schedule | ❌ | ✅ Also when the last player leaves | ✅ | ✅ |
 | Stores backups off the host | ❌ | ❌ | ❌ | ✅ S3 |
-| **New maps** | | | | |
+
+### New maps
+
+| | Foreman | [Factorio Server Control](https://github.com/Tricade/factorio-server-manager) | [Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager) | [Pelican Panel](https://github.com/pelican-dev/panel) |
+|---|---|---|---|---|
 | Previews the map with the real game | ✅ With resource amounts and mod planets | ✅ | ✅ Plus a test start | ❌ |
 | Imports and exports map exchange strings | ✅ | ❌ | ✅ | ❌ |
 | Saves reusable setups for new worlds | ✅ Mods and all settings | ✅ Mods only | ✅ Mods and map settings | ❌ |
-| **Mods** | | | | |
+
+### Mods
+
+| | Foreman | [Factorio Server Control](https://github.com/Tricade/factorio-server-manager) | [Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager) | [Pelican Panel](https://github.com/pelican-dev/panel) |
+|---|---|---|---|---|
 | Searches the mod portal | ✅ Matches the game version | ✅ Matches the game version | ✅ | ❌ |
 | Resolves mod dependencies | ✅ | ✅ | ❌ | ❌ |
 | Edits mod startup settings | ✅ | ✅ | ❌ | ❌ |
 | Has a public mods page for players | ✅ | ❌ | ❌ | ❌ |
-| **Running the game** | | | | |
+
+### Running the game
+
+| | Foreman | [Factorio Server Control](https://github.com/Tricade/factorio-server-manager) | [Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager) | [Pelican Panel](https://github.com/pelican-dev/panel) |
+|---|---|---|---|---|
 | Has a live console | ✅ | ✅ | ✅ | ✅ |
 | Kicks and bans players from the page | ✅ | ❌ Console only | ❌ Console only | ❌ Console only |
 | Draws a factory map of a save | ✅ | ✅ | ❌ | ❌ |
 | Sends webhooks | ✅ | ❌ | ❌ | ✅ |
 | Exports metrics | ✅ Prometheus | ❌ | ❌ | ❌ Graphs only |
-| **People and access** | | | | |
+
+### People and access
+
+| | Foreman | [Factorio Server Control](https://github.com/Tricade/factorio-server-manager) | [Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager) | [Pelican Panel](https://github.com/pelican-dev/panel) |
+|---|---|---|---|---|
 | Has several user accounts | ✅ | ✅ | ❌ One password | ✅ |
 | Has read-only or limited roles | ❌ All users are admins | ✅ Viewer | ❌ | ✅ Detailed |
 | Offers single sign-on | ✅ OIDC or proxy headers | ❌ | ❌ | ✅ OAuth providers |
 | Has an API for scripts | ✅ Scoped tokens | ✅ Session only | ✅ | ✅ |
 | Has tools for AI assistants (MCP) | ✅ | ❌ | ❌ | ❌ |
 | Has a translated interface | ✅ Eight languages | ❌ | ❌ | ✅ Many |
-| **Installing** | | | | |
+
+### Installing
+
+| | Foreman | [Factorio Server Control](https://github.com/Tricade/factorio-server-manager) | [Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager) | [Pelican Panel](https://github.com/pelican-dev/panel) |
+|---|---|---|---|---|
 | Has an Unraid template | ❌ | ✅ | ✅ | ❌ |
 | What you run | Foreman and a socket proxy; it makes the game's container | One container, game inside | One container; it makes the game containers | The panel, a database, and an agent per machine |
 | License | MIT | MIT | MIT | AGPL-3.0 |
