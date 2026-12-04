@@ -6579,6 +6579,8 @@ Rulings:
   object icon that does not load still turns into its name: `text.js`
   catches the image's error event instead of an inline `onerror`, and also
   falls back an image that failed before the script ran.
+  htmx runs with `allowEval` off, so injected markup cannot use `hx-on`
+  or `js:` values to get around the policy.
 - **Favorite from a world (#1336).** Making a favorite runs the same file
   check that reading one runs, so it never writes a favorite that then
   reads as damaged. A world whose map settings are not JSON objects is
