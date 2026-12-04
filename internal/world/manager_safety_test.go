@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // SPEC 5.5: a failed import leaves no world at all, not an empty one that
@@ -200,27 +202,36 @@ func TestListShowsSizeUnknown(t *testing.T) {
 func TestReserveCountsWritesInFlight(t *testing.T) {
 	// A made-up free size, so the test does not depend on the runner's disk.
 	free := SpaceReserve + 1_000_000
+	fixFree(t, free)
 	half := (free - SpaceReserve) / 2
-	r1, err := reserveFree(free, half)
+	r1, err := Reserve("unused", half)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r2, err := reserveFree(free, half)
+	r2, err := Reserve("unused", half)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reserveFree(free, half); !errors.Is(err, ErrNoSpace) {
+	if _, err := Reserve("unused", half); !errors.Is(err, ErrNoSpace) {
 		t.Errorf("third reserve: %v, want ErrNoSpace", err)
 	}
 	r1()
 	r1() // releasing twice is harmless
-	r3, err := reserveFree(free, half)
+	r3, err := Reserve("unused", half)
 	if err != nil {
 		t.Errorf("after a release: %v", err)
 	} else {
 		r3()
 	}
 	r2()
+}
+
+// fixFree makes Reserve read free bytes free for the rest of the test.
+func fixFree(t *testing.T, free uint64) {
+	t.Helper()
+	old := readFree
+	readFree = func(string) (uint64, error) { return free, nil }
+	t.Cleanup(func() { readFree = old })
 }
 
 // SPEC 6.11: the reserve is a fixed 2 GB, whatever the disk's size.
@@ -248,4 +259,56 @@ func TestCheckSpaceReserveIsFixed(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "needs 4.0 GB, including 2.0 GB kept free") {
 		t.Errorf("message should give the need with the reserve: %v", err)
 	}
+}
+
+// SPEC 6.11: a write that finishes and releases its reservation while
+// another write reads the free space must still be counted by that other
+// write, on the disk or as promised. Here the first write's read is held
+// while the second finishes: the disk drops by its size and it releases.
+func TestReserveSeesAWriteThatFinishedDuringTheRead(t *testing.T) {
+	const n = 1_000_000
+	var free atomic.Uint64
+	free.Store(SpaceReserve + n + n/2) // room for one write of n, not two
+	reading := make(chan struct{})
+	proceed := make(chan struct{})
+	first := true
+	fixFree(t, free.Load())
+	releaseB, err := Reserve("unused", n) // write B is in flight
+	if err != nil {
+		t.Fatal(err)
+	}
+	readFree = func(string) (uint64, error) {
+		v := free.Load()
+		if first {
+			first = false
+			close(reading)
+			<-proceed
+		}
+		return v, nil
+	}
+	result := make(chan error, 1)
+	go func() {
+		release, err := Reserve("unused", n) // write A
+		if err == nil {
+			release()
+		}
+		result <- err
+	}()
+	<-reading
+	// Write B finishes: its bytes are on the disk and it releases.
+	released := make(chan struct{})
+	go func() {
+		free.Store(SpaceReserve + n/2)
+		releaseB()
+		close(released)
+	}()
+	select {
+	case <-released:
+	case <-time.After(200 * time.Millisecond): // the release waits for A, as it should
+	}
+	close(proceed)
+	if err := <-result; !errors.Is(err, ErrNoSpace) {
+		t.Errorf("write A: %v, want ErrNoSpace (B was counted neither on disk nor as promised)", err)
+	}
+	<-released
 }

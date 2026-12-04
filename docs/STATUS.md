@@ -6487,3 +6487,87 @@ added none.
   against the 50 MB target of SPEC 16.2; this epic added about 9 MiB,
   the Prometheus library and its collectors. Closed by #1286's fix:
   Foreman now idles at 62.5 MiB, and the target is 70 MiB (STACK.md 11).
+
+## Fixes batch 24: the code and security audit of fec58b16
+
+Serves SPEC 5.11, 6.8, 7.13, 9, 12, 14, 21 and 23. Issues #1288 to #1325
+(umbrella #1326), 38 findings, 19 of them security. Seven task pull
+requests split by file ownership: #1327 (saves, imports and disk), #1328
+(secrets in game logs), #1329 (sign-in and settings editor), #1330
+(previews and favorites), #1331 (mods and public downloads), #1332 (RCON,
+Docker and live control), #1333 (MCP, REST and headers), then #1334 (the
+edits that crossed group lines) and this closing work. Each task had a code
+review and, except previews, a security review; every review finding was
+fixed before merge.
+
+Rulings:
+
+1. A player name that holds a secret is replaced whole by the mask, never
+   masked in part: masking `bob` inside `bobby` gave the secret away.
+   One helper, `game.SafePlayerName`, serves logs, webhooks, metrics, the
+   live and saved player lists and the stop countdown.
+2. Over plain HTTP, browsers send no `Sec-Fetch-Site`, so the mod-settings
+   page and Generate's step 4 cannot tell a link from Foreman from one
+   from another site. They show a button that posts instead of starting
+   a helper run on load: one more click over plain HTTP, none over HTTPS.
+3. MCP and REST prose names a world as "world <id>" and a player as "the
+   player named in the call"; names stay in their fields (SPEC 23.7).
+   A cancelled stop answers 422, since SPEC 23.5 allows only 200, 422 and
+   500 for a tool's answer.
+4. Publishing a save or world file uses a hard link so it never replaces
+   a file; on a volume without links it checks the name is free and
+   renames (SPEC 6.8).
+
+### Delivered
+
+- **Sign-in (#1288, #1312-#1314).** A sign-in keeps its session only if
+  the password it checked is still current, and password changes are
+  compare-and-swap. OIDC requires the exact issuer, Foreman as the sole
+  audience and a matching `azp`; discovery failures log fixed words plus
+  the network error; a foreign callback keeps the pending sign-in.
+- **Cross-site helper runs (#1310).** No GET from another site starts a
+  mod-settings or Generate helper container.
+- **Raw settings editor (#1311, #1325).** A refused edit never echoes a
+  secret, keeps typed text after a syntax error when it names none, and
+  says when typed secrets were taken out. The diff tells a dotted key
+  from a nested one.
+- **Secrets in logs (#1289, #1290, #1293).** Password-setting commands are
+  masked before known secrets, in relayed lines and console replies.
+  Docker's 16 KiB partial entries are joined without their mid-line
+  timestamps, and lines over 64 KiB are dropped whole.
+- **RCON and Docker (#1292, #1294, #1315, #1316).** Every RCON login first
+  checks the game's container afresh, and dropped clients are retired. A
+  start whose reply was lost is stopped, rechecked on its own deadline.
+  A cut console reply is copied; an overflowing play time is refused.
+- **Restores and schedule (#1306, #1307).** Restoring a deleted world
+  rechecks under the world lock, from the bulk page, the single page and
+  MCP. The restart schedule's four races are closed, with a final online
+  check before a scheduled stop.
+- **Files and zips (#1295-#1299, #1317, #1318).** One zip directory check,
+  on entries and header bytes, covers saves, world files, favorites and
+  mod zips. Mod zips are checked entry by entry, duplicates refused. A
+  failed mod change is undone whole, and a crash mid-change has its
+  set-aside zips put back at the next start. Disk reservations read free
+  space under their lock.
+- **Public mods and the portal (#1300, #1301, #1319-#1321).** Public
+  downloads offer only identified mod zips, take a slot before reading
+  the folder, share concurrent reads and end when the page is turned off.
+  Portal errors carry fixed reasons, and only installable releases with
+  an exactly matching name reach the planner.
+- **Previews and favorites (#1291, #1305, #1308, #1309).** Preview PNGs are
+  bounded by their header before decoding, one at a time; shutdown cleans
+  up a running preview; shared autoplace changes redraw every planet;
+  favorite settings must be JSON objects.
+- **MCP, REST and headers (#1302-#1304, #1322-#1324).** Changing where a
+  webhook sends needs a confirmation; force stop, restore and version
+  confirmations expire when the players change; refused switches are
+  audited and say "Refused"; REST answers 500 only for faults; pages,
+  fragments, public errors and the console log download carry the
+  security headers.
+
+### Gaps
+
+- The page CSP still has no `script-src`, because two mod icon fallbacks
+  use inline `onerror` (#1335).
+- Making a favorite from a world skips the favorite-file checks (#1336).
+- `TestStartReadsADueRecordFirst` fails without `-race` (#1337).

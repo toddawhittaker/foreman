@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -260,14 +261,16 @@ func TestPasswordChangeRefusedWithoutPassword(t *testing.T) {
 // with the user id, never the username.
 func TestPasswordChangeUnusableHashLogsUserIDNotName(t *testing.T) {
 	hn := newHarness(t, nil)
-	c := hn.signIn()
-	u, _, err := hn.store.UserByUsername(context.Background(), "alice")
+	u, err := hn.store.CreateUser(context.Background(), "alice", "not-a-hash", hn.clock.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := hn.store.SetPasswordHash(context.Background(), u.ID, "not-a-hash"); err != nil {
+	// No password signs in with this hash, so the session is made directly.
+	started := httptest.NewRecorder()
+	if err := auth.NewSessionManager(hn.store, hn.cfg.SessionIdle, false, hn.clock.Now).Start(context.Background(), started, u.ID); err != nil {
 		t.Fatal(err)
 	}
+	c := sessionCookie(started)
 	mark := len(hn.logs.String())
 	rec := hn.post(pathUserPassword, passwordForm(testPassword, newPassword, newPassword), withCookie(c))
 	if rec.Code != http.StatusUnauthorized {

@@ -29,11 +29,15 @@ var (
 // ExchangeString returns the map exchange string the game gives for the
 // save in r (size bytes long), read from its level-init.dat without running
 // the game (SPEC 5.6). The version in the string is the save's own, so it
-// names the game that made the map. Errors are ErrNotZip, ErrNoLevelInit,
-// ErrTooLarge, ErrFormat, ErrTruncated, ErrNoMapSettings (which is
-// mapexchange.ErrNoSettings) or an *UnsupportedVersionError. Each call may
+// names the game that made the map. Errors are ErrNotZip (ErrZipTooBig
+// among them), ErrNoLevelInit, ErrTooLarge, ErrFormat, ErrTruncated,
+// ErrNoMapSettings (which is mapexchange.ErrNoSettings) or an
+// *UnsupportedVersionError. Each call may
 // hold up to maxLevelInit bytes, so callers should not run many at once.
 func ExchangeString(r io.ReaderAt, size int64) (string, error) {
+	if err := CheckZipDir(r, size); err != nil {
+		return "", err
+	}
 	zr, err := zip.NewReader(r, size)
 	if err != nil {
 		return "", ErrNotZip

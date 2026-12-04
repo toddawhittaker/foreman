@@ -2,12 +2,9 @@ package world
 
 import (
 	"archive/zip"
-	"bufio"
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"path"
 	"path/filepath"
@@ -17,6 +14,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"github.com/toddawhittaker/foreman/internal/savefile"
 )
 
 const (
@@ -154,9 +153,9 @@ func cloneModInfo(info ModInfo) ModInfo {
 
 // readZipInfo reads info.json from a mod zip: the zip holds one top-level
 // folder, and the file is in it. ok is false when anything is missing or
-// unreadable, and for a zip over the size or entry limit.
+// unreadable, and for a zip over the size, entry or header-byte limit.
 func readZipInfo(r io.ReaderAt, size int64) (ModInfo, bool) {
-	if size > MaxModZip || zipEntriesOver(r, size, maxModZipEntries) {
+	if size > MaxModZip || modZipDirOver(r, size) {
 		return ModInfo{}, false
 	}
 	zr, err := zip.NewReader(r, size)
@@ -173,150 +172,13 @@ func readZipInfo(r io.ReaderAt, size int64) (ModInfo, bool) {
 	return ModInfo{}, false
 }
 
-// Zip record signatures and sizes (PKWARE APPNOTE 4.3).
-const (
-	zipDirHeaderSig = 0x02014b50
-	zipDirHeaderLen = 46
-	zipEndSig       = 0x06054b50
-	zipEndLen       = 22
-	zip64LocatorSig = 0x07064b50
-	zip64LocatorLen = 20
-	zip64EndSig     = 0x06064b50
-	zip64EndLen     = 56
-)
-
-// zipEntriesOver reports whether a zip's central directory holds more than
-// limit entries, reading only the fixed part of each header. zip.NewReader
-// builds every entry before anyone can count them, and it reads headers
-// until one is bad, whatever count the end record gives, so a crafted zip
-// of millions of tiny entries would cost that much memory on every page that
-// lists mods. The end record is found and the directory start worked out by
-// the same steps as readDirectoryEnd in Go's archive/zip, and headers are
-// counted from every place it may start reading, so the count is never
-// below its own. A zip it would refuse before reading headers is not over.
-func zipEntriesOver(r io.ReaderAt, size int64, limit int) bool {
-	rec, endAt, ok := zipEndRecord(r, size)
-	if !ok {
-		return false
-	}
-	entries := uint64(binary.LittleEndian.Uint16(rec[10:]))
-	dirSize := uint64(binary.LittleEndian.Uint32(rec[12:]))
-	dirOffset := uint64(binary.LittleEndian.Uint32(rec[16:]))
-	if entries == 0xffff || dirSize == 0xffffffff || dirOffset == 0xffffffff {
-		at, found, ok := zip64Locator(r, endAt)
-		if !ok {
-			return false
-		}
-		if found {
-			if entries, dirSize, dirOffset, ok = zip64End(r, at); !ok {
-				return false
-			}
-			endAt = at
-		}
-	}
-	if entries > uint64(limit) { //nolint:gosec // limit is a small positive constant
-		return true
-	}
-	if dirSize > math.MaxInt64 || dirOffset > math.MaxInt64 {
-		return false
-	}
-	// archive/zip starts at base+offset, which is endAt-dirSize, and falls
-	// back to the offset alone when base is positive and a header is there.
-	off := int64(dirOffset)              //nolint:gosec // checked above
-	base := endAt - int64(dirSize) - off //nolint:gosec // checked above
-	start := base + off
-	if start < 0 || start >= size {
-		return false
-	}
-	if countDirHeaders(r, size, start, limit) > limit {
-		return true
-	}
-	return base > 0 && countDirHeaders(r, size, off, limit) > limit
-}
-
-// zipEndRecord finds the end of central directory record as archive/zip
-// does: the last signature in the final 1 KiB, else in the final 65 KiB,
-// whose comment fits; a signature whose comment does not fit ends that
-// search. It returns the record and where it starts.
-func zipEndRecord(r io.ReaderAt, size int64) (rec []byte, at int64, ok bool) {
-	for _, n := range []int64{1024, 65 * 1024} {
-		n = min(n, size)
-		buf := make([]byte, n)
-		if _, err := r.ReadAt(buf, size-n); err != nil && err != io.EOF {
-			return nil, 0, false
-		}
-		if p := zipEndInBlock(buf); p >= 0 {
-			return buf[p:], size - n + int64(p), true
-		}
-		if n == size {
-			break
-		}
-	}
-	return nil, 0, false
-}
-
-// zipEndInBlock is archive/zip's findSignatureInBlock.
-func zipEndInBlock(b []byte) int {
-	for i := len(b) - zipEndLen; i >= 0; i-- {
-		if binary.LittleEndian.Uint32(b[i:]) == zipEndSig {
-			if i+zipEndLen+int(binary.LittleEndian.Uint16(b[i+20:])) > len(b) {
-				return -1
-			}
-			return i
-		}
-	}
-	return -1
-}
-
-// zip64Locator reads the zip64 locator just before the end record at endAt,
-// as archive/zip's findDirectory64End does. found is false when there is no
-// valid locator; ok is false when archive/zip would refuse the zip.
-func zip64Locator(r io.ReaderAt, endAt int64) (at int64, found, ok bool) {
-	if endAt < zip64LocatorLen {
-		return 0, false, true
-	}
-	loc := make([]byte, zip64LocatorLen)
-	if _, err := r.ReadAt(loc, endAt-zip64LocatorLen); err != nil {
-		return 0, false, false
-	}
-	if binary.LittleEndian.Uint32(loc) != zip64LocatorSig ||
-		binary.LittleEndian.Uint32(loc[4:]) != 0 || binary.LittleEndian.Uint32(loc[16:]) != 1 {
-		return 0, false, true
-	}
-	at = int64(binary.LittleEndian.Uint64(loc[8:])) //nolint:gosec // archive/zip converts the same way
-	return at, at >= 0, true
-}
-
-// zip64End reads the zip64 end record at at: its entry count, directory
-// size and offset.
-func zip64End(r io.ReaderAt, at int64) (entries, dirSize, dirOffset uint64, ok bool) {
-	rec := make([]byte, zip64EndLen)
-	if _, err := r.ReadAt(rec, at); err != nil || binary.LittleEndian.Uint32(rec) != zip64EndSig {
-		return 0, 0, 0, false
-	}
-	return binary.LittleEndian.Uint64(rec[32:]), binary.LittleEndian.Uint64(rec[40:]), binary.LittleEndian.Uint64(rec[48:]), true
-}
-
-// countDirHeaders counts central directory headers from at, as archive/zip
-// reads them, stopping once the count passes limit.
-func countDirHeaders(r io.ReaderAt, size, at int64, limit int) int {
-	if at < 0 || at >= size {
-		return 0
-	}
-	br := bufio.NewReader(io.NewSectionReader(r, at, size-at))
-	var head [zipDirHeaderLen]byte
-	n := 0
-	for n <= limit {
-		if _, err := io.ReadFull(br, head[:]); err != nil || binary.LittleEndian.Uint32(head[:]) != zipDirHeaderSig {
-			break
-		}
-		n++
-		skip := int64(binary.LittleEndian.Uint16(head[28:])) + int64(binary.LittleEndian.Uint16(head[30:])) + int64(binary.LittleEndian.Uint16(head[32:]))
-		if _, err := br.Discard(int(skip)); err != nil {
-			break
-		}
-	}
-	return n
+// modZipDirOver reports whether a mod zip's central directory holds more
+// than maxModZipEntries entries or more than savefile.MaxZipDirBytes bytes
+// of headers. zip.NewReader builds every entry, with its name, extra field
+// and comment, before anyone can count them, so a crafted zip would cost
+// that much memory on every page that lists mods (SPEC 14.6).
+func modZipDirOver(r io.ReaderAt, size int64) bool {
+	return savefile.DirOver(r, size, maxModZipEntries, savefile.MaxZipDirBytes)
 }
 
 // readInfoJSON reads an info.json inside a zip, up to maxInfoJSON bytes.
@@ -326,8 +188,9 @@ func readInfoJSON(zf *zip.File) (ModInfo, bool) {
 		return ModInfo{}, false
 	}
 	defer func() { _ = rc.Close() }()
-	b, err := io.ReadAll(io.LimitReader(rc, maxInfoJSON))
-	if err != nil {
+	// One byte over the limit tells a file over it from one that fits.
+	b, err := io.ReadAll(io.LimitReader(rc, maxInfoJSON+1))
+	if err != nil || len(b) > maxInfoJSON {
 		return ModInfo{}, false
 	}
 	return parseInfoJSON(b)

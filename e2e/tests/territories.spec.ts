@@ -487,7 +487,7 @@ test.describe("without script", () => {
   test.use({ javaScriptEnabled: false });
 
   test("Preview map with the box ticked draws the territories after the pictures", async ({ page }) => {
-    await openNewMap(page);
+    await openNewMap(page, { noScript: true });
     await page.getByRole("button", { name: "Preview map" }).click();
     await expect(planetPictures(page)).toHaveCount(5);
     await box(page).check();

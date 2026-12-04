@@ -258,7 +258,7 @@ func (s *server) deletedFailure(r *http.Request, id string, err error) (msg i18n
 // single restore does (SPEC 6.5): a deleted world has no game running, so
 // it is done before the reply, recorded as restore first. A world that is
 // not deleted is refused, so a tampered form cannot restore a live or
-// archived one.
+// archived one; the game controller checks again under the world's lock.
 func (s *server) restoreDeleted(ctx context.Context, by game.Actor, ref world.SnapshotRef) error {
 	deleted, err := s.deletedWorlds()
 	if err != nil {
@@ -267,7 +267,7 @@ func (s *server) restoreDeleted(ctx context.Context, by game.Actor, ref world.Sn
 	if _, ok := deleted[ref.WorldID]; !ok {
 		return world.ErrNotDeleted
 	}
-	_, err = s.game.Restore(ctx, ref.WorldID, by, ref.Name, game.StopOptions{Countdown: s.stopCountdown(ctx)})
+	_, err = s.game.RestoreDeleted(ctx, ref.WorldID, by, ref.Name, game.StopOptions{Countdown: s.stopCountdown(ctx)})
 	return err
 }
 

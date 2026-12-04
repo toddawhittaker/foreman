@@ -266,9 +266,9 @@ func TestNothingIsFetchedAtConstruction(t *testing.T) {
 }
 
 func TestParseModSortsReleases(t *testing.T) {
-	m, err := parseMod([]byte(`{"name":"m","releases":[
-		{"version":"1.0.10","file_name":"m_1.0.10.zip"},{"version":"1.0.2","file_name":"m_1.0.2.zip"},
-		{"version":"","file_name":"m_.zip"},{"version":"0.9.0","file_name":"m_0.9.0.zip"}]}`))
+	m, err := parseMod("m", []byte(`{"name":"m","releases":[
+		{"version":"1.0.10","file_name":"m_1.0.10.zip","download_url":"/download/m/x"},{"version":"1.0.2","file_name":"m_1.0.2.zip","download_url":"/download/m/x"},
+		{"version":"","file_name":"m_.zip","download_url":"/download/m/x"},{"version":"0.9.0","file_name":"m_0.9.0.zip","download_url":"/download/m/x"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,10 +282,10 @@ func TestParseModSortsReleases(t *testing.T) {
 }
 
 func TestParseModReleasedAt(t *testing.T) {
-	m, err := parseMod([]byte(`{"name":"m","releases":[
-		{"version":"1.0.0","file_name":"m_1.0.0.zip","released_at":"2024-05-06T07:08:09.123000Z"},
-		{"version":"1.1.0","file_name":"m_1.1.0.zip"},
-		{"version":"1.2.0","file_name":"m_1.2.0.zip","released_at":"yesterday"}]}`))
+	m, err := parseMod("m", []byte(`{"name":"m","releases":[
+		{"version":"1.0.0","file_name":"m_1.0.0.zip","download_url":"/download/m/x","released_at":"2024-05-06T07:08:09.123000Z"},
+		{"version":"1.1.0","file_name":"m_1.1.0.zip","download_url":"/download/m/x"},
+		{"version":"1.2.0","file_name":"m_1.2.0.zip","download_url":"/download/m/x","released_at":"yesterday"}]}`))
 	if err != nil || len(m.Releases) != 3 {
 		t.Fatalf("mod %+v, err %v", m, err)
 	}
@@ -302,11 +302,11 @@ func TestParseModReleasedAt(t *testing.T) {
 // SPEC 14.10: a release whose file_name is not
 // <name>_<version>.zip is not used, whatever part is wrong.
 func TestParseModDropsReleasesNamedForAnotherMod(t *testing.T) {
-	m, err := parseMod([]byte(`{"name":"m","releases":[
-		{"version":"1.0.0","file_name":"m_1.0.0.zip"},
+	m, err := parseMod("m", []byte(`{"name":"m","releases":[
+		{"version":"1.0.0","file_name":"m_1.0.0.zip","download_url":"/download/m/x"},
 		{"version":"1.1.0","file_name":"other_1.1.0.zip"},
-		{"version":"1.2.0","file_name":"m_1.2.1.zip"},
-		{"version":"1.3.0","file_name":"m_1.3.0.tar"},
+		{"version":"1.2.0","file_name":"m_1.2.1.zip","download_url":"/download/m/x"},
+		{"version":"1.3.0","file_name":"m_1.3.0.tar","download_url":"/download/m/x"},
 		{"version":"1.4.0"}]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -326,7 +326,7 @@ func TestParseModCleansTheTitle(t *testing.T) {
 		long:                  strings.Repeat("x", 100) + "…",
 	} {
 		b, _ := json.Marshal(map[string]any{"name": "m", "title": title})
-		m, err := parseMod(b)
+		m, err := parseMod("m", b)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -347,5 +347,62 @@ func TestKnownMissingReadsOnlyTheCache(t *testing.T) {
 	}
 	if !c.KnownMissing("no-such-mod") {
 		t.Error("not known missing after the portal said so")
+	}
+}
+
+// A release only reaches the planner when Foreman could install it: its
+// version is one a staged zip may have, and its file name and download
+// address pass the download's own checks (SPEC 9.13, 14.10).
+func TestParseModDropsReleasesForemanCannotInstall(t *testing.T) {
+	m, err := parseMod("m", []byte(`{"name":"m","releases":[
+		{"version":"1.0.0","file_name":"m_1.0.0.zip","download_url":"/download/m/a"},
+		{"version":"1","file_name":"m_1.zip","download_url":"/download/m/b"},
+		{"version":"1.0.0-beta","file_name":"m_1.0.0-beta.zip","download_url":"/download/m/c"},
+		{"version":"1.x.0","file_name":"m_1.x.0.zip","download_url":"/download/m/d"},
+		{"version":"1.1.0","file_name":"m_1.1.0.zip","download_url":"https://evil.example/download/m/e"},
+		{"version":"1.2.0","file_name":"m_1.2.0.zip","download_url":"/download/../m/f"},
+		{"version":"1.3.0","file_name":"m_1.3.0.zip"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Releases) != 1 || m.Releases[0].Version != "1.0.0" {
+		t.Errorf("releases %+v, want only 1.0.0", m.Releases)
+	}
+}
+
+// A reply about another mod is not the mod asked for, and is not cached
+// under its name. The portal matches names without regard to case, so a
+// reply that differs only in case is the same mod.
+func TestModRefusesAReplyForAnotherMod(t *testing.T) {
+	for asked, reply := range map[string]string{"m": "other", "m2": "m", "..": ".."} {
+		c := handlerClient(t, func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprintf(w, `{"name":%q,"releases":[{"version":"1.0.0","file_name":"%s_1.0.0.zip","download_url":"/download/x/a"}]}`, reply, reply)
+		})
+		if m, err := c.Mod(context.Background(), asked); err == nil {
+			t.Errorf("%s: reply for %s accepted: %+v", asked, reply, m)
+		}
+	}
+	c := handlerClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `{"name":"FlowControl","releases":[{"version":"1.0.0","file_name":"FlowControl_1.0.0.zip","download_url":"/download/x/a"}]}`)
+	})
+	if m, err := c.Mod(context.Background(), "flowcontrol"); err != nil || m.Name != "FlowControl" || len(m.Releases) != 1 {
+		t.Errorf("case-only difference: %+v, %v", m, err)
+	}
+}
+
+// SPEC 14.10, fail safe: the portal's name may differ from the asked name
+// only in ASCII case. strings.EqualFold also folds Unicode, so the Kelvin
+// sign would match "k"; such a reply is refused.
+func TestParseModMatchesNameInASCIICaseOnly(t *testing.T) {
+	m, err := parseMod("kmod", []byte(`{"name":"Kmod"}`))
+	if err != nil || m.Name != "Kmod" {
+		t.Errorf("ASCII case: %+v, %v; want Kmod", m, err)
+	}
+	if _, err := parseMod("kmod", []byte(`{"name":"Kmod"}`)); err == nil {
+		t.Error("a name with the Kelvin sign matched kmod")
+	}
+	// Same byte length, still not ASCII case: ſ is 2 bytes, the Kelvin sign 3.
+	if _, err := parseMod("ss\u212a", []byte(`{"name":"\u017f\u017fk"}`)); err == nil {
+		t.Error("ſſk matched ssK (Kelvin sign)")
 	}
 }

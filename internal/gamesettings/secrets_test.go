@@ -164,3 +164,78 @@ func TestStripSecretsOnExampleFile(t *testing.T) {
 		t.Error("comment keys were lost")
 	}
 }
+
+// SPEC 11.2, 11.4: text echoed back to the raw editor keeps no secret key,
+// stays one JSON object, and keeps every other line where it was, so an
+// error's line number still names the right line.
+func TestStripSecretsKeepLines(t *testing.T) {
+	tests := []string{
+		"{\n  \"name\": \"x\",\n  \"game_password\": \"pw\",\n  \"max_players\": 1\n}\n",
+		"{\"game_password\": \"pw\", \"max_players\": \"ten\",\n  \"token\":\n    \"tk\"\n}",
+		"{\n  \"name\": \"x\"\n  , \"password\": \"pw\"\n  , \"username\": \"u\"\n}",
+		"{\"token\": \"tk\"}",
+		"{\n  \"password\": \"a\",\n  \"password\": \"b\"\n}\n",
+		"{}",
+	}
+	for _, in := range tests {
+		out, removed := StripSecretsKeepLines([]byte(in))
+		if out == nil {
+			t.Fatalf("%q: nil", in)
+		}
+		if removed != (in != "{}") {
+			t.Errorf("%q: removed %v", in, removed)
+		}
+		for _, s := range []string{"pw", "tk", `"u"`, `"a"`, `"b"`, "password", "token", "username"} {
+			if strings.Contains(string(out), s) {
+				t.Errorf("%q kept %q: %q", in, s, out)
+			}
+		}
+		if strings.Count(string(out), "\n") != strings.Count(in, "\n") {
+			t.Errorf("%q changed its line count: %q", in, out)
+		}
+		var v map[string]any
+		if err := json.Unmarshal(out, &v); err != nil {
+			t.Errorf("%q gave invalid JSON %q: %v", in, out, err)
+		}
+		inLines, outLines := strings.Split(in, "\n"), strings.Split(string(out), "\n")
+		for i, l := range inLines {
+			if strings.Contains(l, "max_players") && !strings.Contains(outLines[i], "max_players") {
+				t.Errorf("%q moved line %d: %q", in, i+1, out)
+			}
+		}
+	}
+	if out, _ := StripSecretsKeepLines([]byte(`{"password": "pw",`)); out != nil {
+		t.Error("malformed text was returned")
+	}
+	if out, removed := StripSecretsKeepLines([]byte("{\n  \"name\": \"x\" , \"max_players\": 1\n}")); out == nil || removed {
+		t.Errorf("text with no secret: %q, removed %v", out, removed)
+	}
+}
+
+// SPEC 11.4, 14.8: text that is not JSON is shown again only when it cannot
+// hold a secret: no secret key in quotes and no \u escape that could spell one.
+func TestMayNameSecret(t *testing.T) {
+	for _, k := range SecretKeys {
+		if !MayNameSecret([]byte(`{"name": "x", "` + k + `": "pw",`)) {
+			t.Errorf("%s: not found", k)
+		}
+	}
+	if !MayNameSecret([]byte(`{"pass\u0077ord": "pw",`)) {
+		t.Error("an escaped key was not found")
+	}
+	// Text that is not JSON need not quote a key the usual way: a broken
+	// quote, single quotes, no quotes or another case still name one.
+	for _, in := range []string{
+		`{"game_password:"hunter2"}`,
+		`{'token': 'abc'}`,
+		`game_password: "x"`,
+		`{"Game_Password": "x",`,
+	} {
+		if !MayNameSecret([]byte(in)) {
+			t.Errorf("%s: not found", in)
+		}
+	}
+	if MayNameSecret([]byte("{\n  \"name\": \"x\"\n  \"max_players\": 1\n}")) {
+		t.Error("text with no secret key was held back")
+	}
+}

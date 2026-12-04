@@ -253,7 +253,7 @@ func (s *server) handleGeneratePreview(w http.ResponseWriter, r *http.Request, u
 			n := catPlanetName(f.cat, planet)
 			view.Pictures = append(view.Pictures, PreviewPicture{Planet: planet, Name: n.Name, Foreign: n.Foreign, Path: pictureURL(view.Token, planet)})
 			// Only a world's own mods can leave the start outside the map.
-			if b, ok := s.previews.get(view.Token, u.ID, planet); ok && oneColor(b) {
+			if s.previews.oneColor(view.Token, u.ID, planet) {
 				view.OneColor = append(view.OneColor, n)
 			}
 		}
@@ -674,10 +674,27 @@ func rfc5987(s string) string {
 // note that the start is outside the map (SPEC 5.6).
 const oneColorShare = 0.99
 
+// decodePreview fully decodes a preview picture; tests count its calls.
+var decodePreview = png.Decode
+
+// previewDecodeSlot lets one preview picture be decoded at a time, so
+// several previews ending together cannot each hold a full raster.
+var previewDecodeSlot = make(chan struct{}, 1)
+
 // oneColor reports whether a preview picture is almost all one color. It
-// samples a grid of pixels; a picture it cannot read is not.
+// samples a grid of pixels; a picture it cannot read is not. The header is
+// checked first: a picture larger than the largest preview is never
+// decoded (SPEC 14.1, 14.6).
 func oneColor(b []byte) bool {
-	img, err := png.Decode(bytes.NewReader(b))
+	cfg, err := png.DecodeConfig(bytes.NewReader(b))
+	if err != nil || cfg.Width > game.PreviewSizeMax || cfg.Height > game.PreviewSizeMax {
+		return false
+	}
+	// The slot is held until sampling ends, so only one decoded picture is
+	// in memory at a time.
+	previewDecodeSlot <- struct{}{}
+	defer func() { <-previewDecodeSlot }()
+	img, err := decodePreview(bytes.NewReader(b))
 	if err != nil {
 		return false
 	}

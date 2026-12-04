@@ -181,6 +181,7 @@
   "mods.settings.edit.default_empty": "Mod default: empty",
   "mods.settings.edit.default_color": "Mod default: {color}, opacity {alpha}",
   "mods.settings.edit.retry": "Try again",
+  "mods.settings.edit.another_site": "This page was opened from another site, such as a sign-in page, so Foreman needs one more click before it runs the game to read the settings.",
   "mods.settings.edit.upload_link": "Upload mod-settings.dat on the Mods tab",
   "mods.settings.edit.unreadable": "Foreman cannot read this world's mod-settings.dat, so it cannot show the settings.",
   "mods.settings.edit.run.no_image": "The game image for Factorio {version} is not downloaded, and Foreman needs it to read the mods' settings. Download the game image, then try again.",

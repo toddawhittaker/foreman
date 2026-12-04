@@ -17,6 +17,9 @@
 {{- if .Unreadable}}
 {{template "message" (message "warning" (t "settings.raw.unreadable" "file" .File))}}
 {{- end}}
+{{- if .SecretsRemoved}}
+{{template "message" (message "warning" (t "settings.raw.secrets_removed") "id" "raw-secrets-removed")}}
+{{- end}}
 {{- if .Running}}
 {{template "message" (message "note" (t "settings.note.running_raw"))}}
 {{- end}}

@@ -199,6 +199,12 @@ func TestDamagedFavoriteIsRefused(t *testing.T) {
 		"oversized mod settings": func(dir string) {
 			_ = os.WriteFile(filepath.Join(dir, ModSettingsFile), make([]byte, MaxModSettings+1), 0o600)
 		},
+		"null map settings": func(dir string) {
+			_ = os.WriteFile(filepath.Join(dir, MapSettingsFile), []byte("null"), 0o600)
+		},
+		"list for map gen settings": func(dir string) {
+			_ = os.WriteFile(filepath.Join(dir, MapGenSettingsFile), []byte("[]"), 0o600)
+		},
 		"link for a file": func(dir string) {
 			_ = os.Remove(filepath.Join(dir, ServerSettingsFile))
 			_ = os.Symlink("/etc/passwd", filepath.Join(dir, ServerSettingsFile))

@@ -196,6 +196,7 @@
   "mods.settings.edit.default_empty": "Domyślnie w modyfikacji: puste",
   "mods.settings.edit.default_color": "Domyślnie w modyfikacji: {color}, krycie {alpha}",
   "mods.settings.edit.retry": "Spróbuj ponownie",
+  "mods.settings.edit.another_site": "Ta strona została otwarta z innej witryny, na przykład ze strony logowania, więc Foreman potrzebuje jeszcze jednego kliknięcia, zanim uruchomi grę, aby odczytać ustawienia.",
   "mods.settings.edit.upload_link": "Prześlij mod-settings.dat na karcie Modyfikacje",
   "mods.settings.edit.unreadable": "Foreman nie może odczytać pliku mod-settings.dat tego świata, więc nie może pokazać ustawień.",
   "mods.settings.edit.run.no_image": "Obraz gry dla Factorio {version} nie jest pobrany, a Foreman potrzebuje go do odczytania ustawień modyfikacji. Należy pobrać obraz gry i spróbować ponownie.",

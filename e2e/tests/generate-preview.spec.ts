@@ -870,7 +870,7 @@ test.describe("without script", () => {
 
   test("Preview map shows every planet and a link opens the picture", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!);
-    await openNewMap(page);
+    await openNewMap(page, { noScript: true });
     await expect(section(page)).toHaveCount(0);
     await page.getByRole("button", { name: "Preview map" }).click();
     await expect(planetPictures(page)).toHaveCount(5);
@@ -889,9 +889,10 @@ test.describe("without script", () => {
   // mods no longer add.
   test("Preview map keeps the step bar and the gone controls", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!);
-    const id = await openNewMap(page);
+    const id = await openNewMap(page, { noScript: true });
     writeFileSync(join(foreman.dataDir, "worlds", id, "config", "map-gen-settings.json"), JSON.stringify({ autoplace_controls: { "fake-ore": { frequency: 1, size: 1, richness: 1 } } }));
     await page.goto(newMapPath(id));
+    await page.locator("#newmap-wait").click();
     await expect(page.locator("#newmap-gone")).toContainText("fake-ore", { timeout: 60_000 });
     await expect(page.locator("#flow-steps")).toContainText("Mod settings (none)");
     await page.getByRole("button", { name: "Preview map" }).click();

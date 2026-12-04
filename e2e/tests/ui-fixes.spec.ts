@@ -96,7 +96,7 @@ test.describe("Generate", () => {
     await page.getByLabel("Username").fill("admin");
     await page.getByLabel("Password").fill("correct horse battery");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await openNewMap(page);
+    await openNewMap(page, { noScript: true });
     await expect(page.locator(".preview-placeholder")).toBeHidden();
     await context.close();
   });

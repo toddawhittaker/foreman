@@ -543,7 +543,7 @@ func TestPublicDownloadsLiftDeadlinesOnlyWhileServingAFile(t *testing.T) {
 // again in 5 seconds, and a place frees when a download ends.
 func TestPublicDownloadsAreLimitedToFour(t *testing.T) {
 	p := newPublicRig(t)
-	big := make([]byte, 8<<20)
+	big := bigModZip(t, "big", "1.0.0", 8<<20)
 	if err := os.WriteFile(filepath.Join(p.modsDir(p.id), "big_1.0.0.zip"), big, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -594,7 +594,7 @@ func TestPublicDownloadThatStallsIsCutOff(t *testing.T) {
 	// put back.
 	shortIdle(t, 300*time.Millisecond)
 	p := newPublicRig(t)
-	big := make([]byte, 8<<20)
+	big := bigModZip(t, "big", "1.0.0", 8<<20)
 	if err := os.WriteFile(filepath.Join(p.modsDir(p.id), "big_1.0.0.zip"), big, 0o600); err != nil {
 		t.Fatal(err)
 	}

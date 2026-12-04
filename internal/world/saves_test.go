@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -507,5 +508,138 @@ func TestAddSaveRefusedKeepsThePlayersRecord(t *testing.T) {
 	got, err := m.ReadPlayersRecord(id)
 	if err != nil || string(got) != string(record) {
 		t.Fatalf("record after refused uploads: %q, %v", got, err)
+	}
+}
+
+// SPEC 5.11: no upload overwrites a save, even one the running game wrote
+// after AddSave looked for the name. The game's bytes survive and the
+// upload is refused.
+func TestAddSaveKeepsASaveTheGameWroteMeanwhile(t *testing.T) {
+	m, _ := newTestManager(t)
+	id, dir := madeWorld(t, m)
+	final := filepath.Join(dir, SavesDir, "race.zip")
+	game := saveZip(t, "the game's own save")
+	old := beforeAddSaveCommit
+	beforeAddSaveCommit = func() {
+		if err := os.WriteFile(final, game, 0o600); err != nil {
+			t.Error(err)
+		}
+	}
+	t.Cleanup(func() { beforeAddSaveCommit = old })
+
+	if err := m.AddSave(id, "race.zip", uploadTemp(t, m, id, "upload")); !errors.Is(err, ErrSaveExists) {
+		t.Fatalf("AddSave over the game's save: %v, want ErrSaveExists", err)
+	}
+	b, err := os.ReadFile(final) //nolint:gosec // a test temp file
+	if err != nil || !bytes.Equal(b, game) {
+		t.Fatalf("the game's save became %q, %v", b, err)
+	}
+	assertSavesFolder(t, dir, "race.zip")
+}
+
+// CommitNew refuses an occupied name and leaves both files alone.
+func TestCommitNewNeverReplaces(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	if err := os.WriteFile(filepath.Join(dir, "final"), []byte("first"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, PrefixPartial+"x"), []byte("second"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CommitNew(root, PrefixPartial+"x", "final"); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("CommitNew over a file: %v, want fs.ErrExist", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "final")); string(b) != "first" { //nolint:gosec // a test temp file
+		t.Errorf("final became %q", b)
+	}
+	if err := CommitNew(root, PrefixPartial+"x", "other"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "other")); string(b) != "second" { //nolint:gosec // a test temp file
+		t.Errorf("other is %q", b)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, PrefixPartial+"x")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("temp left behind: %v", err)
+	}
+}
+
+// failLink makes every hard link fail with err for the rest of the test, as
+// on a volume without hard links.
+func failLink(t *testing.T, err error) {
+	t.Helper()
+	old := commitLink
+	commitLink = func(*os.Root, string, string) error { return err }
+	t.Cleanup(func() { commitLink = old })
+}
+
+// SPEC 6.8: on a volume without hard links CommitNew still publishes the
+// temp file by rename, and still never replaces a file already there.
+func TestCommitNewRenamesWhenLinksFail(t *testing.T) {
+	failLink(t, &os.LinkError{Op: "link", Err: syscall.EPERM})
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	for name, body := range map[string]string{"final": "first", PrefixPartial + "x": "second"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := CommitNew(root, PrefixPartial+"x", "final"); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("CommitNew over a file: %v, want fs.ErrExist", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "final")); string(b) != "first" { //nolint:gosec // a test temp file
+		t.Errorf("final became %q", b)
+	}
+	if err := CommitNew(root, PrefixPartial+"x", "other"); err != nil {
+		t.Fatalf("CommitNew without hard links: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "other")); string(b) != "second" { //nolint:gosec // a test temp file
+		t.Errorf("other is %q", b)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, PrefixPartial+"x")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("temp left behind: %v", err)
+	}
+}
+
+// SPEC 6.8: a save upload works on a volume without hard links.
+func TestAddSaveWithoutHardLinks(t *testing.T) {
+	failLink(t, &os.LinkError{Op: "link", Err: syscall.EPERM})
+	m, _ := newTestManager(t)
+	id, dir := madeWorld(t, m)
+	temp := uploadTemp(t, m, id, "new data")
+	if err := m.AddSave(id, "up.zip", temp); err != nil {
+		t.Fatalf("AddSave without hard links: %v", err)
+	}
+	assertSavesFolder(t, dir, "up.zip")
+}
+
+// Once the link publishes the file, a temp file that cannot be removed is
+// left for startup to clear; the commit still succeeds.
+func TestCommitNewSucceedsWhenTheTempRemoveFails(t *testing.T) {
+	old := commitRemove
+	commitRemove = func(*os.Root, string) error { return errors.New("remove failed") }
+	t.Cleanup(func() { commitRemove = old })
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	if err := os.WriteFile(filepath.Join(dir, PrefixPartial+"x"), []byte("data"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CommitNew(root, PrefixPartial+"x", "final"); err != nil {
+		t.Fatalf("CommitNew: %v, want success once the file is published", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "final")); string(b) != "data" { //nolint:gosec // a test temp file
+		t.Errorf("final is %q", b)
 	}
 }

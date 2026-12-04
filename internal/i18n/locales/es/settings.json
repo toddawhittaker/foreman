@@ -81,6 +81,7 @@
   "settings.raw.label": "Contenido de {file}",
   "settings.raw.hint": "Un objeto JSON, de hasta {size}. Foreman comprueba las claves que conoce y guarda las demás tal como están.",
   "settings.raw.secrets": "La contraseña de la partida, la contraseña de factorio.com y el token no se muestran aquí. Se conservan mientras este texto no dé un valor nuevo a una clave. Un valor vacío los quita.",
+  "settings.raw.secrets_removed": "La contraseña o el token que escribiste se quitó para no mostrarlo de nuevo. Escríbelo otra vez antes de guardar.",
   "settings.raw.unreadable": "Foreman no puede leer {file} como JSON, así que no se muestra su texto, por si contiene una contraseña. Al guardar se sustituye todo el archivo.",
   "settings.err.with_line": "{problem} La línea dice: {text}",
   "settings.err.syntax": "Línea {line}: esto no es JSON válido. Comprueba si aquí falta una coma, unas comillas o un corchete.",

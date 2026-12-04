@@ -257,6 +257,22 @@ func serve(cfg *config.Config) error {
 	if err != nil {
 		return err
 	}
+	return serveHTTP(ctx, srv, ln, handler.Close)
+}
+
+// shutdownLimit is how long serveHTTP waits for requests to end once it stops.
+const shutdownLimit = 10 * time.Second
+
+// serveHTTP runs srv on ln until ctx ends, then shuts it down (SPEC 14.3).
+// closeLive ends the live pages, which never finish on their own. The
+// server then stops taking requests and the ones still running, such as a
+// map preview with its helper container, have their contexts cancelled, as
+// if their browsers had left. serveHTTP waits up to shutdownLimit for them
+// to return, so their clean-up runs while the store and Docker are there.
+func serveHTTP(ctx context.Context, srv *http.Server, ln net.Listener, closeLive func()) error {
+	requests, cancelRequests := context.WithCancel(context.Background())
+	defer cancelRequests()
+	srv.BaseContext = func(net.Listener) context.Context { return requests }
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
 	select {
@@ -264,12 +280,15 @@ func serve(cfg *config.Config) error {
 		return err
 	case <-ctx.Done():
 	}
-	// Live pages never finish on their own, so they end before the server
-	// waits for its requests to finish.
-	handler.Close()
-	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	closeLive()
+	shutdown, cancel := context.WithTimeout(context.Background(), shutdownLimit)
 	defer cancel()
-	if err := srv.Shutdown(shutdown); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	stopped := make(chan error, 1)
+	// Shutdown closes the listener first; the running requests are
+	// cancelled once it has begun, then it waits for them.
+	go func() { stopped <- srv.Shutdown(shutdown) }()
+	cancelRequests()
+	if err := <-stopped; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil

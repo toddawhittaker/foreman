@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/toddawhittaker/foreman/internal/savefile"
 )
 
 var importLimits = WorldFileLimits{Save: 1 << 20, Mod: 1 << 20}
@@ -536,5 +538,113 @@ func TestWorldFileFailsPartway(t *testing.T) {
 	worldsHoldOnly(t, m)
 	if list, _ := m.List(context.Background()); len(list) != 0 {
 		t.Errorf("worlds %v", list)
+	}
+}
+
+// SPEC 5.14: on a case-folding volume two entries that differ only in case
+// land on one file. The second must not replace the first: the import is
+// refused and no world appears. The hook stands in for such a volume by
+// taking the name just before the entry is published.
+func TestWorldFileEntryCollisionRefused(t *testing.T) {
+	m, _ := newTestManager(t)
+	old := beforeExtractCommit
+	beforeExtractCommit = func(dst *os.Root, name string) {
+		if name == "saves/b.zip" {
+			if err := dst.WriteFile(name, []byte("the other spelling"), 0o600); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	t.Cleanup(func() { beforeExtractCommit = old })
+
+	temp := stageImport(t, m, importZip(t, goodWorldFile()))
+	if _, err := m.ImportWorldFile(context.Background(), temp, "W", importLimits); !errors.Is(err, ErrWorldFileBad) {
+		t.Fatalf("err %v, want ErrWorldFileBad", err)
+	}
+	worldsHoldOnly(t, m)
+	if list, _ := m.List(context.Background()); len(list) != 0 {
+		t.Errorf("worlds %v", list)
+	}
+}
+
+// overBudgetSave is a real save padded to one entry more than any save
+// reader reads, so a reader without the limit would read it.
+func overBudgetSave(t *testing.T) []byte {
+	t.Helper()
+	real, err := zip.OpenReader(filepath.Join("..", "savefile", "testdata", "2.0.77-no-space-age.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = real.Close() }()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, f := range real.File {
+		if err := zw.Copy(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := len(real.File); i <= savefile.MaxZipEntries; i++ {
+		if _, err := zw.CreateHeader(&zip.FileHeader{Name: "s/" + strconv.Itoa(i), Method: zip.Store}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// SPEC 14.6: a save inside a world file gets the same zip directory limits
+// as every save reader, before the world exists, so no later pre-start
+// check or export builds an over-budget directory from it.
+func TestWorldFileRefusesAnOverBudgetSave(t *testing.T) {
+	m, _ := newTestManager(t)
+	entries := append(goodWorldFile(), importEntry{name: "saves/huge.zip", body: overBudgetSave(t), method: zip.Store})
+	temp := stageImport(t, m, importZip(t, entries))
+	lim := WorldFileLimits{Save: 64 << 20, Mod: 1 << 20}
+	if _, err := m.ImportWorldFile(context.Background(), temp, "W", lim); !errors.Is(err, ErrWorldFileBad) {
+		t.Fatalf("err %v, want ErrWorldFileBad", err)
+	}
+	worldsHoldOnly(t, m)
+}
+
+// SPEC 14.6: a world file of few entries whose comments make its directory
+// larger than savefile.MaxZipDirBytes is refused before it is read; the
+// same file with short comments is read.
+func TestWorldFileRefusesAHugeDirectoryOfFewEntries(t *testing.T) {
+	build := func(comment int) []byte {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		c := strings.Repeat("c", comment)
+		add := func(e importEntry) {
+			h := &zip.FileHeader{Name: e.name, Method: zip.Store, Modified: importTime, Comment: c}
+			if e.mode != 0 {
+				h.SetMode(e.mode)
+			}
+			w, err := zw.CreateHeader(h)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write(e.body); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, e := range goodWorldFile() {
+			add(e)
+		}
+		for _, name := range bigDirNames("mods/folder-mod/f") {
+			add(importEntry{name: name})
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	m, _ := newTestManager(t)
+	if _, err := m.ReadWorldFile(stageImport(t, m, build(10)), importLimits); err != nil {
+		t.Fatalf("short comments: %v", err)
+	}
+	if _, err := m.ReadWorldFile(stageImport(t, m, build(0xffff)), importLimits); !errors.Is(err, ErrWorldFileBad) {
+		t.Fatalf("long comments: %v, want ErrWorldFileBad", err)
 	}
 }

@@ -81,6 +81,7 @@
   "settings.raw.label": "Obsah {file}",
   "settings.raw.hint": "Jeden objekt JSON, nejvýše {size}. Foreman kontroluje klíče, které zná, a ostatní ukládá beze změny.",
   "settings.raw.secrets": "Heslo hry, heslo k factorio.com a token se zde nezobrazují. Zůstanou zachovány, dokud tento text klíči nedá novou hodnotu. Prázdná hodnota je odstraní.",
+  "settings.raw.secrets_removed": "Zadané heslo nebo token byly odstraněny, aby se znovu nezobrazily. Před uložením je potřeba je zadat znovu.",
   "settings.raw.unreadable": "Foreman nemůže přečíst {file} jako JSON, proto se jeho text nezobrazuje, protože by mohl obsahovat heslo. Uložení nahradí celý soubor.",
   "settings.err.with_line": "{problem} Řádek zní: {text}",
   "settings.err.syntax": "Řádek {line}: toto není platný JSON. Je třeba zkontrolovat, zda zde nechybí čárka, uvozovka nebo závorka.",

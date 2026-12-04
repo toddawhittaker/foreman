@@ -181,6 +181,7 @@
   "mods.settings.edit.default_empty": "Valor predeterminado del mod: vacío",
   "mods.settings.edit.default_color": "Valor predeterminado del mod: {color}, opacidad {alpha}",
   "mods.settings.edit.retry": "Intentar de nuevo",
+  "mods.settings.edit.another_site": "Esta página se abrió desde otro sitio, como una página de inicio de sesión, así que Foreman necesita un clic más antes de ejecutar el juego para leer los ajustes.",
   "mods.settings.edit.upload_link": "Subir mod-settings.dat en la pestaña Mods",
   "mods.settings.edit.unreadable": "Foreman no puede leer el mod-settings.dat de este mundo, así que no puede mostrar los ajustes.",
   "mods.settings.edit.run.no_image": "La imagen del juego para Factorio {version} no está descargada, y Foreman la necesita para leer los ajustes de los mods. Descarga la imagen del juego y luego inténtalo de nuevo.",

@@ -3,9 +3,11 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -748,6 +750,12 @@ func (s *server) online(ctx context.Context, id string) Online {
 		o.Names = append(o.Names, pl.Name)
 	}
 	return o
+}
+
+// seen is the roster as a preview showed it, for its confirm to compare
+// (SPEC 21.8): whether it was asked and read, and who was on, in any order.
+func (o Online) seen() string {
+	return fmt.Sprintf("%v|%v|%q", o.Asked, o.Failed, slices.Sorted(slices.Values(o.Names)))
 }
 
 // Text names who is online.

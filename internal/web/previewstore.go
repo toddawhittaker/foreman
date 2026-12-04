@@ -36,13 +36,16 @@ const maxStarMapBytes = 8 << 20
 // territories once they are read, and each planet's resource amounts once
 // counted. bytes counts them all.
 type previewEntry struct {
-	token       string
-	key         previewKey // the settings drawn
-	name        string     // the world name typed, for download names
-	seed        string
-	expires     time.Time
-	planets     []string // in the order drawn
-	images      map[string][]byte
+	token   string
+	key     previewKey // the settings drawn
+	name    string     // the world name typed, for download names
+	seed    string
+	expires time.Time
+	planets []string // in the order drawn
+	images  map[string][]byte
+	// flat are the planets whose picture is almost all one color, worked
+	// out once as each picture is kept (SPEC 5.6).
+	flat        map[string]bool
 	territories *territory.Result
 	size        int                         // the side, in pixels, of the pictures the territories are read for
 	resources   map[string]*resource.Result // by planet
@@ -105,6 +108,13 @@ func (p *previewStore) missing(user int64, key previewKey, name string, planets 
 // planets are kept in order, the world's planet order (its catalogue's), so
 // a planet drawn again after a change of its own settings keeps its place.
 func (p *previewStore) add(user int64, key previewKey, name, seed string, images []game.PNG, order []string) (string, error) {
+	// Each new picture is decoded once, here, outside the lock.
+	flat := make([]bool, len(images))
+	for i, im := range images {
+		if len(im.Data) <= game.MaxPreviewPNG {
+			flat[i] = oneColor(im.Data)
+		}
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	e := p.joinLocked(user, key, seed)
@@ -118,11 +128,15 @@ func (p *previewStore) add(user int64, key previewKey, name, seed string, images
 	if grown > maxPreviewBytes {
 		return "", errors.New("the preview pictures are too large")
 	}
-	for _, im := range images {
+	if e.flat == nil {
+		e.flat = map[string]bool{}
+	}
+	for i, im := range images {
 		if _, had := e.images[im.Planet]; !had {
 			e.planets = append(e.planets, im.Planet)
 		}
 		e.images[im.Planet] = im.Data
+		e.flat[im.Planet] = flat[i]
 	}
 	// A planet not in order goes last; the sort is stable, so a nil order changes nothing.
 	at := func(pl string) int {
@@ -221,15 +235,16 @@ func (p *previewStore) joinLocked(user int64, key previewKey, seed string) *prev
 	p.sweepLocked()
 	e, ok := p.byUser[user]
 	if !ok {
-		return &previewEntry{token: newToken(), key: key, seed: seed, images: map[string][]byte{}}
+		return &previewEntry{token: newToken(), key: key, seed: seed, images: map[string][]byte{}, flat: map[string]bool{}}
 	}
 	if e.key.all != key.all {
-		n := &previewEntry{token: newToken(), key: key, seed: seed, images: map[string][]byte{}}
+		n := &previewEntry{token: newToken(), key: key, seed: seed, images: map[string][]byte{}, flat: map[string]bool{}}
 		same := func(pl string) bool { return e.key.planet(pl) == key.planet(pl) }
 		for _, pl := range e.planets {
 			if same(pl) {
 				n.planets = append(n.planets, pl)
 				n.images[pl] = e.images[pl]
+				n.flat[pl] = e.flat[pl]
 				n.bytes += len(e.images[pl])
 			}
 		}
@@ -253,6 +268,7 @@ func (p *previewStore) joinLocked(user int64, key previewKey, seed string) *prev
 	// place. The picture bytes, territories and counts are shared; they never change.
 	c := *e
 	c.images, c.planets, c.resources = maps.Clone(e.images), slices.Clone(e.planets), maps.Clone(e.resources)
+	c.flat = maps.Clone(e.flat)
 	return &c
 }
 
@@ -290,6 +306,13 @@ func (p *previewStore) get(token string, user int64, planet string) ([]byte, boo
 	}
 	png, ok := e.images[planet]
 	return png, ok
+}
+
+// oneColor reports whether the planet's picture in the user's preview under
+// token is almost all one color, as worked out when it was kept.
+func (p *previewStore) oneColor(token string, user int64, planet string) bool {
+	e, ok := p.entry(token, user)
+	return ok && e.flat[planet]
 }
 
 func (p *previewStore) sweepLocked() {

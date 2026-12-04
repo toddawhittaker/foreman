@@ -493,6 +493,8 @@
   "server.switch.players_lead": "Spieler könnten {world} nicht beitreten:",
   "server.switch.no_from": "Das Formular sagt nicht, welche Welt aktiv ist. Geh zurück, lade die Seite neu und versuche es erneut.",
   "server.switch.note_refused": "{world} ist weiterhin die aktive Welt, und nichts hat sich geändert.",
+  "server.switch.refused": "Die Welt, zu der gewechselt werden soll, hat jetzt Probleme, die die Seite nicht gezeigt hat, deshalb hat Foreman nicht gewechselt, und nichts hat sich geändert. Lies sie unten, bevor du dich entscheidest.",
+  "server.switch.refused_word": "Abgelehnt:",
   "server.switch.note_presented": "{world} ist jetzt die aktive Welt, aber der Wechsel wurde nicht beendet.",
   "server.switch.note_none": "Es wurde nichts gewechselt. {world} ist weiterhin die aktive Welt.",
   "server.switch.moved": "{world} ist jetzt die aktive Welt.",

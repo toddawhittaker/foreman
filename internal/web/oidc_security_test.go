@@ -31,6 +31,17 @@ func TestOIDCCallbackFromAnotherSignInIsRefused(t *testing.T) {
 	if n := o.tr.calls.Load() - calls; n != 0 {
 		t.Errorf("a callback bound to another browser made %d calls to the provider", n)
 	}
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == oidcCookie {
+			t.Errorf("the refusal touched the browser's binding cookie: %+v", c)
+		}
+	}
+	// A callback with no state at all leaves it alone too.
+	for _, c := range o.get(PathOIDCCallback, withCookie(victimCookie)).Result().Cookies() {
+		if c.Name == oidcCookie {
+			t.Errorf("a callback with no state touched the binding cookie: %+v", c)
+		}
+	}
 	if has, _ := o.store.HasUsers(context.Background()); has {
 		t.Error("a refused callback created a user")
 	}

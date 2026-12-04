@@ -413,3 +413,25 @@ func TestCheckHonoursTheContext(t *testing.T) {
 		t.Errorf("logins %d, want 0", srv.Logins())
 	}
 }
+
+// SPEC 14.8: a retired client is done for good. It sends nothing more,
+// not even a login, where its game was.
+func TestRetiredClientSendsNothing(t *testing.T) {
+	srv := rcontest.Start(t, rcontest.Config{Password: testPassword})
+	c := newClient(t, srv.Addr())
+	if _, err := c.Exec(ctxWithTimeout(t, 5*time.Second), "/players"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Retire(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Exec(ctxWithTimeout(t, 5*time.Second), "/players"); !errors.Is(err, rcon.ErrRetired) {
+		t.Fatalf("err = %v, want ErrRetired", err)
+	}
+	if n := srv.Logins(); n != 1 {
+		t.Errorf("logins = %d, want only the first", n)
+	}
+	if n := len(srv.Commands()); n != 1 {
+		t.Errorf("commands = %d, want only the first", n)
+	}
+}

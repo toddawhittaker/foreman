@@ -212,13 +212,19 @@ func TestSwitchAnywayRefusedWhenNotAllowed(t *testing.T) {
 		if rep.StatusCode != http.StatusConflict {
 			t.Errorf("%v: status %d", v, rep.StatusCode)
 		}
-		g.wantContains("changed page", rep.body, "changed since the page showed it", "The world has no save.")
+		// The page says "Refused", as the audit entry does (SPEC 7.13).
+		g.wantContains("refused page", rep.body, `id="action-changed" tabindex="-1" autofocus>`,
+			"</strong> Refused: The world to switch to now has problems the page did not show", "The world has no save.")
+		g.wantMissing("refused page", rep.body, "changed since the page showed it")
 	}
 	if list, _ := g.worlds.Snapshots(a); len(list) != 0 {
 		t.Errorf("a refused switch took snapshots: %+v", list)
 	}
-	if n := len(g.audit()); n != 0 {
-		t.Errorf("a switch sent back to its page was audited: %+v", g.audit())
+	// Each was a switch the pre-start check refused, so each is audited as
+	// one (SPEC 7.13, 12.9).
+	if got := g.audit(); len(got) != 2 || got[0].Action != game.AuditSwitchRefused || got[1].Action != game.AuditSwitchRefused ||
+		got[0].WorldID != a || !strings.Contains(got[0].Detail, "from "+a+" to "+b) {
+		t.Errorf("audit after two refused switches: %+v", got)
 	}
 }
 

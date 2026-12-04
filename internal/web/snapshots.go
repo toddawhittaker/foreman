@@ -415,6 +415,13 @@ func (s *server) handleRestore(w http.ResponseWriter, r *http.Request, u store.U
 	}
 	var before world.Snapshot
 	var err error
+	// A restore confirmed for a deleted world acts only on a deleted world:
+	// the controller checks so again under the world's lock, so another
+	// admin's restore in between is not restored over (SPEC 5.10, 6.5).
+	restore := s.game.Restore
+	if p.Deleted {
+		restore = s.game.RestoreDeleted
+	}
 	switch {
 	case p.Running || p.Active:
 		// A stopped game has nobody to warn, so it takes the default countdown.
@@ -430,14 +437,14 @@ func (s *server) handleRestore(w http.ResponseWriter, r *http.Request, u store.U
 		}
 		id, snap, by := p.WorldID, p.Snapshot.Name, actor(u)
 		s.begin(w, r, id, true, func(ctx context.Context) actionResult {
-			before, err := s.game.Restore(ctx, id, by, snap, stop)
+			before, err := restore(ctx, id, by, snap, stop)
 			res := s.finish(id, game.AuditRestore, err)
 			res.Restored, res.Undo = snap, before.Name
 			return res
 		})
 		return
 	default:
-		before, err = s.game.Restore(r.Context(), p.WorldID, actor(u), p.Snapshot.Name, game.StopOptions{Countdown: s.stopCountdown(r.Context())})
+		before, err = restore(r.Context(), p.WorldID, actor(u), p.Snapshot.Name, game.StopOptions{Countdown: s.stopCountdown(r.Context())})
 	}
 	if err != nil {
 		if before.Name == "" {

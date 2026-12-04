@@ -74,6 +74,9 @@ const (
 // io.ReaderAt rather than a path so the caller decides how the file is
 // opened and locked, and so tests and the fuzzer can pass bytes.
 func Read(r io.ReaderAt, size int64) (Save, error) {
+	if err := CheckZipDir(r, size); err != nil {
+		return Save{}, err
+	}
 	zr, err := zip.NewReader(r, size)
 	if err != nil {
 		return Save{}, ErrNotZip

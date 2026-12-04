@@ -83,7 +83,10 @@ type behaviour struct {
 	// on a map that has not yet run a second (internal/game's real-game
 	// test, step 4).
 	blankTime bool
-	oom       bool // every start is killed by the out-of-memory killer while loading mods
+	// joinAfterAsk is a player who joins just after the next /players
+	// online is answered, "" for none.
+	joinAfterAsk string
+	oom          bool // every start is killed by the out-of-memory killer while loading mods
 	// holdRestart keeps Docker's restart policy from starting the game
 	// again; held is the ID of a container whose restart waits for that.
 	holdRestart bool

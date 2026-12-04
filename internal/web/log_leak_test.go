@@ -87,8 +87,11 @@ func runLogLeak(t *testing.T, text bool) {
 	}
 	rig.wantRedirectHome(rig.post(gamePath(id, "start"), url.Values{}))
 	rig.waitPage(running)
-	if err := fake.Join(game.ContainerName(id), player); err != nil {
-		t.Fatal(err)
+	// The second player's name is the game password (SPEC 14.8).
+	for _, p := range []string{player, gamePW} {
+		if err := fake.Join(game.ContainerName(id), p); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	apiOnFor(t, hn)
@@ -105,7 +108,7 @@ func runLogLeak(t *testing.T, text bool) {
 	hn.get(path)
 
 	deadline := time.Now().Add(15 * time.Second)
-	for !strings.Contains(out.String(), "player joined") {
+	for strings.Count(out.String(), "player joined") < 2 {
 		if time.Now().After(deadline) {
 			t.Fatalf("no player joined line:\n%s", out.String())
 		}
@@ -144,8 +147,8 @@ func runLogLeak(t *testing.T, text bool) {
 		}
 		if strings.Contains(line, "player joined") {
 			joined++
-			if !strings.Contains(line, "bob\ufffd[31m\ufffdevil") {
-				t.Errorf("the player's name is not cleaned in its field: %q", line)
+			if !strings.Contains(line, "bob\ufffd[31m\ufffdevil") && !strings.Contains(line, game.Mask) {
+				t.Errorf("the player's name is not cleaned or masked in its field: %q", line)
 			}
 		}
 		if strings.Contains(line, "zqlog-path") {
@@ -155,7 +158,7 @@ func runLogLeak(t *testing.T, text bool) {
 			}
 		}
 	}
-	if joined != 1 || request != 1 {
-		t.Errorf("%d player joined lines and %d request lines for the forged path, want 1 each:\n%s", joined, request, logs)
+	if joined != 2 || request != 1 {
+		t.Errorf("%d player joined lines and %d request lines for the forged path, want 2 and 1:\n%s", joined, request, logs)
 	}
 }

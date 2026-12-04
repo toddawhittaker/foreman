@@ -180,7 +180,7 @@ test.describe("without script", () => {
   test.use({ javaScriptEnabled: false });
 
   test("each tip's text shows under its field and the button is hidden", { tag: "@looks" }, async ({ page }) => {
-    await openNewMap(page);
+    await openNewMap(page, { noScript: true });
     await expect(timeText(page)).toBeVisible();
     await expect(timeText(page)).toContainText("Controls how fast evolution increases over time.");
     await expect(page.locator("#mg-start-tip")).toBeVisible();

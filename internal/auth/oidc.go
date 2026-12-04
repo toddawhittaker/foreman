@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -140,13 +141,22 @@ func (o *OIDC) fetchProvider(ctx context.Context) (*oidc.Provider, error) {
 	// must outlive the request that happened to discover it.
 	p, err := oidc.NewProvider(o.with(context.WithoutCancel(ctx)), o.set.Issuer)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrOIDCUnavailable, err)
+		// The library's error can quote the provider's answer: an error
+		// page's body or the issuer it named. Only fixed words go on, since
+		// the caller logs this, but for the network error under a failed
+		// fetch, such as a refused connection, which no answer is in and
+		// which an operator needs to debug (SPEC 14.8, 14.14).
+		var netErr *url.Error
+		if errors.As(err, &netErr) {
+			return nil, fmt.Errorf("%w: the discovery document could not be fetched: %w", ErrOIDCUnavailable, netErr.Err)
+		}
+		return nil, fmt.Errorf("%w: the discovery answer was refused", ErrOIDCUnavailable)
 	}
 	var doc struct {
 		Keys string `json:"jwks_uri"`
 	}
 	if err := p.Claims(&doc); err != nil {
-		return nil, fmt.Errorf("%w: read the discovery document: %w", ErrOIDCUnavailable, err)
+		return nil, fmt.Errorf("%w: the discovery document is unreadable", ErrOIDCUnavailable)
 	}
 	// An http endpoint would carry the client secret or the keys in the clear.
 	for _, u := range []string{p.Endpoint().AuthURL, p.Endpoint().TokenURL, doc.Keys} {
@@ -194,8 +204,8 @@ type OIDCIdentity struct {
 }
 
 // Finish trades the code for an ID token and checks it: signature, issuer,
-// audience, expiry, the nonce Begin made, and the required group in the
-// groups claim (SPEC 12.7).
+// audience, authorized party, expiry, the nonce Begin made, and the
+// required group in the groups claim (SPEC 12.7).
 func (o *OIDC) Finish(ctx context.Context, code, verifier, nonce string) (OIDCIdentity, error) {
 	refused := func(step string) (OIDCIdentity, error) {
 		return OIDCIdentity{}, fmt.Errorf("%w: %s", ErrOIDCRefused, step)
@@ -223,9 +233,23 @@ func (o *OIDC) Finish(ctx context.Context, code, verifier, nonce string) (OIDCId
 	var claims struct {
 		Username string   `json:"preferred_username"`
 		Groups   []string `json:"groups"`
+		AZP      *string  `json:"azp"`
 	}
 	if err := id.Claims(&claims); err != nil {
 		return refused("the ID token's claims are unreadable")
+	}
+	// The library accepts any token whose audience includes Foreman, and
+	// one issuer alias. A token meant for another client as well, or vouched
+	// for under another issuer name, is not Foreman's, and the account link
+	// is keyed by the issuer string (SPEC 12.7, 14.1).
+	if id.Issuer != o.set.Issuer {
+		return refused("the ID token's issuer is not the configured one")
+	}
+	if len(id.Audience) != 1 || id.Audience[0] != o.set.ClientID {
+		return refused("the ID token's audience is not Foreman alone")
+	}
+	if claims.AZP != nil && *claims.AZP != o.set.ClientID {
+		return refused("the ID token's authorized party is not Foreman")
 	}
 	if id.Subject == "" {
 		return refused("the ID token has no subject")

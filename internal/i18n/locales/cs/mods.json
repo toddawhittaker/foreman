@@ -196,6 +196,7 @@
   "mods.settings.edit.default_empty": "Výchozí hodnota modu: prázdné",
   "mods.settings.edit.default_color": "Výchozí hodnota modu: {color}, krytí {alpha}",
   "mods.settings.edit.retry": "Zkusit znovu",
+  "mods.settings.edit.another_site": "Tato stránka byla otevřena z jiného webu, například z přihlašovací stránky, proto Foreman potřebuje ještě jedno kliknutí, než spustí hru a přečte nastavení.",
   "mods.settings.edit.upload_link": "Nahrát mod-settings.dat na kartě Mody",
   "mods.settings.edit.unreadable": "Foreman nemůže přečíst soubor mod-settings.dat tohoto světa, a proto nemůže zobrazit nastavení.",
   "mods.settings.edit.run.no_image": "Obraz hry pro Factorio {version} není stažený a Foreman ho potřebuje ke čtení nastavení modů. Je třeba stáhnout obraz hry a zkusit to znovu.",

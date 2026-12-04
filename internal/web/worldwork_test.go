@@ -23,7 +23,7 @@ func TestOneRuleForWhatRunsOnAWorld(t *testing.T) {
 		got := map[string]bool{
 			"world page":   s.worldWork(id).working(),
 			"mods tab":     mods.Working,
-			"delete check": !s.deleteBusy(id).IsZero(),
+			"delete check": !s.deleteBusy(id, s.worldName).IsZero(),
 		}
 		for where, runs := range got {
 			if runs != want {

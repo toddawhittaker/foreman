@@ -134,6 +134,36 @@ func TestDeletedSingleRestoreReturnsToDeletedWorlds(t *testing.T) {
 		`data-drop="restored-world restored-snap restored-undo"`)
 }
 
+// SPEC 5.10, 6.5: the single restore page confirmed a deleted world, so
+// its restore acts only on a deleted world. Another admin restores the same
+// world just before this request takes the world's lock: this one is then
+// refused under the lock, and only the other's restore is done and
+// recorded.
+func TestDeletedSingleRestoreRefusesAWorldRestoredMeanwhile(t *testing.T) {
+	r := newDeletedRig(t)
+	snap := r.newest(r.second)
+	other := true
+	r.worlds.SetLockYield(func(id string) func() {
+		if id == r.second && other {
+			other = false
+			if _, err := r.ctrl.Restore(context.Background(), id, game.Actor{Username: "bob"}, snap.Name, game.StopOptions{}); err != nil {
+				t.Errorf("the other admin's restore: %v", err)
+			}
+		}
+		return func() {}
+	})
+	rep := r.post(restorePath(r.second, snap.Name), url.Values{})
+	if rep.StatusCode == http.StatusSeeOther {
+		t.Errorf("restore: %d to %q, want it refused", rep.StatusCode, rep.Header.Get("Location"))
+	}
+	if other {
+		t.Fatal("the restore never took the world's lock")
+	}
+	if got := r.auditsOf(game.AuditRestore); len(got) != 1 || got[0].Username != "bob" {
+		t.Errorf("restore audit %+v, want only the other admin's", got)
+	}
+}
+
 // Decision 2 (2026-11-28): Restore on the ticked worlds confirms them all
 // on one page, naming the snapshot each comes back from, and leaves out a
 // live world or a value that is not an id.

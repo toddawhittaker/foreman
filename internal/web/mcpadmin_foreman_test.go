@@ -2,10 +2,12 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"html"
 	"io"
 	"log/slog"
 	"maps"
+	"net/http"
 	"net/netip"
 	"strings"
 	"sync/atomic"
@@ -625,9 +627,16 @@ func TestMCPWebhookPushover(t *testing.T) {
 	}
 	check("add", res, out)
 	id := hook["id"]
-	res, out = r.run(t, "change_webhook", map[string]any{"webhook_id": id, "user_key": newUsr})
-	if res.IsError {
-		t.Errorf("change: %s", resultText(res))
+	changeArgs := map[string]any{"webhook_id": id, "user_key": newUsr}
+	res, out = r.run(t, "change_webhook", changeArgs)
+	if res.IsError || out["done"] != false || out[confirmCodeKey] == nil {
+		t.Errorf("change preview: %s %s", resultText(res), asJSON(out))
+	}
+	check("change preview", res, out)
+	code, _ = out[confirmCodeKey].(string)
+	res, out = r.run(t, "change_webhook", withCode(changeArgs, code))
+	if res.IsError || out["done"] != true {
+		t.Errorf("change: %s %s", resultText(res), asJSON(out))
 	}
 	check("change", res, out)
 	res, out = r.run(t, "foreman_settings", map[string]any{})
@@ -835,8 +844,8 @@ func TestMCPWebhookRefusesNameOfRefusedAddress(t *testing.T) {
 }
 
 // SPEC 21.8, 14.12: a change_webhook code is refused when the webhook
-// changed after its preview, even when it is now a Pushover webhook, whose
-// key changes take no confirm: the keys the preview ignored are not saved.
+// changed after its preview, even when it is now a Pushover webhook: the
+// keys the preview ignored are not saved.
 func TestMCPChangeWebhookMovedToPushover(t *testing.T) {
 	r := newForemanRig(t, keyed)
 	ctx := context.Background()
@@ -898,4 +907,89 @@ func TestMCPWebhookConfirmLooksUpOnce(t *testing.T) {
 	if n := calls.Load(); n != 1 {
 		t.Errorf("the confirmed change looked the name up %d times, want 1", n)
 	}
+}
+
+// SPEC 14.12, 21.8, 23.6: a new Pushover key, or a change to Pushover,
+// changes where events go, so it takes the confirm, over MCP and REST: the
+// first call changes neither the stored webhook nor the audit log, and the
+// code saves it once. A change of events or language alone takes one call.
+func TestMCPWebhookPushoverKeysTakeTheConfirm(t *testing.T) {
+	r := newForemanRig(t, keyed)
+	ctx := context.Background()
+	const tok, usr = "mcpTOKENsecret4417", "mcpUSERsecret9921" //nolint:gosec // made up, to prove they never leak
+	push, err := r.n.Add(ctx, notify.Setup{Preset: notify.Pushover, AppToken: secret.New(tok), UserKey: secret.New(usr), Events: defaultEvents(), Lang: "en"}, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	disc, err := r.n.Add(ctx, notify.Setup{Preset: notify.Discord, URL: secret.New(hookURL), Events: defaultEvents(), Lang: "en"}, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	apiOnFor(t, r.harness)
+	u, _, _ := r.store.UserByUsername(ctx, "alice")
+	restSecret, _ := apiToken(t, r.harness, u, "Script", auth.ScopeAdmin)
+	rest := func(args map[string]any) (int, apiAnswer) {
+		b, _ := json.Marshal(args)
+		rec := apiReq(r.harness, http.MethodPost, toolPath("change_webhook"), string(b), bearer(restSecret))
+		return rec.Code, decodeAnswer(t, rec)
+	}
+	stored := func(id int64) notify.Webhook {
+		h, err := r.n.Get(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	for _, c := range []struct {
+		name string
+		id   int64
+		args map[string]any
+	}{
+		{"new user key", push.ID, map[string]any{"user_key": "otherUSER77"}},
+		{"new application token", push.ID, map[string]any{"app_token": "otherTOKEN77"}},
+		{"to pushover", disc.ID, map[string]any{"preset": "pushover", "app_token": "convTOKEN88", "user_key": "convUSER88"}}, //nolint:gosec // made up, to prove they never leak
+	} {
+		for _, transport := range []string{"mcp", "rest"} {
+			args := map[string]any{"webhook_id": c.id}
+			for k, v := range c.args {
+				args[k] = v
+			}
+			before, audits := stored(c.id), r.auditCount()
+			var code string
+			if transport == "mcp" {
+				res, out := r.run(t, "change_webhook", args)
+				if res.IsError || out["done"] != false || !strings.Contains(asJSON(out["will"]), "api.pushover.net") {
+					t.Fatalf("%s over %s: the first call did not preview: %s %s", c.name, transport, resultText(res), asJSON(out))
+				}
+				code, _ = out[confirmCodeKey].(string)
+			} else {
+				status, a := rest(args)
+				if status != http.StatusOK || a.Result["done"] != false {
+					t.Fatalf("%s over %s: the first call did not preview: %d %+v", c.name, transport, status, a)
+				}
+				code, _ = a.Result[confirmCodeKey].(string)
+			}
+			if after := stored(c.id); after.Revision != before.Revision || r.auditCount() != audits || code == "" {
+				t.Fatalf("%s over %s: the preview changed something: revision %d to %d, audits %d to %d", c.name, transport, before.Revision, after.Revision, audits, r.auditCount())
+			}
+			args[confirmCodeKey] = code
+			if transport == "mcp" {
+				if res, out := r.run(t, "change_webhook", args); res.IsError || out["done"] != true {
+					t.Fatalf("%s over %s: confirm: %s %s", c.name, transport, resultText(res), asJSON(out))
+				}
+			} else if status, a := rest(args); status != http.StatusOK || a.Result["done"] != true {
+				t.Fatalf("%s over %s: confirm: %d %+v", c.name, transport, status, a)
+			}
+			if after := stored(c.id); after.Revision != before.Revision+1 || after.Preset != notify.Pushover {
+				t.Errorf("%s over %s: confirm saved revision %d, preset %s", c.name, transport, after.Revision, after.Preset)
+			}
+		}
+	}
+	// Events or language alone keep the destination, so one call saves them.
+	before := stored(push.ID)
+	res, out := r.run(t, "change_webhook", map[string]any{"webhook_id": push.ID, "events": []string{"crash"}, "lang": "de"})
+	if res.IsError || out["done"] != true || stored(push.ID).Revision != before.Revision+1 {
+		t.Errorf("events and language: %s %s", resultText(res), asJSON(out))
+	}
+	r.wantNoSecrets("pushover keys", resultText(res))
 }

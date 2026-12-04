@@ -478,6 +478,8 @@
   "server.switch.players_lead": "玩家将无法加入 {world}：",
   "server.switch.no_from": "表单没有说明哪个世界是活动世界。请返回，刷新页面，然后重试。",
   "server.switch.note_refused": "{world} 仍是活动世界，没有任何改变。",
+  "server.switch.refused": "要切换到的世界现在有页面未显示的问题，因此 Foreman 没有切换，也没有任何改变。请在选择之前阅读下面的问题。",
+  "server.switch.refused_word": "已拒绝：",
   "server.switch.note_presented": "{world} 现在是活动世界，但切换没有完成。",
   "server.switch.note_none": "没有切换任何内容。{world} 仍是活动世界。",
   "server.switch.moved": "{world} 现在是活动世界。",

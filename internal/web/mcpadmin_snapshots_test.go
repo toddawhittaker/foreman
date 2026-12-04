@@ -99,7 +99,7 @@ func TestMCPRestoreSnapshot(t *testing.T) {
 	if res.IsError || out["done"] != false || out["snapshot"] != "Before restore" || out[confirmCodeKey] == "" {
 		t.Fatalf("preview: %s %s", resultText(res), asJSON(out))
 	}
-	if !strings.Contains(asJSON(out["will"]), `First, take a snapshot of Base, labeled \"Before restore\"`) {
+	if !strings.Contains(asJSON(out["will"]), `First, take a snapshot of world base, labeled \"Before restore\"`) {
 		t.Errorf("will: %s", asJSON(out["will"]))
 	}
 	if dataDigest(t, g.worlds.Dirs()) != digest || len(g.audit()) != audits {
@@ -443,5 +443,5 @@ func TestBulkWillMatchesThePage(t *testing.T) {
 		{WorldID: "base", WorldName: "Base", Snapshot: snap, Rollback: "2.0.77"},
 		{WorldID: "base", WorldName: "Base", Snapshot: world.Snapshot{Name: "20261102T130000Z", Manifest: world.Manifest{Label: "Two", Reason: world.ReasonManual, TakenAt: snap.TakenAt}}},
 	}}
-	wantWill(t, bulkWill(p), pageText(t, p))
+	wantWill(t, bulkWill(p), pageText(t, idNamed(p)))
 }

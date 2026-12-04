@@ -35,6 +35,13 @@ const mcpWriteTime = mcpActionWait + 15*time.Second
 // which toolCallResult counts as an error rather than a refusal.
 const mcpFaultText = "foreman could not "
 
+// isFaultText reports whether a tool error's text is mcpFail's, Foreman's
+// own fault: the REST API answers it 500 and telemetry counts it as an
+// error (SPEC 23.5, 24.9). The match is case-sensitive, so a refusal
+// Foreman words itself, such as "Foreman could not reach the game over
+// RCON", stays a refusal.
+func isFaultText(text string) bool { return strings.HasPrefix(text, mcpFaultText) }
+
 // mcpFault is the tool error for a fault Foreman cannot word, said only in
 // general terms; mcpFail and mcpWorldFail give it.
 func mcpFault(what string) error {
@@ -313,7 +320,7 @@ func toolCallResult(res mcp.Result, err error) telemetry.APIResult {
 		return telemetry.APIOK
 	}
 	for _, c := range r.Content {
-		if t, ok := c.(*mcp.TextContent); ok && strings.HasPrefix(t.Text, mcpFaultText) {
+		if t, ok := c.(*mcp.TextContent); ok && isFaultText(t.Text) {
 			return telemetry.APIError
 		}
 	}

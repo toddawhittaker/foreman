@@ -24,7 +24,7 @@ func (g *modsRig) flowWorld() string {
 // flowForm reads step 3's form part and the values a browser would post.
 func (g *modsRig) flowForm(id string) (string, url.Values) {
 	g.t.Helper()
-	rep := g.do(http.MethodGet, flowModSettingsPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}})
+	rep := g.do(http.MethodGet, flowModSettingsPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "HX-Request": {"true"}})
 	if rep.StatusCode != http.StatusOK {
 		g.t.Fatalf("form: %d\n%s", rep.StatusCode, rep.body)
 	}
@@ -38,7 +38,7 @@ func TestFlowModSettingsShowsTheStartupSettings(t *testing.T) {
 	id := g.flowWorld()
 	fakeDefs(t, fmtestSettingDefs(t), nil)
 	g.writeSettingsFile(id, gameFile(t, "2.0.77"))
-	page := g.get(flowModSettingsPath(id))
+	page := g.fromHere(flowModSettingsPath(id))
 	wantIn(t, "page", page, `hx-get="`+flowModSettingsPath(id)+`/form"`, `href="`+flowModSettingsPath(id)+`" aria-current="step"`,
 		`<a href="`+newMapPath(id)+`" id="flow-modsettings-skip">`)
 	body, v := g.flowForm(id)
@@ -46,8 +46,8 @@ func TestFlowModSettingsShowsTheStartupSettings(t *testing.T) {
 	if strings.Contains(body, fieldOf("fm-glo-int", modsettings.RuntimeGlobal)) || v["map"] != nil {
 		t.Error("step 3 shows the map settings of the mods")
 	}
-	// Without script the page waits and comes whole.
-	wantIn(t, "waited page", g.get(flowModSettingsPath(id)+"?wait=1"), `id="`+fieldOf("fm-sta-int", modsettings.Startup)+`"`)
+	// Without script the button's post has the page come whole.
+	wantIn(t, "waited page", g.readFirst(flowModSettingsPath(id)).body, `id="`+fieldOf("fm-sta-int", modsettings.Startup)+`"`)
 }
 
 // SPEC 5.6: saving writes the change and goes on to step 4; saving nothing
@@ -126,11 +126,11 @@ func TestFlowModSettingsSkipsItselfWhenThereIsNothing(t *testing.T) {
 		}
 	}
 	fakeDefs(t, &game.ModSettingDefs{Defs: runtimeOnly, Defaults: defs.Defaults}, nil)
-	rep := g.do(http.MethodGet, flowModSettingsPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}})
+	rep := g.do(http.MethodGet, flowModSettingsPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "HX-Request": {"true"}})
 	if rep.Header.Get("HX-Redirect") != skippedPath(id) {
 		t.Errorf("form part: %d, HX-Redirect %q", rep.StatusCode, rep.Header.Get("HX-Redirect"))
 	}
-	g.wantRedirectTo(skippedPath(id), g.do(http.MethodGet, flowModSettingsPath(id)+"?wait=1", nil, http.Header{"Cookie": {g.cookie.String()}}))
+	g.wantRedirectTo(skippedPath(id), g.readFirst(flowModSettingsPath(id)))
 }
 
 // SPEC 5.6: a world whose map is made has no step 3.
@@ -192,21 +192,22 @@ func TestFlowModSettingsSkipSaysWhy(t *testing.T) {
 		return g.do(http.MethodGet, path, nil, http.Header{"Cookie": {g.cookie.String()}}).body
 	}
 	wantIn(t, "skipped step 4", get(skipped), `id="newmap-skipped"`, `class="flow-step flow-step--skipped"`)
-	wantIn(t, "skipped step 4 without script", get(skipped+"&"+newMapWaitQuery+"=1"), `id="newmap-skipped"`)
+	wantIn(t, "skipped step 4 without script", g.readFirst(newMapPath(bare)).body, `id="generate-form"`)
+	wantIn(t, "skipped step 4 without script", g.do(http.MethodPost, newMapPath(bare)+"/form?"+newMapSkippedQuery+"=1", nil, http.Header{"Cookie": {g.cookie.String()}}).body, `id="newmap-skipped"`)
 	if strings.Contains(get(newMapPath(bare)), `id="newmap-skipped"`) {
 		t.Error("step 4 opened directly shows the skip note")
 	}
 }
 
 // SPEC 5.6, 9.6: without script step 3 loads as the mod settings page does:
-// the loading words show only while a request runs, and a link has the
-// server read the form first, with no self-refresh.
+// the loading words show only while a request runs, and a button posts to
+// have the server read the form first, with no self-refresh.
 func TestFlowModSettingsLoadsWithoutScriptAsTheSettingsPage(t *testing.T) {
 	g := newModsRig(t, false)
 	id := g.flowWorld()
 	fakeDefs(t, fmtestSettingDefs(t), nil)
-	body := g.get(flowModSettingsPath(id))
-	wantIn(t, "step 3", body, `<div class="wait mod-settings-loading" role="status">`, `<a href="`+flowModSettingsPath(id)+`?wait=1" id="mod-settings-wait">`)
+	body := g.fromHere(flowModSettingsPath(id))
+	wantIn(t, "step 3", body, `<div class="wait mod-settings-loading" role="status">`, `<form method="post" action="`+flowModSettingsPath(id)+`/form"><button type="submit" id="mod-settings-wait">`)
 	if strings.Contains(body, `http-equiv="refresh"`) {
 		t.Error("step 3 refreshes itself")
 	}

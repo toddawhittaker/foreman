@@ -39,7 +39,10 @@ type NewMapPage struct {
 	Why i18n.Msg
 	// Loading is the page without its form, which the script loads after it.
 	Loading bool
-	Form    NewMapForm
+	// AskFirst leaves out the script's load: the form is read only once
+	// the button asks, since the request may be another site's (SPEC 14.7).
+	AskFirst bool
+	Form     NewMapForm
 	// CanPreview is true when this Foreman can make map previews.
 	CanPreview bool
 	Preview    *PreviewView
@@ -194,6 +197,15 @@ func (p NewMapPage) WaitPath() string {
 	return newMapPath(p.World.ID) + "?" + newMapWaitQuery + "=1"
 }
 
+// ReadPath is where the button posts for the page with its form, keeping
+// step 3's skip note.
+func (p NewMapPage) ReadPath() string {
+	if p.Skipped {
+		return newMapPath(p.World.ID) + "/form?" + newMapSkippedQuery + "=1"
+	}
+	return newMapPath(p.World.ID) + "/form"
+}
+
 // skippedPath is step 4 after step 3 passed itself on.
 func skippedPath(id string) string { return newMapPath(id) + "?" + newMapSkippedQuery + "=1" }
 
@@ -286,6 +298,10 @@ func flowSteps(id string, current int, noModSettings bool) []FlowStep {
 func (s *server) newMapRoutes() {
 	s.flowModSettingsRoutes()
 	s.handleLong("GET "+PathNewMap, s.requireUser(s.handleNewMap))
+	// Reading the planet list can start a game run, so a browser without
+	// script, or a page that asked first, posts for the form.
+	s.mux.HandleFunc("GET "+PathNewMap+"/form", s.requireUser(s.handleNewMapFormNav))
+	s.handleLong("POST "+PathNewMap+"/form", s.requireUser(s.handleNewMapRead))
 	s.handleUpload("POST "+PathNewMap, fixedLimit(generateFormLimit), s.requireUser(s.handleNewMapSave))
 	s.handleUpload("POST "+PathNewMap+"/refresh", fixedLimit(generateFormLimit), s.requireUser(s.handleNewMapRefresh))
 }
@@ -341,20 +357,55 @@ func newMapInput(sum world.Summary, cat mapgen.Catalogue) mapInput {
 
 // handleNewMap shows step 4. Without wait the page comes at once, and its
 // script loads the form, which waits for the world's planet list; without
-// script the page reloads itself with wait (SPEC 5.6, 17.19).
+// script a button posts for it. Reading the list can start a game run, so
+// a request that cannot be told from another site's navigation gets the
+// page with only the button, wait or not (SPEC 5.6, 14.7, 17.19).
 func (s *server) handleNewMap(w http.ResponseWriter, r *http.Request, u store.User) {
 	p, ok := s.newMapWorld(w, r, u)
 	if !ok {
 		return
 	}
-	q := r.URL.Query()
-	p.Skipped = q.Get(newMapSkippedQuery) != ""
-	if q.Get(newMapWaitQuery) == "" {
-		p.Loading = true
+	p.Skipped = r.URL.Query().Get(newMapSkippedQuery) != ""
+	if r.URL.Query().Get(newMapWaitQuery) == "" || !mayStartRun(r) {
+		p.Loading, p.AskFirst = true, !mayStartRun(r)
 		p.CanPreview = s.previewer != nil
 		s.page(w, r, http.StatusOK, u.Username, p)
 		return
 	}
+	s.newMapWithForm(w, r, u, p)
+}
+
+// handleNewMapRead is step 4 with the form read first, for a browser
+// without script or a page that asked first. It is a post, so the
+// cross-origin check keeps another site's page from starting the run
+// (SPEC 5.6, 14.7).
+func (s *server) handleNewMapRead(w http.ResponseWriter, r *http.Request, u store.User) {
+	p, ok := s.newMapWorld(w, r, u)
+	if !ok {
+		return
+	}
+	p.Skipped = r.URL.Query().Get(newMapSkippedQuery) != ""
+	s.newMapWithForm(w, r, u, p)
+}
+
+// handleNewMapFormNav sends a navigation to where the button posts, such
+// as the language menu's way back from the page the post answered, to
+// the page.
+func (s *server) handleNewMapFormNav(w http.ResponseWriter, r *http.Request, u store.User) {
+	p, ok := s.newMapWorld(w, r, u)
+	if !ok {
+		return
+	}
+	to := newMapPath(p.World.ID)
+	if r.URL.Query().Get(newMapSkippedQuery) != "" {
+		to = skippedPath(p.World.ID)
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
+}
+
+// newMapWithForm answers with step 4 and its form, read from the world's
+// planet list, which can take a game run.
+func (s *server) newMapWithForm(w http.ResponseWriter, r *http.Request, u store.User, p NewMapPage) {
 	cat, why, fix := s.catalogue(r.Context(), r, p.World)
 	p.Builtin, p.BuiltinFix = why, fix
 	in := newMapInput(p.World, cat)

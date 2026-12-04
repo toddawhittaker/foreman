@@ -166,7 +166,7 @@ func TestDownloadPortalDownAndRawErrorLeaks(t *testing.T) {
 }
 
 func TestRequestErrorRemovesSecrets(t *testing.T) {
-	err := requestError(errors.New(`bad Location "https://x/?token=`+url.QueryEscape("a+b/c")+`&u=bob" for a+b/c`), "a+b/c", "bob")
+	err := requestError(errors.New(`bad Location "https://x/?token=` + url.QueryEscape("a+b/c") + `&u=bob" for a+b/c`))
 	if s := err.Error(); strings.Contains(s, "a+b") || strings.Contains(s, "%2F") || strings.Contains(s, "bob") || !errors.Is(err, ErrUnreachable) {
 		t.Errorf("%v", err)
 	}

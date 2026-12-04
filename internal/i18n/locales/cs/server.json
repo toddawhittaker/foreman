@@ -508,6 +508,8 @@
   "server.switch.players_lead": "Hráči by se nemohli připojit ke světu {world}:",
   "server.switch.no_from": "Formulář neuvádí, který svět je aktivní. Je třeba vrátit se, znovu načíst stránku a zkusit to znovu.",
   "server.switch.note_refused": "{world} je stále aktivní svět a nic se nezměnilo.",
+  "server.switch.refused": "Svět, na který se má přepnout, má nyní problémy, které stránka nezobrazila, proto Foreman nepřepnul a nic se nezměnilo. Před volbou je třeba si je přečíst níže.",
+  "server.switch.refused_word": "Odmítnuto:",
   "server.switch.note_presented": "{world} je nyní aktivní svět, ale přepnutí nebylo dokončeno.",
   "server.switch.note_none": "Nic nebylo přepnuto. {world} je stále aktivní svět.",
   "server.switch.moved": "{world} je nyní aktivní svět.",

@@ -327,3 +327,30 @@ func TestCheckDoesNotKeepSessionAlive(t *testing.T) {
 		t.Error("the session outlived its idle limit")
 	}
 }
+
+// SPEC 12.12: a session whose condition no longer holds is not stored and
+// sets no cookie; one whose condition holds is stored under its token's
+// hash, as Start stores one.
+func TestStartIfSetsACookieOnlyForAStoredSession(t *testing.T) {
+	m, _, _ := setup(false)
+	rec := httptest.NewRecorder()
+	started, err := m.StartIf(context.Background(), rec, func(context.Context, string, time.Time) (bool, error) {
+		return false, nil
+	})
+	if err != nil || started || len(rec.Result().Cookies()) != 0 {
+		t.Fatalf("refused: started=%v err=%v cookies %v", started, err, rec.Result().Cookies())
+	}
+	var stored string
+	rec = httptest.NewRecorder()
+	started, err = m.StartIf(context.Background(), rec, func(_ context.Context, h string, _ time.Time) (bool, error) {
+		stored = h
+		return true, nil
+	})
+	cs := rec.Result().Cookies()
+	if err != nil || !started || len(cs) != 1 {
+		t.Fatalf("stored: started=%v err=%v cookies %v", started, err, cs)
+	}
+	if sum := sha256.Sum256([]byte(cs[0].Value)); stored != hex.EncodeToString(sum[:]) {
+		t.Error("the stored hash is not the cookie token's")
+	}
+}

@@ -30,6 +30,8 @@ type fakeGame struct {
 	cancels    int
 	countdown  chan error
 	entered    chan struct{}
+	// onPlayers, when set, runs while Players is being answered.
+	onPlayers func()
 }
 
 func newFakeGame() *fakeGame {
@@ -46,6 +48,12 @@ func (f *fakeGame) Status(string) game.Status {
 }
 
 func (f *fakeGame) Players(context.Context, string) ([]game.Player, error) {
+	f.mu.Lock()
+	hook := f.onPlayers
+	f.mu.Unlock()
+	if hook != nil {
+		hook() // the question is in flight
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.players, f.playersErr
@@ -149,13 +157,15 @@ func (c *clock) set(t time.Time) {
 }
 
 type rig struct {
-	t     *testing.T
-	s     *Scheduler
-	g     *fakeGame
-	emits *emits
-	clock *clock
-	st    *store.Store
-	ctx   context.Context
+	t *testing.T
+	// onActive, when set, runs while the active world is being looked up.
+	onActive func()
+	s        *Scheduler
+	g        *fakeGame
+	emits    *emits
+	clock    *clock
+	st       *store.Store
+	ctx      context.Context
 }
 
 // at is a time on 2026-11-12 in UTC.
@@ -180,6 +190,9 @@ func newRig(t *testing.T, now time.Time, r *store.RestartSchedule) *rig {
 		Game: x.g, Store: st, Notifier: x.emits, Now: x.clock.Now,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Active: func(context.Context) (string, string, bool, error) {
+			if x.onActive != nil {
+				x.onActive()
+			}
 			return "w1", "Family base", true, nil
 		},
 	})
@@ -241,7 +254,7 @@ func TestRunsWhenNobodyIsOnline(t *testing.T) {
 	}
 	x.g.waitEntered(t)
 	x.g.set(func(f *fakeGame) {
-		if f.stops[0] != (game.StopOptions{Countdown: 60 * time.Second, WarnEmpty: true, OnlyRunning: true}) {
+		if f.stops[0] != (game.StopOptions{Countdown: 60 * time.Second, WarnEmpty: true, OnlyRunning: true, CancelIfOnline: true}) {
 			t.Errorf("stop = %+v, want a 60 s warning even with nobody online", f.stops[0])
 		}
 		if f.starts[0].Anyway {

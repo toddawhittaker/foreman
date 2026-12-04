@@ -95,7 +95,8 @@ type consoleHistory struct {
 }
 
 // cutUTF8 cuts s to at most n bytes, never inside a character, and reports
-// whether it cut anything.
+// whether it cut anything. A cut result is a copy, so keeping it does not
+// keep the whole of s in memory.
 func cutUTF8(s string, n int) (string, bool) {
 	if len(s) <= n {
 		return s, false
@@ -103,7 +104,7 @@ func cutUTF8(s string, n int) (string, bool) {
 	for n > 0 && !utf8.RuneStart(s[n]) {
 		n--
 	}
-	return s[:n], true
+	return strings.Clone(s[:n]), true
 }
 
 func newConsoleHistory() *consoleHistory {
@@ -112,7 +113,8 @@ func newConsoleHistory() *consoleHistory {
 
 // A reply of only blank lines, such as the game's /time on a map that has
 // not yet run a second, is kept as no reply, so the page says so (SPEC 8.4).
-func (h *consoleHistory) add(id string, e consoleEntry) {
+// It returns the entry as kept.
+func (h *consoleHistory) add(id string, e consoleEntry) consoleEntry {
 	if strings.TrimSpace(e.Reply) == "" {
 		e.Reply = ""
 	}
@@ -124,6 +126,7 @@ func (h *consoleHistory) add(id string, e consoleEntry) {
 		list = list[len(list)-historyEntries:]
 	}
 	h.byWorld[id] = list
+	return e
 }
 
 // forget drops a deleted world's entries.
@@ -269,6 +272,8 @@ func (s *server) handleConsoleLog(w http.ResponseWriter, r *http.Request, u stor
 	name := "foreman-" + logFileName.ReplaceAllString(sum.ID, "_") + "-log.txt"
 	h := w.Header()
 	h.Set("Content-Type", "text/plain; charset=utf-8")
+	// The log holds player text; no browser may read it as anything else.
+	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	h.Set("Cache-Control", "no-store")
 	_, _ = w.Write([]byte(b.String()))
@@ -330,9 +335,7 @@ func (s *server) sendConsole(ctx context.Context, id string, by game.Actor, comm
 	if hidesReply(command) {
 		reply = game.Mask
 	}
-	e := consoleEntry{Command: shown, Reply: reply}
-	s.console.add(id, e)
-	return e, i18n.Msg{}, nil
+	return s.console.add(id, consoleEntry{Command: shown, Reply: reply}), i18n.Msg{}, nil
 }
 
 // handleConsoleSend sends one command and records it (SPEC 8.4, 12.9).

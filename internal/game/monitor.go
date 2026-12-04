@@ -55,7 +55,7 @@ func (c *Controller) shutdown() {
 		w.mu.Lock()
 		rc := w.rc
 		w.mu.Unlock()
-		closeRCON(rc)
+		retireRCON(rc)
 	}
 }
 
@@ -209,7 +209,11 @@ func (c *Controller) observe(w *worldRun, cont *docker.Container, ops uint64, re
 	}
 	var old, stale *rcon.Client
 	var end runEnd
-	defer func() { closeRCON(old); closeRCON(stale); c.trackRunEnd(w.id, end) }() // runs after the unlock below
+	// old belonged to a container that is gone, so it is retired. stale
+	// belongs to a run that ended in the same container: a Docker restart
+	// keeps the container and its RCON address, and takeRunLocked keeps
+	// w.rc for the next run to dial, so it is closed, not retired.
+	defer func() { retireRCON(old); closeRCON(stale); c.trackRunEnd(w.id, end) }() // runs after the unlock below
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.opDone != nil || w.ops != ops {
@@ -471,7 +475,7 @@ func (c *Controller) attach(w *worldRun, cont docker.Container, ops uint64) {
 			old = c.dropContainerLocked(w)
 		}
 		w.mu.Unlock()
-		closeRCON(old)
+		retireRCON(old)
 		if warn {
 			c.log.Warn("cannot watch the game, so its log is not shown", "world", w.id, "error", err)
 		}
@@ -484,7 +488,7 @@ func (c *Controller) attach(w *worldRun, cont docker.Container, ops uint64) {
 	var old *rcon.Client
 	reattached := false
 	defer func() {
-		closeRCON(old)
+		retireRCON(old)
 		if reattached {
 			c.trackReattach(w.id)
 		}
@@ -555,7 +559,7 @@ func (c *Controller) probeInGame(w *worldRun, cid string, rc *rcon.Client) {
 
 // dropContainerLocked forgets the current container: its log follower
 // ends. It returns the container's RCON connection, which the caller
-// closes with closeRCON once w.mu is released. w.mu is held.
+// retires with retireRCON once w.mu is released. w.mu is held.
 func (c *Controller) dropContainerLocked(w *worldRun) *rcon.Client {
 	if w.followCancel != nil {
 		w.followCancel()
@@ -802,10 +806,14 @@ func (c *Controller) relayLine(w *worldRun, cid, text string) (ev Event, loaded 
 			if ev.Kind == KindPlayerLeft {
 				e, msg = notify.PlayerLeave, "player left"
 			}
-			c.emitLocked(w, notify.Message{Event: e, Player: ev.Player})
+			// The game reports the name, which may hold a world secret,
+			// so a name that does is hidden whole (SPEC 14.8). The joins
+			// record keeps it as written, to match the online list.
+			player := SafePlayerName(ev.Player, w.secrets...)
+			c.emitLocked(w, notify.Message{Event: e, Player: player})
 			// The name is the player's own text, so it goes in a field
 			// (SPEC 15.3, 15.5).
-			c.log.Info(msg, "world", w.id, "player", ev.Player)
+			c.log.Info(msg, "world", w.id, "player", player)
 		}
 	default:
 		publish = false
@@ -818,9 +826,11 @@ func (c *Controller) relayLine(w *worldRun, cid, text string) (ev Event, loaded 
 }
 
 // redact hides the world's secrets and any secret a printed command set,
-// for text that a page may show (SPEC 8.6, 14.8). w.mu is held.
+// for text that a page may show (SPEC 8.6, 14.8). The command goes first:
+// a known secret inside the command's words would otherwise hide the
+// command and leave the new value it sets. w.mu is held.
 func (w *worldRun) redact(s string) string {
-	return maskSecretCommand(Redact(s, w.secrets...))
+	return Redact(maskSecretCommand(s), w.secrets...)
 }
 
 // saveName reads the save's name from the unredacted line, so a short
