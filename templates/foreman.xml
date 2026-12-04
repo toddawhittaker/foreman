@@ -4,7 +4,6 @@
   <Repository>ghcr.io/toddawhittaker/foreman:1.0.0</Repository>
   <Registry>https://github.com/toddawhittaker/foreman/pkgs/container/foreman</Registry>
   <Network>foreman-game</Network>
-  <Shell>sh</Shell>
   <Privileged>false</Privileged>
   <Support>https://github.com/toddawhittaker/foreman/issues</Support>
   <Project>https://github.com/toddawhittaker/foreman</Project>
