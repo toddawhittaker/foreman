@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>foreman-socket-proxy</Name>
+  <Repository>ghcr.io/tecnativa/docker-socket-proxy:v0.5.0</Repository>
+  <Registry>https://github.com/Tecnativa/docker-socket-proxy/pkgs/container/docker-socket-proxy</Registry>
+  <Network>foreman-docker</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/toddawhittaker/foreman/issues</Support>
+  <Project>https://github.com/Tecnativa/docker-socket-proxy</Project>
+  <Overview>The Docker socket proxy for Foreman. It holds the Docker socket and passes on only the requests Foreman needs. Install it before Foreman, on the foreman-docker network, and never publish its port: anything that can reach it controls the host.</Overview>
+  <Category>Tools:</Category>
+  <TemplateURL>https://raw.githubusercontent.com/toddawhittaker/foreman/main/templates/foreman-socket-proxy.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/toddawhittaker/foreman/main/docs/brand/foreman-logo.webp</Icon>
+  <ExtraParams/>
+  <PostArgs/>
+  <Config Name="Docker socket" Target="/var/run/docker.sock" Default="/var/run/docker.sock" Mode="ro" Description="The host's Docker socket, read-only." Type="Path" Display="advanced" Required="true" Mask="false">/var/run/docker.sock</Config>
+  <Config Name="Containers" Target="CONTAINERS" Default="1" Description="Lets Foreman list, create, start, stop and remove containers." Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>
+  <Config Name="Images" Target="IMAGES" Default="1" Description="Lets Foreman inspect images and pull an exact game version." Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>
+  <Config Name="Post" Target="POST" Default="1" Description="Allows the requests that change something, such as starting a container." Type="Variable" Display="advanced" Required="true" Mask="false">1</Config>
+  <Config Name="Events" Target="EVENTS" Default="1" Description="Lets Foreman see why a game stopped, such as running out of memory. Recommended." Type="Variable" Display="advanced" Required="false" Mask="false">1</Config>
+</Container>

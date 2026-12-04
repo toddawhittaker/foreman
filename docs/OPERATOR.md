@@ -261,6 +261,50 @@ Start it:
 docker compose up -d
 ```
 
+### On Unraid
+
+Unraid installs one container per template, so Foreman comes as two
+templates in `templates/`: `foreman-socket-proxy.xml` for the socket proxy
+and `foreman.xml` for Foreman. Together they set up the same two
+containers, networks and settings as the compose file above. Neither is
+listed in Community Applications yet, so you add them by hand.
+
+1. In **Settings → Docker**, stop Docker, set **Preserve user defined
+   networks** to **Yes**, and start Docker again. Without it, Unraid
+   removes the networks below when Docker restarts.
+2. In the Unraid terminal, make the two networks and the data folder:
+
+   ```sh
+   docker network create foreman-docker
+   docker network create foreman-game
+   mkdir -p /mnt/user/appdata/foreman
+   chown 845:845 /mnt/user/appdata/foreman
+   ```
+
+   `foreman-docker` holds only Foreman and the socket proxy, and
+   `foreman-game` holds only Foreman and the game (section 4).
+3. Copy both templates into `/boot/config/plugins/dockerMan/templates-user/`:
+
+   ```sh
+   cd /boot/config/plugins/dockerMan/templates-user/
+   wget https://raw.githubusercontent.com/toddawhittaker/foreman/main/templates/foreman-socket-proxy.xml
+   wget https://raw.githubusercontent.com/toddawhittaker/foreman/main/templates/foreman.xml
+   ```
+
+4. In **Docker → Add Container**, pick **foreman-socket-proxy** from the
+   template list and apply it. Leave its network as `foreman-docker`, and
+   do not add a port.
+5. Add **foreman** the same way. Set its image to the newest release
+   (section 2), and fill in the join address and the secret key, which
+   work as in the compose file. Its extra parameters put it on
+   `foreman-game` as well and apply the same limits as the compose file:
+   read-only, no capabilities, no new privileges.
+6. On the Docker page, keep foreman-socket-proxy above foreman and turn
+   autostart on for both, so the proxy is up before Foreman starts.
+
+The game containers Foreman makes appear on the Docker page without
+templates of their own. Manage them from Foreman, not from Unraid.
+
 ## 6. Optional: behind a reverse proxy
 
 A reverse proxy in front of Foreman gives you HTTPS, and it can also sign
