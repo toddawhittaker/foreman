@@ -3989,8 +3989,10 @@ for Nauvis, Vulcanus, Gleba, Fulgora, Aquilo, the solar system edge and the
 shattered planet, and none for the sun. An SVG image cannot carry a
 referrer policy of its own, so while the switch is on every page that may load
 the wiki's pictures sends `Referrer-Policy: no-referrer`, and the wiki is told no page address. The
-page's `Content-Security-Policy` is `frame-ancestors 'none'; img-src 'self'
-data:`, plus `https://wiki.factorio.com` after `data:` only while the switch
+page's `Content-Security-Policy` is `frame-ancestors 'none'; script-src
+'self'; base-uri 'none'; img-src 'self' data:`, so a page runs no inline
+script (an icon that does not load turns into its name by Foreman's own
+script, #1335), plus `https://wiki.factorio.com` after `data:` only while the switch
 is on, and never on a public page (ADR 0035). A switch that cannot be read counts as
 off (P1).
 **Mod icons are not an outbound request** (#914, ADR 0037). A mod's own icon

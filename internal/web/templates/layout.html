@@ -5,7 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="{{if eq .Theme "auto"}}dark light{{else}}{{.Theme}}{{end}}">
-<meta name="htmx-config" content='{"includeIndicatorStyles":false}'>
+{{- /* htmx may not eval attribute code (hx-on, js: values), so injected markup has no way around the page's script-src (#1335). */}}
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false}'>
 <title>{{if .Failed}}{{t "common.error.label"}} {{end}}{{template "title" .}} – Foreman</title>
 <link rel="icon" href="{{static "icons/icon-16.png"}}" sizes="16x16" type="image/png">
 <link rel="icon" href="{{static "icons/icon-32.png"}}" sizes="32x32" type="image/png">

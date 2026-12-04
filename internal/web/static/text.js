@@ -61,3 +61,21 @@
     });
   };
 })();
+
+// An object icon (modsettings.ShowModIcons, ShowWikiIcons) that does not
+// load turns into its name, its alt text, so the page never shows a broken
+// image (SPEC 14.10). This sits here, not in an onerror attribute, so the
+// page policy can refuse inline script. An error event does not bubble, so
+// the listener catches it on the way down; an image that failed before this
+// script ran is found by its state.
+(() => {
+  "use strict";
+  const icon = "img.rt-obj-icon";
+  const fallBack = (img) => img.replaceWith(img.alt);
+  document.addEventListener("error", (e) => {
+    if (e.target instanceof HTMLImageElement && e.target.matches(icon)) fallBack(e.target);
+  }, true);
+  for (const img of document.querySelectorAll(icon)) {
+    if (img.complete && img.naturalWidth === 0) fallBack(img);
+  }
+})();

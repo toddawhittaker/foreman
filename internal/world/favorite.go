@@ -38,13 +38,14 @@ const favoriteFormat = 1
 
 // Refusals of the favorite functions. None names a file's contents.
 var (
-	ErrFavoriteNameEmpty  = errors.New("enter a name for the favorite")
-	ErrFavoriteNameBad    = fmt.Errorf("the favorite's name must be at most %d characters, with no control characters", MaxFavoriteName)
-	ErrFavoriteNameTaken  = errors.New("another favorite already has this name. Choose a different name")
-	ErrFavoriteBroken     = errors.New("this favorite's files are damaged or too big, so Foreman will not use it")
-	ErrBadServerSettings  = errors.New("the server settings are not one JSON object")
-	ErrModSettingsTooBig  = errors.New("mod-settings.dat is too big")
-	ErrWorldSettingsBroke = errors.New("the world's server settings are not valid JSON, so no favorite was made. Fix them on the Settings tab first")
+	ErrFavoriteNameEmpty     = errors.New("enter a name for the favorite")
+	ErrFavoriteNameBad       = fmt.Errorf("the favorite's name must be at most %d characters, with no control characters", MaxFavoriteName)
+	ErrFavoriteNameTaken     = errors.New("another favorite already has this name. Choose a different name")
+	ErrFavoriteBroken        = errors.New("this favorite's files are damaged or too big, so Foreman will not use it")
+	ErrBadServerSettings     = errors.New("the server settings are not one JSON object")
+	ErrModSettingsTooBig     = errors.New("mod-settings.dat is too big")
+	ErrWorldSettingsBroke    = errors.New("the world's server settings are not valid JSON, so no favorite was made. Fix them on the Settings tab first")
+	ErrWorldMapSettingsBroke = errors.New("the world's map settings are not valid JSON objects, so no favorite was made. Fix them on the Map settings tab first")
 )
 
 // favoriteIDRE is the shape of the ids Foreman makes: randomSuffix's 16
@@ -158,6 +159,17 @@ func (f *Favorites) Make(ctx context.Context, worldID, name string) (string, err
 	}
 	fav, files, err := f.fromWorld(worldID)
 	if err != nil {
+		return "", err
+	}
+	// Make runs the check Get runs, so it never writes a favorite that then
+	// reads as damaged (#1336). A map settings file that is not one JSON
+	// object gets its own words; fromWorld already refused the rest.
+	for _, b := range [][]byte{files.MapGenSettings, files.MapSettings} {
+		if len(b) > 0 && !isJSONObject(b) {
+			return "", ErrWorldMapSettingsBroke
+		}
+	}
+	if files, err = checkFavoriteFiles(files); err != nil {
 		return "", err
 	}
 	fav.Name = name

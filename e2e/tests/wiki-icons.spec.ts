@@ -74,7 +74,7 @@ test("off by default: names, no image, no request to the wiki", async ({ page, f
   await expect(box).toHaveAccessibleDescription(/Logistic system requires Space science pack and Bad Name/);
   await expect(icons(page)).toHaveCount(0);
   const res = await page.request.get("/settings/general");
-  expect(res.headers()["content-security-policy"]).toBe("frame-ancestors 'none'; img-src 'self' data:");
+  expect(res.headers()["content-security-policy"]).toBe("frame-ancestors 'none'; script-src 'self'; base-uri 'none'; img-src 'self' data:");
   await checkPage(page);
   expect(asked).toEqual([]);
 });
@@ -84,7 +84,7 @@ test("on: the browser loads the wiki image with the right address, alt text and 
   await page.route("https://wiki.factorio.com/**", (route) => route.fulfill({ status: 200, contentType: "image/png", body: pixel }));
   await turnOn(page);
   const res = await page.request.get("/settings/general");
-  expect(res.headers()["content-security-policy"]).toBe("frame-ancestors 'none'; img-src 'self' data: https://wiki.factorio.com");
+  expect(res.headers()["content-security-policy"]).toBe("frame-ancestors 'none'; script-src 'self'; base-uri 'none'; img-src 'self' data: https://wiki.factorio.com");
   await openEditor(page);
   // One image: a name that is not a plain prototype name stays text.
   await expect(icons(page)).toHaveCount(1);

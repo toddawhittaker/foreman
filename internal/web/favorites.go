@@ -237,6 +237,8 @@ func favoriteError(err error, making bool) i18n.Msg {
 		return i18n.M("favorites.error.name_bad", "count", world.MaxFavoriteName)
 	case errors.Is(err, world.ErrFavoriteNameTaken):
 		return i18n.M("favorites.error.name_taken")
+	case making && errors.Is(err, world.ErrWorldMapSettingsBroke):
+		return i18n.M("favorites.error.map_settings_broken")
 	case making && errors.Is(err, world.ErrWorldSettingsBroke):
 		return i18n.M("favorites.error.settings_broken")
 	case making && errors.Is(err, world.ErrFavoriteBroken):

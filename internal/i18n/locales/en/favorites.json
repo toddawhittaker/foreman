@@ -31,6 +31,7 @@
     "other": "Use at most {count} characters, with no control characters."
   },
   "favorites.error.name_taken": "Another favorite already has this name. Choose a different name.",
+  "favorites.error.map_settings_broken": "This world's map settings are not valid JSON objects, so no favorite was made. Fix them on the Map settings tab first.",
   "favorites.error.settings_broken": "This world's server settings are not valid JSON, so no favorite was made. Fix them on the Game settings tab first.",
   "favorites.error.too_big": "This world has too many mods or settings to save as a favorite.",
   "favorites.error.gone": "That favorite no longer exists or its files are damaged. Choose another favorite, or generate without one.",

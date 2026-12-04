@@ -31,6 +31,7 @@
     "other": "Verwende höchstens {count} Zeichen, ohne Steuerzeichen."
   },
   "favorites.error.name_taken": "Ein anderer Favorit hat schon diesen Namen. Wähle einen anderen Namen.",
+  "favorites.error.map_settings_broken": "Die Karteneinstellungen dieser Welt sind keine gültigen JSON-Objekte, daher wurde kein Favorit erstellt. Korrigiere sie zuerst im Tab Karteneinstellungen.",
   "favorites.error.settings_broken": "Die Servereinstellungen dieser Welt sind kein gültiges JSON, daher wurde kein Favorit erstellt. Korrigiere sie zuerst im Tab Spieleinstellungen.",
   "favorites.error.too_big": "Diese Welt hat zu viele Mods oder Einstellungen, um sie als Favoriten zu speichern.",
   "favorites.error.gone": "Diesen Favoriten gibt es nicht mehr, oder seine Dateien sind beschädigt. Wähle einen anderen Favoriten oder generiere ohne einen.",

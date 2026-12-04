@@ -371,7 +371,11 @@ func TestOverlayFieldsRefusesWhatIsNotAnObject(t *testing.T) {
 
 // SPEC 5.12: a favorite on disk whose map settings are JSON null is a
 // damaged favorite, refused on Generate rather than crashing it.
-func TestNullFavoriteMapSettingsAreRefusedOnGenerate(t *testing.T) {
+// #1336: a world whose map settings are null makes no favorite, so Generate
+// can never start from one. The world page says why and keeps the name.
+// (A favorite damaged on disk after it was made is refused when read:
+// world.TestDamagedFavoriteIsRefused.)
+func TestNullMapSettingsMakeNoFavorite(t *testing.T) {
 	hn, favs := newFavoritesHarness(t)
 	c := hn.signIn()
 	hn.withActive(favVersion)
@@ -380,15 +384,17 @@ func TestNullFavoriteMapSettingsAreRefusedOnGenerate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	favID, err := favs.Make(context.Background(), src, "Null start")
-	if err != nil {
-		t.Fatal(err)
+	rec := hn.post(favoriteMakePath(src), url.Values{"favorite_name": {"Null start"}}, withCookie(c))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("make: %d", rec.Code)
 	}
-	n := hn.worldCount()
-	if rec := hn.postLong(PathGenerate, generateForm("name", "Null", "favorite", favID), c); rec.Code != http.StatusBadRequest {
-		t.Errorf("generate: %d", rec.Code)
+	body := rec.Body.String()
+	for _, want := range []string{"map settings are not valid JSON objects", `value="Null start"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the page does not say %q", want)
+		}
 	}
-	if hn.worldCount() != n {
-		t.Error("a world was made from damaged map settings")
+	if list, err := favs.List(context.Background()); err != nil || len(list) != 0 {
+		t.Errorf("favorites after the refusal: %v %v", list, err)
 	}
 }
