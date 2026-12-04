@@ -1,18 +1,20 @@
 # Operator guide
 
-This guide takes you from nothing to a running Factorio server that
-players can join. It covers the new-user path: install Foreman, create the
-first admin, generate a Space Age world, install mods from the mod portal,
-start the server and join it. It also covers the security advice every
-operator needs, running behind a reverse proxy, importing, moving and switching
-worlds, webhook notifications, the low-disk warning, the restart
-schedule, what to do when something fails, and, optionally, letting
-players join through a VPN sidecar such as Tailscale. It also covers
-signing in with OpenID Connect (section 17), Foreman's own settings, users
-and audit log (section 18) and archiving worlds (section 19). Sections 20
-to 22 are for running Foreman over time: upgrading it, backing up and
-restoring, and every environment variable in one table. Logs and the
-health check are in section 15.
+This guide is for the person who installs and runs Foreman on a host. It
+takes you from nothing to a running Foreman: the image, the data
+directory, the security advice every operator needs, the compose file,
+an optional reverse proxy, and the first admin (sections 1 to 7). The
+same section 6 connects AI assistants, scripts and Prometheus. Sections 9
+to 18 cover the game's port, importing from the host, memory, webhook
+notifications, the low-disk warning, the restart schedule, what to do
+when something fails, an optional VPN sidecar such as Tailscale, signing
+in with OpenID Connect, and Foreman's own settings, users and audit log.
+Sections 19 to 21 are for running Foreman over time: upgrading it,
+backing up and restoring, and every environment variable in one table.
+Logs and the health check are in section 15.
+
+Using Foreman once it runs, page by page, is in the
+[user guide](USER-GUIDE.md).
 
 ## 1. What you need
 
@@ -384,7 +386,7 @@ state and run a few actions through MCP (Model Context Protocol), at
 Admin tokens:
 
 - An **Admin** token can do nearly everything an admin can do in the web
-  pages: manage worlds (including archiving them, section 19), snapshots,
+  pages: manage worlds (including archiving them), snapshots,
   mods, game settings, game versions, players, the console, webhooks, the
   restart schedule and the General settings (section 18). It cannot manage
   users, tokens or the MCP switch, and it cannot upload or download files.
@@ -540,8 +542,9 @@ without a new version path.
 ### Read metrics with Prometheus
 
 Foreman serves Prometheus metrics at `/metrics`: each world's state,
-players online, ticks and UPS, CPU and memory, crashes, snapshots, free
-disk space, and how long operations take (SPEC section 24 lists them).
+players online, ticks and updates per second (UPS), CPU and memory,
+crashes, snapshots, free disk space, and how long operations take (SPEC
+section 24 lists them).
 Only a token with the **Metrics** scope can read it.
 
 1. Open **Settings**, **API tokens**, and create a token with the
@@ -616,215 +619,80 @@ name at Foreman from creating the admin before you do. If your proxy adds
 with the setup post and it is refused; use `strict-origin-when-cross-origin`
 for Foreman, at least until setup is done.
 
-## 8. Generate a Space Age world
+Local accounts have one user, the one you just made. The web pages have no
+way to add another password user. Other people sign in through a reverse
+proxy (section 6) or OpenID Connect (section 17), and Foreman creates
+their user the first time they arrive. Every user is an admin.
 
-1. Choose **Worlds** in the menu, then **Generate a world**.
-2. Under **World name**, type a name.
-3. Under **Game version**, pick a 2.x version from the list. The list comes
-   from Docker Hub and marks the stable release; pick that one unless you
-   need another. **Or type a version** takes an exact version such as
-   `2.0.72`.
-4. Tick **Space Age is on**.
-5. Leave **Also download the game image if this host does not have it**
-   ticked. Foreman then pulls the game image for that version from Docker
-   Hub after the world is made.
-6. Choose **Next: Mods**. This makes the world and opens step 2, its
-   Mods tab.
-7. Pick the world's mods there (see the next section), or choose **Skip to
-   mod settings**. While you set up a world, the plan's button is at the
-   foot of the page: choose **Next: Review 3 mods** (the count is your
-   plan's), read the plan, then choose **Next: Mod settings**, which
-   installs the mods and goes on to step 3.
-8. On step 3, **Mod settings**, change any startup setting a mod has, or
-   choose **Skip to map settings**. When no mod has a startup setting,
-   Foreman skips this step and the step bar shows "Mod settings (none)".
-9. On step 4, **Map settings**, leave the default preset or change it.
-   **Preview map** draws the map first, once the game image is on the
-   host. Choose **Finish**. Foreman saves the map settings and opens the
-   world's page, which shows the world as **Ready**: its map is made the
-   first time it starts.
+Then enter the factorio.com account, so Foreman can download mods: choose
+**Settings**, then the **factorio.com account** tab, fill in the username
+and token, and choose **Save account**. Foreman never shows the token
+again. Storing it needs `FOREMAN_SECRET_KEY` (section 5). If you set the
+account in the environment instead, the tab only says where it comes
+from.
 
-Generating is four steps, each its own page: the world, its mods, their
-startup settings, then the map settings. Only the first is needed. The world exists after step 1, so
-if you stop there, it shows as **Unfinished** on the Worlds list. Choose
-**Continue** to pick up where you left off. Foreman never deletes an
-unfinished world for you.
+## 8. Using Foreman
 
-The first world you make becomes the active one: the world the Server page
-starts. Its map is made when it first starts, from the settings you saved
-in step 4. You can change them until then. Once the world has a save, or
-while its server is running or starting, they are locked.
+Generating a world, installing mods, starting the server and joining it,
+importing and moving worlds, and archiving them are in the
+[user guide](USER-GUIDE.md).
 
-### Planet mods
+## 9. Let players reach the game
 
-If the world's mods add planets, step 4 lists them with the controls of
-their resources, and the preview draws them. Foreman reads the planet list
-from a one-off run of the world's own game that loads the world's saved mod
-settings, so a startup setting that adds a planet in step 3 adds it to step
-4. It can take up to a minute the first time. If the list cannot be
-read, step 4 says so, shows the game's own planets and refuses to save, so
-a save never drops a modded planet's settings.
+Foreman publishes the game's port, UDP 34197, on every address of the
+host. Open that port in the host's firewall, and forward it on your router
+for players outside your network. Foreman's web port (8080) does not need
+to be open to players. With a VPN sidecar the sidecar publishes the port
+instead (section 16).
 
-If you remove a planet mod after saving step 4, the world will not start
-until you save step 4 again. The game would fail to make the map, so
-Foreman refuses the start and links you to step 4.
+`FOREMAN_PUBLIC_ADDRESS` (section 5) is the address the Server page shows
+players. Without it, players use your host's name or IP address.
 
-On a 2.1 world, **Draw from a real game** next to a planet's picture makes a
-throwaway map with the world's mods and charts 1024 by 1024 tiles around
-the start. It shows terrain that a mod makes by script, which the fast
-preview cannot. It takes 15 to 40 seconds.
+## 10. Import folders from the host
 
-With **All planets** chosen, the preview ends with a **Star map**: the
-planets, moons and routes as the game places them. A world with planet
-mods shows it once the planet list has been read. A Space Age world with
-no other mods shows Space Age's own map, which ships with Foreman. Any
-picture opens in a large view to zoom, pan and download it.
-
-### Memory for planet previews
-
-Each preview run, and each real-game picture, is a one-off container. Both
-run one at a time, with no swap. A run of the base game is limited to 1 GiB
-of memory; a run that loads a world's mods, which includes every real-game
-picture, to 2 GiB. A fast preview of one planet is limited to 60 seconds, or
-120 seconds with a world's mods. With five planet mods I
-measured 2 to 4 seconds and under 750 MiB for each planet. A real-game
-picture is limited to 120 seconds, and I measured 13 to 39 seconds and at
-most 692 MiB. Foreman keeps the pictures in memory, up to 160 MiB for all
-users, until you save the map settings or restart Foreman.
-
-## 9. Install three mods from the mod portal
-
-1. Enter the factorio.com account. Open the menu with your name at the top
-   right, choose **factorio.com account**, fill in **factorio.com username**
-   and **factorio.com token**, and choose **Save account**. Foreman never
-   shows the token again. (If you set the account in the environment
-   instead, skip this step.)
-2. Choose **Worlds**, open your world, and choose its **Mods** tab.
-3. Under **Find a mod**, type part of the first mod's name in **Mod name**.
-   The results appear as you type. Only mods for this world's game version
-   are listed.
-4. Choose **+** on the mod you want. It joins the plan beside the results.
-5. Search for the second mod and choose **+**, then the third. The picks are
-   kept while you search, page and leave the tab. The plan lists each pick
-   with the mods it needs under it, and you can take a pick out with its
-   cross or **Clear plan**.
-6. Choose **Review and install 3 mods**. Foreman shows one plan: the three
-   mods, any mods they depend on, and the steps it will take. Read it.
-7. Choose **Install 3 mods** (the count is higher when the plan adds mods
-   they depend on).
-
-Foreman takes one "Before mod change" snapshot first, so the change can be
-undone. If the server were running, Foreman would warn players, stop the
-game, change the mods and start it again; on a stopped world it just
-changes the mods.
-
-## 10. Start the server and join it
-
-1. Choose **Server** in the menu. If the game image is still downloading,
-   wait; if it is missing, choose **Download game image**.
-2. Choose **Start server**. The page shows each step until the state is
-   **Running**. The first start of a generated world makes its map, which
-   takes a little longer.
-3. The page shows "Players join at" and the address, with a button to copy
-   it. Without `FOREMAN_PUBLIC_ADDRESS`, use your host's name or IP address.
-4. In Factorio, choose **Multiplayer**, then **Connect to address**, and
-   type the address. The game's port is UDP 34197; you can leave it out.
-   Factorio offers to download the world's mods from the mod portal when a
-   player joins.
-
-Foreman publishes UDP port 34197 on every address of the host. Open that
-port in the host's firewall, and forward it on your router for players
-outside your network. Foreman's web port (8080) does not need to be open
-to players. With a VPN sidecar the sidecar publishes the port instead
-(section 16).
-
-### Players and play time
-
-A world's **Overview** lists every player who has joined its save, with
-each one's play time and, once Foreman has seen them play, when they were
-last seen. The Server page shows the map's total play time and a link to
-that list. Foreman starts the list by reading a copy of the save (see
-"Memory for reading a large save" in section 11). It does that by itself
-while the world is stopped. While the world runs, choose **Read players
-from the newest save**. After that, Foreman adds each session as players
-join and leave.
-
-### The factory map
-
-A world's **Factory map** tab draws each surface of the newest save, such
-as each planet and space platform, from the game's own map. Tick a layer
-to outline one kind of building, such as belts and inserters, production
-or power. You can zoom, pan and download the picture. It needs Factorio
-2.0.61 or newer.
-
-The tab also sets when Foreman draws it. **Manual**, the default, draws
-only when you choose **Draw factory map**. **Automatic** also draws once
-the world has been stopped for 2 minutes and its save has changed, while
-no game runs on this Foreman. **Off** draws nothing and keeps the last
-picture. A click beside a running game needs memory (section 11), and by
-default it is refused while players are online.
-
-## 11. Import a world you already have
-
-1. Copy the folder into `data/import/<name>/`, with the save zip at the
-   top level and the mods in `mods/`
-   (`data/import/family-2025/family.zip`, `data/import/family-2025/mods/...`).
-   The folder may instead use the Factorio server layout (`saves/`,
-   `mods/`, `config/`): saves are read from the top level and from
-   `saves/`, and the settings files in `config/` are copied too, except
-   `rconpw`, because Foreman makes its own.
-2. Choose **Worlds**, then **Import a world**. Under **Import a folder**,
-   pick the folder, check the game version and Space Age setting, and
-   choose **Import folder**. Import copies; the source is never changed.
-
-Foreman reads folders to import only from its inbox, never from a path you
-type, because it can see only what is mounted into its container. To import
+Foreman reads folders to import only from its inbox, `data/import/`, never
+from a path someone types, because it can see only what is mounted into
+its container. Copy a folder into `data/import/<name>/` and it is offered
+on the Import page ([user guide](USER-GUIDE.md#import-a-world)). To import
 from a folder that lives elsewhere on the host, mount it as the inbox in
-your Compose file instead of copying it, read-only if you like:
+your compose file instead of copying it. Mount it read-write: Foreman sets
+the inbox's mode at start and does not yet start with a read-only inbox
+(#1343).
 
 ```yaml
     volumes:
       - ./data:/data
-      - /srv/factorio-old:/data/import:ro
+      - /srv/factorio-old:/data/import
 ```
 
 Restart Foreman. Each folder inside `/srv/factorio-old` is then offered under
 **Import a folder**, and the Import page names `/srv/factorio-old` as the
-inbox.
+inbox. Import copies; the source is never changed.
 
-To switch, choose **Switch** next to another world on the Worlds page. The
-confirmation says which world stops. Both worlds get a "Before switch"
-snapshot, and the game starts again on the new world, with that world's
-game version, if it was running.
+## 11. Memory for previews and save reads
 
-### Move a world to another Foreman
+Some features run the game in a short-lived helper container next to
+Foreman. Plan the host's memory for them.
 
-A world file moves a whole world in one ZIP: its saves, mods, settings and
-which save loads.
+**Map previews.** Each preview run in Generate, and each real-game
+picture, is a one-off container. Both run one at a time, with no swap. A
+run of the base game is limited to 1 GiB of memory; a run that loads a
+world's mods, which includes every real-game picture, to 2 GiB. A fast
+preview of one planet is limited to 60 seconds, or 120 seconds with a
+world's mods. With five planet mods I measured 2 to 4 seconds and under
+750 MiB for each planet. A real-game picture is limited to 120 seconds,
+and I measured 13 to 39 seconds and at most 692 MiB. Foreman keeps the
+pictures in memory, up to 160 MiB for all users, until the map settings
+are saved or Foreman restarts.
 
-1. On the old Foreman, open the world's page and choose **Export world**.
-   Pick **All saves** or **Only the save that loads next**. A running world
-   exports the last save on disk.
-2. On the new Foreman, choose **Worlds**, then **Import a world**, and drop
-   the file on **Import a world file**. Check the preview, change the name
-   if you like, and choose **Import world**.
-
-The game password, your factorio.com login and the RCON password are not
-in the file. Set a game password again in **Game settings**. A mod may keep
-a token in `mod-settings.dat` or in a save, and that does travel, so treat
-the file like a save. The audit log, restart schedule, notifications and
-saved mod picks stay on the old Foreman. A world file always makes a new
-world; it never replaces one.
-
-### Memory for reading a large save
-
-To list the players of a save and draw its factory map, Foreman runs a
-copy of the save in a one-off game container for a few seconds. Its peak
-memory is about as much as running that save: I measured 6.9 GB for a
-187 MB save with 44 mods. Foreman does this by itself only when no game is
-running. Beside a running game it does it only when you click, and the
-button shows how much memory the running game uses now. If the host has
-too little memory, the read fails and nothing else is harmed.
+**Reading a save.** To list the players of a save and draw its factory
+map, Foreman runs a copy of the save in a one-off game container for a
+few seconds. Its peak memory is about as much as running that save: I
+measured 6.9 GB for a 187 MB save with 44 mods. Foreman does this by
+itself only when no game is running. Beside a running game it does it
+only when someone clicks, and the button shows how much memory the
+running game uses now. If the host has too little memory, the read fails
+and nothing else is harmed.
 
 ## 12. Webhooks
 
@@ -964,7 +832,7 @@ changes. Ignore fields you do not know. A change that breaks this raises
 
 While a game runs, Foreman checks the free space on the disk that holds the
 worlds. It warns when free space falls below 4 GB, and shows the warning on
-the status page and sends the `low-disk` event (section 12). The warning
+the Server page and sends the `low-disk` event (section 12). The warning
 clears only once free space is above 4.5 GB, so it does not flip back and
 forth near the line. Each fall below 4 GB sends one event. These numbers
 are fixed; they are not a setting (SPEC 8.13).
@@ -979,9 +847,9 @@ while the game runs.
 
 Foreman can restart the game every day, for example to free memory. There
 is one schedule for all of Foreman, and it restarts whichever world is
-active. Set it on the Restart schedule page, `/settings/restart-schedule`,
-which the main Settings tab opens; it is also in the Foreman settings
-sub-navigation (SPEC 7.12).
+active. Set it under **Settings**, **Restart schedule**
+(`/settings/restart-schedule`); the Server page links to it too (SPEC
+7.12).
 
 **Settings.** A switch (off until you save it on), a time of day, a time
 zone and a wait limit. The time is a daily time in the zone you choose,
@@ -1042,12 +910,12 @@ makes are recorded under the name "restart schedule".
   never holds a password or token. Foreman writes it to standard output as
   JSON (one object per line, with the time, level and message), so any log
   collector that reads Docker's logs can keep it. Set
-  `FOREMAN_LOG_FORMAT: text` for `key=value` lines instead (section 22).
+  `FOREMAN_LOG_FORMAT: text` for `key=value` lines instead (section 21).
   Control characters in a value, such as in a player's name, are replaced
   with `�`, so nothing can rewrite or recolour a line. Docker keeps it only as
   long as the container exists; set up log rotation or a collector if you
   need history.
-- **The game's log.** Choose **Console** in the menu: it streams the
+- **The game's log.** Choose **Server**, then its **Console** tab: it streams the
   game's log as the game prints it, with the RCON password hidden.
   **Download log** saves it. The game's container is named
   `foreman-<world-id>`, so `docker logs foreman-<world-id>` also shows it,
@@ -1094,7 +962,7 @@ lists its files. If Foreman cannot restore it for you:
 ## 16. Optional: players join through a VPN sidecar
 
 You do not need a VPN. Without one, Foreman publishes the game's port on
-the host (section 10) and players join that. This section is for when you
+the host (section 9) and players join that. This section is for when you
 also want players outside your network to join through a VPN, such as
 Tailscale, without opening a port on your router.
 
@@ -1262,7 +1130,8 @@ of the host or someone with unrestricted Docker administration.
 
 ### Join the game
 
-Start the server from Foreman as in section 10. Then:
+Start the server from Foreman as usual
+([user guide](USER-GUIDE.md#start-the-server-and-join-it)). Then:
 
 - **LAN players** connect to the host's address, as before.
 - **VPN players** use the IPv4 address from
@@ -1289,7 +1158,7 @@ reads only what Docker reports, and cannot see:
 - **a different host port.** With `"34200:34197/udp"`, LAN players use
   port 34200; put it in `FOREMAN_PUBLIC_ADDRESS` too, as
   `192.168.1.20:34200`.
-- **the host's firewall.** Open the UDP port there, as in section 10.
+- **the host's firewall.** Open the UDP port there, as in section 9.
 
 ### Limit who can reach the game over the VPN
 
@@ -1518,11 +1387,13 @@ Add these settings to Foreman's `environment`, with your own values:
 
 ## 18. Foreman's settings pages
 
-**Settings** in the menu opens Foreman's own pages, as tabs: Account,
-General, Restart schedule, Notifications, Public mods, API tokens, Users
-and Audit log. The restart schedule, notifications, public mods and API
-tokens are covered in sections 14, 12 and 6. This section covers General,
-Users and Audit log.
+**Settings** in the menu opens Foreman's own pages, as tabs: General,
+Restart schedule, Notifications, Public mods, API tokens, Users, Audit log
+and factorio.com account. The restart schedule, notifications, public mods
+and API tokens are covered in sections 14, 12 and 6, and the factorio.com
+account in section 7. This section covers General, Users and Audit log.
+How to use each tab day to day is in the
+[user guide](USER-GUIDE.md#foremans-settings).
 
 ### General
 
@@ -1547,10 +1418,13 @@ one says "Set here"; nothing in the environment sets or overrides them.
   latest release. When that is newer than the running version, About says
   so and links to the release notes. The request sends only "Foreman" and
   its version; nothing about you, your users or your worlds. Builds without
-  a release version never ask. To stop it, untick this box and choose
-  **Save settings**: Foreman then makes no request to GitHub. If your
-  network blocks GitHub, the check fails quietly with one warning line in
-  the log.
+  a release version never ask. On the same schedule Foreman also reads
+  the list of game releases from `factorio.com`, for the
+  `foreman_game_update_available` metric (section 6, "Read metrics with
+  Prometheus"). To stop both, untick this box and choose **Save
+  settings**: Foreman then makes neither request on its own. If your
+  network blocks either site, the check fails quietly with one warning
+  line in the log.
 - **Show game icons from the Factorio wiki.** Mod text can name items,
   fluids and other game objects, such as `[item=space-science-pack]`.
   Foreman shows their names. Tick this box and each name becomes the
@@ -1674,31 +1548,9 @@ world and a detail. The log never holds a secret.
   the setting is. Lowering the number removes the older entries for good at
   the next hourly deletion.
 
-## 19. Archive a world
+## 19. Upgrade Foreman
 
-Archive a world you no longer play but do not want to delete. Open the
-world's page (**Worlds**, then the world) and choose **Archive world**. It
-takes one click.
-
-- Only a mark on the world changes. Its files and snapshots stay as they
-  are, so Foreman takes no snapshot for it.
-- An archived world leaves the main Worlds list. It shows in a closed
-  **Archived** foldout at the foot of that page, and the pickers that
-  switch worlds leave it out.
-- It cannot be started, restarted or switched to, from the web pages, from
-  MCP or from the restart schedule.
-- The active world cannot be archived. Switch to another world first.
-- To bring it back, open its page and choose **Unarchive world**.
-- Restoring a snapshot keeps the world's current archive state, whatever
-  the snapshot recorded.
-- Archiving and unarchiving are written to the audit log as `world-archive`
-  and `world-unarchive`. An admin API token can do both (`archive_world`
-  and `unarchive_world`, one call each), and `list_worlds` shows which
-  worlds are archived.
-
-## 20. Upgrade Foreman
-
-Take a backup first (section 21). Then change the version in the `image:`
+Take a backup first (section 20). Then change the version in the `image:`
 line of the compose file to the new release, and run:
 
 ```sh
@@ -1741,7 +1593,7 @@ when a newer release is out (section 18).
 If you built the image from source, pull the new code, run `make image`
 again, and run `docker compose up -d`.
 
-## 21. Back up and restore
+## 20. Back up and restore
 
 Everything Foreman knows is in the data directory (section 3), plus the
 compose file and the secrets you gave it:
@@ -1785,12 +1637,12 @@ sudo chown -R 845:845 data
 docker compose start foreman
 ```
 
-Use the same Foreman version as the backup, or a newer one (section 20).
+Use the same Foreman version as the backup, or a newer one (section 19).
 Once the restored Foreman works, delete `data.old`. To put back a single
 world rather than everything, restore one of its snapshots instead
 (section 15).
 
-## 22. Environment variables
+## 21. Environment variables
 
 Foreman reads these when it starts. A variable that is set but empty
 counts as unset. If any is wrong, Foreman reports every problem at once

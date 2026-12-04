@@ -176,12 +176,19 @@ stopped for a while, if you set it to. It needs Factorio 2.0.61 or newer.
 - **Live operations**: the players online and everyone who has played the
   save, kicking and banning players, the game's chat and console, and the
   game's log as it is written.
+- **Game settings** in a form, split into short pages: the name and
+  password, autosaves, pausing, admins, the ban list and the whitelist.
+  Every save shows what will change and takes a snapshot first.
 - **A daily restart schedule** that waits until nobody is online.
 - **Webhooks** to Discord, ntfy, Pushover or any web address, for starts,
   stops, crashes, players joining and leaving, and more.
 - **A low-disk warning** before the game's autosaves are at risk.
 - **An optional VPN sidecar**, so players can join through Tailscale or
   another VPN while LAN players still join the host.
+- **Metrics and logs**: Prometheus metrics at `/metrics` (each world's
+  state, players, updates per second, CPU and memory, crashes, snapshots
+  and free disk), read with a token of its own, and Foreman's log as JSON
+  or plain text lines.
 
 <img src="docs/screenshots/console.webp" width="900" alt="The Console page: the game's live log with a chat message from the server, the command box, and a history of the /version, /time, /evolution and /players commands with the game's replies.">
 
@@ -215,6 +222,8 @@ REST API, so a script can call the same tools with `curl`.
   corrections are welcome as GitHub issues.
 - **Works on a phone**, down to 320 pixels wide, in light and dark mode.
   Pages are built and tested for keyboard and screen-reader use.
+- **No waiting on reloads.** Most actions answer in place, and results
+  show as short messages in the corner.
 
 <img src="docs/screenshots/signin.webp" width="600" alt="The sign-in page in light mode, offering single sign-on above the username and password form.">
 
@@ -266,14 +275,18 @@ section 2).
 
 Read the operator guide's security advice (section 4) before you put
 Foreman anywhere but a home network you trust: access to Docker is root
-on the host. The guide then covers the rest: a reverse proxy, generating
-a world, installing mods, joining the game, upgrades, backups and every
-setting.
+on the host. The operator guide then covers the rest of running it: a
+reverse proxy, the game's port, AI assistants and metrics, webhooks,
+upgrades, backups and every setting. The [user guide](docs/USER-GUIDE.md)
+covers using it: generating a world, installing mods, joining the game,
+snapshots and the rest, page by page.
 
 ## Documentation
 
 - [docs/VISION.md](docs/VISION.md): what Foreman is for, its principles
   and its non-goals.
+- [docs/USER-GUIDE.md](docs/USER-GUIDE.md): how to use Foreman, page by
+  page.
 - [docs/OPERATOR.md](docs/OPERATOR.md): how to install and run Foreman.
 - [docs/SPEC.md](docs/SPEC.md): the numbered requirements.
 - [docs/STACK.md](docs/STACK.md): the technology choices and why.
@@ -297,7 +310,11 @@ make verify   # format, vet, lint, unit tests with coverage, e2e type check
 make run      # serve locally on http://localhost:8080
 make e2e      # browser and accessibility tests
 make image    # build the container image as foreman:dev
+make demo     # record the product demo video against real game images
 ```
+
+`make demo` needs a factorio.com account and the game images; the
+Makefile says what to set.
 
 CI runs `make ci` on every pull request and on every push to `main`.
 
