@@ -316,49 +316,274 @@ last released in 2021.
 does not, which usually means the project does not have it. A note after
 the mark says how far it goes.
 
-| | Foreman | [Factorio Server Control](https://github.com/Tricade/factorio-server-manager) | [Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager) | [Pelican Panel](https://github.com/pelican-dev/panel) |
-|---|---|---|---|---|
-| **Running servers** | | | | |
-| Runs several servers at once | ❌ | ❌ One manager per server | ✅ | ✅ Across machines |
-| Gives each server its own subdomain | ❌ | ❌ | ✅ Through Cloudflare | ❌ |
-| Runs games other than Factorio | ❌ | ❌ | ❌ | ✅ |
-| Restarts on a schedule | ✅ Waits for an empty server | ❌ | ❌ | ✅ |
-| **Worlds and game versions** | | | | |
-| Keeps separate setups, each with its own map, mods, settings and game version | ✅ | ✅ | ✅ | ✅ Edited as files |
-| Pins an exact game version for each setup | ✅ | ✅ | ✅ | ✅ |
-| Rolls back a game update | ✅ | ✅ | ✅ Recovery save only | ❌ |
-| Imports an existing save | ✅ | ✅ Installs its mods | ✅ Installs its mods | ✅ |
-| Moves a whole setup to another install | ✅ | ✅ | ❌ Piece by piece | ✅ Between its machines |
-| **Saves and backups** | | | | |
-| Copies the world before every risky change | ✅ | ❌ Only when switching profiles | ❌ Only before image updates | ❌ |
-| Takes backups on a schedule | ❌ | ✅ Also when the last player leaves | ✅ | ✅ |
-| Stores backups off the host | ❌ | ❌ | ❌ | ✅ S3 |
-| **New maps** | | | | |
-| Previews the map with the real game | ✅ With resource amounts and mod planets | ✅ | ✅ Plus a test start | ❌ |
-| Imports and exports map exchange strings | ✅ | ❌ | ✅ | ❌ |
-| Saves reusable setups for new worlds | ✅ Mods and all settings | ✅ Mods only | ✅ Mods and map settings | ❌ |
-| **Mods** | | | | |
-| Searches the mod portal | ✅ Matches the game version | ✅ Matches the game version | ✅ | ❌ |
-| Resolves mod dependencies | ✅ | ✅ | ❌ | ❌ |
-| Edits mod startup settings | ✅ | ✅ | ❌ | ❌ |
-| Has a public mods page for players | ✅ | ❌ | ❌ | ❌ |
-| **Running the game** | | | | |
-| Has a live console | ✅ | ✅ | ✅ | ✅ |
-| Kicks and bans players from the page | ✅ | ❌ Console only | ❌ Console only | ❌ Console only |
-| Draws a factory map of a save | ✅ | ✅ | ❌ | ❌ |
-| Sends webhooks | ✅ | ❌ | ❌ | ✅ |
-| Exports metrics | ✅ Prometheus | ❌ | ❌ | ❌ Graphs only |
-| **People and access** | | | | |
-| Has several user accounts | ✅ | ✅ | ❌ One password | ✅ |
-| Has read-only or limited roles | ❌ All users are admins | ✅ Viewer | ❌ | ✅ Detailed |
-| Offers single sign-on | ✅ OIDC or proxy headers | ❌ | ❌ | ✅ OAuth providers |
-| Has an API for scripts | ✅ Scoped tokens | ✅ Session only | ✅ | ✅ |
-| Has tools for AI assistants (MCP) | ✅ | ❌ | ❌ | ❌ |
-| Has a translated interface | ✅ Eight languages | ❌ | ❌ | ✅ Many |
-| **Installing** | | | | |
-| Has an Unraid template | ❌ | ✅ | ✅ | ❌ |
-| What you run | Foreman and a socket proxy; it makes the game's container | One container, game inside | One container; it makes the game containers | The panel, a database, and an agent per machine |
-| License | MIT | MIT | MIT | AGPL-3.0 |
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Foreman</th>
+      <th><a href="https://github.com/Tricade/factorio-server-manager">Factorio Server Control</a></th>
+      <th><a href="https://github.com/BrennanWoodbury/factorio-stack-manager">Factorio Stack Manager</a></th>
+      <th><a href="https://github.com/pelican-dev/panel">Pelican Panel</a></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th colspan="5" align="left">Running servers</th>
+    </tr>
+    <tr>
+      <td>Runs several servers at once</td>
+      <td>❌</td>
+      <td>❌ One manager per server</td>
+      <td>✅</td>
+      <td>✅ Across machines</td>
+    </tr>
+    <tr>
+      <td>Gives each server its own subdomain</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅ Through Cloudflare</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Runs games other than Factorio</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Restarts on a schedule</td>
+      <td>✅ Waits for an empty server</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="left">Worlds and game versions</th>
+    </tr>
+    <tr>
+      <td>Keeps separate setups, each with its own map, mods, settings and game version</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅ Edited as files</td>
+    </tr>
+    <tr>
+      <td>Pins an exact game version for each setup</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Rolls back a game update</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅ Recovery save only</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Imports an existing save</td>
+      <td>✅</td>
+      <td>✅ Installs its mods</td>
+      <td>✅ Installs its mods</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Moves a whole setup to another install</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>❌ Piece by piece</td>
+      <td>✅ Between its machines</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="left">Saves and backups</th>
+    </tr>
+    <tr>
+      <td>Copies the world before every risky change</td>
+      <td>✅</td>
+      <td>❌ Only when switching profiles</td>
+      <td>❌ Only before image updates</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Takes backups on a schedule</td>
+      <td>❌</td>
+      <td>✅ Also when the last player leaves</td>
+      <td>✅</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Stores backups off the host</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅ S3</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="left">New maps</th>
+    </tr>
+    <tr>
+      <td>Previews the map with the real game</td>
+      <td>✅ With resource amounts and mod planets</td>
+      <td>✅</td>
+      <td>✅ Plus a test start</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Imports and exports map exchange strings</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>✅</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Saves reusable setups for new worlds</td>
+      <td>✅ Mods and all settings</td>
+      <td>✅ Mods only</td>
+      <td>✅ Mods and map settings</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="left">Mods</th>
+    </tr>
+    <tr>
+      <td>Searches the mod portal</td>
+      <td>✅ Matches the game version</td>
+      <td>✅ Matches the game version</td>
+      <td>✅</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Resolves mod dependencies</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Edits mod startup settings</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Has a public mods page for players</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="left">Running the game</th>
+    </tr>
+    <tr>
+      <td>Has a live console</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Kicks and bans players from the page</td>
+      <td>✅</td>
+      <td>❌ Console only</td>
+      <td>❌ Console only</td>
+      <td>❌ Console only</td>
+    </tr>
+    <tr>
+      <td>Draws a factory map of a save</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Sends webhooks</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Exports metrics</td>
+      <td>✅ Prometheus</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>❌ Graphs only</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="left">People and access</th>
+    </tr>
+    <tr>
+      <td>Has several user accounts</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>❌ One password</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Has read-only or limited roles</td>
+      <td>❌ All users are admins</td>
+      <td>✅ Viewer</td>
+      <td>❌</td>
+      <td>✅ Detailed</td>
+    </tr>
+    <tr>
+      <td>Offers single sign-on</td>
+      <td>✅ OIDC or proxy headers</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅ OAuth providers</td>
+    </tr>
+    <tr>
+      <td>Has an API for scripts</td>
+      <td>✅ Scoped tokens</td>
+      <td>✅ Session only</td>
+      <td>✅</td>
+      <td>✅</td>
+    </tr>
+    <tr>
+      <td>Has tools for AI assistants (MCP)</td>
+      <td>✅</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>Has a translated interface</td>
+      <td>✅ Eight languages</td>
+      <td>❌</td>
+      <td>❌</td>
+      <td>✅ Many</td>
+    </tr>
+    <tr>
+      <th colspan="5" align="left">Installing</th>
+    </tr>
+    <tr>
+      <td>Has an Unraid template</td>
+      <td>❌</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>❌</td>
+    </tr>
+    <tr>
+      <td>What you run</td>
+      <td>Foreman and a socket proxy; it makes the game's container</td>
+      <td>One container, game inside</td>
+      <td>One container; it makes the game containers</td>
+      <td>The panel, a database, and an agent per machine</td>
+    </tr>
+    <tr>
+      <td>License</td>
+      <td>MIT</td>
+      <td>MIT</td>
+      <td>MIT</td>
+      <td>AGPL-3.0</td>
+    </tr>
+  </tbody>
+</table>
 
 ## Quick start
 
