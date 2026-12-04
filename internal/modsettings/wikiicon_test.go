@@ -37,7 +37,7 @@ func TestWikiIconFile(t *testing.T) {
 func TestShowWikiIcons(t *testing.T) {
 	in := RichTextHTML("needs [item=space-science-pack] and [item=Bad Name] and [entity=<b>]", false, RichTextIcons{})
 	got := string(ShowWikiIcons([]byte(in)))
-	want := `needs <img class="rt-obj-icon" src="https://wiki.factorio.com/images/Space_science_pack.png" alt="Space science pack" referrerpolicy="no-referrer" loading="lazy" onerror="this.replaceWith(this.alt)"> and Bad Name and &lt;b&gt;`
+	want := `needs <img class="rt-obj-icon" src="https://wiki.factorio.com/images/Space_science_pack.png" alt="Space science pack" referrerpolicy="no-referrer" loading="lazy"> and Bad Name and &lt;b&gt;`
 	if got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
@@ -113,8 +113,8 @@ func TestShowModIconsPrecedence(t *testing.T) {
 	in := []byte(RichTextHTML("[item=fake-widget] [planet=fake-planet] [item=iron-plate] [item=Bad Name]", false, RichTextIcons{}))
 	got := string(ShowModIcons(in, "w1", idx))
 	for _, want := range []string{
-		`<img class="rt-obj-icon" src="/worlds/w1/icons/item/fake-widget.png" alt="Fake widget" loading="lazy" onerror="this.replaceWith(this.alt)">`,
-		`<img class="rt-obj-icon" src="/worlds/w1/icons/space-location/fake-planet.png" alt="Fake planet" loading="lazy" onerror="this.replaceWith(this.alt)">`,
+		`<img class="rt-obj-icon" src="/worlds/w1/icons/item/fake-widget.png" alt="Fake widget" loading="lazy">`,
+		`<img class="rt-obj-icon" src="/worlds/w1/icons/space-location/fake-planet.png" alt="Fake planet" loading="lazy">`,
 		`<span class="rt-obj" data-wiki="Iron_plate" data-obj="item/iron-plate">Iron plate</span>`,
 	} {
 		if !strings.Contains(got, want) {

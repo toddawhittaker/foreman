@@ -181,6 +181,28 @@ func TestFavoriteNamesListAndDelete(t *testing.T) {
 	}
 }
 
+// #1336: a world whose map settings are not one JSON object makes no
+// favorite, so Make never writes one that Get then reads as damaged.
+func TestFavoriteOfWorldWithBadMapSettingsIsRefused(t *testing.T) {
+	ctx := context.Background()
+	f, m := newTestFavorites(t)
+	for file, body := range map[string]string{MapSettingsFile: "null", MapGenSettingsFile: "[]"} {
+		t.Run(file, func(t *testing.T) {
+			id, err := m.Create(ctx, "W "+file, "2.0.77", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeWorldFile(t, m, id, filepath.Join(ConfigDir, file), []byte(body))
+			if _, err := f.Make(ctx, id, "fav "+file); !errors.Is(err, ErrWorldMapSettingsBroke) {
+				t.Fatalf("Make: %v, want ErrWorldMapSettingsBroke", err)
+			}
+			if favs, err := f.List(ctx); err != nil || len(favs) != 0 {
+				t.Errorf("favorites after the refusal: %v %v", favs, err)
+			}
+		})
+	}
+}
+
 func TestDamagedFavoriteIsRefused(t *testing.T) {
 	ctx := context.Background()
 	f, m := newTestFavorites(t)

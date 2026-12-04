@@ -31,6 +31,7 @@
     "other": "Utilisez au plus {count} caractères, sans caractère de contrôle."
   },
   "favorites.error.name_taken": "Un autre favori porte déjà ce nom. Choisissez un autre nom.",
+  "favorites.error.map_settings_broken": "Les paramètres de la carte de ce monde ne sont pas des objets JSON valides, aucun favori n'a donc été créé. Corrigez-les d'abord dans l'onglet Paramètres de la carte.",
   "favorites.error.settings_broken": "Les paramètres de serveur de ce monde ne sont pas un JSON valide, aucun favori n'a donc été créé. Corrigez-les d'abord dans l'onglet Paramètres du jeu.",
   "favorites.error.too_big": "Ce monde a trop de mods ou de paramètres pour être enregistré comme favori.",
   "favorites.error.gone": "Ce favori n'existe plus ou ses fichiers sont endommagés. Choisissez un autre favori, ou générez sans favori.",

@@ -33,6 +33,7 @@
     "many": "Dozwolonych jest najwyżej {count} znaków, bez znaków sterujących."
   },
   "favorites.error.name_taken": "Inny ulubiony ma już tę nazwę. Należy wybrać inną nazwę.",
+  "favorites.error.map_settings_broken": "Ustawienia mapy tego świata nie są poprawnymi obiektami JSON, więc nie utworzono ulubionego. Najpierw należy je poprawić na karcie Ustawienia mapy.",
   "favorites.error.settings_broken": "Ustawienia serwera tego świata nie są poprawnym JSON, więc nie utworzono ulubionego. Najpierw należy je poprawić na karcie Ustawienia gry.",
   "favorites.error.too_big": "Ten świat ma zbyt wiele modyfikacji lub ustawień, aby zapisać go jako ulubiony.",
   "favorites.error.gone": "Ten ulubiony już nie istnieje lub jego pliki są uszkodzone. Należy wybrać inny ulubiony albo generować bez niego.",

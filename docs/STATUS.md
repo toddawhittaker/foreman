@@ -6567,7 +6567,23 @@ Rulings:
 
 ### Gaps
 
-- The page CSP still has no `script-src`, because two mod icon fallbacks
-  use inline `onerror` (#1335).
-- Making a favorite from a world skips the favorite-file checks (#1336).
-- `TestStartReadsADueRecordFirst` fails without `-race` (#1337).
+- None left; the three follow-ups were fixed after the batch (#1335,
+  #1336 below; #1337 closed on its own pull request).
+
+## Fixes batch 25: the batch 24 follow-ups
+
+- **Strict script policy (#1335).** The page CSP is now `frame-ancestors
+  'none'; script-src 'self'; base-uri 'none'; img-src 'self' data:` (plus
+  the wiki while its icons are on), so a page runs no inline script and an
+  injected `<base>` cannot redirect Foreman's own scripts (SPEC 14.10). An
+  object icon that does not load still turns into its name: `text.js`
+  catches the image's error event instead of an inline `onerror`, and also
+  falls back an image that failed before the script ran.
+- **Favorite from a world (#1336).** Making a favorite runs the same file
+  check that reading one runs, so it never writes a favorite that then
+  reads as damaged. A world whose map settings are not JSON objects is
+  refused with its own message, in all eight languages.
+
+### Gaps
+
+- None known.

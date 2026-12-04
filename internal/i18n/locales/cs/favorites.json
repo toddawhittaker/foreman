@@ -33,6 +33,7 @@
     "other": "Nejvýše {count} znaků, bez řídicích znaků."
   },
   "favorites.error.name_taken": "Tento název už má jiná oblíbená položka. Je potřeba zvolit jiný název.",
+  "favorites.error.map_settings_broken": "Nastavení mapy tohoto světa nejsou platné objekty JSON, proto nebyla vytvořena žádná oblíbená. Nejprve je potřeba je opravit na kartě Nastavení mapy.",
   "favorites.error.settings_broken": "Nastavení serveru tohoto světa není platný JSON, proto nebyla vytvořena žádná oblíbená. Nejprve je potřeba ho opravit na kartě Nastavení hry.",
   "favorites.error.too_big": "Tento svět má příliš mnoho modů nebo nastavení na uložení jako oblíbená.",
   "favorites.error.gone": "Tato oblíbená položka už neexistuje, nebo jsou její soubory poškozené. Je potřeba zvolit jinou, nebo generovat bez ní.",

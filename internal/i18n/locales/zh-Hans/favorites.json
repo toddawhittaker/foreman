@@ -29,6 +29,7 @@
     "other": "最多 {count} 个字符，且不能包含控制字符。"
   },
   "favorites.error.name_taken": "已有其他收藏使用此名称。请选择其他名称。",
+  "favorites.error.map_settings_broken": "此世界的地图设置不是有效的 JSON 对象，因此未创建收藏。请先在“地图设置”选项卡中修正。",
   "favorites.error.settings_broken": "此世界的服务器设置不是有效的 JSON，因此未创建收藏。请先在“游戏设置”选项卡中修正。",
   "favorites.error.too_big": "此世界的模组或设置过多，无法保存为收藏。",
   "favorites.error.gone": "该收藏已不存在，或其文件已损坏。请选择其他收藏，或不使用收藏直接生成。",

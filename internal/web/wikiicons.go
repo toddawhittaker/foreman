@@ -25,12 +25,12 @@ func wikiIconsOf(r *http.Request) bool {
 }
 
 // pageCSP is a signed-in page's Content-Security-Policy: no other site may
-// frame it, and it loads images from itself and data: URLs, plus the wiki
-// while its icons are on. The wiki images carry an inline onerror handler
-// (modsettings.ShowWikiIcons); if a script-src is ever added, it must allow
-// that handler with 'unsafe-hashes' and its hash, or the fallback breaks.
+// frame it, it runs script only from Foreman's own files, never inline, and
+// it loads images from itself and data: URLs, plus the wiki while its icons
+// are on. base-uri 'none' keeps an injected <base> element from pointing the
+// page's own script addresses at another site.
 func pageCSP(wiki bool) string {
-	csp := "frame-ancestors 'none'; img-src 'self' data:"
+	csp := "frame-ancestors 'none'; script-src 'self'; base-uri 'none'; img-src 'self' data:"
 	if wiki {
 		csp += " " + modsettings.WikiHost
 	}

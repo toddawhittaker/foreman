@@ -19,7 +19,7 @@ func cspOf(hn *harness, path string, c *http.Cookie) string {
 func TestWikiIconsSwitchAndPolicy(t *testing.T) {
 	hn := newHarness(t, nil)
 	c := hn.signIn()
-	const off = "frame-ancestors 'none'; img-src 'self' data:"
+	const off = "frame-ancestors 'none'; script-src 'self'; base-uri 'none'; img-src 'self' data:"
 	if body := hn.get(generalPath(), withCookie(c)).Body.String(); !strings.Contains(body, `name="wiki_icons"`) || strings.Contains(body, `name="wiki_icons" checked`) {
 		t.Fatal("the switch is missing or on by default")
 	}
