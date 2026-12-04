@@ -319,46 +319,45 @@ the mark says how far it goes.
 | | Foreman | [Factorio Server Control](https://github.com/Tricade/factorio-server-manager) | [Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager) | [Pelican Panel](https://github.com/pelican-dev/panel) |
 |---|---|---|---|---|
 | **Running servers** | | | | |
-| Runs several servers at once | ❌ One world at a time | ❌ One per manager; run more managers for more | ✅ On one host | ✅ Across several machines |
-| Gives each server its own subdomain | ❌ | ❌ | ✅ Cloudflare SRV records and dynamic DNS | ❌ |
-| Runs games other than Factorio | ❌ | ❌ | ❌ | ✅ Many |
-| Restarts on a schedule | ✅ Daily, once nobody is online | ❌ | ❌ Only for image updates, once nobody is online | ✅ Scheduled tasks |
+| Runs several servers at once | ❌ | ❌ One manager per server | ✅ | ✅ Across machines |
+| Gives each server its own subdomain | ❌ | ❌ | ✅ Through Cloudflare | ❌ |
+| Runs games other than Factorio | ❌ | ❌ | ❌ | ✅ |
+| Restarts on a schedule | ✅ Waits for an empty server | ❌ | ❌ | ✅ |
 | **Worlds and game versions** | | | | |
-| Keeps setups that each have their own map, mods, settings and game version | ✅ Worlds | ✅ Profiles | ✅ Each server | ✅ Each server, as files and variables |
-| Pins an exact game version for each setup | ✅ An exact image tag | ✅ From Factorio's release archive | ✅ With a custom tag; `stable` and `latest` move | ✅ A version variable, applied on reinstall |
-| Rolls back a game update | ✅ Snapshot first, one step back | ✅ Staged, with rollback | ✅ Keeps a recovery save | ❌ |
-| Imports an existing save | ✅ From a folder or an upload | ✅ And installs the save's mods | ✅ And fetches the save's mods at their saved versions | ✅ As a file, by upload or SFTP |
-| Moves a whole setup to another install | ✅ As one world file | ✅ As a profile backup | ❌ Saves, mod packs and map templates move separately | ✅ Server transfers between machines |
+| Keeps separate setups, each with its own map, mods, settings and game version | ✅ | ✅ | ✅ | ✅ Edited as files |
+| Pins an exact game version for each setup | ✅ | ✅ | ✅ | ✅ |
+| Rolls back a game update | ✅ | ✅ | ✅ Recovery save only | ❌ |
+| Imports an existing save | ✅ | ✅ Installs its mods | ✅ Installs its mods | ✅ |
+| Moves a whole setup to another install | ✅ | ✅ | ❌ Piece by piece | ✅ Between its machines |
 | **Saves and backups** | | | | |
-| Copies the world before every risky change | ✅ Switching, mods, settings, updates and restores | ❌ Only before switching profiles; mod and version changes are staged | ❌ Only before image updates | ❌ |
-| Takes backups on a schedule | ❌ | ✅ On an interval, when the last player leaves, and at clean shutdown | ✅ With retention | ✅ |
-| Stores backups off the host | ❌ | ❌ | ❌ | ✅ S3-compatible storage |
+| Copies the world before every risky change | ✅ | ❌ Only when switching profiles | ❌ Only before image updates | ❌ |
+| Takes backups on a schedule | ❌ | ✅ Also when the last player leaves | ✅ | ✅ |
+| Stores backups off the host | ❌ | ❌ | ❌ | ✅ S3 |
 | **New maps** | | | | |
-| Previews the map with the real game | ✅ Per planet, with resource amounts, demolisher territories, mod planets and a star map | ✅ Per planet | ✅ Per planet, plus a test start | ❌ |
+| Previews the map with the real game | ✅ With resource amounts and mod planets | ✅ | ✅ Plus a test start | ❌ |
 | Imports and exports map exchange strings | ✅ | ❌ | ✅ | ❌ |
-| Saves reusable setups for new worlds | ✅ Favorites: mods, mod settings, map and server settings | ✅ Mod packs | ✅ Modpacks and map templates | ❌ |
+| Saves reusable setups for new worlds | ✅ Mods and all settings | ✅ Mods only | ✅ Mods and map settings | ❌ |
 | **Mods** | | | | |
-| Searches the mod portal | ✅ For the world's game version | ✅ For the profile's game version | ✅ | ❌ The egg can update mods already installed |
-| Resolves mod dependencies | ✅ In one reviewed plan | ✅ Optional ones on request | ❌ | ❌ |
+| Searches the mod portal | ✅ Matches the game version | ✅ Matches the game version | ✅ | ❌ |
+| Resolves mod dependencies | ✅ | ✅ | ❌ | ❌ |
 | Edits mod startup settings | ✅ | ✅ | ❌ | ❌ |
 | Has a public mods page for players | ✅ | ❌ | ❌ | ❌ |
 | **Running the game** | | | | |
 | Has a live console | ✅ | ✅ | ✅ | ✅ |
-| Kicks and bans players from the page | ✅ | ❌ Through the console | ❌ Through the console | ❌ Through the console |
-| Draws a factory map of a save | ✅ | ✅ Including space platforms | ❌ | ❌ |
-| Sends webhooks | ✅ Discord, ntfy, Pushover or any web address | ❌ | ❌ | ✅ |
-| Exports metrics | ✅ Prometheus | ❌ | ❌ | ❌ Usage graphs in the panel only |
+| Kicks and bans players from the page | ✅ | ❌ Console only | ❌ Console only | ❌ Console only |
+| Draws a factory map of a save | ✅ | ✅ | ❌ | ❌ |
+| Sends webhooks | ✅ | ❌ | ❌ | ✅ |
+| Exports metrics | ✅ Prometheus | ❌ | ❌ | ❌ Graphs only |
 | **People and access** | | | | |
-| Has several user accounts | ✅ | ✅ | ❌ One admin password | ✅ |
-| Has read-only or limited roles | ❌ Every user is an admin; only API tokens have scopes | ✅ A read-only viewer role | ❌ | ✅ Subusers with detailed permissions |
-| Offers single sign-on | ✅ OIDC, or trusted headers from a reverse proxy | ❌ | ❌ | ✅ OAuth with Discord, Steam, GitHub, Google, Authentik and others |
-| Has an API for scripts | ✅ REST, with scoped tokens | ✅ With a signed-in session | ✅ Read-only or read-write keys | ✅ With API keys |
+| Has several user accounts | ✅ | ✅ | ❌ One password | ✅ |
+| Has read-only or limited roles | ❌ All users are admins | ✅ Viewer | ❌ | ✅ Detailed |
+| Offers single sign-on | ✅ OIDC or proxy headers | ❌ | ❌ | ✅ OAuth providers |
+| Has an API for scripts | ✅ Scoped tokens | ✅ Session only | ✅ | ✅ |
 | Has tools for AI assistants (MCP) | ✅ | ❌ | ❌ | ❌ |
-| Has a translated interface | ✅ Eight languages | ❌ English only | ❌ English only | ✅ Many, translated by the community |
+| Has a translated interface | ✅ Eight languages | ❌ | ❌ | ✅ Many |
 | **Installing** | | | | |
-| Has a published release | ❌ Not yet; build from source | ✅ 0.21 | ✅ 2.3 | ✅ 1.0 release candidate; Pterodactyl 1.15 is stable |
 | Has an Unraid template | ❌ | ✅ | ✅ | ❌ |
-| What you run | Foreman and a Docker socket proxy; Foreman makes the game's container | One container with the game inside | One container with Docker access; it makes the game containers | The panel with its database, plus the Wings agent on each machine |
+| What you run | Foreman and a socket proxy; it makes the game's container | One container, game inside | One container; it makes the game containers | The panel, a database, and an agent per machine |
 | License | MIT | MIT | MIT | AGPL-3.0 |
 
 ## Quick start
