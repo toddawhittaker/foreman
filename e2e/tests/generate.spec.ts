@@ -100,10 +100,13 @@ test("step 1 sent again goes on with the world it made", async ({ page, foreman,
 
   await resend("Once again");
   const note = page.locator("#generate-made");
-  await expect(note).toContainText("This form already made Once only, so no second world was made.");
+  await expect(note).toContainText("Once only was already made from this form, so no second world was made.");
+  await expect(note).toBeFocused();
   await expect(page.getByText("Another world already has this name")).toHaveCount(0);
+  // The note is the way on; the form keeps no Next that would only bring it back.
+  await expect(page.locator("#generate-button")).toHaveCount(0);
   await checkPage(page);
-  await note.getByRole("link", { name: "Next: Mods" }).click();
+  await note.getByRole("link", { name: "Next: Mods of Once only" }).click();
   await expect(page).toHaveURL("/worlds/once-only/mods");
   expect(readdirSync(join(foreman.dataDir, "worlds")).filter((d) => d.startsWith("once"))).toEqual(["once-only"]);
 });

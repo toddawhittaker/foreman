@@ -54,7 +54,8 @@
   "newmap.modsettings.skip": "Skip to map settings",
   "newmap.modsettings.skipped": "No mod has startup settings, so step 3 was skipped.",
   "newmap.no_account": "This world has no mods. Mod downloads need a factorio.com account, and none is set.",
-  "newmap.step_one.made": "This form already made {name}, so no second world was made. Its name and game version change on its page.",
+  "newmap.step_one.made": "{name} was already made from this form, so no second world was made. To change its name or game version, open its page.",
+  "newmap.step_one.next": "Next: Mods of {name}",
   "newmap.step_one.to_world": "Open {name}",
   "newmap.modsettings.saving": "Saving the mod settings…"
 }

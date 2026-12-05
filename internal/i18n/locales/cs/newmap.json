@@ -56,7 +56,8 @@
   "newmap.modsettings.skip": "Přeskočit na nastavení mapy",
   "newmap.modsettings.skipped": "Žádný mod nemá nastavení při spuštění, proto byl krok 3 přeskočen.",
   "newmap.no_account": "Tento svět nemá žádné mody. Stahování modů vyžaduje účet factorio.com a žádný není nastaven.",
-  "newmap.step_one.made": "Tento formulář už vytvořil svět {name}, takže druhý svět vytvořen nebyl. Název a verze hry se mění na stránce světa.",
+  "newmap.step_one.made": "Svět {name} už byl z tohoto formuláře vytvořen, takže druhý svět vytvořen nebyl. Název a verze hry se mění na stránce světa.",
+  "newmap.step_one.next": "Další: Mody světa {name}",
   "newmap.step_one.to_world": "Otevřít {name}",
   "newmap.modsettings.saving": "Ukládají se nastavení modů…"
 }

@@ -166,11 +166,12 @@ func (s *server) installedMods(id string) []world.InstalledMod {
 }
 
 // hasOwnMods says the world has a mod that is not built into the game. A
-// list that cannot be read says yes, so the step bar claims nothing.
+// list that cannot be read says no, so the step bar does not tick step 2
+// for work it cannot show was done: it reads "Mods (none)" and stays a link.
 func (s *server) hasOwnMods(id string) bool {
 	list, err := s.worlds.Mods(id)
 	if err != nil {
-		return true
+		return false
 	}
 	return slices.ContainsFunc(list, func(m world.InstalledMod) bool { return !m.BuiltIn })
 }
@@ -249,8 +250,9 @@ const (
 )
 
 // FlowStep is one step of the guided Generate's step bar, a link to it, or
-// plain text when Path is empty because the step cannot be opened yet or
-// has nothing to do.
+// plain text when Path is empty because the step cannot be opened yet. A
+// skipped step is plain text unless it can still be done, as step 2 passed
+// with no mods can.
 type FlowStep struct {
 	Number  int
 	Path    string

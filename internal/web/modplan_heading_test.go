@@ -95,3 +95,50 @@ func TestPlanButtonRoomHoldsItsLongestWords(t *testing.T) {
 		t.Errorf("recommended offered: room = %+v, want the recommended words too", room)
 	}
 }
+
+// SPEC 5.6, DESIGN 2: step 2's footer button says what the plan does, as the
+// review's own button does, then that step 3 comes next. A plan that removes
+// a mod, drawn as danger, says Change, never Install.
+func TestPlanStepButtonSaysWhatThePlanDoes(t *testing.T) {
+	change := func(name string, act mods.Action, why mods.ReasonCode) mods.Change {
+		return mods.Change{Name: name, To: "1.0.0", Action: act, Why: mods.Reason{Code: why}}
+	}
+	p := ModPlanPage{World: world.Summary{ID: "base", Name: "Base"}, Form: planForm{Kind: mods.KindInstall, Names: []string{"a"}}}
+	if got := english(p.StepButton()); got != "Next: Mod settings" {
+		t.Errorf("nothing to install: %q", got)
+	}
+	p.Plan.Changes = []mods.Change{change("a", mods.ActInstall, mods.WhyAsked)}
+	if got := english(p.StepButton()); got != "Install 1 mod, then mod settings" {
+		t.Errorf("one install: %q", got)
+	}
+	p.Plan.Changes = append(p.Plan.Changes, change("b", mods.ActInstall, mods.WhyRequiredBy), change("c", mods.ActInstall, mods.WhyRecommendedBy))
+	if got := english(p.StepButton()); got != "Install 2 mods and 1 recommended, then mod settings" {
+		t.Errorf("with a recommended one: %q", got)
+	}
+	p.Plan.Changes = append(p.Plan.Changes, change("d", mods.ActRemove, mods.WhyOnlyNeededBy))
+	if !p.Danger() {
+		t.Fatal("a plan with a removal is not danger")
+	}
+	if got := english(p.StepButton()); got != "Change 4 mods, then mod settings" {
+		t.Errorf("with a removal: %q", got)
+	}
+	p.Plan.Changes = []mods.Change{change("a", mods.ActInstall, mods.WhyAsked), change("e", mods.ActUpgrade, mods.WhyRequiredBy)}
+	if got := english(p.StepButton()); got != "Change 2 mods, then mod settings" {
+		t.Errorf("with a version change: %q", got)
+	}
+}
+
+// DESIGN 6: while the plan offers a recommended mod to tick, the step
+// button holds room for the recommended words too.
+func TestPlanStepButtonRoomHoldsTheRecommendedWords(t *testing.T) {
+	p := ModPlanPage{World: world.Summary{ID: "base", Name: "Base"}, Form: planForm{Kind: mods.KindInstall, Names: []string{"a"}}}
+	p.Plan.Changes = []mods.Change{{Name: "a", To: "1.0.0", Action: mods.ActInstall, Why: mods.Reason{Code: mods.WhyAsked}}}
+	p.Plan.Optional = []mods.Offer{{Name: "b", Of: "a"}}
+	if room := p.StepButtonRoom(); len(room) != 1 || english(room[0]) != "Install 88 mods, then mod settings" {
+		t.Errorf("optional offered: room %+v", room)
+	}
+	p.Plan.Optional = append(p.Plan.Optional, mods.Offer{Name: "c", Of: "a", Recommended: true})
+	if room := p.StepButtonRoom(); len(room) != 2 || room[1].Key != "mods.plan.button.recommended" || room[1].Args["count"] != 88 {
+		t.Errorf("recommended offered: room %+v", room)
+	}
+}

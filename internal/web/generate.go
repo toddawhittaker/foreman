@@ -438,7 +438,7 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 	// second one (SPEC 5.6).
 	if made, found := s.madeByForm(r.Context(), f.Token); found {
 		if made.Name == strings.TrimSpace(nw.Name) && made.GameVersion == nw.GameVersion && made.SpaceAge == nw.SpaceAge {
-			http.Redirect(w, r, modsPath(made.ID), http.StatusSeeOther) //nolint:gosec // a world Foreman made, a local path segment
+			http.Redirect(w, r, stepTwoPath(made.ID, f.Favorite, false), http.StatusSeeOther) //nolint:gosec // a world Foreman made, a local path segment
 			return
 		}
 		f.clearErrors()
@@ -449,7 +449,7 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 	}
 	id, err := s.generateWorld(r.Context(), actor(u), &f, nw, ok, r.PostForm)
 	if err == nil {
-		stepOne.remember(f.Token, id)
+		s.stepOne.remember(f.Token, id)
 	}
 	switch {
 	case errors.Is(err, errGenerateForm):
@@ -468,17 +468,28 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 		s.page(w, r, status, u.Username, s.generatePage(r.Context(), f))
 		return
 	}
-	// The favorite's mods go through the review page's checks and one
-	// install (SPEC 5.12, 9.13).
-	if fav := f.Favorite; fav != nil && len(fav.Mods) > 0 {
-		// The review reads the names and versions from the favorite, so the
-		// address carries its id alone (SPEC 17).
-		q := url.Values{favoriteQuery: {fav.ID}, generatedQuery: {"1"}}
-		http.Redirect(w, r, planPath(id, q), http.StatusSeeOther) //nolint:gosec // id is a world id Foreman made, a local path segment
-		return
+	http.Redirect(w, r, stepTwoPath(id, f.Favorite, true), http.StatusSeeOther) //nolint:gosec // id is a world id Foreman made, a local path segment
+}
+
+// stepTwoPath is where step 1 goes on: the review of a favorite's mods,
+// which go through its checks and one install (SPEC 5.12, 9.13), or else
+// step 2, the world's mods, which can be skipped to the map (SPEC 5.6,
+// 17.9). The review reads the names and versions from the favorite, so the
+// address carries its id alone (SPEC 17). made adds the flag for the
+// "made" note, which a form sent again leaves out, as it made nothing.
+func stepTwoPath(id string, fav *world.Favorite, made bool) string {
+	q := url.Values{}
+	if made {
+		q.Set(generatedQuery, "1")
 	}
-	// Step 2, the world's mods, which can be skipped to the map (SPEC 5.6, 17.9).
-	http.Redirect(w, r, modsPath(id)+"?"+generatedQuery+"=1", http.StatusSeeOther) //nolint:gosec // id is a world id Foreman made, a local path segment
+	if fav != nil && len(fav.Mods) > 0 {
+		q.Set(favoriteQuery, fav.ID)
+		return planPath(id, q)
+	}
+	if len(q) == 0 {
+		return modsPath(id)
+	}
+	return modsPath(id) + "?" + q.Encode()
 }
 
 // stepOneField is the hidden field that carries step 1's token.
@@ -504,7 +515,7 @@ func stepOneToken(posted string) string {
 // it is still Unfinished: a world since started, deleted or archived is no
 // longer the flow's, and the form then makes a new one as usual.
 func (s *server) madeByForm(ctx context.Context, token string) (world.Summary, bool) {
-	id, ok := stepOne.made(token)
+	id, ok := s.stepOne.made(token)
 	if !ok {
 		return world.Summary{}, false
 	}
@@ -535,13 +546,12 @@ const (
 	stepOneMax  = 1000
 )
 
-// stepOne is shared by every handler of the process. Tokens are random, so
-// two servers in one test binary never meet each other's.
-var stepOne = stepOneTokens{ids: map[string]stepOneMade{}}
-
 func (t *stepOneTokens) remember(token, id string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if t.ids == nil {
+		t.ids = map[string]stepOneMade{}
+	}
 	now := time.Now()
 	for k, m := range t.ids {
 		if now.Sub(m.at) > stepOneKeep {

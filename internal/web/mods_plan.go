@@ -515,23 +515,49 @@ func (p ModPlanPage) Back() FlowLink {
 // when there is nothing to install.
 func (ModPlanPage) NextLabel() i18n.Msg { return i18n.M("newmap.next.mod_settings") }
 
-// StepButton is the footer's install button in step 2: it says it installs
-// and that step 3 comes next, where it lands (SPEC 5.6, DESIGN 2).
+// StepButton is the footer's install button in step 2: it says what the
+// plan does, in the words the review's own button uses, and that step 3
+// comes next, where it lands (SPEC 5.6, DESIGN 2). A plan that does more
+// than install, such as a removal or a version change, says Change.
 func (p ModPlanPage) StepButton() i18n.Msg {
 	n := p.Count()
 	if n == 0 {
 		return p.NextLabel()
 	}
+	if !p.installLabel() || !p.onlyInstalls() {
+		return i18n.M("mods.plan.button.change_next", "count", n)
+	}
+	if rec := p.ButtonRecommended(); !rec.IsZero() {
+		return i18n.M("mods.plan.button.install_next_recommended", "count", n-p.recommendedCount(), "recommended", rec)
+	}
 	return i18n.M("mods.plan.button.install_next", "count", n)
 }
 
+// onlyInstalls says every change the plan makes is a new mod.
+func (p ModPlanPage) onlyInstalls() bool {
+	return !slices.ContainsFunc(p.Plan.Changes, func(c mods.Change) bool {
+		return c.Action != mods.ActKeep && c.Action != mods.ActInstall
+	})
+}
+
 // StepButtonRoom is StepButton's longest words while the plan offers mods
-// to tick, so ticking one never moves the links before it (DESIGN 6).
+// to tick, with the recommended words when an offer is recommended, as
+// ButtonRoom does, so ticking one never moves the links before it
+// (DESIGN 6).
 func (p ModPlanPage) StepButtonRoom() []i18n.Msg {
 	if len(p.Plan.Optional) == 0 || p.Count() == 0 {
 		return nil
 	}
-	return []i18n.Msg{roomCount(p.StepButton(), 88)}
+	const wide = 88
+	main := p.StepButton()
+	if main.Key == "mods.plan.button.install_next_recommended" {
+		main = i18n.M("mods.plan.button.install_next", "count", wide)
+	}
+	room := []i18n.Msg{roomCount(main, wide)}
+	if main.Key == "mods.plan.button.install_next" && slices.ContainsFunc(p.Plan.Optional, func(o mods.Offer) bool { return o.Recommended }) {
+		room = append(room, i18n.M("mods.plan.button.recommended", "count", wide))
+	}
+	return room
 }
 
 // Heading is the page's question, naming the world (DESIGN 7.4).

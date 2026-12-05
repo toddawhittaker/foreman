@@ -54,7 +54,8 @@
   "newmap.modsettings.skip": "Passer aux paramètres de la carte",
   "newmap.modsettings.skipped": "Aucun mod n’a de paramètres de démarrage, l’étape 3 a donc été passée.",
   "newmap.no_account": "Ce monde n’a aucun mod. Le téléchargement des mods nécessite un compte factorio.com, et aucun n’est défini.",
-  "newmap.step_one.made": "Ce formulaire a déjà créé {name}, aucun second monde n’a donc été créé. Son nom et sa version du jeu se changent sur sa page.",
+  "newmap.step_one.made": "{name} a déjà été créé avec ce formulaire, aucun second monde n’a donc été créé. Pour changer son nom ou sa version du jeu, ouvrez sa page.",
+  "newmap.step_one.next": "Suivant : Mods de {name}",
   "newmap.step_one.to_world": "Ouvrir {name}",
   "newmap.modsettings.saving": "Enregistrement des paramètres des mods…"
 }

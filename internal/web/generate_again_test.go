@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -57,8 +58,14 @@ func TestGenerateSentAgainGoesOnWithTheSameWorld(t *testing.T) {
 	if changed.Code != http.StatusConflict {
 		t.Fatalf("changed: status %d", changed.Code)
 	}
-	wantIn(t, "changed", body, `id="generate-made"`, `<a href="`+modsPath(id)+`" class="button button--primary" id="generate-made-next">Next: Mods</a>`,
-		`<a href="`+worldPath(id)+`" id="generate-made-world">Open Fresh start</a>`, "This form already made Fresh start")
+	wantIn(t, "changed", body, `id="generate-made"`, `<a href="`+modsPath(id)+`" class="button button--primary" id="generate-made-next">Next: Mods of Fresh start</a>`,
+		`<a href="`+worldPath(id)+`" id="generate-made-world">Open Fresh start</a>`,
+		"Fresh start was already made from this form, so no second world was made. To change its name or game version, open its page.")
+	// The note is the way on: the form keeps no button that would only
+	// bring the note back, so no two controls share a name.
+	if strings.Contains(body, `id="generate-button"`) {
+		t.Error("the form that made its world still has its Next button")
+	}
 	if strings.Contains(body, "Another world already has this name") {
 		t.Error("the changed form meets the name refusal")
 	}
@@ -110,5 +117,30 @@ func TestStepOneToken(t *testing.T) {
 		if got := stepOneToken(bad); got == bad || len(got) != 32 {
 			t.Errorf("%q kept as %q", bad, got)
 		}
+	}
+}
+
+// SPEC 5.6, 5.12, 9.13: a form started from a favorite with mods, sent
+// again with the same values, goes on as the first send did, to the review
+// of the favorite's mods, so Back then Next never loses them.
+func TestGenerateSentAgainFromAFavoriteGoesOnToItsMods(t *testing.T) {
+	hn, favs := newFavoritesHarness(t)
+	c := hn.signIn()
+	hn.withActive("2.0.77")
+	favID, err := favs.Make(context.Background(), favSource(t, hn), "Club start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := stepOneTokenOf(t, hn.get(PathGenerate, withCookie(c)).Body.String())
+	form := generateForm("name", "From fav", "favorite", favID, "step_one", token)
+	first := hn.postLong(PathGenerate, form, c)
+	if first.Code != http.StatusSeeOther {
+		t.Fatalf("first send: status %d:\n%s", first.Code, first.Body.String())
+	}
+	id := strings.TrimSuffix(strings.TrimPrefix(strings.SplitN(first.Header().Get("Location"), "?", 2)[0], PathWorlds+"/"), "/mods/plan")
+	again := hn.postLong(PathGenerate, form, c)
+	want := planPath(id, url.Values{favoriteQuery: {favID}})
+	if again.Code != http.StatusSeeOther || again.Header().Get("Location") != want {
+		t.Errorf("sent again: status %d to %q, want 303 to %s", again.Code, again.Header().Get("Location"), want)
 	}
 }

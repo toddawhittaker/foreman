@@ -511,3 +511,16 @@ func TestNewMapDamagedSavedFilesKeepThePreset(t *testing.T) {
 		})
 	}
 }
+
+// SPEC 5.6: a mod list that cannot be read is no proof of mods, so the step
+// bar does not tick step 2: it reads "Mods (none)", which claims no work.
+func TestHasOwnModsIsFalseWhenTheListCannotBeRead(t *testing.T) {
+	g := newModsRig(t, true)
+	s := &server{worlds: g.worlds}
+	if s.hasOwnMods("no-such-world") {
+		t.Error("an unreadable mod list counts as mods")
+	}
+	if id := g.world20("Modded", "alpha_1.0.0"); !s.hasOwnMods(id) {
+		t.Error("a world with a mod has none")
+	}
+}

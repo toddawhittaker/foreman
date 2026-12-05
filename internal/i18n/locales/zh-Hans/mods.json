@@ -253,6 +253,12 @@
   "mods.plan.button.install_next": {
     "other": "安装 {count} 个模组，然后进入模组设置"
   },
+  "mods.plan.button.change_next": {
+    "other": "更改 {count} 个模组，然后进入模组设置"
+  },
+  "mods.plan.button.install_next_recommended": {
+    "other": "安装 {count} 个模组{recommended}，然后进入模组设置"
+  },
   "mods.plan.button.recommended": {
     "other": "和 {count} 个推荐模组"
   },

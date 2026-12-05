@@ -56,7 +56,8 @@
   "newmap.modsettings.skip": "Pomiń i przejdź do ustawień mapy",
   "newmap.modsettings.skipped": "Żadna modyfikacja nie ma ustawień startowych, więc krok 3 został pominięty.",
   "newmap.no_account": "Ten świat nie ma modyfikacji. Pobieranie modyfikacji wymaga konta factorio.com, a żadne nie jest ustawione.",
-  "newmap.step_one.made": "Ten formularz już utworzył świat {name}, więc drugi świat nie został utworzony. Nazwę i wersję gry zmienia się na stronie świata.",
+  "newmap.step_one.made": "Świat {name} został już utworzony z tego formularza, więc drugi świat nie został utworzony. Nazwę i wersję gry zmienia się na stronie świata.",
+  "newmap.step_one.next": "Dalej: Modyfikacje świata {name}",
   "newmap.step_one.to_world": "Otwórz {name}",
   "newmap.modsettings.saving": "Zapisywanie ustawień modyfikacji…"
 }

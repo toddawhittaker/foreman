@@ -291,6 +291,16 @@
     "few": "Установить {count} мода, затем настройки модов",
     "many": "Установить {count} модов, затем настройки модов"
   },
+  "mods.plan.button.change_next": {
+    "one": "Изменить {count} мод, затем настройки модов",
+    "few": "Изменить {count} мода, затем настройки модов",
+    "many": "Изменить {count} модов, затем настройки модов"
+  },
+  "mods.plan.button.install_next_recommended": {
+    "one": "Установить {count} мод {recommended}, затем настройки модов",
+    "few": "Установить {count} мода {recommended}, затем настройки модов",
+    "many": "Установить {count} модов {recommended}, затем настройки модов"
+  },
   "mods.plan.button.recommended": {
     "one": "и {count} рекомендуемый",
     "few": "и {count} рекомендуемых",
