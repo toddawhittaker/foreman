@@ -309,7 +309,12 @@ test.describe("click budgets, with the fake game", () => {
 
     await page.getByRole("link", { name: /^Restore "Before start anyway"/ }).click();
     await page.getByRole("button", { name: "Restore snapshot" }).click();
-    await expect(done(page)).toContainText("The world is restored.", live);
+    // The restore starts the crash-looped active world again (SPEC 8.9), so
+    // its pre-start check runs: the save from before the start anyway still
+    // lacks the mod it needs, so the files are back and the game stays
+    // stopped, with the way to fix it offered.
+    await expect(page.getByText("Foreman did not start the game, because the save that would load does not match the world")).toBeVisible(live);
+    await expect(page.getByRole("link", { name: "Match the mods to the save" })).toBeVisible();
     await expectWithin(clicks, 2, "recover by restoring");
   });
 
