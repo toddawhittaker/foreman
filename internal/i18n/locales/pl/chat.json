@@ -1,5 +1,5 @@
 {
-  "chat.none": "Nie ma jeszcze aktywnego świata, więc nie ma czatu do czytania ani do wysyłania wiadomości. Zaimportuj świat lub prześlij zapis na stronie Światy; pierwszy świat staje się aktywnym.",
+  "chat.none": "Nie ma jeszcze aktywnego świata, więc nie ma czatu do czytania ani do wysyłania wiadomości. Na stronie Światy można wygenerować lub zaimportować świat albo przesłać zapis; pierwszy świat stanie się aktywny.",
   "chat.history_label": "Wiadomości czatu",
   "chat.name.server": "Serwer",
   "chat.empty": "Od uruchomienia serwera nie było czatu.",

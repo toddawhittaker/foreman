@@ -20,7 +20,7 @@
   "server.shutting_down": "Foreman s’arrête. Réessayez quand il sera de retour.",
   "server.stream.shutting_down": "Foreman s’arrête.",
   "server.none.heading": "Aucun monde actif",
-  "server.none.text": "Aucun monde n’est encore actif, donc il n’y a pas de serveur à exécuter. Importez un monde ou envoyez une sauvegarde depuis la page Mondes ; le premier monde devient le monde actif.",
+  "server.none.text": "Aucun monde n’est encore actif, donc il n’y a pas de serveur à exécuter. Générez un nouveau monde, ou importez-en un ou envoyez une sauvegarde ; le premier monde devient le monde actif.",
   "server.none.go": "Aller aux mondes",
   "server.players.heading": "Joueurs",
   "server.facts.switching": "Basculement",
@@ -565,7 +565,7 @@
   "server.versions.experimental": "{version} (expérimentale)",
   "server.versions.plain": "{version}",
   "server.console.title": "Console",
-  "server.console.none": "Aucun monde n’est encore actif, donc il n’y a pas de jeu à lire ni à commander. Importez un monde ou envoyez une sauvegarde depuis la page Mondes ; le premier monde devient le monde actif.",
+  "server.console.none": "Aucun monde n’est encore actif, donc il n’y a pas de jeu à lire ni à commander. Générez ou importez un monde, ou envoyez une sauvegarde, depuis la page Mondes ; le premier monde devient le monde actif.",
   "server.console.log_heading": "Journal du jeu",
   "server.console.log_download": "Télécharger le journal",
   "server.console.log_hint": {

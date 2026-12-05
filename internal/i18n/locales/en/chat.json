@@ -1,5 +1,5 @@
 {
-  "chat.none": "No world is active yet, so there is no chat to read or send. Import a world or upload a save on the Worlds page; the first world becomes the active one.",
+  "chat.none": "No world is active yet, so there is no chat to read or send. Generate or import a world, or upload a save, on the Worlds page; the first world becomes the active one.",
   "chat.history_label": "Chat messages",
   "chat.name.server": "Server",
   "chat.empty": "No chat since the server started.",

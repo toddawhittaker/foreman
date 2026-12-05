@@ -20,7 +20,7 @@
   "server.shutting_down": "Foreman fährt herunter. Versuche es erneut, sobald es wieder läuft.",
   "server.stream.shutting_down": "Foreman fährt herunter.",
   "server.none.heading": "Keine aktive Welt",
-  "server.none.text": "Es ist noch keine Welt aktiv, also gibt es keinen Server zum Ausführen. Importiere eine Welt oder lade einen Speicherstand auf der Seite „Welten“ hoch; die erste Welt wird zur aktiven.",
+  "server.none.text": "Es ist noch keine Welt aktiv, also gibt es keinen Server zum Ausführen. Generiere eine neue Welt, oder importiere eine Welt oder lade einen Speicherstand hoch; die erste Welt wird zur aktiven.",
   "server.none.go": "Zu den Welten",
   "server.players.heading": "Spieler",
   "server.facts.switching": "Wechsel",
@@ -565,7 +565,7 @@
   "server.versions.experimental": "{version} (experimentell)",
   "server.versions.plain": "{version}",
   "server.console.title": "Konsole",
-  "server.console.none": "Es ist noch keine Welt aktiv, also gibt es kein Spiel zum Lesen oder Steuern. Importiere eine Welt oder lade einen Speicherstand auf der Seite „Welten“ hoch; die erste Welt wird zur aktiven.",
+  "server.console.none": "Es ist noch keine Welt aktiv, also gibt es kein Spiel zum Lesen oder Steuern. Generiere oder importiere eine Welt, oder lade einen Speicherstand auf der Seite „Welten“ hoch; die erste Welt wird zur aktiven.",
   "server.console.log_heading": "Spielprotokoll",
   "server.console.log_download": "Spielprotokoll herunterladen",
   "server.console.log_hint": {

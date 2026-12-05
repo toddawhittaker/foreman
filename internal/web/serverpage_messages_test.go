@@ -188,3 +188,38 @@ func TestLatestMessageLeads(t *testing.T) {
 		t.Errorf("the new refusal is not shown:\n%s", html)
 	}
 }
+
+// SPEC 8.7, 8.9: a mod's error names the mod the game's log named, in the
+// same box as the crash, and keeps the plain sentence when it named none.
+// The name is the mod author's text, so it is escaped.
+func TestCrashCauseNamesTheFailedMod(t *testing.T) {
+	for _, st := range []game.State{game.StateCrashed, game.StateCrashLooping} {
+		html := controlHTML(t, serverCase(st, func(p *ServerPage) {
+			p.Status.Crash = game.LoadReason{Kind: crashreasons.ModError, Mod: `Even <b>Distribution</b>`}
+		}))
+		wantAll(t, string(st), html,
+			`<p class="crash-cause">The mod <span class="ident" translate="no">Even &lt;b&gt;Distribution&lt;/b&gt;</span> stopped the game.</p>`)
+		wantNone(t, string(st), html, "<b>Distribution", "A mod stopped the game.")
+	}
+	html := controlHTML(t, serverCase(game.StateCrashLooping, func(p *ServerPage) { p.Status.Crash = game.LoadReason{Kind: crashreasons.ModError} }))
+	wantAll(t, "a mod error naming no mod", html, `<p class="crash-cause">A mod stopped the game.</p>`)
+
+	// A failed start names it too (SPEC 7.3).
+	err := &game.StartError{Kind: game.StartLoadFailed, Reason: game.LoadReason{Kind: crashreasons.ModError, Mod: "brokenlua"}}
+	if got := english(startErrorMsg(err)); !strings.Contains(got, "The mod brokenlua stopped the game.") {
+		t.Errorf("a failed start says %q", got)
+	}
+}
+
+// SPEC 17.9, DESIGN "Empty states": with no active world the Server page
+// names the ways to make one and offers each as a control, Generate first.
+func TestNoWorldServerPagePointsAtGenerate(t *testing.T) {
+	html := pageHTML(t, ServerPage{})
+	wantAll(t, "the empty Server page", html,
+		"Generate a new world, or import one",
+		`href="`+PathGenerate+`" class="button button--primary" id="none-generate"`,
+		`href="`+PathImport+`" class="button" id="none-import"`)
+	if strings.Index(html, `id="none-generate"`) > strings.Index(html, `id="none-import"`) {
+		t.Error("Import comes before Generate")
+	}
+}
