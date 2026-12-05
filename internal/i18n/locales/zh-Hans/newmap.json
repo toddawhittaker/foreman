@@ -6,6 +6,7 @@
   "newmap.steps.mods": "模组",
   "newmap.steps.mod_settings": "模组设置",
   "newmap.steps.mod_settings_none": "模组设置（无）",
+  "newmap.steps.mods_none": "模组（无）",
   "newmap.steps.map": "地图设置",
   "newmap.steps.done": "（已完成）",
   "newmap.back.world": "返回世界",
@@ -50,5 +51,8 @@
   "newmap.modsettings.intro": "设置 {name} 的模组启动设置。有些设置会改变地图，例如有哪些星球，所以它们在地图设置之前。",
   "newmap.modsettings.skip": "跳到地图设置",
   "newmap.modsettings.skipped": "没有模组有启动设置，因此已跳过第 3 步。",
+  "newmap.no_account": "此世界没有模组。下载模组需要 factorio.com 账户，但尚未设置。",
+  "newmap.step_one.made": "此表单已创建 {name}，因此没有再创建第二个世界。其名称和游戏版本可在其页面上更改。",
+  "newmap.step_one.to_world": "打开 {name}",
   "newmap.modsettings.saving": "正在保存模组设置…"
 }

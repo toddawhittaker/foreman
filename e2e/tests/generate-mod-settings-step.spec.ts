@@ -126,9 +126,10 @@ test("a world with only built-in mods skips step 3 and marks it (none)", { tag: 
   await expect(page.locator("#newmap-skipped")).toHaveText("No mod has startup settings, so step 3 was skipped.");
   const bar = steps(page);
   await expect(bar.getByRole("listitem").nth(2)).toHaveText("3. Mod settings (none)");
-  // Skipped looks apart from a step that cannot be opened yet.
-  await expect(bar.locator(".flow-step--skipped")).toHaveText("3. Mod settings (none)");
-  await expect(bar.locator(".flow-step--skipped .flow-step__name")).toHaveCSS("font-style", "italic");
+  // Skipped looks apart from a step that cannot be opened yet. Step 2, passed
+  // with no mods, is drawn skipped too, but stays a link (SPEC 5.6).
+  await expect(bar.locator(".flow-step--skipped")).toHaveText(["2. Mods (none)", "3. Mod settings (none)"]);
+  await expect(bar.locator(".flow-step--skipped .flow-step__name").last()).toHaveCSS("font-style", "italic");
   await expect(bar.getByRole("link", { name: /Mod settings/ })).toHaveCount(0);
   await expect(bar.getByRole("link")).toHaveCount(3);
   await checkPage(page);

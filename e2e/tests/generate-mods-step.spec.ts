@@ -194,11 +194,12 @@ test("step 2's Next reviews the plan, and the review's Next installs it and goes
 
   await expect(page.getByRole("heading", { level: 1, name: "Install fp-flow in Flow world?" })).toBeVisible();
   await expect(steps(page).getByRole("link", { name: "2. Mods" })).toHaveAttribute("aria-current", "step");
-  // Back first, the skip as the secondary way on, then Next; no Cancel or Install of its own.
-  await expect(foot.locator("a, button")).toHaveText(["Back to the mods", "Skip to mod settings", "Next: Mod settings"]);
+  // Back first, the skip as the secondary way on, then the install, which
+  // says what it does and where it lands; no Cancel or Install of its own.
+  await expect(foot.locator("a, button")).toHaveText(["Back to the mods", "Skip to mod settings", "Install 1 mod, then mod settings"]);
   await expect(foot.getByRole("link", { name: "Back to the mods" })).toHaveAttribute("href", `/worlds/${id}/mods`);
   await expect(foot.getByRole("link", { name: "Skip to mod settings" })).toHaveAttribute("href", `${newMapPath(id)}/mod-settings`);
-  await expect(page.getByRole("button", { name: /^Install/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Install/ })).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Cancel, change nothing" })).toHaveCount(0);
   // What Next does is said beside it: the snapshot first, then the change.
   await expect(page.locator("#plan-steps + ol")).toContainText('Take a snapshot labeled "Before mod change".');
@@ -209,7 +210,7 @@ test("step 2's Next reviews the plan, and the review's Next installs it and goes
   if (!phone) await page.setViewportSize({ width: 1280, height: 900 });
   await shot("step2-review");
 
-  await foot.getByRole("button", { name: "Next: Mod settings" }).click();
+  await foot.getByRole("button", { name: "Install 1 mod, then mod settings" }).click();
   // The fake game gives every modded world startup settings, so step 3 shows them.
   await expect(page).toHaveURL(`${newMapPath(id)}/mod-settings`, live);
   await expect(page.getByLabel("fm-sta-int")).toBeVisible(live);

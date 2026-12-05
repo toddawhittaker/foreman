@@ -87,8 +87,8 @@ const portalMods: Scene = {
     await d.wait(900);
     await d.click(d.page.getByRole("link", { name: /Next: Review/ }));
     await d.wait(1200);
-    // Next installs the mods, then opens step 3.
-    await d.click(d.page.getByRole("button", { name: "Next: Mod settings" }).or(d.page.getByRole("link", { name: "Next: Mod settings" })));
+    // The install button installs the mods, then opens step 3.
+    await d.click(d.page.getByRole("button", { name: /^Install \d+ mods?, then mod settings$/ }).or(d.page.getByRole("link", { name: "Next: Mod settings" })));
     await d.fast(async () => {
       await d.page.getByRole("heading", { level: 1, name: "Mod settings" }).waitFor({ timeout: 120_000 });
       await d.page.locator(".mod-settings-loading").waitFor({ state: "hidden", timeout: 120_000 });

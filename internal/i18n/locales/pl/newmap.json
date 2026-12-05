@@ -6,6 +6,7 @@
   "newmap.steps.mods": "Modyfikacje",
   "newmap.steps.mod_settings": "Ustawienia modyfikacji",
   "newmap.steps.mod_settings_none": "Ustawienia modyfikacji (brak)",
+  "newmap.steps.mods_none": "Modyfikacje (brak)",
   "newmap.steps.map": "Ustawienia mapy",
   "newmap.steps.done": "(gotowe)",
   "newmap.back.world": "Wróć do świata",
@@ -54,5 +55,8 @@
   "newmap.modsettings.intro": "Tu ustawia się startowe ustawienia modyfikacji świata {name}. Niektóre zmieniają mapę, na przykład to, jakie są planety, dlatego są przed ustawieniami mapy.",
   "newmap.modsettings.skip": "Pomiń i przejdź do ustawień mapy",
   "newmap.modsettings.skipped": "Żadna modyfikacja nie ma ustawień startowych, więc krok 3 został pominięty.",
+  "newmap.no_account": "Ten świat nie ma modyfikacji. Pobieranie modyfikacji wymaga konta factorio.com, a żadne nie jest ustawione.",
+  "newmap.step_one.made": "Ten formularz już utworzył świat {name}, więc drugi świat nie został utworzony. Nazwę i wersję gry zmienia się na stronie świata.",
+  "newmap.step_one.to_world": "Otwórz {name}",
   "newmap.modsettings.saving": "Zapisywanie ustawień modyfikacji…"
 }

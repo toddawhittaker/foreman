@@ -565,9 +565,10 @@ func (s *server) handlePlan(w http.ResponseWriter, r *http.Request, u store.User
 	// The installed picks leave the saved ones; a refused request keeps
 	// them, and so do picks this plan did not install (SPEC 9.14).
 	dropPicks := func(ctx context.Context) { s.dropInstalledPicks(ctx, sum.ID, f) }
-	if p.StepFoot() && !sum.Active {
-		// Step 2's Next: the Mods tab shows the install's progress, then
-		// goes on to step 3 (SPEC 5.6).
+	if p.StepFoot() {
+		// Step 2's install: the Mods tab shows its progress, then goes on
+		// to step 3 (SPEC 5.6). The active world too, as a first world is:
+		// the wizard lands where its button says, not on the Server page.
 		s.beginTo(w, r, modsPath(sum.ID)+flowResultQuery, []string{sum.ID}, true, s.modActionThen(sum.ID, actor(u), op, stop, unused, p.shownResult(), dropPicks))
 		return
 	}

@@ -45,7 +45,14 @@
 </form>
 {{- end}}
 {{- /* Step 1 asks only what the world is; its mods and its map come in steps 2 and 3 (SPEC 5.6, 17.9). */}}
+{{- with .Made}}
+{{- /* The form already made this world and was sent again with other values: nothing is made twice, so the note offers that world (SPEC 5.6, 17.9). */}}
+{{template "message-open" (message "note" (t "newmap.step_one.made" "name" .Name) "id" "generate-made" "focus" true "autofocus" true)}}
+  <div class="actions"><a href="{{$.Page.MadeModsPath}}" class="button button--primary" id="generate-made-next">{{t "newmap.next.mods"}}</a> <a href="{{$.Page.MadeWorldPath}}" id="generate-made-world">{{t "newmap.step_one.to_world" "name" .Name}}</a></div>
+{{template "message-close"}}
+{{- end}}
 <form method="post" action="{{.Path}}" class="panel generate" id="generate-form" novalidate>
+  <input type="hidden" name="step_one" value="{{.Form.Token}}">
   {{template "summary" .Problems}}
   <div class="gen-settings">
   {{template "required-note"}}

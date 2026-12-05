@@ -6,6 +6,7 @@
   "newmap.steps.mods": "Mods",
   "newmap.steps.mod_settings": "Ajustes de los mods",
   "newmap.steps.mod_settings_none": "Ajustes de los mods (ninguno)",
+  "newmap.steps.mods_none": "Mods (ninguno)",
   "newmap.steps.map": "Ajustes del mapa",
   "newmap.steps.done": "(hecho)",
   "newmap.back.world": "Volver al mundo",
@@ -52,5 +53,8 @@
   "newmap.modsettings.intro": "Elige los ajustes de inicio de los mods de {name}. Algunos cambian el mapa, como qué planetas hay, así que van antes de los ajustes del mapa.",
   "newmap.modsettings.skip": "Saltar a los ajustes del mapa",
   "newmap.modsettings.skipped": "Ningún mod tiene ajustes de inicio, así que se ha saltado el paso 3.",
+  "newmap.no_account": "Este mundo no tiene mods. Las descargas de mods necesitan una cuenta de factorio.com, y no hay ninguna configurada.",
+  "newmap.step_one.made": "Este formulario ya creó {name}, así que no se ha creado un segundo mundo. Su nombre y su versión del juego se cambian en su página.",
+  "newmap.step_one.to_world": "Abrir {name}",
   "newmap.modsettings.saving": "Guardando los ajustes de los mods…"
 }

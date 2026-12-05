@@ -3,6 +3,8 @@ package web
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +15,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -66,7 +70,18 @@ type GeneratePage struct {
 	// FavoritesUnreadable says the favorites could not be listed, so the
 	// chooser says so instead of offering none.
 	FavoritesUnreadable bool
+	// Made is the world this form already made, sent again with other
+	// values; the page says so and offers that world instead of making a
+	// second one (SPEC 5.6).
+	Made *world.Summary
 }
+
+// MadeModsPath is step 2 of the world the form already made.
+func (p GeneratePage) MadeModsPath() string { return modsPath(p.Made.ID) }
+
+// MadeWorldPath is the page of the world the form already made, where its
+// name and version change.
+func (p GeneratePage) MadeWorldPath() string { return worldPath(p.Made.ID) }
 
 // FavoritesPath is the favorites list.
 func (GeneratePage) FavoritesPath() string { return PathFavorites }
@@ -91,6 +106,9 @@ type GenerateForm struct {
 	DefaultVersion string
 	SpaceAge       bool
 	Download       bool
+	// Token names this one filling of the form, so sending it again, as
+	// after the browser's Back, finds the world it made (SPEC 5.6).
+	Token string
 
 	// Favorite is the favorite the form started from, or nil (SPEC 5.12);
 	// FavoriteError says it cannot be used, on the chooser.
@@ -287,7 +305,7 @@ func (s *server) handleGenerateForm(w http.ResponseWriter, r *http.Request, u st
 	}
 	spaceAge := world.HasSpaceAge(line)
 	f := GenerateForm{
-		Version: version, DefaultVersion: version, SpaceAge: spaceAge, Download: true,
+		Version: version, DefaultVersion: version, SpaceAge: spaceAge, Download: true, Token: newStepOneToken(),
 		MapForm: MapForm{
 			cat: mapgen.Builtin(line, spaceAge), Preset: defaultPreset, Line: line,
 			Presets: mapgen.Presets(line), MapKey: mapKey(line, spaceAge), Tab: tabResources,
@@ -415,7 +433,24 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 		return
 	}
 	f, nw, ok := s.readStepOne(r.Context(), r.PostForm, true, false)
+	f.Token = stepOneToken(r.PostForm.Get(stepOneField))
+	// The same form sent again goes on with the world it made, never a
+	// second one (SPEC 5.6).
+	if made, found := s.madeByForm(r.Context(), f.Token); found {
+		if made.Name == strings.TrimSpace(nw.Name) && made.GameVersion == nw.GameVersion && made.SpaceAge == nw.SpaceAge {
+			http.Redirect(w, r, modsPath(made.ID), http.StatusSeeOther) //nolint:gosec // a world Foreman made, a local path segment
+			return
+		}
+		f.clearErrors()
+		p := s.generatePage(r.Context(), f)
+		p.Made = &made
+		s.page(w, r, http.StatusConflict, u.Username, p)
+		return
+	}
 	id, err := s.generateWorld(r.Context(), actor(u), &f, nw, ok, r.PostForm)
+	if err == nil {
+		stepOne.remember(f.Token, id)
+	}
 	switch {
 	case errors.Is(err, errGenerateForm):
 		status := http.StatusBadRequest
@@ -444,6 +479,89 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 	}
 	// Step 2, the world's mods, which can be skipped to the map (SPEC 5.6, 17.9).
 	http.Redirect(w, r, modsPath(id)+"?"+generatedQuery+"=1", http.StatusSeeOther) //nolint:gosec // id is a world id Foreman made, a local path segment
+}
+
+// stepOneField is the hidden field that carries step 1's token.
+const stepOneField = "step_one"
+
+// newStepOneToken names one filling of step 1's form.
+func newStepOneToken() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b) // never fails (crypto/rand)
+	return hex.EncodeToString(b)
+}
+
+// stepOneToken is the posted token when it is one Foreman could have made,
+// else a new one, so the form always carries one.
+func stepOneToken(posted string) string {
+	if b, err := hex.DecodeString(posted); err == nil && len(b) == 16 {
+		return posted
+	}
+	return newStepOneToken()
+}
+
+// madeByForm is the world a step 1 form with this token already made, while
+// it is still Unfinished: a world since started, deleted or archived is no
+// longer the flow's, and the form then makes a new one as usual.
+func (s *server) madeByForm(ctx context.Context, token string) (world.Summary, bool) {
+	id, ok := stepOne.made(token)
+	if !ok {
+		return world.Summary{}, false
+	}
+	sum, err := s.worlds.Get(ctx, id)
+	if err != nil || !sum.Unfinished || sum.Archived {
+		return world.Summary{}, false
+	}
+	return sum, true
+}
+
+// stepOneTokens remembers which world each step 1 form made. It is kept in
+// memory for a day: after a restart a form sent again meets the name
+// refusal, which loses nothing and makes nothing twice.
+type stepOneTokens struct {
+	mu  sync.Mutex
+	ids map[string]stepOneMade
+}
+
+type stepOneMade struct {
+	id string
+	at time.Time
+}
+
+// stepOneKeep is how long a step 1 form is remembered, and stepOneMax how
+// many forms at most.
+const (
+	stepOneKeep = 24 * time.Hour
+	stepOneMax  = 1000
+)
+
+// stepOne is shared by every handler of the process. Tokens are random, so
+// two servers in one test binary never meet each other's.
+var stepOne = stepOneTokens{ids: map[string]stepOneMade{}}
+
+func (t *stepOneTokens) remember(token, id string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	now := time.Now()
+	for k, m := range t.ids {
+		if now.Sub(m.at) > stepOneKeep {
+			delete(t.ids, k)
+		}
+	}
+	if len(t.ids) >= stepOneMax {
+		return
+	}
+	t.ids[token] = stepOneMade{id: id, at: now}
+}
+
+func (t *stepOneTokens) made(token string) (string, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	m, ok := t.ids[token]
+	if !ok || time.Since(m.at) > stepOneKeep {
+		return "", false
+	}
+	return m.id, true
 }
 
 // readStepOne reads step 1's values, which name no map settings: the map is

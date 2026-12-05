@@ -427,7 +427,7 @@ func (s *server) handleMods(w http.ResponseWriter, r *http.Request, u store.User
 		w.Header().Set("HX-Refresh", "true")
 	}
 	if ended {
-		s.modsOutcome(&p, res, isAdmin(u))
+		s.modsOutcome(&p, res, isAdmin(u), flowNext)
 	}
 	p.Restored = s.restoredToast(r)
 	// Step 2's install has ended well: the guided Generate goes on to step
@@ -502,9 +502,10 @@ func (s *server) modsTab(ctx context.Context, sum world.Summary, work worldWork)
 }
 
 // modsOutcome says how the last mod change of a world that is not active
-// ended; the Server page says it for the active world (SPEC 17.9).
-func (s *server) modsOutcome(p *ModsPage, res actionResult, admin bool) {
-	if p.World.Active || res.Action != game.AuditMods {
+// ended; the Server page says it for the active world (SPEC 17.9), apart
+// from step 2's install in the guided Generate, whose Mods tab says it.
+func (s *server) modsOutcome(p *ModsPage, res actionResult, admin, flowNext bool) {
+	if p.World.Active && !flowNext || res.Action != game.AuditMods {
 		return
 	}
 	p.Undo = modsUndo(p.World.ID, res, modsPath(p.World.ID))

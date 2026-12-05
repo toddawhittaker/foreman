@@ -286,6 +286,11 @@
     "few": "Zainstaluj {count} modyfikacje",
     "many": "Zainstaluj {count} modyfikacji"
   },
+  "mods.plan.button.install_next": {
+    "one": "Zainstaluj {count} modyfikację, potem ustawienia modyfikacji",
+    "few": "Zainstaluj {count} modyfikacje, potem ustawienia modyfikacji",
+    "many": "Zainstaluj {count} modyfikacji, potem ustawienia modyfikacji"
+  },
   "mods.plan.button.recommended": {
     "one": "i {count} polecaną",
     "few": "i {count} polecane",

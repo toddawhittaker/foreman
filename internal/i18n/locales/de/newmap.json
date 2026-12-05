@@ -6,6 +6,7 @@
   "newmap.steps.mods": "Mods",
   "newmap.steps.mod_settings": "Mod-Einstellungen",
   "newmap.steps.mod_settings_none": "Mod-Einstellungen (keine)",
+  "newmap.steps.mods_none": "Mods (keine)",
   "newmap.steps.map": "Karteneinstellungen",
   "newmap.steps.done": "(erledigt)",
   "newmap.back.world": "Zurück zur Welt",
@@ -52,5 +53,8 @@
   "newmap.modsettings.intro": "Lege die Start-Einstellungen der Mods von {name} fest. Manche ändern die Karte, etwa welche Planeten es gibt, darum kommen sie vor den Karteneinstellungen.",
   "newmap.modsettings.skip": "Zu den Karteneinstellungen springen",
   "newmap.modsettings.skipped": "Kein Mod hat Starteinstellungen, daher wurde Schritt 3 übersprungen.",
+  "newmap.no_account": "Diese Welt hat keine Mods. Mod-Downloads brauchen ein factorio.com-Konto, und keines ist eingerichtet.",
+  "newmap.step_one.made": "Dieses Formular hat {name} schon erstellt, daher wurde keine zweite Welt erstellt. Name und Spielversion änderst du auf der Seite der Welt.",
+  "newmap.step_one.to_world": "{name} öffnen",
   "newmap.modsettings.saving": "Mod-Einstellungen werden gespeichert …"
 }
