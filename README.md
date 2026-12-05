@@ -385,7 +385,7 @@ the mark says how far it goes.
     </tr>
     <tr>
       <td>Imports an existing save</td>
-      <td>✅</td>
+      <td>✅ Installs its mods</td>
       <td>✅ Installs its mods</td>
       <td>✅ Installs its mods</td>
       <td>✅</td>
