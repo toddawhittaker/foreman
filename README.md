@@ -353,7 +353,7 @@ the mark says how far it goes.
       <td>✅</td>
     </tr>
     <tr>
-      <td>Restarts on a schedule</td>
+      <td><a href="docs/USER-GUIDE.md#restart-schedule">Restarts on a schedule</a></td>
       <td>✅ Waits for an empty server</td>
       <td>❌</td>
       <td>❌</td>
@@ -363,35 +363,35 @@ the mark says how far it goes.
       <th colspan="5" align="center"><h3>Worlds and game versions</h3></th>
     </tr>
     <tr>
-      <td>Keeps separate setups, each with its own map, mods, settings and game version</td>
+      <td><a href="docs/USER-GUIDE.md#worlds">Keeps separate setups, each with its own map, mods, settings and game version</a></td>
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
       <td>✅ Edited as files</td>
     </tr>
     <tr>
-      <td>Pins an exact game version for each setup</td>
+      <td><a href="docs/USER-GUIDE.md#worlds">Pins an exact game version for each setup</a></td>
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
     </tr>
     <tr>
-      <td>Rolls back a game update</td>
+      <td><a href="docs/USER-GUIDE.md#update-the-game-version">Rolls back a game update</a></td>
       <td>✅</td>
       <td>✅</td>
       <td>✅ Recovery save only</td>
       <td>❌</td>
     </tr>
     <tr>
-      <td>Imports an existing save</td>
+      <td><a href="docs/USER-GUIDE.md#import-a-world">Imports an existing save</a></td>
       <td>✅ Installs its mods</td>
       <td>✅ Installs its mods</td>
       <td>✅ Installs its mods</td>
       <td>✅</td>
     </tr>
     <tr>
-      <td>Moves a whole setup to another install</td>
+      <td><a href="docs/USER-GUIDE.md#move-a-world-to-another-foreman">Moves a whole setup to another install</a></td>
       <td>✅</td>
       <td>✅</td>
       <td>❌ Piece by piece</td>
@@ -401,7 +401,7 @@ the mark says how far it goes.
       <th colspan="5" align="center"><h3>Saves and backups</h3></th>
     </tr>
     <tr>
-      <td>Copies the world before every risky change</td>
+      <td><a href="docs/USER-GUIDE.md#snapshots">Copies the world before every risky change</a></td>
       <td>✅</td>
       <td>❌ Only when switching profiles</td>
       <td>❌ Only before image updates</td>
@@ -425,7 +425,7 @@ the mark says how far it goes.
       <th colspan="5" align="center"><h3>New maps</h3></th>
     </tr>
     <tr>
-      <td>Previews the map with the real game</td>
+      <td><a href="docs/USER-GUIDE.md#the-map-preview">Previews the map with the real game</a></td>
       <td>✅ With resource amounts and mod planets</td>
       <td>✅</td>
       <td>✅ Plus a test start</td>
@@ -439,7 +439,7 @@ the mark says how far it goes.
       <td>❌</td>
     </tr>
     <tr>
-      <td>Saves reusable setups for new worlds</td>
+      <td><a href="docs/USER-GUIDE.md#favorites">Saves reusable setups for new worlds</a></td>
       <td>✅ Mods and all settings</td>
       <td>✅ Mods only</td>
       <td>✅ Mods and map settings</td>
@@ -449,28 +449,28 @@ the mark says how far it goes.
       <th colspan="5" align="center"><h3>Mods</h3></th>
     </tr>
     <tr>
-      <td>Searches the mod portal</td>
+      <td><a href="docs/USER-GUIDE.md#install-mods-from-the-mod-portal">Searches the mod portal</a></td>
       <td>✅ Matches the game version</td>
       <td>✅ Matches the game version</td>
       <td>✅</td>
       <td>❌</td>
     </tr>
     <tr>
-      <td>Resolves mod dependencies</td>
+      <td><a href="docs/USER-GUIDE.md#install-mods-from-the-mod-portal">Resolves mod dependencies</a></td>
       <td>✅</td>
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
     </tr>
     <tr>
-      <td>Edits mod startup settings</td>
+      <td><a href="docs/USER-GUIDE.md#mod-settings">Edits mod startup settings</a></td>
       <td>✅</td>
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
     </tr>
     <tr>
-      <td>Has a public mods page for players</td>
+      <td><a href="docs/USER-GUIDE.md#the-public-mods-page">Lets players download the server's mods, even ones gone from the portal</a></td>
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
@@ -480,35 +480,35 @@ the mark says how far it goes.
       <th colspan="5" align="center"><h3>Running the game</h3></th>
     </tr>
     <tr>
-      <td>Has a live console</td>
+      <td><a href="docs/USER-GUIDE.md#console">Has a live console</a></td>
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
     </tr>
     <tr>
-      <td>Kicks and bans players from the page</td>
+      <td><a href="docs/USER-GUIDE.md#players-online">Kicks and bans players from the page</a></td>
       <td>✅</td>
       <td>❌ Console only</td>
       <td>❌ Console only</td>
       <td>❌ Console only</td>
     </tr>
     <tr>
-      <td>Draws a factory map of a save</td>
+      <td><a href="docs/USER-GUIDE.md#factory-map">Draws a factory map of a save</a></td>
       <td>✅</td>
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
     </tr>
     <tr>
-      <td>Sends webhooks</td>
+      <td><a href="docs/USER-GUIDE.md#notifications">Sends webhooks</a></td>
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
       <td>✅</td>
     </tr>
     <tr>
-      <td>Exports metrics</td>
+      <td><a href="docs/OPERATOR.md#read-metrics-with-prometheus">Exports metrics</a></td>
       <td>✅ Prometheus</td>
       <td>❌</td>
       <td>❌</td>
@@ -518,7 +518,7 @@ the mark says how far it goes.
       <th colspan="5" align="center"><h3>People and access</h3></th>
     </tr>
     <tr>
-      <td>Has several user accounts</td>
+      <td><a href="docs/USER-GUIDE.md#users">Has several user accounts</a></td>
       <td>✅</td>
       <td>✅</td>
       <td>❌ One password</td>
@@ -532,28 +532,28 @@ the mark says how far it goes.
       <td>✅ Detailed</td>
     </tr>
     <tr>
-      <td>Offers single sign-on</td>
+      <td><a href="docs/OPERATOR.md#17-optional-sign-in-with-openid-connect">Offers single sign-on</a></td>
       <td>✅ OIDC or proxy headers</td>
       <td>❌</td>
       <td>❌</td>
       <td>✅ OAuth providers</td>
     </tr>
     <tr>
-      <td>Has an API for scripts</td>
+      <td><a href="docs/USER-GUIDE.md#api-tokens-and-ai-assistants">Has an API for scripts</a></td>
       <td>✅ Scoped tokens</td>
       <td>✅ Session only</td>
       <td>✅</td>
       <td>✅</td>
     </tr>
     <tr>
-      <td>Has tools for AI assistants (MCP)</td>
+      <td><a href="docs/USER-GUIDE.md#api-tokens-and-ai-assistants">Has tools for AI assistants (MCP)</a></td>
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
       <td>❌</td>
     </tr>
     <tr>
-      <td>Has a translated interface</td>
+      <td><a href="docs/USER-GUIDE.md#languages-and-themes">Has a translated interface</a></td>
       <td>✅ Eight languages</td>
       <td>❌</td>
       <td>❌</td>
@@ -563,7 +563,7 @@ the mark says how far it goes.
       <th colspan="5" align="center"><h3>Installing</h3></th>
     </tr>
     <tr>
-      <td>Has an Unraid template</td>
+      <td><a href="docs/OPERATOR.md#on-unraid">Has an Unraid template</a></td>
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
@@ -577,7 +577,7 @@ the mark says how far it goes.
       <td>❌ Alpine with PHP</td>
     </tr>
     <tr>
-      <td>Runs as a non-root user</td>
+      <td><a href="docs/OPERATOR.md#3-the-data-directory">Runs as a non-root user</a></td>
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
