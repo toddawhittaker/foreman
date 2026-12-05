@@ -172,6 +172,23 @@ func TestMCPRestoreDeletedWorld(t *testing.T) {
 	}
 }
 
+// SPEC 6.5, 8.9, 21.8: the restore_snapshot preview of the crash-looped
+// active world says the game starts again, as the confirm page does, and a
+// plain stopped world's preview does not.
+func TestMCPRestorePreviewOfACrashLoopedWorldSaysItStarts(t *testing.T) {
+	g, cs, id, snap, _ := adminRigUnplayed(t)
+	args := map[string]any{"world_id": id, "snapshot": snap.Name}
+	if _, out := call(t, cs, "restore_snapshot", args); strings.Contains(asJSON(out["will"]), "Start the game again") {
+		t.Fatalf("the stopped world's preview says it starts: %s", asJSON(out))
+	}
+	g.crashLoopStopHeld(id)
+	_, out := call(t, cs, "restore_snapshot", args)
+	will := asJSON(out["will"])
+	if !strings.Contains(will, "Start the game again") || strings.Contains(will, "First, stop the game") {
+		t.Errorf("the crash-looped world's preview: %s", asJSON(out))
+	}
+}
+
 // SPEC 6.5, 21.8: the mod steps a "Before mod change" snapshot undoes are
 // listed in untrusted_mod_steps.
 func TestMCPRestoreListsModSteps(t *testing.T) {
@@ -249,9 +266,10 @@ func TestRestoreWillMatchesThePage(t *testing.T) {
 	snap := world.Snapshot{Name: "20261102T120000Z", Manifest: world.Manifest{Label: "Keep me", Reason: world.ReasonManual,
 		TakenAt: time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC), Files: []world.ManifestEntry{{Path: "saves/base.zip", Size: 2048}, {Path: "map.json", Size: 10}}}}
 	for name, p := range map[string]RestorePage{
-		"stopped": {WorldID: "base", WorldName: "Base", Snapshot: snap, CountdownForm: CountdownForm{Countdown: "60"}},
-		"running": {WorldID: "base", WorldName: "Base", Snapshot: snap, Running: true, CountdownForm: CountdownForm{Countdown: "60"}},
-		"deleted": {WorldID: "base", WorldName: "Base", Snapshot: snap, Deleted: true, CountdownForm: CountdownForm{Countdown: "60"}},
+		"stopped":      {WorldID: "base", WorldName: "Base", Snapshot: snap, CountdownForm: CountdownForm{Countdown: "60"}},
+		"running":      {WorldID: "base", WorldName: "Base", Snapshot: snap, Running: true, CountdownForm: CountdownForm{Countdown: "60"}},
+		"deleted":      {WorldID: "base", WorldName: "Base", Snapshot: snap, Deleted: true, CountdownForm: CountdownForm{Countdown: "60"}},
+		"crash-looped": {WorldID: "base", WorldName: "Base", Snapshot: snap, Active: true, StartsAgain: true, CountdownForm: CountdownForm{Countdown: "60"}},
 	} {
 		t.Run(name, func(t *testing.T) { wantWill(t, inEnglishAll(p.Will()), pageText(t, p)) })
 	}
