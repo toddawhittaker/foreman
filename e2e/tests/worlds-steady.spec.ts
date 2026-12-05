@@ -107,7 +107,10 @@ test("a result is a toast: the control just used and the page around it keep the
     await button.scrollIntoViewIfNeeded();
     const before = await boxes(page, watched);
     await button.click();
-    await expect(page.locator("#toasts .toast--success")).toBeVisible();
+    // The last step's toast is carried onto this load of the same page
+    // (DESIGN 6, "Toasts"), so only the answer's own toast, not marked
+    // carried, says the rename's answer is swapped in.
+    await expect(page.locator("#toasts .toast--success:not([data-carried])")).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(await boxes(page, watched), label).toEqual(before);
     expect(await page.locator("main .message--success").count(), `${label}: no message in the page`).toBe(0);
