@@ -58,7 +58,7 @@ type mcpRestoreOut struct {
 // and snapshot, whether the world is gone, active or running, what the
 // snapshot holds, the mod steps, and who is online.
 func restoreSeen(p RestorePage, steps []string) string {
-	return fmt.Sprintf("%s|%s|%v|%v|%v|%d|%d|%q|%s", p.WorldID, p.Snapshot.Name, p.Deleted, p.Active, p.Running, len(p.Snapshot.Files), p.Snapshot.Size(), steps,
+	return fmt.Sprintf("%s|%s|%v|%v|%v|%v|%d|%d|%q|%s", p.WorldID, p.Snapshot.Name, p.Deleted, p.Active, p.Running, p.StartsAgain, len(p.Snapshot.Files), p.Snapshot.Size(), steps,
 		p.Online.seen())
 }
 

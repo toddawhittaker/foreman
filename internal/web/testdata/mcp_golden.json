@@ -1379,6 +1379,10 @@
  "TestMCPRestoreListsModSteps": [
   ""
  ],
+ "TestMCPRestorePreviewOfACrashLoopedWorldSaysItStarts": [
+  "",
+  ""
+ ],
  "TestMCPRestoreRefusals": [
   "{\"args\":{\"countdown_seconds\":601,\"snapshot\":\"20261102T120000Z\",\"world_id\":\"base\"},\"error\":true,\"out\":null,\"text\":\"countdown_seconds must be a whole number from 0 to 600\",\"tool\":\"restore_snapshot\"}",
   "{\"args\":{\"snapshot\":\"../etc\",\"world_id\":\"base\"},\"error\":true,\"out\":null,\"text\":\"there is no snapshot \\\"../etc\\\" of the world \\\"base\\\"; list_snapshots lists a world's snapshots\",\"tool\":\"restore_snapshot\"}",

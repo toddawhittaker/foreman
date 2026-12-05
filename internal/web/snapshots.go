@@ -82,6 +82,10 @@ type RestorePage struct {
 	// Running is true when the world's game may be running, so the restore
 	// stops it gracefully first and starts it again after (SPEC 6.5).
 	Running bool
+	// StartsAgain is true when the world is the active one and the
+	// crash-loop guard stopped it, so the restore starts it again although
+	// it is not running (SPEC 6.5, 8.9, 19.3).
+	StartsAgain bool
 	// Active is true when the world is the active one, whose restore shows
 	// its result on the Server page (SPEC 17.7).
 	Active bool
@@ -112,7 +116,7 @@ func (p RestorePage) Will() []i18n.Msg {
 		will = append(will, i18n.M("server.restore.first_snapshot", "world", p.WorldName, "label", before))
 	}
 	will = append(will, i18n.M("server.restore.replace", "folder", folder, "count", count, "size", size))
-	if p.Running {
+	if p.Running || p.StartsAgain {
 		will = append(will, i18n.M("server.restore.start"))
 	}
 	return append(will, i18n.M("server.restore.keep_undo", "label", before))
@@ -386,9 +390,14 @@ func (s *server) restorePage(ctx context.Context, id, snapName string) (RestoreP
 	if found {
 		p.ModUndo = s.modUndo(id, snap)
 	}
-	if found && game.MayBeUp(s.game.Status(id).State) {
-		p.Running = true
-		p.Online = s.online(ctx, id)
+	if found {
+		switch state := s.game.Status(id).State; {
+		case game.MayBeUp(state):
+			p.Running = true
+			p.Online = s.online(ctx, id)
+		case sum.Active && state == game.StateCrashLooping:
+			p.StartsAgain = true
+		}
 	}
 	return p, nil
 }
