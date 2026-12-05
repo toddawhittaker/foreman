@@ -20,7 +20,7 @@
   "server.shutting_down": "Foreman is shutting down. Try again once it is back.",
   "server.stream.shutting_down": "Foreman is shutting down.",
   "server.none.heading": "No active world",
-  "server.none.text": "No world is active yet, so there is no server to run. Import a world or upload a save on the Worlds page; the first world becomes the active one.",
+  "server.none.text": "No world is active yet, so there is no server to run. Generate a new world, or import one or upload a save; the first world becomes the active one.",
   "server.none.go": "Go to Worlds",
   "server.players.heading": "Players",
   "server.facts.switching": "Switching",
@@ -565,7 +565,7 @@
   "server.versions.experimental": "{version} (experimental)",
   "server.versions.plain": "{version}",
   "server.console.title": "Console",
-  "server.console.none": "No world is active yet, so there is no game to read or command. Import a world or upload a save on the Worlds page; the first world becomes the active one.",
+  "server.console.none": "No world is active yet, so there is no game to read or command. Generate or import a world, or upload a save, on the Worlds page; the first world becomes the active one.",
   "server.console.log_heading": "Game log",
   "server.console.log_download": "Download log",
   "server.console.log_hint": {

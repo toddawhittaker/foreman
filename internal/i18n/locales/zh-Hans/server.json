@@ -19,7 +19,7 @@
   "server.shutting_down": "Foreman 正在关闭。请在它恢复后再试。",
   "server.stream.shutting_down": "Foreman 正在关闭。",
   "server.none.heading": "没有活动世界",
-  "server.none.text": "目前还没有活动世界，所以没有可运行的服务器。请在“世界”页面导入世界或上传存档；第一个世界将成为活动世界。",
+  "server.none.text": "目前还没有活动世界，所以没有可运行的服务器。请生成新世界，或导入世界、上传存档；第一个世界将成为活动世界。",
   "server.none.go": "前往世界",
   "server.players.heading": "玩家",
   "server.facts.switching": "正在切换",
@@ -548,7 +548,7 @@
   "server.versions.experimental": "{version}（实验版）",
   "server.versions.plain": "{version}",
   "server.console.title": "控制台",
-  "server.console.none": "目前还没有活动世界，所以没有可读取或发送命令的游戏。请在“世界”页面导入世界或上传存档；第一个世界将成为活动世界。",
+  "server.console.none": "目前还没有活动世界，所以没有可读取或发送命令的游戏。请在“世界”页面生成或导入世界，或上传存档；第一个世界将成为活动世界。",
   "server.console.log_heading": "游戏日志",
   "server.console.log_download": "下载日志",
   "server.console.log_hint": {

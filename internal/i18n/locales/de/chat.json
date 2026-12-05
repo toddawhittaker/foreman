@@ -1,5 +1,5 @@
 {
-  "chat.none": "Es ist noch keine Welt aktiv, daher gibt es keinen Chat zum Lesen oder Senden. Importiere eine Welt oder lade einen Speicherstand auf der Seite „Welten“ hoch; die erste Welt wird zur aktiven.",
+  "chat.none": "Es ist noch keine Welt aktiv, daher gibt es keinen Chat zum Lesen oder Senden. Generiere oder importiere eine Welt, oder lade einen Speicherstand auf der Seite „Welten“ hoch; die erste Welt wird zur aktiven.",
   "chat.history_label": "Chatnachrichten",
   "chat.name.server": "Server",
   "chat.empty": "Seit dem Start des Servers gab es keinen Chat.",

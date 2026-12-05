@@ -1,5 +1,5 @@
 {
-  "chat.none": "Aucun monde n'est encore actif, il n'y a donc pas de discussion à lire ou à envoyer. Importez un monde ou envoyez une sauvegarde sur la page Mondes ; le premier monde devient le monde actif.",
+  "chat.none": "Aucun monde n'est encore actif, il n'y a donc pas de discussion à lire ou à envoyer. Générez ou importez un monde, ou envoyez une sauvegarde, sur la page Mondes ; le premier monde devient le monde actif.",
   "chat.history_label": "Messages de la discussion",
   "chat.name.server": "Serveur",
   "chat.empty": "Aucun message depuis le démarrage du serveur.",

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/game/crashreasons"
@@ -43,6 +44,8 @@ var (
 	// The game's sentence for a mod whose error it cannot recover from,
 	// inside the error line that wraps it.
 	modFatalSentence = regexp.MustCompile(`The mod .+ \(.+\) caused a non-recoverable error`)
+	// A data-stage error, which names the mod by its name.
+	modLoadFailed = regexp.MustCompile(`Failed to load mod "([^"]+)": \S`)
 	// The game lists a mod it cannot load as a bullet line.
 	modBullet = regexp.MustCompile(`^•\s+(\S+)$`)
 	// The reason under that bullet.
@@ -65,6 +68,9 @@ type loadFailure struct {
 	kind string
 	// runError is the reason the run being read gave for a failed load.
 	runError string
+	// errMod is the mod the run being read named in a mod's error, and
+	// prevErrMod that of the run prevKind came from (SPEC 8.7, 8.9).
+	errMod, prevErrMod string
 	// failed is whether the newest run to finish loading failed to, and
 	// failError the reason that run gave (SPEC 8.7).
 	failed    bool
@@ -123,9 +129,9 @@ func (f *loadFailure) addAt(at time.Time, raw string) {
 			f.lastErr = f.errLine
 		}
 		if f.kind != "" || f.finished {
-			f.prevKind, f.prevAt = f.kind, f.runAt
+			f.prevKind, f.prevAt, f.prevErrMod = f.kind, f.runAt, f.errMod
 		}
-		f.errLine, f.runError, f.kind, f.finished = "", "", "", false
+		f.errLine, f.runError, f.kind, f.finished, f.errMod = "", "", "", false, ""
 		f.runAt, f.runWhole = at, false
 	case KindInGame:
 		f.failed, f.failError, f.finished = false, "", true
@@ -150,6 +156,12 @@ func (f *loadFailure) addAt(at time.Time, raw string) {
 		// them (the game's source function, a stray quote) is not.
 		if s := modFatalSentence.FindString(m[1]); s != "" {
 			f.errLine = s
+		}
+		// The mod named, by title in a control-stage error (see CrashedModTitle).
+		if fatal := nonRecoverableRE.FindStringSubmatch(m[1]); fatal != nil {
+			f.errMod = cut(fatal[1], maxKeptText)
+		} else if load := modLoadFailed.FindStringSubmatch(m[1]); load != nil {
+			f.errMod = cut(load[1], maxKeptText)
 		}
 	}
 }
@@ -202,7 +214,18 @@ func (f *loadFailure) reason(redact func(string) string) LoadReason {
 	if said != "" {
 		r.Said = shownText(redact, said)
 	}
+	r.Mod = failedMod(r.Kind, f.errMod, redact)
 	return r
+}
+
+// failedMod is the mod a mod's error named, as a page may show it, or ""
+// for any other kind: a missing dependency outranks a mod's error, and
+// its sentence names no mod.
+func failedMod(kind, name string, redact func(string) string) string {
+	if kind != crashreasons.ModError || name == "" {
+		return ""
+	}
+	return shownName(name, redact)
 }
 
 // crashReason is reason for a crash the monitor found (SPEC 8.7, 8.9). A
@@ -229,7 +252,7 @@ func (f *loadFailure) crashReason(redact func(string) string) (LoadReason, time.
 	case r.Kind != "" || f.finished:
 		return r, f.runAt, true
 	}
-	r.Kind = f.prevKind
+	r.Kind, r.Mod = f.prevKind, failedMod(f.prevKind, f.prevErrMod, redact)
 	return r, f.prevAt, f.runWhole
 }
 
@@ -265,6 +288,10 @@ type LoadReason struct {
 	Shown             []string
 	More              int
 	Said              string
+	// Mod names the mod whose error stopped the game, as its error line
+	// does: by name, or by title for an error in its script. It is set only
+	// for crashreasons.ModError, when the line names one.
+	Mod string
 }
 
 // IsZero reports whether the log gave no reason.
@@ -303,13 +330,30 @@ func shownNames(names []string, redact func(string) string) ([]string, int) {
 		if n == "" || len(shown) >= listedMods {
 			continue
 		}
-		n = redact(n)
-		if r := []rune(n); len(r) > maxShownModName {
-			n = string(r[:maxShownModName]) + "…"
-		}
-		shown = append(shown, n)
+		shown = append(shown, shownName(n, redact))
 	}
 	return shown, len(names) - len(shown)
+}
+
+// shownName is a mod's name or title from the log as a page may show it
+// (SPEC 14.8): the mod's author wrote it, so it is masked first, so a cut
+// cannot leave part of a secret, then loses control and format characters
+// (which could reorder or hide the text around it), and is cut to
+// maxShownModName.
+func shownName(n string, redact func(string) string) string {
+	n = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		switch {
+		case r == '\t' || r == '\n' || r == '\r':
+			return ' '
+		case unicode.IsControl(r) || unicode.Is(unicode.Cf, r):
+			return -1
+		}
+		return r
+	}, redact(n))), " ")
+	if r := []rune(n); len(r) > maxShownModName {
+		n = string(r[:maxShownModName]) + "…"
+	}
+	return n
 }
 
 // cut keeps at most n characters of s.

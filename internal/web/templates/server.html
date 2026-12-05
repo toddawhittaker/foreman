@@ -21,7 +21,9 @@
 <section class="panel" aria-labelledby="none-heading">
   <h2 id="none-heading">{{t "server.none.heading"}}</h2>
   {{template "empty" (empty "worlds" (t "server.none.text"))}}
-  <div class="actions"><a href="{{worldsPath}}" class="button">{{t "server.none.go"}}</a></div>
+  {{- /* Generate comes first: it is how most first worlds are made. The Import page also takes an uploaded save. */}}
+  <div class="actions"><a href="{{.GeneratePath}}" class="button button--primary" id="none-generate">{{t "worlds.list.generate"}}</a>
+    <a href="{{.ImportPath}}" class="button" id="none-import">{{t "worlds.list.import"}}</a></div>
 </section>
 {{- else}}
 <div sse-swap="announce" hidden></div>
@@ -366,7 +368,7 @@
   <p>{{template "message-word" "warning"}} {{msgHTML .CrashMessage}}
     {{- if .Status.Crash.IsZero}} {{t "server.crash.no_reason"}}{{end}}</p>
   {{- with .CrashCause}}{{if not .IsZero}}
-  <p class="crash-cause">{{msg .}}</p>
+  <p class="crash-cause">{{msgHTML .}}</p>
   {{- end}}{{end}}
   {{- if .CrashLooping}}
   <p>{{if or .RecoverRestore .RecoverSwitch}}{{t "server.crash.fix_or" "world" .World.Name}}{{else}}{{t "server.crash.fix" "world" .World.Name}}{{end}}</p>
