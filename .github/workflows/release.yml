@@ -12,9 +12,12 @@ on:
 # Each job asks for what it needs.
 permissions: {}
 
-# Two tag pushes never interleave, and a run in progress is never cancelled.
+# Two tag runs never interleave, and a run in progress is never cancelled. A
+# dry run has its own group, so it can never push a queued tag run out of line.
+# The group belongs to the whole run: a group on each job would let a running
+# tag's later job displace another tag's queued publish.
 concurrency:
-  group: release
+  group: ${{ github.event_name == 'workflow_dispatch' && 'release-dry-run' || 'release' }}
   cancel-in-progress: false
 
 jobs:
@@ -122,11 +125,11 @@ jobs:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # The release environment holds the required reviewer and allows only v* tags.
+    environment: release
     permissions:
       contents: read
       packages: write # push the image to GHCR
-      id-token: write # the signing token the attestation needs
-      attestations: write # store the attestation
     outputs:
       version: ${{ steps.build.outputs.version }}
       final: ${{ steps.build.outputs.final }}
@@ -153,7 +156,7 @@ jobs:
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          re='^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$'
+          re='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$'
           if [[ ! "$REF_NAME" =~ $re ]]; then
             echo "The tag is not exactly vX.Y.Z or vX.Y.Z-rc.N; refusing to build a release."
             exit 1
@@ -167,6 +170,77 @@ jobs:
             echo "image=$(sed -n 's/^GO_IMAGE *:= *//p' Makefile)"
             echo "epoch=$(git log -1 --format=%ct "$GITHUB_SHA")"
           } >> "$GITHUB_OUTPUT"
+
+      # Versions only go up. The highest earlier tag must be an ancestor of this
+      # commit (a commit is its own ancestor, so 1.0.0 may sit on rc.1's commit),
+      # and the new version must be strictly higher. `sort -V` is not used: it
+      # puts 1.0.0 below 1.0.0-rc.1. Tags that are not exactly a version are
+      # ignored. Any failure to read the tags stops the job.
+      - name: Refuse a version that does not rise
+        shell: bash
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s extglob
+
+          # Prints -1, 0 or 1 as $1 is lower than, equal to or higher than $2.
+          # Both are X.Y.Z or X.Y.Z-rc.N. X.Y.Z compares as numbers; at equal
+          # X.Y.Z a final beats any rc; rc numbers compare as numbers. Numbers
+          # are compared as digit strings, so no value can overflow.
+          compare() {
+            local a=$1 b=$2 ra="" rb="" pa pb i x y
+            [[ $a == *-rc.* ]] && ra=${a##*-rc.}
+            [[ $b == *-rc.* ]] && rb=${b##*-rc.}
+            IFS=. read -r -a pa <<< "${a%%-*}"
+            IFS=. read -r -a pb <<< "${b%%-*}"
+            for i in 0 1 2; do
+              x=${pa[i]##+(0)}; y=${pb[i]##+(0)}
+              if (( ${#x} != ${#y} )); then
+                (( ${#x} > ${#y} )) && echo 1 || echo -1; return
+              fi
+              if [[ $x > $y ]]; then echo 1; return; fi
+              if [[ $x < $y ]]; then echo -1; return; fi
+            done
+            if [[ -z $ra && -z $rb ]]; then echo 0; return; fi
+            if [[ -z $ra ]]; then echo 1; return; fi
+            if [[ -z $rb ]]; then echo -1; return; fi
+            x=${ra##+(0)}; y=${rb##+(0)}
+            if (( ${#x} != ${#y} )); then
+              (( ${#x} > ${#y} )) && echo 1 || echo -1; return
+            fi
+            if [[ $x > $y ]]; then echo 1; return; fi
+            if [[ $x < $y ]]; then echo -1; return; fi
+            echo 0
+          }
+          # END compare
+
+          git fetch --force --tags origin \
+            || { echo "Could not fetch the tags; stopping."; exit 1; }
+
+          re='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$'
+          highest=""
+          while IFS= read -r tag; do
+            [[ $tag =~ $re ]] || continue
+            [[ $tag == "v$VERSION" ]] && continue
+            if [[ -z $highest || $(compare "${tag#v}" "${highest#v}") == 1 ]]; then
+              highest=$tag
+            fi
+          done < <(git tag --list 'v*')
+
+          if [[ -z $highest ]]; then
+            echo "No earlier version tag; $VERSION is the first."
+            exit 0
+          fi
+          earlier=$(git rev-parse --verify --quiet "$highest^{commit}") \
+            || { echo "Could not read the commit of $highest; stopping."; exit 1; }
+          git merge-base --is-ancestor "$earlier" "$GITHUB_SHA" \
+            || { echo "The commit of $highest is not an ancestor of this commit; refusing."; exit 1; }
+          if [[ $(compare "$VERSION" "${highest#v}") != 1 ]]; then
+            echo "Version $VERSION is not higher than $highest; refusing."
+            exit 1
+          fi
+          echo "Version $VERSION is higher than $highest, and builds on it."
 
       - name: Log in to GHCR
         env:
@@ -183,10 +257,21 @@ jobs:
           REPO: toddawhittaker/foreman
           VERSION: ${{ steps.build.outputs.version }}
         run: |
+          set -euo pipefail
+          # Trade the workflow token for a registry token that may pull. The
+          # token is masked and never printed (no -v, no set -x).
+          token=$(curl --fail -sS --max-time 30 -u "$GITHUB_ACTOR:$GITHUB_TOKEN" \
+            "$REGISTRY_URL/token?service=ghcr.io&scope=repository:$REPO:pull" \
+            | jq -r '.token // empty') \
+            || { echo "Could not get a registry token; stopping."; exit 1; }
+          if [ -z "$token" ]; then
+            echo "The registry returned no token; stopping."
+            exit 1
+          fi
+          echo "::add-mask::$token"
           body=$(mktemp)
-          auth=$(printf '%s' "$GITHUB_TOKEN" | base64 -w0)
           code=$(curl -sS --max-time 30 -o "$body" -w '%{http_code}' \
-            -H "Authorization: Bearer $auth" \
+            -H "Authorization: Bearer $token" \
             -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
             "$REGISTRY_URL/v2/$REPO/manifests/$VERSION") \
             || { echo "Could not ask the registry whether $VERSION exists; stopping."; exit 1; }
@@ -231,19 +316,6 @@ jobs:
             SOURCE=${{ github.server_url }}/${{ github.repository }}
             SOURCE_DATE_EPOCH=${{ steps.build.outputs.epoch }}
 
-      - name: Attest where the image was built
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ghcr.io/toddawhittaker/foreman
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: false
-
-      - name: Verify the attestation
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ steps.build.outputs.version }}
-        run: gh attestation verify "oci://ghcr.io/toddawhittaker/foreman:$VERSION" --repo toddawhittaker/foreman
-
       - name: Summary
         env:
           VERSION: ${{ steps.build.outputs.version }}
@@ -258,11 +330,47 @@ jobs:
             echo "- digest: \`$DIGEST\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # Signing and checking get their own job, so the job that pushes the image
+  # holds no signing token, and the job that signs cannot push.
+  attest:
+    name: Attest
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write # the signing token the attestation needs
+      attestations: write # store the attestation
+      packages: read # read the image to check it
+    steps:
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Attest where the image was built
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/toddawhittaker/foreman
+          subject-digest: ${{ needs.publish.outputs.digest }}
+          push-to-registry: false
+
+      # Checked by digest, never by tag, and only for this workflow on this tag.
+      - name: Verify the attestation
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.publish.outputs.version }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          gh attestation verify "oci://ghcr.io/toddawhittaker/foreman@$DIGEST" \
+            --repo toddawhittaker/foreman \
+            --signer-workflow toddawhittaker/foreman/.github/workflows/release.yml \
+            --source-ref "refs/tags/v$VERSION"
+
   # Only a final vX.Y.Z gets a Release page, so the latest release never names
   # a release candidate. Foreman's update check reads the latest release.
   release-page:
     name: Release page
-    needs: publish
+    needs: [publish, attest]
     if: needs.publish.outputs.final == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -283,7 +391,9 @@ jobs:
             "" \
             "Verify where it was built:" \
             "" \
-            "    gh attestation verify oci://ghcr.io/toddawhittaker/foreman:$VERSION --repo toddawhittaker/foreman" \
+            "    gh attestation verify oci://ghcr.io/toddawhittaker/foreman@$DIGEST --repo toddawhittaker/foreman --signer-workflow toddawhittaker/foreman/.github/workflows/release.yml --source-ref refs/tags/$TAG" \
+            "" \
+            "Check that the commit the verify output shows is on main." \
             "" \
             "- [Upgrade Foreman]($repo_url/blob/$GITHUB_SHA/docs/OPERATOR.md#19-upgrade-foreman)" \
             "- [What each release delivered, and its known limits]($repo_url/blob/$GITHUB_SHA/docs/STATUS.md)")
