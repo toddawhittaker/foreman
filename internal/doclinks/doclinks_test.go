@@ -5,6 +5,7 @@
 package doclinks
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -83,8 +84,10 @@ func TestAnchorsFollowGitHubRules(t *testing.T) {
 }
 
 func TestReadmeLinksIntoDocsResolve(t *testing.T) {
-	root := filepath.Join("..", "..")
-	readme, err := os.ReadFile(filepath.Join(root, "README.md"))
+	// The repository root, read as an fs.FS: a link can only name a file
+	// inside it, since fs paths refuse "..".
+	root := os.DirFS(filepath.Join("..", ".."))
+	readme, err := fs.ReadFile(root, "README.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +102,7 @@ func TestReadmeLinksIntoDocsResolve(t *testing.T) {
 		checked++
 		anchors, ok := cache[file]
 		if !ok {
-			body, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
+			body, err := fs.ReadFile(root, file)
 			if err != nil {
 				t.Errorf("README.md link %q: %v", link, err)
 				continue
