@@ -6,6 +6,7 @@
   "newmap.steps.mods": "Mody",
   "newmap.steps.mod_settings": "Nastavení modů",
   "newmap.steps.mod_settings_none": "Nastavení modů (žádná)",
+  "newmap.steps.mods_none": "Mody (žádné)",
   "newmap.steps.map": "Nastavení mapy",
   "newmap.steps.done": "(hotovo)",
   "newmap.back.world": "Zpět na svět",
@@ -54,5 +55,9 @@
   "newmap.modsettings.intro": "Zde se určují nastavení modů světa {name} pro spuštění. Některá mění mapu, například které planety existují, proto jsou před nastavením mapy.",
   "newmap.modsettings.skip": "Přeskočit na nastavení mapy",
   "newmap.modsettings.skipped": "Žádný mod nemá nastavení při spuštění, proto byl krok 3 přeskočen.",
+  "newmap.no_account": "Tento svět nemá žádné mody. Stahování modů vyžaduje účet factorio.com a žádný není nastaven.",
+  "newmap.step_one.made": "Svět {name} už byl z tohoto formuláře vytvořen, takže druhý svět vytvořen nebyl. Název a verze hry se mění na stránce světa.",
+  "newmap.step_one.next": "Další: Mody světa {name}",
+  "newmap.step_one.to_world": "Otevřít {name}",
   "newmap.modsettings.saving": "Ukládají se nastavení modů…"
 }

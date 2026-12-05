@@ -1,5 +1,6 @@
 import { test, expect, checkPage, createAdmin, seedWorld, image21, live, openModTools, motionDone } from "./foreman.js";
 import { newMapPath } from "./newmap.js";
+import { chooseLanguage } from "./i18n-shared.js";
 import type { Locator, Page } from "@playwright/test";
 
 // SPEC 5.6, 9.14, 17.9, 17.10: step 2 of the guided Generate is the world's
@@ -194,11 +195,12 @@ test("step 2's Next reviews the plan, and the review's Next installs it and goes
 
   await expect(page.getByRole("heading", { level: 1, name: "Install fp-flow in Flow world?" })).toBeVisible();
   await expect(steps(page).getByRole("link", { name: "2. Mods" })).toHaveAttribute("aria-current", "step");
-  // Back first, the skip as the secondary way on, then Next; no Cancel or Install of its own.
-  await expect(foot.locator("a, button")).toHaveText(["Back to the mods", "Skip to mod settings", "Next: Mod settings"]);
+  // Back first, the skip as the secondary way on, then the install, which
+  // says what it does and where it lands; no Cancel or Install of its own.
+  await expect(foot.locator("a, button")).toHaveText(["Back to the mods", "Skip to mod settings", "Install 1 mod, then mod settings"]);
   await expect(foot.getByRole("link", { name: "Back to the mods" })).toHaveAttribute("href", `/worlds/${id}/mods`);
   await expect(foot.getByRole("link", { name: "Skip to mod settings" })).toHaveAttribute("href", `${newMapPath(id)}/mod-settings`);
-  await expect(page.getByRole("button", { name: /^Install/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Install/ })).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Cancel, change nothing" })).toHaveCount(0);
   // What Next does is said beside it: the snapshot first, then the change.
   await expect(page.locator("#plan-steps + ol")).toContainText('Take a snapshot labeled "Before mod change".');
@@ -209,7 +211,7 @@ test("step 2's Next reviews the plan, and the review's Next installs it and goes
   if (!phone) await page.setViewportSize({ width: 1280, height: 900 });
   await shot("step2-review");
 
-  await foot.getByRole("button", { name: "Next: Mod settings" }).click();
+  await foot.getByRole("button", { name: "Install 1 mod, then mod settings" }).click();
   // The fake game gives every modded world startup settings, so step 3 shows them.
   await expect(page).toHaveURL(`${newMapPath(id)}/mod-settings`, live);
   await expect(page.getByLabel("fm-sta-int")).toBeVisible(live);
@@ -229,6 +231,38 @@ test("step 2's Next reviews the plan, and the review's Next installs it and goes
   await nothing.click();
   await expect(page).toHaveURL(`${newMapPath(id)}/mod-settings`);
   await expect(page.getByLabel("fm-sta-int")).toBeVisible(live);
+});
+
+// SPEC 17.2, 22.7, DESIGN 6: at 320 px in Russian, whose words run long,
+// the review's footer wraps: the install button stays inside the page and
+// covers neither the skip link nor Back.
+test("the review's footer wraps at 320 px in Russian", async ({ page, foreman, fakeGame, fakePortal }) => {
+  await fakePortal!.add("fp-flow", "1.0.0", ["base >= 2.0"], "2.1");
+  await setUp(page, foreman, fakeGame!);
+  const id = await generate(page, "Flow world");
+  await page.goto(`/worlds/${id}/mods`);
+  await page.getByLabel("Mod name").fill("fp-flow");
+  await page.getByRole("button", { name: "Add fp-flow to the plan" }).click();
+  await page.locator(".form-foot:has(#flow-back)").getByRole("link", { name: "Next: Review 1 mod" }).click();
+  await expect(page.locator("#act-apply")).toBeVisible();
+  await chooseLanguage(page.context(), "ru", foreman.url);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.reload();
+  const apply = page.locator(".form-foot #act-apply");
+  await expect(apply).toHaveText("Установить 1 мод, затем настройки модов");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await motionDone(page);
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  const a = (await apply.boundingBox())!;
+  expect(a.x).toBeGreaterThanOrEqual(0);
+  expect(a.x + a.width, "the install button overflows the page").toBeLessThanOrEqual(width);
+  expect(await apply.evaluate((el) => el.scrollWidth <= el.clientWidth), "the button's words overflow it").toBe(true);
+  for (const other of ["#plan-skip", "#flow-back"]) {
+    const o = (await page.locator(`.form-foot ${other}`).boundingBox())!;
+    const overlap = a.x < o.x + o.width && o.x < a.x + a.width && a.y < o.y + o.height && o.y < a.y + a.height;
+    expect(overlap, `the install button covers ${other}`).toBe(false);
+  }
+  await checkPage(page);
 });
 
 // SPEC 5.6, 9.14: skipping step 2 with a plan installs nothing and keeps

@@ -1,4 +1,4 @@
-{{/* The guided Generate's step bar: a numbered stepper, finished steps ticked and the current one marked (SPEC 5.6, 17.10). Without script it is the way between the steps. A step with no path cannot be opened yet, or was skipped, and is plain text. Takes []FlowStep. */}}
+{{/* The guided Generate's step bar: a numbered stepper, finished steps ticked and the current one marked (SPEC 5.6, 17.10). Without script it is the way between the steps. A step with no path cannot be opened yet and is plain text. A skipped step is plain text unless it can still be done. Takes []FlowStep. */}}
 {{define "genflow-steps" -}}
 <nav class="flow-steps" aria-label="{{t "newmap.steps.label"}}" id="flow-steps">{{template "genflow-bar" .}}
 </nav>

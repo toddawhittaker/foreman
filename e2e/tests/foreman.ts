@@ -836,8 +836,9 @@ export async function checkPage(page: Page) {
     return was;
   });
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
-  await page.evaluate((at) => window.scrollTo({ left: at.x, top: at.y, behavior: "instant" }), at);
+  // Whether a target is only under a sticky bar is read where axe saw it, at the top.
   const violations = await withoutTargetsUnderStickyBars(page, results.violations);
+  await page.evaluate((at) => window.scrollTo({ left: at.x, top: at.y, behavior: "instant" }), at);
   expect(violations, `axe on ${page.url()}`).toEqual([]);
   if ((page.viewportSize()?.width ?? 1000) > 320) return;
 

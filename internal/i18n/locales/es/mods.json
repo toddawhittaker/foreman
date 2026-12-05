@@ -268,6 +268,18 @@
     "one": "Instalar {count} mod",
     "other": "Instalar {count} mods"
   },
+  "mods.plan.button.install_next": {
+    "one": "Instalar {count} mod y luego ajustes de los mods",
+    "other": "Instalar {count} mods y luego ajustes de los mods"
+  },
+  "mods.plan.button.change_next": {
+    "one": "Cambiar {count} mod y luego ajustes de los mods",
+    "other": "Cambiar {count} mods y luego ajustes de los mods"
+  },
+  "mods.plan.button.install_next_recommended": {
+    "one": "Instalar {count} mod {recommended} y luego ajustes de los mods",
+    "other": "Instalar {count} mods {recommended} y luego ajustes de los mods"
+  },
   "mods.plan.button.recommended": {
     "one": "y {count} recomendado",
     "other": "y {count} recomendados"

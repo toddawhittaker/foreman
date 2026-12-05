@@ -38,6 +38,12 @@ test("step 3 shows the step bar, saves a preset and lands on a next step", { tag
   await expect(steps.getByRole("listitem").nth(2)).toHaveText("3. Mod settings (none)");
   await expect(steps.getByRole("link", { name: "4. Map settings" })).toHaveAttribute("aria-current", "step");
   await expect(steps.getByRole("link", { name: "1. World (done)" })).toBeVisible();
+  // No mod was added, so step 2 is passed over, not done, and still a link to add some;
+  // with no factorio.com account the page says what comes first (SPEC 5.6, 17.9).
+  await expect(steps.getByRole("link", { name: "2. Mods (none)", exact: true })).toHaveAttribute("href", `/worlds/${id}/mods`);
+  await expect(steps.locator(".flow-step--done")).toHaveCount(1);
+  await expect(page.locator("#newmap-no-account")).toHaveText("This world has no mods. Mod downloads need a factorio.com account, and none is set. Enter the factorio.com account");
+  await expect(page.getByRole("link", { name: "Enter the factorio.com account" })).toHaveAttribute("href", `/settings/factorio-account?return=%2Fworlds%2F${id}%2Fmods`);
   // The footer: Back to step 2, since step 3 has nothing, then the save as the primary button (SPEC 5.6).
   const bar = page.locator("#generate-form > .form-foot");
   await expect(bar.locator("> *").first()).toHaveText("Back to the mods");

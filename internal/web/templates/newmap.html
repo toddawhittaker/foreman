@@ -26,6 +26,10 @@
 {{- if .Skipped}}
 <p class="hint" id="newmap-skipped">{{t "newmap.modsettings.skipped"}}</p>
 {{- end}}
+{{- if .NoAccount}}
+{{- /* Step 2 was passed over with no account, so no mod could be downloaded: say what comes first (SPEC 5.6, 17.9). */}}
+<p class="hint" id="newmap-no-account">{{t "newmap.no_account"}} <a href="{{.AccountPath}}" id="newmap-to-account">{{t "mods.no_account.link"}}</a></p>
+{{- end}}
 {{- if .Loading}}
 {{- /* The script writes the text into the live region once the page has loaded, so it is said once (SPEC 17.19). */}}
 {{- /* With AskFirst the request may be another site's, so only the button reads the planet list, which can start a game run (SPEC 14.7). */}}

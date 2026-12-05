@@ -286,6 +286,21 @@
     "few": "Nainstalovat {count} mody",
     "other": "Nainstalovat {count} modů"
   },
+  "mods.plan.button.install_next": {
+    "one": "Nainstalovat {count} mod, pak nastavení modů",
+    "few": "Nainstalovat {count} mody, pak nastavení modů",
+    "other": "Nainstalovat {count} modů, pak nastavení modů"
+  },
+  "mods.plan.button.change_next": {
+    "one": "Změnit {count} mod, pak nastavení modů",
+    "few": "Změnit {count} mody, pak nastavení modů",
+    "other": "Změnit {count} modů, pak nastavení modů"
+  },
+  "mods.plan.button.install_next_recommended": {
+    "one": "Nainstalovat {count} mod {recommended}, pak nastavení modů",
+    "few": "Nainstalovat {count} mody {recommended}, pak nastavení modů",
+    "other": "Nainstalovat {count} modů {recommended}, pak nastavení modů"
+  },
   "mods.plan.button.recommended": {
     "one": "a {count} doporučený",
     "few": "a {count} doporučené",

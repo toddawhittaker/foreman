@@ -78,12 +78,11 @@ func TestReviewOfAnUnfinishedWorldInstallsAndGoesOn(t *testing.T) {
 	wantIn(t, "review", body, `aria-label="Steps to make the world"`, `href="`+modsPath(id)+`" aria-current="step"`,
 		`<div class="actions form-foot">`, `<a href="`+modsPath(id)+`" class="flow-back" id="flow-back">Back to the mods</a>`,
 		`href="`+flowModSettingsPath(id)+`" id="plan-skip"`)
-	wantIn(t, "review text", plain(body), "Skip to mod settings", `id="act-apply">Next: Mod settings</button>`)
-	// The footer is the page's one set of actions: no Cancel, no Install.
-	for _, no := range []string{"Cancel, change nothing", "Install 1 mod"} {
-		if strings.Contains(plain(body), no) {
-			t.Errorf("the review in the flow has %q", no)
-		}
+	// The button says what it does, install, and where it lands, step 3.
+	wantIn(t, "review text", plain(body), "Skip to mod settings", `id="act-apply"><span data-label>Install 1 mod, then mod settings</span></button>`)
+	// The footer is the page's one set of actions: no Cancel, no second Install.
+	if strings.Contains(plain(body), "Cancel, change nothing") || strings.Count(body, `id="act-apply"`) != 1 {
+		t.Error("the review in the flow has its own Cancel or Install")
 	}
 	// Back leads the footer; the skip is secondary, before the main button.
 	if back, skip, apply := strings.Index(body, `id="flow-back"`), strings.Index(body, `id="plan-skip"`), strings.Index(body, `id="act-apply"`); back < 0 || skip < back || apply < skip {
@@ -104,6 +103,23 @@ func TestReviewOfAnUnfinishedWorldInstallsAndGoesOn(t *testing.T) {
 	if strings.Contains(tab, `id="mods-skip"`) {
 		t.Error("the result offers Skip as well as Next")
 	}
+}
+
+// SPEC 5.6: a first world is the active one. Its step 2 install still
+// lands where its button says, on step 3, not on the Server page.
+func TestReviewOfTheActiveUnfinishedWorldGoesOnToModSettings(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("alpha", "1.0.0")
+	id := g.unfinished20("First")
+	if sum, err := g.worlds.Get(context.Background(), id); err != nil || !sum.Active {
+		t.Fatalf("the first world is not active: %v", err)
+	}
+	_, body := g.getStatus(kindPlanPath(id, "install", "alpha"))
+	g.wantRedirectTo(modsPath(id)+flowResultQuery, g.post(modsPath(id)+"/plan", planValues(t, body)))
+	if err := g.waitResult(id, game.AuditMods); err != nil {
+		t.Fatal(err)
+	}
+	g.wantRedirectTo(flowModSettingsPath(id), g.do(http.MethodGet, modsPath(id)+flowResultQuery, nil, http.Header{"Cookie": {g.cookie.String()}}))
 }
 
 // SPEC 5.6: a change to one installed mod during step 2, such as an update,
