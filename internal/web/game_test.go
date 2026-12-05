@@ -399,9 +399,25 @@ func TestRestoreRunningWorld(t *testing.T) {
 	}
 }
 
-// SPEC 6.5, 8.9: once Foreman's crash-loop stop has held no container is up,
-// so the restore confirmation does not treat the world as running: it asks
-// for no countdown and says nothing of starting the game again.
+// crashLoopStopHeld starts the world's game, makes it crash-loop, and waits
+// until Foreman's crash-loop stop has held, so no container is up.
+func (g *gameRig) crashLoopStopHeld(id string) {
+	g.t.Helper()
+	g.wantRedirectHome(g.post(gamePath(id, "start"), url.Values{}))
+	g.waitPage(running)
+	g.fake.SetCrashLoop(game.ContainerName(id), true)
+	for deadline := time.Now().Add(20 * time.Second); g.ctrl.Status(id).State != game.StateCrashLooping || g.ctrl.ContainerUp(id); {
+		if time.Now().After(deadline) {
+			g.t.Fatalf("the crash-loop stop never held: state %s", g.ctrl.Status(id).State)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// SPEC 6.5, 8.9, 19.3: once Foreman's crash-loop stop has held no container
+// is up, so the restore confirmation does not treat the world as running: it
+// asks for no countdown. The world is the active one, and the restore
+// starts it again, so the page says so.
 func TestRestoreAfterACrashLoopStopHeldIsNotRunning(t *testing.T) {
 	g := newGameRig(t, image21)
 	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
@@ -409,18 +425,49 @@ func TestRestoreAfterACrashLoopStopHeldIsNotRunning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.wantRedirectHome(g.post(gamePath(id, "start"), url.Values{}))
-	g.waitPage(running)
-	g.fake.SetCrashLoop(game.ContainerName(id), true)
-	for deadline := time.Now().Add(20 * time.Second); g.ctrl.Status(id).State != game.StateCrashLooping || g.ctrl.ContainerUp(id); {
-		if time.Now().After(deadline) {
-			t.Fatalf("the crash-loop stop never held: state %s", g.ctrl.Status(id).State)
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	g.crashLoopStopHeld(id)
 	form := g.get(restorePath(id, snap.Name))
-	if strings.Contains(form, `name="countdown"`) || strings.Contains(form, "Start the game again") {
+	if strings.Contains(form, `name="countdown"`) || strings.Contains(form, "First, stop the game") {
 		t.Errorf("restore confirmation of a world whose crash-loop stop held treats it as running:\n%s", form)
+	}
+	if !strings.Contains(form, "Start the game again") {
+		t.Errorf("restore confirmation of the crash-looped active world does not say it starts again:\n%s", form)
+	}
+}
+
+// SPEC 6.5, 8.9: a stopped world that did not crash-loop is not started by a
+// restore, so its confirmation does not say so.
+func TestRestoreOfAStoppedWorldSaysNothingOfStarting(t *testing.T) {
+	g := newGameRig(t, image21)
+	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
+	snap, err := g.worlds.TakeSnapshot(id, "First", "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if form := g.get(restorePath(id, snap.Name)); strings.Contains(form, "Start the game again") {
+		t.Errorf("restore confirmation of a stopped world says it starts:\n%s", form)
+	}
+}
+
+// SPEC 5.3, 6.5: a crash-looped world a switch left behind is not the active
+// world, so a restore leaves it stopped and the page does not say otherwise.
+func TestRestoreOfACrashLoopedWorldLeftByASwitchSaysNothingOfStarting(t *testing.T) {
+	g := newGameRig(t, image21)
+	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
+	other := g.newWorld("Other", "2.1.24-no-space-age.zip", false)
+	snap, err := g.worlds.TakeSnapshot(id, "First", "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.crashLoopStopHeld(id)
+	if err := g.ctrl.Switch(context.Background(), id, other, game.Actor{Username: "alice"}, game.StopOptions{}, game.StartOptions{}, false); err != nil {
+		t.Fatal(err)
+	}
+	if sum, err := g.worlds.Get(context.Background(), id); err != nil || sum.Active {
+		t.Fatalf("the switch did not leave %s inactive: %+v, %v", id, sum, err)
+	}
+	if form := g.get(restorePath(id, snap.Name)); strings.Contains(form, "Start the game again") {
+		t.Errorf("restore confirmation of a world a switch left behind says it starts:\n%s", form)
 	}
 }
 

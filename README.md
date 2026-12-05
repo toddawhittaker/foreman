@@ -288,18 +288,19 @@ REST API, so a script can call the same tools with `curl`.
 
 People run Factorio at home in several ways, and each of the projects
 below is a sound choice for someone. I compared Foreman with three of
-them, using each project's own README and documentation as of 4 December
-2026. If I have something wrong, please open an issue.
+them, using each project's own README and documentation for its latest
+release as of 4 December 2026. If I have something wrong, please open an
+issue.
 
-- **[Factorio Server Control](https://github.com/Tricade/factorio-server-manager)**
-  is a maintained fork of the original Factorio Server Manager. It is the
-  closest to Foreman: one server, with "profiles" that each keep their
-  own saves, mods and game version.
-- **[Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager)**
-  runs many Factorio servers at once on one home host, each at its own
-  subdomain.
-- **[Pelican Panel](https://github.com/pelican-dev/panel)** is a general
-  game-server panel and the newer fork of
+- **[Factorio Server Control](https://github.com/Tricade/factorio-server-manager)**,
+  version 0.21.1, is a maintained fork of the original Factorio Server
+  Manager. It is the closest to Foreman: one server, with "profiles"
+  that each keep their own saves, mods and game version.
+- **[Factorio Stack Manager](https://github.com/BrennanWoodbury/factorio-stack-manager)**,
+  version 2.3.2, runs many Factorio servers at once on one home host,
+  each at its own subdomain.
+- **[Pelican Panel](https://github.com/pelican-dev/panel)**, version
+  1.0.0-rc.4, is a general game-server panel and the newer fork of
   [Pterodactyl](https://github.com/pterodactyl/panel). Many self-hosters
   already run one for other games and add Factorio to it with a template,
   which Pelican calls an "egg".
@@ -384,7 +385,7 @@ the mark says how far it goes.
     </tr>
     <tr>
       <td>Imports an existing save</td>
-      <td>✅</td>
+      <td>✅ Installs its mods</td>
       <td>✅ Installs its mods</td>
       <td>✅ Installs its mods</td>
       <td>✅</td>
