@@ -28,6 +28,8 @@ const (
 	// error line shown, in characters.
 	maxShownModName = 100
 	maxErrorLine    = 300
+	// maxCombiningMarks is how many combining marks in a row a shown name keeps.
+	maxCombiningMarks = 2
 	// maxRecordedMods, maxRequiredVersions and maxVersionText bound what is
 	// kept from one log: names per version, distinct versions, and the
 	// length of a version.
@@ -118,9 +120,9 @@ func (f loadFailure) failDetail() string {
 // add reads one line whose time Docker did not give.
 func (f *loadFailure) add(raw string) { f.addAt(time.Time{}, raw) }
 
-// addAt reads one line Docker stamped at (zero when unknown). Lines are
-// not cut before they are masked, so a cut cannot leave part of a secret;
-// Docker's reader already bounds a line's length.
+// addAt reads one line Docker stamped at (zero when unknown). A mod's name
+// is kept whole, not cut, until it is masked, so a cut cannot leave part of
+// a secret; Docker's reader already bounds a line's length.
 func (f *loadFailure) addAt(at time.Time, raw string) {
 	switch ev := ParseLine(raw); ev.Kind {
 	case KindLoadStarted:
@@ -143,7 +145,7 @@ func (f *loadFailure) addAt(at time.Time, raw string) {
 	line := strings.TrimSpace(secondsPrefix.ReplaceAllString(strings.TrimSuffix(raw, "\r"), ""))
 	f.kind = crashreasons.Prefer(f.kind, crashreasons.Line(line))
 	if m := modBullet.FindStringSubmatch(line); m != nil {
-		f.mod = cut(m[1], maxKeptText)
+		f.mod = m[1]
 		return
 	}
 	if m := incompatibleLine.FindStringSubmatch(line); m != nil {
@@ -157,11 +159,11 @@ func (f *loadFailure) addAt(at time.Time, raw string) {
 		if s := modFatalSentence.FindString(m[1]); s != "" {
 			f.errLine = s
 		}
-		// The mod named, by title in a control-stage error (see CrashedModTitle).
+		// The mod named, by title in a control-stage error, by name in a data-stage one (see CrashedModTitle).
 		if fatal := nonRecoverableRE.FindStringSubmatch(m[1]); fatal != nil {
-			f.errMod = cut(fatal[1], maxKeptText)
+			f.errMod = fatal[1]
 		} else if load := modLoadFailed.FindStringSubmatch(m[1]); load != nil {
-			f.errMod = cut(load[1], maxKeptText)
+			f.errMod = load[1]
 		}
 	}
 }
@@ -336,20 +338,30 @@ func shownNames(names []string, redact func(string) string) ([]string, int) {
 }
 
 // shownName is a mod's name or title from the log as a page may show it
-// (SPEC 14.8): the mod's author wrote it, so it is masked first, so a cut
-// cannot leave part of a secret, then loses control and format characters
-// (which could reorder or hide the text around it), and is cut to
-// maxShownModName.
+// (SPEC 14.8): the mod's author wrote it. Control and format characters go
+// first (they could reorder or hide the text around it, and one inside a
+// secret would hide it from the mask), then combining marks past the second
+// in a row (so it cannot draw over nearby text), then the mask, and last the
+// cut to maxShownModName, so a cut cannot leave part of a secret.
 func shownName(n string, redact func(string) string) string {
-	n = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+	marks := 0
+	n = strings.Map(func(r rune) rune {
 		switch {
 		case r == '\t' || r == '\n' || r == '\r':
+			marks = 0
 			return ' '
 		case unicode.IsControl(r) || unicode.Is(unicode.Cf, r):
 			return -1
+		case unicode.Is(unicode.M, r):
+			if marks++; marks > maxCombiningMarks {
+				return -1
+			}
+			return r
 		}
+		marks = 0
 		return r
-	}, redact(n))), " ")
+	}, n)
+	n = strings.Join(strings.Fields(redact(n)), " ")
 	if r := []rune(n); len(r) > maxShownModName {
 		n = string(r[:maxShownModName]) + "…"
 	}

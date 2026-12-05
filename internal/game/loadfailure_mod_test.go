@@ -85,3 +85,56 @@ func TestFailedModNameIsUntrusted(t *testing.T) {
 		t.Errorf("a data-stage name is shown as %q", got)
 	}
 }
+
+// SPEC 14.8: a secret the author split with a format character, or one that
+// straddles the old 4096-character cut, is still masked in what is shown.
+func TestFailedModNameMasksBeforeItCuts(t *testing.T) {
+	pw := secret.New("hunter2-rcon")
+	for _, tc := range []struct{ name, title string }{
+		{"split by a zero-width space", "Leaky hunter2\u200b-rcon"},
+		{"split by a soft hyphen", "Leaky hun\u00adter2-rcon"},
+		{"across the old cut", strings.Repeat(" ", 4090) + "hunter2-rcon"},
+	} {
+		data := "   0.2 Error Util.cpp:81: Failed to load mod \"" + tc.title + "\": __x__/data.lua:1: boom"
+		f := readAll([]string{data})
+		got := f.reason(masking(pw)).Mod
+		if strings.Contains(got, "hunter") || strings.Contains(got, "rcon") || !strings.Contains(got, Mask) {
+			t.Errorf("%s: shown as %q", tc.name, got)
+		}
+	}
+}
+
+// A name cannot draw over the text near it with a pile of combining marks:
+// after two in a row, the rest are dropped.
+func TestShownNameLimitsCombiningMarks(t *testing.T) {
+	marks := strings.Repeat("́", 50)
+	for _, tc := range []struct{ in, want string }{
+		{"a" + marks + "b", "á́b"},
+		{"áb́̂̃c", "áb́̂c"},
+		{"é", "é"},
+	} {
+		if got := shownName(tc.in, masking()); got != tc.want {
+			t.Errorf("shownName(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// In a crash loop whose runs fail on one mod and then another, the mod
+// shown is the newest run's, always with that run's kind (SPEC 8.9).
+func TestCrashLoopNamesTheNewestRunsMod(t *testing.T) {
+	loading := "   0.5 Loading map /factorio/saves/a.zip: 10 bytes."
+	failed := "   1.2 Info ServerMultiplayerManager.cpp:814: updateTick(4294967295) changing state from(CreatingGame) to(InitializationFailed)"
+	alpha := `   1.2 Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Alpha (1.0.0) caused a non-recoverable error.`
+	beta := `   0.2 Error Util.cpp:81: Failed to load mod "beta": __beta__/data.lua:1: boom`
+	f := readAll([]string{loading, alpha, failed, loading, beta, failed})
+	r, _, _ := f.crashReason(masking())
+	if r.Kind != crashreasons.ModError || r.Mod != "beta" || !strings.Contains(r.Said, "beta") || strings.Contains(r.Said, "Alpha") {
+		t.Errorf("newest run failed on beta: got %+v", r)
+	}
+	// Newest run still loading: the run before it, beta, is named.
+	f = readAll([]string{loading, alpha, failed, loading, beta, failed, loading})
+	r, _, _ = f.crashReason(masking())
+	if r.Kind != crashreasons.ModError || r.Mod != "beta" {
+		t.Errorf("newest run still loading: got %+v", r)
+	}
+}
