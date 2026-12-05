@@ -392,6 +392,15 @@ func (c *Controller) restoreRefusal(id string) error {
 }
 
 func (c *Controller) restoreLocked(ctx context.Context, o *opRun, by Actor, name string, countdown time.Duration) (world.Snapshot, error) {
+	// The active world the crash-loop guard stopped was not stopped by
+	// anyone's choice, so the restore that undoes the change that broke it
+	// starts it again, as it would a running world: Undo of a bad mod
+	// update ends in game in one click (SPEC 6.5, 8.9, 19.3). A world an
+	// admin stopped stays stopped, and so does one a switch left behind,
+	// which may not run beside the active world (SPEC 5.3).
+	o.w.mu.Lock()
+	crashLooped := o.w.crashLoop
+	o.w.mu.Unlock()
 	wasRunning, err := c.stopIfRunning(ctx, o, countdown)
 	if err != nil {
 		return world.Snapshot{}, err
@@ -406,7 +415,11 @@ func (c *Controller) restoreLocked(ctx context.Context, o *opRun, by Actor, name
 		return before, err
 	}
 	o.done(StepRestore)
-	if !wasRunning {
+	if !wasRunning && crashLooped && c.checkActive(ctx, o.w.id) != nil {
+		// Not the active world, or that cannot be read: left stopped.
+		crashLooped = false
+	}
+	if !wasRunning && !crashLooped {
 		o.skip(startSteps(StartOptions{})...)
 		return before, nil
 	}

@@ -101,11 +101,20 @@ func TestRealGameBadModUpdateUndone(t *testing.T) {
 	if se.Reason.Kind != crashreasons.ModError {
 		t.Fatalf("the failed start's reason is %q, want %q", se.Reason.Kind, crashreasons.ModError)
 	}
-	if st := c.Status(id); IsRunning(st.State) {
-		t.Fatalf("after the failed start the world is %s, want it not running", st.State)
-	} else {
-		t.Logf("after the failed start the world is %s (%s)", st.State, st.Reason)
+	// The failed start's container is left to Docker's restart policy, so
+	// the game crashes again until the crash-loop guard stops it. Undo is
+	// clicked only then, the case where nothing else would start the game
+	// again (SPEC 8.9).
+	began = time.Now()
+	deadline := began.Add(5 * time.Minute)
+	for c.Status(id).State != StateCrashLooping {
+		if time.Now().After(deadline) {
+			st := c.Status(id)
+			t.Fatalf("the crash-loop guard did not stop the world within 5 minutes; it is %s (%s)", st.State, st.Reason)
+		}
+		time.Sleep(time.Second)
 	}
+	t.Logf("TIMING the crash-loop stop: %s", time.Since(began).Round(100*time.Millisecond))
 	if zips := e.zipsInMods(t, id); !slices.Equal(zips, []string{probeFile("1.0.1")}) {
 		t.Fatalf("after the update the mods folder holds %v, want only %s", zips, probeFile("1.0.1"))
 	}
@@ -120,8 +129,10 @@ func TestRealGameBadModUpdateUndone(t *testing.T) {
 	preUpdateSave := e.manifestHash(t, undo, "main.zip")
 
 	// Undo: the restore the Server page's Undo link confirms.
-	prev := c.Status(id).StartedAt
+	// A stopped world has no start time, so the run the restore starts must
+	// begin after the click.
 	began = time.Now()
+	prev := began
 	if _, err := c.Restore(ctx, id, admin, undo.Name, stopOpts); err != nil {
 		t.Fatalf("restore %s: %v", undo.Name, err)
 	}
@@ -136,9 +147,9 @@ func TestRealGameBadModUpdateUndone(t *testing.T) {
 		t.Fatalf("after undo main.zip is %s, want the save from before the update %s", got, preUpdateSave)
 	}
 
-	// The failed start's container is left to Docker's restart policy, so
-	// the restore stops it and starts the game again: the one click brings
-	// the world back in game on 1.0.0, with no start of its own.
+	// The guard stopped the world, so the restore starts it again: the one
+	// click brings the world back in game on 1.0.0, with no start of its
+	// own.
 	e.requireBackInGame(t, c, id, version, prev)
 	if !anyLineHas(currentRun(c, id), probeLoaded("1.0.0")) {
 		t.Fatalf("after undo the game did not load %s 1.0.0; mods %s", probeMod, e.modsSummary(t, id))
