@@ -21,7 +21,7 @@
   "server.shutting_down": "Foreman się wyłącza. Należy spróbować ponownie, gdy znów będzie działał.",
   "server.stream.shutting_down": "Foreman się wyłącza.",
   "server.none.heading": "Brak aktywnego świata",
-  "server.none.text": "Nie ma jeszcze aktywnego świata, więc nie ma serwera do uruchomienia. Na stronie Światy można zaimportować świat lub przesłać zapis; pierwszy świat stanie się aktywny.",
+  "server.none.text": "Nie ma jeszcze aktywnego świata, więc nie ma serwera do uruchomienia. Można wygenerować nowy świat albo zaimportować świat lub przesłać zapis; pierwszy świat stanie się aktywny.",
   "server.none.go": "Przejdź do światów",
   "server.players.heading": "Gracze",
   "server.facts.switching": "Przełączanie",
@@ -582,7 +582,7 @@
   "server.versions.experimental": "{version} (eksperymentalne)",
   "server.versions.plain": "{version}",
   "server.console.title": "Konsola",
-  "server.console.none": "Nie ma jeszcze aktywnego świata, więc nie ma gry, którą można czytać lub której można wydawać polecenia. Na stronie Światy można zaimportować świat lub przesłać zapis; pierwszy świat stanie się aktywny.",
+  "server.console.none": "Nie ma jeszcze aktywnego świata, więc nie ma gry, którą można czytać lub której można wydawać polecenia. Na stronie Światy można wygenerować lub zaimportować świat albo przesłać zapis; pierwszy świat stanie się aktywny.",
   "server.console.log_heading": "Dziennik gry",
   "server.console.log_download": "Pobierz dziennik",
   "server.console.log_hint": {

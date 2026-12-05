@@ -97,7 +97,9 @@ type server struct {
 	previewer MapPreviewer
 	previews  *previewStore
 	// drafts are the mods review page's answers (SPEC 9.14).
-	drafts  *draftStore
+	drafts *draftStore
+	// stepOne remembers which world each step 1 form made (SPEC 5.6).
+	stepOne stepOneTokens
 	account *factorioaccount.Service
 	// portal and planner: the mod portal and the plans made from it (SPEC 9).
 	portal    ModPortal

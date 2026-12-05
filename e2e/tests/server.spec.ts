@@ -551,3 +551,17 @@ test.describe("with Docker unreachable", () => {
     await checkPage(page);
   });
 });
+
+// SPEC 17.9, DESIGN "Empty states": with no world, the Server page names
+// Generate and offers it as the first control, then Import, which also
+// takes an uploaded save.
+test("with no world the Server page offers Generate, then Import", async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/");
+  await expect(page.getByText("Generate a new world, or import one or upload a save")).toBeVisible();
+  const actions = page.locator("section[aria-labelledby='none-heading'] .actions a");
+  await expect(actions).toHaveText(["Generate a world", "Import a world"]);
+  await expect(actions.first()).toHaveAttribute("href", "/generate");
+  await expect(actions.last()).toHaveAttribute("href", "/import");
+  await checkPage(page);
+});

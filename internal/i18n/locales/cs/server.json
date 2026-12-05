@@ -21,7 +21,7 @@
   "server.shutting_down": "Foreman se vypíná. Je třeba to zkusit znovu, až bude zpět.",
   "server.stream.shutting_down": "Foreman se vypíná.",
   "server.none.heading": "Žádný aktivní svět",
-  "server.none.text": "Zatím není aktivní žádný svět, takže není co spustit. Je třeba naimportovat svět nebo nahrát uloženou hru na stránce Světy; první svět se stane aktivním.",
+  "server.none.text": "Zatím není aktivní žádný svět, takže není co spustit. Je třeba vygenerovat nový svět, nebo naimportovat svět či nahrát uloženou hru; první svět se stane aktivním.",
   "server.none.go": "Přejít na Světy",
   "server.players.heading": "Hráči",
   "server.facts.switching": "Přepínání",
@@ -582,7 +582,7 @@
   "server.versions.experimental": "{version} (experimentální)",
   "server.versions.plain": "{version}",
   "server.console.title": "Konzole",
-  "server.console.none": "Zatím není aktivní žádný svět, takže není hra, kterou by šlo číst nebo jí zadávat příkazy. Je třeba naimportovat svět nebo nahrát uloženou hru na stránce Světy; první svět se stane aktivním.",
+  "server.console.none": "Zatím není aktivní žádný svět, takže není hra, kterou by šlo číst nebo jí zadávat příkazy. Je třeba vygenerovat nebo naimportovat svět, nebo nahrát uloženou hru na stránce Světy; první svět se stane aktivním.",
   "server.console.log_heading": "Protokol hry",
   "server.console.log_download": "Stáhnout protokol",
   "server.console.log_hint": {

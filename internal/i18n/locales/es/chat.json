@@ -1,5 +1,5 @@
 {
-  "chat.none": "Todavía no hay ningún mundo activo, así que no hay chat que leer ni al que enviar. Importa un mundo o sube una partida guardada en la página Mundos; el primer mundo pasa a ser el activo.",
+  "chat.none": "Todavía no hay ningún mundo activo, así que no hay chat que leer ni al que enviar. Genera o importa un mundo, o sube una partida guardada, en la página Mundos; el primer mundo pasa a ser el activo.",
   "chat.history_label": "Mensajes del chat",
   "chat.name.server": "Servidor",
   "chat.empty": "No hay chat desde que arrancó el servidor.",

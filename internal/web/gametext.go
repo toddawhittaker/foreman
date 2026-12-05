@@ -245,6 +245,11 @@ func crashCause(r game.LoadReason) i18n.Msg {
 	case crashreasons.ModMissingDependency:
 		return i18n.M("crash.kind.mod_missing_dependency")
 	case crashreasons.ModError:
+		// The name is the mod author's text from the log, already masked,
+		// stripped and cut by the game package (SPEC 14.8); Ident escapes it.
+		if r.Mod != "" {
+			return i18n.M("crash.kind.mod_error_named", "mod", i18n.Ident(r.Mod))
+		}
 		return i18n.M("crash.kind.mod_error")
 	case crashreasons.SaveUnreadable:
 		return i18n.M("crash.kind.save_unreadable")

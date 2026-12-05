@@ -20,7 +20,7 @@
   "server.shutting_down": "Foreman se está apagando. Inténtalo de nuevo cuando vuelva.",
   "server.stream.shutting_down": "Foreman se está apagando.",
   "server.none.heading": "Ningún mundo activo",
-  "server.none.text": "Todavía no hay ningún mundo activo, así que no hay servidor que ejecutar. Importa un mundo o sube una partida guardada en la página Mundos; el primer mundo pasa a ser el activo.",
+  "server.none.text": "Todavía no hay ningún mundo activo, así que no hay servidor que ejecutar. Genera un mundo nuevo, o importa uno o sube una partida guardada; el primer mundo pasa a ser el activo.",
   "server.none.go": "Ir a Mundos",
   "server.players.heading": "Jugadores",
   "server.facts.switching": "Cambio",
@@ -565,7 +565,7 @@
   "server.versions.experimental": "{version} (experimental)",
   "server.versions.plain": "{version}",
   "server.console.title": "Consola",
-  "server.console.none": "Todavía no hay ningún mundo activo, así que no hay juego que leer ni al que dar órdenes. Importa un mundo o sube una partida guardada en la página Mundos; el primer mundo pasa a ser el activo.",
+  "server.console.none": "Todavía no hay ningún mundo activo, así que no hay juego que leer ni al que dar órdenes. Genera o importa un mundo, o sube una partida guardada, en la página Mundos; el primer mundo pasa a ser el activo.",
   "server.console.log_heading": "Registro del juego",
   "server.console.log_download": "Descargar registro",
   "server.console.log_hint": {

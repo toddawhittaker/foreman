@@ -241,12 +241,13 @@
     </div>
     {{- end}}
     {{- if .StepFoot}}
-    {{- /* Step 2's footer: Next installs the plan as Install would, with the same checks and snapshot, then goes on to step 3 (SPEC 5.6). While a conflict stands there is no Next. */}}
+    {{- /* Step 2's footer: its button installs the plan as Install would, with the same checks and snapshot, then goes on to step 3 (SPEC 5.6). While a conflict stands there is no button. */}}
     <div class="actions form-foot">
       {{template "genflow-back" .Back}}
       <a href="{{.NextPath}}" id="plan-skip">{{t "mods.flow.skip"}}</a>
       {{- if .CanApply}}
-      <button type="submit" class="button {{if .Danger}}button--danger{{else}}button--primary{{end}}" id="act-apply">{{msg .NextLabel}}</button>
+      {{- /* It says what it does, install, and where it lands, step 3 (SPEC 5.6); data-room holds its box as for Install above. */}}
+      <button type="submit" class="button {{if .Danger}}button--danger{{else}}button--primary{{end}}" id="act-apply"{{with .StepButtonRoom}} data-room="{{range $i, $m := .}}{{if $i}} {{end}}{{msg $m}}{{end}}"{{end}}><span data-label>{{msg .StepButton}}</span></button>
       {{- end}}
     </div>
     {{- end}}

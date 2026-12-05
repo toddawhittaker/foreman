@@ -49,6 +49,12 @@ func (p ServerPage) CrashMessage() i18n.Msg {
 // Foreman cannot name it (SPEC 8.7).
 func (p ServerPage) CrashCause() i18n.Msg { return crashCause(p.Status.Crash) }
 
+// GeneratePath and ImportPath are the ways to make a first world, which
+// the page offers while no world is active (SPEC 17.9, DESIGN "Empty
+// states").
+func (ServerPage) GeneratePath() string { return PathGenerate }
+func (ServerPage) ImportPath() string   { return PathImport }
+
 // switchBackOffer is the way back from the last switch: from a failed or
 // unfinished one (SwitchBack), or else from one that worked, while Foreman
 // still holds its result. A restart of Foreman forgets the latter

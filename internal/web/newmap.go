@@ -66,6 +66,12 @@ type NewMapPage struct {
 	NoModSettings bool
 	// Skipped says step 3 passed itself on to this page, for its note.
 	Skipped bool
+	// NoMods says the world has no mods of its own, so step 2 was passed
+	// over and the step bar does not tick it (SPEC 5.6).
+	NoMods bool
+	// NoAccount says, for a world with no mods, that no factorio.com
+	// account is set, so the page says mod downloads need one first.
+	NoAccount bool
 }
 
 // NewMapLink is a link a message offers, to do what it says (SPEC 17.9).
@@ -159,6 +165,17 @@ func (s *server) installedMods(id string) []world.InstalledMod {
 	return installed
 }
 
+// hasOwnMods says the world has a mod that is not built into the game. A
+// list that cannot be read says no, so the step bar does not tick step 2
+// for work it cannot show was done: it reads "Mods (none)" and stays a link.
+func (s *server) hasOwnMods(id string) bool {
+	list, err := s.worlds.Mods(id)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(list, func(m world.InstalledMod) bool { return !m.BuiltIn })
+}
+
 // ModsPath is the world's Mods tab, step 2.
 func (p NewMapPage) ModsPath() string { return modsPath(p.World.ID) }
 
@@ -211,9 +228,18 @@ func skippedPath(id string) string { return newMapPath(id) + "?" + newMapSkipped
 
 func (p NewMapPage) WorldPath() string { return worldPath(p.World.ID) }
 func (NewMapPage) PreviewPath() string { return PathGeneratePreview }
-func (p NewMapPage) Steps() []FlowStep { return flowSteps(p.World.ID, flowStepMap, p.NoModSettings) }
-func (p NewMapPage) Back() FlowLink    { return flowBack(p.Steps()) }
-func (p NewMapPage) ShowForm() bool    { return p.Why.IsZero() && !p.Loading }
+func (p NewMapPage) Steps() []FlowStep {
+	steps := flowSteps(p.World.ID, flowStepMap, p.NoModSettings)
+	if p.NoMods {
+		modsPassedOver(steps)
+	}
+	return steps
+}
+
+// AccountPath is the factorio.com account form, which comes back to step 2.
+func (p NewMapPage) AccountPath() string { return accountLink(modsPath(p.World.ID)) }
+func (p NewMapPage) Back() FlowLink      { return flowBack(p.Steps()) }
+func (p NewMapPage) ShowForm() bool      { return p.Why.IsZero() && !p.Loading }
 
 // The steps of the guided Generate (SPEC 5.6).
 const (
@@ -224,8 +250,9 @@ const (
 )
 
 // FlowStep is one step of the guided Generate's step bar, a link to it, or
-// plain text when Path is empty because the step cannot be opened yet or
-// has nothing to do.
+// plain text when Path is empty because the step cannot be opened yet. A
+// skipped step is plain text unless it can still be done, as step 2 passed
+// with no mods can.
 type FlowStep struct {
 	Number  int
 	Path    string
@@ -237,6 +264,17 @@ type FlowStep struct {
 	// Done is a step before the current one that was not skipped; the
 	// step bar ticks it (SPEC 5.6).
 	Done bool
+}
+
+// modsPassedOver marks step 2 of a bar that is past it as passed over: the
+// world has no mods of its own, so it reads "Mods (none)" and is not ticked
+// as done. It stays a link, so mods can still be added (SPEC 5.6).
+func modsPassedOver(steps []FlowStep) {
+	st := &steps[flowStepMods-1]
+	if !st.Done {
+		return
+	}
+	st.Label, st.Skipped, st.Done = i18n.M("newmap.steps.mods_none"), true, false
 }
 
 // FlowLink is a link in a step's footer, such as its Back.
@@ -314,7 +352,8 @@ func (s *server) newMapWorld(w http.ResponseWriter, r *http.Request, u store.Use
 	if !ok {
 		return NewMapPage{}, false
 	}
-	p := NewMapPage{World: sum, NoModSettings: s.noModSettings(sum.ID)}
+	p := NewMapPage{World: sum, NoModSettings: s.noModSettings(sum.ID), NoMods: !s.hasOwnMods(sum.ID)}
+	p.NoAccount = p.NoMods && !s.downloadsOn(r.Context())
 	_, lineOK := mapgen.Line(sum.GameVersion)
 	switch {
 	case sum.Unreadable:

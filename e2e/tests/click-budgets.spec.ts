@@ -554,8 +554,8 @@ test.describe("click budgets for mods, with the fake game and the fake portal", 
 });
 
 // SPEC 17.10, 5.6: Generate with one mod. Worlds, "Generate a world", "Next:
-// Mods", the mod's +, "Next: Review 1 mod", then the review's "Next: Mod
-// settings", which installs it and lands on step 3 (typing is not a click).
+// Mods", the mod's +, "Next: Review 1 mod", then the review's "Install 1 mod,
+// then mod settings", which installs it and lands on step 3 (typing is not a click).
 test.describe("click budget for Generate with a mod", () => {
   test.use({ fakeGameOn: true, fakePortalOn: true, portalAccountOn: true });
 
@@ -569,7 +569,7 @@ test.describe("click budget for Generate with a mod", () => {
     await page.getByLabel("Mod name").fill("fp-gen");
     await page.getByRole("button", { name: "Add fp-gen to the plan", exact: true }).click();
     await page.getByRole("link", { name: "Next: Review 1 mod" }).click();
-    await page.getByRole("button", { name: "Next: Mod settings" }).click();
+    await page.getByRole("button", { name: "Install 1 mod, then mod settings" }).click();
     await expect(page).toHaveURL("/worlds/fresh/new-map/mod-settings", live);
     expect(existsSync(join(foreman.dataDir, "worlds", "fresh", "mods", "fp-gen_1.0.0.zip"))).toBe(true);
     await expectWithin(clicks, 6, "generate with one mod");

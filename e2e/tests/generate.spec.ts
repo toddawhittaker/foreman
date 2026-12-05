@@ -76,6 +76,41 @@ test("a world with the defaults takes three clicks from the Server page and land
   expect(existsSync(configFile(foreman.dataDir, "fresh-start", "map-settings.json"))).toBe(false);
 });
 
+// SPEC 5.6: step 1 sent again, as the browser's Back and the same form do,
+// goes on to the world it made, never a second one; with other values it
+// makes nothing and offers that world.
+test("step 1 sent again goes on with the world it made", async ({ page, foreman, fakeGame }) => {
+  await setUp(page, foreman, fakeGame!);
+  await page.goto("/generate");
+  const token = await page.locator('input[name="step_one"]').inputValue();
+  await page.getByLabel("World name").fill("Once only");
+  await page.getByRole("button", { name: "Next: Mods" }).click();
+  await expect(page).toHaveURL(/\/worlds\/once-only\/mods/);
+
+  // The form as the browser's Back restores it: its own token and values.
+  const resend = async (name: string) => {
+    await page.goto("/generate");
+    await page.locator('input[name="step_one"]').evaluate((el, v) => ((el as HTMLInputElement).value = v), token);
+    await page.getByLabel("World name").fill(name);
+    await page.getByRole("button", { name: "Next: Mods" }).click();
+  };
+  await resend("Once only");
+  await expect(page).toHaveURL("/worlds/once-only/mods");
+  await expect(page.getByRole("heading", { level: 1, name: "Mods" })).toBeVisible();
+
+  await resend("Once again");
+  const note = page.locator("#generate-made");
+  await expect(note).toContainText("Once only was already made from this form, so no second world was made.");
+  await expect(note).toBeFocused();
+  await expect(page.getByText("Another world already has this name")).toHaveCount(0);
+  // The note is the way on; the form keeps no Next that would only bring it back.
+  await expect(page.locator("#generate-button")).toHaveCount(0);
+  await checkPage(page);
+  await note.getByRole("link", { name: "Next: Mods of Once only" }).click();
+  await expect(page).toHaveURL("/worlds/once-only/mods");
+  expect(readdirSync(join(foreman.dataDir, "worlds")).filter((d) => d.startsWith("once"))).toEqual(["once-only"]);
+});
+
 test("a blank seed is filled with a random one", async ({ page, foreman, fakeGame }) => {
   await setUp(page, foreman, fakeGame!);
   const id = await openNewMap(page, { name: "Random one" });

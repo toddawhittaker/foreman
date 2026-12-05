@@ -287,8 +287,45 @@ func TestFlowStepStatesAndBack(t *testing.T) {
 	}
 }
 
+// SPEC 5.6: step 2 passed with no mod of its own is not ticked: it reads
+// "Mods (none)", drawn as skipped, and stays a link so mods can still be
+// added. Step 1 is always done once the world exists.
+func TestModsPassedOver(t *testing.T) {
+	steps := flowSteps("w", flowStepMap, true)
+	modsPassedOver(steps)
+	st := steps[flowStepMods-1]
+	if st.Done || !st.Skipped || st.Path != modsPath("w") || st.Label.Key != "newmap.steps.mods_none" {
+		t.Errorf("step 2 %+v", st)
+	}
+	if !steps[0].Done {
+		t.Error("step 1 lost its tick")
+	}
+	// On step 2 itself nothing changes: it is current, not passed.
+	steps = flowSteps("w", flowStepMods, true)
+	modsPassedOver(steps)
+	if st := steps[flowStepMods-1]; !st.Current || st.Skipped || st.Label.Key != "newmap.steps.mods" {
+		t.Errorf("current step 2 %+v", st)
+	}
+}
+
+// SPEC 5.6: on step 4 a world with mods of its own has step 2 ticked, and
+// no note about the account.
+func TestFlowStepBarTicksModsWhenTheWorldHasSome(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.world20("Modded", "alpha_1.0.0")
+	g.makeNewMap(id)
+	page := g.do(http.MethodGet, newMapPath(id), nil, http.Header{"Cookie": {g.cookie.String()}}).body
+	bar := regexp.MustCompile(`(?s)<nav class="flow-steps"[^>]*id="flow-steps">.*?</nav>`).FindString(page)
+	wantIn(t, "step 4's bar", bar, `<li class="flow-step flow-step--done"><a href="`+modsPath(id)+`"><span class="flow-step__mark" data-n="2" aria-hidden="true"></span><span class="flow-step__name"><span class="visually-hidden">2. </span>Mods<span class="visually-hidden"> (done)</span>`)
+	if strings.Contains(page, `id="newmap-no-account"`) {
+		t.Error("a world with mods is told about the account")
+	}
+}
+
 // The step bar draws each state: a tick for a finished step, said as
-// "(done)", the current one marked, and a skipped step as plain text.
+// "(done)", the current one marked, and a skipped step as plain text. A
+// world with no mods of its own has step 2 passed over, not done, and
+// without a factorio.com account the page says what comes first.
 func TestFlowStepBarRendering(t *testing.T) {
 	g := newModsRig(t, false)
 	bare := g.world20("Bare")
@@ -298,11 +335,13 @@ func TestFlowStepBarRendering(t *testing.T) {
 	wantIn(t, "step 4's bar", bar,
 		`<li class="flow-step flow-step--done"><a href="`+worldPath(bare)+`"><span class="flow-step__mark" data-n="1" aria-hidden="true"></span><span class="flow-step__name"><span class="visually-hidden">1. </span>World<span class="visually-hidden"> (done)</span></span></a>`,
 		`<li class="flow-step flow-step--skipped"><span><span class="flow-step__mark" data-n="3" aria-hidden="true"></span><span class="flow-step__name"><span class="visually-hidden">3. </span>Mod settings (none)</span></span>`,
+		`<li class="flow-step flow-step--skipped"><a href="`+modsPath(bare)+`"><span class="flow-step__mark" data-n="2" aria-hidden="true"></span><span class="flow-step__name"><span class="visually-hidden">2. </span>Mods (none)</span></a>`,
 		`<li class="flow-step flow-step--current"><a href="`+newMapPath(bare)+`" aria-current="step">`,
 		`<p class="flow-steps__now" aria-hidden="true">Map settings</p>`)
-	if strings.Count(bar, "(done)") != 2 {
-		t.Errorf("want steps 1 and 2 done:\n%s", bar)
+	if strings.Count(bar, "(done)") != 1 {
+		t.Errorf("want only step 1 done:\n%s", bar)
 	}
+	wantIn(t, "step 4's account note", page, `<p class="hint" id="newmap-no-account">This world has no mods. Mod downloads need a factorio.com account, and none is set. <a href="`+html.EscapeString(accountLink(modsPath(bare)))+`" id="newmap-to-account">Enter the factorio.com account</a></p>`)
 	form := g.do(http.MethodGet, newMapPath(bare)+"?"+newMapWaitQuery+"=1", nil, http.Header{"Cookie": {g.cookie.String()}, "Sec-Fetch-Site": {"same-origin"}}).body
 	wantIn(t, "step 4's footer", form, `<a href="`+modsPath(bare)+`" class="flow-back" id="flow-back">Back to the mods</a>`, `id="newmap-save">Finish</button>`)
 }
@@ -470,5 +509,18 @@ func TestNewMapDamagedSavedFilesKeepThePreset(t *testing.T) {
 				t.Errorf("width %q preset %q, want the preset's %q %q", got.Get("mg.width"), got.Get("preset"), fresh.Get("mg.width"), fresh.Get("preset"))
 			}
 		})
+	}
+}
+
+// SPEC 5.6: a mod list that cannot be read is no proof of mods, so the step
+// bar does not tick step 2: it reads "Mods (none)", which claims no work.
+func TestHasOwnModsIsFalseWhenTheListCannotBeRead(t *testing.T) {
+	g := newModsRig(t, true)
+	s := &server{worlds: g.worlds}
+	if s.hasOwnMods("no-such-world") {
+		t.Error("an unreadable mod list counts as mods")
+	}
+	if id := g.world20("Modded", "alpha_1.0.0"); !s.hasOwnMods(id) {
+		t.Error("a world with a mod has none")
 	}
 }

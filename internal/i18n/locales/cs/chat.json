@@ -1,5 +1,5 @@
 {
-  "chat.none": "Zatím není aktivní žádný svět, takže není žádný chat ke čtení ani k odeslání zprávy. Naimportujte svět nebo nahrajte uloženou hru na stránce Světy; první svět se stane aktivním.",
+  "chat.none": "Zatím není aktivní žádný svět, takže není žádný chat ke čtení ani k odeslání zprávy. Je třeba vygenerovat nebo naimportovat svět, nebo nahrát uloženou hru na stránce Světy; první svět se stane aktivním.",
   "chat.history_label": "Zprávy chatu",
   "chat.name.server": "Server",
   "chat.empty": "Od spuštění serveru nebyl žádný chat.",
