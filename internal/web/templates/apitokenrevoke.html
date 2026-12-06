@@ -1,6 +1,6 @@
 {{define "title"}}{{t "apitokens.revoke.question" "name" .Page.Token.Name "owner" .Page.Token.Owner}}{{end}}
 
-{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") apiTokensPath (t "apitokens.tab"))}}{{end}}
+{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") apiTokensPath (t "apitokens.tab") "" (t "common.crumb.confirm"))}}{{end}}
 {{define "head-title"}}{{t "apitokens.revoke.question" "name" .Page.Token.Name "owner" .Page.Token.Owner}}{{end}}
 {{define "head-nav"}}{{template "settings-tabs" "api-token"}}{{end}}
 

@@ -43,16 +43,19 @@ func TestStripStream(t *testing.T) {
 		t.Fatalf("Content-Type %q", ct)
 	}
 	r := bufio.NewReader(resp.Body)
+	name := "Base"
 	want := func(word string) {
 		t.Helper()
-		name, data, err := readEvent(t, r)
+		event, data, err := readEvent(t, r)
 		if err != nil {
 			t.Fatal(err)
 		}
 		lamp := `<span class="lamp lamp--` + strings.ToLower(word) + `"></span>&nbsp;` + word
-		only := `<span id="site-state" hx-swap-oob="innerHTML">` + lamp + `</span><span id="nav-lamp" hx-swap-oob="innerHTML">` + lamp + `</span>`
-		if name != stripEvent || data != only {
-			t.Fatalf("event %q: %s\nwant only the strip and the tab: %s", name, data, only)
+		// The world's name goes with its state, so a switch renames it (SPEC 7.9).
+		only := `<div id="site-strip" hx-swap-oob="innerHTML"><span class="site-world" aria-hidden="true">` + name + `</span>` +
+			`<span id="site-state" class="site-state" aria-hidden="true">` + lamp + `</span></div><span id="nav-lamp" hx-swap-oob="innerHTML">` + lamp + `</span>`
+		if event != stripEvent || data != only {
+			t.Fatalf("event %q: %s\nwant only the strip and the tab: %s", event, data, only)
 		}
 	}
 	want("Running")
@@ -127,5 +130,37 @@ func TestStripStreamEndsWhenTheActiveWorldChanges(t *testing.T) {
 		if name == stripEvent {
 			t.Fatalf("the old world's state reached the strip: %s", data)
 		}
+	}
+}
+
+// SPEC 16.3: a rename in place reaches the strip at the next state change;
+// the stream never puts back the name it had when it opened.
+func TestStripStreamNamesTheWorldAfterARename(t *testing.T) {
+	g := newGameRig(t, image21)
+	id := g.startRunning()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, g.url+PathStripEvents, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.AddCookie(g.cookie)
+	resp, err := g.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	r := bufio.NewReader(resp.Body)
+	if _, _, err := readEvent(t, r); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.worlds.Rename(context.Background(), id, "Renamed"); err != nil {
+		t.Fatal(err)
+	}
+	g.wantRedirectHome(g.post(gamePath(id, "stop"), url.Values{"countdown": {"0"}}))
+	_, data, err := readEvent(t, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(data, `<span class="site-world" aria-hidden="true">Renamed</span>`) {
+		t.Fatalf("the state change after a rename sent: %s", data)
 	}
 }

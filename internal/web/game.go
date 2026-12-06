@@ -498,7 +498,10 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 			p.Image, p.ImageMissing = ref, !present
 		}
 	}
-	if st.State == game.StateRunning {
+	// While a stop warns players the game still runs, and the list shows
+	// who joins or leaves meanwhile (SPEC 7.6).
+	_, warning := st.Operation.CountdownEnds()
+	if st.State == game.StateRunning || warning {
 		ctx, cancel := context.WithTimeout(ctx, playersLimit)
 		defer cancel()
 		players, err := s.game.Players(ctx, sum.ID)
@@ -515,6 +518,10 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 		p.SavePlayers, p.HaveSavePlayers = v, true
 	}
 	s.offlinePlayerLists(ctx, sum, &p)
+	// The time of drawing, after the reads above, which may take up to
+	// playersLimit: the countdown's time left is measured from it, so it
+	// is never sent too long (SPEC 7.6).
+	p.Now = s.now()
 	return p
 }
 

@@ -519,7 +519,14 @@ for (const reduced of [false, true]) {
     await fakeGame!.call("/join", { name: container, player: "newcomer" });
     const r = await kept(page);
     expect(r.key).toBe("p2");
-    expect(Math.abs(r.moved), `p2 moved ${r.moved}px in the window (it scrolled ${r.scrolled}px)`).toBeLessThan(1);
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      // In two columns the snapshots show beside the rows, and a scroll would
+      // move them, so the window stays and the rows under the newcomer slide.
+      expect(r.scrolled, "the window scrolled").toBe(0);
+      expect(r.moved, "p2 makes room under the newcomer").toBeGreaterThan(10);
+    } else {
+      expect(Math.abs(r.moved), `p2 moved ${r.moved}px in the window (it scrolled ${r.scrolled}px)`).toBeLessThan(1);
+    }
     await expect(bob).toBeFocused();
     await checkPage(page);
   });
@@ -669,6 +676,28 @@ for (const reduced of [false, true]) {
     const r = await held(page);
     for (const [k, d] of Object.entries(r.moved)) expect(Math.abs(d), `${k} moved ${d}px in the window`).toBeLessThan(1);
     await checkPage(page);
+  });
+
+  // DESIGN 6, "Controls stay put": with the players beside the snapshots, a
+  // join above the rows in view moves only the players' list, never the
+  // column beside it, and the window stays where it is.
+  test(`the Server page in two columns${how}: a join above the players in view leaves the snapshots beside them still`, async ({ page, foreman, fakeGame }) => {
+    if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1280, height: 200 });
+    await setUp(page, foreman, [{ name: "bob", hours: 20 }, ...Array.from({ length: 7 }, (_, i) => ({ name: `p${i}`, hours: 10 - i }))]);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await startServer(page);
+    await online(page, fakeGame!, ["bob"]);
+    await page.locator("#ps-bob").focus();
+    // bob's row is above the window, p1 at its top; the snapshots show beside.
+    await topAt(page, row("p1"));
+    const snaps = await page.locator(".recent-snaps").evaluate((el) => el.getBoundingClientRect());
+    expect(snaps.bottom > 0 && snaps.top < 200, `the snapshots show (top ${snaps.top})`).toBe(true);
+    await watchStill(page, "players", row("newcomer"), [".recent-snaps", "#recent-snaps-heading", "#act-recent-snapshots", ".shortcuts"]);
+    await fakeGame!.call("/join", { name: container, player: "newcomer" });
+    const r = await held(page);
+    for (const [k, d] of Object.entries(r.moved)) expect(Math.abs(d), `${k} moved ${d}px in the window`).toBeLessThan(1);
+    expect(Math.abs(r.scrolled), "the window scrolled").toBeLessThan(1);
   });
 
   test(`the Server page's players${how}: when the player whose row has focus leaves, the heading that takes focus shows`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {

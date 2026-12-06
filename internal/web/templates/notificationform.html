@@ -1,6 +1,7 @@
 {{define "title"}}{{if .Page.Edit}}{{t "notify.edit.named" "preset" (msg .Page.Kept.Preset) "host" .Page.Kept.Host}}{{else}}{{t "notify.add"}}{{end}}{{end}}
 
-{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") notificationsPath (t "common.menu.notifications"))}}{{end}}
+{{- /* The trail ends on the page shown, named as its title is (SPEC 17.18). */}}
+{{define "head-crumb"}}{{if .Page.Edit}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") notificationsPath (t "common.menu.notifications") "" (t "notify.edit.named" "preset" (msg .Page.Kept.Preset) "host" .Page.Kept.Host))}}{{else}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") notificationsPath (t "common.menu.notifications") "" (t "notify.add"))}}{{end}}{{end}}
 {{define "head-title"}}{{if .Page.Edit}}{{t "notify.edit.named" "preset" (msg .Page.Kept.Preset) "host" .Page.Kept.Host}}{{else}}{{t "notify.add"}}{{end}}{{end}}
 {{define "head-nav"}}{{template "settings-tabs" "notification"}}{{end}}
 

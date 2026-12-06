@@ -134,7 +134,7 @@
 <span id="{{liveCrumbID}}" hx-swap-oob="innerHTML">{{.World.Name}}</span>
 <div id="plate-band" hx-swap-oob="innerHTML">{{template "server-band" .}}</div>
 <span id="nav-lamp" hx-swap-oob="innerHTML">{{template "nav-lamp" .Lamp}}</span>
-<span id="site-state" hx-swap-oob="innerHTML">{{template "nav-lamp" .Lamp}}</span>
+<div id="site-strip" hx-swap-oob="innerHTML">{{template "site-strip" .Lamp}}</div>
 {{- end}}
 {{- /* The run's facts and its live load as one row of equal cells that share a label line; each load has a bar coloured by how full it is, beside its figure (DESIGN 7.5). */}}
 <dl class="facts stat-grid">
@@ -433,7 +433,7 @@
 <ol class="steps" role="list">
   {{- range $step := .Steps}}
   {{- /* countdown.js counts the time left down in place, so the buttons are never swapped each second (DESIGN 7.6). */}}
-  <li{{if eq .State "progress"}} aria-current="step"{{end}}><span class="step-state {{$.StepClass .State}}">{{msg ($.StepWord .State)}}</span> <span class="step-name">{{msg ($.StepName $step)}}{{with $.Left .}}{{if not .IsZero}}: <span data-until="{{isoTime $step.Until}}">{{msg .}}</span>{{end}}{{end}}</span>
+  <li{{if eq .State "progress"}} aria-current="step"{{end}}><span class="step-state {{$.StepClass .State}}">{{msg ($.StepWord .State)}}</span> <span class="step-name">{{msg ($.StepName $step)}}{{with $.Left .}}{{if not .IsZero}}: <span data-left="{{$.LeftMillis $step}}">{{msg .}}</span>{{end}}{{end}}</span>
     {{- if eq .State "progress"}}
     {{template "working" (t "server.op.other")}}
     {{- end}}

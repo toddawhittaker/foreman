@@ -64,8 +64,10 @@
     },
     // The live lists: each reply is the list's content (inner), not the list.
     // A row is keyed by its player's name or its snapshot's.
-    "server-players": { parts: ["#server-players > *", "#server-players-table>tbody>tr"], inner: true },
-    "server-snaps": { parts: ["#server-snaps > *", ".recent-snaps__list > li"], inner: true },
+    // beside: the Server page's other column, which a scroll for the list
+    // would move.
+    "server-players": { parts: ["#server-players > *", "#server-players-table>tbody>tr"], inner: true, beside: ".server-grid > :not(.server-players-panel)" },
+    "server-snaps": { parts: ["#server-snaps > *", ".recent-snaps__list > li"], inner: true, beside: ".server-grid > .server-players-panel" },
     "save-players": { parts: ["#save-players > *", "#save-players-table>tbody>tr"], inner: true },
   };
   // The look a part keeps when it fades out from outside its list.
@@ -162,6 +164,19 @@
       }
     }
     return null;
+  }
+
+  // A live list whose top is above the window's holds its place there, unless
+  // a column beside it shows: a scroll would move that column for a change it
+  // has no part in, so the list's own rows slide instead (DESIGN 6, Motion).
+  function holds(root, zone) {
+    const t = root.getBoundingClientRect();
+    if (t.top >= 0) return false;
+    if (!zone.beside) return true;
+    return ![...document.querySelectorAll(zone.beside)].some((el) => {
+      const r = el.getBoundingClientRect();
+      return inView(r) && (r.left >= t.right || r.right <= t.left);
+    });
   }
 
   // What holds a live list's place in the window across its swap: its rows
@@ -340,7 +355,6 @@
     const m = measure(target.id, ease);
     const cls = settled(target.id, e.detail.serverResponse);
     const live = Boolean(asked) && !use;
-    const box = target.getBoundingClientRect();
     before = {
       xhr: e.detail.xhr,
       target: target.id,
@@ -356,7 +370,7 @@
       m,
       cls,
       y: window.scrollY,
-      hold: live && box.top < 0 ? anchors(target, zone) : null,
+      hold: live && holds(target, zone) ? anchors(target, zone) : null,
       active: document.activeElement,
     };
   });
@@ -397,7 +411,7 @@
       m,
       cls: settled(target.id, e.detail.data),
       y: window.scrollY,
-      hold: target.getBoundingClientRect().top < 0 ? anchors(target, zones[target.id]) : null,
+      hold: holds(target, zones[target.id]) ? anchors(target, zones[target.id]) : null,
       active: document.activeElement,
     };
   });

@@ -19,6 +19,22 @@
   const successMs = 15000;
   const slideMs = 330;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // Where a mouse pointer last was. The browser says a pointer came over a
+  // toast only once it moves, so a toast whose time runs out under a pointer
+  // that has rested since it landed waits as a hovered one does (SPEC 17.21).
+  let pointer = null;
+  document.addEventListener("pointermove", (e) => {
+    pointer = e.pointerType === "mouse" ? { x: e.clientX, y: e.clientY } : null;
+  }, { capture: true, passive: true });
+  document.documentElement.addEventListener("mouseleave", () => {
+    pointer = null;
+  });
+  const under = (el) => {
+    if (!pointer) return false;
+    const r = el.getBoundingClientRect();
+    return pointer.x >= r.left && pointer.x < r.right && pointer.y >= r.top && pointer.y < r.bottom;
+  };
+
   // Where focus goes back to when the toast that held it closes.
   let lastOutside = null;
   document.addEventListener("focusin", (e) => {
@@ -151,10 +167,26 @@
       timer = 0;
       first = successMs;
     };
+    // Under a pointer that has not moved since, it waits until the pointer
+    // moves off it.
+    const off = () => {
+      if (under(toast)) return;
+      document.removeEventListener("pointermove", off, true);
+      run();
+    };
+    const end = () => {
+      timer = 0;
+      if (!under(toast)) {
+        close(toast);
+        return;
+      }
+      first = successMs;
+      document.addEventListener("pointermove", off, true);
+    };
     const run = () => {
       if (timer || hovered || focused) return;
       due = Date.now() + first;
-      timer = setTimeout(() => close(toast), first);
+      timer = setTimeout(end, first);
     };
     toast.addEventListener("mouseenter", () => {
       hovered = true;

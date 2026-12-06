@@ -2,7 +2,7 @@
 
 {{define "scripts"}}<script src="{{static "dropzone.js"}}" defer></script><script src="{{static "modsearch.js"}}" defer></script><script src="{{static "listmotion.js"}}" defer></script>{{end}}
 
-{{define "head-crumb"}}{{with .Page}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .Tabs.Path .World.Name (printf "%s/mods" .Tabs.Path) (t "mods.tab"))}}{{end}}{{end}}
+{{define "head-crumb"}}{{with .Page}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .Tabs.Path .World.Name (printf "%s/mods" .Tabs.Path) (t "mods.tab") "" (t "common.crumb.confirm"))}}{{end}}{{end}}
 {{- /* A redraw swaps in the heading's words too, as adding or taking out a mod changes them. */}}
 {{define "head-title"}}{{with .Page}}<span id="confirm-heading"{{if .Redraw}} hx-swap-oob="true"{{end}}>{{msgHTML .Heading}}</span>{{end}}{{end}}
 {{define "head-nav"}}{{if .Page.InFlow}}{{template "genflow-steps" .Page.Steps}}{{else}}{{template "world-tabs" .Page.Tabs}}{{end}}{{end}}

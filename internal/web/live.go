@@ -766,7 +766,7 @@ func (s *server) handleStripEvents(w http.ResponseWriter, r *http.Request, _ sto
 		updates = ups
 		// The page was drawn with the state it shows; the first event is
 		// sent anyway, so a page that reconnects misses nothing.
-		if sent, err = out.strip(LiveState{State: view.Status.State, Have: true}, ""); err != nil {
+		if sent, err = out.strip(LiveState{State: view.Status.State, Have: true, Name: s.worldName(id)}, ""); err != nil {
 			return
 		}
 	}
@@ -791,7 +791,9 @@ func (s *server) handleStripEvents(w http.ResponseWriter, r *http.Request, _ sto
 			if s.movedOn(r, id, found) {
 				return
 			}
-			if sent, err = out.strip(LiveState{State: up.Status.State, Have: true}, sent); err != nil {
+			// The name is read again each time, so a rename in place is
+			// not undone by the next state (SPEC 16.3).
+			if sent, err = out.strip(LiveState{State: up.Status.State, Have: true, Name: s.worldName(id)}, sent); err != nil {
 				return
 			}
 		case <-beat.C:
@@ -822,11 +824,14 @@ func (l *liveStream) strip(st LiveState, last string) (string, error) {
 	if err != nil {
 		return last, err
 	}
-	var lamp strings.Builder
+	var lamp, strip strings.Builder
 	if err := t.ExecuteTemplate(&lamp, "nav-lamp", st); err != nil {
 		return last, err
 	}
-	data := `<span id="site-state" hx-swap-oob="innerHTML">` + lamp.String() + `</span>` +
+	if err := t.ExecuteTemplate(&strip, "site-strip", st); err != nil {
+		return last, err
+	}
+	data := `<div id="site-strip" hx-swap-oob="innerHTML">` + strip.String() + `</div>` +
 		`<span id="nav-lamp" hx-swap-oob="innerHTML">` + lamp.String() + `</span>`
 	if data == last {
 		return last, nil

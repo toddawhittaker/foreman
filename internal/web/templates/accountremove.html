@@ -1,6 +1,6 @@
 {{define "title"}}{{t "account.remove.question"}}{{end}}
 
-{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") .Page.BackPath (t "account.title"))}}{{end}}
+{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") .Page.BackPath (t "account.title") "" (t "common.crumb.confirm"))}}{{end}}
 {{define "head-title"}}{{t "account.remove.question"}}{{end}}
 {{define "head-nav"}}{{template "settings-tabs" "account"}}{{end}}
 

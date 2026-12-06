@@ -40,7 +40,7 @@ test.describe("stop countdown", () => {
     await expect(warn(page)).not.toHaveText(first);
     expect(await step!.evaluate((el) => el.isConnected)).toBe(true);
     // Not a live region: a screen reader is not told every second.
-    expect(await page.locator("[data-until]").evaluate((el) => el.closest("[aria-live], [role=status], [role=alert]"))).toBeNull();
+    expect(await page.locator("[data-left]").evaluate((el) => el.closest("[aria-live], [role=status], [role=alert]"))).toBeNull();
 
     // Focus stays on the same Cancel stop element across the countdown.
     const cancel = page.getByRole("button", { name: "Cancel stop" });
