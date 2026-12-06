@@ -513,6 +513,7 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 	if v, err := s.game.SavePlayers(ctx, sum.ID); err == nil {
 		p.SavePlayers, p.HaveSavePlayers = v, true
 	}
+	s.offlinePlayerLists(ctx, sum, &p)
 	return p
 }
 

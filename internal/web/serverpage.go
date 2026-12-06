@@ -95,6 +95,10 @@ type ServerPage struct {
 	// Lists is what the player rows read from the world's lists while the
 	// game runs (DESIGN 8.12).
 	Lists PlayerLists
+	// OfflineActions is true when the rows of players who are not online
+	// offer ban, unban and admin: through the running game, or the world's
+	// list files while no game runs (SPEC 8.2, 8.3).
+	OfflineActions bool
 	// Schedule is where the restart schedule stands (DESIGN 8.15).
 	Schedule schedule.State
 	// StopSeconds is the stop countdown setting, which the go-ahead box of a
@@ -1077,6 +1081,11 @@ type PlayerLists struct {
 	// its names, lower-cased.
 	WhitelistKept bool
 	Whitelisted   map[string]bool
+	// Banned holds the ban list's names, lower-cased, for the rows of
+	// players who are not online; BansKnown is false when it was not read
+	// or could not be.
+	Banned    map[string]bool
+	BansKnown bool
 }
 
 // PlayerRow is one row of the players table.
@@ -1200,6 +1209,10 @@ func (s *server) readPlayerLists(ctx context.Context, id string) PlayerLists {
 	var l PlayerLists
 	l.Admins, l.AdminsKnown = s.readNameList(id, world.ServerAdminListFile, gamesettings.ParseAdminList)
 	l.AdminsUnreadable = !l.AdminsKnown
+	l.Banned, l.BansKnown = s.readNameList(id, world.ServerBanListFile, func(b []byte) ([]string, error) {
+		bans, err := gamesettings.ParseBanList(b)
+		return gamesettings.BanNames(bans), err
+	})
 	kept, err := s.game.WhitelistKept(ctx, id)
 	if err != nil {
 		s.log.Warn("read whitelist switch of the running game", "world", id, "error", err)

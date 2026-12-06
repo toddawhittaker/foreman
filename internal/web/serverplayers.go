@@ -2,12 +2,15 @@ package web
 
 import (
 	"cmp"
+	"context"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/game"
+	"github.com/toddawhittaker/foreman/internal/gamesettings"
 	"github.com/toddawhittaker/foreman/internal/i18n"
+	"github.com/toddawhittaker/foreman/internal/world"
 )
 
 // serverPlayersShown is how many players the Server page lists before it
@@ -27,6 +30,12 @@ type ServerPlayer struct {
 	HavePlayTime  bool
 	LastSeen      time.Time
 	BeforeForeman bool
+	// Acts is true when the row of a player who is not online offers ban,
+	// unban and admin (SPEC 8.2, 8.14). Banned marks a name on the ban list;
+	// BansKnown is false when the list could not be read, so neither Ban
+	// nor Unban shows.
+	Acts              bool
+	Banned, BansKnown bool
 }
 
 // PlayTimeText says the save's play time in hours and minutes.
@@ -133,6 +142,11 @@ func (p ServerPage) PlayersPanel() PlayersPanel {
 		}
 	}
 	v.Rows = all[:min(len(all), max(serverPlayersShown, v.Online))]
+	for i := range v.Rows {
+		if !v.Rows[i].Online {
+			p.offlineRow(&v.Rows[i])
+		}
+	}
 	v.Caption = p.playersCaption(v)
 	return v
 }
@@ -264,3 +278,43 @@ func playersChanged(before, after []string) i18n.Msg {
 	}
 	return m
 }
+
+// offlinePlayerLists readies the rows of players who are not online for
+// their actions: whether the world takes them now, and the lists that say
+// which to offer (SPEC 8.2, 8.3).
+func (s *server) offlinePlayerLists(ctx context.Context, sum world.Summary, p *ServerPage) {
+	p.OfflineActions = s.playerMode(sum) != playerModeNone
+	if !p.OfflineActions || len(p.savePlayersListed()) == 0 || p.Lists.BansKnown {
+		return
+	}
+	p.Lists = s.readPlayerLists(ctx, sum.ID)
+}
+
+// offlineRow fills in what the row of a player who is not online offers.
+// Kick needs the player in the game, and the whitelist has its own place on
+// the Settings tab, so neither is here.
+func (p ServerPage) offlineRow(r *ServerPlayer) {
+	key := strings.ToLower(r.Name)
+	r.World = p.World.ID
+	r.Admin, r.AdminKnown = p.Lists.Admins[key], p.Lists.AdminsKnown
+	r.Banned, r.BansKnown = p.Lists.Banned[key], p.Lists.BansKnown
+	r.Acts = p.OfflineActions && p.FactsKnown() && r.Name != game.Mask && gamesettings.ValidateAdminName(r.Name) == nil &&
+		(r.AdminKnown || r.BansKnown)
+}
+
+// OfflineAtOnce are the actions of a row of a player who is not online that
+// act at once: the admin change, then Unban when they are banned.
+func (r ServerPlayer) OfflineAtOnce() []PlayerPost {
+	out := r.AtOnce()
+	if r.BansKnown && r.Banned {
+		out = append(out, PlayerPost{Path: playerPath(r.World, string(game.PlayerUnban)), Name: r.Name, Return: PathServer,
+			ID: idPlayerUnban + r.Name, Word: i18n.M("players.row.unban")})
+	}
+	return out
+}
+
+// OfflineBan is true when the row offers Ban, which confirms first.
+func (r ServerPlayer) OfflineBan() bool { return r.BansKnown && !r.Banned }
+
+// idPlayerUnban starts the id of an Unban button in a player's row.
+const idPlayerUnban = "pa-unban-"

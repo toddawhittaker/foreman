@@ -257,6 +257,7 @@ func pageCases() []pageCase {
 		{"account stored", "todd", 200, AccountPage{Source: factorioaccount.Stored, CanStore: true, UpdatedAt: time.Date(2026, 11, 3, 14, 25, 0, 0, time.UTC),
 			UpdatedBy: longName, Return: "/worlds/base/mods", Done: i18n.M("account.done.saved")}},
 		{"account env", "todd", 200, AccountPage{Source: factorioaccount.Env}},
+		{"account remove", "todd", 200, AccountRemovePage{Return: "/worlds"}},
 		{"account unreadable", "todd", 200, AccountPage{Source: factorioaccount.Unreadable, CanStore: true}},
 		{"account no key", "todd", 200, AccountPage{Source: factorioaccount.None}},
 		{"account unreadable without a key", "todd", 200, AccountPage{Source: factorioaccount.Unreadable}},

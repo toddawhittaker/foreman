@@ -33,5 +33,9 @@
   "players.error.rcon": "The game of {world} did not answer over RCON, so Foreman cannot tell whether the change to {name} was made. Check the list, then try again.",
   "players.error.not_running": "The server of {world} is not running, so nothing can be sent to the game.",
   "players.error.whitelist_off": "The server of {world} was started with the whitelist switch off, so the game would not keep this change. Edit the whitelist on the Game settings tab instead.",
-  "players.error.failed": "The change could not be sent to the game of {world}. Try again."
+  "players.error.failed": "The change could not be sent to the game of {world}. Try again.",
+  "players.ban.snapshot_first": "Take a snapshot of the world's settings first. The game is not running, so Foreman writes the ban list itself.",
+  "players.error.list_broken": "{name} was not changed on {world}: the world's list file cannot be read. Fix it on the world's Game settings tab.",
+  "players.row.unban": "Unban",
+  "players.row.banned": "Banned"
 }

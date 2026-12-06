@@ -1,6 +1,6 @@
 import { test, expect, checkPage, createAdmin, seedWorld, image21, live, type Foreman } from "./foreman.js";
 import type { Page } from "@playwright/test";
-import { statSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The Server page's Players panel (SPEC 8.1, 8.14, 16.3): every player of the save, online
@@ -145,6 +145,51 @@ test("when a player leaves while focus is in their actions menu, focus goes to t
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).nth(0)).toContainText("carol");
   await expect(page.locator("#players-heading")).toBeFocused();
+  await checkPage(page);
+});
+
+// SPEC 8.2, 8.3, 8.14: a player who is not online can be made admin, banned and unbanned from
+// their row. With no game running, Foreman writes the world's lists after a settings snapshot.
+test("a player who is not online is made admin, banned and unbanned from their row while stopped", async ({ page, foreman, fakeGame }) => {
+  await createAdmin(page);
+  seedWorld(foreman, {});
+  writeRecord(foreman, [{ name: "bob", hours: 5 }]);
+  await fakeGame!.call("/image", { ref: image21, on: true });
+  await page.goto("/");
+  const config = join(foreman.dataDir, "worlds", "base", "config");
+  const list = (file: string) => {
+    try {
+      return readFileSync(join(config, file), "utf8");
+    } catch {
+      return "";
+    }
+  };
+
+  await expect(rows(page)).toHaveCount(1, live);
+  await page.locator("#ps-bob").click();
+  // Kick needs the player in the game, so it is not offered.
+  await expect(rows(page).nth(0).locator(".actions").locator("a, button")).toHaveText(["Make admin bob", "Ban bob"]);
+  await checkPage(page);
+
+  await page.getByRole("button", { name: "Make admin bob" }).click();
+  await expect(page.locator("#toasts .toast")).toContainText("bob is now an admin of Base.");
+  await expect(rows(page).nth(0).locator("summary .badge")).toHaveText("Admin");
+  expect(list("server-adminlist.json")).toContain('"bob"');
+
+  await page.locator("#ps-bob").click();
+  await page.getByRole("link", { name: "Ban bob" }).click();
+  await expect(page.locator(".confirm")).toContainText("Take a snapshot of the world's settings first.");
+  await checkPage(page);
+  await page.getByLabel("Reason").fill("griefing");
+  await page.getByRole("button", { name: "Ban bob" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(rows(page).nth(0).locator("summary")).toContainText("Banned");
+  expect(list("server-banlist.json")).toContain("griefing");
+
+  await page.locator("#ps-bob").click();
+  await page.getByRole("button", { name: "Unban bob" }).click();
+  await expect(rows(page).nth(0).locator("summary")).not.toContainText("Banned");
+  expect(list("server-banlist.json")).not.toContain("bob");
   await checkPage(page);
 });
 

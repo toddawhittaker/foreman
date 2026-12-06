@@ -33,5 +33,9 @@
   "players.error.rcon": "{world} 的游戏没有通过 RCON 回应，因此 Foreman 无法确定对 {name} 的更改是否已完成。请检查列表后重试。",
   "players.error.not_running": "{world} 的服务器未运行，因此无法向游戏发送任何内容。",
   "players.error.whitelist_off": "{world} 的服务器启动时白名单开关处于关闭状态，因此游戏不会保留此更改。请改在“游戏设置”标签页中编辑白名单。",
-  "players.error.failed": "无法将更改发送到 {world} 的游戏。请重试。"
+  "players.error.failed": "无法将更改发送到 {world} 的游戏。请重试。",
+  "players.ban.snapshot_first": "先为该世界的设置创建快照。游戏未运行，因此由 Foreman 自行写入封禁列表。",
+  "players.error.list_broken": "未在 {world} 中更改 {name}：该世界的列表文件无法读取。请在该世界的“游戏设置”标签页中修复。",
+  "players.row.unban": "解封",
+  "players.row.banned": "已封禁"
 }
