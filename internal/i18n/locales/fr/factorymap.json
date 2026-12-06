@@ -28,8 +28,8 @@
     "other": "{count} autres surfaces cartographiées ne sont pas dessinées :"
   },
   "factorymap.limit.left_out_least": {
-    "one": "Au moins {count} autre surface cartographiée n’est pas dessinée :",
-    "other": "Au moins {count} autres surfaces cartographiées ne sont pas dessinées :"
+    "one": "Au moins {count} autre surface cartographiée n’est pas dessinée :",
+    "other": "Au moins {count} autres surfaces cartographiées ne sont pas dessinées :"
   },
   "factorymap.limit.partly": "Seule une partie de {surface} est dessinée.",
   "factorymap.limit.reached": "La carte de l’usine a atteint sa taille maximale, elle n’est donc pas complète.",
@@ -61,7 +61,7 @@
   "factorymap.title": "Carte de l’usine de {world}",
   "factorymap.view.alt": "Carte de l’usine de {surface}",
   "factorymap.view.fit": "Ajuster",
-  "factorymap.view.keys": "Touches : flèches pour déplacer, + − zoom, 0 ajuster. Faites glisser pour déplacer, touchez pour centrer.",
+  "factorymap.view.keys": "Touches : flèches pour déplacer, + − zoom, 0 ajuster. Faites glisser pour déplacer, touchez pour centrer.",
   "factorymap.view.partly": "Seule une partie de cette surface est dessinée, car la carte de l’usine a atteint sa taille maximale.",
   "factorymap.view.scale": {
     "one": "Un pixel fait {count} case de large.",
