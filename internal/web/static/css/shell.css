@@ -364,6 +364,15 @@ a:hover {
   color: var(--color-text-muted);
 }
 
+/* The person badge is a mask filled with a colour, which forced colours
+   would drop, leaving the narrow menu button only its caret. */
+@media (forced-colors: active) {
+  .menu > summary > .menu__user::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
+
 /* One button, so the language does not read as its own control (DESIGN 6). */
 @media (min-width: 64rem) {
   .menu > summary > .menu__user {

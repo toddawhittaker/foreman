@@ -159,19 +159,43 @@ const stripWords = (page: Page, word: string) =>
     return bad;
   }, word);
 
-test("the live world and every state keep their words whole at 320 px, in every language", async ({ page, foreman }) => {
+// In each language the header's height is the same in every state, so a
+// state change never moves the page under the reader (DESIGN 6, "Controls
+// stay put"). Languages may differ: in Spanish the main tabs take two rows.
+test("the live world and every state keep their words whole at 320 px, in every language", { tag: "@looks" }, async ({ page, foreman }) => {
   await createAdmin(page);
   seedWorld(foreman);
   await page.setViewportSize({ width: 320, height: 640 });
   const bad: string[] = [];
+  const moved: string[] = [];
   for (const lang of languages) {
     await chooseLanguage(page.context(), lang, foreman.url);
     await page.goto("/worlds");
+    const heights = new Set<number>();
     for (const key of stateKeys) {
       for (const b of await stripWords(page, t(`server.state.${key}`, {}, lang))) bad.push(`${lang}: ${b}`);
+      heights.add(Math.round((await page.locator("header.site").boundingBox())!.height));
     }
+    if (heights.size > 1) moved.push(`${lang}: ${[...heights].join(", ")} px`);
   }
   expect(bad).toEqual([]);
+  expect(moved, "header heights that change with the state").toEqual([]);
+  await checkPage(page);
+});
+
+// Forced colours drop a mask's fill; the person badge keeps its own, or the
+// narrow menu button would show only its caret.
+test("the menu's person badge shows in forced colours at 320 px", { tag: "@looks" }, async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/worlds");
+  const badge = await page.locator("header.site .menu > summary > .menu__user").evaluate((el) => {
+    const b = getComputedStyle(el, "::before");
+    return { adjust: b.forcedColorAdjust, width: parseFloat(b.width) };
+  });
+  expect(badge).toEqual({ adjust: "none", width: 24 });
 });
 
 test("in German from 40 to 50rem the wordmark, the live world and the menu keep one row", async ({ page, foreman }) => {
@@ -189,4 +213,5 @@ test("in German from 40 to 50rem the wordmark, the live world and the menu keep 
       expect(Math.abs(mid(menu) - mid(logo)), `${width} px, ${key}: the menu's row`).toBeLessThan(4);
     }
   }
+  await checkPage(page);
 });

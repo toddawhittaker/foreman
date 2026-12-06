@@ -1,4 +1,4 @@
-import { test, expect, createAdmin, seedWorld, seedSecond, image21, live, stateBadge } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, image21, live, stateBadge } from "./foreman.js";
 
 // SPEC 16.3, DESIGN 6 (Shell) and 7.5: the status strip follows the server's
 // state live on every signed-in page, not only on Server, Console and Chat.
@@ -71,4 +71,6 @@ test("after a switch the strip names the new world live", async ({ page, foreman
   await expect(page.locator("header.site #site-state")).toContainText("Running", live);
   await expect(consoleName).toHaveText("Second", live);
   await expect(page.locator("#live-lost")).toHaveCount(0);
+  await checkPage(page);
+  await checkPage(consolePage);
 });

@@ -111,4 +111,5 @@ test("at 320 px and 200% text the header keeps the menu's words whole", { tag: "
   const size = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
   expect(size.scroll).toBeLessThanOrEqual(size.client);
   await expect(page.getByText("Signed in as admin")).toBeVisible();
+  await checkPage(page);
 });
