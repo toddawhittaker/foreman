@@ -191,7 +191,8 @@ touched:
 
 - Run the full `make test-game` only when the epic changes game, world,
   snapshot, mod or version code itself (`internal/game`,
-  `internal/world`, the mod and version code). It takes about an hour.
+  `internal/world`, the mod and version code). It takes about an hour
+  and a half.
 - Otherwise run only the real-game tests for the areas it changed, for
   example `go test -tags game -count=1 -p 1 -v -run
   'TestRealGameAPI|TestRealGameMCP' ./internal/web/`, with the image
