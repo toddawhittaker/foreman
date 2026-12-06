@@ -185,6 +185,8 @@
   "worlds.saves.delete.removes": "{file} ({size}) aus dem Speicherstand-Ordner der Welt löschen.",
   "worlds.saves.delete.cancel": "Abbrechen, Speicherstand behalten",
   "worlds.saves.delete.button": "Speicherstand löschen",
+  "worlds.saves.delete.changed": "Das Spiel hat diesen Speicherstand während des Löschens erneut geschrieben, daher hat Foreman ihn behalten. Versuche es erneut.",
+  "worlds.saves.delete.blocked": "Solange das Spiel läuft, lassen sich keine Speicherstände löschen, weil Foreman nicht erkennen kann, welchen es geladen hat. Halte das Spiel an, um einen Speicherstand zu löschen.",
   "worlds.saves.delete.nothing": "Es wurde nichts gelöscht: {reason}",
   "worlds.saves.delete.in_use": "Das laufende Spiel hat diesen Speicherstand geladen. Halte zuerst das Spiel an und lösche ihn dann.",
   "worlds.saves.delete.load_unknown": "Foreman kann nicht erkennen, welchen Speicherstand das laufende Spiel geladen hat. Halte zuerst das Spiel an und lösche dann den Speicherstand.",

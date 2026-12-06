@@ -185,6 +185,8 @@
   "worlds.saves.delete.removes": "Supprimer {file} ({size}) du dossier des sauvegardes du monde.",
   "worlds.saves.delete.cancel": "Annuler, garder la sauvegarde",
   "worlds.saves.delete.button": "Supprimer la sauvegarde",
+  "worlds.saves.delete.changed": "Le jeu a réécrit cette sauvegarde pendant sa suppression, Foreman l’a donc gardée. Réessayez.",
+  "worlds.saves.delete.blocked": "Les sauvegardes ne peuvent pas être supprimées pendant que la partie tourne, car Foreman ne peut pas savoir laquelle elle a chargée. Arrêtez la partie pour supprimer une sauvegarde.",
   "worlds.saves.delete.nothing": "Rien n’a été supprimé : {reason}",
   "worlds.saves.delete.in_use": "La partie en cours a chargé cette sauvegarde. Arrêtez d’abord la partie, puis supprimez-la.",
   "worlds.saves.delete.load_unknown": "Foreman ne peut pas savoir quelle sauvegarde la partie en cours a chargée. Arrêtez d’abord la partie, puis supprimez la sauvegarde.",

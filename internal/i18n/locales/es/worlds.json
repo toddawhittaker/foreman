@@ -185,6 +185,8 @@
   "worlds.saves.delete.removes": "Borrar {file} ({size}) de la carpeta de partidas guardadas del mundo.",
   "worlds.saves.delete.cancel": "Cancelar, conservar la partida guardada",
   "worlds.saves.delete.button": "Borrar partida guardada",
+  "worlds.saves.delete.changed": "El juego volvió a escribir esta partida guardada mientras se borraba, así que Foreman la conservó. Inténtalo de nuevo.",
+  "worlds.saves.delete.blocked": "No se pueden borrar partidas guardadas mientras la partida está en marcha, porque Foreman no puede saber cuál cargó. Detén la partida para borrar una partida guardada.",
   "worlds.saves.delete.nothing": "No se borró nada: {reason}",
   "worlds.saves.delete.in_use": "La partida en curso cargó esta partida guardada. Detén primero la partida y luego bórrala.",
   "worlds.saves.delete.load_unknown": "Foreman no puede saber qué partida guardada cargó la partida en curso. Detén primero la partida y luego borra la partida guardada.",

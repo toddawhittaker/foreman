@@ -191,6 +191,8 @@
   "worlds.saves.delete.removes": "Smazat {file} ({size}) ze složky uložených her světa.",
   "worlds.saves.delete.cancel": "Zrušit, uloženou hru ponechat",
   "worlds.saves.delete.button": "Smazat uloženou hru",
+  "worlds.saves.delete.changed": "Hra tuto uloženou hru během mazání znovu zapsala, proto ji Foreman ponechal. Je potřeba to zkusit znovu.",
+  "worlds.saves.delete.blocked": "Uložené hry nelze mazat, dokud hra běží, protože Foreman nedokáže zjistit, kterou načetla. Pro smazání uložené hry je potřeba hru zastavit.",
   "worlds.saves.delete.nothing": "Nic nebylo smazáno: {reason}",
   "worlds.saves.delete.in_use": "Běžící hra načetla tuto uloženou hru. Je potřeba nejprve hru zastavit a pak ji smazat.",
   "worlds.saves.delete.load_unknown": "Foreman nedokáže zjistit, kterou uloženou hru běžící hra načetla. Je potřeba nejprve hru zastavit a pak uloženou hru smazat.",

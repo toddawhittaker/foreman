@@ -179,6 +179,8 @@
   "worlds.saves.delete.removes": "从该世界的存档文件夹中删除 {file}（{size}）。",
   "worlds.saves.delete.cancel": "取消，保留存档",
   "worlds.saves.delete.button": "删除存档",
+  "worlds.saves.delete.changed": "删除期间游戏再次写入了此存档，因此 Foreman 保留了它。请重试。",
+  "worlds.saves.delete.blocked": "游戏运行时无法删除存档，因为 Foreman 无法判断它加载了哪个存档。请停止游戏后再删除存档。",
   "worlds.saves.delete.nothing": "未删除任何内容：{reason}",
   "worlds.saves.delete.in_use": "正在运行的游戏加载了此存档。请先停止游戏，再删除它。",
   "worlds.saves.delete.load_unknown": "Foreman 无法判断正在运行的游戏加载了哪个存档。请先停止游戏，再删除存档。",

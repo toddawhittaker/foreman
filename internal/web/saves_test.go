@@ -492,7 +492,8 @@ func TestSavesButtonsHaveTheirOwnColumn(t *testing.T) {
 }
 
 // DESIGN 8.3: the button cell has its own class; the newest row, which
-// already loads next, has only Delete (SPEC 5.11). A row with no button has a
+// already loads next, keeps Load next's place with a hidden stand-in, so
+// Delete is second on every row (DESIGN 6, SPEC 5.11). A row with no button has a
 // truly empty cell, so the phone layout can collapse it; a world a newer
 // Foreman wrote has no button cells at all.
 func TestSavesButtonCell(t *testing.T) {
@@ -500,10 +501,10 @@ func TestSavesButtonCell(t *testing.T) {
 	c := hn.signIn()
 	id, dir := savesWorld(t, hn)
 	body := hn.get("/worlds/"+id+"/saves", withCookie(c)).Body.String()
-	if row := saveRow(t, body, "new.zip"); !strings.Contains(row, `<td role="cell" class="save-load" data-label=""><div class="row-actions"><a class="button button--remove"`) || strings.Contains(row, "<button") {
+	if row := saveRow(t, body, "new.zip"); !strings.Contains(row, `<td role="cell" class="save-load" data-label=""><div class="save-actions"><span class="button save-load__keep" aria-hidden="true">Load next</span> <a class="button button--remove"`) || strings.Contains(row, "<button") {
 		t.Errorf("the newest row's button cell:\n%s", row)
 	}
-	if row := saveRow(t, body, "old.zip"); !strings.Contains(row, `<td role="cell" class="save-load" data-label=""><div class="row-actions"><button `) {
+	if row := saveRow(t, body, "old.zip"); !strings.Contains(row, `<td role="cell" class="save-load" data-label=""><div class="save-actions"><button `) {
 		t.Errorf("the older row's button cell:\n%s", row)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "world.json"), []byte(`{"format_version": 9, "name": "Future"}`), 0o600); err != nil {

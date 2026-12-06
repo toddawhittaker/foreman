@@ -131,6 +131,8 @@ func (s *server) saveDeleteRefusal(w http.ResponseWriter, r *http.Request, u sto
 		return http.StatusConflict, i18n.M("worlds.saves.delete.in_use"), true
 	case errors.Is(err, world.ErrSaveLoadUnknown):
 		return http.StatusConflict, i18n.M("worlds.saves.delete.load_unknown"), true
+	case errors.Is(err, world.ErrSaveChanged):
+		return http.StatusConflict, i18n.M("worlds.saves.delete.changed"), true
 	case errors.Is(err, world.ErrSaveWriting):
 		return http.StatusConflict, i18n.M("worlds.saves.delete.writing"), true
 	case errors.Is(err, world.ErrSaveNotFound):
@@ -156,13 +158,4 @@ func (s *server) deletedSaveToast(id string, q url.Values, rows []SaveRow) []Toa
 	}
 	link := i18n.LinkMsg{Href: snapshotsPath(id) + "?" + url.Values{"undo": {snapName}}.Encode(), Text: i18n.M("worlds.saves.deleted.link")}
 	return []Toast{{Text: i18n.M("worlds.saves.deleted", "file", i18n.Code(name), "link", link), Drop: []string{savesDeletedParam, savesUndoParam}}}
-}
-
-// inUseSave is the save the world's running game loaded, whose row offers
-// no Delete, or "" when no game runs or the save is not known.
-func (s *server) inUseSave(id string) string {
-	if loaded, running := s.runningSave(id)(); running {
-		return loaded
-	}
-	return ""
 }

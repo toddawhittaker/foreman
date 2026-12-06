@@ -160,7 +160,7 @@ func TestDeleteSaveRefusesASaveWrittenAfterTheSnapshot(t *testing.T) {
 	if _, err := m.DeleteSave(id, "_autosave1.zip", "alice", notRunning, func() error { audited = true; return nil }); !errors.Is(err, ErrSaveChanged) {
 		t.Fatalf("err %v, want ErrSaveChanged", err)
 	}
-	b, err := os.ReadFile(filepath.Join(dir, SavesDir, "_autosave1.zip"))
+	b, err := os.ReadFile(filepath.Join(dir, SavesDir, "_autosave1.zip")) //nolint:gosec // a test temp folder
 	if err != nil || string(b) != "second, longer" {
 		t.Errorf("the rewritten save: %q, %v", b, err)
 	}

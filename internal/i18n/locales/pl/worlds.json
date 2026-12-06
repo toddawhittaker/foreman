@@ -191,6 +191,8 @@
   "worlds.saves.delete.removes": "Usunąć {file} ({size}) z folderu zapisów świata.",
   "worlds.saves.delete.cancel": "Anuluj, zachowaj zapis",
   "worlds.saves.delete.button": "Usuń zapis",
+  "worlds.saves.delete.changed": "Gra ponownie zapisała ten zapis podczas usuwania, więc Foreman go zachował. Należy spróbować ponownie.",
+  "worlds.saves.delete.blocked": "Zapisów nie można usuwać, gdy gra działa, ponieważ Foreman nie może ustalić, który z nich wczytała. Aby usunąć zapis, należy zatrzymać grę.",
   "worlds.saves.delete.nothing": "Nic nie zostało usunięte: {reason}",
   "worlds.saves.delete.in_use": "Uruchomiona gra wczytała ten zapis. Należy najpierw zatrzymać grę, a potem go usunąć.",
   "worlds.saves.delete.load_unknown": "Foreman nie może ustalić, który zapis wczytała uruchomiona gra. Należy najpierw zatrzymać grę, a potem usunąć zapis.",

@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/game"
+	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -213,5 +215,34 @@ func TestSaveDeleteRefusesTheRunningSave(t *testing.T) {
 	}
 	if rep := g.post(saveDeletePath(id, "base.zip"), url.Values{}); rep.StatusCode != http.StatusSeeOther || fileThere(t, other) {
 		t.Errorf("delete of another save: %d", rep.StatusCode)
+	}
+}
+
+// SPEC 5.11: while Docker cannot say which save a game loaded, every delete
+// would be refused, so no row offers one and the page says why once; a
+// hand-made post is refused all the same.
+func TestSaveDeleteHiddenWhileTheLoadedSaveIsUnknown(t *testing.T) {
+	hn := newHarnessWith(t, nil, func(worlds *world.Manager, st *store.Store) *game.Controller {
+		c, _ := startController(t, "unix://"+filepath.Join(t.TempDir(), "no-docker.sock"), worlds, st, io.Discard)
+		return c
+	})
+	c := hn.signIn()
+	id, dir := savesWorld(t, hn)
+	body := hn.get(savesPath(id), withCookie(c)).Body.String()
+	if strings.Contains(body, "/delete") || !strings.Contains(body, "Saves cannot be deleted while the game runs") {
+		t.Errorf("the page offers Delete or does not say why not:\n%.3000s", body)
+	}
+	rec := hn.post(saveDeletePath(id, "old.zip"), url.Values{}, withCookie(c))
+	if rec.Code != http.StatusConflict || !fileThere(t, filepath.Join(dir, "saves", "old.zip")) {
+		t.Errorf("a hand-made delete: %d", rec.Code)
+	}
+}
+
+// SPEC 6.2: a save the game wrote again after the snapshot is kept, and
+// the page says so in words.
+func TestSaveDeleteChangedWords(t *testing.T) {
+	_, msg, _ := (&server{}).saveDeleteRefusal(nil, nil, store.User{}, world.ErrSaveChanged)
+	if msg.Key != "worlds.saves.delete.changed" {
+		t.Errorf("message %q", msg.Key)
 	}
 }

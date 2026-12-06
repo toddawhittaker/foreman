@@ -575,7 +575,8 @@ test("the Load next buttons line up when names differ in length", { tag: "@looks
 // SPEC 17.2, 22.7: with the button in its own column, a phone still shows
 // the whole row without a sideways scroll.
 test.describe("at phone width", () => {
-  test.use({ viewport: { width: 320, height: 700 } });
+  // The fake game says no game runs, so every row offers Delete.
+  test.use({ viewport: { width: 320, height: 700 }, fakeGameOn: true });
   test("the table with its button column fits", { tag: "@looks" }, async ({ page, foreman }) => {
     await createAdmin(page);
     seedTwoSaves(foreman);
@@ -757,4 +758,44 @@ test.describe("deleting a save", () => {
     await expect(page.locator("main")).toContainText("This is the save chosen to load next.");
     await checkPage(page);
   });
+
+  // DESIGN 6, "Controls stay put": Delete sits in one spot on every row, with
+  // or without Load next, and stays there when a choice moves Load next.
+  test("Delete stays put across rows and after Load next", async ({ page, foreman }) => {
+    await createAdmin(page);
+    seedWorld(foreman, "family-base", { name: "Family base" }, [
+      { name: "a.zip", content: oldSave, at: "2026-11-01T09:00:00Z" },
+      { name: "b.zip", content: oldSave, at: "2026-11-02T09:00:00Z" },
+      { name: "newest.zip", content: newSave, at: "2026-11-03T14:25:00Z" },
+    ]);
+    for (const width of [1280, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/worlds/family-base/saves");
+      const x = async (name: string) => (await page.getByRole("link", { name: `Delete ${name}` }).boundingBox())!.x;
+      const before = await x("b.zip");
+      expect(Math.abs((await x("newest.zip")) - before)).toBeLessThanOrEqual(1);
+      await page.getByRole("button", { name: "Load next: b.zip" }).click();
+      await expect(page.getByRole("button", { name: "Load next: b.zip" })).toHaveCount(0);
+      expect(Math.abs((await x("b.zip")) - before)).toBeLessThanOrEqual(1);
+      // The stand-in is hidden from everyone and takes no focus.
+      await expect(page.locator(".save-load__keep").first()).toHaveCSS("visibility", "hidden");
+      await expect(page.locator(".save-load__keep").first()).toHaveAttribute("aria-hidden", "true");
+      await page.goto("/worlds/family-base/saves");
+      // Back to the newest, for the next width.
+      await page.getByRole("button", { name: "Load next: the newest save" }).click();
+      await expect(page.getByRole("button", { name: "Load next: b.zip" })).toBeVisible();
+    }
+    await checkPage(page);
+  });
+});
+
+// SPEC 5.11: with no answer from Docker a game may be running on any save,
+// so no row offers Delete and the page says why once.
+test("with no word from Docker, no save offers Delete and the page says why", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedTwoSaves(foreman);
+  await page.goto("/worlds/family-base/saves");
+  await expect(page.locator("#saves-delete-blocked")).toHaveText(/Saves cannot be deleted while the game runs/);
+  await expect(page.getByRole("link", { name: /^Delete/ })).toHaveCount(0);
+  await checkPage(page);
 });

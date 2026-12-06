@@ -185,6 +185,8 @@
   "worlds.saves.delete.removes": "Delete {file} ({size}) from the world's saves folder.",
   "worlds.saves.delete.cancel": "Cancel, keep the save",
   "worlds.saves.delete.button": "Delete save",
+  "worlds.saves.delete.changed": "The game wrote this save again while it was being deleted, so Foreman kept it. Try again.",
+  "worlds.saves.delete.blocked": "Saves cannot be deleted while the game runs, because Foreman cannot tell which save it loaded. Stop the game to delete a save.",
   "worlds.saves.delete.nothing": "Nothing was deleted: {reason}",
   "worlds.saves.delete.in_use": "The running game loaded this save. Stop the game first, then delete it.",
   "worlds.saves.delete.load_unknown": "Foreman cannot tell which save the running game loaded. Stop the game first, then delete the save.",
