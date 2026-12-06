@@ -5,7 +5,7 @@
 [![ci](https://github.com/toddawhittaker/foreman/actions/workflows/ci.yml/badge.svg)](https://github.com/toddawhittaker/foreman/actions/workflows/ci.yml)
 [![AI transparency](https://img.shields.io/badge/AI-transparency_notice-6f42c1)](AI-DISCLOSURE.md)
 
-Foreman (a working name) is a small, self-hosted web app that runs
+Foreman is a small, self-hosted web app that runs
 Factorio servers through Docker.
 
 It manages **worlds**. A world is a map together with its own mods, its
@@ -621,7 +621,9 @@ version tags only, for amd64 and arm64. The newest release is on the
 2. Copy the compose file from the [operator guide](docs/OPERATOR.md),
    section 5, next to `data/`, and set its image to the newest release
    from the [releases page](https://github.com/toddawhittaker/foreman/releases),
-   for example `ghcr.io/toddawhittaker/foreman:1.0.0`.
+   for example `ghcr.io/toddawhittaker/foreman:1.0.0`. Replace its two
+   example values before you start it: `FOREMAN_SECRET_KEY` (make one
+   with `openssl rand -hex 32`) and `FOREMAN_PUBLIC_ADDRESS`.
 3. Start it with `docker compose up -d`, open `http://<your host>:8080`,
    and create the first admin account.
 
@@ -672,7 +674,11 @@ make demo     # record the product demo video against real game images
 `make demo` needs a factorio.com account and the game images; the
 Makefile says what to set.
 
-CI runs `make ci` on every pull request and on every push to `main`.
+CI runs the checks of `make ci` as parallel jobs on every pull request
+into `main` and on every push to `main` or an `epic/**` branch. It skips
+the build, tests and image when a pull request changes only files that
+nothing in the build, tests or CI reads, such as the docs, or when a
+green run already tested the same tree.
 
 ## License
 

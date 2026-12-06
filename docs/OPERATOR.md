@@ -4,8 +4,8 @@ This guide is for the person who installs and runs Foreman on a host. It
 takes you from nothing to a running Foreman: the image, the data
 directory, the security advice every operator needs, the compose file,
 an optional reverse proxy, and the first admin (sections 1 to 7). The
-same section 6 connects AI assistants, scripts and Prometheus. Sections 9
-to 18 cover the game's port, importing from the host, memory, webhook
+same section 6 connects AI assistants, scripts and Prometheus. Section 8
+points to where the user guide takes over. Sections 9 to 18 cover the game's port, importing from the host, memory, webhook
 notifications, the low-disk warning, the restart schedule, what to do
 when something fails, an optional VPN sidecar such as Tailscale, signing
 in with OpenID Connect, and Foreman's own settings, users and audit log.
@@ -20,8 +20,8 @@ Using Foreman once it runs, page by page, is in the
 
 - **A Linux host with Docker** and Docker Compose. Foreman runs in a
   container and creates the game's container itself.
-- **A factorio.com account**, to download mods from the mod portal. Foreman
-  needs its username and its token. Sign in at factorio.com and open
+- **A factorio.com account**, only if you want mods from the mod portal.
+  Foreman needs its username and its token. Sign in at factorio.com and open
   <https://factorio.com/profile>: both are shown there. The token is not
   your password, but treat it like one. Every admin's mod downloads use
   this one account, so you may prefer to create a separate factorio.com
@@ -65,8 +65,10 @@ gh attestation verify oci://ghcr.io/toddawhittaker/foreman:1.0.0 \
 ```
 
 It succeeds only for an image the release workflow built from the tag
-`v1.0.0`; change both version numbers together. The output names the
-commit it was built from, which is on the `main` branch.
+`v1.0.0`; change both version numbers together. You need to be signed in
+to `gh` (`gh auth login`). Add `--format json` to see the commit the image
+was built from, in `sourceRepositoryDigest`; it should be a commit on
+`main`.
 
 **Alternative: build from source.** You need git and make as well as
 Docker:
@@ -123,7 +125,7 @@ less to patch and less for an attacker to use. It also means
 `docker exec -it foreman sh` does not work. Foreman's own subcommands do,
 such as `foreman reset-password` (section 18, Users), and the health check
 is the `foreman healthcheck` subcommand. The image runs as user 845, never
-root, and is about 14 MB compressed. To look inside a running Foreman, use
+root, and is about 13.6 MB compressed (amd64). To look inside a running Foreman, use
 its log (section 15) and Docker's own commands, such as `docker inspect`.
 
 ### Docker access is root on the host
@@ -255,6 +257,10 @@ networks:
   docker:
     name: foreman-docker
 ```
+
+Before you start it, replace both example values: set
+`FOREMAN_SECRET_KEY` to the output of `openssl rand -hex 32`, and
+`FOREMAN_PUBLIC_ADDRESS` to your host's name or IP address.
 
 Notes:
 
@@ -764,7 +770,7 @@ world's mods. With five planet mods I measured 2 to 4 seconds and under
 750 MiB for each planet. A real-game picture is limited to 120 seconds,
 and I measured 13 to 39 seconds and at most 692 MiB. Foreman keeps the
 pictures in memory, up to 160 MiB for all users, until the map settings
-are saved or Foreman restarts.
+are saved, 15 minutes pass, or Foreman restarts.
 
 **Reading a save.** To list the players of a save and draw its factory
 map, Foreman runs a copy of the save in a one-off game container for a
@@ -1656,16 +1662,6 @@ when a newer release is out (section 18).
 - **World files.** If a new version changes how the data directory is
   laid out, it takes a snapshot of every world it affects before it
   changes any file (SPEC 3.8).
-- **Which mods you chose.** Each world now remembers which mods you
-  installed yourself, so the mod settings page only says "Required by"
-  or "Offered by" for mods that came in for another mod. A world from an
-  older Foreman has no such record yet. Until its next mod change, Foreman
-  takes every mod that no other mod requires or recommends as one you
-  chose; that change saves the record, and nothing else is migrated.
-- **A non-ASCII public host is refused.** A `FOREMAN_PUBLIC_URL` whose host
-  has non-ASCII letters now stops Foreman at startup. Write the host in its
-  punycode (`xn--`) form, and change an OpenID Connect provider's
-  registered redirect address to the same form.
 - **Downgrading is not supported once the database has changed.** An
   older Foreman refuses to start with a database a newer one has migrated,
   and its log says the database is at a newer version. To go back, stop
@@ -1677,6 +1673,14 @@ when a newer release is out (section 18).
 
 If you built the image from source, pull the new code, run `make image`
 again, and run `docker compose up -d`.
+
+**Coming from a build of `main`.** If you ran an image you built
+yourself (`foreman:dev`), change the `image:` line to
+`ghcr.io/toddawhittaker/foreman:1.0.0` and recreate only Foreman with
+`docker compose up -d foreman`. The data directory carries over as it
+is, and a running game keeps running. Never point back to a build older
+than the one you last ran: it may refuse the database the newer one
+migrated.
 
 ## 20. Back up and restore
 

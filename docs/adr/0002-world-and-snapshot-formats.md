@@ -34,7 +34,7 @@ and not trusting the game container (SPEC 14.1) pull against each other.
 
 - Snapshots cost almost no space, and `cp` can restore one.
 - SPEC 6.8 trusts the game to write saves as new files; SPEC 14.1 does
-  not. A rewritten save would change its hardlinked snapshot too. Todd
+  not. A rewritten save would change its hardlinked snapshot too. I
   chose hardlinks plus hashes over copying every zip.
 - Accepted limits of the hashes: they are checked before restore stages
   files, not again while linking; and a hash reused because inode, size and

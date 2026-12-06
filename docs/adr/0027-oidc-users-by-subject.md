@@ -40,7 +40,7 @@ On the first sign-in by a subject Foreman has not seen:
   user already linked to another identity) it refuses the sign-in with a
   page that says why.
 
-**Accepted risk (Todd's ruling, 2026-11-18).** The by-name link for a
+**Accepted risk (my ruling, 2026-11-18).** The by-name link for a
 headers-made user trusts the provider's name for one moment. Until that user
 has signed in through OIDC once, anyone in the required group who can rename
 themselves at the provider could take that name and so the account. After

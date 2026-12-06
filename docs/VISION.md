@@ -1,6 +1,6 @@
 # Foreman: vision
 
-*Working name. Drafted 2026-11-02. This is the intent; the spec comes next.*
+*Drafted 2026-11-02, changed 2026-12-05.*
 
 ## The problem
 
@@ -28,8 +28,7 @@ A small, self-hosted web app that **runs Factorio servers through Docker** and m
 **worlds** the unit you manage. A world is a map with its own mods, settings and game
 version. You switch worlds with one click, and nothing gets lost on the way.
 
-It's a public product: one container, image on GHCR, permissive license (MIT or
-Apache-2.0, decided at the spec). The first deployment is a homelab, but nothing in the product is specific to it.
+It's a public product: one container, image on GHCR, MIT license. The first deployment is a homelab, but nothing in the product is specific to it.
 
 ## Principles
 
@@ -151,6 +150,15 @@ Apache-2.0, decided at the spec). The first deployment is a homelab, but nothing
     optional required group claim.
 - An audit log of who did what: start, stop, switch, mod changes, settings changes,
   RCON commands.
+
+### Access for other tools
+- **AI assistants** reach Foreman over MCP (the Model Context Protocol) with scoped
+  API tokens that an admin creates and revokes (SPEC 21).
+- **A REST API** takes the same tokens, for scripts and other programs (SPEC 23).
+- **Prometheus metrics** on `/metrics`, read with the same tokens (SPEC 24).
+
+### Languages
+- The interface comes in eight languages, matched to the browser and changeable from any page (SPEC 22).
 
 ## Non-goals (v1)
 

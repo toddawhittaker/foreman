@@ -1,9 +1,10 @@
 # 0003. The game container: shape, identity and network
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by 0045
 - **Date**: 2026-11-03
 - **References**: STACK.md sections 1, 5; SPEC.md sections 4.2 to 4.6, 8.7, 14.3, 14.4
 - **Amended 2026-11-04**: version tags (ADR 0005); VPN sidecar (ADR 0006).
+- **Amended 2026-11-15**: Docker's oom and die events alongside polling (ADR 0045).
 
 ## Context
 

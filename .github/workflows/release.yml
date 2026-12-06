@@ -393,8 +393,7 @@ jobs:
             "" \
             "    gh attestation verify oci://ghcr.io/toddawhittaker/foreman@$DIGEST --repo toddawhittaker/foreman --signer-workflow toddawhittaker/foreman/.github/workflows/release.yml --source-ref refs/tags/$TAG" \
             "" \
-            "Check that the commit the verify output shows is on main." \
+            "You need to be signed in to \`gh\`. Add \`--format json\` to see the commit, in \`sourceRepositoryDigest\`; it should be a commit on \`main\`." \
             "" \
-            "- [Upgrade Foreman]($repo_url/blob/$GITHUB_SHA/docs/OPERATOR.md#19-upgrade-foreman)" \
-            "- [What each release delivered, and its known limits]($repo_url/blob/$GITHUB_SHA/docs/STATUS.md)")
+            "- [Upgrade Foreman]($repo_url/blob/$GITHUB_SHA/docs/OPERATOR.md#19-upgrade-foreman)")
           gh release create "$TAG" --verify-tag --title "Foreman $VERSION" --notes "$notes"

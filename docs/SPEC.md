@@ -1,12 +1,12 @@
 # Foreman: specification
 
-*Draft, 2026-11-02. Not yet approved. Grows out of docs/VISION.md.*
+*Approved 2026-11-02, changed 2026-12-05. Grows out of docs/VISION.md.*
 
 ## 1. How to read this
 
 1.1. This document says **what** Foreman must do. docs/VISION.md says
 **why**, and wins on questions of intent. This document wins on questions
-of detail. docs/STACK.md, once written, says **with what**.
+of detail. docs/STACK.md says **with what**.
 
 1.2. Every requirement has a priority:
 
@@ -565,12 +565,12 @@ Import also does the following.
 5.6. **Generate** a new world from map settings (a preset, changed or
 not) or a map exchange string, with Space Age on or off. (P0)
 
-- **A guided flow in four steps** (Todd's rulings, 2026-11-21, #775, and
+- **A guided flow in four steps** (my rulings, 2026-11-21, #775, and
   2026-11-22, #878). Each step is its own page, and a step bar of four
   links above each one names them and marks the current one. On step 1 the
   bar is there too, with step 1 current; the later steps show as plain
   text, not links, until the world exists. The flow reads as a wizard
-  (Todd's ruling, 2026-11-23): the step bar is a numbered stepper whose
+  (my ruling, 2026-11-23): the step bar is a numbered stepper whose
   steps are joined by a line, with the steps before the current one ticked
   (not a skipped step 3) and the current one highlighted; on a narrow
   screen it shows the numbers only, with the current step's name under
@@ -589,7 +589,7 @@ not) or a map exchange string, with Space Age on or off. (P0)
   step, and stays a link, since mods can still be added. With no mods and
   no factorio.com account set, step 4 says mod downloads need one, with a
   link to the account form (#1361).
-  **Step 2 with a plan** (Todd's ruling, 2026-11-23). While the world's
+  **Step 2 with a plan** (my ruling, 2026-11-23). While the world's
   plan (9.14) has mods in it, step 2's primary button is "Next: Review N
   mods" ("Next: Review the plan" when the portal cannot be reached or the
   picks are already installed), and the plan panel has no Review or
@@ -665,7 +665,7 @@ not) or a map exchange string, with Space Age on or off. (P0)
   save; if audit pruning removes that entry, Continue shows step 3 again,
   which can be skipped. It is derived, not stored. Foreman never deletes
   one by itself; Delete works as for any world (5.10).
-- **Ready worlds** (Todd's ruling, 2026-11-23). Once step 4 has been saved
+- **Ready worlds** (my ruling, 2026-11-23). Once step 4 has been saved
   (the same audit log test), the world's set-up is done: it is shown as
   "Ready", not Unfinished, on the Worlds list and on its page, and its page
   says the map is made the first time the world starts. Switch is then its
@@ -674,13 +674,13 @@ not) or a map exchange string, with Space Age on or off. (P0)
   save is neither. Its Mods tab and the review of a mod change are the
   world's own, as for a world with a save: the world's tabs, with no step
   bar and no Skip, Next or step footer; only a world that is Unfinished and
-  not Ready is in the guided Generate (Todd's ruling, 2026-11-28). Because
+  not Ready is in the guided Generate (my ruling, 2026-11-28). Because
   step 4's planets and controls come from the mods, a mod change that ends
   well on a Ready world adds to its Done box "Mods changed before the map
   was made." and a link, "Check the map settings.", to step 4. When the
   Ready world is the active one, the change's result is on the Server page,
   and the same sentence and link sit above its Undo row there, closed with
-  it (Todd's ruling, 2026-11-28). Otherwise
+  it (my ruling, 2026-11-28). Otherwise
   everything 5.6 allows or refuses for a world with `new_map` and no save
   still applies, the pre-start check's refusal of stale map settings (7.4)
   among it. The REST API, MCP and webhooks do not report either state.
@@ -742,8 +742,9 @@ not) or a map exchange string, with Space Age on or off. (P0)
   by Foreman's own encoder for 1.1, 2.0 and 2.1: the payload matches the
   game's byte for byte, the compressed text does not (the game reads
   either). A world with a random seed, or without map files, takes it from
-  its newest save's `level-init.dat`, read in Go: it is the map as the game
-  created it, so a later script change to the map settings is not in it. It
+  its newest save's `level-init.dat`, which Foreman reads itself: it is
+  the map as the game created it, so a later script change to the map
+  settings is not in it. It
   matches the game's own `get_map_exchange_string()` byte for byte on
   1.1.110, 2.0.77, 2.1.23 and 2.1.24. A save of another patch is accepted
   only when the result decodes in full and the surface's seed, width and
@@ -893,7 +894,7 @@ not) or a map exchange string, with Space Age on or off. (P0)
   It is a warning, not a refusal, because a mod may supply the resource
   and Foreman does not inspect mods for it.
 - **Decision D9 (settled 2026-11-06, ADR 0009): Foreman decodes the
-  exchange string itself, in Go**, for the 1.1, 2.0 and 2.1 lines
+  exchange string itself**, for the 1.1, 2.0 and 2.1 lines
   (`internal/mapexchange`). It is a port of rfvgyhn's
   factorio-exchange-string-parser (MIT licence; its notice is kept in the
   package). The game's binary layout is undocumented and has changed
@@ -990,7 +991,7 @@ not) or a map exchange string, with Space Age on or off. (P0)
     `-amounts` or `-territories-amounts` when those are drawn in, and the
     link says what is drawn. When the preview has a star map (below), the
     zip also holds it as `<world>-<seed>-starmap.svg`.
-  - **The star map** (#920; Todd's rulings, 2026-11-23). With All planets
+  - **The star map** (#920; my rulings, 2026-11-23). With All planets
     chosen, the preview ends with one more picture after the planets, "Star
     map", drawn from the game's own space locations and routes. With One
     planet it is not shown, and it is shown only when at least two
@@ -1113,7 +1114,7 @@ not) or a map exchange string, with Space Age on or off. (P0)
       3072 has the most, 141,912), and Nauvis with every resource at 600%
       has about 1.1 million. At 6, the richest of them (Nauvis at 400%
       and above) ran past the 60 s limit before running out of memory,
-      and the page said to try again where only a smaller size helps (Todd's decision, 2026-11-11; ADR 0015).
+      and the page said to try again where only a smaller size helps (my decision, 2026-11-11; ADR 0015).
       Aquilo has only wells. Fulgora's only resource, scrap, joins within
       16 tiles whatever the ore gap, since at 2 its islands carried
       dozens of labels each at high frequency: at 3072 Fulgora has 240
@@ -1137,7 +1138,7 @@ not) or a map exchange string, with Space Age on or off. (P0)
       them: Vesta's tiles name no control of their own, and their
       expression uses `control:tritium:size`. The game's own oceans reach a
       terrain control or none, and its lava reaches Vulcanus's volcanism
-      as well as tungsten, so no planet of the game has spots (Todd's
+      as well as tungsten, so no planet of the game has spots (my
       decisions, 2026-11-25 and 2026-11-26; checked on 2.1.24 with Space
       Age and 70 planet and other mods, where only Vesta's two tiles
       count). A spot is a group of one fluid's tiles joined by the ore
@@ -1154,7 +1155,7 @@ not) or a map exchange string, with Space Age on or off. (P0)
       listed on another. Spots share the file's limits on patches and
       bytes (14.6) with the ore patches: when they would pass them, the
       count keeps the ores and the largest spots and records how many it
-      left out, and the page does not yet say so.
+      left out.
     - **Bounds.** Amounts cover the picture only, so a patch cut by its
       edge counts the part inside, and the page says so. The count loads
       the world's mods (ADR 0033), so modded resources appear, on modded
@@ -1307,7 +1308,7 @@ deleted. The final snapshot is never lost. A successful restore (6.5)
 removes the world's delete time, so a live world never carries one.
 A deleted world is listed under Worlds, Deleted worlds, with the date its
 snapshots are removed for good, shown in the viewer's time zone (17.11),
-and Restore from its snapshot (6.5). (Todd's ruling, 2026-11-28.) (P0)
+and Restore from its snapshot (6.5). (my ruling, 2026-11-28.) (P0)
 
 - **Removed after 30 days.** 30 days after the delete, the hourly sweep
   (12.9) deletes the world's remaining snapshots, recorded as
@@ -2467,7 +2468,7 @@ always written into the players record (8.14); the 20-second readings
 write it at most once a minute. `/time` reports hours, minutes and seconds, so the
 figure is true to the second; a map at tick 0 answers with nothing, which
 is a play time of zero, and a good read of a save at tick 0 is zero too
-(Todd's ruling, 2026-11-28). Any other reply in a form Foreman has not seen
+(my ruling, 2026-11-28). Any other reply in a form Foreman has not seen
 is refused, never guessed. Otherwise it comes from the record (8.14). (P1)
 
 8.16. **Reading a copy of a save.** Foreman reads a save's players (8.14)
@@ -2773,7 +2774,7 @@ the 64-bit range means no limit.
     dependency, so the control mod loads after them and sees their final
     icons. A mod name outside letters, digits, `_` and `-` (up to 100) is
     left out of that list, which can only loosen the order for that mod. It keeps a plain `icon`, or `icons` with one layer that has no
-    tint, shift, scale or floating (Todd's ruling, 2026-11-23): any other
+    tint, shift, scale or floating (my ruling, 2026-11-23): any other
     icon is left out, and the page shows the object's name. An icon under
     a game mod (`base`, `core`, `space-age`, `quality`, `elevated-rails`,
     `recycler`) is left out too, because the art is Wube's.
@@ -3334,7 +3335,7 @@ and a list of groups in its ID token. (P1)
   with the others. The required group is mandatory for the reason 12.5
   gives. The issuer must be `https`; an `http` issuer is a startup error,
   so the client secret never crosses the network in the clear. No message
-  quotes the secret (14.8). (Todd's rulings, 2026-11-18.)
+  quotes the secret (14.8). (my rulings, 2026-11-18.)
 - **The flow.** The authorization code flow with PKCE (S256), a state and a
   nonce. `GET /signin/oidc` starts it and `GET /signin/oidc/callback`
   ends it; the redirect address is `FOREMAN_PUBLIC_URL` plus the callback
@@ -3372,7 +3373,7 @@ and a list of groups in its ID token. (P1)
   name clash refuses the sign-in with a page that says why (a 403 page).
   Otherwise the user is created, as the first admin when there are no users
   yet, and `user-create` is recorded with the detail `oidc` (12.9).
-  **Accepted risk (Todd's ruling, 2026-11-18; ADR 0027):** until a
+  **Accepted risk (my ruling, 2026-11-18; ADR 0027):** until a
   headers-made user has signed in through OIDC once, anyone in the group
   who may rename themselves at the provider could take that name and the
   account. The operator guide tells operators to turn off self-service
@@ -3430,7 +3431,7 @@ whitelist switch are recorded before they take effect and are refused if
 the record cannot be written. Deleting a world records `world-delete`
 with the world's name and "final snapshot: yes", since every delete takes
 one; it too is recorded before the delete, which is refused if the record
-cannot be written. (Todd's ruling, 2026-11-17.) Deleting a deleted world
+cannot be written. (my ruling, 2026-11-17.) Deleting a deleted world
 for good records `world-delete-for-good`, and the hourly sweep's removal
 30 days after a delete records `world-purge`, with the user "Foreman";
 each detail is `<name>: requested; snapshots: <n>`, recorded before the
@@ -3463,7 +3464,7 @@ P0)
   none), the action in words (or as recorded when no words exist), the
   world (its current name as a link, or its id marked deleted) and the
   detail, escaped. Console arguments are masked when recorded, so
-  they stay masked. (Todd's rulings, 2026-11-18.) (P1)
+  they stay masked. (my rulings, 2026-11-18.) (P1)
 - **Retention.** The log keeps 365 days by default. The setting takes 7 to
   3650 days (13.1). An hourly sweep deletes older entries. The sweep is not
   recorded; a change to the setting is. If the setting cannot be read, or
@@ -3569,7 +3570,7 @@ they were created. (P1)
 - **A deleted proxy or single sign-on user** is created again at their next
   request while the proxy or the provider still vouches for them. There is
   no block list. The confirm page says to remove them at the proxy or the
-  provider to keep them out. (Todd's ruling, 2026-11-18.)
+  provider to keep them out. (my ruling, 2026-11-18.)
 - **Changing a password.** Only a user with a password may change it, and
   only their own: the current password, the new one twice, at least 12
   characters (12.4), hashed as 12.4 says. A wrong current password counts in
@@ -3587,7 +3588,7 @@ they were created. (P1)
   the first line of standard input as the new password (at least 12
   characters), never prints it, ends that user's sessions and refuses a
   user without a password. It is recorded as `password-change` by `system`,
-  with the user's name as the detail. (Todd's ruling, 2026-11-18.)
+  with the user's name as the detail. (my ruling, 2026-11-18.)
 - Users are not in MCP (21.7).
 
 ## 13. Foreman's own settings
@@ -3609,7 +3610,7 @@ General.
 **The General tab** (`/settings/general`) holds five number settings and
 two switches. None has an
 environment form, so each says "set here". A bad value refuses the whole
-form and stores nothing. (Todd's rulings, 2026-11-18.)
+form and stores nothing. (my rulings, 2026-11-18.)
 
 | Setting | Range | Default | Audit action |
 |---|---|---|---|
@@ -3650,7 +3651,7 @@ reviews against.
 | Identity provider | The OIDC provider an operator configured (12.7) | Only the ID tokens it signs for this client; nothing else it sends |
 | Release pipeline | The repository's release workflow on GitHub and the image it pushes to GHCR (14.21) | Only an image built from an approved tag on `main`, checked by its attestation |
 | Internet | Mod portal, image registry and its tag list, release list, GitHub's latest Foreman release, webhook targets; the Factorio wiki, which only a viewer's browser contacts, and only when an admin turns on its icons (14.10) | Nothing |
-| AI client | A program, usually an AI assistant, calling the MCP endpoint with an API token (section 21) | Only its token's scope; steerable by text it reads (14.12) |
+| AI client | A program, usually an AI assistant, calling the MCP endpoint (section 21), the REST API at `/api/v1/` (section 23) or the metrics scrape (section 24) with an API token | Only its token's scope; steerable by text it reads (14.12) |
 | Metrics reader | A program such as Prometheus reading `/metrics` with a metrics token | Only reading `/metrics` |
 | Player | Anyone who can reach the public mods page (9.16) | Nothing; may be a script |
 
@@ -4006,8 +4007,8 @@ list's limits above (24.12). A failure logs one
 warning line and shows nothing. About names the release only when it is
 strictly newer than the running build's major.minor.patch (P1).
 Game icons from the wiki are the one request a viewer's browser makes
-that Foreman does not. They are off until an admin turns on the switch in
-13.1. Then an object tag in mod text (`[item=space-science-pack]`) is an
+that Foreman does not. They are off until an admin turns on the switch
+in 13.1. Then an object tag in mod text (`[item=space-science-pack]`) is an
 `<img>` whose address is `https://wiki.factorio.com/images/<Name>.png`,
 where Name is the prototype name with its first letter capitalised and
 hyphens turned into underscores. The address is built only from a
@@ -4070,8 +4071,8 @@ large next time. Every failed mod download, for any reason, logs one line
 with the mod, version and reason, never the username or token. A download
 follows at most 2 redirects, each only to an `https` address
 whose host ends in `.factorio.com`. The real portal redirects to
-`dl-mod.factorio.com`. The redirect carries no `Referer` header, because Go
-would copy the token-bearing address into it. An error message never holds
+`dl-mod.factorio.com`. The redirect carries no `Referer` header, because a default
+HTTP client would copy the token-bearing address into it. An error message never holds
 the request's query string, because the token rides in it (14.8).
 A mod plan request names at most 500 mods and ticks at most 500 optional
 ones, so one request cannot start unbounded portal calls. A plan page
@@ -4131,8 +4132,8 @@ headers and are checked for proxy overlap and configured Docker API/socket
 proxy exposure. VPN ranges are not discoverable through Docker (12.6).
 A start is refused when the sidecar is missing, not running, on the host
 or another container's network, or off the game network (4.13). Additional
-Docker networks alone do not cause refusal. The game keeps the shape in
-4.6. (P1)
+Docker networks alone do not cause refusal. The game keeps the shape
+in 4.6. (P1)
 
 14.17. **Return after sign-in.** A signed-out visit to a page goes to the
 sign-in page with the page asked for in a `next` value. After sign-in
@@ -4141,13 +4142,13 @@ starts with exactly one `/`, has no backslash or control character, has no
 scheme or host, is at most 2000 bytes, and is not the sign-in, setup,
 signed-out or sign-out page. Anything else goes to the home page. The
 value is checked when the sign-in page is shown and again when the form is
-posted, and it survives a wrong password. A POST or a partial-page
-(htmx) request is never given one. Trusted-header sign-in (12.5) needs no
+posted, and it survives a wrong password. A POST or a request for part
+of a page is never given one. Trusted-header sign-in (12.5) needs no
 return path, because the proxy vouches for every request. The setup page
 carries none. (P0)
 
-14.18. **The public mods page.** Every line is a condition for shipping
-9.16. (P1)
+14.18. **The public mods page.** Every line is a condition for
+shipping 9.16. (P1)
 
 - **Paths.** Foreman never builds a file path from the request. `<world>`
   must equal the id of a world whose game is running. `<file>` must equal,
@@ -4272,8 +4273,8 @@ from a reviewed commit. (P0)
    `attestations: write` and `packages: read`. `release-page` gets only
    `contents: write`, checks out no code and runs no third-party action.
    A manual run gets `contents: read` and pushes nothing.
-5. Every action is pinned by commit SHA. BuildKit and every base image
-   are pinned by digest. The workflow uses no build cache shared with pull
+5. Every action is pinned by commit SHA. The image builder and every base
+   image are pinned by digest. The workflow uses no build cache shared with pull
    requests.
 6. Each pushed image index gets a GitHub build-provenance attestation, and
    the `attest` job verifies it by digest. Both the job's check and the
@@ -4318,8 +4319,8 @@ logs or exports a player's network address. (P1)
 
 ## 16. Performance and size
 
-16.1. The image is small. A target size is set in docs/STACK.md once the
-stack is chosen. (P1)
+16.1. The image is small: under 30 MB compressed, the target in
+docs/STACK.md, section 11. (P1)
 
 16.2. Foreman idles at low memory use; a target is set in docs/STACK.md.
 (P1)
@@ -4587,7 +4588,7 @@ its time limit (14.3); with script the page shows at once and the form
 part loads after it, with its progress said once. Skip, Continue and every
 "next step" are links or buttons (17.9). (P1)
 
-17.20. **The star map's text alternative** (5.6; Todd's ruling, 2026-11-23,
+17.20. **The star map's text alternative** (5.6; my ruling, 2026-11-23,
 and the smallest alternative this section allows). The star map is an SVG
 with `role="img"` and an accessible name that names it as the star map:
 "Star map: the planets around the sun and the routes between them." Each
@@ -4604,7 +4605,7 @@ by the planet. A picture on a
 location's circle is decoration: the location's title names it, and one
 that fails to load changes nothing the reader hears. (P1)
 
-17.21. **Results are toasts** (Todd's ruling, 2026-11-27, #985). The
+17.21. **Results are toasts** (my ruling, 2026-11-27, #985). The
 result of an action ("Done:" or "Error:") floats over the page as a toast
 and takes no room in it, so nothing on the page moves when one shows.
 Field errors stay at their field. (P1)
@@ -4829,8 +4830,8 @@ The architect also reviews the whole system at each gate.
 runs behind Caddy and Authentik with trusted-header sign-in, the existing
 hand-renamed folders are imported as worlds, each running on the game
 version it was made with, and an admin can switch between two of them and
-back from a phone with no save lost. Todd retires OFSM only after this
-gate passes.
+back from a phone with no save lost. I retire OFSM only after this gate
+passes. Passed on 2026-11-05.
 
 19.2. **Gate B, after Epic 8: the new-user path works.** From `docker run`
 to a running Space Age server with three portal mods in under ten
@@ -4845,7 +4846,7 @@ open in section 14; the image is published. Passed on 2026-12-05 on
 
 ## 20. Decisions needed
 
-Each is put to Todd with options and a recommendation before the epic
+Each is put to me with options and a recommendation before the epic
 that needs it starts. The answer is written into the section that cites
 it, and the decision is removed from this list.
 
@@ -4897,7 +4898,7 @@ graceful restart (7.8); switch world (7.9); take a snapshot (6.3). The
 tools are `start_server`, `stop_server`, `restart_server`,
 `switch_world` and `take_snapshot`, and `cancel_stop`, which cancels a
 stop countdown exactly as the Server page's **Cancel stop** does (7.6;
-Todd's ruling, 2026-11-17). `world_id` is required on each. Each
+my ruling, 2026-11-17). `world_id` is required on each. Each
 returns what happened, including any snapshot it took. A call waits up
 to 50 seconds. If the action is still running then, the call says so and
 server status (21.4) reports the result when it ends. The action
@@ -4912,7 +4913,7 @@ in-game message as the server (8.5). Foreman puts the token's name in
 brackets in front of it, for example "[Claude] Restarting in 5 minutes",
 so players can tell it from a person. The prefix cannot be left out. The
 whole line, prefix included, follows 8.5's rules and its 500-character
-limit, and is audited as sent. (Todd's ruling, 2026-11-17.) (P1)
+limit, and is audited as sent. (my ruling, 2026-11-17.) (P1)
 
 21.7. **Admin tools** (admin only): everything an admin can do in the UI
 in these areas:
@@ -4966,8 +4967,8 @@ and the values saved for its new map; it requires `world_id`, and is
 refused once the world has a save. Values are percentages as the form shows
 them, where 100 is the game's default. A control a planet defaults to
 something else is reported at that planet's own default (5.6), which may be
-up to 1000, so a percentage is a number, not a whole number: 0.125 reads as
-12.5. Planet and control names come from mods and are marked untrusted
+up to 1000, so a percentage is a number, not a whole number: 0.125
+reads as 12.5. Planet and control names come from mods and are marked untrusted
 (14.12). The planets follow the world's saved mod settings, as step 4's do,
 so a call after `change_mod_settings` reflects the new values; nothing
 refuses it while step 3 is unfinished, since step 3 is optional.
@@ -4993,7 +4994,7 @@ it changes nothing, and false is refused. `list_deleted_worlds` gives each
 world's `purge_at`, when its snapshots are removed for good, left out when
 no delete time could be recorded. `delete_world_for_good` takes
 `world_id` and does what Delete for good does (5.10); the confirm code
-stands for the typed name. (Todd's ruling, 2026-11-28.)
+stands for the typed name. (my ruling, 2026-11-28.)
 
 `add_webhook` and `change_webhook` take `url`, or for the Pushover preset
 `app_token` and `user_key` (8.11); an omitted key keeps its stored value on a
@@ -5022,7 +5023,7 @@ typing the world's name or ticking that mods will be dropped, so the
 preview lists those items explicitly. An action is two-step exactly when
 this section names it or the UI shows a confirm page for it; every other
 admin tool is one call. Game settings are changed through the settings
-form's fields only, not the raw editor. (Todd's rulings, 2026-11-17.)
+form's fields only, not the raw editor. (my rulings, 2026-11-17.)
 
 The two-step tools are `delete_world`, `delete_world_for_good`, `delete_favorite`,
 `restore_snapshot`, `delete_snapshots`, `force_stop`, `kick_player`,
@@ -5046,7 +5047,7 @@ to new value, how many automatic snapshots across how many worlds the
 retention will remove (6.6), and how many audit entries the next hourly
 sweep deletes. The state a code stands for is the current values, so a
 confirm call is refused with a fresh preview and code if any value has
-changed since. A call that changes nothing returns no code. (Todd's
+changed since. A call that changes nothing returns no code. (my
 rulings, 2026-11-18.) (P1)
 
 ## 22. Languages
@@ -5088,7 +5089,7 @@ descriptions, results and errors stay English. Text relayed from
 Factorio and anything a person typed (world names, snapshot labels,
 player names) is shown as written. (P0)
 
-- Messages built in Go travel as message ids with arguments, never as
+- Messages built on the server travel as message ids with arguments, never as
   English strings, so a raw string cannot reach a page. The domain
   packages keep English `Error()` text for logs and carry the facts the
   web layer needs in typed errors.

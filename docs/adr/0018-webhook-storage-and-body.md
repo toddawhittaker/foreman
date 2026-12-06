@@ -29,7 +29,7 @@ script against the generic body, so it cannot change under them.
 - **Delivery.** Each attempt takes at most 5 seconds and is retried at most
   twice (after 1 s and 5 s). A redirect is never followed, and a redirect or
   a 4xx answer other than 408 and 429 is not retried.
-- **`http://` is allowed** (Todd, 2026-11-12), for a receiver on a trusted
+- **`http://` is allowed** (my ruling, 2026-11-12), for a receiver on a trusted
   LAN. The form warns that messages go unencrypted.
 
 ## Consequences

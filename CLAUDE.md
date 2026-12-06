@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Foreman (a working name) is a self-hosted web app that runs Factorio
+Foreman is a self-hosted web app that runs Factorio
 servers through Docker and manages "worlds": a map plus its own mods,
 settings and pinned game version. Keep this file under 150 lines. It
 holds only process rules, pointers, and the rules the product never

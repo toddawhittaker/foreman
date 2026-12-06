@@ -26,10 +26,15 @@ pull request into `main`, every push to `main`, and every push to an
 push its merge makes does, and a failure there becomes a fix task at
 once. Its jobs run in parallel and
 together check the same things as `make ci`, plus the image size limit:
-`make verify` is split into `vet`, `lint` and `test` jobs, the type check
-runs with `e2e`, and `image` builds the container. The `e2e` job runs the
+`make verify` is split into a `vet` job (with the Go version and format
+checks), a `lint` job and three `test` slices, and a `coverage` job then
+merges the slices' coverage and checks the floor. The type check runs
+with `e2e`, and `image` builds the container. The `e2e` job runs the
 Playwright tests in twelve slices side by side, three workers each, so
-the whole run stays under the free plan's limit of 20 jobs at once.
+the whole run stays under the free plan's limit of 20 jobs at once. Each
+slice has a 30-minute time limit. On a push to `main` only, a `go-cache`
+job compiles what the tests compile and saves Go's build cache for later
+runs to restore; it runs no tests.
 `e2e/shards.mjs` packs whole spec files into the slices so each holds
 about the same measured time, from each file's median time over a few
 green runs in `e2e/shard-times.json`. The slices stay at twelve with
@@ -354,11 +359,11 @@ Before a feature epic's plan is written, the architect agent designs it
 still to come and the open issues for the area. For each significant
 choice it gives the smallest change and the shape the area should have,
 recommends the smallest change unless the choice is hard to undo, and
-brings large gaps to the user to decide.
+brings large gaps to me to decide.
 
 At each milestone gate in SPEC.md, the architect also reviews the whole
 system, one area per run, for layers and boundaries that local decisions
-have bent. The user picks which findings become an epic.
+have bent. I pick which findings become an epic.
 
 The shared `epic-run` skill calls the epic's last task the closing task;
 here it is also called the fold. A fix batch's branch may be named
@@ -366,7 +371,7 @@ here it is also called the fold. A fix batch's branch may be named
 
 ## Agents on other machines
 
-In T3 Code the orchestrator can start agents on the user's other linked
+In T3 Code the orchestrator can start agents on my other linked
 machines. Each gets its own git worktree there, so several can work on one
 machine at once without touching each other's files.
 
@@ -527,13 +532,13 @@ There are four kinds of pull request:
   only after every task pull request has landed, the reviewers named in
   the `epic-run` skill have run over the epic head, every required finding
   is fixed or explicitly deferred, and the full local checks are green.
-  Only the user merges an epic pull request into `main`.
+  Only I merge an epic pull request into `main`.
 - A **documents pull request**, from a `docs/<slug>` branch into `main`,
   changes only the vision, the spec, the stack, `CLAUDE.md` or this file.
-  Only the user merges it.
+  Only I merge it.
 - A **one-off pull request**, from a `fix/<slug>` or `chore/<slug>` branch
-  into `main`, makes one small change that belongs to no epic. Only the
-  user merges it.
+  into `main`, makes one small change that belongs to no epic. Only I
+  merge it.
 
 Group small related changes into one pull request, or put them on the
 current epic branch. I merge every pull request into `main` myself. The
@@ -604,6 +609,12 @@ A release is a `v*` tag on a commit on `main`. The workflow
 `.github/workflows/release.yml` builds, pushes and attests the image
 (SPEC 14.21, ADR 0043). Only I push a release tag.
 
+To try the workflow without publishing, run it by hand
+(`workflow_dispatch`, from the Actions tab or `gh workflow run
+release.yml`). Only the `dry-run` job runs: it builds both platforms,
+builds `linux/amd64` twice to show the digests match, and pushes
+nothing.
+
 1. **Pick the version.** `vX.Y.Z` for a final, `vX.Y.Z-rc.N` for a
    release candidate. A release candidate is optional: use one when a gate
    or a hand check should run on the published image first, as Epic 11b
@@ -627,17 +638,24 @@ A release is a `v*` tag on a commit on `main`. The workflow
    linked to this public repository inherits its visibility, and only the
    web page can change it.
 5. **For a final,** the `release-page` job creates the GitHub Release with
-   a short fixed body (the image, its digest, the verify command and
-   links). I edit the real upgrade notes in by hand afterwards. Check that
+   a short fixed body: the image with its digest, the verify command, a
+   note that `gh` must be signed in and that `--format json` shows the
+   commit in `sourceRepositoryDigest`, and a link to the upgrade steps in
+   docs/OPERATOR.md. I edit the real upgrade notes in by hand afterwards. Check that
    `https://api.github.com/repos/toddawhittaker/foreman/releases/latest`
    answers the new tag, since the update check (SPEC 14.10) reads it.
 
 When something goes wrong:
 
-- **The workflow refused the tag.** The refused tag stays the highest and
-  would refuse every later tag. Delete it before the next release: lift
-  the ruleset briefly, delete the tag locally and on GitHub, and put the
-  ruleset back.
+- **The workflow refused a well-formed version tag above the current
+  highest,** because its commit is not on `main`, it does not descend
+  from the highest tag, or I rejected the approval. That tag stays the
+  highest and would refuse every later tag. Delete it before the next
+  release: lift the ruleset briefly, delete the tag locally and on
+  GitHub, and put the ruleset back. A malformed or lower tag needs
+  nothing, since it never becomes the highest.
+- **A transient failure,** such as a registry 401 or timeout or a failed
+  tag fetch, needs only "Re-run failed jobs".
 - **`attest` failed after the image was pushed.** Use "Re-run failed jobs"
   only. "Re-run all jobs" stops at the already-published check and leaves
   the image unattested.
@@ -674,7 +692,7 @@ of the same name:
 
 | Starter file | How Foreman's copy differs |
 |---|---|
-| `docs/WORKFLOW.md` | Every starter heading is kept and filled in. Foreman's own sections are "Checking a task pull request", "Real-game check", "Agents on other machines", "Where CSS goes" and this one. |
+| `docs/WORKFLOW.md` | Every starter heading is kept and filled in. Foreman's own sections are "Checking a task pull request", "Real-game check", "Agents on other machines", "Where CSS goes", "Releases" and this one. |
 | `docs/REVIEW.md` | Every starter heading is kept and filled in. |
 | `.claude/settings.json` | The starter's hooks and `attribution`, plus `gh pr merge` and the two `gh api` permissions, the model and the effort level. |
 | `.githooks/pre-commit`, `.githooks/commit-msg`, `.githooks/ai-credit.pattern`, `docs/adr/0000-template.md` | The same as the starter, so the sync says nothing about them. Keep them that way: change the shared team instead. `.github/ai-trailer-check` and its test read the pattern file; run the test after the pattern changes. |

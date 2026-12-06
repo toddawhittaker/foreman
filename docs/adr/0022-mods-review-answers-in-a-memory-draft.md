@@ -11,7 +11,7 @@ release of each mod is chosen, which mods to remove or turn off, and a
 file for a mod the portal lacks. Every link and redraw on the page had to
 carry those answers, so they travelled in the address. A favorite of 120
 mods made an address of many thousand bytes, which proxies and browsers
-refuse. Todd ruled that no address Foreman builds may be long (SPEC
+refuse. I ruled that no address Foreman builds may be long (SPEC
 17.17). Three places could hold the answers: the address (the problem), a
 table in the app database, or memory on the server.
 

@@ -661,7 +661,7 @@ metrics are in the operator guide:
 The **Users** tab lists every user, how each signs in (password, proxy or
 single sign-on) and when they were created.
 
-- **Change your password** under **Your password**, if you sign in with
+- **Change password** under **Your password**, if you sign in with
   one. It signs you out everywhere else.
 - **Delete** another user. Their sessions and API tokens stop at once.
   You cannot delete yourself.
