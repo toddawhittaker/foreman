@@ -335,7 +335,7 @@ func (s *server) mcpChangeMods(ctx context.Context, req *mcp.CallToolRequest, in
 				return nil, mcpChangeModsOut{}, s.mcpFail("turn the plan into a change", err)
 			}
 			// The picks leave once the install has installed them, not when it starts (SPEC 9.14).
-			dropPicks := func(ctx context.Context) { s.dropInstalledPicks(ctx, sum.ID, p.Form) }
+			dropPicks := func(ctx context.Context) { s.settlePicks(ctx, sum.ID, p.Form, p.Plan.Changes) }
 			res, act, err := s.mcpRun(ctx, req, sum, game.AuditMods, []string{sum.ID}, true, s.modActionThen(sum.ID, mcpActor(req), op, stop, unused, p.shownResult(), dropPicks))
 			if err != nil {
 				return nil, mcpChangeModsOut{}, err

@@ -186,27 +186,24 @@ func (s *server) savePins(ctx context.Context, worldID string, f planForm) {
 	}
 }
 
-// favoriteForm installs a favorite's mods, at its pinned versions when the
-// world is on the favorite's game line; on another line, or a game version
-// this Foreman does not support, which the page notes, each gets the newest
-// that fits (SPEC 5.12). A favorite that is gone leaves the
-// saved picks, which Generate saved from it.
+// favoriteForm is the review a favorite's link opens: the world's saved
+// picks with their pins, which Generate saved from the favorite, so the
+// picks are the one source of versions. The favorite adds only the note
+// that its game version is one this Foreman does not support, so each mod
+// gets the newest that fits (SPEC 5.12, 9.14). A favorite that is gone
+// leaves the picks without the note.
 func (s *server) favoriteForm(ctx context.Context, sum world.Summary, id string) (planForm, bool, bool) {
+	f := s.picksForm(ctx, sum.ID)
 	if s.favorites == nil {
-		return s.picksForm(ctx, sum.ID), true, true
+		return f, false, true
 	}
 	fav, _, err := s.favorites.Get(id)
 	if err != nil {
-		return s.picksForm(ctx, sum.ID), true, true
+		return f, false, true
 	}
-	f := newInstallForm()
 	if _, known := mapgen.Line(fav.GameVersion); !known || !world.SupportedGameVersion(fav.GameVersion) {
 		f.FavoriteVersion = fav.GameVersion
 	}
-	for _, m := range fav.Mods {
-		f.Names = append(f.Names, m.Name)
-	}
-	f.Versions = favoritePins(fav, sum.GameVersion)
 	return f, false, true
 }
 
@@ -600,9 +597,10 @@ func (s *server) handlePlan(w http.ResponseWriter, r *http.Request, u store.User
 		s.fail(w, r, "turn the plan into a change", err)
 		return
 	}
-	// The installed picks leave the saved ones; a refused request keeps
-	// them, and so do picks this plan did not install (SPEC 9.14).
-	dropPicks := func(ctx context.Context) { s.dropInstalledPicks(ctx, sum.ID, f) }
+	// The installed picks leave the saved ones and other changes clear the
+	// pins they make stale; a refused request keeps them all, and so do
+	// picks this plan did not install (SPEC 9.14).
+	dropPicks := func(ctx context.Context) { s.settlePicks(ctx, sum.ID, f, p.Plan.Changes) }
 	if p.StepFoot() {
 		// Step 2's install: the Mods tab shows its progress, then goes on
 		// to step 3 (SPEC 5.6). The active world too, as a first world is:
@@ -670,11 +668,24 @@ func (p ModPlanPage) shownResult() modResult {
 	return shown
 }
 
-// dropInstalledPicks takes an install's mods out of the saved picks once
-// its change has installed them, and the mods its review took out, which
-// the admin turned down (SPEC 5.12, 9.14).
-func (s *server) dropInstalledPicks(ctx context.Context, id string, f planForm) {
+// settlePicks updates the saved picks once a change has gone through. An
+// install's mods leave the picks, and so do the mods its review took out,
+// which the admin turned down (SPEC 5.12, 9.14). Any other change, such as
+// an upload or a version chosen by hand, clears the pin of each mod whose
+// release it set and keeps the pick, so a later review does not go back to
+// the old pin (SPEC 9.14).
+func (s *server) settlePicks(ctx context.Context, id string, f planForm, changes []mods.Change) {
 	if f.Kind != mods.KindInstall {
+		pins := map[string]string{}
+		for _, c := range changes {
+			switch c.Action {
+			case mods.ActInstall, mods.ActUpgrade, mods.ActDowngrade:
+				pins[c.Name] = ""
+			}
+		}
+		if err := s.store.SetModPlanVersions(ctx, id, pins); err != nil {
+			s.log.Warn("clear the pins of changed mods", "world", id, "error", err)
+		}
 		return
 	}
 	for _, name := range slices.Concat(f.Names, f.Dropped) {

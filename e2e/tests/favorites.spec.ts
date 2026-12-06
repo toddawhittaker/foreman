@@ -141,9 +141,10 @@ test("an unsupported favorite installs the newest that fits, and a mod taken out
   await expect(page.locator("#plan-panel .plan-tree__pick")).toHaveCount(0);
 });
 
-// SPEC 9.14: a version pinned on a favorite's review is saved with the
-// world's picks, so the review opened again from the Mods tab, as Continue
-// opens it, still pins it instead of taking the newest release.
+// SPEC 5.12, 9.14: a version pinned on a favorite's review is saved with
+// the world's picks, and the review reads the picks, so the same favorite
+// address opened again, or the review from the Mods tab as Continue opens
+// it, still pins it instead of going back to the favorite's version.
 test("a version pinned on a favorite's review stays pinned when the review opens again", async ({ page, foreman, fakeGame, fakePortal }) => {
   await fakePortal!.add("fp-signs", "1.0.0", ["base >= 2.0"]);
   await fakePortal!.add("fp-signs", "1.1.0", ["base >= 2.0"]);
@@ -158,13 +159,17 @@ test("a version pinned on a favorite's review stays pinned when the review opens
 
   await page.goto(`/worlds/base/mods/plan?favorite=${favID}`);
   const version = page.getByLabel("Version of fp-signs");
-  await expect(version).toHaveValue("1.0.0");
   await redrawn(page, "mod-plan", async () => {
     const reply = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/mods/plan/redraw"));
     await version.selectOption("1.1.0");
     await reply;
   });
   await expect(version).toHaveValue("1.1.0");
+
+  // Back at the same favorite address, as through the browser's history.
+  await page.goto("/worlds/base/mods");
+  await page.goto(`/worlds/base/mods/plan?favorite=${favID}`);
+  await expect(page.getByLabel("Version of fp-signs")).toHaveValue("1.1.0");
 
   await page.goto("/worlds/base/mods");
   await page.getByRole("link", { name: "Review and install 1 mod" }).click();

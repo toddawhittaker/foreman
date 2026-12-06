@@ -212,6 +212,8 @@ func TestUnsupportedFavoriteVersionInstallsTheNewestThatFits(t *testing.T) {
 	}
 	g.portal.AddZip(names[0], "1.1.0")
 	id := g.world20("Old fav")
+	// Generate saves the names without pins, as the version is unsupported.
+	g.pick(id, names...)
 	code, body := g.getStatus(planPath(id, url.Values{favoriteQuery: {favID}}))
 	if code != http.StatusOK {
 		t.Fatalf("review %d\n%.2000s", code, body)
