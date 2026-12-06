@@ -206,6 +206,24 @@ test.describe("with the fake game", () => {
     await expect(field(page)).toHaveValue("hello");
   });
 
+  test("a send that fails after a live swap elsewhere keeps its text", async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route("**/worlds/base/chat", async (route) => {
+      await held;
+      await route.abort();
+    });
+    await field(page).fill("lost?");
+    await field(page).press("Enter");
+    await expect(field(page)).toHaveValue("");
+    // The live stream swaps another region while the send is in flight,
+    // as a facts event does; htmx fires afterSwap for it.
+    await page.locator('[sse-swap="facts"]').evaluate((el) => el.dispatchEvent(new CustomEvent("htmx:afterSwap", { bubbles: true, detail: { target: el, elt: el } })));
+    release();
+    await expect(field(page)).toHaveValue("lost?", live);
+  });
+
   test("an empty, a long and a multi-line message are refused", async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!);
     await send(page, "   ");

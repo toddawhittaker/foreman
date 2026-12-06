@@ -260,7 +260,10 @@
     const f = chatField();
     chatTyped = f && f.value !== "" ? { value: f.value, start: f.selectionStart, end: f.selectionEnd, focused: document.activeElement === f } : null;
   });
-  document.addEventListener("htmx:afterSwap", () => {
+  // Only the chat panel's own answer ends a send; a live swap of another
+  // region meanwhile must not drop the words a failed send puts back.
+  document.addEventListener("htmx:afterSwap", (e) => {
+    if (e.detail.target?.id !== "chat-panel") return;
     const typed = chatTyped;
     chatTyped = null;
     chatSent = null;
