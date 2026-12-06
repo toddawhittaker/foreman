@@ -241,6 +241,42 @@
     if (closing && !document.getElementById("result-undo") && e.target.querySelector(".server-actions")) focusFirstControl();
   });
 
+  // Chat (SPEC 8.5): the field empties as a message goes, so the next can be
+  // typed while it is sent. The answer swaps the whole panel, field
+  // included; what was typed meanwhile is put back with its caret, and a
+  // refused message comes back only into a field left empty. A send that
+  // gets no answer puts its words back into an empty field.
+  let chatSent = null;
+  let chatTyped = null;
+  const chatField = () => document.getElementById("chat-message");
+  document.addEventListener("htmx:beforeRequest", (e) => {
+    const f = chatField();
+    if (!f || !e.detail.elt?.closest?.("#chat-panel")) return;
+    chatSent = f.value;
+    f.value = "";
+  });
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    if (e.detail.target?.id !== "chat-panel") return;
+    const f = chatField();
+    chatTyped = f && f.value !== "" ? { value: f.value, start: f.selectionStart, end: f.selectionEnd, focused: document.activeElement === f } : null;
+  });
+  document.addEventListener("htmx:afterSwap", () => {
+    const typed = chatTyped;
+    chatTyped = null;
+    chatSent = null;
+    const f = chatField();
+    if (!typed || !f) return;
+    f.value = typed.value;
+    if (typed.focused) f.focus({ preventScroll: true });
+    f.setSelectionRange(typed.start, typed.end);
+  });
+  document.addEventListener("htmx:afterRequest", (e) => {
+    if (e.detail.successful || chatSent === null || !e.detail.elt?.closest?.("#chat-panel")) return;
+    const f = chatField();
+    if (f && f.value === "") f.value = chatSent;
+    chatSent = null;
+  });
+
   // The mods notice is a status region and loads again after each operation
   // (SPEC 9.3). Swapping in the same content would have a screen reader read
   // it again, so an unchanged answer is dropped. Both sides go through the
