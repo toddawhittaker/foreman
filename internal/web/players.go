@@ -174,6 +174,9 @@ type PlayerActionPage struct {
 	// Online is true when the player is known to be in the game, Gone when
 	// they are known not to be. Neither when the game cannot say.
 	Online, Gone bool
+	// Stopped is true for a ban while no game runs: Foreman writes the
+	// world's ban list after the settings snapshot (SPEC 8.3).
+	Stopped bool
 	// Error says why nothing can be sent now, for one that the game is not
 	// running; the page then has no button.
 	Error       i18n.Msg
@@ -185,6 +188,9 @@ type PlayerActionPage struct {
 func (p PlayerActionPage) Will() []i18n.Msg {
 	if !p.IsBan() {
 		return []i18n.Msg{i18n.M("players.kick.will_disconnect", "name", p.Name), i18n.M("players.kick.no_snapshot")}
+	}
+	if p.Stopped {
+		return []i18n.Msg{i18n.M("players.ban.will_list", "name", p.Name), i18n.M("players.ban.snapshot_first")}
 	}
 	var will []i18n.Msg
 	if !p.Gone {
@@ -243,6 +249,9 @@ func (s *server) handlePlayerConfirm(w http.ResponseWriter, r *http.Request, u s
 	q := r.URL.Query()
 	p, valid := s.playerConfirmPage(r.Context(), sum, action, q.Get("name"))
 	p.Return = returnPath(q.Get(returnField))
+	if action == game.PlayerBan && !p.Error.IsZero() && s.playerMode(sum) == playerModeFiles {
+		p.Error, p.Stopped, p.Gone = i18n.Msg{}, true, true
+	}
 	if !valid {
 		s.playerResults.put(u.ID, PlayerResult{WorldID: sum.ID, WorldName: sum.Name, Action: action, Name: p.Name,
 			Error: i18n.M("players.error.name", "max", gamesettings.MaxNameBytes), NameError: true, Return: p.Back()})
@@ -291,7 +300,13 @@ func (s *server) handlePlayerAction(w http.ResponseWriter, r *http.Request, u st
 	if action == game.PlayerUnban {
 		res.Reason = s.banReason(sum.ID, name)
 	}
-	reply, err := s.game.Player(r.Context(), sum.ID, actor(u), action, name, reason)
+	var reply string
+	var err error
+	if _, listed := playerListFiles[action]; listed && s.playerMode(sum) == playerModeFiles {
+		err = s.editPlayerList(r.Context(), sum, actor(u), action, name, reason)
+	} else {
+		reply, err = s.game.Player(r.Context(), sum.ID, actor(u), action, name, reason)
+	}
 	res.Reply = reply
 	if errors.Is(err, game.ErrPlayerReason) && action.TakesReason() {
 		p := PlayerActionPage{World: sum, Action: action, Name: name, Reason: reason, Return: back,
@@ -351,6 +366,8 @@ func (s *server) playerError(path string, sum world.Summary, name string, err er
 		return i18n.M("players.error.rcon", "name", name, "world", sum.Name), "", false
 	case errors.Is(err, game.ErrNotRunning):
 		return i18n.M("players.error.not_running", "world", sum.Name), "", false
+	case errors.Is(err, errPlayerListBroken):
+		return i18n.M("players.error.list_broken", "name", name, "world", sum.Name), "", false
 	}
 	status, msg := gameError(err)
 	if status == http.StatusInternalServerError || msg.IsZero() {

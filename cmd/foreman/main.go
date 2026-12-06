@@ -208,6 +208,9 @@ func serve(cfg *config.Config) error {
 	defer startWorker(context.Background(), games.Run)()
 
 	portalAccount, err := factorioaccount.New(factorioaccount.Account{Username: cfg.FactorioUsername, Token: cfg.FactorioToken}, cfg.SecretKey, st)
+	if err == nil {
+		portalAccount.UseChecker(factorioaccount.NewChecker())
+	}
 	if err != nil {
 		return err
 	}

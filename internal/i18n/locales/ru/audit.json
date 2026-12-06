@@ -61,6 +61,7 @@
   "audit.action.world-unarchive": "Мир разархивирован",
   "audit.empty": "Пока ничего не записано.",
   "audit.empty.filtered": "Нет записей, подходящих под эти фильтры.",
+  "audit.export": "Экспорт в CSV",
   "audit.fact.detail": "Подробности",
   "audit.fact.time": "Время",
   "audit.fact.token": "API-токен",

@@ -61,6 +61,7 @@
   "audit.action.world-unarchive": "World unarchived",
   "audit.empty": "Nothing has been recorded yet.",
   "audit.empty.filtered": "No entries match these filters.",
+  "audit.export": "Export CSV",
   "audit.fact.detail": "Detail",
   "audit.fact.time": "Time",
   "audit.fact.token": "API token",

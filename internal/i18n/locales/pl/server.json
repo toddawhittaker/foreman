@@ -193,6 +193,7 @@
   "server.step.apply_mods": "Zmień modyfikacje",
   "server.done.box": "{message} Zakończono o {time}.",
   "server.done.stop": "Serwer jest zatrzymany.",
+  "server.done.restart_scheduled": "Zrestartowano zgodnie z harmonogramem restartów.",
   "server.cancel_stop": "Anuluj zatrzymanie",
   "server.op.start_refused": "Uruchomienie odrzucone",
   "server.op.start_failed": "Uruchomienie się nie powiodło",

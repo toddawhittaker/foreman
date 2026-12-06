@@ -14,6 +14,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/notify"
 	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/telemetry"
+	"github.com/toddawhittaker/foreman/internal/world"
 )
 
 // fakeGame is the controller as the schedule sees it. A restart runs until
@@ -265,12 +266,13 @@ func TestRunsWhenNobodyIsOnline(t *testing.T) {
 		}
 	})
 	x.g.finish(nil)
-	st = x.waitPhase(PhaseNone)
-	if !st.Next.Equal(at(4, 0).AddDate(0, 0, 1)) {
-		t.Errorf("next = %v, want tomorrow 04:00", st.Next)
+	// The Server page says it ran until the next set time (SPEC 7.12).
+	st = x.waitPhase(PhaseRestarted)
+	if !st.Next.Equal(at(4, 0).AddDate(0, 0, 1)) || st.WorldID != "w1" || st.RestartedAt.IsZero() {
+		t.Errorf("state = %+v, want restarted on w1, next tomorrow 04:00", st)
 	}
 	got := x.emits.all()
-	if len(got) != 1 || got[0].Event != notify.ScheduledRestart || got[0].Skipped || got[0].World != (notify.World{ID: "w1", Name: "Family base"}) {
+	if len(got) != 1 || got[0].Event != notify.ScheduledRestart || got[0].Outcome != notify.RestartRan || got[0].World != (notify.World{ID: "w1", Name: "Family base"}) {
 		t.Errorf("events = %+v, want one scheduled restart that ran", got)
 	}
 	counted(1)
@@ -315,7 +317,7 @@ func TestWaitsForNobodyOnlineThenRuns(t *testing.T) {
 	}
 	x.g.waitEntered(t)
 	x.g.finish(nil)
-	x.waitPhase(PhaseNone)
+	x.waitPhase(PhaseRestarted)
 }
 
 func TestSkipsWhenPlayersStayPastTheLimit(t *testing.T) {
@@ -333,7 +335,7 @@ func TestSkipsWhenPlayersStayPastTheLimit(t *testing.T) {
 		t.Fatalf("state = %+v, want skipped for players, next tomorrow", st)
 	}
 	got := x.emits.all()
-	if len(got) != 1 || !got[0].Skipped || got[0].Event != notify.ScheduledRestart {
+	if len(got) != 1 || got[0].Outcome != notify.RestartSkipped || got[0].Event != notify.ScheduledRestart {
 		t.Errorf("events = %+v, want one skipped scheduled restart", got)
 	}
 	if r, _ := x.g.count(); r != 0 {
@@ -364,7 +366,7 @@ func TestLimitZeroSkipsAtOnce(t *testing.T) {
 	if st := x.s.State(); st.Phase != PhaseSkipped || st.Reason != SkipPlayers {
 		t.Fatalf("state = %+v, want skipped at once", st)
 	}
-	if got := x.emits.all(); len(got) != 1 || !got[0].Skipped {
+	if got := x.emits.all(); len(got) != 1 || got[0].Outcome != notify.RestartSkipped {
 		t.Errorf("events = %+v", got)
 	}
 }
@@ -377,7 +379,7 @@ func TestLimitZeroRunsWhenNobodyIsOnline(t *testing.T) {
 	}
 	x.g.waitEntered(t)
 	x.g.finish(nil)
-	x.waitPhase(PhaseNone)
+	x.waitPhase(PhaseRestarted)
 }
 
 func TestRCONFailureCountsAsSomeoneOnline(t *testing.T) {
@@ -438,7 +440,7 @@ func TestJoinDuringTheCountdownCancelsAndWaitsAgain(t *testing.T) {
 	}
 	x.g.waitEntered(t)
 	x.g.finish(nil)
-	x.waitPhase(PhaseNone)
+	x.waitPhase(PhaseRestarted)
 	if r, c := x.g.count(); r != 2 || c != 1 {
 		t.Errorf("restarts, cancels = %d, %d; want 2, 1", r, c)
 	}
@@ -454,9 +456,8 @@ func TestAnAdminsCancelSkipsToday(t *testing.T) {
 	if st.Reason != SkipAdmin {
 		t.Errorf("reason = %q, want admin", st.Reason)
 	}
-	// The skipped message says players stayed online, so none is sent.
-	if got := x.emits.all(); len(got) != 0 {
-		t.Errorf("events = %+v, want none for an admin's cancel", got)
+	if got := x.emits.all(); len(got) != 1 || got[0].Outcome != notify.RestartCancelled || got[0].World.ID != "w1" {
+		t.Errorf("events = %+v, want one cancelled scheduled restart", got)
 	}
 	x.stepAt(at(4, 30))
 	if r, _ := x.g.count(); r != 1 {
@@ -466,7 +467,8 @@ func TestAnAdminsCancelSkipsToday(t *testing.T) {
 }
 
 func TestAFailedRestartEndsTheDay(t *testing.T) {
-	counted := countOutcome(t, telemetry.RestartDone)
+	done := countOutcome(t, telemetry.RestartDone)
+	failed := countOutcome(t, telemetry.RestartFailed)
 	x := newRig(t, at(3, 0), nightly(1))
 	x.stepAt(at(4, 0))
 	x.g.waitEntered(t)
@@ -476,7 +478,45 @@ func TestAFailedRestartEndsTheDay(t *testing.T) {
 	if r, _ := x.g.count(); r != 1 {
 		t.Error("tried again the same day")
 	}
-	counted(0)
+	if got := x.emits.all(); len(got) != 1 || got[0].Outcome != notify.RestartFailed || got[0].World.ID != "w1" {
+		t.Errorf("events = %+v, want one failed scheduled restart", got)
+	}
+	done(0)
+	failed(1)
+}
+
+// A check that refuses the restart before it touches the game is no failure:
+// the game kept running, so the message is not urgent, names the check's
+// id and never its text (SPEC 7.12, 8.11).
+func TestARefusedRestartIsNoFailure(t *testing.T) {
+	failed := countOutcome(t, telemetry.RestartFailed)
+	refused := countOutcome(t, telemetry.RestartRefused)
+	x := newRig(t, at(3, 0), nightly(1))
+	x.stepAt(at(4, 0))
+	x.g.waitEntered(t)
+	x.g.finish(game.Refusal(&game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Kind: world.ProblemModMissing, Text: "secret detail"}}}}))
+	x.waitPhase(PhaseNone)
+	got := x.emits.all()
+	if len(got) != 1 || got[0].Outcome != notify.RestartRefused || got[0].Reason != string(world.ProblemModMissing) || got[0].World.ID != "w1" {
+		t.Errorf("events = %+v, want one refused scheduled restart with the check's id", got)
+	}
+	failed(0)
+	refused(1)
+}
+
+// A game that stopped or crashed after the last look makes the restart
+// refuse and do nothing: that ends the day, and is no failure (SPEC 7.12).
+func TestARestartRefusedForAStoppedGameIsNoFailure(t *testing.T) {
+	failed := countOutcome(t, telemetry.RestartFailed)
+	x := newRig(t, at(3, 0), nightly(1))
+	x.stepAt(at(4, 0))
+	x.g.waitEntered(t)
+	x.g.finish(game.ErrNotRunning)
+	x.waitPhase(PhaseNone)
+	if got := x.emits.all(); len(got) != 0 {
+		t.Errorf("events = %+v, want none", got)
+	}
+	failed(0)
 }
 
 func TestARestartByHandEndsTheWait(t *testing.T) {
@@ -520,7 +560,7 @@ func TestWaitsWhileAnotherOperationRuns(t *testing.T) {
 	}
 	x.g.waitEntered(t)
 	x.g.finish(nil)
-	x.waitPhase(PhaseNone)
+	x.waitPhase(PhaseRestarted)
 }
 
 func TestAMissedRestartIsNotMadeUp(t *testing.T) {
@@ -544,7 +584,19 @@ func TestAMissedRestartIsNotMadeUp(t *testing.T) {
 	if got := y.s.State().Next; !got.Equal(at(4, 0).AddDate(0, 0, 1)) {
 		t.Errorf("next = %v, want tomorrow", got)
 	}
-	counted(1)
+	if got := y.emits.all(); len(got) != 1 || got[0].Outcome != notify.RestartMissed || got[0].World != (notify.World{ID: "w1", Name: "Family base"}) {
+		t.Errorf("events = %+v, want one missed scheduled restart", got)
+	}
+
+	// Missed means Foreman did not act at the time, whatever the game's state
+	// on waking: it is sent and counted the same way.
+	z := newRig(t, at(3, 0), nightly(1))
+	z.g.set(func(f *fakeGame) { f.status.State = game.StateStopped })
+	z.stepAt(at(4, 0).Add(missedAfter + time.Minute))
+	if got := z.emits.all(); len(got) != 1 || got[0].Outcome != notify.RestartMissed {
+		t.Errorf("events = %+v, want one missed scheduled restart for a game stopped since", got)
+	}
+	counted(2)
 }
 
 func TestTurningOffEndsAWait(t *testing.T) {
@@ -636,8 +688,8 @@ func TestAWaitPastItsLimitIsNotMadeUp(t *testing.T) {
 	if st := x.s.State(); st.Phase != PhaseSkipped || st.Reason != SkipMissed {
 		t.Errorf("state = %+v, want skipped as missed", st)
 	}
-	if len(x.emits.all()) != 0 {
-		t.Error("an event was sent for a missed wait; its message names players")
+	if got := x.emits.all(); len(got) != 1 || got[0].Outcome != notify.RestartMissed || got[0].World.ID != "w1" {
+		t.Errorf("events = %+v, want one missed scheduled restart", got)
 	}
 	counted(1)
 }
@@ -652,7 +704,7 @@ func TestLimitZeroRunsWhenALittleLate(t *testing.T) {
 	}
 	x.g.waitEntered(t)
 	x.g.finish(nil)
-	x.waitPhase(PhaseNone)
+	x.waitPhase(PhaseRestarted)
 }
 
 // After a long suspend the next restart is the next one after now, not a

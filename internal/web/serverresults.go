@@ -12,6 +12,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/modportal"
 	"github.com/toddawhittaker/foreman/internal/mods"
+	"github.com/toddawhittaker/foreman/internal/schedule"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -562,6 +563,9 @@ func (p ServerPage) resultToasts() []Toast {
 	if d, at := p.downloaded(); !d.IsZero() {
 		out = append(out, Toast{Text: d, Key: resultKey("download", at)})
 	}
+	if at, ok := p.scheduleRestarted(); ok {
+		out = append(out, Toast{Text: i18n.M("server.done.box", "message", i18n.M("server.done.restart_scheduled"), "time", momentUTC(at)), Key: resultKey("scheduled", at)})
+	}
 	// The load after the admin's own action came with ownResultQuery, and
 	// the reload after a switch with movedParam; once a toast shows, they
 	// leave the address, so a reload shows none.
@@ -569,6 +573,17 @@ func (p ServerPage) resultToasts() []Toast {
 		out[i].Drop = dropOwnResult
 	}
 	return out
+}
+
+// scheduleRestarted is when today's scheduled restart of this world ended,
+// for its Done message, unless another operation or a newer result has the
+// card (SPEC 7.12, DESIGN 8.15).
+func (p ServerPage) scheduleRestarted() (time.Time, bool) {
+	at := p.Schedule.RestartedAt
+	if !p.scheduleHere(schedule.PhaseRestarted) || p.Busy() || (p.HaveResult && p.Result.At.After(at)) {
+		return time.Time{}, false
+	}
+	return at, true
 }
 
 // dropOwnResult is the parameters a result toast takes out of the address.

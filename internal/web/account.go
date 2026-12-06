@@ -33,9 +33,10 @@ const maxAccountFieldChars = 256
 
 // The two things the form can do, and the two results the page can report.
 const (
-	accountActionRemove = "remove"
-	accountDoneSaved    = "saved"
-	accountDoneRemoved  = "removed"
+	accountActionRemove  = "remove"
+	accountDoneSaved     = "saved"
+	accountDoneUnchecked = "saved-unchecked"
+	accountDoneRemoved   = "removed"
 )
 
 // AccountPage is the factorio.com account page (SPEC 9.11, 11.4). It holds
@@ -47,8 +48,10 @@ type AccountPage struct {
 	UpdatedAt time.Time
 	UpdatedBy string
 	// Return is a local path to go back to after saving (SPEC 14.17).
-	Return        string
-	Done          i18n.Msg
+	Return string
+	Done   i18n.Msg
+	// Unchecked is set after a save factorio.com could not be asked about.
+	Unchecked     bool
 	Error         i18n.Msg
 	UsernameError i18n.Msg
 	TokenError    i18n.Msg
@@ -78,8 +81,46 @@ func (p AccountPage) Problems() []Problem {
 // so the person types both again (SPEC 11.4).
 func (p AccountPage) Retype() bool { return !p.UsernameError.IsZero() || !p.TokenError.IsZero() }
 
+// RemovePath is the confirmation step of Remove (DESIGN 7.4), keeping the
+// page to go back to.
+func (p AccountPage) RemovePath() string {
+	if p.Return == "" {
+		return pathAccountRemove
+	}
+	return pathAccountRemove + "?" + url.Values{"return": {p.Return}}.Encode()
+}
+
+// pathAccountRemove asks before the stored account is removed (SPEC 9.11).
+const pathAccountRemove = PathAccount + "/remove"
+
+// AccountRemovePage confirms removing the stored account (DESIGN 7.4). The
+// form posts to the account page, which removes it.
+type AccountRemovePage struct {
+	Return string
+}
+
+func (AccountRemovePage) templateName() string { return "accountremove" }
+func (AccountRemovePage) navItem() string      { return generalPath() }
+
+// Path is where the confirming form posts.
+func (AccountRemovePage) Path() string { return PathAccount }
+
+// BackPath is Cancel: the account page, keeping the page beyond it.
+func (p AccountRemovePage) BackPath() string {
+	if p.Return == "" {
+		return PathAccount
+	}
+	return PathAccount + "?" + url.Values{"return": {p.Return}}.Encode()
+}
+
+// Will lists what removing does.
+func (AccountRemovePage) Will() []i18n.Msg {
+	return []i18n.Msg{i18n.M("account.remove.will.delete"), i18n.M("account.remove.will.downloads")}
+}
+
 func (s *server) accountRoutes() {
 	s.mux.HandleFunc("GET "+PathAccount, s.requireUser(s.handleAccountForm))
+	s.mux.HandleFunc("GET "+pathAccountRemove, s.requireUser(s.handleAccountRemoveForm))
 	s.mux.HandleFunc("POST "+PathAccount, s.requireUser(s.handleAccount))
 }
 
@@ -103,10 +144,28 @@ func (s *server) handleAccountForm(w http.ResponseWriter, r *http.Request, u sto
 	switch r.URL.Query().Get("done") {
 	case accountDoneSaved:
 		p.Done = i18n.M("account.done.saved")
+	case accountDoneUnchecked:
+		p.Done = i18n.M("account.done.saved_unchecked")
 	case accountDoneRemoved:
 		p.Done = i18n.M("account.done.removed")
 	}
 	s.page(w, r, http.StatusOK, u.Username, p)
+}
+
+// handleAccountRemoveForm asks before removing. With nothing stored there
+// is nothing to ask about, so it goes back to the account page.
+func (s *server) handleAccountRemoveForm(w http.ResponseWriter, r *http.Request, u store.User) {
+	p, err := s.accountState(r.Context())
+	if err != nil {
+		s.fail(w, r, "read the factorio.com account", err)
+		return
+	}
+	confirm := AccountRemovePage{Return: returnPath(r.URL.Query().Get("return"))}
+	if !p.Stored() && !p.Unreadable() {
+		http.Redirect(w, r, confirm.BackPath(), http.StatusSeeOther)
+		return
+	}
+	s.page(w, r, http.StatusOK, u.Username, confirm)
 }
 
 // checkAccountField trims v and returns a problem in plain words, or a zero
@@ -144,7 +203,19 @@ func (s *server) setAccount(ctx context.Context, by game.Actor, username, token 
 		p.UsernameError, p.TokenError = usernameProblem, tokenProblem
 		return p, nil
 	}
-	err = s.account.Set(ctx, factorioaccount.Account{Username: secret.New(username), Token: secret.New(token)}, by.Username)
+	acct := factorioaccount.Account{Username: secret.New(username), Token: secret.New(token)}
+	// A token factorio.com refuses is never saved; one it could not be asked
+	// about is saved, and the page says so (SPEC 9.11).
+	switch err := s.account.Check(ctx, acct); {
+	case p.refused(err):
+		return p, nil
+	case errors.Is(err, factorioaccount.ErrRejected):
+		p.TokenError = i18n.M("account.token.rejected")
+		return p, nil
+	case err != nil:
+		p.Unchecked = true
+	}
+	err = s.account.Set(ctx, acct, by.Username)
 	if p.refused(err) {
 		return p, nil
 	}
@@ -203,7 +274,11 @@ func (s *server) handleAccount(w http.ResponseWriter, r *http.Request, u store.U
 		return
 	}
 	p, err := s.setAccount(r.Context(), actor(u), r.PostFormValue("username"), r.PostFormValue("token"))
-	s.accountAnswer(w, r, u, p, err, ret, "store the factorio.com account", accountDoneSaved)
+	done := accountDoneSaved
+	if p.Unchecked {
+		done = accountDoneUnchecked
+	}
+	s.accountAnswer(w, r, u, p, err, ret, "store the factorio.com account", done)
 }
 
 // accountAnswer shows a refused change on the page, fails on a real error,
@@ -219,7 +294,7 @@ func (s *server) accountAnswer(w http.ResponseWriter, r *http.Request, u store.U
 		s.page(w, r, http.StatusBadRequest, u.Username, p)
 	case !p.Error.IsZero():
 		s.page(w, r, http.StatusConflict, u.Username, p)
-	case done == accountDoneSaved && ret != "":
+	case (done == accountDoneSaved || done == accountDoneUnchecked) && ret != "":
 		http.Redirect(w, r, ret, http.StatusSeeOther)
 	default:
 		http.Redirect(w, r, accountDoneURL(done, ret), http.StatusSeeOther)

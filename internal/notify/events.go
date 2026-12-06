@@ -40,6 +40,28 @@ func (e Event) Known() bool {
 	return false
 }
 
+// RestartOutcome is how a scheduled restart ended, for ScheduledRestart
+// (SPEC 7.12). The values are part of the generic webhook body.
+type RestartOutcome string
+
+// The outcomes of a scheduled restart.
+const (
+	RestartRan RestartOutcome = "ran"
+	// RestartSkipped: players stayed online past the wait limit.
+	RestartSkipped RestartOutcome = "skipped"
+	// RestartFailed: the restart stopped the game and did not end with it
+	// running again.
+	RestartFailed RestartOutcome = "failed"
+	// RestartRefused: a check refused the restart before it touched the
+	// game, which kept running. Reason holds the check's id when it has one.
+	RestartRefused RestartOutcome = "refused"
+	// RestartCancelled: an admin pressed Cancel stop during its countdown.
+	RestartCancelled RestartOutcome = "cancelled"
+	// RestartMissed: Foreman was paused or stalled at the set time, as on a
+	// suspended host, and woke too late to act; it is not made up.
+	RestartMissed RestartOutcome = "missed"
+)
+
 // World names the world an event happened in.
 type World struct {
 	ID   string
@@ -64,8 +86,8 @@ type Message struct {
 	Player string
 	// Reason is the stable id of a crash's cause, when one is known.
 	Reason string
-	// Skipped is true when a scheduled restart did not run.
-	Skipped bool
+	// Outcome is how a scheduled restart ended.
+	Outcome RestartOutcome
 	// FreeBytes is the free disk space, for LowDisk.
 	FreeBytes uint64
 	// Token is the token a TokenExpiring message is about. That event has

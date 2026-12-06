@@ -193,6 +193,7 @@
   "server.step.apply_mods": "Změnit mody",
   "server.done.box": "{message} Dokončeno v {time}.",
   "server.done.stop": "Server je zastaven.",
+  "server.done.restart_scheduled": "Restartováno podle plánu restartů.",
   "server.cancel_stop": "Zrušit zastavení",
   "server.op.start_refused": "Spuštění odmítnuto",
   "server.op.start_failed": "Spuštění selhalo",

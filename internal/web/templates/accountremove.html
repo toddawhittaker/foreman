@@ -1,0 +1,29 @@
+{{define "title"}}{{t "account.remove.question"}}{{end}}
+
+{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") .Page.BackPath (t "account.title"))}}{{end}}
+{{define "head-title"}}{{t "account.remove.question"}}{{end}}
+{{define "head-nav"}}{{template "settings-tabs" "account"}}{{end}}
+
+{{define "content" -}}
+{{template "pagehead" $}}
+{{with .Page}}
+<section class="confirm">
+  <p>{{t "common.confirm.will"}}</p>
+  <ul>
+    {{- range .Will}}
+    <li>{{msg .}}</li>
+    {{- end}}
+  </ul>
+  <form method="post" action="{{.Path}}" novalidate>
+    <input type="hidden" name="action" value="remove">
+    {{- with .Return}}
+    <input type="hidden" name="return" value="{{.}}">
+    {{- end}}
+    <div class="actions">
+      <a href="{{.BackPath}}">{{t "account.remove.cancel"}}</a>
+      <button type="submit" class="button button--danger" id="act-account-remove-confirm">{{t "account.remove"}}</button>
+    </div>
+  </form>
+</section>
+{{- end}}
+{{- end}}

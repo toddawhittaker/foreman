@@ -181,6 +181,7 @@
   "server.step.apply_mods": "更改模组",
   "server.done.box": "{message} 完成于 {time}。",
   "server.done.stop": "服务器已停止。",
+  "server.done.restart_scheduled": "已按重启计划重启。",
   "server.cancel_stop": "取消停止",
   "server.op.start_refused": "启动被拒绝",
   "server.op.start_failed": "启动失败",

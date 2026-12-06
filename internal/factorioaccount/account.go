@@ -62,6 +62,9 @@ type Service struct {
 	box  *secret.Box
 	rows Rows
 	now  func() time.Time
+	// checker asks factorio.com whether a saved account works; nil asks
+	// nothing.
+	checker *Checker
 }
 
 // New builds a Service. env is the account from the environment (both
@@ -124,8 +127,24 @@ func (s *Service) Get(ctx context.Context) (Account, Source, Meta, error) {
 	return Account{Username: secret.New(w.Username), Token: secret.New(w.Token)}, Stored, meta, nil
 }
 
-// Set stores the account, sealed, recording who saved it. The token is not
-// checked against factorio.com.
+// UseChecker makes Check ask factorio.com through c (SPEC 9.11).
+func (s *Service) UseChecker(c *Checker) { s.checker = c }
+
+// Check asks factorio.com whether acct works, as Checker.Check says; with
+// no checker it asks nothing and returns nil. An account that could not be
+// stored is refused first, with Set's error, and factorio.com is not asked:
+// a save must not tell anyone whether a pair is valid.
+func (s *Service) Check(ctx context.Context, acct Account) error {
+	if err := s.canChange(); err != nil {
+		return err
+	}
+	if s.checker == nil {
+		return nil
+	}
+	return s.checker.Check(ctx, acct)
+}
+
+// Set stores the account, sealed, recording who saved it. Check it first.
 func (s *Service) Set(ctx context.Context, acct Account, by string) error {
 	if err := s.canChange(); err != nil {
 		return err
