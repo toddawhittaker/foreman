@@ -20,7 +20,7 @@ import (
 //	new Intl.NumberFormat(locale, {notation: "compact", maximumFractionDigits: 1}).format(n)
 //	new Intl.NumberFormat(locale, {style: "percent", maximumFractionDigits: 0}).format(v)
 //
-// the formats preview.js writes the page's labels with, and pasted here,
+// the formats previewamounts.js writes the page's labels with, and pasted here,
 // so a downloaded picture's labels read as the page's (SPEC 5.6).
 var browserAmounts = map[i18n.Locale][]struct {
 	n    int64

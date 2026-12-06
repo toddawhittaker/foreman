@@ -23,7 +23,7 @@ func sweptAudit(t *testing.T, hn *harness, ages ...time.Duration) []string {
 			t.Fatal(err)
 		}
 	}
-	hn.generalServer().sweepOnce(ctx, oneDay)
+	hn.h.(*Handler).srv.sweepOnce(ctx)
 	list, err := hn.store.ListAudit(ctx, store.AuditFilter{Limit: 100})
 	if err != nil {
 		t.Fatal(err)

@@ -27,6 +27,7 @@ type Sessions interface {
 	SessionUser(ctx context.Context, tokenHash string) (userID int64, lastSeen time.Time, found bool, err error)
 	TouchSession(ctx context.Context, tokenHash string, now time.Time) error
 	DeleteSession(ctx context.Context, tokenHash string) error
+	DeleteSessionsIdleSince(ctx context.Context, cutoff time.Time) (int64, error)
 }
 
 // SessionManager issues, checks and ends sessions (SPEC 12.8).
@@ -159,4 +160,15 @@ func (m *SessionManager) End(ctx context.Context, w http.ResponseWriter, r *http
 		return fmt.Errorf("auth: delete session: %w", err)
 	}
 	return nil
+}
+
+// DeleteIdle deletes the sessions unused for longer than the idle limit and
+// returns how many went. Lookup and Check already refuse them; this only
+// keeps the table small (SPEC 12.8).
+func (m *SessionManager) DeleteIdle(ctx context.Context) (int64, error) {
+	n, err := m.store.DeleteSessionsIdleSince(ctx, m.now().Add(-m.idle))
+	if err != nil {
+		return 0, fmt.Errorf("auth: delete idle sessions: %w", err)
+	}
+	return n, nil
 }

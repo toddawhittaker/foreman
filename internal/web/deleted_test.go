@@ -135,12 +135,12 @@ func TestSweepPurgesDeletedWorldsAfterThirtyDays(t *testing.T) {
 	hn, _, id := deletedSecond(t)
 	srv := hn.h.(*Handler).srv
 	hn.clock.Advance(world.PurgeAfter - time.Second)
-	srv.sweepOnce(context.Background(), time.Hour)
+	srv.sweepOnce(context.Background())
 	if snaps, _ := hn.worlds.Snapshots(id); len(snaps) != 1 || len(auditsOf(t, hn, AuditWorldPurge)) != 0 {
 		t.Fatalf("purged before 30 days: %v", snaps)
 	}
 	hn.clock.Advance(time.Second)
-	srv.sweepOnce(context.Background(), time.Hour)
+	srv.sweepOnce(context.Background())
 	if snaps, _ := hn.worlds.Snapshots(id); len(snaps) != 0 {
 		t.Errorf("snapshots left at 30 days: %v", snaps)
 	}
@@ -162,12 +162,12 @@ func TestSweepGivesLegacyDeletedWorldsThirtyDays(t *testing.T) {
 	}
 	hn.clock.Advance(365 * 24 * time.Hour)
 	srv := hn.h.(*Handler).srv
-	srv.sweepOnce(context.Background(), time.Hour)
+	srv.sweepOnce(context.Background())
 	if snaps, _ := hn.worlds.Snapshots(id); len(snaps) != 1 {
 		t.Fatalf("a legacy world was purged on first sight: %v", snaps)
 	}
 	hn.clock.Advance(world.PurgeAfter)
-	srv.sweepOnce(context.Background(), time.Hour)
+	srv.sweepOnce(context.Background())
 	if snaps, _ := hn.worlds.Snapshots(id); len(snaps) != 0 {
 		t.Errorf("not purged 30 days after first sight: %v", snaps)
 	}
@@ -202,7 +202,7 @@ func TestSweepRecordsAFailingPurgeOnce(t *testing.T) {
 	srv := hn.h.(*Handler).srv
 	hn.clock.Advance(world.PurgeAfter)
 	for range 3 {
-		srv.sweepOnce(context.Background(), time.Hour)
+		srv.sweepOnce(context.Background())
 		hn.clock.Advance(time.Hour)
 	}
 	if got := auditsOf(t, hn, AuditWorldPurge); len(got) != 1 {
@@ -214,7 +214,7 @@ func TestSweepRecordsAFailingPurgeOnce(t *testing.T) {
 	if err := os.Chmod(stuck, 0o700); err != nil { //nolint:gosec // a test folder, made removable again
 		t.Fatal(err)
 	}
-	srv.sweepOnce(context.Background(), time.Hour)
+	srv.sweepOnce(context.Background())
 	if snaps, _ := hn.worlds.Snapshots(id); len(snaps) != 0 || len(auditsOf(t, hn, AuditWorldPurge)) != 1 {
 		t.Errorf("after the fault cleared: snapshots %v, audits %d", snaps, len(auditsOf(t, hn, AuditWorldPurge)))
 	}
@@ -230,7 +230,7 @@ func TestSweepDoesNotLogABusyPurgeAsAnError(t *testing.T) {
 	}
 	defer unlock()
 	hn.clock.Advance(world.PurgeAfter)
-	hn.h.(*Handler).srv.sweepOnce(context.Background(), time.Hour)
+	hn.h.(*Handler).srv.sweepOnce(context.Background())
 	if strings.Contains(hn.logs.String(), "purge a deleted world") {
 		t.Errorf("a busy purge was logged as an error:\n%s", hn.logs)
 	}
@@ -249,7 +249,7 @@ func TestSweepTimesDeletedWorldsAtStart(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	hn.h.(*Handler).Sweep(ctx, time.Hour)
+	hn.h.(*Handler).Sweep(ctx)
 	if _, err := os.Stat(record); err != nil {
 		t.Errorf("not timed at start: %v", err)
 	}

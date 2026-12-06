@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -38,7 +39,7 @@ func TestResetPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Only the first line counts: later lines, valid or not, are ignored.
-	if err := resetPassword(ctx, st, "alice", strings.NewReader("a new passphrase\r\nshort\nanother long line here\n"), now); err != nil {
+	if err := resetPassword(ctx, st, "alice", strings.NewReader("a new passphrase\r\nshort\nanother long line here\n"), io.Discard, now); err != nil {
 		t.Fatal(err)
 	}
 	got, _, _ := st.UserByUsername(ctx, "alice")
@@ -73,7 +74,7 @@ func TestResetPasswordRefusals(t *testing.T) {
 		"too long":      {"alice", strings.Repeat("x", auth.MaxPasswordBytes+1)},
 		"only the line": {"alice", "\nsecond line is ignored\n"},
 	} {
-		err := resetPassword(ctx, st, c.user, strings.NewReader(c.in), now)
+		err := resetPassword(ctx, st, c.user, strings.NewReader(c.in), io.Discard, now)
 		if err == nil {
 			t.Errorf("%s: accepted", name)
 			continue
@@ -118,7 +119,7 @@ func TestResetPasswordSaysItChangedThePasswordWhenTheAuditWriteFails(t *testing.
 		t.Fatal(err)
 	}
 
-	err = resetPassword(ctx, st, "alice", strings.NewReader("a new passphrase\n"), now)
+	err = resetPassword(ctx, st, "alice", strings.NewReader("a new passphrase\n"), io.Discard, now)
 	if err == nil {
 		t.Fatal("the failed audit write was not reported")
 	}
