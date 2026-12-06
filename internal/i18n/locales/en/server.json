@@ -425,6 +425,7 @@
   "server.start.rcon_refused": "The game did not start: the game is in game, but it refused Foreman's RCON password.",
   "server.network.unset": "FOREMAN_GAME_NETWORK must be set when Foreman runs in a container: it names the Docker network the game joins. Choose a network Foreman is on that the Docker socket proxy is not on.",
   "server.network.not_joined": "FOREMAN_GAME_NETWORK names the \"{network}\" network, but the Foreman container is not on it, so Foreman could not reach the game. Connect Foreman to that network, or name one it is on.",
+  "server.network.reserved": "FOREMAN_GAME_NETWORK names the \"{network}\" network, which a game cannot use: the game needs its own place on a Docker network it shares with Foreman.",
   "server.network.no_range": "Cannot read the address range of the \"{network}\" network from Docker, so Foreman cannot check that a game on it stays away from the Docker socket proxy and FOREMAN_TRUSTED_PROXIES. Check that Docker answers, then try again.",
   "server.network.proxy_overlap": "The game network \"{network}\" ({subnet}) overlaps FOREMAN_TRUSTED_PROXIES ({proxies}), so a game could pose as the proxy that signs users in. Use a game network outside those ranges, or narrow FOREMAN_TRUSTED_PROXIES.",
   "server.network.shared": "Foreman will not start a game on the network \"{network}\" while other containers are on it, because a game could reach them. On it now: {members}.",

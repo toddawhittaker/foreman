@@ -297,6 +297,8 @@ func networkMsg(e *game.NetworkError) i18n.Msg {
 		return i18n.M("server.network.unset")
 	case game.NetworkNotJoined:
 		return i18n.M("server.network.not_joined", "network", e.Network)
+	case game.NetworkReserved:
+		return i18n.M("server.network.reserved", "network", e.Network)
 	case game.NetworkNoRange:
 		return i18n.M("server.network.no_range", "network", e.Network)
 	case game.NetworkProxyOverlap:

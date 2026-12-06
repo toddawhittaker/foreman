@@ -410,6 +410,7 @@
   "server.start.rcon_refused": "游戏没有启动：游戏已进入游戏状态，但拒绝了 Foreman 的 RCON 密码。",
   "server.network.unset": "当 Foreman 在容器中运行时，必须设置 FOREMAN_GAME_NETWORK：它指定游戏加入的 Docker 网络。请选择 Foreman 所在、而 Docker 套接字代理不在的网络。",
   "server.network.not_joined": "FOREMAN_GAME_NETWORK 指定了网络“{network}”，但 Foreman 容器不在其中，因此 Foreman 无法连接到游戏。请把 Foreman 连接到该网络，或指定它所在的网络。",
+  "server.network.reserved": "FOREMAN_GAME_NETWORK 指定了网络“{network}”，但游戏不能使用该网络：游戏需要在与 Foreman 共享的 Docker 网络中拥有自己的位置。",
   "server.network.no_range": "无法从 Docker 读取网络“{network}”的地址范围，因此 Foreman 无法确认该网络中的游戏够不到 Docker 套接字代理和 FOREMAN_TRUSTED_PROXIES。请检查 Docker 是否有响应，然后重试。",
   "server.network.proxy_overlap": "游戏网络“{network}”（{subnet}）与 FOREMAN_TRUSTED_PROXIES（{proxies}）重叠，因此游戏可能冒充负责用户登录的代理。请使用不在这些范围内的游戏网络，或缩小 FOREMAN_TRUSTED_PROXIES。",
   "server.network.shared": "只要网络“{network}”中还有其他容器，Foreman 就不会在其上启动游戏，因为游戏可能访问它们。目前其中有：{members}。",
