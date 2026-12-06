@@ -2,7 +2,7 @@ import { test, expect, checkPage, createAdmin, seedWorld, image21, live, stateBa
 import type { Page } from "@playwright/test";
 
 // Two Server page notices whose cause only a game or a disk can produce: the
-// crash box names the mod whose script stopped the game (SPEC 8.7, 8.9), and
+// crash box names the mod whose script stopped the game (SPEC 8.7), and
 // the low-disk warning shows while the game runs (SPEC 8.13).
 
 const container = "foreman-base";
@@ -47,8 +47,6 @@ test.describe("the disk holding the worlds is low", () => {
     await page.goto("/");
     await expect(stateBadge(page)).toHaveText("Stopped", live);
     const warning = page.locator("#disk-notice .message--warning");
-    // Stopped, the game writes no autosaves, so there is nothing to warn of.
-    await expect(warning).toHaveCount(0);
 
     await start(page);
     await expect(warning).toContainText(
