@@ -50,6 +50,29 @@ test("Select all automatic says what it ticked and moves focus to it", { tag: "@
   await checkPage(page);
 });
 
+// An in-place answer keeps the scroll, but a message it draws to take focus
+// is brought into view, so the focus is never off screen (WCAG 2.4.11).
+test("the tick note that takes focus is in view after the in-place answer", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  seedSecond(foreman);
+  await takeSnapshot(page, "Only a manual one");
+  await page.goto("/worlds/second/snapshots");
+  await page.getByRole("link", { name: /^Restore Only a manual one/ }).click();
+  await page.getByRole("button", { name: "Restore snapshot" }).click();
+  await expect(page).toHaveURL(/\/worlds\/second\/snapshots$/);
+
+  await page.setViewportSize({ width: 1280, height: 400 });
+  const select = page.getByRole("button", { name: "Select all automatic", exact: true });
+  // The button just below the window, so the note drawn under it is out of view.
+  await select.evaluate((b) => window.scrollTo(0, b.getBoundingClientRect().top + window.scrollY - window.innerHeight - 10));
+  // Pressed from the keyboard, as a click would first scroll the button into view.
+  await select.evaluate((b) => b.focus({ preventScroll: true }));
+  await inPlace(page, () => page.keyboard.press("Enter"), "Select all automatic");
+  await expect(page.locator("#tick-note")).toBeFocused();
+  await expect(page.locator("#tick-note")).toBeInViewport({ ratio: 1 });
+});
+
 // With script, Select all automatic redraws the list in place: the button
 // posts the ticked boxes and swaps <main> with the list it gets back, so
 // nothing reloads and no history entry is added; hand ticks are kept, and
@@ -109,7 +132,7 @@ test("Delete selected is one Shift+Tab from the first box", { tag: "@looks" }, a
   const lastRow = (await page.locator("table.snapshot-list tbody tr").last().boundingBox())!;
   expect(bar.y).toBeGreaterThanOrEqual(lastRow.y + lastRow.height - 0.5);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/snapshots\/review\?sel=[\w-]+$/);
+  await expect(page).toHaveURL("/snapshots/review");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Delete");
 
   // On the Snapshots tab the bar comes just before the first world's list:

@@ -259,7 +259,13 @@
     const row = keptRow && document.getElementById(keptRow);
     keptRow = "";
     const at = document.activeElement;
-    if (at && at !== document.body) return;
+    if (at && at !== document.body) {
+      // A message the answer drew to take focus may lie outside the kept
+      // scroll; it is brought just into view, so what is read is also what
+      // shows (WCAG 2.4.11).
+      if (at.matches("[autofocus]")) at.scrollIntoView({ block: "nearest" });
+      return;
+    }
     const main = document.getElementById("main");
     const summary = row && row.open ? row.querySelector(":scope > summary") : null;
     const heading = summary || document.getElementById("control-heading") || (main && main.querySelector("h1"));
