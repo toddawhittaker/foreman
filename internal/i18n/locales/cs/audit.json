@@ -87,5 +87,7 @@
   "audit.older": "Starší záznamy",
   "audit.pager": "Stránky protokolu",
   "audit.title": "Protokol auditu",
-  "audit.world.deleted": "{world} (smazán)"
+  "audit.world.deleted": "{world} (smazán)",
+  "audit.action.restart-schedule-skip": "Příští plánovaný restart vynechán",
+  "audit.action.restart-schedule-undo-skip": "Vynechaný restart obnoven"
 }

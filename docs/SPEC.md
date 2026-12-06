@@ -2069,11 +2069,27 @@ chosen time zone). It runs only when nobody is online. (P1)
 
 - **One schedule for all of Foreman.** It is on a Foreman settings page
   (`/settings/restart-schedule`), beside the factorio.com account, and
-  applies to whichever world is active. It holds on or off, a daily time,
-  an IANA time zone (UTC for a new schedule) and a wait limit of 0 to 12
-  whole hours (default 1). Each save is recorded in the audit log. The
-  Server page shows the next restart, and while one is under way, its wait,
-  its countdown or its skip.
+  applies to whichever world is active. It holds on or off, a time of day,
+  the days of the week it runs on (all seven for a new schedule, and for
+  one saved before days could be chosen), an IANA time zone (UTC for a new
+  schedule) and a wait limit of 0 to 12 whole hours (default 1). The days
+  are read in the schedule's own zone, so a restart at 00:30 on Mondays in
+  Auckland is Sunday in UTC, and a day left out is never restarted. A save
+  that would leave no day ticked is refused, and saves nothing. Each save
+  is recorded in the audit log. The Server page shows the next restart,
+  and while one is under way, its wait, its countdown or its skip.
+- **Skip next restart.** The Server page, beside the next restart, and the
+  schedule page each offer "Skip next restart". It skips only the next set
+  time, and either page can undo it until that time is due; a skip or an
+  undo that arrives once the time is due changes nothing and says so. A
+  skip is offered only between restarts: while a restart waits or counts
+  down, neither page offers one. While
+  a skip is set, both pages name the skipped time and the restart after it,
+  and that later one is the "next restart" everywhere, the AI tools
+  included. The skip is stored, so it outlives a restart of Foreman; it
+  clears itself once its time passes, and saving the schedule clears it.
+  A skipped time does nothing at all: no wait, no countdown and no event.
+  Each skip and each undo is recorded in the audit log.
 - **It never starts a game.** At the set time the schedule does nothing
   unless the active world's game is running. A stopped, starting,
   stopping, crashed or crash-looping game is left alone, and the schedule

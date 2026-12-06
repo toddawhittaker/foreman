@@ -87,5 +87,7 @@
   "audit.older": "Older entries",
   "audit.pager": "Log pages",
   "audit.title": "Audit log",
-  "audit.world.deleted": "{world} (deleted)"
+  "audit.world.deleted": "{world} (deleted)",
+  "audit.action.restart-schedule-skip": "Next scheduled restart skipped",
+  "audit.action.restart-schedule-undo-skip": "Skipped restart brought back"
 }

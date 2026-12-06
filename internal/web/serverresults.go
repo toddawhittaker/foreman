@@ -619,6 +619,7 @@ func (p ServerPage) toasts() []Toast {
 	if r := p.PlayerFailed(); r != nil {
 		out = append(out, Toast{Error: true, Text: withReply(r.Error, r.Reply)})
 	}
+	out = append(out, p.ScheduleDone...)
 	return append(out, p.Restored...)
 }
 

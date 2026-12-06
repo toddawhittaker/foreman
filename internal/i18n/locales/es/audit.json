@@ -87,5 +87,7 @@
   "audit.older": "Entradas anteriores",
   "audit.pager": "Páginas del registro",
   "audit.title": "Registro de auditoría",
-  "audit.world.deleted": "{world} (borrado)"
+  "audit.world.deleted": "{world} (borrado)",
+  "audit.action.restart-schedule-skip": "Próximo reinicio programado omitido",
+  "audit.action.restart-schedule-undo-skip": "Reinicio omitido restablecido"
 }

@@ -87,5 +87,7 @@
   "audit.older": "Entrées plus anciennes",
   "audit.pager": "Pages du journal",
   "audit.title": "Journal d’audit",
-  "audit.world.deleted": "{world} (supprimé)"
+  "audit.world.deleted": "{world} (supprimé)",
+  "audit.action.restart-schedule-skip": "Prochain redémarrage planifié sauté",
+  "audit.action.restart-schedule-undo-skip": "Redémarrage sauté rétabli"
 }

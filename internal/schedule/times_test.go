@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/toddawhittaker/foreman/internal/store"
 )
 
 func zone(t *testing.T, name string) *time.Location {
@@ -50,7 +52,52 @@ func TestNextAfter(t *testing.T) {
 		{"repeated hour runs once", utc(2026, 11, 1, 5, 30), 60 + 30, ny, utc(2026, 11, 2, 6, 30)},
 		{"after the first pass, not the second", utc(2026, 11, 1, 6, 0), 60 + 30, ny, utc(2026, 11, 2, 6, 30)},
 	} {
-		if got := nextAfter(c.after, c.minute, c.loc); !got.Equal(c.want) {
+		if got := nextAfter(c.after, c.minute, store.AllDays, c.loc); !got.Equal(c.want) {
+			t.Errorf("%s: nextAfter(%v) = %v, want %v", c.name, c.after, got.UTC(), c.want)
+		}
+	}
+}
+
+// days is the weekday set of the given days.
+func days(ds ...time.Weekday) int {
+	n := 0
+	for _, d := range ds {
+		n |= 1 << d
+	}
+	return n
+}
+
+// SPEC 7.12: a day left out is skipped, and the day is read in the
+// schedule's own zone, so it holds across a change of the clocks.
+func TestNextAfterOnChosenDays(t *testing.T) {
+	ny, auckland := zone(t, "America/New_York"), zone(t, "Pacific/Auckland")
+	// 12 November 2026 is a Thursday.
+	for _, c := range []struct {
+		name   string
+		after  time.Time
+		minute int
+		days   int
+		loc    *time.Location
+		want   time.Time
+	}{
+		{"a day left out is skipped", utc(2026, 11, 12, 3, 0), 4 * 60, days(time.Friday), time.UTC, utc(2026, 11, 13, 4, 0)},
+		{"the same day a week on", utc(2026, 11, 12, 5, 0), 4 * 60, days(time.Thursday), time.UTC, utc(2026, 11, 19, 4, 0)},
+		{"today, when it is ticked", utc(2026, 11, 12, 3, 0), 4 * 60, days(time.Monday, time.Thursday), time.UTC, utc(2026, 11, 12, 4, 0)},
+		{"weekends only", utc(2026, 11, 12, 3, 0), 4 * 60, days(time.Saturday, time.Sunday), time.UTC, utc(2026, 11, 14, 4, 0)},
+		// Monday 00:30 in Auckland (UTC+13 in November) is Sunday 11:30 UTC:
+		// Monday is the zone's, not UTC's.
+		{"the zone's weekday", utc(2026, 11, 12, 0, 0), 30, days(time.Monday), auckland, utc(2026, 11, 15, 11, 30)},
+		// Sundays at 01:30 in New York: 1 November 2026 repeats 01:30 and runs
+		// the first (EDT, 05:30 UTC); the next Sunday is in EST, 06:30 UTC.
+		{"Sunday with the repeated hour", utc(2026, 10, 30, 0, 0), 60 + 30, days(time.Sunday), ny, utc(2026, 11, 1, 5, 30)},
+		{"the Sunday after the clocks went back", utc(2026, 11, 1, 5, 30), 60 + 30, days(time.Sunday), ny, utc(2026, 11, 8, 6, 30)},
+		// Sundays at 02:30 in New York: 8 March 2026 skips 02:30, so it runs at
+		// 03:00 EDT; the Sunday before is still EST.
+		{"Sunday with the gap", utc(2026, 3, 2, 0, 0), 2*60 + 30, days(time.Sunday), ny, utc(2026, 3, 8, 7, 0)},
+		{"the Sunday before the gap", utc(2026, 2, 28, 0, 0), 2*60 + 30, days(time.Sunday), ny, utc(2026, 3, 1, 7, 30)},
+		{"no day", utc(2026, 11, 12, 3, 0), 4 * 60, 0, time.UTC, time.Time{}},
+	} {
+		if got := nextAfter(c.after, c.minute, c.days, c.loc); !got.Equal(c.want) {
 			t.Errorf("%s: nextAfter(%v) = %v, want %v", c.name, c.after, got.UTC(), c.want)
 		}
 	}

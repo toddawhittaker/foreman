@@ -87,5 +87,7 @@
   "audit.older": "Более старые записи",
   "audit.pager": "Страницы журнала",
   "audit.title": "Журнал аудита",
-  "audit.world.deleted": "{world} (удалён)"
+  "audit.world.deleted": "{world} (удалён)",
+  "audit.action.restart-schedule-skip": "Следующий плановый перезапуск пропущен",
+  "audit.action.restart-schedule-undo-skip": "Пропущенный перезапуск возвращён"
 }
