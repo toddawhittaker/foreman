@@ -251,12 +251,6 @@ time[data-age-only] .time-short {
   text-decoration-color: transparent;
 }
 
-/* Holds Load next's place on a row without it, so Delete never moves
-   (DESIGN 6, "Controls stay put"). */
-.save-list .save-load__keep {
-  visibility: hidden;
-}
-
 /* Pinned to the cell's end, so a wider name column after a choice does not
    move them either. */
 .save-actions {

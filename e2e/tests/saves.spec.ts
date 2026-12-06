@@ -1,4 +1,4 @@
-import { test, expect, checkPage, dropFile, makeZip, inPlace, markInPlace, type Foreman } from "./foreman.js";
+import { test, expect, checkPage, dropFile, makeZip, inPlace, markInPlace, image21, live, stateBadge, seedWorld as seedActiveWorld, type Foreman } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { closeSync, ftruncateSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -778,11 +778,48 @@ test.describe("deleting a save", () => {
       await expect(page.getByRole("button", { name: "Load next: b.zip" })).toHaveCount(0);
       expect(Math.abs((await x("b.zip")) - before)).toBeLessThanOrEqual(1);
       // The stand-in is hidden from everyone and takes no focus.
-      await expect(page.locator(".save-load__keep").first()).toHaveCSS("visibility", "hidden");
-      await expect(page.locator(".save-load__keep").first()).toHaveAttribute("aria-hidden", "true");
+      await expect(page.locator(".save-load .button-slot").first()).toHaveCSS("visibility", "hidden");
+      await expect(page.locator(".save-load .button-slot").first()).toHaveAttribute("aria-hidden", "true");
       await page.goto("/worlds/family-base/saves");
       // Back to the newest, for the next width.
       await page.getByRole("button", { name: "Load next: the newest save" }).click();
+      await expect(page.getByRole("button", { name: "Load next: b.zip" })).toBeVisible();
+    }
+    await checkPage(page);
+  });
+});
+
+// DESIGN 6, "Controls stay put": the save the running game loaded has no
+// Delete (SPEC 5.11), so its Load next keeps the column the other rows'
+// Load next use instead of moving into Delete's place.
+test.describe("while the game runs", () => {
+  test.use({ fakeGameOn: true });
+  test("Load next stays put on the row of the save the game loaded", async ({ page, foreman, fakeGame }) => {
+    await createAdmin(page);
+    seedActiveWorld(foreman);
+    // The fake game says it loaded save.zip, so that is the newest here.
+    const saves = join(foreman.dataDir, "worlds", "base", "saves");
+    for (const [name, hoursAgo] of [["save.zip", 0.5], ["b.zip", 2]] as const) {
+      writeFileSync(join(saves, name), readFileSync(join(saves, "base.zip")));
+      const at = new Date(Date.now() - hoursAgo * 3_600_000);
+      utimesSync(join(saves, name), at, at);
+    }
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Start server" }).click();
+    await expect(stateBadge(page)).toHaveText("Running", live);
+    for (const width of [1280, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/worlds/base/saves");
+      await page.getByRole("button", { name: "Load next: b.zip" }).click();
+      const loaded = page.getByRole("button", { name: "Load next: the newest save" });
+      await expect(loaded).toBeVisible();
+      // The running game's save offers no Delete.
+      await expect(page.getByRole("link", { name: "Delete save.zip" })).toHaveCount(0);
+      const other = (await page.getByRole("button", { name: "Load next: base.zip" }).boundingBox())!;
+      expect(Math.abs((await loaded.boundingBox())!.x - other.x)).toBeLessThanOrEqual(1);
+      await expect(page.locator(".save-load .button--remove.button-slot")).toHaveAttribute("aria-hidden", "true");
+      await loaded.click();
       await expect(page.getByRole("button", { name: "Load next: b.zip" })).toBeVisible();
     }
     await checkPage(page);

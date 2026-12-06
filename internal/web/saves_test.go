@@ -501,7 +501,7 @@ func TestSavesButtonCell(t *testing.T) {
 	c := hn.signIn()
 	id, dir := savesWorld(t, hn)
 	body := hn.get("/worlds/"+id+"/saves", withCookie(c)).Body.String()
-	if row := saveRow(t, body, "new.zip"); !strings.Contains(row, `<td role="cell" class="save-load" data-label=""><div class="save-actions"><span class="button save-load__keep" aria-hidden="true">Load next</span> <a class="button button--remove"`) || strings.Contains(row, "<button") {
+	if row := saveRow(t, body, "new.zip"); !strings.Contains(row, `<td role="cell" class="save-load" data-label=""><div class="save-actions"><span class="button button-slot" aria-hidden="true">Load next</span> <a class="button button--remove"`) || strings.Contains(row, "<button") {
 		t.Errorf("the newest row's button cell:\n%s", row)
 	}
 	if row := saveRow(t, body, "old.zip"); !strings.Contains(row, `<td role="cell" class="save-load" data-label=""><div class="save-actions"><button `) {

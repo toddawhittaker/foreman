@@ -79,16 +79,26 @@ func TestOfflinePlayerActionsWriteTheListsWhileStopped(t *testing.T) {
 	var details []string
 	for _, e := range g.audit() {
 		if e.Action == game.AuditSettingsSave {
+			t.Errorf("a player action is audited as a settings save: %q", e.Detail)
+		}
+		if e.Action == game.AuditPlayer {
 			details = append(details, e.Detail)
 		}
 	}
-	// Each entry names the player action, as a live one records it (SPEC 12.9).
+	// Each entry is the player action, filed and named as a live one is
+	// (SPEC 12.9), so the "Player action" filter and its export find it.
 	want := []string{
 		"server-banlist.json: unban bob", "server-banlist.json: ban bob: griefing",
 		"server-adminlist.json: demote carol", "server-adminlist.json: promote bob",
 	}
 	if strings.Join(details, "|") != strings.Join(want, "|") {
-		t.Errorf("settings saves audited %q, want %q", details, want)
+		t.Errorf("player actions audited %q, want %q", details, want)
+	}
+	if csv := g.get(auditCSVPath() + "?action=" + game.AuditPlayer); !strings.Contains(csv, "ban bob: griefing") {
+		t.Errorf("the Player action export lacks the stopped-world ban:\n%s", csv)
+	}
+	if page := g.get(auditLogPath() + "?action=" + game.AuditPlayer); !strings.Contains(page, "ban bob: griefing") {
+		t.Errorf("the Player action filter lacks the stopped-world ban")
 	}
 	// The last result shows as Done with Undo (DESIGN 8.12).
 	if body := g.get(PathServer); !strings.Contains(body, "bob is unbanned from Base.") {
