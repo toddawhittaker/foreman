@@ -1415,13 +1415,15 @@ tr:has(> td > .player-actions) > td.num {
 
 /* Server: one compact row at the plate's top; a message or steps take a full
    row under it. */
-/* Up to 40% of the row in every state, so the actions start at the same x
-   (DESIGN 6, "Controls stay put"); 46rem is what the widest state's actions
-   need in English (Take snapshot, Restart, Stop and Emergency while running). */
+/* The band takes a fixed share of the row, up to 40%, never one sized by the
+   actions, so they start at the same x in every state and language (DESIGN 6,
+   "Controls stay put"); 46rem is what the running state's actions need in
+   English (Take snapshot, Restart, Stop and Emergency). A row too long for
+   the rest, in a longer language or with Cancel stop, wraps at its end. */
 @media (min-width: 64rem) {
   .status-card.plate {
     display: grid;
-    grid-template-columns: minmax(0, min(40%, 100% - 46rem)) minmax(max-content, 1fr) auto;
+    grid-template-columns: min(40%, 100% - 46rem) minmax(0, 1fr) auto;
     overflow: visible;
   }
 
@@ -1446,11 +1448,12 @@ tr:has(> td > .player-actions) > td.num {
     display: contents;
   }
 
+  /* At the row's top, so a second line of actions moves nothing on the first. */
   .status-card.plate > [sse-swap="control"] > .server-actions {
     grid-column: 2;
     grid-row: 1;
-    align-self: center;
-    flex-wrap: nowrap;
+    align-self: start;
+    flex-wrap: wrap;
     margin: 0;
     padding: var(--space-2) var(--card-pad) var(--space-2) var(--space-3);
   }
@@ -1462,7 +1465,7 @@ tr:has(> td > .player-actions) > td.num {
   .status-card.plate > [sse-swap="control"] > .emergency {
     grid-column: 3;
     grid-row: 1;
-    align-self: center;
+    align-self: start;
     padding-inline: var(--space-3) var(--card-pad);
   }
 
