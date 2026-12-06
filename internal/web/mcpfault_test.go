@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -75,5 +76,42 @@ func TestToolCallActionFaultCountsAsError(t *testing.T) {
 				t.Errorf("%s: counted %v times as %s, want %v", tc.name, got, r, want)
 			}
 		}
+	}
+}
+
+// SPEC 21.4, 21.5: server_status shows detached work, such as a clone, for
+// as long as it runs, past the call's wait, and not once it has ended.
+func TestMCPStatusShowsDetachedWorkUntilItEnds(t *testing.T) {
+	hn := newHarness(t, nil)
+	u := mcpOn(t, hn)
+	secret, _ := apiToken(t, hn, u, "Claude", auth.ScopeRead)
+	id := metricsWorld(t, hn, "Base", 10)
+	s := hn.srv()
+	was := mcpWait
+	mcpWait = 10 * time.Millisecond
+	t.Cleanup(func() { mcpWait = was })
+	release := make(chan struct{})
+	if done, err := s.mcpDetached(context.Background(), AuditClone, []string{id}, func(context.Context) error {
+		<-release
+		return nil
+	}); done || err != nil {
+		t.Fatalf("slow work: %v %v", done, err)
+	}
+	// Well past the call's wait, the clone still runs and still shows.
+	time.Sleep(20 * mcpWait)
+	out, isErr := mcpCall(t, hn, secret, "server_status", map[string]any{"world_id": id})
+	running, _ := out["running_action"].(map[string]any)
+	if isErr || running == nil || running["action"] != AuditClone {
+		t.Errorf("while the clone runs: %s", asJSON(out))
+	}
+	close(release)
+	for deadline := time.Now().Add(10 * time.Second); len(s.runs.detachedOn(id)) > 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the clone never ended")
+		}
+	}
+	out, isErr = mcpCall(t, hn, secret, "server_status", map[string]any{"world_id": id})
+	if _, ok := out["running_action"]; isErr || ok {
+		t.Errorf("after the clone ended: %s", asJSON(out))
 	}
 }

@@ -1642,6 +1642,10 @@
  "TestMCPStatusGivesNoVersionWhileDockerIsUnreachable": [
   "{\"args\":{\"world_id\":\"base\"},\"error\":false,\"out\":{\"active\":true,\"state\":\"unknown\",\"world\":{\"id\":\"base\",\"name\":\"Base\"}},\"text\":\"World base is unknown.\",\"tool\":\"server_status\"}"
  ],
+ "TestMCPStatusShowsDetachedWorkUntilItEnds": [
+  "{\"allow\":\"\",\"body\":\"{\\\"id\\\":1,\\\"jsonrpc\\\":\\\"2.0\\\",\\\"method\\\":\\\"tools/call\\\",\\\"params\\\":{\\\"arguments\\\":{\\\"world_id\\\":\\\"base\\\"},\\\"name\\\":\\\"server_status\\\"}}\",\"reply\":\"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1,\\\"result\\\":{\\\"content\\\":[{\\\"type\\\":\\\"text\\\",\\\"text\\\":\\\"World base is stopped. A clone is running.\\\"}],\\\"structuredContent\\\":{\\\"active\\\":true,\\\"game_version\\\":\\\"2.1.24\\\",\\\"running_action\\\":{\\\"action\\\":\\\"clone\\\"},\\\"state\\\":\\\"stopped\\\",\\\"world\\\":{\\\"id\\\":\\\"base\\\",\\\"name\\\":\\\"Base\\\"}}}}\",\"request\":\"POST /mcp\",\"retry_after\":\"\",\"status\":200}",
+  "{\"allow\":\"\",\"body\":\"{\\\"id\\\":1,\\\"jsonrpc\\\":\\\"2.0\\\",\\\"method\\\":\\\"tools/call\\\",\\\"params\\\":{\\\"arguments\\\":{\\\"world_id\\\":\\\"base\\\"},\\\"name\\\":\\\"server_status\\\"}}\",\"reply\":\"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1,\\\"result\\\":{\\\"content\\\":[{\\\"type\\\":\\\"text\\\",\\\"text\\\":\\\"World base is stopped.\\\"}],\\\"structuredContent\\\":{\\\"active\\\":true,\\\"game_version\\\":\\\"2.1.24\\\",\\\"state\\\":\\\"stopped\\\",\\\"world\\\":{\\\"id\\\":\\\"base\\\",\\\"name\\\":\\\"Base\\\"}}}}\",\"request\":\"POST /mcp\",\"retry_after\":\"\",\"status\":200}"
+ ],
  "TestMCPStopDefaultCountdown": [
   "{\"args\":{\"world_id\":\"base\"},\"error\":false,\"out\":{\"action\":\"stop\",\"finished\":false,\"world\":{\"id\":\"base\",\"name\":\"Base\"}},\"text\":\"The stop is still running on world base; server_status reports its result when it ends.\",\"tool\":\"stop_server\"}"
  ],
