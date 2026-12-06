@@ -26,7 +26,7 @@ The real-game tests pin only the latest patch of each line: 1.1.110,
 - **Gate C (SPEC 19.3)** passed on `1.0.0-rc.2` on 2026-12-05, the commit
   `1.0.0` was built from. Idle memory was 62.61 MiB on a fresh container
   (16.2); the image is 13.6 MB on amd64 and 12.5 MB on arm64, compressed
-  (16.1). A bad mod update was undone in 2 clicks.
+  (16.1). A mod that crashed the game on load was undone in 2 clicks: the restore link and its confirmation.
 - The Epic 11a gate on the trial deployment was skipped; Gate C stands in
   for it.
 
