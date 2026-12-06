@@ -236,7 +236,7 @@ func (s *server) worldFileImportFailed(w http.ResponseWriter, r *http.Request, u
 	status, msg := worldError(err)
 	_, noSpace := errors.AsType[*world.NoSpaceError](err)
 	switch {
-	case errors.Is(err, world.ErrNameTaken), errors.Is(err, world.ErrNameEmpty):
+	case errors.Is(err, world.ErrNameTaken), errors.Is(err, world.ErrNameEmpty), errors.Is(err, world.ErrNameBad):
 		p.NameError = msg
 	case noSpace:
 		p.Error = msg

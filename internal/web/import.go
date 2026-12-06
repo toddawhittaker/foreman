@@ -400,7 +400,7 @@ func (f ImportForm) failed() bool {
 // place puts a refusal's words on the field it is about.
 func (f *ImportForm) place(err error, msg i18n.Msg) {
 	switch {
-	case errors.Is(err, world.ErrNameEmpty), errors.Is(err, world.ErrNameTaken):
+	case errors.Is(err, world.ErrNameEmpty), errors.Is(err, world.ErrNameTaken), errors.Is(err, world.ErrNameBad):
 		f.NameError = msg
 	case errors.Is(err, world.ErrBadGameVersion):
 		f.VersionError = msg

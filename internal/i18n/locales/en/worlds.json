@@ -58,6 +58,10 @@
   "worlds.error.damaged.missing": "This snapshot's files do not match its snapshot.json, so Foreman will not restore it: {path} is missing. The world was not changed. Restore a different snapshot.",
   "worlds.error.name_empty": "Enter a name for the world.",
   "worlds.error.name_taken": "Another world already has this name. Choose a different name.",
+  "worlds.error.name_bad": {
+    "one": "Use at most {count} character, with no control characters.",
+    "other": "Use at most {count} characters, with no control characters."
+  },
   "worlds.error.no_folder": "Choose a folder from the import folder.",
   "worlds.error.no_saves": "This folder holds no save files (.zip) at its top level or in a saves folder, so there is nothing to import.",
   "worlds.error.nospace": "Nothing was changed: Not enough free disk space: this needs {need}, including {reserve} kept free for the game, but only {free} is free. Free some space and try again.",

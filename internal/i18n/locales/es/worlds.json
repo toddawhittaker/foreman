@@ -58,6 +58,10 @@
   "worlds.error.damaged.missing": "Los archivos de esta instantánea no coinciden con su snapshot.json, así que Foreman no la restaurará: falta {path}. El mundo no se modificó. Restaura otra instantánea.",
   "worlds.error.name_empty": "Escribe un nombre para el mundo.",
   "worlds.error.name_taken": "Otro mundo ya tiene este nombre. Elige un nombre distinto.",
+  "worlds.error.name_bad": {
+    "one": "Usa como máximo {count} carácter, sin caracteres de control.",
+    "other": "Usa como máximo {count} caracteres, sin caracteres de control."
+  },
   "worlds.error.no_folder": "Elige una carpeta de la carpeta de importación.",
   "worlds.error.no_saves": "Esta carpeta no contiene archivos de partidas guardadas (.zip) en su nivel superior ni en una carpeta saves, así que no hay nada que importar.",
   "worlds.error.nospace": "No se cambió nada: no hay suficiente espacio libre en disco. Hacen falta {need}, incluidos {reserve} que se mantienen libres para el juego, pero solo hay {free} libres. Libera algo de espacio y vuelve a intentarlo.",

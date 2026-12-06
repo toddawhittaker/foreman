@@ -58,6 +58,10 @@
   "worlds.error.damaged.missing": "Die Dateien dieses Snapshots stimmen nicht mit seiner snapshot.json überein, daher stellt Foreman ihn nicht wieder her: {path} fehlt. Die Welt wurde nicht geändert. Stelle einen anderen Snapshot wieder her.",
   "worlds.error.name_empty": "Gib einen Namen für die Welt ein.",
   "worlds.error.name_taken": "Eine andere Welt hat bereits diesen Namen. Wähle einen anderen Namen.",
+  "worlds.error.name_bad": {
+    "one": "Verwende höchstens {count} Zeichen, ohne Steuerzeichen.",
+    "other": "Verwende höchstens {count} Zeichen, ohne Steuerzeichen."
+  },
   "worlds.error.no_folder": "Wähle einen Ordner aus dem Import-Ordner.",
   "worlds.error.no_saves": "Dieser Ordner enthält auf der obersten Ebene oder in einem Ordner „saves“ keine Speicherstand-Dateien (.zip), daher gibt es nichts zu importieren.",
   "worlds.error.nospace": "Es wurde nichts geändert: Nicht genug freier Speicherplatz: Dafür werden {need} gebraucht, davon {reserve}, die für das Spiel frei bleiben, aber es sind nur {free} frei. Schaffe etwas Platz und versuche es erneut.",

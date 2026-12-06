@@ -58,6 +58,11 @@
   "worlds.error.damaged.missing": "Pliki tej migawki nie zgadzają się z jej snapshot.json, więc Foreman jej nie przywróci: brakuje pliku {path}. Świat nie został zmieniony. Należy przywrócić inną migawkę.",
   "worlds.error.name_empty": "Należy wpisać nazwę świata.",
   "worlds.error.name_taken": "Inny świat ma już tę nazwę. Należy wybrać inną nazwę.",
+  "worlds.error.name_bad": {
+    "one": "Dozwolony jest najwyżej {count} znak, bez znaków sterujących.",
+    "few": "Dozwolone są najwyżej {count} znaki, bez znaków sterujących.",
+    "many": "Dozwolonych jest najwyżej {count} znaków, bez znaków sterujących."
+  },
   "worlds.error.no_folder": "Należy wybrać folder z folderu importu.",
   "worlds.error.no_saves": "Ten folder nie zawiera plików zapisów (.zip) na najwyższym poziomie ani w folderze saves, więc nie ma nic do zaimportowania.",
   "worlds.error.nospace": "Nic nie zostało zmienione: brak wystarczającej ilości wolnego miejsca na dysku. Potrzeba {need}, w tym {reserve} pozostawione wolne dla gry, a wolne jest tylko {free}. Należy zwolnić trochę miejsca i spróbować ponownie.",

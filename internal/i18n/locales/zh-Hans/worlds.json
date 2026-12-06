@@ -58,6 +58,9 @@
   "worlds.error.damaged.missing": "此快照的文件与其 snapshot.json 不一致，因此 Foreman 不会恢复它：缺少 {path}。世界未被更改。请恢复另一个快照。",
   "worlds.error.name_empty": "请输入世界名称。",
   "worlds.error.name_taken": "已有另一个世界使用此名称。请换一个名称。",
+  "worlds.error.name_bad": {
+    "other": "最多 {count} 个字符，且不能包含控制字符。"
+  },
   "worlds.error.no_folder": "请从导入文件夹中选择一个文件夹。",
   "worlds.error.no_saves": "此文件夹的顶层或 saves 文件夹中没有存档文件（.zip），因此没有可导入的内容。",
   "worlds.error.nospace": "未做任何更改：可用磁盘空间不足。此操作需要 {need}（其中包含为游戏保留的 {reserve}），但只有 {free} 可用。请释放一些空间后重试。",

@@ -18,6 +18,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Folders inside a world (SPEC 5.1).
@@ -82,6 +84,14 @@ var ErrNameTaken = errors.New("another world already has this name. Choose a dif
 
 // ErrNameEmpty is returned for a blank name.
 var ErrNameEmpty = errors.New("enter a name for the world")
+
+// MaxWorldName is the longest world name, in characters, the same limit
+// the name fields set (SPEC 5.8).
+const MaxWorldName = MaxFavoriteName
+
+// ErrNameBad is returned for a name over MaxWorldName characters or with a
+// control character, which only a hand-made request can send.
+var ErrNameBad = fmt.Errorf("the world's name must be at most %d characters, with no control characters", MaxWorldName)
 
 // ErrWorldsIsLink is returned by NewManager when the worlds folder is a
 // symbolic link.
@@ -217,13 +227,17 @@ func (m *Manager) idTaken(id string) (bool, error) {
 	return false, nil
 }
 
-// checkName trims name and refuses a blank one or one that a world other
-// than id has, ignoring case (SPEC 5.2). id is empty for a new world. Call with
-// createMu held, so no other world can take the name meanwhile.
+// checkName trims name and refuses a blank one, one too long or with a
+// control character, or one that a world other than id has, ignoring case
+// (SPEC 5.2). id is empty for a new world. Call with createMu held, so no
+// other world can take the name meanwhile.
 func (m *Manager) checkName(ctx context.Context, id, name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return "", ErrNameEmpty
+	}
+	if !nameShapeOK(name) {
+		return "", ErrNameBad
 	}
 	worlds, err := m.List(ctx)
 	if err != nil {
@@ -235,6 +249,21 @@ func (m *Manager) checkName(ctx context.Context, id, name string) (string, error
 		}
 	}
 	return name, nil
+}
+
+// nameShapeOK reports whether a trimmed name is valid UTF-8 of at most
+// MaxFavoriteName characters with no control characters, the rule world and
+// favorite names share.
+func nameShapeOK(name string) bool {
+	if !utf8.ValidString(name) || utf8.RuneCountInString(name) > MaxFavoriteName {
+		return false
+	}
+	for _, r := range name {
+		if unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
 }
 
 // Create makes an empty world: its folders and world.json. The first world

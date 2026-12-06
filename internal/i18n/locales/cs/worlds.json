@@ -58,6 +58,11 @@
   "worlds.error.damaged.missing": "Soubory tohoto snímku se neshodují s jeho snapshot.json, proto ho Foreman neobnoví: soubor {path} chybí. Svět nebyl změněn. Je třeba obnovit jiný snímek.",
   "worlds.error.name_empty": "Je třeba zadat název světa.",
   "worlds.error.name_taken": "Jiný svět už má tento název. Je třeba zvolit jiný název.",
+  "worlds.error.name_bad": {
+    "one": "Nejvýše {count} znak, bez řídicích znaků.",
+    "few": "Nejvýše {count} znaky, bez řídicích znaků.",
+    "other": "Nejvýše {count} znaků, bez řídicích znaků."
+  },
   "worlds.error.no_folder": "Je třeba vybrat složku z importní složky.",
   "worlds.error.no_saves": "Tato složka neobsahuje na nejvyšší úrovni ani ve složce saves žádné soubory uložených her (.zip), takže není co importovat.",
   "worlds.error.nospace": "Nic nebylo změněno: není dostatek volného místa na disku. Je potřeba {need}, z toho {reserve} ponechaných volných pro hru, ale volných je jen {free}. Je třeba uvolnit místo a zkusit to znovu.",

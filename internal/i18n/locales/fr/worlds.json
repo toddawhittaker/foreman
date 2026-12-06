@@ -58,6 +58,10 @@
   "worlds.error.damaged.missing": "Les fichiers de cet instantané ne correspondent pas à son snapshot.json, donc Foreman ne le restaurera pas : {path} est manquant. Le monde n’a pas été modifié. Restaurez un autre instantané.",
   "worlds.error.name_empty": "Saisissez un nom pour le monde.",
   "worlds.error.name_taken": "Un autre monde porte déjà ce nom. Choisissez un autre nom.",
+  "worlds.error.name_bad": {
+    "one": "Utilisez au plus {count} caractère, sans caractère de contrôle.",
+    "other": "Utilisez au plus {count} caractères, sans caractère de contrôle."
+  },
   "worlds.error.no_folder": "Choisissez un dossier dans le dossier d’importation.",
   "worlds.error.no_saves": "Ce dossier ne contient aucun fichier de sauvegarde (.zip) à la racine ni dans un dossier saves ; il n’y a donc rien à importer.",
   "worlds.error.nospace": "Rien n’a été modifié : l’espace disque libre est insuffisant. Il faut {need}, dont {reserve} laissés libres pour le jeu, mais seuls {free} sont libres. Libérez de l’espace et réessayez.",
