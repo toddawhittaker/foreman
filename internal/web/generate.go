@@ -426,6 +426,9 @@ func (s *server) generateWorld(ctx context.Context, by game.Actor, f *GenerateFo
 				s.log.Warn("save the favorite's mods as picks", "world", id, "error", err)
 			}
 		}
+		if err := s.store.SetModPlanVersions(ctx, id, favoritePins(*fav, nw.GameVersion)); err != nil {
+			s.log.Warn("save the favorite's versions with the picks", "world", id, "error", err)
+		}
 	}
 	return id, nil
 }
