@@ -48,3 +48,14 @@ test("the player list follows joins and leaves during the countdown", async ({ p
   await expect(page.locator("#pr-alice")).toHaveCount(0, live);
   await expect(page.getByRole("button", { name: "Cancel stop" })).toBeVisible();
 });
+
+// A device that sleeps stops its monotonic clock (performance.now) in some
+// browsers; the wall clock still moves, so the count must follow it.
+test("the countdown keeps moving while the monotonic clock stands still", async ({ page, foreman, fakeGame }) => {
+  await page.addInitScript(() => {
+    performance.now = () => 0;
+  });
+  await stopWithAlice(page, foreman, fakeGame!);
+  const first = await warn(page).innerText();
+  await expect(warn(page)).not.toHaveText(first, { timeout: 5_000 });
+});
