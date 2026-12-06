@@ -18,28 +18,21 @@ import (
 	"github.com/toddawhittaker/foreman/internal/docker"
 )
 
-// The game package keeps its data under the repository's .cache/test-game;
-// the web package's real-game tests keep theirs in t.TempDir.
-const (
-	cacheDir   = "test-game"
-	tempPrefix = "TestRealGame"
-)
+// The real-game tests keep their data under the repository's
+// .cache/test-game: the game package makes its folders there, and Main points
+// the temporary folder there for the web package's.
+const cacheDir = "test-game"
 
 // Owned reports whether a container's labels name a data folder the
 // real-game tests in the repository at repo make: under repo's
-// .cache/test-game, or a TestRealGame temporary folder under tmp. keys are
-// the labels whose value is the data folder.
-func Owned(labels map[string]string, keys []string, repo, tmp string) bool {
+// .cache/test-game. keys are the labels whose value is the data folder.
+func Owned(labels map[string]string, keys []string, repo string) bool {
 	for _, k := range keys {
 		v, ok := labels[k]
 		if !ok {
 			continue
 		}
 		if rel, err := filepath.Rel(filepath.Join(repo, ".cache", cacheDir), v); err == nil && rel != "." && local(rel) {
-			return true
-		}
-		if rel, err := filepath.Rel(tmp, v); err == nil && local(rel) &&
-			strings.HasPrefix(strings.Split(filepath.ToSlash(rel), "/")[0], tempPrefix) {
 			return true
 		}
 	}
@@ -61,14 +54,14 @@ func Sweep(ctx context.Context, dc *docker.Client, keys []string, repo string) (
 			return removed, err
 		}
 		for _, s := range list {
-			if !Owned(s.Labels, keys, repo, os.TempDir()) {
+			if !Owned(s.Labels, keys, repo) {
 				continue
 			}
 			err := dc.RemoveContainer(ctx, s.ID, true)
-			if errors.Is(err, docker.ErrConflict) {
-				continue // a test's own cleanup is already removing it
+			if errors.Is(err, docker.ErrConflict) || errors.Is(err, docker.ErrNotFound) {
+				continue // a test's own cleanup is already removing it, or has
 			}
-			if err != nil && !errors.Is(err, docker.ErrNotFound) {
+			if err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -78,12 +71,18 @@ func Sweep(ctx context.Context, dc *docker.Client, keys []string, repo string) (
 	return removed, errors.Join(errs...)
 }
 
-// Main runs a real-game package's tests between two sweeps, and sweeps
-// again every few seconds from a minute before the -timeout panic, which
-// would skip the sweep after the run.
+// nearEnd is how long before the -timeout panic, which would skip the sweep
+// after the run, Main starts sweeping every second.
+const nearEnd = 15 * time.Second
+
+// Main runs a real-game package's tests between two sweeps, with the
+// temporary folder inside the repository's .cache/test-game, so every
+// container it sweeps is this checkout's, and removes that folder after the
+// run. The last 15 s of a -timeout limit remove this run's live containers
+// every second, since the panic skips the sweep after the run.
 func Main(m *testing.M, keys ...string) {
 	flag.Parse()
-	repo, err := repoRoot()
+	repo, err := RepoRoot()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gametest:", err)
 		os.Exit(1)
@@ -108,23 +107,39 @@ func Main(m *testing.M, keys ...string) {
 			fmt.Fprintf(os.Stderr, "gametest: %s the run, could not sweep test containers: %v\n", when, err)
 		}
 	}
+	base := filepath.Join(repo, ".cache", cacheDir)
+	if err := os.MkdirAll(base, 0o750); err != nil {
+		fmt.Fprintln(os.Stderr, "gametest:", err)
+		os.Exit(1)
+	}
+	tmp, err := os.MkdirTemp(base, "tmp-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "gametest:", err)
+		os.Exit(1)
+	}
+	if err := os.Setenv("TMPDIR", tmp); err != nil {
+		fmt.Fprintln(os.Stderr, "gametest:", err)
+		os.Exit(1)
+	}
 	sweep("before")
 	if f := flag.Lookup("test.timeout"); f != nil {
-		if limit, ok := f.Value.(flag.Getter).Get().(time.Duration); ok && limit > 2*time.Minute {
-			time.AfterFunc(limit-time.Minute, func() {
+		if limit, ok := f.Value.(flag.Getter).Get().(time.Duration); ok && limit > 2*nearEnd {
+			time.AfterFunc(limit-nearEnd, func() {
 				for {
 					sweep("at the end of")
-					time.Sleep(5 * time.Second)
+					time.Sleep(time.Second)
 				}
 			})
 		}
 	}
 	code := m.Run()
 	sweep("after")
+	_ = os.RemoveAll(tmp)
 	os.Exit(code)
 }
 
-func repoRoot() (string, error) {
+// RepoRoot returns the folder holding go.mod, at or above the working folder.
+func RepoRoot() (string, error) {
 	dir, err := os.Getwd()
 	if err != nil {
 		return "", err
