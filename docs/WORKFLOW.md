@@ -346,9 +346,13 @@ checkout can read it.
   sentence or two each, puts any "why" a later reader will ask into an
   ADR, and deletes the plan.
 - Parallel task pull requests do not edit `docs/STATUS.md`, because they
-  would all conflict on it. Each one puts its proposed STATUS line (what it
-  delivered, gaps left) in its pull request body instead. The closing task (the fold)
-  writes the epic's STATUS section once, from those bodies.
+  would all conflict on it. Each one puts the gaps and known limits it
+  leaves, and the ones it fixed, in its pull request body instead. The
+  closing task (the fold) updates STATUS's current-state lists from those
+  bodies: it adds the epic's new known limits and gaps to their areas,
+  removes the ones it fixed, and updates the header and the gates. It
+  never adds a per-epic section. This overrides the shared `epic-run`
+  skill's wording for this repository.
 - The closing task also refreshes `e2e/shard-times.json` with `make
   e2e-times` from the epic branch's green full runs when the epic added,
   split or grew spec files, and commits it (see "Checks").
@@ -692,7 +696,7 @@ of the same name:
 
 | Starter file | How Foreman's copy differs |
 |---|---|
-| `docs/WORKFLOW.md` | Every starter heading is kept and filled in. Foreman's own sections are "Checking a task pull request", "Real-game check", "Agents on other machines", "Where CSS goes", "Releases" and this one. |
+| `docs/WORKFLOW.md` | Every starter heading is kept and filled in. Foreman's own sections are "Checking a task pull request", "Real-game check", "Agents on other machines", "Where CSS goes", "Releases" and this one. "Epic plans" keeps the starter's heading but overrides `epic-run` on STATUS: the fold updates its current-state lists and never adds a per-epic section. |
 | `docs/REVIEW.md` | Every starter heading is kept and filled in. |
 | `.claude/settings.json` | The starter's hooks and `attribution`, plus `gh pr merge` and the two `gh api` permissions, the model and the effort level. |
 | `.githooks/pre-commit`, `.githooks/commit-msg`, `.githooks/ai-credit.pattern`, `docs/adr/0000-template.md` | The same as the starter, so the sync says nothing about them. Keep them that way: change the shared team instead. `.github/ai-trailer-check` and its test read the pattern file; run the test after the pattern changes. |

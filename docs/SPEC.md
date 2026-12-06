@@ -428,7 +428,7 @@ When an operator sets one:
   sidecar.
 - Not measured: recovery after a host reboot or a Docker restart, with
   Docker restarting the game (4.3) and the sidecar in no guaranteed order.
-  Operators check it on their own host (STATUS, Epic 9b).
+  Operators check it on their own host (STATUS.md, "Hand checks still owed").
 
 The sidecar is a container Foreman did not create; 14.16 states the risk
 this accepts.
@@ -4713,11 +4713,10 @@ and the low-disk warning (8.13).
 
 18.9b. **Epic 9b: VPN sidecars.** The optional sidecar (4.13, 14.16, ADR
 0006), split out of Epic 9 so that Epics 10 and 11 keep their numbers.
-Built; what is still unproven is in STATUS.md, Epic 9b.
+Built; what is still unproven is in STATUS.md, "The VPN sidecar".
 
 18.9c. **Epic 9c: Public mods and autosave tidy.** The public mods page
-(9.16, 14.18, #132) and the autosave tidy (11.6, #671). Built; see
-STATUS.md, Epic 9c.
+(9.16, 14.18, #132) and the autosave tidy (11.6, #671). Built.
 
 18.10. **Epic 10a: API tokens and MCP.** API tokens with all three
 scopes, the token page, the expiry banner and the `token-expiring` event
@@ -4734,15 +4733,15 @@ token stays refused. With MCP off, every call is refused and tokens can
 still be managed.
 
 18.10b. **Epic 10b: Admin tools.** The admin tools for every other UI
-area (21.7) and the two-step confirm (21.8, 14.19). Built; see STATUS.md,
-Epic 10b. **Gate:** for every two-step tool, the first call changes nothing and
+area (21.7) and the two-step confirm (21.8, 14.19). Built.
+**Gate:** for every two-step tool, the first call changes nothing and
 its preview names the snapshot the UI would take. A code is refused for
 another token, tool or arguments, after 5 minutes, and on a second use.
 Restore, a mod change and a game version update through MCP take the
 same snapshots as the UI, checked against a real game container.
 
 18.10c. **Epic 10c: REST API.** Section 23 and its changes to 3, 12.1,
-12.9, 12.10, 14.7, 14.12 and 14.19. Built; see STATUS.md, Epic 10c.
+12.9, 12.10, 14.7, 14.12 and 14.19. Built.
 **Gate:** against a real
 `factoriotools/factorio` container, using `curl` only, an operate token
 lists its tools, reads status, takes a snapshot, sends a chat that
@@ -4762,7 +4761,7 @@ OIDC (12.7, 3.2, 14.10), the audit log viewer, filters and retention
 (12.9), archive (5.9, 21.7), the General settings tab (13.1, 6.6, 7.6,
 14.6), the Users tab (12.12), the operator guide with the socket proxy
 example (14.2), a multi-platform image and a build-only release workflow
-(3.1). Built; see STATUS.md, Epic 11a. **Gate (on the trial deployment):**
+(3.1). Built. **Gate (on the trial deployment):**
 sign in through a real OIDC provider, where a user outside the group gets
 the 403 page and an existing header user is linked; archive a world, see
 its start refused in the UI and through MCP, and unarchive it; the audit
@@ -4779,7 +4778,7 @@ page for a final tag only (14.21). Gate C (19.3) runs on a release
 candidate; the final is a fresh build of the same commit, so About and the
 image label name the final version and the two digests differ. Gate C
 vouches for the commit. Built; `1.0.0-rc.1`, `1.0.0-rc.2` and `1.0.0` are
-published. See STATUS.md, Epic 11b.
+published.
 
 18.12. **Epic 12: Modded planets and guided Generate** (#775). Generate's
 three steps (four since fixes batch 17, which put Mod settings between Mods
@@ -4787,7 +4786,7 @@ and Map settings) and Unfinished worlds (5.6, 5.7, 5.12, 17.10, 17.19); the
 planet list from the mod-settings run (9.6, 14.6); previews, territories
 and resource counts with the world's mods, and the real-game picture on
 2.1 (5.6, 14.3, ADR 0033); the pre-start refusal of stale controls (7.4);
-`get_new_map` and `set_new_map` (21.7). Built; see STATUS.md, Epic 12.
+`get_new_map` and `set_new_map` (21.7). Built.
 **Gate:** against real
 `factoriotools/factorio` containers on 1.1.110, 2.0.77 and 2.1.24, with
 five planet mods on 2.x: the mod-settings run lists 11 planets; each
@@ -4801,7 +4800,7 @@ seconds.
 swap `<main>` in place, with the toasts kept, refusals shown in place, one
 post at a time and the focus order of 17.24; a busy button that keeps its
 words and size (DESIGN 7.1); the same-page uploads with a progress bar
-over the drop zone (DESIGN 7.10); ADR 0041. Built; see STATUS.md, Epic 13.
+over the drop zone (DESIGN 7.10); ADR 0041. Built.
 
 18.14. **Epic 14: Telemetry** (#1058). Section 24; the metrics scope
 and its never-expiring tokens (12.10, 14.19); `/time` every 20 seconds
@@ -4842,7 +4841,7 @@ anonymous pull of the published image. Passed on 2026-12-05 on
 19.3. **Gate C, after Epic 11b: v1.** Every P0 and P1 requirement is met; a
 bad mod update is undone in one click; security-reviewer finds nothing
 open in section 14; the image is published. Passed on 2026-12-05 on
-`1.0.0-rc.2`, whose commit `1.0.0` was built from (STATUS.md, Epic 11b).
+`1.0.0-rc.2`, whose commit `1.0.0` was built from (STATUS.md, "Gates").
 
 ## 20. Decisions needed
 
