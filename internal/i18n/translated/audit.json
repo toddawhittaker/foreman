@@ -26,6 +26,8 @@
   "audit.action.restart": "f8b7cc60",
   "audit.action.restart-refused": "0a9e0398",
   "audit.action.restart-schedule-set": "5868cfb9",
+  "audit.action.restart-schedule-skip": "c8b57106",
+  "audit.action.restart-schedule-undo-skip": "96815694",
   "audit.action.restore": "4fb24ea3",
   "audit.action.rollback": "8a81c4ef",
   "audit.action.save-delete": "432d0613",

@@ -27,7 +27,8 @@ func (s *server) addForemanTools(srv *mcp.Server) {
 		Description: "Show Foreman's own settings: the restart schedule, the webhooks (preset, host, language and events, never the address), " +
 			"where the factorio.com account comes from (never its username or token) and whether the public mods page is on."}, s.mcpForemanSettings)
 	mcp.AddTool(srv, &mcp.Tool{Name: "set_restart_schedule", Annotations: oneStep,
-		Description: fmt.Sprintf("Set the daily restart schedule, as Foreman's Restart schedule page does. time is HH:MM, zone an IANA zone such as UTC or Europe/London, "+
+		Description: fmt.Sprintf("Set the restart schedule, as Foreman's Restart schedule page does. time is HH:MM, zone an IANA zone such as UTC or Europe/London, "+
+			"days the weekdays it runs on in that zone, as English names such as monday (at least one), "+
 			"limit_hours how long a restart may wait for players to leave, 0 to %d. A field left out keeps its saved value. "+
 			"With enabled false the other fields are ignored and the schedule is off.", schedule.MaxLimitHours)}, s.mcpSetSchedule)
 	mcp.AddTool(srv, &mcp.Tool{Name: "add_webhook", Annotations: twoStep,
@@ -86,9 +87,14 @@ type mcpScheduleOut struct {
 	Time       string `json:"time"`
 	Zone       string `json:"zone"`
 	LimitHours int    `json:"limit_hours"`
-	// NextRestart is when the next scheduled restart falls, or "" when the
-	// schedule is off.
+	// Days are the weekdays it runs on, as lower-case English names.
+	Days []string `json:"days"`
+	// NextRestart is when the next scheduled restart that will run falls,
+	// or "" when the schedule is off.
 	NextRestart string `json:"next_restart,omitempty"`
+	// SkippedRestart is the restart before it that an admin chose to skip,
+	// or "".
+	SkippedRestart string `json:"skipped_restart,omitempty"`
 }
 
 // mcpWebhook is a webhook as a result shows it: never its address.
@@ -148,9 +154,18 @@ func accountSource(src factorioaccount.Source) string {
 // scheduleOut is the saved schedule as a result shows it.
 func (s *server) scheduleOut() mcpScheduleOut {
 	r, found := s.scheduler.Settings()
-	out := mcpScheduleOut{Configured: found, Enabled: r.Enabled, Time: clockText(r.Minute), Zone: r.Zone, LimitHours: r.LimitHours}
+	out := mcpScheduleOut{Configured: found, Enabled: r.Enabled, Time: clockText(r.Minute), Zone: r.Zone, LimitHours: r.LimitHours, Days: []string{}}
+	for _, d := range weekOrder {
+		if r.Days&(1<<d) != 0 {
+			out.Days = append(out.Days, strings.ToLower(d.String()))
+		}
+	}
 	if r.Enabled {
-		out.NextRestart = mcpTime(s.scheduler.State().Next)
+		st := s.scheduler.State()
+		out.NextRestart = mcpTime(st.Next)
+		if !st.SkipNext.IsZero() {
+			out.SkippedRestart = mcpTime(st.SkipNext)
+		}
 	}
 	return out
 }
@@ -191,10 +206,11 @@ func onOff(on bool) string {
 }
 
 type mcpScheduleIn struct {
-	Enabled    bool   `json:"enabled" jsonschema:"whether Foreman restarts the world every day"`
-	Time       string `json:"time,omitempty" jsonschema:"the time of day, HH:MM, 24 hours"`
-	Zone       string `json:"zone,omitempty" jsonschema:"the time zone, UTC or an IANA name such as Europe/London"`
-	LimitHours *int   `json:"limit_hours,omitempty" jsonschema:"hours a restart may wait for players to leave"`
+	Enabled    bool     `json:"enabled" jsonschema:"whether Foreman restarts the world on its schedule"`
+	Days       []string `json:"days,omitempty" jsonschema:"the weekdays it runs on, such as monday and thursday"`
+	Time       string   `json:"time,omitempty" jsonschema:"the time of day, HH:MM, 24 hours"`
+	Zone       string   `json:"zone,omitempty" jsonschema:"the time zone, UTC or an IANA name such as Europe/London"`
+	LimitHours *int     `json:"limit_hours,omitempty" jsonschema:"hours a restart may wait for players to leave"`
 }
 
 func (s *server) mcpSetSchedule(ctx context.Context, req *mcp.CallToolRequest, in mcpScheduleIn) (*mcp.CallToolResult, mcpScheduleOut, error) {
@@ -214,6 +230,16 @@ func (s *server) mcpSetSchedule(ctx context.Context, req *mcp.CallToolRequest, i
 	if in.LimitHours != nil {
 		form.Limit = strconv.Itoa(*in.LimitHours)
 	}
+	if in.Days != nil {
+		form.HasDays = true
+		for _, name := range in.Days {
+			for _, d := range weekOrder {
+				if strings.EqualFold(strings.TrimSpace(name), d.String()) {
+					form.Days = append(form.Days, strconv.Itoa(int(d)))
+				}
+			}
+		}
+	}
 	p, err := s.saveSchedule(ctx, mcpActor(req), form)
 	if err != nil {
 		return nil, mcpScheduleOut{}, s.mcpFail("save the restart schedule", err)
@@ -225,7 +251,8 @@ func (s *server) mcpSetSchedule(ctx context.Context, req *mcp.CallToolRequest, i
 	if !out.Enabled {
 		return mcpText("The restart schedule is off."), out, nil
 	}
-	return mcpText("Foreman restarts the world every day at %s %s, waiting up to %d hours for players to leave.", out.Time, out.Zone, out.LimitHours), out, nil
+	r, _ := s.scheduler.Settings()
+	return mcpText("Foreman restarts the world %s at %s %s, waiting up to %d hours for players to leave.", daysText(r.Days), out.Time, out.Zone, out.LimitHours), out, nil
 }
 
 // errNoWebhookKey is the refusal when no webhook can be stored.

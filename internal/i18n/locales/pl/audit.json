@@ -83,5 +83,7 @@
   "audit.older": "Starsze wpisy",
   "audit.pager": "Strony dziennika",
   "audit.title": "Dziennik audytu",
-  "audit.world.deleted": "{world} (usunięty)"
+  "audit.world.deleted": "{world} (usunięty)",
+  "audit.action.restart-schedule-skip": "Następny zaplanowany restart pominięty",
+  "audit.action.restart-schedule-undo-skip": "Pominięty restart przywrócony"
 }

@@ -57,6 +57,8 @@ var auditActionWords = withServerActions(map[string]i18n.Msg{
 	game.AuditAutosaveTidy:    i18n.M("audit.action.autosave-tidy"),
 	game.AuditChat:            i18n.M("audit.action.chat"),
 	AuditScheduleSet:          i18n.M("audit.action.restart-schedule-set"),
+	AuditScheduleSkip:         i18n.M("audit.action.restart-schedule-skip"),
+	AuditScheduleUndoSkip:     i18n.M("audit.action.restart-schedule-undo-skip"),
 	AuditWebhookAdd:           i18n.M("audit.action.webhook-add"),
 	AuditWebhookChange:        i18n.M("audit.action.webhook-change"),
 	AuditWebhookDelete:        i18n.M("audit.action.webhook-delete"),

@@ -83,5 +83,7 @@
   "audit.older": "Ältere Einträge",
   "audit.pager": "Seiten des Protokolls",
   "audit.title": "Audit-Protokoll",
-  "audit.world.deleted": "{world} (gelöscht)"
+  "audit.world.deleted": "{world} (gelöscht)",
+  "audit.action.restart-schedule-skip": "Nächster geplanter Neustart ausgelassen",
+  "audit.action.restart-schedule-undo-skip": "Ausgelassener Neustart wiederhergestellt"
 }

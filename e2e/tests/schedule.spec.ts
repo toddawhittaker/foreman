@@ -24,7 +24,7 @@ test("a new schedule is offered at 04:00 UTC and saves", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();
   await expect(page.locator("main ol:not(.crumb > ol) > li")).toHaveCount(5);
   // A new schedule is offered ticked, at 04:00 UTC with a one-hour limit.
-  await expect(page.getByLabel("Restart the active world every day")).toBeChecked();
+  await expect(page.getByLabel("Restart the active world on a schedule")).toBeChecked();
   await expect(page.getByLabel("Time", { exact: true })).toHaveValue("04:00");
   await expect(page.getByLabel("Time zone")).toHaveValue("UTC");
   await expect(page.getByLabel("Wait for players to leave for up to")).toHaveValue("1");
@@ -52,11 +52,11 @@ test("change the time, zone and limit, then turn it off", async ({ page }) => {
   await expect(page.getByLabel("Wait for players to leave for up to")).toHaveValue("3");
 
   // Turning it off keeps the fields, so turning it on again is one tick.
-  await page.getByLabel("Restart the active world every day").uncheck();
+  await page.getByLabel("Restart the active world on a schedule").uncheck();
   await page.getByRole("button", { name: "Save schedule" }).click();
   await expect(page.locator("#toasts .toast--success").first()).toContainText("Saved. No restart is scheduled.");
   await expect(page.locator("#schedule-state")).toHaveText("No restart is scheduled.");
-  await expect(page.getByLabel("Restart the active world every day")).not.toBeChecked();
+  await expect(page.getByLabel("Restart the active world on a schedule")).not.toBeChecked();
   await expect(page.getByLabel("Time", { exact: true })).toHaveValue("02:30");
   await expect(page.getByLabel("Time zone")).toHaveValue("Europe/London");
   await checkPage(page);

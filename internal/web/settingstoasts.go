@@ -16,6 +16,12 @@ func (p GeneralPage) toasts() []Toast {
 
 func (p SchedulePage) toasts() []Toast {
 	switch {
+	case p.Done == scheduleDoneTooLate:
+		return []Toast{{Error: true, Text: i18n.M("schedule.skip.late"), Drop: doneParams}}
+	case p.Done == scheduleDoneSkipped && !p.SkipNext.IsZero():
+		return doneToast(i18n.M("schedule.skip.done", "skipped", momentUTC(p.SkipNext), "next", momentUTC(p.Next)))
+	case p.Done == scheduleDoneUndone && p.On:
+		return doneToast(i18n.M("schedule.done.next", "next", momentUTC(p.Next)))
 	case !p.Saved:
 		return nil
 	case p.On:

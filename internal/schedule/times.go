@@ -10,14 +10,25 @@ import (
 )
 
 // nextAfter is the first scheduled time strictly after t: minute minutes
-// after midnight in loc, on t's day or a later one.
-func nextAfter(t time.Time, minute int, loc *time.Location) time.Time {
+// after midnight in loc, on t's day or a later one whose weekday in loc is
+// in days (bit n is time.Weekday n). It is zero when days holds no day.
+func nextAfter(t time.Time, minute, days int, loc *time.Location) time.Time {
 	y, m, d := t.In(loc).Date()
-	for i := 0; ; i++ {
+	// Eight days reach every weekday, and the first day may be past already.
+	for i := range 9 {
+		if !onDay(y, m, d+i, days, loc) {
+			continue
+		}
 		if at := occurrence(y, m, d+i, minute, loc); at.After(t) {
 			return at
 		}
 	}
+	return time.Time{}
+}
+
+// onDay reports whether the given day in loc is one of days.
+func onDay(y int, m time.Month, d, days int, loc *time.Location) bool {
+	return days&(1<<time.Date(y, m, d, 12, 0, 0, 0, loc).Weekday()) != 0
 }
 
 // occurrence is the first instant on the given day whose wall clock in loc
