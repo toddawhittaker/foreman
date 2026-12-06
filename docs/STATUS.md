@@ -9,8 +9,8 @@ image `ghcr.io/toddawhittaker/foreman:1.0.0`, index digest
 This file is the current state: what is released, the known limits, the
 accepted open gaps and the hand checks still owed. Wanted work lives in
 GitHub issues. The spec-leftovers batch (2026-12-06) fixed most of the
-old gap lists' issues (#1365, #1367 and #1370 to #1411); #1393, #1394,
-#1396, #1404, #1405, #1409, #1410 and #1421 remain.
+old gap lists' issues (#1365, #1367 and #1370 to #1411); #1394, #1396,
+#1404, #1405, #1409, #1410 and #1421 remain.
 Each epic's fold keeps it current: it adds the gaps and
 limits the epic leaves, removes the ones it fixed, and updates the header
 and the gates (docs/WORKFLOW.md, "Epic plans"). The history of what each epic delivered lives in git, the
@@ -350,7 +350,6 @@ work is in GitHub issues, not here.
   and `/ban` persisting; a scheduled restart waiting while a player is
   online; a pasted map string in the game client; ban, unban and admin
   on a player who is in the save but not online.
-- A valid factorio.com token against the real updater check (9.11).
 - The Unraid template against a published image.
 - A native-speaker check of the translations, starting with the five
   named in the record: French and Spanish whitelist enforcement, Czech
