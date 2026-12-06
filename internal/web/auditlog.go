@@ -88,6 +88,9 @@ var auditActionWords = withServerActions(map[string]i18n.Msg{
 	AuditWikiIconsSet:         i18n.M("audit.action.wiki-icons-set"),
 	AuditWorldExport:          i18n.M("audit.action.world-export"),
 	AuditWorldImport:          i18n.M("audit.action.world-import"),
+	AuditFavoriteMake:         i18n.M("audit.action.favorite-make"),
+	AuditFavoriteImport:       i18n.M("audit.action.favorite-import"),
+	AuditFavoriteDelete:       i18n.M("audit.action.favorite-delete"),
 })
 
 // AuditRow is one entry of the log as the page shows it.

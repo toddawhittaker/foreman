@@ -72,6 +72,9 @@ func (s *server) entryForm(ctx context.Context, u store.User, sum world.Summary,
 		switch {
 		case q.Has("removed"):
 			f.Removed = q.Get("removed")
+			if slices.Contains(f.Names, f.Removed) && !slices.Contains(f.Dropped, f.Removed) {
+				f.Dropped = append(slices.Clone(f.Dropped), f.Removed)
+			}
 			f.Names = slices.DeleteFunc(f.Names, func(n string) bool { return n == f.Removed })
 		case q.Has(alsoDisableField):
 			f.AlsoDisable = alsoAdd(&f, f.AlsoDisable, q.Get(alsoDisableField), q.Has("fixed"))
@@ -147,9 +150,9 @@ func (s *server) picksForm(ctx context.Context, id string) planForm {
 }
 
 // favoriteForm installs a favorite's mods, at its pinned versions when the
-// world is on the favorite's game line; on another line each gets the
-// newest that fits. A game version this Foreman does not support is a
-// conflict on the page (SPEC 5.12). A favorite that is gone leaves the
+// world is on the favorite's game line; on another line, or a game version
+// this Foreman does not support, which the page notes, each gets the newest
+// that fits (SPEC 5.12). A favorite that is gone leaves the
 // saved picks, which Generate saved from it.
 func (s *server) favoriteForm(ctx context.Context, sum world.Summary, id string) (planForm, bool, bool) {
 	if s.favorites == nil {
@@ -249,7 +252,7 @@ func (s *server) postedForm(u store.User, sum world.Summary, v url.Values) (plan
 		return planForm{}, false
 	}
 	if d, ok := s.drafts.get(v.Get(draftField), u.ID, sum.ID); ok {
-		f.FavoriteVersion = d.FavoriteVersion
+		f.FavoriteVersion, f.Dropped = d.FavoriteVersion, d.Dropped
 	}
 	return f, true
 }
@@ -269,7 +272,7 @@ func planStatus(p ModPlanPage) int {
 	switch {
 	case !p.Error.IsZero():
 		return http.StatusBadGateway
-	case len(p.Plan.Conflicts) > 0, p.Form.FavoriteVersion != "":
+	case len(p.Plan.Conflicts) > 0:
 		return http.StatusConflict
 	}
 	return http.StatusOK
@@ -633,16 +636,28 @@ func (p ModPlanPage) shownResult() modResult {
 }
 
 // dropInstalledPicks takes an install's mods out of the saved picks once
-// its change has installed them (SPEC 9.14).
+// its change has installed them, and the mods its review took out, which
+// the admin turned down (SPEC 5.12, 9.14).
 func (s *server) dropInstalledPicks(ctx context.Context, id string, f planForm) {
 	if f.Kind != mods.KindInstall {
 		return
 	}
-	for _, name := range f.Names {
+	for _, name := range slices.Concat(f.Names, f.Dropped) {
 		if err := s.store.RemoveModPlanName(ctx, id, name); err != nil {
 			s.log.Warn("take an installed mod out of the mod plan", "world", id, "error", err)
 		}
 	}
+}
+
+// UploadWarning warns, before the install, that the staged zip the plan
+// uses was made for another game line than the world's, which the game
+// refuses at start (SPEC 7.4, 9.5). It is zero otherwise.
+func (p ModPlanPage) UploadWarning() i18n.Msg {
+	made := world.OtherLine(p.Uploaded.FactorioVersion, p.World.GameVersion)
+	if made == "" || !p.UsesUpload() {
+		return i18n.Msg{}
+	}
+	return i18n.M("mods.upload.other_line", "mod", p.ident(p.Uploaded.Name), "version", p.Uploaded.Version, "made", made, "game", p.World.GameVersion)
 }
 
 // UsesUpload reports whether a change in the plan comes from the staged zip.

@@ -219,6 +219,7 @@
   "mods.plan.heading.disable": "¿Desactivar {mod} en {world}?",
   "mods.plan.heading.remove": "¿Quitar {mod} de {world}?",
   "mods.plan.heading.upload": "¿Instalar el mod subido {mod} {version} en {world}?",
+  "mods.upload.other_line": "{mod} {version} se hizo para Factorio {made}, y este mundo usa Factorio {game}. El juego se niega a cargar un mod hecho para otra versión, así que el mundo no arrancará hasta que actualices o quites este mod.",
   "mods.plan.heading.change": "¿Cambiar los mods de {world}?",
   "mods.plan.heading.version": "¿Cambiar la versión de {mod} en {world}?",
   "mods.plan.changed": "El plan cambió desde que lo viste, porque cambiaron los mods de {world} o el portal de mods. No se cambió nada. Este es el plan nuevo; revísalo y confirma de nuevo.",
@@ -328,6 +329,10 @@
   "mods.drops.warning": {
     "one": "La partida guardada que se carga usa {mods}, que este cambio desactiva. Sin él, el juego borra todo lo que {mods} construyó en el mundo.",
     "other": "La partida guardada que se carga usa {count} mods que este cambio desactiva: {mods}. Sin ellos, el juego borra todo lo que construyeron en el mundo."
+  },
+  "mods.drops.space_age": {
+    "one": "Space Age está desactivado en este mundo, y la partida que se carga usa {mods}. Sin él, el juego borra en el próximo arranque todo lo que {mods} construyó en el mundo.",
+    "other": "Space Age está desactivado en este mundo, y la partida que se carga usa {count} de sus mods: {mods}. Sin ellos, el juego borra en el próximo arranque todo lo que construyeron en el mundo."
   },
   "mods.drops.confirm_missing": {
     "one": "Marca la casilla para confirmar que el juego borra lo que construyó este mod, o cancela.",

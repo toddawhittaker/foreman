@@ -190,11 +190,12 @@ func TestReviewAnswersLiveInTheDraft(t *testing.T) {
 	wantIn(t, "lost draft", plain(body), "Install 2 mods")
 }
 
-// A favorite saved on a game version this Foreman does not support is a
-// conflict on the review, not a quiet fall back (SPEC 5.12).
-func TestUnsupportedFavoriteVersionIsAConflict(t *testing.T) {
+// A favorite saved on a game version this Foreman does not support does not
+// block its review: like a favorite on another line, it pins no versions,
+// each mod gets the newest release that fits, and a note says so (SPEC 5.12).
+func TestUnsupportedFavoriteVersionInstallsTheNewestThatFits(t *testing.T) {
 	g := newModsRig(t, true)
-	favID, _ := g.bigFavorite(1)
+	favID, names := g.bigFavorite(1)
 	file := filepath.Join(g.favsDir, favID, world.FavoriteFile)
 	raw, err := os.ReadFile(file) //nolint:gosec // a test temp folder
 	if err != nil {
@@ -209,19 +210,53 @@ func TestUnsupportedFavoriteVersionIsAConflict(t *testing.T) {
 	if err := os.WriteFile(file, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	g.portal.AddZip(names[0], "1.1.0")
 	id := g.world20("Old fav")
 	code, body := g.getStatus(planPath(id, url.Values{favoriteQuery: {favID}}))
-	if code != http.StatusConflict {
-		t.Fatalf("review %d", code)
+	if code != http.StatusOK {
+		t.Fatalf("review %d\n%.2000s", code, body)
 	}
-	wantIn(t, "review", plain(body), "0.17.79")
-	wantIn(t, "review", body, `id="plan-conflicts"`)
-	if strings.Contains(body, `id="act-apply"`) {
-		t.Error("an unsupported favorite can be applied")
+	wantIn(t, "review", body, `id="plan-favorite-version"`, `id="act-apply"`)
+	wantIn(t, "review", plain(body), "0.17.79", "newest release")
+	if strings.Contains(body, `id="plan-conflicts"`) {
+		t.Error("the favorite's version is still a conflict")
 	}
-	// Posting the form anyway applies nothing.
-	if rep := g.post(modsPath(id)+"/plan", planValues(t, body)); rep.StatusCode != http.StatusConflict {
-		t.Errorf("post: %d", rep.StatusCode)
+	if rep := g.post(modsPath(id)+"/plan", planValues(t, body)); rep.StatusCode != http.StatusSeeOther {
+		t.Fatalf("post: %d\n%.2000s", rep.StatusCode, rep.body)
+	}
+	if err := g.waitResult(id, game.AuditMods); err != nil {
+		t.Fatal(err)
+	}
+	if !g.hasFile(id, names[0]+"_1.1.0.zip") {
+		t.Error("the newest release that fits was not installed")
+	}
+}
+
+// Taking a mod out of a favorite's review takes it out of the saved picks
+// too when the install goes ahead, so the world has no work left that the
+// admin turned down (SPEC 5.12, 9.14).
+func TestRemovingAFavoriteModOnTheReviewDropsItsPick(t *testing.T) {
+	g := newModsRig(t, true)
+	favID, names := g.bigFavorite(2)
+	id := g.world20("From fav")
+	g.pick(id, names...)
+	_, body := g.getStatus(planPath(id, url.Values{favoriteQuery: {favID}}))
+	tok := planValues(t, body).Get(draftField)
+	_, body = g.getStatus(draftPath(id, tok, "removed", names[1]))
+	if picks := g.picks(id); len(picks) != 2 {
+		t.Fatalf("taking a mod out of the review changed the picks at once: %v", picks)
+	}
+	if rep := g.post(modsPath(id)+"/plan", planValues(t, body)); rep.StatusCode != http.StatusSeeOther {
+		t.Fatalf("post: %d\n%.2000s", rep.StatusCode, rep.body)
+	}
+	if err := g.waitResult(id, game.AuditMods); err != nil {
+		t.Fatal(err)
+	}
+	if !g.hasFile(id, names[0]+"_1.0.0.zip") || g.hasFile(id, names[1]+"_1.0.0.zip") {
+		t.Error("the install was not the review's")
+	}
+	if left := g.picks(id); len(left) != 0 {
+		t.Errorf("picks left after the install: %v", left)
 	}
 }
 

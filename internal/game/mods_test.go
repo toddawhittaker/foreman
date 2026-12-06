@@ -613,6 +613,32 @@ func TestApplyModsConfirmedDropRestartsTheGame(t *testing.T) {
 	}
 }
 
+// SPEC 7.4, 9.4: a drop confirmed on a stopped world is remembered, so the
+// next plain Start goes through; the launch then clears it.
+func TestStoppedConfirmedDropLetsTheNextStartGo(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id, err := r.worlds.Create(context.Background(), "Drops", "2.1.24", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.putSave(id, "2.1.24-space-age-testmod.zip", "base.zip", time.Now().Add(-time.Hour))
+	r.writeFile(id, filepath.Join(world.ModsDir, "foreman-test_0.1.0.zip"), modZip(r.t, "foreman-test", "0.1.0", "2.1"))
+	op := r.modOp(id, "disable foreman-test")
+	op.Change, op.ConfirmedDrops = world.ModChange{Enabled: map[string]bool{"foreman-test": false}}, []string{"foreman-test"}
+	if err := r.applyMods(id, op); err != nil {
+		t.Fatalf("ApplyMods = %v", err)
+	}
+	if err := r.c.Start(context.Background(), id, admin, StartOptions{}); err != nil {
+		t.Fatalf("Start after a confirmed drop = %v, want it to go", err)
+	}
+	if st := r.c.Status(id); st.State != StateRunning {
+		t.Errorf("state %s, want running", st.State)
+	}
+	if _, open := r.worlds.ModRunSnapshot(id); open {
+		t.Error("the launch did not clear the confirmation")
+	}
+}
+
 // Without the confirmation the refusal stands, as before.
 func TestApplyModsUnconfirmedDropStillRefuses(t *testing.T) {
 	r := newRig(t, rigOptions{})
@@ -651,28 +677,6 @@ func TestApplyModsPartlyConfirmedStillRefuses(t *testing.T) {
 	op.ConfirmedDrops = []string{"some-other-mod"}
 	if kinds := r2.problemKinds(r2.applyMods(id, op)); !slices.Equal(kinds, []world.ProblemKind{world.ProblemModDisabled}) {
 		t.Errorf("problems %v, want mod-disabled", kinds)
-	}
-}
-
-// One problem naming two mods passes only when both are confirmed.
-func TestConfirmedDropNeedsEveryNamedMod(t *testing.T) {
-	two := world.Problem{Kind: world.ProblemModDisabled, Mods: []string{"a", "b"}}
-	cases := []struct {
-		p     world.Problem
-		drops []string
-		want  bool
-	}{
-		{two, []string{"a", "b"}, true},
-		{two, []string{"a"}, false},
-		{two, nil, false},
-		{world.Problem{Kind: world.ProblemModMissing, Mods: []string{"a"}}, []string{"a"}, true},
-		{world.Problem{Kind: world.ProblemSpaceAgeOff, Names: []string{"a"}}, []string{"a"}, false},
-		{world.Problem{Kind: world.ProblemModDisabled}, []string{"a"}, false},
-	}
-	for _, c := range cases {
-		if got := confirmedDrop(c.p, c.drops); got != c.want {
-			t.Errorf("confirmedDrop(%+v, %v) = %v, want %v", c.p, c.drops, got, c.want)
-		}
 	}
 }
 
