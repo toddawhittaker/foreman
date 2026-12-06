@@ -515,6 +515,14 @@
   max-inline-size: none;
 }
 
+/* How long ago is on its own line, on a card as in a row: its words change
+   width as time passes ("1 second ago", then "2 seconds ago"), and beside
+   the date they would wrap the facts onto a new line and move the list. */
+.token-card > .facts time > span:last-child:not(.nowrap) {
+  display: block;
+  color: var(--color-text-muted);
+}
+
 /* A card each on a phone; one row each on a wide card. */
 .token-head {
   display: none;
@@ -552,11 +560,6 @@
 
   .token-card > .facts dd {
     font-weight: 400;
-  }
-
-  .token-card > .facts time > span:last-child:not(.nowrap) {
-    display: block;
-    color: var(--color-text-muted);
   }
 
   .token-card > .facts dt {

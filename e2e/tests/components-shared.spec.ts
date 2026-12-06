@@ -52,7 +52,7 @@ const buttonPages: [string, string[]][] = [
   ["/", []],
   ["/worlds", ['main a.button[aria-describedby^="world-"]', 'main a.button[href$="/switch"]']],
   ["/worlds/base/saves", ['main .save-load .button']],
-  ["/settings/users", []],
+  ["/settings/users", ['main .button[id^="act-user-"]']],
   ["/settings/api-tokens", []],
   ["/settings/general", []],
   ["/import", []],
