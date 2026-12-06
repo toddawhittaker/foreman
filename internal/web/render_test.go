@@ -825,7 +825,8 @@ func TestVendoredChecksums(t *testing.T) {
 }
 
 // The flags are flag-icons 7.6.0's 4x3 pictures (npm tarball integrity
-// sha512-hir/PsXw...PfC9/BaGSQ==), unchanged, with its MIT licence (STACK 3).
+// sha512-hir/PsXw...PfC9/BaGSQ==), unchanged except es.svg, whose coat of arms
+// is redrawn small (SPEC 22.2), with its MIT licence (STACK 3).
 // They hold nothing active (unsafeSVG), since they are served as images.
 func TestFlagChecksums(t *testing.T) {
 	for _, bad := range []string{`<SCRIPT>`, `<g OnLoad ="x">`, `<foreignObject>`, `<!doctype svg>`, `<!ENTITY a "b">`, `<use href="https://x/y"/>`, `<a xlink:href='javascript:x'>`} {

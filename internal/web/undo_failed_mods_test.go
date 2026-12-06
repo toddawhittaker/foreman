@@ -51,31 +51,12 @@ func TestFailedModChangeStartIsUndoneFromTheFailureBox(t *testing.T) {
 	v.Set("countdown", "0")
 	// The start fails as a bad mod's does: the new game cannot load its save
 	// and crashes, and Docker's restart policy loops until Foreman stops it.
-	// The fake's crash loop applies to every start of the container, and
-	// turning it on would crash the running game first, so it is turned on
-	// once the old game is gone.
+	// The fake's crash loop is armed for the next start of the container, so
+	// the running game is not crashed first and no timing decides the order.
 	name := game.ContainerName(id)
-	armed := make(chan struct{})
-	go func() {
-		defer close(armed)
-		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Microsecond) {
-			down := false
-			for _, c := range g.fake.Daemon().Containers() {
-				if c.Name == name && c.Status == "running" {
-					down = false
-					break
-				}
-				down = down || c.Name == name
-			}
-			if down {
-				g.fake.SetCrashLoop(name, true)
-				return
-			}
-		}
-	}()
+	g.fake.SetCrashLoopFromNextStart(name)
 	g.wantRedirectTo(PathServerResult, g.post(modsPath(id)+"/plan", v))
 	err := g.waitResult(id, game.AuditMods)
-	<-armed
 	if err == nil {
 		t.Fatal("the mod change's start did not fail")
 	}

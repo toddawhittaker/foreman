@@ -397,6 +397,32 @@ func TestCrashLoopRestartsUntilStopped(t *testing.T) {
 	}
 }
 
+// SPEC 19.3: a bad mod change crashes the new game, not the running one. The
+// hook arms the loop for the next start of the name, so the running game
+// stays up and no test has to poll for the moment it is gone.
+func TestCrashLoopFromNextStartSparesTheRunningGame(t *testing.T) {
+	r := newRig(t, fakegame.Config{})
+	id := r.start("foreman-w1", image21, "unless-stopped")
+	r.game.SetCrashLoopFromNextStart("foreman-w1")
+	time.Sleep(200 * time.Millisecond)
+	if c := r.inspect(id); c.State.Status != "running" || c.RestartCount != 0 {
+		t.Fatalf("arming crashed the running game: %+v", c)
+	}
+	// A new container of that name, as Foreman makes for every start.
+	_ = r.docker.StopContainer(context.Background(), id, 1)
+	if err := r.docker.RemoveContainer(context.Background(), id, true); err != nil {
+		t.Fatal(err)
+	}
+	id2 := r.start("foreman-w1", image21, "unless-stopped")
+	eventually(t, "three restarts", func() bool { return r.inspect(id2).RestartCount >= 3 })
+	if !strings.Contains(r.log(id2), "MultiplayerManager failed") {
+		t.Error("the new game did not fail to load its save")
+	}
+	// Turning the loop off still works, as for SetCrashLoop.
+	r.game.SetCrashLoop("foreman-w1", false)
+	eventually(t, "InGame", func() bool { return strings.Contains(r.log(id2), "to(InGame)") })
+}
+
 func TestCrashLoopOffLetsTheNextRestartLoad(t *testing.T) {
 	r := newRig(t, fakegame.Config{})
 	id := r.start("foreman-w1", image21, "unless-stopped")

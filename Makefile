@@ -41,7 +41,7 @@ DOCKER_RUN := docker run --rm --init -v $(CURDIR):$(CURDIR) -w $(CURDIR) -u $(sh
 	-e GOCACHE=$(CACHE)/go-build -e GOMODCACHE=$(CACHE)/gomod \
 	-e GOLANGCI_LINT_CACHE=$(CACHE)/golangci -e npm_config_cache=$(CACHE)/npm
 
-.PHONY: verify verify-fast check-go fmt-check fmt vet lint test test-pkgs test-shards coverage-floor typecheck build build-fakegame build-fakeportal build-fakeidp image run e2e e2e-deps e2e-report e2e-times \
+.PHONY: verify verify-fast check-go fmt-check fmt vet lint test test-pkgs test-shards coverage-floor typecheck e2e-slice-test build build-fakegame build-fakeportal build-fakeidp image run e2e e2e-deps e2e-report e2e-times \
 	test-game test-game-resources test-catalogue game-images e2e-game demo demo-check vuln ci tidy i18n-hash deploy design-export
 
 verify: check-go fmt-check vet lint test typecheck
@@ -295,8 +295,14 @@ e2e/node_modules/.package-lock.json: e2e/package.json e2e/package-lock.json
 
 e2e-deps: e2e/node_modules/.package-lock.json
 
-typecheck: e2e-deps
+typecheck: e2e-deps e2e-slice-test
 	$(DOCKER_RUN) -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) npx --no-install tsc --noEmit
+
+# Checks that a slice's file arguments match their own spec file and no other
+# (e2e/sliceargs.mjs). It needs only Node, so it installs nothing. The type
+# check runs it, so `make verify` and CI's e2e job both do.
+e2e-slice-test:
+	$(DOCKER_RUN) -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) node --test sliceargs.test.mjs
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o bin/foreman ./cmd/foreman

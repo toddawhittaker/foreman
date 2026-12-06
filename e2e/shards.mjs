@@ -4,7 +4,8 @@
 // (docs/WORKFLOW.md, "Checks"). Only Node's own modules, so it runs on a bare
 // CI runner as well as in the Playwright container.
 //
-//   node shards.mjs <i>/<n>               the spec files of slice i, one per line
+//   node shards.mjs <i>/<n>               the spec files of slice i, one per line, each as the
+//                                         /pattern/ argument that matches that file only (sliceargs.mjs)
 //   node shards.mjs --check [n]           fail unless every spec file is in exactly one of n slices
 //   node shards.mjs --check [n] --playwright <list.json>
 //                                         the same, and fail unless the files are those Playwright itself
@@ -16,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { defaultDirs, sliceArg } from "./sliceargs.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const testDir = path.join(here, "tests");
@@ -257,6 +259,8 @@ if (mode === "--check") {
   } else {
     const slice = pack(specFiles(), times, n)[i - 1];
     if (slice.files.length === 0) fail(`Slice ${i}/${n} has no spec files; use fewer slices.`);
-    for (const f of slice.files) console.log(`tests/${f}`);
+    // An exact argument per file, not a path Playwright would read as a pattern (sliceargs.mjs).
+    const [e2eDir, testsDir] = defaultDirs(here, testDir);
+    for (const f of slice.files) console.log(sliceArg(f, e2eDir, testsDir));
   }
 }
