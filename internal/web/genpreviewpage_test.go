@@ -74,7 +74,7 @@ func TestPreviewPageWithoutScriptKeepsStepNoneAndGoneControls(t *testing.T) {
 	if err := os.WriteFile(file, []byte(`{"autoplace_controls":{"fake-ore":{"frequency":1,"size":1,"richness":1}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	scripted := getLong(hn, newMapPath(id)+"?wait=1", c).Body.String()
+	scripted := newMapFormPage(hn, id, c).Body.String()
 	body := hn.postLong(PathGeneratePreview, generateForm(previewWorldField, id, "seed", "9"), c).Body.String()
 	for _, want := range []string{"Mod settings (none)", `id="newmap-gone"`, ">fake-ore<"} {
 		if !strings.Contains(scripted, want) {

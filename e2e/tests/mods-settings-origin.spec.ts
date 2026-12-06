@@ -102,7 +102,10 @@ test("the loading words show while the form loads, and not after", async ({ page
   await setUp(page, foreman, fakeGame!, ["fmtest"]);
   let release!: () => void;
   const held = new Promise<void>((r) => (release = r));
+  // Reading the form can start a game run, so the script posts for it (SPEC 14.7).
+  const methods: string[] = [];
   await page.route("**/mods/settings/form", async (route) => {
+    methods.push(route.request().method());
     await held;
     await route.continue();
   });
@@ -111,6 +114,7 @@ test("the loading words show while the form loads, and not after", async ({ page
   release();
   await expect(page.getByLabel("Startup integer")).toBeVisible(live);
   await expect(page.getByText("Reading the mods' settings")).toHaveCount(0);
+  expect(methods).toEqual(["POST"]);
 });
 
 for (const [dep, text] of [["? fmtest", "Offered by Fake planet"], ["+ fmtest", "Recommended by Fake planet"], ["fmtest", "Required by Fake planet"]]) {

@@ -33,7 +33,7 @@
 {{- if .Loading}}
 {{- /* The script writes the text into the live region once the page has loaded, so it is said once (SPEC 17.19). */}}
 {{- /* With AskFirst the request may be another site's, so only the button reads the planet list, which can start a game run (SPEC 14.7). */}}
-<div id="newmap-load"{{if not .AskFirst}} hx-get="{{.WaitPath}}" hx-trigger="load" hx-select="#newmap-body" hx-target="this" hx-swap="outerHTML"{{end}}>
+<div id="newmap-load"{{if not .AskFirst}} hx-post="{{.ReadPath}}" hx-trigger="load" hx-select="#newmap-body" hx-target="this" hx-swap="outerHTML"{{end}}>
   {{- if not .AskFirst}}
   <p role="status" class="visually-hidden" id="newmap-load-status" data-text="{{t "newmap.loading"}}"></p>
   {{- /* Seen, not read: the status line above says the sentence once. */}}
@@ -158,6 +158,8 @@
     <button type="submit" class="button button--primary" id="newmap-save"{{if not .SaveError.IsZero}} aria-describedby="newmap-save-error"{{end}}>{{t "newmap.finish"}}</button>
   </div>
 </form>
+{{- /* The game image download a preview refused for its lack offers; a form may not sit inside the map form (SPEC 5.6). */}}
+<form method="post" action="{{.PullPath}}" id="preview-image-pull" hidden></form>
 <dialog id="leave-dialog" class="leave-dialog" aria-labelledby="leave-title" aria-describedby="leave-text">
   <h2 id="leave-title">{{t "worlds.generate.leave.title"}}</h2>
   <p id="leave-text">{{t "worlds.generate.leave.text"}}</p>
@@ -180,17 +182,27 @@
     <label for="generate-preset">{{t "worlds.generate.preset.label"}}</label>
     {{- /* The select fills its column like every field; "[modified]" and Reset or Undo take the line
          under it, which keeps its height whether or not they show, so nothing below moves (DESIGN 6, 8.6). */}}
-    <select id="generate-preset" name="preset" hx-post="{{.RefreshPath}}" hx-trigger="change" hx-target="#map-settings" hx-select="#map-settings" hx-select-oob="#ach-summary,#need-summary" hx-swap="outerHTML" hx-sync="this:replace"
+    <select id="generate-preset" name="preset" hx-post="{{.RefreshPath}}" hx-trigger="change" hx-target="#map-settings" hx-select="#map-settings" hx-select-oob="#ach-summary,#need-summary" hx-swap="outerHTML" hx-sync="#preset-box:replace"
       aria-describedby="preset-modified{{if not .PresetError.IsZero}} generate-preset-error{{end}}"{{if not .PresetError.IsZero}} aria-invalid="true"{{end}}>
       {{- range .Presets}}
       <option value="{{.}}"{{if eq . $.Preset}} selected{{end}}>{{msg ($.PresetMsg .)}}</option>
       {{- end}}
     </select>
-    <div class="inline-row preset-row">
+    {{- /* Two states share the line, laid over each other, so it is as tall as the taller in every language and
+         nothing below moves as they change (DESIGN 8.6): "[modified]" and Reset, then the note and Undo. */}}
+    <div class="preset-row">
+    <div class="inline-row preset-row__state">
       <span class="modified" id="preset-modified" data-word="{{t "mapgen.preset.modified"}}">{{if .Modified}}{{t "mapgen.preset.modified"}}{{end}}</span>
+      {{- /* The preset, Reset and Undo share one queue, so a later choice replaces a redraw on its way and is kept (SPEC 5.6). */}}
       <button type="submit" class="button button--quiet" id="preset-reset" name="reset" value="1" formaction="{{.RefreshPath}}"
-        hx-post="{{.RefreshPath}}" hx-target="#map-settings" hx-select="#map-settings" hx-select-oob="#ach-summary,#need-summary,#generate-preset" hx-swap="outerHTML"{{if .AtDefaults}} hidden{{end}}>{{t "mapgen.preset.reset"}}</button>
-      <button type="button" class="button button--quiet" id="preset-undo" hx-post="{{.RefreshPath}}" hx-target="#map-settings" hx-select="#map-settings" hx-select-oob="#ach-summary,#need-summary,#generate-preset" hx-swap="outerHTML" hidden>{{t "mapgen.preset.undo"}}</button>
+        hx-post="{{.RefreshPath}}" hx-target="#map-settings" hx-select="#map-settings" hx-select-oob="#ach-summary,#need-summary,#generate-preset" hx-swap="outerHTML" hx-sync="#preset-box:replace"{{if .AtDefaults}} hidden{{end}}>{{t "mapgen.preset.reset"}}</button>
+    </div>
+    <div class="inline-row preset-row__state">
+      {{- /* Said when a preset replaced changed settings, which Undo brings back (SPEC 5.6). */}}
+      <span class="hint" id="preset-replaced" hidden>{{t "mapgen.preset.replaced"}}</span>
+      <button type="button" class="button button--quiet" id="preset-undo" hx-post="{{.RefreshPath}}" hx-target="#map-settings" hx-select="#map-settings" hx-select-oob="#ach-summary,#need-summary,#generate-preset" hx-swap="outerHTML" hx-sync="#preset-box:replace"
+        data-reset-label="{{t "mapgen.preset.undo"}}" data-preset-label="{{t "mapgen.preset.undo_preset"}}" hidden>{{t "mapgen.preset.undo"}}</button>
+    </div>
     </div>
     {{- if not .PresetError.IsZero}}
     <p class="error" id="generate-preset-error"><strong>{{t "common.error.label"}}</strong> {{msg .PresetError}}</p>

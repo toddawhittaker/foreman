@@ -156,7 +156,7 @@ func TestNewMapNamesTheCrashedModEscaped(t *testing.T) {
 	c := hn.signIn()
 	id := newMapWorld(t, hn, c)
 	crashedWorld(t, hn, id)
-	wantCrashedEvil(t, getLong(hn, newMapPath(id)+"?wait=1", c).Body.String(), id)
+	wantCrashedEvil(t, newMapFormPage(hn, id, c).Body.String(), id)
 }
 
 // SPEC 5.6: after a preview is posted, step 3 says the same as on its load:
@@ -188,7 +188,7 @@ func TestNewMapNamesTheControlStageMod(t *testing.T) {
 			id := newMapWorld(t, hn, c)
 			installWorldMod(t, hn, id, "even-distribution", "2.1.0", "Even Distribution")
 			withWorldCatalogue(t, mapgen.Builtin("2.1", true), controlCrash("Even Distribution", "2.1.0", event))
-			body := getLong(hn, newMapPath(id)+"?wait=1", c).Body.String()
+			body := newMapFormPage(hn, id, c).Body.String()
 			i := strings.Index(body, `<div class="message message--warning" id="newmap-builtin">`)
 			if i < 0 {
 				t.Fatalf("no warning in:\n%s", body)

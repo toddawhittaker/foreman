@@ -36,7 +36,7 @@ type NewMapFiles struct {
 // SetNewMap saves step 4 for a world that has new_map and no save: it
 // writes or removes config/map-gen-settings.json and
 // config/map-settings.json through the writer Generate uses, and sets the
-// preset and seed in new_map. It takes the world's lock, so a busy world
+// preset and seed in new_map, marked saved. It takes the world's lock, so a busy world
 // is refused with ErrBusy. It refuses a world with a save (ErrMapMade), one
 // without new_map (ErrNotNewMap), an archived one (ErrWorldArchived) and
 // one a newer Foreman wrote (ErrNewerFormat), and whatever Idle returns. It
@@ -88,7 +88,7 @@ func (m *Manager) SetNewMap(ctx context.Context, id string, files NewMapFiles) e
 	if err := writeMapFiles(root, files.MapGenSettings, files.MapSettings); err != nil {
 		return err
 	}
-	meta.NewMap = &NewMap{Preset: files.Preset, Seed: files.Seed}
+	meta.NewMap = &NewMap{Preset: files.Preset, Seed: files.Seed, Saved: true}
 	return WriteMeta(root, meta)
 }
 

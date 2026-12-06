@@ -150,3 +150,27 @@ func TestSpotListsWithTheSameHeading(t *testing.T) {
 		t.Errorf("lists\n%v\nwant\n%v", strings.Join(totals, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// SPEC 5.6, 17.15: when the count left the smallest fluid spots out to stay
+// within its limits, the text list says so and how many; a count that left
+// none out says nothing.
+func TestSpotsLeftOutAreSaid(t *testing.T) {
+	hn, prev, c := newResourceHarness(t)
+	prev.res = resource.Result{
+		Planet: "nauvis",
+		Fluids: map[string]resource.Fluid{"methane": {Controls: []string{"tritium"}}},
+		Patches: []resource.Patch{
+			{Name: "methane", Fluid: true, X: 0, Y: 0, Entities: 312, Box: [4]int{-10, -10, 10, 10}},
+		},
+		SpotsCut: 40,
+	}
+	body := hn.postLong(pathResources, planetForm("nauvis"), c, withHeader("HX-Request", "true")).Body.String()
+	if want := `<p class="hint resources-cut">The 40 smallest fluid spots are left out, to keep the count within its limits.</p>`; !strings.Contains(body, want) {
+		t.Errorf("the fragment lacks %q:\n%s", want, body)
+	}
+	prev.res.SpotsCut = 0
+	body = hn.postLong(pathResources, planetForm("nauvis", "seed", "2"), c, withHeader("HX-Request", "true")).Body.String()
+	if strings.Contains(body, "resources-cut") {
+		t.Errorf("a count that left nothing out has the note:\n%s", body)
+	}
+}

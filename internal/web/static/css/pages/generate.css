@@ -427,7 +427,23 @@
   visibility: hidden;
 }
 
-.preset-row > #preset-reset[hidden] {
+/* Both states of the line sit in one cell, and what is unseen keeps its
+   room, so the line keeps one height through every state (DESIGN 8.6). */
+.preset-row {
+  display: grid;
+}
+
+.preset-row > .preset-row__state {
+  grid-area: 1 / 1;
+  /* The state laid on top must not take the clicks meant for the one under it. */
+  pointer-events: none;
+}
+
+.preset-row > .preset-row__state > * {
+  pointer-events: auto;
+}
+
+.preset-row :is(#preset-reset, #preset-undo)[hidden] {
   display: inline-flex;
   visibility: hidden;
 }
@@ -1063,8 +1079,8 @@ html:has(.large-view[open]) {
 }
 
 /* DESIGN 8.6 */
-.preset-row:has(> #preset-undo:not([hidden])) > #preset-reset {
-  display: none;
+.preset-row:has(#preset-undo:not([hidden])) #preset-reset {
+  visibility: hidden;
 }
 
 /* Generate's tighter preview (DESIGN 8.8). */

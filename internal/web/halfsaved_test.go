@@ -37,7 +37,7 @@ func TestNewMapSaveSaysWhichFileWasSaved(t *testing.T) {
 	hn := newGenerateHarness(t, nil)
 	c := hn.signIn()
 	id := newMapWorld(t, hn, c)
-	page := getLong(hn, newMapPath(id)+"?wait=1", c).Body.String()
+	page := newMapFormPage(hn, id, c).Body.String()
 	m := regexp.MustCompile(`(?s)<form method="post" action="` + newMapPath(id) + `"[^>]*>(.*?)</form>`).FindStringSubmatch(page)
 	if m == nil {
 		t.Fatalf("no step 3 form:\n%s", page)

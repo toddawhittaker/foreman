@@ -761,6 +761,8 @@ test.describe("spots of fluid tiles", () => {
     await expect(list(page).getByRole("listitem")).toHaveText([
       "312 tiles at (0, 60)", "48 tiles at (-60, -70)", "20 tiles at (20, 75)", "1 tile at (70, 10)",
     ]);
+    // The count left its smallest spots out to stay within its limits, and says so (SPEC 5.6, 17.15).
+    await expect(page.locator("#large-view .resources-cut")).toHaveText("The 2 smallest fluid spots are left out, to keep the count within its limits.");
     await checkPage(page);
   });
 
@@ -785,5 +787,6 @@ test.describe("spots of fluid tiles", () => {
     await summary(page).click();
     await expect(list(page).getByRole("heading", { level: 4 })).toHaveText([/in total$/, /in total$/, /yield in total$/]);
     await expect(list(page)).not.toContainText("spot");
+    await expect(page.locator(".resources-cut")).toHaveCount(0);
   });
 });

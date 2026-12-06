@@ -484,9 +484,11 @@ window.foremanGenerate.whenForm(() => {
     const movedSaid = moved.map((el) => window.foremanText("js.generate.moved", { field: labelOf(el), value: el.value })).join(" ");
     announce(saidNow ? saidNow + " " + movedSaid : movedSaid);
   }
+  // A field a redraw took away can still send its change; its pair is now
+  // the redrawn one, which it must not move.
   document.addEventListener("change", (e) => {
     const t = e.target;
-    if (t.matches && t.matches("#generate-form input") && t.id) keepRange(t);
+    if (t.isConnected && t.matches && t.matches("#generate-form input") && t.id) keepRange(t);
   });
 
   // Random seed fills a new one as the game's own button does, 0 to 4294967295 (SPEC 5.6).
@@ -613,15 +615,22 @@ window.foremanGenerate.whenForm(() => {
 
   // Reset to defaults throws every change away, so it is undone in one click
   // (SPEC 5.6, 17.9): the form as it was is kept and Undo sends it back for
-  // the server to draw. Any later change to the settings ends the Undo, which
-  // would otherwise throw that change away.
+  // the server to draw. Choosing another preset over changed settings
+  // replaces them the same way, with a note saying so and the same Undo, so
+  // the common path asks nothing. Any later change to the settings ends the
+  // Undo, which would otherwise throw that change away.
   let undoValues = null;
+  // "reset" or "preset": what the Undo puts back from, for its words.
+  let undoKind = "";
   function hideUndo() {
     undoValues = null;
+    const note = document.getElementById("preset-replaced");
+    if (note) note.hidden = true;
     const undo = document.getElementById("preset-undo");
     if (!undo) return;
     const had = document.activeElement === undo;
     undo.hidden = true;
+    undo.removeAttribute("aria-describedby");
     // Focus never falls to the page: Reset takes it back, or the preset while there is nothing to reset.
     const reset = document.getElementById("preset-reset");
     const next = reset && !reset.hidden ? reset : document.getElementById("generate-preset");
@@ -633,10 +642,27 @@ window.foremanGenerate.whenForm(() => {
   document.body.addEventListener("htmx:beforeRequest", (e) => {
     if (!e.detail.elt || e.detail.elt.id !== "preset-reset") return;
     undoValues = new FormData(formEl());
+    undoKind = "reset";
     resetting = true;
   });
+  // A preset chosen over changed settings keeps them, under the preset they
+  // were made from, for the Undo. One chosen over a preset's own values
+  // throws nothing away, so an Undo already offered stays.
+  document.body.addEventListener("htmx:beforeRequest", (e) => {
+    if (!e.detail.elt || e.detail.elt.id !== "generate-preset") return;
+    // The reply replaces the fields anyway, so, as for Reset, an edit made
+    // while it is on its way leaves the Undo be. It has also replaced a
+    // Reset still on its way, since they share one queue.
+    resetting = true;
+    const mark = document.getElementById("preset-modified");
+    const from = formEl().querySelector("input[name='filled_from']");
+    if (!mark || !mark.textContent || !from) return;
+    undoValues = new FormData(formEl());
+    undoValues.set("preset", from.value);
+    undoKind = "preset";
+  });
   document.body.addEventListener("htmx:afterRequest", (e) => {
-    if (e.detail.elt && e.detail.elt.id === "preset-reset") resetting = false;
+    if (e.detail.elt && ["preset-reset", "generate-preset"].includes(e.detail.elt.id)) resetting = false;
   });
   document.body.addEventListener("htmx:configRequest", (e) => {
     if (!e.detail.elt || e.detail.elt.id !== "preset-undo" || !undoValues) return;
@@ -647,7 +673,8 @@ window.foremanGenerate.whenForm(() => {
   // A view (the tab shown) changes no setting, so it keeps the Undo; a version
   // or Space Age change does end it, as Undo would mix two game lines.
   ["input", "change"].forEach((type) => document.addEventListener(type, (e) => {
-    if (!undoValues || resetting || !e.target.closest || views.has(e.target.name)) return;
+    // A preset's own request decides about the Undo, above.
+    if (!undoValues || resetting || !e.target.closest || views.has(e.target.name) || e.target.id === "generate-preset") return;
     if (e.target.closest("#line-box, #large-settings") || (type === "change" && e.target.closest(".version-fields"))) hideUndo();
   }));
 
@@ -767,21 +794,40 @@ window.foremanGenerate.whenForm(() => {
       if (sender && sender.id === "preset-reset") {
         // Reset is hidden once nothing differs; Undo takes its place, with the
         // focus Reset had. Focus the person moved on, as into a field, stays there.
+        const note = document.getElementById("preset-replaced");
+        if (note) note.hidden = true;
         if (undo && undoValues) {
           const at = document.activeElement;
+          undo.textContent = undo.dataset.resetLabel;
+          undo.removeAttribute("aria-describedby");
           undo.hidden = false;
           if (at === document.getElementById("preset-reset") || at === document.body) undo.focus();
         }
         announce(window.foremanText("js.generate.reset"));
+      } else if (sender && sender.id === "generate-preset") {
+        // The preset replaced changed settings: say so beside the Undo. Focus stays on the preset.
+        const note = document.getElementById("preset-replaced");
+        if (undo && note && undoValues && undoKind === "preset") {
+          undo.textContent = undo.dataset.presetLabel;
+          // Its short name is read with the note, which says what it undoes.
+          undo.setAttribute("aria-describedby", "preset-replaced");
+          undo.hidden = false;
+          if (note.hidden) {
+            note.hidden = false;
+            announce(note.textContent);
+          }
+        }
       } else if (sender && sender.id === "preset-undo") {
         hideUndo();
         const reset = document.getElementById("preset-reset");
         if (reset && !reset.hidden) reset.focus();
         announce(window.foremanText("js.generate.undone"));
-      } else if (!(sender && sender.id === "generate-preset")) announce(window.foremanText("js.generate.options"));
+      } else announce(window.foremanText("js.generate.options"));
     } else if (path.endsWith("/generate/preview")) {
+      // The message's words only, not a button inside it, such as the image download.
       const failedMsg = document.querySelector("#preview .message");
-      announce(failedMsg ? failedMsg.textContent.replace(/\s+/g, " ").trim() : window.foremanText("js.generate.preview_ready"));
+      const words = failedMsg && (failedMsg.querySelector(":scope > p") || failedMsg);
+      announce(words ? words.textContent.replace(/\s+/g, " ").trim() : window.foremanText("js.generate.preview_ready"));
     }
   });
 }, {

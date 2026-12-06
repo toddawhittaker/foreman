@@ -131,6 +131,14 @@
   "mapgen.preset.rail_world": "Świat kolejowy",
   "mapgen.preset.reset": "Przywróć domyślne",
   "mapgen.preset.undo": "Cofnij przywrócenie",
+  "mapgen.preset.replaced": "Zastąpiono wcześniejsze zmiany.",
+  "mapgen.preset.undo_preset": "Cofnij",
+  "mapgen.preview.no_image": "Foreman nie może utworzyć podglądu, ponieważ obraz gry dla Factorio {version} nie został tu pobrany. Po pobraniu obrazu można ponownie utworzyć podgląd.",
+  "mapgen.resources.spots_cut": {
+    "one": "Pominięto {count} najmniejszy obszar płynu, aby liczenie zmieściło się w swoich limitach.",
+    "few": "Pominięto {count} najmniejsze obszary płynu, aby liczenie zmieściło się w swoich limitach.",
+    "many": "Pominięto {count} najmniejszych obszarów płynu, aby liczenie zmieściło się w swoich limitach."
+  },
   "mapgen.preset.ribbon_world": "Podłużny świat",
   "mapgen.preset.rich_resources": "Bogate zasoby",
   "mapgen.preview.control_mod_taken": "Ten świat ma modyfikację o tej samej nazwie co modyfikacja, którą Foreman dodaje do odczytu świata, więc Foreman nie może go odczytać. Należy usunąć tę modyfikację lub zmienić jej nazwę.",
