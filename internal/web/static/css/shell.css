@@ -1419,27 +1419,25 @@ main:has(> .gate) > .gate + .gate {
   }
 }
 
+/* The name stays over the state, and the state's words wrap between words,
+   so no word is cut or broken; the tighter gaps and the menu's badge give
+   the longest one-word state room (DESIGN 6, SPEC 22.7). */
 @media (max-width: 22rem) {
+  .site {
+    column-gap: var(--space-2);
+  }
+
+  .site > .product {
+    padding-inline-end: var(--space-1);
+  }
+
   .site > .product img {
     block-size: 28px;
   }
 
-  .site-strip:has(.site-state:not(:empty)) {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-2);
-    overflow: hidden;
-  }
-
-  .site-strip .site-world {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-  }
-
   .site-strip .site-state:not(:empty) {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    overflow: hidden;
+    gap: var(--space-1);
+    white-space: normal;
   }
 }
 
@@ -1462,6 +1460,27 @@ main:has(> .gate) > .gate + .gate {
 
   .site > .menu > summary > span {
     grid-column: 1;
+  }
+
+  .site > .menu > summary:has(> .menu__user) {
+    column-gap: var(--space-1);
+  }
+
+  /* The person badge stands for the name; the button's name still says it. */
+  .site > .menu > summary > .menu__user {
+    display: inline-flex;
+    font-size: 0;
+  }
+
+  .site > .menu > summary > .menu__user::before {
+    content: "";
+    flex: none;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    border-radius: 50%;
+    background: var(--color-text-muted);
+    mask: var(--i-account) center / 0.875rem no-repeat, linear-gradient(black 0 0);
+    mask-composite: exclude;
   }
 
   .site > .menu > summary::after {
