@@ -3,9 +3,10 @@ import type { Page } from "@playwright/test";
 
 // DESIGN 8.11, SPEC 9.2: the mod plan review's layout. One column reads the
 // choices, then the steps, then the buttons, then the changes. On a wide screen
-// the choices hold the first column, and the steps, buttons and changes stack in
-// that order in the second. A tick grows only the changes, which come after
-// every control, so no tick box, step or button moves at any width.
+// the choices, steps and buttons stack in that order in the first column and
+// the changes hold the second, with or without choices. A tick grows only the
+// changes, which come after every control, so no tick box, step or button
+// moves at any width.
 test.use({ fakeGameOn: true, fakePortalOn: true, portalAccountOn: true });
 
 const world = { version: version20, fixture: "2.0.77-no-space-age.zip" };
@@ -38,7 +39,7 @@ async function noHorizontalScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 }
 
-test("the choices lead; the steps, the buttons and the changes follow, beside them on a wide screen", { tag: "@looks" }, async ({ page }) => {
+test("the choices lead; the steps, the buttons and the changes follow, the changes beside them on a wide screen", { tag: "@looks" }, async ({ page }) => {
   await page.goto(plan);
   await expect(page.getByRole("button", { name: "Install 1 mod and 1 recommended" })).toBeVisible();
   const choices = await box(page, "#plan-recommended");
@@ -47,18 +48,19 @@ test("the choices lead; the steps, the buttons and the changes follow, beside th
   const act = await box(page, ".confirm__act");
   const changes = await box(page, "#plan-changes");
   const groups = await box(page, ".plan-groups");
-  // In every layout the buttons sit under the last step and above the changes.
+  // In every layout the buttons sit under the last step.
   expect(act.y).toBeGreaterThanOrEqual(last.y + last.height);
-  expect(act.y + act.height).toBeLessThanOrEqual(changes.y);
   if ((page.viewportSize()?.width ?? 0) >= 1200) {
-    // The steps, buttons and changes share the column that starts "This will:"; the choices are in the other.
-    expect(choices.x + choices.width).toBeLessThanOrEqual(will.x);
-    expect(Math.abs(groups.x - will.x)).toBeLessThanOrEqual(1);
+    // The choices, steps and buttons share the first column; the changes are in the second, level with the choices.
+    expect(Math.abs(choices.x - will.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(act.x - will.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(choices.y - will.y)).toBeLessThanOrEqual(2);
-  } else {
-    // One column: choices, then steps.
     expect(choices.y + choices.height).toBeLessThanOrEqual(will.y);
+    expect(act.x + act.width).toBeLessThanOrEqual(groups.x);
+    expect(Math.abs(changes.y - choices.y)).toBeLessThanOrEqual(2);
+  } else {
+    // One column: choices, then steps, then the buttons, then the changes.
+    expect(choices.y + choices.height).toBeLessThanOrEqual(will.y);
+    expect(act.y + act.height).toBeLessThanOrEqual(changes.y);
   }
   await noHorizontalScroll(page);
   await checkPage(page);

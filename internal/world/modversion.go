@@ -56,6 +56,17 @@ func modGameVersions(root *os.Root, mods modList, running string) map[string]str
 	return out
 }
 
+// OtherLine returns the major.minor a mod's info.json factorio_version
+// names when it is not gameVersion's line, which the game refuses to load
+// (SPEC 7.4); "" when they match or either cannot be read.
+func OtherLine(factorioVersion, gameVersion string) string {
+	made, want := gameMinor(factorioVersion), gameMinor(gameVersion)
+	if made == "" || want == "" || made == want {
+		return ""
+	}
+	return made
+}
+
 // newestZips is NewestZips, with no mods for a folder that cannot be read:
 // no information is not a problem to its callers.
 func newestZips(root *os.Root) map[string]string {
@@ -254,7 +265,7 @@ func modVersionMismatch(root *os.Root, meta Meta, mods modList) (running string,
 		return running, nil
 	}
 	for name, v := range modGameVersions(root, mods, running) {
-		if v != want {
+		if OtherLine(v, running) != "" {
 			if wrong == nil {
 				wrong = map[string]string{}
 			}

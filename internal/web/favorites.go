@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/mapgen"
 	"github.com/toddawhittaker/foreman/internal/store"
@@ -25,6 +27,13 @@ const (
 	PathFavoriteExport = "/favorites/{fav}/export"
 	PathFavoriteImport = "/favorites/import"
 	PathFavoriteRename = "/favorites/{fav}/rename"
+)
+
+// Audit actions for favorites (SPEC 12.9). A rename is not recorded.
+const (
+	AuditFavoriteMake   = "favorite-make"
+	AuditFavoriteImport = "favorite-import"
+	AuditFavoriteDelete = "favorite-delete"
 )
 
 // favoriteImportField is the import form's file field.
@@ -278,6 +287,7 @@ func (s *server) handleFavoriteImport(w http.ResponseWriter, r *http.Request, u 
 			s.fail(w, r, "read imported favorite", gerr)
 			return
 		}
+		s.audit(r.Context(), actor(u), AuditFavoriteImport, "", fav.Name)
 		s.favoritesPage(w, r, u, http.StatusOK, FavoritesPage{Imported: fav.Name})
 		return
 	}
@@ -373,7 +383,18 @@ func (s *server) handleFavoriteDelete(w http.ResponseWriter, r *http.Request, u 
 		s.fail(w, r, "delete favorite", err)
 		return
 	}
+	s.audit(r.Context(), actor(u), AuditFavoriteDelete, "", fav.Name)
 	s.favoritesPage(w, r, u, http.StatusOK, FavoritesPage{Deleted: fav.Name})
+}
+
+// auditFavoriteMade records a favorite made from a world, by the name it
+// was saved under.
+func (s *server) auditFavoriteMade(ctx context.Context, by game.Actor, worldID, id string) {
+	name := id
+	if fav, _, err := s.favorites.Get(id); err == nil {
+		name = fav.Name
+	}
+	s.audit(ctx, by, AuditFavoriteMake, worldID, name)
 }
 
 // handleMakeFavorite makes a favorite from the world (SPEC 5.12). It only
@@ -389,6 +410,7 @@ func (s *server) handleMakeFavorite(w http.ResponseWriter, r *http.Request, u st
 	name := r.PostFormValue("favorite_name")
 	id, err := s.favorites.Make(r.Context(), sum.ID, name)
 	if err == nil {
+		s.auditFavoriteMade(r.Context(), actor(u), sum.ID, id)
 		http.Redirect(w, r, worldPath(sum.ID)+"?"+url.Values{favoriteQuery: {id}}.Encode(), http.StatusSeeOther)
 		return
 	}

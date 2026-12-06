@@ -494,7 +494,7 @@ type mcpFavoriteRef struct {
 	UntrustedName string `json:"untrusted_name"`
 }
 
-func (s *server) mcpMakeFavorite(ctx context.Context, _ *mcp.CallToolRequest, in mcpMakeFavoriteIn) (*mcp.CallToolResult, mcpFavoriteRef, error) {
+func (s *server) mcpMakeFavorite(ctx context.Context, req *mcp.CallToolRequest, in mcpMakeFavoriteIn) (*mcp.CallToolResult, mcpFavoriteRef, error) {
 	sum, err := s.mcpNamed(ctx, in.WorldID)
 	if err != nil {
 		return nil, mcpFavoriteRef{}, err
@@ -506,6 +506,7 @@ func (s *server) mcpMakeFavorite(ctx context.Context, _ *mcp.CallToolRequest, in
 		}
 		return nil, mcpFavoriteRef{}, s.mcpWorldFail("make the favorite", err)
 	}
+	s.auditFavoriteMade(ctx, mcpActor(req), sum.ID, id)
 	fav, _, err := s.favorites.Get(id)
 	if err != nil {
 		return nil, mcpFavoriteRef{}, s.mcpFail("read the new favorite", err)
@@ -560,7 +561,7 @@ type mcpDeleteFavoriteOut struct {
 
 // mcpDeleteFavorite deletes a favorite in two steps (SPEC 5.12, 21.8). The
 // seen state is the favorite's id and name.
-func (s *server) mcpDeleteFavorite(_ context.Context, req *mcp.CallToolRequest, in mcpDeleteFavoriteIn) (*mcp.CallToolResult, mcpDeleteFavoriteOut, error) {
+func (s *server) mcpDeleteFavorite(ctx context.Context, req *mcp.CallToolRequest, in mcpDeleteFavoriteIn) (*mcp.CallToolResult, mcpDeleteFavoriteOut, error) {
 	// A code is spent before any check, so a refused call spends it too.
 	call, err := s.spendIfCode(req, in)
 	if err != nil {
@@ -587,6 +588,7 @@ func (s *server) mcpDeleteFavorite(_ context.Context, req *mcp.CallToolRequest, 
 				}
 				return nil, mcpDeleteFavoriteOut{}, s.mcpFail("delete the favorite", err)
 			}
+			s.audit(ctx, mcpActor(req), AuditFavoriteDelete, "", fav.Name)
 			return mcpText("Favorite %s was deleted.", fav.ID), mcpDeleteFavoriteOut{mcpPreview: mcpPreview{Done: true}, Favorite: ref}, nil
 		},
 	})

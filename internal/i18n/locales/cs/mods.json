@@ -234,6 +234,7 @@
   "mods.plan.heading.disable": "Vypnout {mod} ve světě {world}?",
   "mods.plan.heading.remove": "Odebrat {mod} ze světa {world}?",
   "mods.plan.heading.upload": "Nainstalovat nahraný {mod} {version} do světa {world}?",
+  "mods.upload.other_line": "{mod} {version} byl vytvořen pro Factorio {made} a tento svět běží na Factorio {game}. Hra odmítá načíst mod pro jinou verzi, takže se svět nespustí, dokud se tento mod neaktualizuje nebo neodebere.",
   "mods.plan.heading.change": "Změnit mody světa {world}?",
   "mods.plan.heading.version": "Změnit verzi {mod} ve světě {world}?",
   "mods.plan.changed": "Plán se od zobrazení změnil, protože se změnily mody světa {world} nebo portál modů. Nic se nezměnilo. Toto je nový plán; je třeba ho zkontrolovat a znovu potvrdit.",
@@ -356,6 +357,11 @@
     "one": "Načítaná uložená hra používá {mods}, který tato změna vypíná. Bez něj hra smaže vše, co {mods} ve světě postavil.",
     "few": "Načítaná uložená hra používá {count} mody, které tato změna vypíná: {mods}. Bez nich hra smaže vše, co ve světě postavily.",
     "other": "Načítaná uložená hra používá {count} modů, které tato změna vypíná: {mods}. Bez nich hra smaže vše, co ve světě postavily."
+  },
+  "mods.drops.space_age": {
+    "one": "Space Age je v tomto světě vypnuté a načítaná uložená hra používá {mods}. Bez něj hra při příštím spuštění smaže vše, co {mods} ve světě postavil.",
+    "few": "Space Age je v tomto světě vypnuté a načítaná uložená hra používá {count} jeho mody: {mods}. Bez nich hra při příštím spuštění smaže vše, co ve světě postavily.",
+    "other": "Space Age je v tomto světě vypnuté a načítaná uložená hra používá {count} jeho modů: {mods}. Bez nich hra při příštím spuštění smaže vše, co ve světě postavily."
   },
   "mods.drops.confirm_missing": {
     "one": "Zaškrtnutím pole je třeba potvrdit, že hra smaže, co postavil {count} mod, nebo zrušit.",

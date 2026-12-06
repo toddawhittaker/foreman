@@ -15,10 +15,13 @@ const modRunFile = "mod-run.json"
 
 // modRun records an open run of mod changes on a stopped world (SPEC 9.4,
 // ADR 0014): the snapshot taken before its first change, and the world's
-// files as the last change left them.
+// files as the last change left them. Drops are the mods the admin
+// confirmed the game deletes from the save, which the next start honours
+// (SPEC 7.4); the launch ends the run and with it the confirmation.
 type modRun struct {
 	Snapshot string          `json:"snapshot"`
 	Files    []ManifestEntry `json:"files"`
+	Drops    []string        `json:"drops,omitempty"`
 }
 
 // ModSnapshotHeld gives the snapshot a mod change needs (SPEC 9.4). On a
@@ -37,16 +40,18 @@ func (m *Manager) ModSnapshotHeld(id, by string, running bool) (Snapshot, error)
 }
 
 // ContinueModRunHeld records that a mod change on a stopped world worked,
-// so the next one may reuse snap. A failure to record only costs the next
-// change a fresh snapshot, so it is logged.
-func (m *Manager) ContinueModRunHeld(id string, snap Snapshot) {
-	if err := m.writeModRun(id, snap); err != nil {
+// so the next one may reuse snap, with the drops its plan confirmed added to
+// those of the run's earlier changes. A failure to record only costs the
+// next change a fresh snapshot and the next start a confirmation, so it is
+// logged.
+func (m *Manager) ContinueModRunHeld(id string, snap Snapshot, drops []string) {
+	if err := m.writeModRun(id, snap, drops); err != nil {
 		m.log.Warn("could not record the run of mod changes", "world", id, "error", err)
 		m.endModRun(id)
 	}
 }
 
-func (m *Manager) writeModRun(id string, snap Snapshot) error {
+func (m *Manager) writeModRun(id string, snap Snapshot, drops []string) error {
 	w, err := m.OpenWorld(id)
 	if err != nil {
 		return err
@@ -56,15 +61,21 @@ func (m *Manager) writeModRun(id string, snap Snapshot) error {
 	if err != nil {
 		return err
 	}
-	b, err := json.Marshal(modRun{Snapshot: snap.Name, Files: files})
-	if err != nil {
-		return err
-	}
 	snaps, err := m.openSnapshots(id, false)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = snaps.Close() }()
+	// The change just made moved the files, so the run it continues is
+	// known by its snapshot alone.
+	if old, ok := readModRun(snaps); ok && old.Snapshot == snap.Name {
+		drops = slices.Concat(old.Drops, drops)
+	}
+	slices.Sort(drops)
+	b, err := json.Marshal(modRun{Snapshot: snap.Name, Files: files, Drops: slices.Compact(drops)})
+	if err != nil {
+		return err
+	}
 	return WriteFileAtomic(snaps, modRunFile, b)
 }
 
@@ -76,33 +87,64 @@ func (m *Manager) writeModRun(id string, snap Snapshot) error {
 // or not a mod snapshot, or the world's files changed since the last mod
 // change (a game ran, a save was added, settings or a restore).
 func (m *Manager) ModRunSnapshot(id string) (Snapshot, bool) {
+	run, man, ok := m.openModRun(id)
+	if !ok {
+		return Snapshot{}, false
+	}
+	return m.issued(id, Snapshot{Name: run.Snapshot, Manifest: man}), true
+}
+
+// confirmedDrops are the drops the world's open run of mod changes
+// confirmed, none when no run holds (SPEC 7.4).
+func (m *Manager) confirmedDrops(id string) []string {
+	run, _, ok := m.openModRun(id)
+	if !ok {
+		return nil
+	}
+	return run.Drops
+}
+
+// openModRun reads the world's open run of mod changes and its snapshot's
+// manifest; ok is false whenever ModRunSnapshot would report none.
+func (m *Manager) openModRun(id string) (modRun, Manifest, bool) {
 	snaps, err := m.openSnapshots(id, false)
 	if err != nil {
-		return Snapshot{}, false
+		return modRun{}, Manifest{}, false
 	}
 	defer func() { _ = snaps.Close() }()
-	b, err := snaps.ReadFile(modRunFile)
-	if err != nil {
-		return Snapshot{}, false
-	}
-	var run modRun
-	if json.Unmarshal(b, &run) != nil || !ValidSnapshotName(run.Snapshot) {
-		return Snapshot{}, false
+	run, ok := readModRun(snaps)
+	if !ok {
+		return modRun{}, Manifest{}, false
 	}
 	man, err := readManifest(snaps, run.Snapshot)
 	if err != nil || man.Reason != ReasonMods {
-		return Snapshot{}, false
+		return modRun{}, Manifest{}, false
 	}
 	w, err := m.OpenWorld(id)
 	if err != nil {
-		return Snapshot{}, false
+		return modRun{}, Manifest{}, false
 	}
 	defer func() { _ = w.Close() }()
 	files, err := modRunFiles(w)
 	if err != nil || !slices.EqualFunc(files, run.Files, sameEntry) {
-		return Snapshot{}, false
+		return modRun{}, Manifest{}, false
 	}
-	return m.issued(id, Snapshot{Name: run.Snapshot, Manifest: man}), true
+	return run, man, true
+}
+
+// readModRun reads the run's marker as it stands, without checking it
+// still holds.
+func readModRun(snaps *os.Root) (modRun, bool) {
+	b, err := snaps.ReadFile(modRunFile)
+	if err != nil {
+		return modRun{}, false
+	}
+	var run modRun
+	if json.Unmarshal(b, &run) != nil || !ValidSnapshotName(run.Snapshot) {
+		return modRun{}, false
+	}
+	run.Drops = slices.DeleteFunc(run.Drops, func(n string) bool { return !ValidModName(n) })
+	return run, true
 }
 
 // modRunFiles lists the world's files as the run's marker compares them. It

@@ -65,9 +65,13 @@ type planForm struct {
 	// fits (SPEC 9.2, 9.3).
 	Versions map[string]string
 	// FavoriteVersion is the game version of the favorite the plan came
-	// from, when this Foreman does not support it: the review shows it as a
-	// conflict (SPEC 5.12). Only a draft holds it.
+	// from, when this Foreman does not support it: the review pins no
+	// versions and says so (SPEC 5.12). Only a draft holds it.
 	FavoriteVersion string
+	// Dropped are the mods taken out of the review with its remove cross;
+	// they leave the saved picks with the installed ones (SPEC 9.14). Only
+	// a draft holds them.
+	Dropped []string
 }
 
 const (
@@ -233,10 +237,10 @@ type PlanStep struct {
 }
 
 // Will is the plan page's numbered steps, which the change_mods preview
-// gives too, or none when the page shows none: a plan with a conflict, a
-// favorite's version, or nothing to do (SPEC 9.2, 17.8, 21.8).
+// gives too, or none when the page shows none: a plan with a conflict or
+// nothing to do (SPEC 9.2, 17.8, 21.8).
 func (p ModPlanPage) Will() []PlanStep {
-	if len(p.Plan.Conflicts) > 0 || p.Form.FavoriteVersion != "" || p.Nothing() {
+	if len(p.Plan.Conflicts) > 0 || p.Nothing() {
 		return nil
 	}
 	var will []PlanStep
@@ -313,7 +317,7 @@ const dropsField = "confirm-drops"
 func (ModPlanPage) templateName() string { return "modplan" }
 func (ModPlanPage) navItem() string      { return PathWorlds }
 func (p ModPlanPage) hasErrors() bool {
-	return len(p.Problems()) > 0 || !p.Error.IsZero() || len(p.Plan.Conflicts) > 0 || p.Form.FavoriteVersion != ""
+	return len(p.Problems()) > 0 || !p.Error.IsZero() || len(p.Plan.Conflicts) > 0
 }
 
 // Problems lists the form's field errors in page order.
@@ -372,6 +376,31 @@ func (p ModPlanPage) UploadZone(name string, version string) DropZone {
 		z.Error = p.UploadError
 	}
 	return z
+}
+
+// FavoriteNote says the review's favorite was saved on a game version this
+// Foreman does not support, so each mod gets the newest release that fits
+// (SPEC 5.12); zero otherwise.
+func (p ModPlanPage) FavoriteNote() i18n.Msg {
+	if p.Form.FavoriteVersion == "" {
+		return i18n.Msg{}
+	}
+	return i18n.M("favorites.review.unsupported_note", "version", p.Form.FavoriteVersion, "line", p.Line())
+}
+
+// ModDrops are the Drops the plan itself turns off or removes.
+func (p ModPlanPage) ModDrops() []string {
+	return slices.DeleteFunc(slices.Clone(p.Drops), p.spaceAgeMod)
+}
+
+// SpaceAgeDrops are the Drops that are Space Age content the save uses on a
+// world with Space Age off, which the next start drops (SPEC 7.4).
+func (p ModPlanPage) SpaceAgeDrops() []string {
+	return slices.DeleteFunc(slices.Clone(p.Drops), func(n string) bool { return !p.spaceAgeMod(n) })
+}
+
+func (p ModPlanPage) spaceAgeMod(name string) bool {
+	return slices.Contains(world.SpaceAgeMods(p.World.GameVersion), name)
 }
 
 // AsksRequired reports whether the form has a box or a field that must be
@@ -718,7 +747,7 @@ func (p ModPlanPage) Nothing() bool {
 // has passed, apart from an unticked "continue without" box, which is a
 // field error after the post (DESIGN 7.1, 7.2, SPEC 17.8).
 func (p ModPlanPage) CanApply() bool {
-	if !p.Error.IsZero() || !p.Busy.IsZero() || len(p.Plan.Conflicts) > 0 || p.Form.FavoriteVersion != "" || p.Count() == 0 && len(p.Plan.Unresolved) == 0 {
+	if !p.Error.IsZero() || !p.Busy.IsZero() || len(p.Plan.Conflicts) > 0 || p.Count() == 0 && len(p.Plan.Unresolved) == 0 {
 		return false
 	}
 	if p.NoAccount && p.Downloads() > 0 {

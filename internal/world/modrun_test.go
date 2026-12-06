@@ -32,7 +32,7 @@ func stoppedChange(t *testing.T, m *Manager, id string, change ModChange) Snapsh
 	if err := m.ApplyModsHeld(id, s, change, fingerprint(t, m, id)); err != nil {
 		t.Fatal(err)
 	}
-	m.ContinueModRunHeld(id, s)
+	m.ContinueModRunHeld(id, s, nil)
 	return s
 }
 

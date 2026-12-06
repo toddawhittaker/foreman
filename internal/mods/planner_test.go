@@ -371,6 +371,26 @@ func TestSaveDropsNeverListsBuiltInMods(t *testing.T) {
 	}
 }
 
+// SPEC 7.4: on a stopped world with Space Age off, the next start drops the
+// Space Age content the save uses, so any plan's confirmation names it; a
+// running world already runs without it.
+func TestSaveDropsListsSpaceAgeOnAStoppedWorldWithItOff(t *testing.T) {
+	f := newFixture(t)
+	id, err := f.m.Create(context.Background(), "Off", "2.0.72", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.id = id
+	f.saveUses("space-age", "quality")
+	if got := f.drops(Plan{}); !slices.Equal(got, []string{"quality", "space-age"}) {
+		t.Errorf("drops %v, want the Space Age mods the save uses", got)
+	}
+	got, err := f.planner.SaveDrops(context.Background(), f.id, Plan{}, true)
+	if err != nil || len(got) != 0 {
+		t.Errorf("running world drops %v, %v; want none", got, err)
+	}
+}
+
 // A sync that continues without a save's mod drops it whether the world has
 // no file for it or has it at another version.
 func TestSaveDropsListsASyncContinuedWithout(t *testing.T) {
