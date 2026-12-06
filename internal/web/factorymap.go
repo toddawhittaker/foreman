@@ -128,15 +128,12 @@ func (p FactoryMapPage) PartlyDrawn() []factorymap.Surface {
 	return out
 }
 
-// LeftOutKey is the catalogue key for the note's count of charted surfaces
-// the limits kept off the map. The helper lists at most MaxSurfaces of them,
-// so a full list is a floor, not a count, and the note says "at least"
+// LeftOutFull reports whether the list of charted surfaces the limits kept
+// off the map is full. The helper lists at most MaxSurfaces of them, so a
+// full list is a floor, not a count, and the note says "at least"
 // (SPEC 5.16).
-func (p FactoryMapPage) LeftOutKey() string {
-	if len(p.View.Drawing.LeftOut) >= factorymap.MaxSurfaces {
-		return "factorymap.limit.left_out_least"
-	}
-	return "factorymap.limit.left_out"
+func (p FactoryMapPage) LeftOutFull() bool {
+	return len(p.View.Drawing.LeftOut) >= factorymap.MaxSurfaces
 }
 
 func (FactoryMapPage) templateName() string { return "factorymap" }
