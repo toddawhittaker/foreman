@@ -422,10 +422,11 @@ game-images:
 	$(if $(filter 2.1,$(TEST_GAME_USES_$(TAG))),$(call CHECK_GAME_IMAGE,$(GAME_IMAGE_2_1)))
 
 # The resource tests run even when the rest fail, and the first failure's
-# status is the target's.
+# status is the target's. The game package took 35 minutes on the slowest
+# machine it runs on, so the limit is twice that.
 test-game: game-images
 	status=0; \
-	$(GAME_GO_TEST) -timeout 30m -run TestRealGame -skip '$(GAME_RESOURCE_TESTS)' ./internal/game/ ./internal/web/ || status=$$?; \
+	$(GAME_GO_TEST) -timeout 75m -run TestRealGame -skip '$(GAME_RESOURCE_TESTS)' ./internal/game/ ./internal/web/ || status=$$?; \
 	$(GAME_RESOURCES_RUN) || second=$$?; \
 	[ $$status -ne 0 ] || status=$${second:-0}; \
 	exit $$status

@@ -9,8 +9,10 @@ package game
 // tiny folder mod with the planet fmplanet, its control fmplanet_cliff
 // (category cliff) and fmplanet_enemy (category enemy, placing the spawner
 // fmplanet-spawner). A second surface made from the planet's own settings
-// with both controls at size 1 is the control run. Run by `make test-game`,
-// never by `make verify`.
+// with both controls at size 1 is the control run. Both use a fixed seed: in
+// the area counted, about one seed in twenty has no cliffs at all, so a random
+// one made the control run fail by luck. Run by `make test-game`, never by
+// `make verify`.
 
 import (
 	"context"
@@ -27,11 +29,13 @@ const fmplanetFolder = "fmplanet_1.0.0"
 
 func TestRealGameModdedCliffAndEnemyOff(t *testing.T) {
 	const version = "2.1.24"
+	// Seed 1 gives 68 cliffs and 544 spawners on 2.1.24 with both controls on.
+	seed := uint32(1)
 	e := newGameEnv(t)
 	e.requireImage(t, ImageRef(version))
 	// What the form writes with both boxes unticked.
 	mapGen := []byte(`{"autoplace_controls":{"fmplanet_cliff":{"frequency":1,"size":0},"fmplanet_enemy":{"frequency":1,"size":0,"richness":1}}}`)
-	id := e.generate(t, "mgtoggle 2.1", world.NewWorld{GameVersion: version, MapGenSettings: mapGen})
+	id := e.generate(t, "mgtoggle 2.1", world.NewWorld{GameVersion: version, Seed: &seed, MapGenSettings: mapGen})
 	copyFolderMod(t, filepath.Join("testdata", "mapgentoggle", fmplanetFolder), e.modsPath(id, fmplanetFolder))
 
 	c, stop := e.controller(t)
@@ -71,7 +75,7 @@ func TestRealGameModdedCliffAndEnemyOff(t *testing.T) {
 		return a, b
 	}
 	offC, offE := count(`local pl=game.planets["fmplanet"]; local s=pl.surface or pl.create_surface()`)
-	onC, onE := count(`local m=game.planets["fmplanet"].prototype.map_gen_settings; ` +
+	onC, onE := count(`local m=game.planets["fmplanet"].prototype.map_gen_settings; m.seed=` + strconv.Itoa(int(seed)) + `; ` +
 		`m.autoplace_controls={fmplanet_cliff={frequency=1,size=1,richness=1},fmplanet_enemy={frequency=1,size=1,richness=1}}; ` +
 		`local s=game.surfaces["fmon"] or game.create_surface("fmon", m)`)
 	t.Logf("FMPLANET off: %d cliffs, %d spawners; on: %d cliffs, %d spawners", offC, offE, onC, onE)
