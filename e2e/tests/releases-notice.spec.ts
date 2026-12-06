@@ -1,112 +1,29 @@
-import { test, expect, checkPage, createAdmin, seedWorld, image21, stateBadge, live } from "./foreman.js";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer as createHttp, type Server } from "node:http";
-import { createServer as createHttps } from "node:https";
-import { connect, type AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { test, expect, checkPage, createAdmin, seedWorld, image21, stateBadge, live, type FakePortal } from "./foreman.js";
 
 // SPEC 10.2 and 10.7 with the release sources answering: the world page's
 // notice of a newer release, "No image yet" for a release Docker Hub has no
 // image of, and the update page's version picker filled from Docker Hub.
-// Foreman's releases client is unchanged: it reaches the fake below through
-// HTTPS_PROXY and trusts the fake's certificate through SSL_CERT_FILE.
+// Foreman's releases client is unchanged: it reaches the fake portal's
+// factorio.com and hub.docker.com through HTTPS_PROXY (SPEC 14.10).
 
-// A fake Docker Hub tag list and factorio.com release list behind an HTTPS proxy. CONNECT to
-// hub.docker.com:443 or factorio.com:443 opens a tunnel into a local TLS server whose certificate, made here
-// with openssl, names both hosts. Every other host is refused, so nothing leaves the machine.
-interface ReleaseFake {
-  proxy: string;
-  caFile: string;
-  // The headless versions factorio.com names as current.
-  latest: { stable: string; experimental: string };
-  // The tags Docker Hub lists, newest first.
-  tags: string[];
-  // The host of every request the fake answered, in order.
-  hosts: string[];
-  stop: () => Promise<void>;
-}
+test.use({ fakeGameOn: true, fakePortalOn: true });
 
-const allowed = new Set(["hub.docker.com:443", "factorio.com:443"]);
-
-const listen = (s: Server) => new Promise<number>((r) => s.listen(0, "127.0.0.1", () => r((s.address() as AddressInfo).port)));
-
-async function startReleaseFake(latest: { stable: string; experimental: string }, tags: string[]): Promise<ReleaseFake> {
-  const dir = mkdtempSync(join(tmpdir(), "releasefake-e2e-"));
-  const key = join(dir, "key.pem");
-  const cert = join(dir, "cert.pem");
-  execFileSync("openssl", [
-    "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
-    "-subj", "/CN=foreman-e2e-releases", "-addext", "subjectAltName=DNS:hub.docker.com,DNS:factorio.com",
-    "-addext", "basicConstraints=critical,CA:TRUE", "-keyout", key, "-out", cert,
-  ], { stdio: "ignore" });
-
-  const fake: ReleaseFake = { proxy: "", caFile: cert, latest, tags, hosts: [], stop: async () => {} };
-  const tls = createHttps({ key: readFileSync(key), cert: readFileSync(cert) }, (req, res) => {
-    const url = new URL(req.url ?? "/", `https://${req.headers.host}`);
-    fake.hosts.push(url.host);
-    res.setHeader("Content-Type", "application/json");
-    if (url.host === "factorio.com" && url.pathname === "/api/latest-releases") {
-      res.end(JSON.stringify({ stable: { headless: fake.latest.stable }, experimental: { headless: fake.latest.experimental } }));
-      return;
-    }
-    if (url.host === "hub.docker.com" && url.pathname === "/v2/repositories/factoriotools/factorio/tags") {
-      const prefix = url.searchParams.get("name") ?? "";
-      const results = fake.tags.filter((t) => t.startsWith(prefix)).map((name) => ({ name }));
-      res.end(JSON.stringify({ count: results.length, next: null, results }));
-      return;
-    }
-    res.statusCode = 404;
-    res.end("{}");
-  });
-  const tlsPort = await listen(tls);
-
-  const proxy = createHttp((_, res) => {
-    res.statusCode = 403;
-    res.end();
-  });
-  const tunnels = new Set<import("node:stream").Duplex>();
-  proxy.on("connect", (req, socket) => {
-    tunnels.add(socket);
-    socket.on("close", () => tunnels.delete(socket));
-    if (!allowed.has(req.url ?? "")) {
-      socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
-      return;
-    }
-    const upstream = connect(tlsPort, "127.0.0.1", () => {
-      socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      upstream.pipe(socket);
-      socket.pipe(upstream);
-    });
-    upstream.on("error", () => socket.destroy());
-    socket.on("error", () => upstream.destroy());
-  });
-  const proxyPort = await listen(proxy);
-  fake.proxy = `http://127.0.0.1:${proxyPort}`;
-  fake.stop = async () => {
-    for (const s of tunnels) s.destroy();
-    proxy.closeAllConnections();
-    tls.closeAllConnections();
-    await Promise.all([new Promise((r) => proxy.close(r)), new Promise((r) => tls.close(r))]);
-    rmSync(dir, { recursive: true, force: true });
-  };
-  return fake;
-}
-
-let fake: ReleaseFake;
-test.use({
-  fakeGameOn: true,
-  foremanEnv: async ({}, use) => {
-    fake = await startReleaseFake({ stable: "", experimental: "" }, []);
-    await use({ HTTPS_PROXY: fake.proxy, SSL_CERT_FILE: fake.caFile });
-    await fake.stop();
-  },
-});
+// The release hosts the fake portal answered, in order.
+const releaseHostsAsked = async (portal: FakePortal) =>
+  (await portal.state()).requests.map((r) => r.host).filter((h) => h === "factorio.com" || h === "hub.docker.com");
 
 const notice = (page: import("@playwright/test").Page) => page.locator("#release-notice");
 
-async function setUp(page: import("@playwright/test").Page, f: import("./foreman.js").Foreman, g: import("./foreman.js").FakeGame) {
+async function setUp(
+  page: import("@playwright/test").Page,
+  f: import("./foreman.js").Foreman,
+  g: import("./foreman.js").FakeGame,
+  portal: FakePortal,
+  latest: { stable: string; experimental: string },
+  tags: string[],
+) {
+  await portal.setLatestReleases(latest);
+  await portal.setDockerTags(tags);
   await createAdmin(page);
   seedWorld(f);
   await g.call("/image", { ref: image21, on: true });
@@ -114,12 +31,12 @@ async function setUp(page: import("@playwright/test").Page, f: import("./foreman
   await expect(stateBadge(page)).toHaveText("Stopped", live);
 }
 
-test("a newer release with an image is offered, and the update page's picker is filled and chosen", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
-  fake.latest = { stable: "2.1.25", experimental: "2.1.26" };
-  fake.tags = ["2.1.26", "2.1.25", "2.1.24", "2.1.23", "2.0.77", "1.1.110"];
-  await setUp(page, foreman, fakeGame!);
+test("a newer release with an image is offered, and the update page's picker is filled and chosen", { tag: "@looks" }, async ({ page, foreman, fakeGame, fakePortal }) => {
+  const latest = { stable: "2.1.25", experimental: "2.1.26" };
+  const tags = ["2.1.26", "2.1.25", "2.1.24", "2.1.23", "2.0.77", "1.1.110"];
+  await setUp(page, foreman, fakeGame!, fakePortal!, latest, tags);
   // Nothing is asked at startup or by other pages, only by a page that shows the notice.
-  expect(fake.hosts).toEqual([]);
+  expect(await releaseHostsAsked(fakePortal!)).toEqual([]);
 
   await page.goto("/worlds/base");
   await expect(notice(page)).toContainText("A newer Factorio release is out: stable 2.1.25, experimental 2.1.26. This world uses 2.1.24.", live);
@@ -128,8 +45,9 @@ test("a newer release with an image is offered, and the update page's picker is 
     "https://wiki.factorio.com/Version_history/2.1.0",
   );
   await expect(page.locator("#release-no-image")).toHaveCount(0);
-  expect(fake.hosts).toContain("factorio.com");
-  expect(fake.hosts).toContain("hub.docker.com");
+  const asked = await releaseHostsAsked(fakePortal!);
+  expect(asked).toContain("factorio.com");
+  expect(asked).toContain("hub.docker.com");
   await checkPage(page);
 
   await notice(page).getByRole("link", { name: "Update" }).click();
@@ -146,10 +64,10 @@ test("a newer release with an image is offered, and the update page's picker is 
   await checkPage(page);
 });
 
-test("a newer release with no image yet says so and offers no Update", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
-  fake.latest = { stable: "2.1.26", experimental: "" };
-  fake.tags = ["2.1.25", "2.1.24", "2.0.77"];
-  await setUp(page, foreman, fakeGame!);
+test("a newer release with no image yet says so and offers no Update", { tag: "@looks" }, async ({ page, foreman, fakeGame, fakePortal }) => {
+  const latest = { stable: "2.1.26", experimental: "" };
+  const tags = ["2.1.25", "2.1.24", "2.0.77"];
+  await setUp(page, foreman, fakeGame!, fakePortal!, latest, tags);
 
   await page.goto("/worlds/base");
   await expect(notice(page)).toContainText("A newer Factorio release is out: stable 2.1.26. This world uses 2.1.24.", live);
@@ -168,10 +86,10 @@ test("a newer release with no image yet says so and offers no Update", { tag: "@
   await expect(select.locator('option[value="2.1.25"]')).toHaveCount(1);
 });
 
-test("a world on the newest release says so", async ({ page, foreman, fakeGame }) => {
-  fake.latest = { stable: "2.1.24", experimental: "2.1.24" };
-  fake.tags = ["2.1.24", "2.0.77"];
-  await setUp(page, foreman, fakeGame!);
+test("a world on the newest release says so", async ({ page, foreman, fakeGame, fakePortal }) => {
+  const latest = { stable: "2.1.24", experimental: "2.1.24" };
+  const tags = ["2.1.24", "2.0.77"];
+  await setUp(page, foreman, fakeGame!, fakePortal!, latest, tags);
   await page.goto("/worlds/base");
   await expect(notice(page)).toContainText("This world is on the newest Factorio release Foreman knows of.", live);
   await expect(notice(page).getByRole("link")).toHaveCount(0);

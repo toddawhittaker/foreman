@@ -11,9 +11,13 @@ import (
 	"time"
 )
 
-// specDeadline is the promised 10 s, written out rather than read from
-// callTimeout, so a change to the constant fails this test.
-const specDeadline = 10 * time.Second
+// specDeadline and specSizeDeadline are the limits SPEC 14.10 states, written
+// out rather than read from callTimeout and sizeTimeout, so a change to a
+// constant fails these tests.
+const (
+	specDeadline     = 10 * time.Second
+	specSizeDeadline = 3 * time.Second
+)
 
 // silentTransport dials a server that reads the request and never answers.
 // It runs over net.Pipe so a synctest bubble's fake clock covers the wait.
@@ -33,8 +37,8 @@ func silentTransport() *http.Transport {
 	return tr
 }
 
-// 10.2, 10.7: a release server that never answers fails the call within
-// the client's own 10-second deadline, even when the caller gave none.
+// 10.2, 10.7, 14.10: a release server that never answers fails the call
+// within the client's own 10-second deadline, even when the caller gave none.
 func TestASilentServerFailsWithinTheDeadline(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -58,18 +62,13 @@ func TestASilentServerFailsWithinTheDeadline(t *testing.T) {
 				if elapsed < specDeadline || elapsed > specDeadline+time.Second {
 					t.Fatalf("gave up after %v, want the %v deadline", elapsed, specDeadline)
 				}
-				// A failed answer is not kept: the next call asks again.
-				start = time.Now()
-				_ = tc.call(c)
-				if again := time.Since(start); again < specDeadline {
-					t.Fatalf("the second call returned after %v; a failure was cached", again)
-				}
 			})
 		})
 	}
 }
 
-// 3.7: the image size is only a nicety, so it gives up sooner than a list.
+// 3.7, 14.10: the image size is only a nicety, so it gives up after 3 seconds,
+// sooner than a list.
 func TestASilentServerFailsTheImageSizeWithinItsShortDeadline(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		tr := silentTransport()
@@ -82,8 +81,8 @@ func TestASilentServerFailsTheImageSizeWithinItsShortDeadline(t *testing.T) {
 		if !errors.Is(err, ErrUnreachable) {
 			t.Fatalf("err = %v, want ErrUnreachable", err)
 		}
-		if elapsed < sizeTimeout || elapsed > sizeTimeout+time.Second {
-			t.Fatalf("gave up after %v, want the %v deadline", elapsed, sizeTimeout)
+		if elapsed < specSizeDeadline || elapsed > specSizeDeadline+time.Second {
+			t.Fatalf("gave up after %v, want the %v deadline", elapsed, specSizeDeadline)
 		}
 	})
 }

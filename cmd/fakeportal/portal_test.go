@@ -15,6 +15,7 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/modportal"
 	"github.com/toddawhittaker/foreman/internal/modportal/modportaltest"
+	"github.com/toddawhittaker/foreman/internal/releases"
 	"github.com/toddawhittaker/foreman/internal/updatecheck"
 )
 
@@ -231,12 +232,12 @@ func TestPortalDownAndFailingAPI(t *testing.T) {
 // but the portal's own hosts, on port 443 (the guard against a test reaching
 // the internet).
 func TestTheProxyRefusesEveryOtherHost(t *testing.T) {
-	for _, host := range []string{"example.com:443", "factorio.com:443", "mods.factorio.com:80", "evilfactorio.com:443", "mods.factorio.com.evil.com:443", "127.0.0.1:22", "mods.factorio.com"} {
+	for _, host := range []string{"example.com:443", "mods.factorio.com:80", "hub.docker.com:80", "factorio.com:80", "docker.com:443", "evilhub.docker.com:443", "hub.docker.com.evil.com:443", "evilfactorio.com:443", "mods.factorio.com.evil.com:443", "127.0.0.1:22", "mods.factorio.com"} {
 		if hostAllowed(host) {
 			t.Errorf("hostAllowed(%q) = true", host)
 		}
 	}
-	for _, host := range []string{"mods.factorio.com:443", "dl-mod.factorio.com:443"} {
+	for _, host := range []string{"mods.factorio.com:443", "dl-mod.factorio.com:443", "factorio.com:443", "hub.docker.com:443"} {
 		if !hostAllowed(host) {
 			t.Errorf("hostAllowed(%q) = false", host)
 		}
@@ -310,5 +311,65 @@ func TestFakeGitHubLatestRelease(t *testing.T) {
 	t.Cleanup(func() { control(t, "/github", map[string]string{"tag": ""}) })
 	if code, body := get(); code != http.StatusOK || !strings.Contains(body, `"tag_name":"v9.9.9"`) {
 		t.Errorf("with a tag set: %d %s", code, body)
+	}
+}
+
+// The releases client, unchanged, reads the fake factorio.com and Docker Hub
+// through the proxy and gets what the hooks set (SPEC 10.2, 10.7).
+func TestFakeReleaseSources(t *testing.T) {
+	ctx := context.Background()
+	t.Cleanup(func() {
+		control(t, "/releases", map[string]string{})
+		control(t, "/tags", map[string]any{"tags": []string{}})
+	})
+
+	// Nothing set: factorio.com answers 404 and Docker Hub lists no tags.
+	if _, err := releases.New().Latest(ctx); !errors.Is(err, releases.ErrUnreachable) {
+		t.Fatalf("Latest with no release set: err = %v, want ErrUnreachable", err)
+	}
+	if v, err := releases.New().Versions(ctx); err != nil || len(v) != 0 {
+		t.Fatalf("Versions with no tags set = %v, %v; want none", v, err)
+	}
+
+	control(t, "/releases", map[string]string{"stable": "2.1.25", "experimental": "2.1.26"})
+	control(t, "/tags", map[string]any{"tags": []string{"2.1.26", "2.1.25", "2.0.77", "1.1.110", "latest"}})
+	c := releases.New()
+	got, err := c.Latest(ctx)
+	if err != nil || got.Stable != "2.1.25" || got.Experimental != "2.1.26" {
+		t.Fatalf("Latest = %+v, %v", got, err)
+	}
+	versions, err := c.Versions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The tag that is not a version ("latest") is dropped.
+	if strings.Join(versions, " ") != "2.1.26 2.1.25 2.0.77 1.1.110" {
+		t.Errorf("Versions = %v", versions)
+	}
+
+	s, _ := getState(t)
+	if count(s, "factorio.com", "/api/latest-releases") == 0 || count(s, "hub.docker.com", "/v2/repositories/factoriotools/factorio/tags") == 0 {
+		t.Errorf("the release sources were not asked through the proxy: %+v", s.Requests)
+	}
+}
+
+// A release list naming only one line leaves the other field empty, and any
+// other path on the release hosts is a 404.
+func TestFakeReleaseHostsAnswerOnlyTheirOwnPaths(t *testing.T) {
+	t.Cleanup(func() { control(t, "/releases", map[string]string{}) })
+	control(t, "/releases", map[string]string{"stable": "2.1.26"})
+	got, err := releases.New().Latest(context.Background())
+	if err != nil || got.Stable != "2.1.26" || got.Experimental != "" {
+		t.Fatalf("Latest = %+v, %v", got, err)
+	}
+	for _, u := range []string{"https://factorio.com/api/other", "https://hub.docker.com/v2/other"} {
+		resp, err := http.Get(u) //nolint:noctx,gosec // a fixed address that reaches the fake through HTTPS_PROXY
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusNotFound {
+			t.Errorf("%s: %d, want 404", u, resp.StatusCode)
+		}
 	}
 }
