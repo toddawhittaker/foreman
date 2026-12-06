@@ -595,6 +595,12 @@ func (s *server) mcpSetNewMap(ctx context.Context, req *mcp.CallToolRequest, in 
 	}
 	msg, err := s.saveNewMap(ctx, mcpActor(req), w.sum, files, f)
 	if err != nil {
+		if saved, failed := s.newMapWritten(w.sum.ID, files); len(saved) > 0 && len(failed) > 0 {
+			// As step 4 says it: the files are written one at a time.
+			s.log.Error("mcp: save the map settings", "world", w.sum.ID, "saved", saved, "failed", failed, "error", err)
+			return nil, mcpSetNewMapOut{}, mcpFault(fmt.Sprintf("save %s after saving %s; call set_new_map again to write both",
+				strings.Join(failed, ", "), strings.Join(saved, ", ")))
+		}
 		return nil, mcpSetNewMapOut{}, s.mcpWorldFail("save the map settings", err)
 	}
 	if !msg.IsZero() {

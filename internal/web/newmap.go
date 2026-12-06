@@ -1,12 +1,14 @@
 package web
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -621,7 +623,14 @@ func (s *server) handleNewMapSave(w http.ResponseWriter, r *http.Request, u stor
 	}
 	msg, err := s.saveNewMap(r.Context(), actor(u), p.World, files, p.Form.MapForm)
 	if err != nil {
-		s.fail(w, r, "save the world's map settings", err)
+		saved, failed := s.newMapWritten(p.World.ID, files)
+		if len(saved) == 0 || len(failed) == 0 {
+			s.fail(w, r, "save the world's map settings", err)
+			return
+		}
+		s.log.Error("save the world's map settings", "world", p.World.ID, "saved", saved, "failed", failed, "error", err)
+		p.SaveError = i18n.M("newmap.error.partial", "saved", strings.Join(saved, ", "), "failed", strings.Join(failed, ", "))
+		s.page(w, r, http.StatusInternalServerError, u.Username, p)
 		return
 	}
 	if !msg.IsZero() {
@@ -669,4 +678,25 @@ func (s *server) saveNewMap(ctx context.Context, by game.Actor, sum world.Summar
 	}
 	s.audit(ctx, by, AuditNewMap, id, newMapDetail(f, sum.GameVersion))
 	return i18n.Msg{}, nil
+}
+
+// newMapWritten sorts the files a failed save of the map settings meant to
+// write by whether each now holds what it wrote: they are written one at a
+// time, so a fault part way leaves the first one saved (SPEC 5.6, 11.3).
+func (s *server) newMapWritten(id string, files world.NewMapFiles) (saved, failed []string) {
+	for _, f := range []struct {
+		name string
+		data []byte
+	}{{world.MapGenSettingsFile, files.MapGenSettings}, {world.MapSettingsFile, files.MapSettings}} {
+		if len(f.data) == 0 {
+			continue
+		}
+		now, err := s.worlds.ReadConfig(id, f.name)
+		if err == nil && now.Found && bytes.Equal(now.Data, f.data) {
+			saved = append(saved, f.name)
+		} else {
+			failed = append(failed, f.name)
+		}
+	}
+	return saved, failed
 }
