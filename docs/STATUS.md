@@ -9,8 +9,10 @@ image `ghcr.io/toddawhittaker/foreman:1.0.0`, index digest
 This file is the current state: what is released, the known limits, the
 accepted open gaps and the hand checks still owed. Wanted work lives in
 GitHub issues. The spec-leftovers batch (2026-12-06) fixed most of the
-old gap lists' issues (#1365, #1367 and #1370 to #1411); #1393, #1394,
-#1396, #1404, #1405, #1409, #1410 and #1421 remain.
+old gap lists' issues (#1365, #1367 and #1370 to #1411). The post-release
+batch (2026-12-06) fixed #1393, #1421 and #1425 and most of #1394, #1409
+and #1410. Still open: #1394, #1396, #1404, #1405, #1409, #1410 and the
+follow-ups #1436, #1437 and #1438.
 Each epic's fold keeps it current: it adds the gaps and
 limits the epic leaves, removes the ones it fixed, and updates the header
 and the gates (docs/WORKFLOW.md, "Epic plans"). The history of what each epic delivered lives in git, the
@@ -221,6 +223,12 @@ work is in GitHub issues, not here.
 
 ### Mods
 
+- A pinned mod version is saved with the world's pick, from a favorite or
+  the review page. A pin that stops fitting after the world moves to
+  another game line shows as a conflict until "newest" is chosen. A pin
+  stays when that mod is later uploaded or changed by hand (#1436), and the
+  review opened from a favorite still reads the favorite file, not the saved
+  picks (#1437) (9.14).
 - A sync plan accepts one uploaded zip, and the sync after an import is
   offered only when the pre-start check finds a save mod missing or off
   (9.8).
@@ -244,6 +252,8 @@ work is in GitHub issues, not here.
 
 ### The factory map
 
+- The helper lists at most 300 surfaces it left off, and stops scanning
+  once the list is full, so the page's count then reads "at least" (5.16).
 - A failed map drawing is tried again once after a Foreman restart (5.16).
 - The map pans only by arrow keys, drag or tap; a screen reader's browse
   mode keeps the arrow keys (5.16).
@@ -300,6 +310,8 @@ work is in GitHub issues, not here.
 
 ### Interface, accessibility and languages
 
+- No right-to-left language ships, so the chevrons' mirrored turns are
+  checked in the CSS by a unit check, not in a browser (17.1).
 - The countdown warning sent into the game chat stays English on purpose,
   and Docker's own state words stay English inside the shared-network
   refusal (22.3).
@@ -322,6 +334,18 @@ work is in GitHub issues, not here.
 
 ### Build, CI and tests
 
+- 179 page-level restyle entries remain in `pageRestylesToFix` (17.23,
+  #1410).
+- No end-to-end test reaches the game-range header refusal, the crash box's
+  mod name or low disk on the Server page; each needs a test hook (#1438).
+- The real-game browser flows (Generate, Clone, Settings, a start after
+  `set_new_map`, a 1.1 world's step 3), the 2.0 planet-mod set and the
+  heavy-set memory measurements are not yet tested (#1409).
+- `make test-game` gives the game and web packages 75 minutes; the game
+  package took 35 minutes on a busy host. A timed-out run's containers are
+  removed, but its `.cache/test-game` folders stay. `TestRealGameCatalogue`
+  (2.0.77 out of memory) and `TestRealGameMetrics` (1.1.110) each failed
+  once under load and passed alone.
 - Host path discovery (3.5) and `make deploy` have no automated test
   against a real daemon; Gate B checked host path discovery by hand.
 - `make test-game` binds host UDP 34197, so it cannot run beside a real
@@ -340,6 +364,8 @@ work is in GitHub issues, not here.
 
 ## Hand checks still owed
 
+- The real-game factory map tests against the changed helper (5.16), and
+  the whole `make test-game` run on the epic head.
 - NVDA and VoiceOver: the counting sentence and its failures read by the
   hidden live region; a focused Undo or Restore link when the Server
   page's control region redraws; the explicit table roles in Safari.
@@ -353,5 +379,6 @@ work is in GitHub issues, not here.
 - The Unraid template against a published image.
 - A native-speaker check of the translations, starting with the five
   named in the record: French and Spanish whitelist enforcement, Czech
-  Undo, Chinese Jump to section and Polish More actions, and the eight
-  sidecar refusals.
+  Undo, Chinese Jump to section and Polish More actions, the eight sidecar
+  refusals, the reserved game network refusal (22.6) and the factory map's
+  size-limit note.
