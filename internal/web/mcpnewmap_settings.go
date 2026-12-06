@@ -75,13 +75,15 @@ func (s *mcpNewMapSettings) formValues() map[string]string {
 		case bool:
 			out[name] = ""
 			if v {
-				out[name] = mgOn
+				out[name] = checkboxOn
 			}
 		case float64:
 			// The page posts a bias in hundredths; one off its steps stays
 			// off them, so the form refuses it.
 			if strings.HasSuffix(name, ".bias") {
-				v = math.Round(v*1e6) / 1e4
+				// + 0 turns -0, from a bias of -0 or a tiny negative
+				// one, into 0, which the form posts as "0".
+				v = math.Round(v*1e6)/1e4 + 0
 			}
 			out[name] = strconv.FormatFloat(v, 'f', -1, 64)
 		case string:
@@ -90,6 +92,9 @@ func (s *mcpNewMapSettings) formValues() map[string]string {
 	}
 	return out
 }
+
+// checkboxOn is what a ticked box posts.
+const checkboxOn = "on"
 
 // laySettings lays the call's settings over the page's post.
 func laySettings(post url.Values, asked map[string]string) {

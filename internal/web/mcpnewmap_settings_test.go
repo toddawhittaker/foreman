@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -150,5 +151,20 @@ func TestMCPSetNewMapSettingsAreCheckedAsThePageChecksThem(t *testing.T) {
 	res, _ := call(t, r.cs, "set_new_map", map[string]any{"world_id": id, "map_exchange_string": ">>>abc<<<", "settings": map[string]any{"mg.peaceful": true}})
 	if !res.IsError || !strings.Contains(resultText(res), "alone") {
 		t.Errorf("settings beside a map exchange string: %s", resultText(res))
+	}
+}
+
+// A bias of -0, or one so small it rounds to 0 from below, posts as the
+// form's "0", as one rounding to 0 from above does, and a box posts "on".
+func TestNewMapSettingsFormValues(t *testing.T) {
+	for _, v := range []float64{math.Copysign(0, -1), -1e-9, 1e-9} {
+		got := (&mcpNewMapSettings{MoistureB: &v}).formValues()[mgMoistureBias]
+		if got != "0" {
+			t.Errorf("bias %v posts %q, want 0", v, got)
+		}
+	}
+	on := true
+	if got := (&mcpNewMapSettings{Peaceful: &on}).formValues()[mgPeaceful]; got != "on" {
+		t.Errorf("a ticked box posts %q", got)
 	}
 }
