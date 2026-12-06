@@ -300,6 +300,7 @@
   "worlds.world.checking_release": "Es wird nach einer neueren Factorio-Version gesucht.",
   "worlds.world.delete.button": "Welt löschen",
   "worlds.world.delete.text": "Beim Löschen werden der Ordner der Welt und alle Snapshots bis auf einen letzten entfernt. Dieser bleibt 30 Tage unter „Gelöschte Welten“, damit die Welt wiederhergestellt werden kann.",
+  "worlds.world.download_done": "Das Spiel-Image für Factorio {version} ist heruntergeladen.",
   "worlds.world.download_failed": "Das Spiel-Image für Factorio {version} konnte nicht heruntergeladen werden. Details stehen im Protokoll von Foreman. Beim Wechsel zu dieser Welt wird der Download erneut versucht.",
   "worlds.world.download_running": "Das Spiel-Image für Factorio {version} wird von Docker Hub heruntergeladen. Diese Seite aktualisiert sich, wenn es fertig ist.",
   "worlds.world.folder": "Ordner",

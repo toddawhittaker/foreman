@@ -216,9 +216,14 @@ type WorldPage struct {
 	// ServerLink offers the Server page beside the busy note, which shows
 	// the operation only for the active world or a switch.
 	ServerLink bool
-	// Working says an action runs on the world, so the page reloads the
-	// block that shows what it does and how it ended.
+	// Working says an action or the image download runs on the world, so
+	// the page reloads the block that shows what it does and how it ended.
 	Working bool
+	// FollowDownload says only the image download runs, so the block's
+	// reload says so and its end is swapped in place; DownloadEnded is what
+	// that reload reads out (SPEC 16.3, 17.9).
+	FollowDownload bool
+	DownloadEnded  i18n.Msg
 	// The favorite form (SPEC 5.12): CanFavorite shows it, FavName refills
 	// its name, FavDefaultMap says the favorite will get the default map,
 	// and FavMade confirms one just made.
@@ -525,11 +530,37 @@ func (s *server) handleWorld(w http.ResponseWriter, r *http.Request, u store.Use
 	// image download runs; when it has ended, it reloads whole, so the
 	// version, the rollback offer and the download note are current
 	// (SPEC 16.3).
-	p.Working = p.Working || p.Download == "running"
+	// A download runs as an action of its own; no operation runs beside it.
+	downloading := p.Download == "running"
+	p.FollowDownload = downloading && !work.running()
+	p.Working = p.Working || downloading
 	if activityPoll(r) && !p.Working {
-		w.Header().Set("HX-Refresh", "true")
+		// When only the download was followed, nothing else on the page
+		// changed: the block is swapped in place and its end read out, so
+		// text typed elsewhere and focus stay (SPEC 17.9).
+		if r.URL.Query().Get(followQuery) == followDownload {
+			p.DownloadEnded = downloadEnded(p)
+		} else {
+			w.Header().Set("HX-Refresh", "true")
+		}
 	}
 	s.page(w, r, http.StatusOK, u.Username, p)
+}
+
+// followQuery marks the activity block's reload as following only the
+// world's image download; followDownload is its value.
+const (
+	followQuery    = "follow"
+	followDownload = "download"
+)
+
+// downloadEnded is what the page reads out when the image download it
+// followed has ended.
+func downloadEnded(p WorldPage) i18n.Msg {
+	if p.Download == "failed" {
+		return i18n.M("worlds.world.download_failed", "version", p.World.GameVersion)
+	}
+	return i18n.M("worlds.world.download_done", "version", p.World.GameVersion)
 }
 
 // renameDone is the message after a rename. The link carries the new name,
