@@ -1,6 +1,7 @@
 {
   "schedule.days.error": "Marca al menos un día.",
   "schedule.days.fri": "Viernes",
+  "schedule.days.hint": "Los reinicios solo se hacen los días marcados, según la zona horaria elegida. Marca al menos uno.",
   "schedule.days.legend": "Días",
   "schedule.days.mon": "Lunes",
   "schedule.days.sat": "Sábado",
@@ -24,6 +25,7 @@
   "schedule.skip.button": "Omitir el próximo reinicio",
   "schedule.skip.done": "Se omitió el reinicio de las {skipped}. Próximo reinicio: {next}.",
   "schedule.skip.late": "Ese reinicio ya toca, así que su omisión ya no se puede cambiar.",
+  "schedule.skip.none": "No hay ningún reinicio programado, así que no hay ninguno que omitir.",
   "schedule.skip.note": "El reinicio de las {skipped} se omite, así que el próximo es {next}.",
   "schedule.skip.undo": "Deshacer la omisión",
   "schedule.state.off": "No hay ningún reinicio programado.",

@@ -217,8 +217,12 @@
   <dl class="facts facts--inline">
     <div><dt>{{t "server.schedule.next"}}</dt><dd><a class="button button--quiet" href="{{schedulePath}}" id="act-schedule"><time datetime="{{isoTime .Schedule.Next}}" data-age>{{.NextRestartUTC}}</time><span class="visually-hidden">{{t "server.schedule.next_link"}}</span></a></dd></div>
   </dl>
-  {{- /* Skip the next restart, or undo that while it is skipped (SPEC 7.12). */}}
-  {{- if .Schedule.SkipNext.IsZero}}
+  {{- /* Skip the next restart, or undo that while it is skipped (SPEC 7.12).
+       None is offered while a restart waits or counts down, when a skip
+       would reach the restart after it. Both buttons share one id, so focus
+       stays on the control that replaces the one pressed. */}}
+  {{- if .Schedule.UnderWay}}
+  {{- else if .Schedule.SkipNext.IsZero}}
   <form method="post" action="{{scheduleSkipPath}}" hx-post="{{scheduleSkipPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="inline-row schedule-skip">
     <input type="hidden" name="back" value="server">
     <button type="submit" class="button button--quiet" id="act-schedule-skip">{{t "schedule.skip.button"}}</button>
@@ -227,7 +231,7 @@
   <form method="post" action="{{scheduleUndoSkipPath}}" hx-post="{{scheduleUndoSkipPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="inline-row schedule-skip">
     <input type="hidden" name="back" value="server">
     <p id="schedule-skip-note">{{tHTML "schedule.skip.note" "skipped" (momentUTC .Schedule.SkipNext) "next" (momentUTC .Schedule.Next)}}</p>
-    <button type="submit" class="button button--quiet" id="act-schedule-unskip">{{t "schedule.skip.undo"}}</button>
+    <button type="submit" class="button button--quiet" id="act-schedule-skip">{{t "schedule.skip.undo"}}</button>
   </form>
   {{- end}}
   {{- end}}

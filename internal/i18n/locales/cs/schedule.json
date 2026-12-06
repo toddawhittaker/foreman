@@ -1,6 +1,7 @@
 {
   "schedule.days.error": "Je třeba zaškrtnout alespoň jeden den.",
   "schedule.days.fri": "Pátek",
+  "schedule.days.hint": "Restarty proběhnou jen ve zaškrtnuté dny podle zvoleného časového pásma. Je třeba zaškrtnout alespoň jeden.",
   "schedule.days.legend": "Dny",
   "schedule.days.mon": "Pondělí",
   "schedule.days.sat": "Sobota",
@@ -24,6 +25,7 @@
   "schedule.skip.button": "Vynechat příští restart",
   "schedule.skip.done": "Restart {skipped} vynechán. Další restart: {next}.",
   "schedule.skip.late": "Tento restart už nastal, takže jeho vynechání už nelze změnit.",
+  "schedule.skip.none": "Žádný restart není naplánován, takže není co vynechat.",
   "schedule.skip.note": "Restart {skipped} se vynechá, další je tedy {next}.",
   "schedule.skip.undo": "Zrušit vynechání",
   "schedule.state.off": "Žádný restart není naplánován.",

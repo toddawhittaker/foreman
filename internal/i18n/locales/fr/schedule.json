@@ -1,6 +1,7 @@
 {
   "schedule.days.error": "Cochez au moins un jour.",
   "schedule.days.fri": "Vendredi",
+  "schedule.days.hint": "Les redémarrages n'ont lieu que les jours cochés, dans le fuseau horaire choisi. Cochez-en au moins un.",
   "schedule.days.legend": "Jours",
   "schedule.days.mon": "Lundi",
   "schedule.days.sat": "Samedi",
@@ -24,6 +25,7 @@
   "schedule.skip.button": "Sauter le prochain redémarrage",
   "schedule.skip.done": "Le redémarrage de {skipped} est sauté. Prochain redémarrage : {next}.",
   "schedule.skip.late": "Ce redémarrage est déjà dû, son saut ne peut donc plus être modifié.",
+  "schedule.skip.none": "Aucun redémarrage n'est prévu, il n'y a donc rien à sauter.",
   "schedule.skip.note": "Le redémarrage de {skipped} est sauté, le prochain est donc {next}.",
   "schedule.skip.undo": "Annuler le saut",
   "schedule.state.off": "Aucun redémarrage n'est prévu.",

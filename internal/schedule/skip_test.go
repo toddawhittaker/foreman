@@ -1,9 +1,16 @@
 package schedule
 
 import (
+	"context"
 	"errors"
+	"io"
+	"log/slog"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 )
 
 // storedSkip is the skipped restart the store holds.
@@ -194,5 +201,126 @@ func TestSkipOnChosenDays(t *testing.T) {
 	// Thursday skipped; then Monday 16 November.
 	if st := x.s.State(); !st.SkipNext.Equal(at(4, 0)) || !st.Next.Equal(time.Date(2026, 11, 16, 4, 0, 0, 0, time.UTC)) {
 		t.Errorf("state = %+v", st)
+	}
+}
+
+// SPEC 7.12: a skipped time does nothing at all, even one the loop reaches
+// more than ten minutes late: no restart, and no "missed" event.
+func TestASkippedRestartReachedLateIsNotMissed(t *testing.T) {
+	counted := countOutcome(t, telemetry.RestartMissed)
+	x := newRig(t, at(3, 0), nightly(1))
+	if _, _, err := x.s.SkipNext(x.ctx); err != nil {
+		t.Fatal(err)
+	}
+	x.stepAt(at(4, 0).Add(missedAfter + time.Minute))
+	if n, _ := x.g.count(); n != 0 || x.s.State().Phase != PhaseNone {
+		t.Fatal("the skipped restart ran")
+	}
+	if got := x.emits.all(); len(got) != 0 {
+		t.Errorf("events = %+v, want none for a skipped restart", got)
+	}
+	counted(0)
+	if st := x.s.State(); !st.SkipNext.IsZero() || !st.Next.Equal(at(4, 0).AddDate(0, 0, 1)) || !x.storedSkip().IsZero() {
+		t.Errorf("state = %+v, want no skip and tomorrow next", st)
+	}
+}
+
+// skipGate holds the first skip write, or the first clear of one, after it
+// is written until release closes, the way a request can pause between its
+// write and the rest.
+type skipGate struct {
+	*store.Store
+	clear   bool
+	once    sync.Once
+	written chan struct{}
+	release chan struct{}
+}
+
+func (g *skipGate) hold() {
+	first := false
+	g.once.Do(func() { first = true })
+	if first {
+		close(g.written)
+		<-g.release
+	}
+}
+
+func (g *skipGate) SetRestartSkip(ctx context.Context, at time.Time) error {
+	err := g.Store.SetRestartSkip(ctx, at)
+	if !g.clear {
+		g.hold()
+	}
+	return err
+}
+
+func (g *skipGate) ClearRestartSkip(ctx context.Context, at time.Time) error {
+	err := g.Store.ClearRestartSkip(ctx, at)
+	if g.clear {
+		g.hold()
+	}
+	return err
+}
+
+// gated makes the rig's scheduler afresh on a store that holds the first
+// skip write (or, with clear, the first clear).
+func (x *rig) gated(clear bool) *skipGate {
+	x.t.Helper()
+	g := &skipGate{Store: x.st, clear: clear, written: make(chan struct{}), release: make(chan struct{})}
+	s, err := New(x.ctx, Config{Game: x.g, Store: g, Notifier: x.emits, Now: x.clock.Now,
+		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Active: func(context.Context) (string, string, bool, error) { return "w1", "Family base", true, nil }})
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	x.s = s
+	return g
+}
+
+// The set time comes while a skip is being stored, and the restart begins:
+// the skip is too late, says so, and leaves nothing stored.
+func TestSkipNextRacingTheSetTime(t *testing.T) {
+	x := newRig(t, at(3, 59), nightly(1))
+	g := x.gated(false)
+	done := make(chan error, 1)
+	go func() { _, _, err := x.s.SkipNext(x.ctx); done <- err }()
+	<-g.written
+	x.stepAt(at(4, 0))
+	close(g.release)
+	if err := <-done; !errors.Is(err, ErrTooLate) {
+		t.Errorf("SkipNext = %v, want too late", err)
+	}
+	if st := x.s.State(); !st.SkipNext.IsZero() || !x.storedSkip().IsZero() {
+		t.Errorf("state = %+v, stored %v; want no skip", st, x.storedSkip())
+	}
+	if x.s.State().Phase != PhaseCountdown {
+		t.Fatal("the restart that came during the skip did not run")
+	}
+	x.g.waitEntered(t)
+	x.g.finish(nil)
+	x.waitPhase(PhaseRestarted)
+}
+
+// The set time comes while an undo is being stored, and the skip does its
+// work: the undo is too late and says so, and the restart does not run.
+func TestUndoSkipRacingTheSetTime(t *testing.T) {
+	x := newRig(t, at(3, 0), nightly(1))
+	if _, _, err := x.s.SkipNext(x.ctx); err != nil {
+		t.Fatal(err)
+	}
+	x.clock.set(at(3, 59))
+	g := x.gated(true)
+	done := make(chan error, 1)
+	go func() { _, _, err := x.s.UndoSkip(x.ctx); done <- err }()
+	<-g.written
+	x.stepAt(at(4, 0))
+	close(g.release)
+	if err := <-done; !errors.Is(err, ErrTooLate) {
+		t.Errorf("UndoSkip = %v, want too late", err)
+	}
+	if n, _ := x.g.count(); n != 0 || x.s.State().Phase != PhaseNone {
+		t.Error("the skipped restart ran")
+	}
+	if st := x.s.State(); !st.SkipNext.IsZero() || !st.Next.Equal(at(4, 0).AddDate(0, 0, 1)) || !x.storedSkip().IsZero() {
+		t.Errorf("state = %+v, want no skip and tomorrow next", st)
 	}
 }

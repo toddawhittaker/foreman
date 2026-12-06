@@ -1,6 +1,7 @@
 {
   "schedule.days.error": "Отметьте хотя бы один день.",
   "schedule.days.fri": "Пятница",
+  "schedule.days.hint": "Перезапуски идут только в отмеченные дни, по выбранному часовому поясу. Отметьте хотя бы один.",
   "schedule.days.legend": "Дни",
   "schedule.days.mon": "Понедельник",
   "schedule.days.sat": "Суббота",
@@ -24,6 +25,7 @@
   "schedule.skip.button": "Пропустить следующий перезапуск",
   "schedule.skip.done": "Перезапуск в {skipped} пропущен. Следующий перезапуск: {next}.",
   "schedule.skip.late": "Этот перезапуск уже наступил, поэтому его пропуск больше нельзя изменить.",
+  "schedule.skip.none": "Перезапуск не запланирован, поэтому пропускать нечего.",
   "schedule.skip.note": "Перезапуск в {skipped} пропускается, поэтому следующий — {next}.",
   "schedule.skip.undo": "Отменить пропуск",
   "schedule.state.off": "Перезапуск не запланирован.",

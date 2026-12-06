@@ -1,6 +1,7 @@
 {
   "schedule.days.error": "Należy zaznaczyć co najmniej jeden dzień.",
   "schedule.days.fri": "Piątek",
+  "schedule.days.hint": "Restarty odbywają się tylko w zaznaczone dni, według wybranej strefy czasowej. Należy zaznaczyć co najmniej jeden.",
   "schedule.days.legend": "Dni",
   "schedule.days.mon": "Poniedziałek",
   "schedule.days.sat": "Sobota",
@@ -24,6 +25,7 @@
   "schedule.skip.button": "Pomiń następny restart",
   "schedule.skip.done": "Restart {skipped} pominięty. Następny restart: {next}.",
   "schedule.skip.late": "Ten restart już nastąpił, więc jego pominięcia nie można już zmienić.",
+  "schedule.skip.none": "Nie zaplanowano restartu, więc nie ma czego pominąć.",
   "schedule.skip.note": "Restart {skipped} zostanie pominięty, więc następny to {next}.",
   "schedule.skip.undo": "Cofnij pominięcie",
   "schedule.state.off": "Nie zaplanowano restartu.",

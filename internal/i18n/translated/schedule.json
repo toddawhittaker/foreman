@@ -1,6 +1,7 @@
 {
   "schedule.days.error": "6aa98aba",
   "schedule.days.fri": "e21f3f37",
+  "schedule.days.hint": "484b813a",
   "schedule.days.legend": "e08c0aa8",
   "schedule.days.mon": "6a00dfc1",
   "schedule.days.sat": "dbe35c73",
@@ -24,6 +25,7 @@
   "schedule.skip.button": "c15f9c52",
   "schedule.skip.done": "5b01b199",
   "schedule.skip.late": "010e1f91",
+  "schedule.skip.none": "a43d9467",
   "schedule.skip.note": "2c05146c",
   "schedule.skip.undo": "dfe6880a",
   "schedule.state.off": "17833a68",

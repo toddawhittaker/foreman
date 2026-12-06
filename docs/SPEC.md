@@ -2077,7 +2077,9 @@ chosen time zone). It runs only when nobody is online. (P1)
 - **Skip next restart.** The Server page, beside the next restart, and the
   schedule page each offer "Skip next restart". It skips only the next set
   time, and either page can undo it until that time is due; a skip or an
-  undo that arrives once the time is due changes nothing and says so. While
+  undo that arrives once the time is due changes nothing and says so. A
+  skip is offered only between restarts: while a restart waits or counts
+  down, neither page offers one. While
   a skip is set, both pages name the skipped time and the restart after it,
   and that later one is the "next restart" everywhere, the AI tools
   included. The skip is stored, so it outlives a restart of Foreman; it

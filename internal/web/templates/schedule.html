@@ -39,12 +39,14 @@
     <p class="error" id="schedule-time-error"><strong>{{t "common.error.label"}}</strong> {{msg .ClockError}}</p>
     {{- end}}
   </div>
-  <fieldset class="field"{{if not .DaysError.IsZero}} aria-describedby="schedule-days-error"{{end}}>
+  {{- /* A group cannot carry the required attribute; its hint says to tick at least one. */}}
+  <fieldset class="field" aria-describedby="schedule-days-hint{{if not .DaysError.IsZero}} schedule-days-error{{end}}">
     <legend class="required">{{t "schedule.days.legend"}}</legend>
+    <p class="hint" id="schedule-days-hint">{{t "schedule.days.hint"}}</p>
     <input type="hidden" name="days_shown" value="1">
     <div class="inline-row">
-      {{- range $d := .Days}}
-      <label class="check"><input type="checkbox" id="schedule-day-{{$d.Value}}" name="days" value="{{$d.Value}}"{{if $d.Checked}} checked{{end}}{{if not $.Page.DaysError.IsZero}} aria-invalid="true"{{end}}> {{msg $d.Label}}</label>
+      {{- range $i, $d := .Days}}
+      <label class="check"><input type="checkbox" id="schedule-day-{{$d.Value}}" name="days" value="{{$d.Value}}"{{if $d.Checked}} checked{{end}}{{if not $.Page.DaysError.IsZero}} aria-invalid="true"{{if eq $i 0}} aria-describedby="schedule-days-error"{{end}}{{end}}> {{msg $d.Label}}</label>
       {{- end}}
     </div>
     {{- if not .DaysError.IsZero}}
@@ -81,15 +83,17 @@
   {{template "form-foot" (formFoot "cancel" serverPath "cancelText" (t "worlds.cancel") "submit" (t "schedule.save") "submitID" "act-schedule-save")}}
 </form>
 {{- if .On}}
-{{- /* Skip next restart, or its undo while one is skipped (SPEC 7.12). Under the form, so a save that turns the schedule on moves nothing above. */}}
-{{- if .SkipNext.IsZero}}
-<form method="post" action="{{.SkipPath}}" hx-post="{{.SkipPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="inline-row schedule-skip">
+{{- /* Skip next restart, or its undo while one is skipped (SPEC 7.12). Under the form, so a save that turns the schedule on moves nothing above.
+     None is offered while a restart waits or counts down. Both buttons share one id, so focus stays on the control that replaces the one pressed. */}}
+{{- if .UnderWay}}
+{{- else if .SkipNext.IsZero}}
+<form method="post" action="{{scheduleSkipPath}}" hx-post="{{scheduleSkipPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="inline-row schedule-skip">
   <button type="submit" class="button" id="act-schedule-skip">{{t "schedule.skip.button"}}</button>
 </form>
 {{- else}}
-<form method="post" action="{{.UndoSkipPath}}" hx-post="{{.UndoSkipPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="inline-row schedule-skip">
+<form method="post" action="{{scheduleUndoSkipPath}}" hx-post="{{scheduleUndoSkipPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="inline-row schedule-skip">
   <p id="schedule-skip-note">{{tHTML "schedule.skip.note" "skipped" (momentUTC .SkipNext) "next" (momentUTC .Next)}}</p>
-  <button type="submit" class="button" id="act-schedule-unskip">{{t "schedule.skip.undo"}}</button>
+  <button type="submit" class="button" id="act-schedule-skip">{{t "schedule.skip.undo"}}</button>
 </form>
 {{- end}}
 {{- end}}

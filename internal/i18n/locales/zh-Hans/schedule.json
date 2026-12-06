@@ -1,6 +1,7 @@
 {
   "schedule.days.error": "请至少勾选一天。",
   "schedule.days.fri": "星期五",
+  "schedule.days.hint": "只在勾选的日子重启，按所选时区计算。请至少勾选一天。",
   "schedule.days.legend": "日期",
   "schedule.days.mon": "星期一",
   "schedule.days.sat": "星期六",
@@ -24,6 +25,7 @@
   "schedule.skip.button": "跳过下次重启",
   "schedule.skip.done": "已跳过 {skipped} 的重启。下次重启：{next}。",
   "schedule.skip.late": "该重启已到时间，因此无法再更改跳过。",
+  "schedule.skip.none": "没有计划的重启，因此没有可跳过的重启。",
   "schedule.skip.note": "{skipped} 的重启将被跳过，因此下次重启为 {next}。",
   "schedule.skip.undo": "撤销跳过",
   "schedule.state.off": "没有计划的重启。",

@@ -1,6 +1,7 @@
 {
   "schedule.days.error": "Tick at least one day.",
   "schedule.days.fri": "Friday",
+  "schedule.days.hint": "Restarts run only on the days ticked, read in the chosen time zone. Tick at least one.",
   "schedule.days.legend": "Days",
   "schedule.days.mon": "Monday",
   "schedule.days.sat": "Saturday",
@@ -24,6 +25,7 @@
   "schedule.skip.button": "Skip next restart",
   "schedule.skip.done": "Skipped the restart at {skipped}. The next restart is {next}.",
   "schedule.skip.late": "That restart is already due, so its skip can no longer be changed.",
+  "schedule.skip.none": "No restart is scheduled, so there is none to skip.",
   "schedule.skip.note": "The restart at {skipped} is skipped, so the next one is {next}.",
   "schedule.skip.undo": "Undo skip",
   "schedule.state.off": "No restart is scheduled.",

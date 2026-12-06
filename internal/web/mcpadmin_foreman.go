@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -213,6 +214,17 @@ type mcpScheduleIn struct {
 	LimitHours *int     `json:"limit_hours,omitempty" jsonschema:"hours a restart may wait for players to leave"`
 }
 
+// weekdayNamed is the day of the week an English name such as Monday names,
+// in any case.
+func weekdayNamed(name string) (time.Weekday, bool) {
+	for _, d := range weekOrder {
+		if strings.EqualFold(strings.TrimSpace(name), d.String()) {
+			return d, true
+		}
+	}
+	return 0, false
+}
+
 func (s *server) mcpSetSchedule(ctx context.Context, req *mcp.CallToolRequest, in mcpScheduleIn) (*mcp.CallToolResult, mcpScheduleOut, error) {
 	if s.scheduler == nil {
 		return nil, mcpScheduleOut{}, errNoScheduler
@@ -233,11 +245,12 @@ func (s *server) mcpSetSchedule(ctx context.Context, req *mcp.CallToolRequest, i
 	if in.Days != nil {
 		form.HasDays = true
 		for _, name := range in.Days {
-			for _, d := range weekOrder {
-				if strings.EqualFold(strings.TrimSpace(name), d.String()) {
-					form.Days = append(form.Days, strconv.Itoa(int(d)))
-				}
+			d, ok := weekdayNamed(name)
+			if !ok {
+				// A name dropped would save a schedule other than the one asked for.
+				return nil, mcpScheduleOut{}, fmt.Errorf("days holds %q, which is not a day of the week; use English names such as monday", name)
 			}
+			form.Days = append(form.Days, strconv.Itoa(int(d)))
 		}
 	}
 	p, err := s.saveSchedule(ctx, mcpActor(req), form)

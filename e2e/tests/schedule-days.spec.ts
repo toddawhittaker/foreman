@@ -64,6 +64,8 @@ test("skip the next restart on the schedule page, then undo it", async ({ page }
 
   await page.getByRole("button", { name: "Skip next restart" }).click();
   await expect(page.locator("#toasts .toast--success", { hasText: "Skipped the restart at" })).toBeVisible();
+  // Focus moves to the control that replaced the one pressed (SPEC 17.9).
+  await expect(page.getByRole("button", { name: "Undo skip" })).toBeFocused();
   const note = page.locator("#schedule-skip-note");
   await expect(note).toContainText("is skipped, so the next one is");
   await expect(note.locator("time").first()).toHaveAttribute("datetime", first!);
@@ -78,7 +80,7 @@ test("skip the next restart on the schedule page, then undo it", async ({ page }
   await page.getByRole("button", { name: "Undo skip" }).click();
   await expect(note).toHaveCount(0);
   await expect(page.locator("#schedule-state time")).toHaveAttribute("datetime", first!);
-  await expect(page.getByRole("button", { name: "Skip next restart" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Skip next restart" })).toBeFocused();
 
   // Saving the schedule clears a skip.
   await page.getByRole("button", { name: "Skip next restart" }).click();
@@ -103,6 +105,8 @@ test.describe("with a running game", () => {
     await page.getByRole("button", { name: "Skip next restart" }).click();
     const note = page.locator("#schedule-skip-note");
     await expect(note).toContainText("is skipped, so the next one is");
+    await expect(page.locator("#toasts .toast--success", { hasText: "Skipped the restart at" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Undo skip" })).toBeFocused();
     await expect(note.locator("time").first()).toHaveAttribute("datetime", first!);
     await expect(next).not.toHaveAttribute("datetime", first!);
     await expect(page).toHaveURL("/");
@@ -115,7 +119,9 @@ test.describe("with a running game", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Undo skip" }).click();
     await expect(note).toHaveCount(0);
+    await expect(page.locator("#toasts .toast--success", { hasText: "Saved. The next restart is" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Skip next restart" })).toBeFocused();
     await expect(next).toHaveAttribute("datetime", first!);
-    await expect(page.getByRole("button", { name: "Skip next restart" })).toBeVisible();
+    await expect(page).toHaveURL("/");
   });
 });

@@ -33,13 +33,14 @@ const (
 	AuditScheduleUndoSkip = "restart-schedule-undo-skip"
 )
 
-// The results the page reports after a save, a skip, an undo, or a skip or
-// undo that came too late.
+// The results the page reports after a save, a skip, an undo, a skip or
+// undo that came too late, or a skip with no restart scheduled.
 const (
 	scheduleDoneSaved    = "saved"
 	scheduleDoneSkipped  = "skipped"
 	scheduleDoneUndone   = "unskipped"
 	scheduleDoneTooLate  = "late"
+	scheduleDoneNone     = "none"
 	scheduleBackToServer = "server"
 )
 
@@ -96,6 +97,9 @@ type SchedulePage struct {
 	EveryDay bool
 	// SkipNext is the set time an admin chose to skip, zero when none is.
 	SkipNext time.Time
+	// UnderWay: a scheduled restart waits or counts down, so no skip is
+	// offered (SPEC 7.12).
+	UnderWay bool
 	// UTCSelected and Regions are the zone select's options.
 	UTCSelected bool
 	Regions     []ZoneGroup
@@ -119,12 +123,6 @@ func (p SchedulePage) hasErrors() bool    { return len(p.Problems()) > 0 }
 
 // Path is where the form posts.
 func (SchedulePage) Path() string { return PathSchedule }
-
-// SkipPath and UndoSkipPath are where Skip next restart and its undo post.
-func (SchedulePage) SkipPath() string { return PathScheduleSkip }
-
-// UndoSkipPath is where the skip's undo posts.
-func (SchedulePage) UndoSkipPath() string { return PathScheduleUndoSkip }
 
 // MaxLimit is the longest wait, in hours.
 func (SchedulePage) MaxLimit() int { return schedule.MaxLimitHours }
@@ -179,7 +177,7 @@ func (s *server) schedulePage() SchedulePage {
 	r, found := s.scheduler.Settings()
 	st := s.scheduler.State()
 	p := SchedulePage{
-		On: r.Enabled, Next: st.Next, SkipNext: st.SkipNext,
+		On: r.Enabled, Next: st.Next, SkipNext: st.SkipNext, UnderWay: st.UnderWay(),
 		SavedClock: clockText(r.Minute), SavedZone: r.Zone,
 		Days: dayOptions(r.Days), EveryDay: r.Days == store.AllDays,
 		// A new schedule's box starts ticked, so setting one is one save (DESIGN 8.15).
@@ -213,7 +211,7 @@ func (s *server) handleSchedule(w http.ResponseWriter, r *http.Request, u store.
 	switch done := r.URL.Query().Get("done"); done {
 	case scheduleDoneSaved:
 		p.Saved = true
-	case scheduleDoneSkipped, scheduleDoneUndone, scheduleDoneTooLate:
+	case scheduleDoneSkipped, scheduleDoneUndone, scheduleDoneTooLate, scheduleDoneNone:
 		p.Done = done
 	}
 	s.page(w, r, http.StatusOK, u.Username, p.withZones())
@@ -358,8 +356,8 @@ func (s *server) handleScheduleUndoSkip(w http.ResponseWriter, r *http.Request, 
 }
 
 // skipOrUndo runs a skip or its undo, records it in the audit log, and goes
-// back to the page it came from. One that came too late, or with nothing to
-// skip, changes nothing and says so on the schedule page.
+// back to the page it came from, which says what happened (SPEC 17.9). One
+// that came too late, or with nothing to skip, changes nothing and says so.
 func (s *server) skipOrUndo(w http.ResponseWriter, r *http.Request, u store.User,
 	do func(context.Context) (time.Time, bool, error), action, done string) {
 	if !s.readForm(w, r) {
@@ -367,18 +365,28 @@ func (s *server) skipOrUndo(w http.ResponseWriter, r *http.Request, u store.User
 	}
 	at, changed, err := do(r.Context())
 	switch {
-	case errors.Is(err, schedule.ErrTooLate), errors.Is(err, schedule.ErrNoRestart):
-		http.Redirect(w, r, PathSchedule+"?done="+scheduleDoneTooLate, http.StatusSeeOther)
-		return
+	case errors.Is(err, schedule.ErrTooLate):
+		done = scheduleDoneTooLate
+	case errors.Is(err, schedule.ErrNoRestart):
+		done = scheduleDoneNone
 	case err != nil:
 		s.fail(w, r, "change the next restart", err)
 		return
 	case changed:
 		s.audit(r.Context(), actor(u), action, "", "the restart at "+at.UTC().Format(notify.TimeLayout))
 	}
+	back := PathSchedule
 	if r.PostFormValue("back") == scheduleBackToServer {
-		http.Redirect(w, r, PathServer, http.StatusSeeOther)
-		return
+		back = PathServer
 	}
-	http.Redirect(w, r, PathSchedule+"?done="+done, http.StatusSeeOther)
+	http.Redirect(w, r, back+"?done="+done, http.StatusSeeOther)
+}
+
+// scheduleSkipDone is the Server page's toast after a skip or its undo.
+func (s *server) scheduleSkipDone(r *http.Request) []Toast {
+	if s.scheduler == nil {
+		return nil
+	}
+	st := s.scheduler.State()
+	return scheduleSkipToasts(r.URL.Query().Get("done"), st.SkipNext, st.Next)
 }

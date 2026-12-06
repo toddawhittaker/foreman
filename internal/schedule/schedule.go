@@ -148,6 +148,11 @@ type State struct {
 	RestartedAt time.Time
 }
 
+// UnderWay reports whether a scheduled restart is waiting or counting down,
+// when a skip would reach the restart after it, so none is offered
+// (SPEC 7.12).
+func (st State) UnderWay() bool { return st.Phase == PhaseWaiting || st.Phase == PhaseCountdown }
+
 // Scheduler runs the restart schedule.
 type Scheduler struct {
 	cfg  Config
@@ -338,27 +343,25 @@ func (s *Scheduler) UndoSkip(ctx context.Context) (at time.Time, changed bool, e
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
 	at = s.skip
+	s.mu.Unlock()
 	if at.IsZero() {
-		s.mu.Unlock()
 		return time.Time{}, false, nil
 	}
 	if !s.cfg.Now().Before(at) {
-		s.mu.Unlock()
+		return time.Time{}, false, ErrTooLate
+	}
+	// Stored first, so an undo shown is one that outlives a restart of Foreman.
+	if err := s.cfg.Store.ClearRestartSkip(ctx, at); err != nil {
+		return time.Time{}, false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.skip.Equal(at) {
+		// The set time came while the undo was saved, and the skip did its work.
 		return time.Time{}, false, ErrTooLate
 	}
 	s.skip = time.Time{}
 	s.changedLocked()
-	s.mu.Unlock()
-	if err := s.cfg.Store.ClearRestartSkip(ctx, at); err != nil {
-		// Still skipped, as the store says, unless its time came meanwhile.
-		s.mu.Lock()
-		if s.next.Equal(at) {
-			s.skip = at
-			s.changedLocked()
-		}
-		s.mu.Unlock()
-		return time.Time{}, false, err
-	}
 	return at, true, nil
 }
 

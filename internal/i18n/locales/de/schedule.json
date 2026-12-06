@@ -1,6 +1,7 @@
 {
   "schedule.days.error": "Wähle mindestens einen Tag aus.",
   "schedule.days.fri": "Freitag",
+  "schedule.days.hint": "Neustarts laufen nur an den ausgewählten Tagen, in der gewählten Zeitzone. Wähle mindestens einen aus.",
   "schedule.days.legend": "Tage",
   "schedule.days.mon": "Montag",
   "schedule.days.sat": "Samstag",
@@ -24,6 +25,7 @@
   "schedule.skip.button": "Nächsten Neustart auslassen",
   "schedule.skip.done": "Der Neustart um {skipped} wird ausgelassen. Nächster Neustart: {next}.",
   "schedule.skip.late": "Dieser Neustart ist bereits fällig, daher lässt sich das Auslassen nicht mehr ändern.",
+  "schedule.skip.none": "Es ist kein Neustart geplant, daher gibt es keinen auszulassen.",
   "schedule.skip.note": "Der Neustart um {skipped} wird ausgelassen, der nächste ist daher {next}.",
   "schedule.skip.undo": "Auslassen rückgängig machen",
   "schedule.state.off": "Es ist kein Neustart geplant.",
