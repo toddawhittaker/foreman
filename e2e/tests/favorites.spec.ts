@@ -1,6 +1,6 @@
 import { test, expect, planRow, dropFile, checkPage, createAdmin, pickLanguage, setUpModsWorld, version20, redrawn } from "./foreman.js";
 import type { Page } from "@playwright/test";
-import { mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 // SPEC 5.12: a favorite is made from a world's page and starts a new world on
@@ -139,6 +139,42 @@ test("an unsupported favorite installs the newest that fits, and a mod taken out
   await expect(page).toHaveURL("/");
   await page.goto("/worlds/base/mods");
   await expect(page.locator("#plan-panel .plan-tree__pick")).toHaveCount(0);
+});
+
+// SPEC 9.14: a version pinned on a favorite's review is saved with the
+// world's picks, so the review opened again from the Mods tab, as Continue
+// opens it, still pins it instead of taking the newest release.
+test("a version pinned on a favorite's review stays pinned when the review opens again", async ({ page, foreman, fakeGame, fakePortal }) => {
+  await fakePortal!.add("fp-signs", "1.0.0", ["base >= 2.0"]);
+  await fakePortal!.add("fp-signs", "1.1.0", ["base >= 2.0"]);
+  await fakePortal!.add("fp-signs", "1.2.0", ["base >= 2.0"]);
+  await setUpModsWorld(page, foreman, fakeGame!, { version: version20, fixture: "2.0.77-no-space-age.zip" });
+  seedFavorite(foreman.dataDir);
+  // The mod is the world's pick, as Generate saves a favorite's mods.
+  await page.goto("/worlds/base/mods");
+  await page.getByLabel("Mod name").fill("fp-signs");
+  await page.locator("#mod-fp-signs-hit").getByRole("button", { name: "Add fp-signs to the plan", exact: true }).click();
+  await expect(page.locator("#mod-fp-signs-hit")).toContainText("In plan");
+
+  await page.goto(`/worlds/base/mods/plan?favorite=${favID}`);
+  const version = page.getByLabel("Version of fp-signs");
+  await expect(version).toHaveValue("1.0.0");
+  await redrawn(page, "mod-plan", async () => {
+    const reply = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/mods/plan/redraw"));
+    await version.selectOption("1.1.0");
+    await reply;
+  });
+  await expect(version).toHaveValue("1.1.0");
+
+  await page.goto("/worlds/base/mods");
+  await page.getByRole("link", { name: "Review and install 1 mod" }).click();
+  await expect(page).not.toHaveURL(/favorite=/);
+  await expect(page.getByLabel("Version of fp-signs")).toHaveValue("1.1.0");
+  await expect(planRow(page, "fp-signs")).toContainText("1.1.0");
+  await checkPage(page);
+  await page.getByRole("button", { name: "Install 1 mod" }).click();
+  await expect(page).toHaveURL("/");
+  await expect.poll(() => existsSync(join(foreman.dataDir, "worlds", "base", "mods", "fp-signs_1.1.0.zip"))).toBe(true);
 });
 
 // SPEC 5.12, DESIGN 7.11: a favorite exports as a file and imports again

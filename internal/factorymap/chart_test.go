@@ -326,3 +326,16 @@ func TestDrawChartRefusesATruncatedStream(t *testing.T) {
 		t.Fatal("accepted a cut-short stream")
 	}
 }
+
+// A surface the helper's limits stopped partway keeps that flag on the drawn
+// surface, so the page can mark it (SPEC 5.16).
+func TestDrawChartCarriesTheTruncatedFlag(t *testing.T) {
+	for _, cut := range []bool{false, true} {
+		m := oneSurface()
+		m.Surfaces[0].ChartTruncated = cut
+		_, s, err := DrawChart(strings.NewReader(manifestJSON(t, m)), strings.NewReader(goodChunks()), 1)
+		if err != nil || s.ChartTruncated != cut {
+			t.Errorf("cut %v: surface %+v, err %v", cut, s, err)
+		}
+	}
+}

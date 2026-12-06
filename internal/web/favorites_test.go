@@ -345,6 +345,16 @@ func TestGenerateFromAFavoriteWritesSettingsAndOffersItsMods(t *testing.T) {
 	if strings.Join(names, ",") != "Krastorio2,flib" {
 		t.Errorf("saved picks %v, want the favorite's two mods", names)
 	}
+	// The picks keep the favorite's pinned versions, so a review opened
+	// without the favorite, as Continue opens it, installs them (SPEC 9.14).
+	for _, m := range picks {
+		if want := map[string]string{"Krastorio2": "1.3.24", "flib": "0.12.9"}[m.Name]; m.Version != want {
+			t.Errorf("pick %s pinned to %q, want %q", m.Name, m.Version, want)
+		}
+	}
+	if f := (&server{store: hn.store}).picksForm(context.Background(), id); f.Versions["Krastorio2"] != "1.3.24" || f.Versions["flib"] != "0.12.9" {
+		t.Errorf("review of the picks pins %v, want the favorite's versions", f.Versions)
+	}
 	server := string(hn.config(id, world.ServerSettingsFile).Data)
 	if !strings.Contains(server, `"max_players"`) || strings.Contains(server, "hunter2") || strings.Contains(server, "tok-abc123") {
 		t.Errorf("server settings %s", server)
@@ -412,6 +422,15 @@ func TestGenerateFromAFavoriteOnAnotherLineLetsTheReviewPick(t *testing.T) {
 	f, _, _ := (&server{favorites: favs}).favoriteForm(context.Background(), sum, favID)
 	if strings.Join(f.Names, ",") != "Krastorio2,flib" || len(f.Versions) != 0 || f.FavoriteVersion != "" {
 		t.Errorf("review form %+v, want names without pinned versions", f)
+	}
+	picks, err := hn.store.ModPlan(context.Background(), id)
+	if err != nil || len(picks) != 2 {
+		t.Fatalf("picks %v, %v", picks, err)
+	}
+	for _, m := range picks {
+		if m.Version != "" {
+			t.Errorf("pick %s pinned to %q on another line", m.Name, m.Version)
+		}
 	}
 	sum.GameVersion = "2.0.77"
 	if f, _, _ := (&server{favorites: favs}).favoriteForm(context.Background(), sum, favID); f.Versions["Krastorio2"] != "1.3.24" || f.Versions["flib"] != "0.12.9" {

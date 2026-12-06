@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/toddawhittaker/foreman/internal/docker"
+	"github.com/toddawhittaker/foreman/internal/factorymap"
 	"github.com/toddawhittaker/foreman/internal/fakegame"
 	"github.com/toddawhittaker/foreman/internal/gameenv"
 )
@@ -79,7 +80,9 @@ func TestFactoryMapRunWritesValidOutput(t *testing.T) {
 			Entities          string `json:"entities"`
 			EntitiesTotal     int    `json:"entities_total"`
 			EntitiesTruncated bool   `json:"entities_truncated"`
+			ChartTruncated    bool   `json:"chart_truncated"`
 		} `json:"surfaces"`
+		LeftOut []json.RawMessage `json:"left_out"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
@@ -92,11 +95,15 @@ func TestFactoryMapRunWritesValidOutput(t *testing.T) {
 	if len(m.Surfaces) != 2 {
 		t.Fatalf("%d surfaces, want 2", len(m.Surfaces))
 	}
+	// A whole map writes an empty list, as the helper does.
+	if m.LeftOut == nil || len(m.LeftOut) != 0 {
+		t.Errorf("left out %v, want []", m.LeftOut)
+	}
 	kinds := map[string]bool{}
 	types := map[string]bool{}
 	for _, s := range m.Surfaces {
 		kinds[s.Kind] = true
-		if s.Name == "" || s.EntitiesTruncated {
+		if s.Name == "" || s.EntitiesTruncated || s.ChartTruncated {
 			t.Errorf("surface %+v", s)
 		}
 		checkChart(t, filepath.Join(dir, s.Chart), s.Chunks, s.MinX, s.MinY, s.MaxX, s.MaxY)
@@ -248,5 +255,35 @@ func TestFactoryMapRunKilledForMemory(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(r.world, gameenv.FactoryMapDir)); !os.IsNotExist(err) {
 		t.Errorf("a killed run left output: %v", err)
+	}
+}
+
+// In map-cut mode the run writes what the helper writes when its limits are
+// reached (SPEC 5.16): the platform drawn partway, and charted surfaces left
+// off the map, which Foreman's parser accepts.
+func TestFactoryMapCutRunListsWhatWasLeftOut(t *testing.T) {
+	r := newRig(t, fakegame.Config{})
+	if err := r.game.SetPreviewMode(fakegame.PreviewMapCut); err != nil {
+		t.Fatal(err)
+	}
+	dir := runFactoryMap(t, r)
+	f, err := os.Open(filepath.Join(dir, "manifest.json")) //nolint:gosec // a test's own temp folder
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close() //nolint:errcheck // read-only
+	m, err := factorymap.ParseManifest(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cut := map[string]bool{}
+	for _, s := range m.Surfaces {
+		cut[s.Kind] = s.ChartTruncated
+	}
+	if !cut["platform"] || cut["planet"] {
+		t.Errorf("cut %v, want the platform only", cut)
+	}
+	if len(m.LeftOut) != 2 || m.LeftOut[0].Name != "platform-3" {
+		t.Errorf("left out %+v", m.LeftOut)
 	}
 }

@@ -16,7 +16,10 @@ var ErrModPlanFull = errors.New("store: the mod plan is full")
 
 // ModPlanMod is one picked mod in a world's saved plan.
 type ModPlanMod struct {
-	Name    string
+	Name string
+	// Version is the release pinned for the pick; "" means the newest
+	// that fits (SPEC 9.14).
+	Version string
 	AddedAt time.Time
 	AddedBy string
 }
@@ -25,7 +28,7 @@ type ModPlanMod struct {
 // checked here; callers check them before adding.
 func (s *Store) ModPlan(ctx context.Context, worldID string) ([]ModPlanMod, error) {
 	rows, err := s.db.QueryContext(ctx,
-		"SELECT name, added_at, added_by FROM mod_plan_mods WHERE world_id = ? ORDER BY added_at, rowid", worldID)
+		"SELECT name, COALESCE(version, ''), added_at, added_by FROM mod_plan_mods WHERE world_id = ? ORDER BY added_at, rowid", worldID)
 	if err != nil {
 		return nil, fmt.Errorf("read mod plan: %w", err)
 	}
@@ -34,7 +37,7 @@ func (s *Store) ModPlan(ctx context.Context, worldID string) ([]ModPlanMod, erro
 	for rows.Next() {
 		var m ModPlanMod
 		var added int64
-		if err := rows.Scan(&m.Name, &added, &m.AddedBy); err != nil {
+		if err := rows.Scan(&m.Name, &m.Version, &added, &m.AddedBy); err != nil {
 			return nil, fmt.Errorf("read mod plan: %w", err)
 		}
 		m.AddedAt = time.Unix(added, 0).UTC()
@@ -76,6 +79,24 @@ func (s *Store) AddModPlanName(ctx context.Context, worldID, name, by string, no
 			}
 			if there == 0 {
 				return ErrModPlanFull
+			}
+		}
+		return nil
+	})
+}
+
+// SetModPlanVersions pins each named pick of a world's plan to its version,
+// or clears the pin for "". A name not in the plan is left out, so a pin
+// never adds a pick. Callers check the versions before saving them.
+func (s *Store) SetModPlanVersions(ctx context.Context, worldID string, versions map[string]string) error {
+	s.planMu.Lock()
+	defer s.planMu.Unlock()
+	return s.inTx(ctx, "pin mod plan versions", func(tx *sql.Tx) error {
+		for name, version := range versions {
+			if _, err := tx.ExecContext(ctx,
+				"UPDATE mod_plan_mods SET version = NULLIF(?, '') WHERE world_id = ? AND name = ?",
+				version, worldID, name); err != nil {
+				return fmt.Errorf("pin mod plan versions: %w", err)
 			}
 		}
 		return nil

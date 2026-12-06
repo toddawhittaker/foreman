@@ -44,6 +44,17 @@ type Surface struct {
 	// TilesPerPixel is 1 unless the charted area was scaled down to fit the
 	// 4096-pixel limit (SPEC 5.16).
 	TilesPerPixel int
+	// ChartTruncated is set when the helper's limits stopped this surface's
+	// chart partway, so only part of it is drawn.
+	ChartTruncated bool
+}
+
+// LeftOutSurface is a charted surface the helper's limits kept off the map.
+type LeftOutSurface struct {
+	Index int
+	// Name is the game's name for the surface; it is untrusted text.
+	Name string
+	Kind string
 }
 
 // Drawing is the facts of the kept drawing of a world.
@@ -53,6 +64,8 @@ type Drawing struct {
 	DrawnAt     time.Time
 	GameVersion string
 	Surfaces    []Surface
+	// LeftOut are the charted surfaces the helper's limits left off the map.
+	LeftOut []LeftOutSurface
 	// Failure is the failure id when the last drawing failed; the previous
 	// picture, if any, stays.
 	Failure string
