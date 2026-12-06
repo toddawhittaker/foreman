@@ -115,10 +115,11 @@ test("the control channel switches failure modes", async ({ fakePortal }) => {
   expect((await viaProxy(portal, "mods.factorio.com", "/api/mods/fp-modes/full")).status).toBe(200);
 });
 
-// The fake is the only way out, and it must lead nowhere but the portal's own hosts.
-test("the proxy refuses every host that is not the portal", async ({ fakePortal }) => {
+// The fake is the only way out, and it must lead nowhere but the hosts it stands in for: the portal,
+// factorio.com's release API and Docker Hub.
+test("the proxy refuses every host that is not one it fakes", async ({ fakePortal }) => {
   const portal = fakePortal!;
-  for (const host of ["example.com", "factorio.com", "registry-1.docker.io", "mods.factorio.com.evil.example"]) {
+  for (const host of ["example.com", "evilfactorio.com", "registry-1.docker.io", "mods.factorio.com.evil.example"]) {
     await expect(viaProxy(portal, host, "/"), host).rejects.toThrow(/403/);
   }
   const state = await portal.state();
