@@ -27,7 +27,7 @@
   </div>
   {{- range .Worlds}}
   <section class="panel deleted-world" aria-labelledby="world-{{.ID}}">
-    <div class="group__head deleted-world__head">
+    <div class="section-head deleted-world__head">
       <div class="deleted-world__title">
         <label class="deleted-world__tick"><input type="checkbox" name="world" value="{{.ID}}"><span class="visually-hidden" translate="no">{{.Name}}</span></label>
         <h2 id="world-{{.ID}}">{{.Name}}</h2>

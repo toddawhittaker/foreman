@@ -56,7 +56,8 @@ form.panel,
 }
 
 form.panel > h2,
-form.panel > .section-head {
+form.panel > .section-head,
+.panel > .section-head:has(> h2.visually-hidden) {
   margin-block-end: 0;
 }
 
@@ -102,6 +103,8 @@ main > .panel > .facts dd {
   gap: var(--space-2) var(--space-5);
 }
 
+/* The one title row: a heading with what acts on or counts its section
+   beside it. */
 .section-head {
   display: flex;
   flex-wrap: wrap;
@@ -128,16 +131,8 @@ main > .panel > .facts dd {
   min-inline-size: 0;
 }
 
-.group__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-}
-
 /* A heading first: underlined only under the pointer. */
-.group__head h3 a {
+.section-head h3 a {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--target-min);
@@ -182,17 +177,13 @@ main > .panel > .facts dd {
   }
 }
 
-.group__head h3 a:hover {
+.section-head h3 a:hover {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
-.group__head > :is(h2, h3) {
+.section-head > :is(h2, h3) {
   margin: 0;
-}
-
-form.panel > .group__head:has(> h2) {
-  margin-block-end: 0;
 }
 
 /* Each fact as wide as its value, so a date keeps its line. */
@@ -314,7 +305,7 @@ main > .panel.danger-zone {
   }
 }
 
-.group__head > .count {
+.section-head > .count {
   margin-inline-end: auto;
   padding: 0 var(--space-2);
   background: var(--color-raised);
@@ -326,7 +317,7 @@ main > .panel.danger-zone {
   line-height: 1.54;
 }
 
-.group__head:has(> .count) {
+.section-head:has(> .count) {
   justify-content: flex-start;
 }
 
@@ -339,14 +330,15 @@ main > .panel.danger-zone {
 }
 
 /* One band, so each button's reach is plain. */
-.group > .group__head {
+.group > .section-head {
+  gap: var(--space-2) var(--space-4);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   background: var(--color-raised);
   border-radius: var(--radius);
 }
 
 @container (max-width: 24rem) {
-  .group > .group__head {
+  .group > .section-head {
     padding: var(--space-2);
   }
 }
@@ -494,11 +486,11 @@ main > .panel.danger-zone.danger-zone--blocked {
   font-weight: inherit;
 }
 
-.group__head > .group__action {
+.section-head > .section-head__action {
   margin-inline-start: auto;
 }
 
-.group__head > .group__action:empty {
+.section-head > .section-head__action:empty {
   display: none;
 }
 
@@ -509,7 +501,7 @@ main > .panel.danger-zone.danger-zone--blocked {
 
 /* A plate's first shown part, when a heading, is a band, whatever hidden inputs
    precede it. */
-:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(h2:not(.visually-hidden), .section-head, .group__head, .world-share__head):not(:not(input[type="hidden"], [hidden]) ~ *) {
+:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(h2:not(.visually-hidden), .section-head, .world-share__head):not(:not(input[type="hidden"], [hidden]) ~ *) {
   min-block-size: 3rem;
   margin: calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)) var(--space-1);
   padding: var(--space-3) var(--card-pad);
@@ -521,18 +513,18 @@ main > .panel.danger-zone.danger-zone--blocked {
   line-height: 1.3;
 }
 
-:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(.section-head, .group__head):not(:not(input[type="hidden"], [hidden]) ~ *) {
+:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(.section-head):not(:not(input[type="hidden"], [hidden]) ~ *) {
   gap: var(--space-2) var(--space-4);
   padding-block: var(--space-2);
 }
 
-:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(.section-head, .group__head):not(:not(input[type="hidden"], [hidden]) ~ *) :is(h2, h3) {
+:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(.section-head):not(:not(input[type="hidden"], [hidden]) ~ *) :is(h2, h3) {
   font-size: var(--text-xl);
   font-weight: 650;
 }
 
 @media (max-width: 22.4rem) {
-  :is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(h2:not(.visually-hidden), .section-head, .group__head, .world-share__head):not(:not(input[type="hidden"], [hidden]) ~ *) {
+  :is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(h2:not(.visually-hidden), .section-head, .world-share__head):not(:not(input[type="hidden"], [hidden]) ~ *) {
     margin: 0;
     padding-inline: 0;
     background: none;

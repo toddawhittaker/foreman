@@ -99,7 +99,7 @@ func TestDeletedPageTicksAndTitleRow(t *testing.T) {
 		`<h2 id="world-`+id+`">Second</h2>`,
 		`<a class="button button--danger deleted-world__forget" href="`+deleteForGoodPath(id)+`">Delete for good`,
 		`href="`+restorePath(id, snap[0].Name)+`?return=%2Fdeleted"`)
-	head := between(body, `class="group__head deleted-world__head"`, `</div>`+"\n    <p>")
+	head := between(body, `class="section-head deleted-world__head"`, `</div>`+"\n    <p>")
 	if !strings.Contains(head, "button--danger") {
 		t.Errorf("Delete for good is not in the title row:\n%s", head)
 	}

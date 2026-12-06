@@ -134,19 +134,25 @@ func workingWords(words any) (any, error) {
 }
 
 // FormFoot is the form-foot partial's input. Submit is the primary button's
-// words; Cancel, when set, is where Cancel leads. Note leads the bar; with
+// words; Cancel, when set, is where Cancel leads. Back, when it has a path,
+// leads the bar as a guided step's Back (SPEC 5.6). Note comes next; with
 // Status it is a live region a script fills, so it may start empty.
 // DraftDrop marks Cancel as the link that drops the form's kept draft
-// (settingsdraft.js).
+// (settingsdraft.js). Second, when set, is a plain submit button just before
+// the primary, posting to SecondAction when that is set.
 type FormFoot struct {
-	Note       any
-	NoteID     string
-	Status     bool
-	Cancel     string
-	CancelText string
-	DraftDrop  bool
-	Submit     string
-	SubmitID   string
+	Back         FlowLink
+	Note         any
+	NoteID       string
+	Status       bool
+	Cancel       string
+	CancelText   string
+	DraftDrop    bool
+	Second       string
+	SecondID     string
+	SecondAction string
+	Submit       string
+	SubmitID     string
 }
 
 // formFoot makes the form-foot partial's input from name and value pairs:
@@ -161,6 +167,8 @@ func formFoot(pairs ...any) (FormFoot, error) {
 		value := pairs[i+1]
 		var ok bool
 		switch name {
+		case "back":
+			f.Back, ok = value.(FlowLink)
 		case "note":
 			f.Note, ok = value, true
 		case "noteID":
@@ -173,6 +181,12 @@ func formFoot(pairs ...any) (FormFoot, error) {
 			f.CancelText, ok = value.(string)
 		case "draftDrop":
 			f.DraftDrop, ok = value.(bool)
+		case "second":
+			f.Second, ok = value.(string)
+		case "secondID":
+			f.SecondID, ok = value.(string)
+		case "secondAction":
+			f.SecondAction, ok = value.(string)
 		case "submit":
 			f.Submit, ok = value.(string)
 		case "submitID":
@@ -195,6 +209,9 @@ func formFoot(pairs ...any) (FormFoot, error) {
 	}
 	if f.DraftDrop && f.Cancel == "" {
 		return f, fmt.Errorf("form foot: draftDrop marks Cancel, and there is none")
+	}
+	if f.Second == "" && (f.SecondID != "" || f.SecondAction != "") {
+		return f, fmt.Errorf("form foot: secondID and secondAction mark the second button, and there is none")
 	}
 	return f, nil
 }

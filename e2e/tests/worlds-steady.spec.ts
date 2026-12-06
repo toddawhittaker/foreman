@@ -79,7 +79,7 @@ test("ticking a snapshot moves nothing: the selection bar keeps its room", async
       await page.goto(path);
       const box = page.locator('main input[name="snap"]').first();
       await box.scrollIntoViewIfNeeded();
-      const watched = ['main input[name="snap"]', "main tbody tr:nth-child(2)", "main .group__head .button", "main .disk-use", "main .select-bar"];
+      const watched = ['main input[name="snap"]', "main tbody tr:nth-child(2)", "main .section-head .button", "main .disk-use", "main .select-bar"];
       const before = await boxes(page, watched);
       const y = await scrollY(page);
       await expect(page.locator(".select-bar")).toBeHidden();

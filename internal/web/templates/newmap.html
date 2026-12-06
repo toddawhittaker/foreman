@@ -148,7 +148,7 @@
   {{- end}}
   {{- end}}
   {{- /* Each step's footer is the form's foot bar: Back first, the step's save last (SPEC 5.6, DESIGN 7.1).
-       The form-foot partial has no Back or second button, so the bar is written out as the partial draws it. */}}
+       Preview map makes an in-place request the form-foot partial does not draw, so the bar is written out as the partial draws it. */}}
   <div class="actions form-foot">
     {{template "genflow-back" .Back}}
     {{- if .CanPreview}}

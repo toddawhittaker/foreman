@@ -117,7 +117,7 @@
   <legend>{{t "factorymap.layers.legend"}}</legend>
   <ul role="list" class="factorymap__checks">
   {{- range $page.Categories}}
-    <li><label class="check"><input type="checkbox" name="layer" value="{{.}}"><span class="factorymap__swatch" data-layer="{{.}}" aria-hidden="true"></span><span>{{template "factorymap-category" .}}</span></label></li>
+    <li><label class="check"><input type="checkbox" name="layer" value="{{.}}"><span class="factorymap__swatch" style="background: {{.Hex}}" aria-hidden="true"></span><span>{{template "factorymap-category" .}}</span></label></li>
   {{- end}}
   </ul>
 </fieldset>

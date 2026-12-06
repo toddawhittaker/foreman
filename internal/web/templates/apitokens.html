@@ -43,7 +43,7 @@
 {{- /* MCP access is the switch every token depends on: said once, as a state plate with its one control, before the tokens (SPEC 12.10). */}}
 <section class="inline-row state-plate state-plate--{{if .MCPOn}}on{{else}}off{{end}}" id="mcp-access" aria-labelledby="mcp-heading">
   <div class="state-plate__text">
-    <h2 id="mcp-heading" class="inline-row">{{t "apitokens.mcp.heading"}} <span class="state state--mcp-{{if .MCPOn}}on{{else}}off{{end}}">{{if .MCPOn}}{{t "worlds.on"}}{{else}}{{t "worlds.off"}}{{end}}</span></h2>
+    <h2 id="mcp-heading" class="inline-row">{{t "apitokens.mcp.heading"}} <span class="state state--{{if .MCPOn}}on{{else}}off{{end}}">{{if .MCPOn}}{{t "worlds.on"}}{{else}}{{t "worlds.off"}}{{end}}</span></h2>
     {{- if .MCPForced}}
     <p id="mcp-state">{{tHTML "apitokens.mcp.state.forced" "env" (code "FOREMAN_MCP=off")}}</p>
     {{- else if .MCPOn}}
@@ -65,7 +65,7 @@
 {{- /* REST API access has its own switch, built as MCP's is (SPEC 23.8). The badge reuses the MCP state classes, which carry only the on and off colours. */}}
 <section class="inline-row state-plate state-plate--{{if .APIOn}}on{{else}}off{{end}}" id="api-access" aria-labelledby="api-heading">
   <div class="state-plate__text">
-    <h2 id="api-heading" class="inline-row">{{t "apitokens.api.heading"}} <span class="state state--mcp-{{if .APIOn}}on{{else}}off{{end}}">{{if .APIOn}}{{t "worlds.on"}}{{else}}{{t "worlds.off"}}{{end}}</span></h2>
+    <h2 id="api-heading" class="inline-row">{{t "apitokens.api.heading"}} <span class="state state--{{if .APIOn}}on{{else}}off{{end}}">{{if .APIOn}}{{t "worlds.on"}}{{else}}{{t "worlds.off"}}{{end}}</span></h2>
     {{- if .APIForced}}
     <p id="api-state">{{tHTML "apitokens.api.state.forced" "env" (code "FOREMAN_API=off")}}</p>
     {{- else if .APIOn}}

@@ -179,6 +179,12 @@ summary::-webkit-details-marker {
   transform: rotate(-90deg);
 }
 
+/* Right to left, the turn passes the line's end on the left, as it passes it
+   on the right left to right. */
+:is(.disclosure, .menu, .menu__langs, .plan-panel__list)[open]:dir(rtl) > summary::after {
+  transform: rotate(270deg);
+}
+
 .disclosure:not(.player-actions, .emergency) > summary::after {
   margin-inline-start: var(--space-2);
 }

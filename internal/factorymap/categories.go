@@ -1,6 +1,9 @@
 package factorymap
 
-import "image/color"
+import (
+	"fmt"
+	"image/color"
+)
 
 // categoryByType is the one table of SPEC 5.16: the engine's prototype type
 // of an entity (not its name, so a modded entity of a known type lands in
@@ -110,7 +113,8 @@ func CategoryOf(entityType string) Category {
 
 // categoryColors are the layer colours: eight hues that stay apart for the
 // common kinds of colour blindness and read on both the light and dark chart
-// (the chart is mostly dark, so none is dark).
+// (the chart is mostly dark, so none is dark). This is their one home: the
+// page's legend takes its swatches from Hex.
 var categoryColors = map[Category]color.NRGBA{
 	CategoryBelts:      {R: 0xFF, G: 0xD1, B: 0x1A, A: 0xFF}, // yellow
 	CategoryProduction: {R: 0x3D, G: 0xA5, B: 0xFF, A: 0xFF}, // blue
@@ -129,4 +133,11 @@ func CategoryColor(c Category) color.NRGBA {
 		return col
 	}
 	return categoryColors[CategoryOther]
+}
+
+// Hex is the colour of the category's layer as CSS writes it, for the page's
+// legend swatch, so the legend matches the picture (#1410).
+func (c Category) Hex() string {
+	col := CategoryColor(c)
+	return fmt.Sprintf("#%02x%02x%02x", col.R, col.G, col.B)
 }

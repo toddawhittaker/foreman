@@ -1411,13 +1411,17 @@ the block padding is `--space-2` so a two-line label is not cramped.
   bar is the `form-foot` partial, `{{template "form-foot" (formFoot
   "submit" (t "…") "cancel" .BackPath "cancelText" (t "worlds.cancel"))}}`,
   with an optional `note`, `noteID` and `status` (a live note a script
-  fills, so `status` needs a `noteID`; the render fails without one). It is a `raised` bar with a 1 px `line` rule, the form's last
+  fills, so `status` needs a `noteID`; the render fails without one), an
+  optional `back` (a guided step's Back, which leads the bar) and an
+  optional `second` button (with `secondID` and `secondAction`, its
+  `formaction`) just before the primary. It is a `raised` bar with a 1 px `line` rule, the form's last
   part on every page: as a plate's last part it runs to the plate's edges
   and takes its bottom corners; on its own it is a framed bar with
   `--radius-lg`, never wider than its column. The guided
-  Generate's footers lead with Back instead (8.6). The partial has no Back
-  slot, so steps 3 and 4 write the same `actions form-foot` bar out by
-  hand. A note about what is pending
+  Generate's footers lead with Back instead (8.6), through the partial's
+  `back`. Where a bar's buttons carry more than the partial knows (step 2's
+  links, step 4's Preview map with its in-place request), the page writes
+  the same `actions form-foot` bar out by hand. A note about what is pending
   (unsaved changes, where a setting comes from) leads the bar at its start.
   A confirmation's row sits under a 1 px `line`. Cancel comes first in the
   markup too, so the screen order and the keyboard order agree.
@@ -2970,9 +2974,10 @@ settings", "Next: Map settings"), or "Finish" on step 4 (SPEC 5.6).
 Back is a quiet button (`flow-back`) to the nearest earlier step that is a
 link: step 2 goes "Back to the world", step 3 "Back to the mods", step 4
 "Back to mod settings", or "Back to the mods" when step 3 has nothing. Step
-1 has no Back, so its Cancel leads the bar. Step 1 uses the `form-foot`
-partial (7.1). Steps 3 and 4 write the same `actions form-foot` bar out by
-hand, because the partial has no Back slot. Step 2's Mods tab ends with the
+1 has no Back, so its Cancel leads the bar. Steps 1 and 3 use the
+`form-foot` partial (7.1). Step 4 writes the same `actions form-foot` bar out
+by hand, because its Preview map button makes an in-place request the
+partial does not draw. Step 2's Mods tab ends with the
 same `actions form-foot` bar as its last block. Skip links stay where they
 were, as secondary actions. Step 2's review of the plan ends with the same
 bar, across both of the review's columns and out to its box's edges. Step
@@ -3111,8 +3116,8 @@ leaves that row blank. Narrower than that it is one column in source order, and 
 and narrower) the preview comes straight after the preset and seed, so it
 is on the first screens, and the planets' rows in the settings start
 closed. **The action bar** is the form's foot bar (7.1, "One completion
-footer"), written out by hand because the `form-foot` partial has no Back
-slot. Step 4's form is not a plate, so the bar is a framed bar of the
+footer"), written out by hand because its Preview map button makes an
+in-place request the `form-foot` partial does not draw. Step 4's form is not a plate, so the bar is a framed bar of the
 form's width. It ends with Back (a ghost button, at the start edge, 8.6), "Preview map" and
 "Finish" (primary), the last two set together at the bar's end edge (7.1, "One completion
 footer"). The code has them in the same order, so the screen order, the
