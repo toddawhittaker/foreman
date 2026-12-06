@@ -317,7 +317,7 @@ func loadSecrets(e env, c *Config, errs *[]error) {
 	}
 	if haveKey {
 		if key.Reveal() == PlaceholderSecretKey {
-			*errs = append(*errs, fmt.Errorf("%s is still the example value from the operator guide; replace it with a random key, for example the output of: openssl rand -hex 32", varSecretKey))
+			*errs = append(*errs, fmt.Errorf("%s is still the example value from the operator guide; replace it with a random key, for example the output of: openssl rand -hex 32. After changing the key, enter the factorio.com account and the webhook addresses again, since they were sealed with the old key", varSecretKey))
 		} else if len(key.Reveal()) < secret.MinKeyLength {
 			*errs = append(*errs, fmt.Errorf("%s must be at least %d characters long", varSecretKey, secret.MinKeyLength))
 		} else {

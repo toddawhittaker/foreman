@@ -62,6 +62,7 @@ func TestSecretsErrors(t *testing.T) {
 		{"short key", map[string]string{"FOREMAN_SECRET_KEY": "short-key-value"}, "FOREMAN_SECRET_KEY must be at least 32 characters"},
 		{"placeholder key", map[string]string{"FOREMAN_SECRET_KEY": PlaceholderSecretKey}, "openssl rand -hex 32"},
 		{"placeholder key in a file", map[string]string{"FOREMAN_SECRET_KEY_FILE": "/run/placeholder"}, "replace it"},
+		{"placeholder key, what to do after", map[string]string{"FOREMAN_SECRET_KEY": PlaceholderSecretKey}, "enter the factorio.com account and the webhook addresses again"},
 		{"both forms of the key", map[string]string{"FOREMAN_SECRET_KEY": testKey, "FOREMAN_SECRET_KEY_FILE": "/run/k"}, "FOREMAN_SECRET_KEY and FOREMAN_SECRET_KEY_FILE are both set"},
 		{"missing token file", map[string]string{"FOREMAN_FACTORIO_USERNAME": testUser, "FOREMAN_FACTORIO_TOKEN_FILE": "/run/none"}, "FOREMAN_FACTORIO_TOKEN_FILE"},
 	}
