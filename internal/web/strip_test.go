@@ -132,3 +132,35 @@ func TestStripStreamEndsWhenTheActiveWorldChanges(t *testing.T) {
 		}
 	}
 }
+
+// SPEC 16.3: a rename in place reaches the strip at the next state change;
+// the stream never puts back the name it had when it opened.
+func TestStripStreamNamesTheWorldAfterARename(t *testing.T) {
+	g := newGameRig(t, image21)
+	id := g.startRunning()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, g.url+PathStripEvents, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.AddCookie(g.cookie)
+	resp, err := g.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	r := bufio.NewReader(resp.Body)
+	if _, _, err := readEvent(t, r); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.worlds.Rename(context.Background(), id, "Renamed"); err != nil {
+		t.Fatal(err)
+	}
+	g.wantRedirectHome(g.post(gamePath(id, "stop"), url.Values{"countdown": {"0"}}))
+	_, data, err := readEvent(t, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(data, `<span class="site-world" aria-hidden="true">Renamed</span>`) {
+		t.Fatalf("the state change after a rename sent: %s", data)
+	}
+}

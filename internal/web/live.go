@@ -759,15 +759,14 @@ func (s *server) handleStripEvents(w http.ResponseWriter, r *http.Request, _ sto
 		return
 	}
 	var updates <-chan game.Update
-	sent, name := "", ""
+	sent := ""
 	if found {
 		view, ups, stop := s.game.Watch(id)
 		defer stop()
 		updates = ups
 		// The page was drawn with the state it shows; the first event is
 		// sent anyway, so a page that reconnects misses nothing.
-		name = s.worldName(id)
-		if sent, err = out.strip(LiveState{State: view.Status.State, Have: true, Name: name}, ""); err != nil {
+		if sent, err = out.strip(LiveState{State: view.Status.State, Have: true, Name: s.worldName(id)}, ""); err != nil {
 			return
 		}
 	}
@@ -792,7 +791,9 @@ func (s *server) handleStripEvents(w http.ResponseWriter, r *http.Request, _ sto
 			if s.movedOn(r, id, found) {
 				return
 			}
-			if sent, err = out.strip(LiveState{State: up.Status.State, Have: true, Name: name}, sent); err != nil {
+			// The name is read again each time, so a rename in place is
+			// not undone by the next state (SPEC 16.3).
+			if sent, err = out.strip(LiveState{State: up.Status.State, Have: true, Name: s.worldName(id)}, sent); err != nil {
 				return
 			}
 		case <-beat.C:
