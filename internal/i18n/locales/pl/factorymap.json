@@ -28,6 +28,11 @@
     "few": "Nie narysowano {count} kolejnych zbadanych powierzchni:",
     "many": "Nie narysowano {count} kolejnych zbadanych powierzchni:"
   },
+  "factorymap.limit.left_out_least": {
+    "one": "Nie narysowano co najmniej {count} kolejnej zbadanej powierzchni:",
+    "few": "Nie narysowano co najmniej {count} kolejnych zbadanych powierzchni:",
+    "many": "Nie narysowano co najmniej {count} kolejnych zbadanych powierzchni:"
+  },
   "factorymap.limit.partly": "Narysowano tylko część powierzchni {surface}.",
   "factorymap.limit.reached": "Mapa fabryki osiągnęła limit rozmiaru, więc nie jest pełna.",
   "factorymap.mode.automatic": "Automatycznie",

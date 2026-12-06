@@ -27,6 +27,10 @@
     "one": "{count} weitere kartierte Oberfläche ist nicht gezeichnet:",
     "other": "{count} weitere kartierte Oberflächen sind nicht gezeichnet:"
   },
+  "factorymap.limit.left_out_least": {
+    "one": "Mindestens {count} weitere kartierte Oberfläche ist nicht gezeichnet:",
+    "other": "Mindestens {count} weitere kartierte Oberflächen sind nicht gezeichnet:"
+  },
   "factorymap.limit.partly": "Von {surface} ist nur ein Teil gezeichnet.",
   "factorymap.limit.reached": "Die Fabrikkarte hat ihre Größengrenze erreicht und ist daher nicht vollständig.",
   "factorymap.mode.automatic": "Automatisch",

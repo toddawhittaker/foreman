@@ -27,6 +27,10 @@
     "one": "{count} more charted surface is not drawn:",
     "other": "{count} more charted surfaces are not drawn:"
   },
+  "factorymap.limit.left_out_least": {
+    "one": "At least {count} more charted surface is not drawn:",
+    "other": "At least {count} more charted surfaces are not drawn:"
+  },
   "factorymap.limit.partly": "Only part of {surface} is drawn.",
   "factorymap.limit.reached": "The factory map reached its size limit, so it is not complete.",
   "factorymap.mode.automatic": "Automatic",

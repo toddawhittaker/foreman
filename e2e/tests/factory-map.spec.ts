@@ -209,6 +209,13 @@ test("a map cut by the size limit names the surfaces left off and the one drawn 
   await expect(note).toContainText("Note: The factory map reached its size limit, so it is not complete.");
   await expect(note).toContainText("Only part of platform-1 is drawn.");
   await expect(note).toContainText("2 more charted surfaces are not drawn:");
+  // The live status says the count sentence and stops: the left-out names and kinds are in the list, not run together in the speech.
+  const news = page.locator("#factorymap-news");
+  await expect(news).toHaveText(/2 more charted surfaces are not drawn:$/);
+  await expect(news).not.toContainText("platform-3");
+  await expect(news).not.toContainText("Lab");
+  await expect(news).not.toContainText("orbit");
+  await expect(news).not.toContainText("space platform");
   // The fake names one surface with markup, which is shown as text, never as markup.
   const items = note.getByRole("listitem");
   await expect(items).toHaveText([/^platform-3\s+space platform$/, /^<b>Lab<\/b> & orbit\s+surface$/]);

@@ -26,6 +26,9 @@
   "factorymap.limit.left_out": {
     "other": "另有 {count} 个已探明的地表未绘制："
   },
+  "factorymap.limit.left_out_least": {
+    "other": "另有至少 {count} 个已探明的地表未绘制："
+  },
   "factorymap.limit.partly": "{surface} 只绘制了一部分。",
   "factorymap.limit.reached": "工厂地图已达到大小上限，因此并不完整。",
   "factorymap.mode.automatic": "自动",

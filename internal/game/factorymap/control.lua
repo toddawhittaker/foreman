@@ -256,7 +256,8 @@ local function read_factory()
   local entities_left = MAX_ENTITIES
   for _, s in ipairs(ordered_surfaces()) do
     if #manifest_surfaces >= MAX_SURFACES then
-      if has_charted_chunk(force, s) then
+      -- Once the list is full no later surface is scanned: it could not be named.
+      if #left_out < MAX_SURFACES and has_charted_chunk(force, s) then
         leave_out(s)
       end
     else

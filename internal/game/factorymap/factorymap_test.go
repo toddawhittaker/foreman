@@ -168,6 +168,7 @@ func TestLimitsRecordWhatTheyLeaveOut(t *testing.T) {
 		`,"left_out":' .. left`,
 		"left = helpers.table_to_json(left_out)",
 		"if #left_out < MAX_SURFACES then",
+		"if #left_out < MAX_SURFACES and has_charted_chunk(force, s) then",
 		"{ index = s.index, name = s.name, kind = surface_kind(s) }",
 		"chart_truncated = chart_truncated,",
 		"elseif chart_truncated then",

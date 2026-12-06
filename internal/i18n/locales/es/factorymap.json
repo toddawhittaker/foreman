@@ -27,6 +27,10 @@
     "one": "{count} superficie cartografiada más no se dibujó:",
     "other": "{count} superficies cartografiadas más no se dibujaron:"
   },
+  "factorymap.limit.left_out_least": {
+    "one": "Al menos {count} superficie cartografiada más no se dibujó:",
+    "other": "Al menos {count} superficies cartografiadas más no se dibujaron:"
+  },
   "factorymap.limit.partly": "Solo se dibujó una parte de {surface}.",
   "factorymap.limit.reached": "El mapa de la fábrica alcanzó su límite de tamaño, así que no está completo.",
   "factorymap.mode.automatic": "Automático",

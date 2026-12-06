@@ -28,6 +28,11 @@
     "few": "{count} další prozkoumané povrchy nejsou nakresleny:",
     "other": "{count} dalších prozkoumaných povrchů není nakresleno:"
   },
+  "factorymap.limit.left_out_least": {
+    "one": "Nejméně {count} další prozkoumaný povrch není nakreslen:",
+    "few": "Nejméně {count} další prozkoumané povrchy nejsou nakresleny:",
+    "other": "Nejméně {count} dalších prozkoumaných povrchů není nakresleno:"
+  },
   "factorymap.limit.partly": "Z povrchu {surface} je nakreslena jen část.",
   "factorymap.limit.reached": "Mapa továrny dosáhla limitu velikosti, a proto není úplná.",
   "factorymap.mode.automatic": "Automaticky",

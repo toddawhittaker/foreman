@@ -27,6 +27,10 @@
     "one": "{count} autre surface cartographiée n’est pas dessinée :",
     "other": "{count} autres surfaces cartographiées ne sont pas dessinées :"
   },
+  "factorymap.limit.left_out_least": {
+    "one": "Au moins {count} autre surface cartographiée n’est pas dessinée :",
+    "other": "Au moins {count} autres surfaces cartographiées ne sont pas dessinées :"
+  },
   "factorymap.limit.partly": "Seule une partie de {surface} est dessinée.",
   "factorymap.limit.reached": "La carte de l’usine a atteint sa taille maximale, elle n’est donc pas complète.",
   "factorymap.mode.automatic": "Automatique",

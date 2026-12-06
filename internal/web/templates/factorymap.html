@@ -85,7 +85,7 @@
   <p>{{t "factorymap.limit.partly" "surface" .Name}}</p>
   {{- end}}
   {{- with $v.Drawing.LeftOut}}
-  <p>{{t "factorymap.limit.left_out" "count" (len .)}}</p>
+  <p>{{t $.LeftOutKey "count" (len .)}}</p>
   <ul>
   {{- range .}}
     <li>{{.Name}} <span class="hint">{{template "factorymap-kind" .Kind}}</span></li>

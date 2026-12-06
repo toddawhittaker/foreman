@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -791,5 +792,36 @@ func TestMapPageNamesWhatTheLimitLeftOut(t *testing.T) {
 	frag := m.do(http.MethodGet, m.base()+"?fragment=1", nil).Body.String()
 	if !strings.Contains(frag, `id="fm-limit-note"`) {
 		t.Error("the state region alone lacks the note")
+	}
+}
+
+// SPEC 5.16: the helper lists at most MaxSurfaces left-out surfaces, so a
+// full list undercounts. Below the cap the note gives the count; at the cap
+// it says "at least" that many.
+func TestMapPageSaysAtLeastWhenTheLeftOutListIsFull(t *testing.T) {
+	en := i18n.English
+	for _, tc := range []struct {
+		n    int
+		key  string
+		not  string
+		want string
+	}{
+		{2, "factorymap.limit.left_out", "factorymap.limit.left_out_least", "2 more charted surfaces are not drawn:"},
+		{factorymap.MaxSurfaces - 1, "factorymap.limit.left_out", "factorymap.limit.left_out_least", "299 more charted surfaces are not drawn:"},
+		{factorymap.MaxSurfaces, "factorymap.limit.left_out_least", "factorymap.limit.left_out", "At least 300 more charted surfaces are not drawn:"},
+	} {
+		m := newMapRig(t)
+		var left []factorymap.LeftOutSurface
+		for i := 0; i < tc.n; i++ {
+			left = append(left, factorymap.LeftOutSurface{Index: i + 10, Name: "platform-" + strconv.Itoa(i), Kind: "platform"})
+		}
+		m.be.view.Drawing.LeftOut = left
+		body := m.do(http.MethodGet, m.base(), nil).Body.String()
+		if want := html.EscapeString(en.T(tc.key, "count", tc.n)); !strings.Contains(body, "<p>"+want+"</p>") || want != tc.want {
+			t.Errorf("%d left out: the page lacks %q (catalogue says %q)", tc.n, tc.want, want)
+		}
+		if strings.Contains(body, "<p>"+html.EscapeString(en.T(tc.not, "count", tc.n))+"</p>") {
+			t.Errorf("%d left out: the page shows the wrong note", tc.n)
+		}
 	}
 }
