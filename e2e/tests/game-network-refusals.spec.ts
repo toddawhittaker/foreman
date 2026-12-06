@@ -40,16 +40,21 @@ test.describe("a game network Foreman is not on", () => {
   });
 });
 
-test.describe("a game network named host", () => {
-  test.use({ fakeGameOn: true, foremanEnv: { FOREMAN_GAME_NETWORK: "host" } });
+for (const name of ["host", "none"]) {
+  test.describe(`a game network named ${name}`, () => {
+    test.use({ fakeGameOn: true, foremanEnv: { FOREMAN_GAME_NETWORK: name } });
 
-  // SPEC 4.4 lists "host" among the names refused when a game is created, and says a refusal never stops
-  // Foreman starting (7.1). Foreman instead refuses the setting at startup and does not serve at all.
-  test.fail("serves pages and refuses the start", async ({ page, foreman, fakeGame }) => {
-    await setUp(page, foreman, fakeGame!);
-    await expectRefused(page, fakeGame!, 'FOREMAN_GAME_NETWORK names the "host" network');
+    // SPEC 4.4 refuses these names when a game is created; the refusal never stops Foreman starting (7.1).
+    test("serves pages and refuses the start", async ({ page, foreman, fakeGame }) => {
+      await setUp(page, foreman, fakeGame!);
+      await expectRefused(
+        page,
+        fakeGame!,
+        `FOREMAN_GAME_NETWORK names the "${name}" network, which a game cannot use: the game needs its own place on a Docker network it shares with Foreman. Name a network Foreman is on that the Docker socket proxy is not on.`,
+      );
+    });
   });
-});
+}
 
 test.describe("a game network inside FOREMAN_TRUSTED_PROXIES", () => {
   // The fake's game network is 10.250.0.0/24; this range holds it.

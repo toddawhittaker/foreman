@@ -192,10 +192,11 @@ func (c *Controller) ourContainer(ctx context.Context, id string) (cont docker.C
 }
 
 // checkNetworkName refuses a configured network that would break SPEC 4.4
-// or 14.4.
+// or 14.4. It runs when a game is created, never when Foreman starts, so
+// the refusal does not stop Foreman serving pages (SPEC 7.1).
 func checkNetworkName(n string) error {
 	if n == "host" || n == "none" || strings.HasPrefix(n, "container:") {
-		return fmt.Errorf("FOREMAN_GAME_NETWORK cannot be %q: the game needs its own place on a Docker network shared with Foreman", n)
+		return &NetworkError{Kind: NetworkReserved, Network: n}
 	}
 	return nil
 }
@@ -213,6 +214,7 @@ var errNetworkUnchecked = errors.New("the game network could not be checked")
 const (
 	NetworkUnset        = "unset"         // FOREMAN_GAME_NETWORK is not set
 	NetworkNotJoined    = "not-joined"    // Foreman is not on Network
+	NetworkReserved     = "reserved"      // Network is host, none or container:..., which no game may use
 	NetworkNoRange      = "no-range"      // Network's address range cannot be read
 	NetworkProxyOverlap = "proxy-overlap" // Network's Subnet overlaps Proxies
 	NetworkShared       = "shared"        // Members are on Network too
@@ -287,6 +289,8 @@ func (e *NetworkError) Error() string {
 		return "FOREMAN_GAME_NETWORK must be set when Foreman runs in a container: it names the Docker network the game joins. Choose a network Foreman is on that the Docker socket proxy is not on"
 	case NetworkNotJoined:
 		return fmt.Sprintf("FOREMAN_GAME_NETWORK names the %q network, but the Foreman container is not on it, so Foreman could not reach the game. Connect Foreman to that network, or name one it is on", e.Network)
+	case NetworkReserved:
+		return fmt.Sprintf("FOREMAN_GAME_NETWORK names the %q network, which a game cannot use: the game needs its own place on a Docker network it shares with Foreman. Name a network Foreman is on that the Docker socket proxy is not on", e.Network)
 	case NetworkNoRange:
 		return fmt.Sprintf("cannot read the address range of the %q network from Docker, so Foreman cannot check that a game on it stays away from the Docker socket proxy and FOREMAN_TRUSTED_PROXIES. Check that Docker answers, then try again", e.Network)
 	case NetworkProxyOverlap:
@@ -335,6 +339,9 @@ func (e *NetworkError) Error() string {
 // proxy (SPEC 12.6, 14.4). With a VPN sidecar the game joins the
 // sidecar's network instead, once the sidecar passes its checks (SPEC 4.13).
 func (c *Controller) gameNetwork(ctx context.Context) (gameNet, error) {
+	if err := checkNetworkName(c.network); err != nil {
+		return gameNet{}, err
+	}
 	self, inContainer, err := c.selfContainer(ctx)
 	if err != nil {
 		return gameNet{}, err
