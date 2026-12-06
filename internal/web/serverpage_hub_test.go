@@ -149,8 +149,9 @@ func TestCountdownShowsTimeLeftPlayersAndCancel(t *testing.T) {
 	}
 	p := countdown(nil)
 	html := controlHTML(t, p)
-	// The browser counts down from data-until; without script the text shows the time left at render.
-	wantAll(t, "control", html, `Warn players: <span data-until="`+now.Add(17*time.Second+time.Millisecond).UTC().Format(time.RFC3339)+`">18 seconds left</span>`,
+	// The browser counts down from data-left, the server's time left in
+	// milliseconds; without script the text shows the time left at render.
+	wantAll(t, "control", html, `Warn players: <span data-left="17001">18 seconds left</span>`,
 		`<form method="post" action="/worlds/base/cancel-stop" hx-post="/worlds/base/cancel-stop" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button button--primary" id="act-cancel-stop">Cancel stop</button></form>`)
 	wantIDs(t, html)
 	players := fragmentHTML(t, p, "server-players")
@@ -324,13 +325,18 @@ func TestCancelStopOverHTTP(t *testing.T) {
 	g.wantContains("force stop form", g.get(gamePath(id, "force-stop")), "These players are disconnected: alice.")
 
 	g.wantRedirectHome(g.post(gamePath(id, "stop"), url.Values{"countdown": {"120"}}))
-	g.waitPage("Cancel stop", "seconds left", "Players: 1 online when the stop began", `badge badge--online">Online</span>`)
+	// The game still runs, so the list is who is online now.
+	g.waitPage("Cancel stop", "seconds left", "<caption>Players: 1 online</caption>", `badge badge--online">Online</span>`)
+	if err := g.fake.Join(game.ContainerName(id), "bob"); err != nil {
+		t.Fatal(err)
+	}
+	g.waitPage("Cancel stop", `id="pr-bob"`, "<caption>Players: 2 online</caption>")
 
 	// Time passing alone sends nothing: the browser counts down from
-	// data-until, so Cancel stop is never swapped out under a tap (DESIGN
+	// data-left, so Cancel stop is never swapped out under a tap (DESIGN
 	// 7.6). The page reads the rig's clock, which moves only when told to.
 	events, _, closeEvents := g.collectEvents(id)
-	left := regexp.MustCompile(`Warn players: <span data-until="[^"]+">([\d,]+) seconds left</span>`)
+	left := regexp.MustCompile(`Warn players: <span data-left="\d+">([\d,]+) seconds left</span>`)
 	deadline := time.Now().Add(5 * time.Second)
 	for !left.MatchString(events.String()) {
 		if time.Now().After(deadline) {

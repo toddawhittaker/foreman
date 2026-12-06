@@ -547,7 +547,7 @@ func TestTextChecksCatchText(t *testing.T) {
 		t.Errorf("flattened title %q", b.String())
 	}
 	words := []string{"Live updates stopped.", "ending now", "Note:", " seconds left", "Same as the save (", "Готово"}
-	none := []string{"", "message message--note", "main h1", "htmx:sseMessage", "DOMContentLoaded", "second", "[data-until]", "text/html", "1.", " (", "aria-describedby", "${n}"}
+	none := []string{"", "message message--note", "main h1", "htmx:sseMessage", "DOMContentLoaded", "second", "[data-left]", "text/html", "1.", " (", "aria-describedby", "${n}"}
 	for _, s := range words {
 		if !jsStringHasWords(s) {
 			t.Errorf("script check missed %q", s)

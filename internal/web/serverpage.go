@@ -508,9 +508,9 @@ type PlayerTable struct {
 	Live    bool
 }
 
-// PlayerTable returns who is online now, or else, while a stop warns
-// players, who was online when it began (SPEC 7.6, 8.1); nil when there is
-// nobody to list.
+// PlayerTable returns who is online now, also while a stop warns players;
+// when who is online cannot be read during the warning, who was online when
+// it began (SPEC 7.6, 8.1). It is nil when there is nobody to list.
 func (p ServerPage) PlayerTable() *PlayerTable {
 	if p.PlayersKnown {
 		if len(p.Players) == 0 {
@@ -783,6 +783,13 @@ func (l stepList) Left(s game.Step) i18n.Msg {
 		return i18n.M("server.step.ending_now")
 	}
 	return i18n.M("server.step.seconds_left", "count", n)
+}
+
+// LeftMillis is the countdown's time left in milliseconds by the server's
+// clock, which the browser counts down from, so a device whose clock is
+// wrong still shows the right time left (SPEC 7.6).
+func (l stepList) LeftMillis(s game.Step) int64 {
+	return max(s.Until.Sub(l.Page.Now).Milliseconds(), 0)
 }
 
 // StepName is a step's words.

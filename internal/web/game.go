@@ -497,7 +497,10 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 			p.Image, p.ImageMissing = ref, !present
 		}
 	}
-	if st.State == game.StateRunning {
+	// While a stop warns players the game still runs, and the list shows
+	// who joins or leaves meanwhile (SPEC 7.6).
+	_, warning := st.Operation.CountdownEnds()
+	if st.State == game.StateRunning || warning {
 		ctx, cancel := context.WithTimeout(ctx, playersLimit)
 		defer cancel()
 		players, err := s.game.Players(ctx, sum.ID)

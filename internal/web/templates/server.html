@@ -396,7 +396,7 @@
 <ol class="steps" role="list">
   {{- range $step := .Steps}}
   {{- /* countdown.js counts the time left down in place, so the buttons are never swapped each second (DESIGN 7.6). */}}
-  <li{{if eq .State "progress"}} aria-current="step"{{end}}><span class="step-state {{$.StepClass .State}}">{{msg ($.StepWord .State)}}</span> <span class="step-name">{{msg ($.StepName $step)}}{{with $.Left .}}{{if not .IsZero}}: <span data-until="{{isoTime $step.Until}}">{{msg .}}</span>{{end}}{{end}}</span>
+  <li{{if eq .State "progress"}} aria-current="step"{{end}}><span class="step-state {{$.StepClass .State}}">{{msg ($.StepWord .State)}}</span> <span class="step-name">{{msg ($.StepName $step)}}{{with $.Left .}}{{if not .IsZero}}: <span data-left="{{$.LeftMillis $step}}">{{msg .}}</span>{{end}}{{end}}</span>
     {{- if eq .State "progress"}}
     {{template "working" (t "server.op.other")}}
     {{- end}}
