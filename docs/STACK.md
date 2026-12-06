@@ -36,7 +36,8 @@ is a copy and goes stale if they change without it.
   SHA-256 in the same `SHA256SUMS`, checked by the same test.
 - flag-icons 7.6.0 (MIT licence, npm tarball integrity
   `sha512-hir/PsXwr0EESyizKrXJzmkzpLIMf+1vlNKLqAfvdh+bsU94a7LYWTiubkHKqptGoCPzOUGcm6c4PfC9/BaGSQ==`),
-  eight of its 4x3 SVG flags copied unchanged into
+  eight of its 4x3 SVG flags, seven copied unchanged and `es.svg` redrawn
+  with a simplified coat of arms to keep it small, into
   `internal/web/static/flags/` for the user menu's language row (DESIGN 6):
   `gb`, `de`, `ru`, `cn`, `fr`, `es`, `pl` and `cz`, with its licence as
   `FLAG-ICONS-LICENSE.txt`. Each file's SHA-256 is in `SHA256SUMS` beside
