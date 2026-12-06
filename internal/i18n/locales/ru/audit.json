@@ -29,6 +29,7 @@
   "audit.action.settings-save": "Настройки игры сохранены",
   "audit.action.snapshot": "Снимок сделан",
   "audit.action.snapshot-delete": "Снимок удалён",
+  "audit.action.save-delete": "Сохранение удалено",
   "audit.action.snapshot-retention-set": "Правило хранения снимков изменено",
   "audit.action.start": "Сервер запущен",
   "audit.action.start-refused": "Запуск отклонён",

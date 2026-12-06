@@ -26,6 +26,8 @@
   "worldimport.button": "Importovat svět",
   "worldimport.error.bad": "Foreman tento soubor světa nedokáže přečíst. Může být poškozený nebo useknutý, případně nebyl exportován z Foremanu.",
   "worldimport.error.newer": "Tento soubor světa vytvořila novější verze Foremanu, takže ho tato verze nepřečte. Je potřeba Foreman aktualizovat a zkusit to znovu.",
+  "worldimport.error.game_version": "Tento soubor světa je pro verzi hry, kterou Foreman nedokáže spustit. Foreman spouští Factorio 1.1, 2.0 a 2.1.",
+  "worldimport.error.space_age_old": "Tento soubor světa zapíná Space Age pro verzi hry starší než 2.0, která ho nedokáže spustit.",
   "worldimport.refused.title": "Foreman tento soubor nemůže importovat",
   "worldimport.retry": "Zpět na import",
   "worldimport.gone.title": "Nahraný soubor už není k dispozici",

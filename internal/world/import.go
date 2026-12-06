@@ -485,16 +485,25 @@ func (m *Manager) ImportSave(ctx context.Context, name, gameVersion string, spac
 // checkNew refuses a new world's name or game version before any work is
 // done. create checks the name again when it makes the world.
 func (m *Manager) checkNew(ctx context.Context, name, gameVersion string, spaceAge bool) error {
+	if err := checkVersion(gameVersion, spaceAge); err != nil {
+		return err
+	}
+	m.createMu.Lock()
+	defer m.createMu.Unlock()
+	_, err := m.checkName(ctx, "", name)
+	return err
+}
+
+// checkVersion refuses a game version outside the supported lines, and
+// Space Age on a version before 2.0 (SPEC 5.5).
+func checkVersion(gameVersion string, spaceAge bool) error {
 	if !SupportedGameVersion(gameVersion) {
 		return ErrBadGameVersion
 	}
 	if spaceAge && !HasSpaceAge(gameVersion) {
 		return ErrSpaceAgeOld
 	}
-	m.createMu.Lock()
-	defer m.createMu.Unlock()
-	_, err := m.checkName(ctx, "", name)
-	return err
+	return nil
 }
 
 // copyFile copies one regular file from src to dst through a temp file,

@@ -12,7 +12,7 @@ func TestReasonsAndLabelsKeepTheirText(t *testing.T) {
 	for got, want := range map[Reason]string{
 		ReasonManual: "manual", ReasonBeforeDelete: "before-delete", ReasonBeforeRestore: "before-restore",
 		ReasonSwitch: "switch", ReasonSettings: "settings", ReasonMods: "mods",
-		ReasonAutosaves: "autosaves", ReasonGameUpdate: "game-update",
+		ReasonAutosaves: "autosaves", ReasonGameUpdate: "game-update", ReasonSaveDelete: "save-delete",
 	} {
 		if string(got) != want {
 			t.Errorf("reason %q, want %q", got, want)
@@ -22,6 +22,7 @@ func TestReasonsAndLabelsKeepTheirText(t *testing.T) {
 		LabelBeforeRestore: "Before restore", LabelBeforeDelete: "Before delete", LabelBeforeSwitch: "Before switch",
 		LabelBeforeSettings: "Before settings change", LabelBeforeMods: "Before mod change",
 		LabelBeforeAutosaves: "Before autosave tidy", LabelBeforeUpdate: "Before update",
+		LabelBeforeSaveDelete: "Before save delete",
 	} {
 		if got != want {
 			t.Errorf("label %q, want %q", got, want)

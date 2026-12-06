@@ -231,7 +231,7 @@ func (c *Controller) modsLocked(ctx context.Context, o *opRun, by Actor, op ModO
 		return staged, err
 	}
 	o.done(StepCheck)
-	return staged, c.launchLocked(ctx, o)
+	return staged, c.launchLocked(ctx, o, by)
 }
 
 // precheckMods is the pre-start check after a mod change. A problem about

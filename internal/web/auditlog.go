@@ -71,6 +71,7 @@ var auditActionWords = withServerActions(map[string]i18n.Msg{
 	AuditAccountRemove:        i18n.M("audit.action.factorio-account-remove"),
 	AuditPublicModsSet:        i18n.M("audit.action.public-mods-set"),
 	AuditSnapshotDelete:       i18n.M("audit.action.snapshot-delete"),
+	AuditSaveDelete:           i18n.M("audit.action.save-delete"),
 	AuditWorldDelete:          i18n.M("audit.action.world-delete"),
 	AuditWorldDeleteForGood:   i18n.M("audit.action.world-delete-for-good"),
 	AuditWorldPurge:           i18n.M("audit.action.world-purge"),

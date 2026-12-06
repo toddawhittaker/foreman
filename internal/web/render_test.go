@@ -83,6 +83,8 @@ func pageCases() []pageCase {
 		{"all snapshots", "todd", 200, allSnapshotsCase()},
 		{"all snapshots empty", "todd", 200, AllSnapshotsPage{}},
 		{"snapshot delete", "todd", 200, SnapshotDeletePage{WorldID: "base", WorldName: longName, Snapshot: snapshotsCase().Snapshots[0], Frees: 1000, FromAll: true}},
+		{"save delete", "todd", 200, SaveDeletePage{WorldID: "base", WorldName: longName, Save: SaveRow{Name: "_autosave3.zip", Size: 4096, Saved: time.Date(2026, 11, 3, 14, 25, 0, 0, time.UTC), WorldName: longName}, LoadsNext: true}},
+		{"save delete refused", "todd", 409, SaveDeletePage{WorldID: "base", WorldName: "Base", Save: SaveRow{Name: "base.zip", Size: 10}, Error: i18n.M("worlds.saves.delete.nothing", "reason", i18n.M("worlds.saves.delete.in_use"))}},
 		{"snapshot delete rollback", "todd", 409, SnapshotDeletePage{WorldID: "base", WorldName: "Base", Snapshot: snapshotsCase().Snapshots[1], Rollback: "2.0.72", Error: i18n.M("worlds.snapshots.delete.nothing", "reason", msgBusy())}},
 		{"snapshots bulk delete", "todd", 200, bulkDeleteCase()},
 		{"snapshots bulk delete partly done", "todd", 409, bulkDeletePartlyDone()},

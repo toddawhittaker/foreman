@@ -29,6 +29,7 @@
   "audit.action.settings-save": "Ustawienia gry zapisane",
   "audit.action.snapshot": "Migawka wykonana",
   "audit.action.snapshot-delete": "Migawka usunięta",
+  "audit.action.save-delete": "Zapis usunięty",
   "audit.action.snapshot-retention-set": "Przechowywanie migawek zmienione",
   "audit.action.start": "Serwer uruchomiony",
   "audit.action.start-refused": "Uruchomienie odrzucone",
