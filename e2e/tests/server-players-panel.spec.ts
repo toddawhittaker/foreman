@@ -1,6 +1,6 @@
 import { test, expect, checkPage, createAdmin, seedWorld, image21, live, type Foreman } from "./foreman.js";
 import type { Page } from "@playwright/test";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The Server page's Players panel (SPEC 8.1, 8.14, 16.3): every player of the save, online
@@ -127,10 +127,16 @@ test("more than ten players link to the full list", async ({ page, foreman, fake
   await checkPage(page);
 });
 
-test("when a player leaves while focus is in their actions menu, focus goes to the panel heading and their row stays", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+// A row that keeps no actions when its player leaves (here, both lists the offline row needs
+// cannot be read) sends focus to the panel heading (DESIGN 8.12).
+test("when a player leaves and their row keeps no actions, focus goes to the panel heading and their row stays", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
   await createAdmin(page);
   seedWorld(foreman, {});
   writeRecord(foreman, [{ name: "carol", hours: 2 }]);
+  const config = join(foreman.dataDir, "worlds", "base", "config");
+  mkdirSync(config, { recursive: true });
+  writeFileSync(join(config, "server-adminlist.json"), "{not json");
+  writeFileSync(join(config, "server-banlist.json"), "{not json");
   await fakeGame!.call("/image", { ref: image21, on: true });
   await page.goto("/");
   await page.getByRole("button", { name: "Start server" }).click();
@@ -144,6 +150,7 @@ test("when a player leaves while focus is in their actions menu, focus goes to t
   await expect(panel(page).locator(".badge--online")).toHaveCount(0, live);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).nth(0)).toContainText("carol");
+  await expect(page.locator("#pd-carol")).toHaveCount(0);
   await expect(page.locator("#players-heading")).toBeFocused();
   await checkPage(page);
 });

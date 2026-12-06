@@ -145,12 +145,12 @@ test("kick and ban confirm and come back to the Server page, three clicks each",
   expect((await commands(fakeGame!)).some((c) => c.startsWith("/ban bob"))).toBe(true);
 });
 
-test("an open player row stays open and keeps focus while the list updates, and focus goes to the heading when the player leaves", { tag: "@looks" }, async ({
+test("an open player row stays open and keeps focus while the list updates, and when its player leaves", { tag: "@looks" }, async ({
   page,
   foreman,
   fakeGame,
 }) => {
-  await running(page, foreman, fakeGame!, ["alice"]);
+  await running(page, foreman, fakeGame!, ["alice", "bob"]);
   await page.locator("#ps-alice").click();
   await page.getByRole("link", { name: "Kick alice" }).focus();
 
@@ -161,10 +161,21 @@ test("an open player row stays open and keeps focus while the list updates, and 
   await expect(page.getByRole("link", { name: "Kick alice" })).toBeFocused();
   await expect(row(page, "carol")).not.toHaveAttribute("open", "");
 
-  // The player whose row had focus leaves.
+  // The player whose row had focus leaves: the row becomes their offline row in
+  // place, still open. Kick is gone, so focus goes to the row's summary, and the
+  // leave is announced as before (SPEC 8.14, DESIGN 8.12).
   await fakeGame!.call("/leave", { name: container, player: "alice" });
-  await expect(row(page, "alice")).toHaveCount(0, live);
-  await expect(page.locator("#players-heading")).toBeFocused();
+  await expect(page.locator("#pa-kick-alice")).toHaveCount(0, live);
+  await expect(row(page, "alice")).toHaveAttribute("open", "");
+  await expect(page.locator("#ps-alice")).toBeFocused();
+  await expect(page.locator("#announcer")).toContainText("alice left.", live);
+
+  // On a control the offline row still has, such as Ban, focus stays put.
+  await page.locator("#ps-bob").click();
+  await page.locator("#pa-ban-bob").focus();
+  await fakeGame!.call("/leave", { name: container, player: "bob" });
+  await expect(page.locator("#pa-kick-bob")).toHaveCount(0, live);
+  await expect(page.locator("#pa-ban-bob")).toBeFocused();
 });
 
 // The longest words are Russian and German (docs/I18N.md): an open row, its
