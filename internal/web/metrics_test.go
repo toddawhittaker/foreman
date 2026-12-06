@@ -748,7 +748,7 @@ func TestToolCallResultFaultFromBoth(t *testing.T) {
 	hn := newHarness(t, nil)
 	s := hn.srv()
 	result := func(err error) telemetry.APIResult {
-		return toolCallResult(&mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, nil)
+		return toolCallResult(&mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, nil, false)
 	}
 	fault := fmt.Errorf("disk on fire")
 	if got := result(s.mcpFail("read the worlds", fault)); got != telemetry.APIError {

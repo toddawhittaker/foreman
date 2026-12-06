@@ -729,7 +729,7 @@ func TestMonitorDropsALookTakenDuringAnOperation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := o.end(r.c.launchLocked(ctx, o)); err != nil {
+	if err := o.end(r.c.launchLocked(ctx, o, Actor{})); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.c.Status(id).State; got != StateRunning {

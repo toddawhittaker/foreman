@@ -129,6 +129,16 @@ func (p *Planner) SaveDrops(ctx context.Context, worldID string, plan Plan, runn
 			add(u.Name)
 		}
 	}
+	// On a stopped world with Space Age off, the next start drops the Space
+	// Age content the save uses; confirming it here lets that start go
+	// (SPEC 7.4). A running world already runs without it.
+	if !running && !w.SpaceAge {
+		for _, n := range world.SpaceAgeMods(w.GameVersion) {
+			if inSave[n] && !slices.Contains(out, n) {
+				out = append(out, n)
+			}
+		}
+	}
 	slices.Sort(out)
 	return out, nil
 }

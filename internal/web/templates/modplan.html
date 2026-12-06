@@ -17,6 +17,9 @@
 {{- /* Ticking an optional mod or choosing for an unresolved one redraws this block with the new plan (SPEC 9.14). */}}
 <div id="mod-plan" class="mod-plan">
 {{template "summary" .Problems}}
+{{- if not .FavoriteNote.IsZero}}
+{{template "message" (message "note" (msg .FavoriteNote) "id" "plan-favorite-version")}}
+{{- end}}
 {{- if .DraftLost}}
 {{template "message" (message "note" (t "mods.plan.draft_lost") "id" "plan-draft-lost")}}
 {{- end}}
@@ -57,6 +60,9 @@
 {{template "message-open" (message "note" nil "flip" "plan-no-account")}}
   <p>{{template "message-word" "note"}} {{t "mods.plan.no_account" "count" .Downloads}} <a href="{{.AccountPath}}" id="act-account">{{t "mods.no_account.link"}}</a></p>
 {{template "message-close"}}
+{{- end}}
+{{- if not .UploadWarning.IsZero}}
+{{template "message" (message "warning" (msgHTML .UploadWarning) "id" "plan-upload-version")}}
 {{- end}}
 {{- $versions := .Versions}}
 {{- if and .Nothing (not $versions)}}
@@ -99,7 +105,8 @@
     {{- end}}
     {{- if .Drops}}
     {{- /* The game deletes what a mod the save uses built once it starts without it; the box is the go-ahead, first so a phone shows it at once (SPEC 9.4, 17.5). */}}
-    {{template "message-open" (message "warning" (tHTML "mods.drops.warning" "count" (len .Drops) "mods" (idents .Drops)) "id" "plan-drops")}}
+    {{template "message-open" (message "warning" nil "id" "plan-drops")}}
+      <p>{{template "message-word" "warning"}}{{with .ModDrops}} {{tHTML "mods.drops.warning" "count" (len .) "mods" (idents .)}}{{end}}{{with .SpaceAgeDrops}} {{tHTML "mods.drops.space_age" "count" (len .) "mods" (idents .)}}{{end}}</p>
       <label class="check required" for="confirm-drops"><input type="checkbox" name="confirm-drops" value="1" id="confirm-drops" required hx-post="{{.RedrawPath}}"{{if .Form.DropsConfirmed}} checked{{end}}{{if not .DropsError.IsZero}} aria-invalid="true" aria-describedby="confirm-drops-error"{{end}}> <span>{{tHTML "mods.drops.confirm" "count" (len .Drops) "mods" (idents .Drops) "label" (m "worlds.snapshot.label.before_mods")}}</span></label>
       {{- if not .DropsError.IsZero}}
       <p class="error" id="confirm-drops-error"><strong>{{t "common.error.label"}}</strong> {{msg .DropsError}}</p>

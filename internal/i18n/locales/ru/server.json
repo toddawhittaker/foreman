@@ -193,6 +193,7 @@
   "server.step.apply_mods": "Изменить моды",
   "server.done.box": "{message} Завершено в {time}.",
   "server.done.stop": "Сервер остановлен.",
+  "server.done.restart_scheduled": "Перезапущен по расписанию.",
   "server.cancel_stop": "Отменить остановку",
   "server.op.start_refused": "Запуск отклонён",
   "server.op.start_failed": "Запуск не удался",

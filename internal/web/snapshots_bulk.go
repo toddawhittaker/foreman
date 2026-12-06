@@ -45,54 +45,6 @@ func parseRef(v string) (world.SnapshotRef, bool) {
 	return world.SnapshotRef{WorldID: id, Name: name}, true
 }
 
-// selection is what a person ticked on a snapshot list, plus the shortcut
-// button they pressed, if any.
-type selection struct {
-	refs      []world.SnapshotRef
-	automatic string
-}
-
-// readSelection reads the ticked snapshots, leaving out repeats and values
-// that name no snapshot.
-func readSelection(r *http.Request) selection {
-	_ = r.ParseForm() // a bad form leaves what parsed, which is all a selection needs
-	sel := selection{automatic: r.Form.Get(fieldSelect)}
-	for _, v := range r.Form[fieldSnap] {
-		if ref, ok := parseRef(v); ok && !slices.Contains(sel.refs, ref) {
-			sel.refs = append(sel.refs, ref)
-		}
-	}
-	return sel
-}
-
-// ticks reports whether a snapshot's box starts ticked. The shortcut never
-// ticks a manual or "Before delete" snapshot; only a hand tick does.
-func (sel selection) ticks(id string, s world.Snapshot) bool {
-	if slices.Contains(sel.refs, world.SnapshotRef{WorldID: id, Name: s.Name}) {
-		return true
-	}
-	return s.Automatic() && (sel.automatic == selectAutomatic || sel.automatic == selectAutomatic+":"+id)
-}
-
-// tickNote tells what a shortcut button just ticked, so the reload that
-// follows it is not silent. n is the automatic snapshots now ticked. When
-// it ticked none, tickToast says so instead.
-func (sel selection) tickNote(n int) i18n.Msg {
-	if sel.automatic == "" || n == 0 {
-		return i18n.Msg{}
-	}
-	return i18n.M("worlds.snapshots.tick.some", "count", n)
-}
-
-// tickToast is the toast for a shortcut button that found nothing to tick:
-// it takes no room, so nothing on the page moves (DESIGN 6, "Toasts").
-func (sel selection) tickToast(n int) []Toast {
-	if sel.automatic == "" || n != 0 {
-		return nil
-	}
-	return []Toast{{Text: i18n.M("worlds.snapshots.tick.none")}}
-}
-
 // DeleteItem is one snapshot on the bulk confirmation page.
 type DeleteItem struct {
 	WorldID   string
@@ -124,6 +76,9 @@ type SnapshotBulkDeletePage struct {
 	// Deleted holds when each snapshot just deleted was taken.
 	Deleted []time.Time
 	Error   i18n.Msg
+	// sel is the selection the page confirms; its rule goes with the
+	// confirmation, which then names only the snapshots ticked by hand.
+	sel selection
 }
 
 // RollbackWarnings warn of each snapshot going that a rollback would
@@ -168,6 +123,57 @@ func (p SnapshotBulkDeletePage) BackPath() string {
 // Value is what a snapshot's hidden field submits.
 func (SnapshotBulkDeletePage) Value(i DeleteItem) string { return refValue(i.WorldID, i.Snapshot.Name) }
 
+// ruled lists the items to go that the selection's rule covers.
+func (p SnapshotBulkDeletePage) ruled() []DeleteItem {
+	return slices.DeleteFunc(p.Going(), func(i DeleteItem) bool { return !p.sel.covers(i.WorldID, i.Snapshot) })
+}
+
+// Rule is the rule the confirmation posts; empty when it covers nothing
+// that goes, and the snapshots are then all named.
+func (p SnapshotBulkDeletePage) Rule() string {
+	if len(p.ruled()) == 0 {
+		return ""
+	}
+	return p.sel.rule
+}
+
+// Fingerprint names the exact set of snapshots the posted rule selects
+// here; the delete goes ahead only while the rule still selects that set
+// (SPEC 6.12).
+func (p SnapshotBulkDeletePage) Fingerprint() string {
+	var refs []world.SnapshotRef
+	for _, i := range p.ruled() {
+		refs = append(refs, world.SnapshotRef{WorldID: i.WorldID, Name: i.Snapshot.Name})
+	}
+	return fingerprint(refs)
+}
+
+// Skips are the posted rule's exceptions: the boxes unticked under it, and
+// the snapshots it covers that stay, which the page does not offer to delete.
+func (p SnapshotBulkDeletePage) Skips() []string {
+	if p.Rule() == "" {
+		return nil
+	}
+	var out []string
+	for _, ref := range p.sel.skips {
+		out = append(out, refValue(ref.WorldID, ref.Name))
+	}
+	for _, i := range p.Staying() {
+		if p.sel.covers(i.WorldID, i.Snapshot) {
+			out = append(out, p.Value(i))
+		}
+	}
+	return out
+}
+
+// Named lists the items to go that the confirmation names one by one.
+func (p SnapshotBulkDeletePage) Named() []DeleteItem {
+	if p.Rule() == "" {
+		return p.Going()
+	}
+	return slices.DeleteFunc(p.Going(), func(i DeleteItem) bool { return p.sel.covers(i.WorldID, i.Snapshot) })
+}
+
 // Going lists the items that can be deleted.
 func (p SnapshotBulkDeletePage) Going() []DeleteItem {
 	return slices.DeleteFunc(slices.Clone(p.Items), func(i DeleteItem) bool { return !i.Refusal.IsZero() || i.Gone })
@@ -197,21 +203,6 @@ func (p SnapshotBulkDeletePage) Question() i18n.Msg {
 	return i18n.M("worlds.snapshots.bulk.question", "count", len(p.Going()))
 }
 
-// bulkPage examines the named snapshots and fills the confirmation page.
-// It answers the request itself with 500 and returns false when the
-// snapshots cannot be counted.
-func (s *server) bulkPage(w http.ResponseWriter, r *http.Request, refs []world.SnapshotRef) (SnapshotBulkDeletePage, bool) {
-	p, err := s.bulkPlan(r.Context(), refs)
-	if err != nil {
-		s.fail(w, r, "read snapshots", err)
-		return SnapshotBulkDeletePage{}, false
-	}
-	if id := r.Form.Get(fieldWorld); world.ValidID(id) {
-		p.WorldID = id
-	}
-	return p, true
-}
-
 // bulkPlan examines the named snapshots without a request: what can go,
 // what stays and why, and what is already gone. The MCP delete tool uses
 // it too. WorldID, which says where the page came from, is left empty.
@@ -220,6 +211,11 @@ func (s *server) bulkPlan(ctx context.Context, refs []world.SnapshotRef) (Snapsh
 	if err != nil {
 		return SnapshotBulkDeletePage{}, err
 	}
+	return s.planFrom(ctx, count, refs), nil
+}
+
+// planFrom is bulkPlan over a count already made.
+func (s *server) planFrom(ctx context.Context, count *world.SnapshotCount, refs []world.SnapshotRef) SnapshotBulkDeletePage {
 	have := map[world.SnapshotRef]world.Snapshot{}
 	for _, u := range count.Snapshots() {
 		have[world.SnapshotRef{WorldID: u.WorldID, Name: u.Name}] = u.Snapshot
@@ -275,22 +271,40 @@ func (s *server) bulkPlan(ctx context.Context, refs []world.SnapshotRef) (Snapsh
 		p.Items = append(p.Items, item)
 	}
 	p.Frees = count.Frees(going)
-	return p, nil
+	return p
 }
 
+// bulkWorld reads the world's page a bulk delete started on.
+func bulkWorld(r *http.Request) string {
+	if id := r.PostForm.Get(fieldWorld); world.ValidID(id) {
+		return id
+	}
+	return ""
+}
+
+// handleSnapshotsReview confirms the posted selection, counted now: a rule
+// takes in the snapshots it covers at this moment.
 func (s *server) handleSnapshotsReview(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !s.readForm(w, r) {
 		return
 	}
-	refs := readSelection(r).refs
-	p, ok := s.bulkPage(w, r, refs)
-	if !ok {
+	sel, from := readSelection(r), bulkWorld(r)
+	if sel.empty() {
+		p := SnapshotBulkDeletePage{WorldID: from, Error: i18n.M("worlds.snapshots.bulk.nothing_ticked")}
+		s.page(w, r, http.StatusBadRequest, u.Username, p)
 		return
 	}
+	count, err := s.worlds.CountSnapshots()
+	if err != nil {
+		s.fail(w, r, "read snapshots", err)
+		return
+	}
+	refs := sel.resolve(count)
+	p := s.planFrom(r.Context(), count, refs)
+	p.WorldID, p.sel = from, sel
 	status := http.StatusOK
 	if len(refs) == 0 {
-		p.Error = i18n.M("worlds.snapshots.bulk.nothing_ticked")
-		status = http.StatusBadRequest
+		p.Error, status = i18n.M("worlds.snapshots.bulk.nothing_ticked"), http.StatusBadRequest
 	}
 	s.page(w, r, status, u.Username, p)
 }
@@ -340,36 +354,65 @@ func (s *server) deleteBulk(ctx context.Context, by game.Actor, p SnapshotBulkDe
 
 // handleSnapshotsDelete deletes the confirmed snapshots one at a time, each
 // audited before it is removed. A failure does not undo the deletes already
-// done; the page then lists what stayed and why (SPEC 6.12).
+// done; the page then lists what stayed and why (SPEC 6.12). A rule is
+// counted again here, and when it no longer selects exactly the snapshots
+// the confirmation counted, nothing is deleted and the confirmation is
+// shown again with what it selects now.
 func (s *server) handleSnapshotsDelete(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !s.readForm(w, r) {
 		return
 	}
-	refs := readSelection(r).refs
-	p, ok := s.bulkPage(w, r, refs)
-	if !ok {
-		return
-	}
-	if len(refs) == 0 {
-		p.Error = i18n.M("worlds.snapshots.bulk.nothing_deleted_unticked")
+	sel, from := readSelection(r), bulkWorld(r)
+	if sel.empty() {
+		p := SnapshotBulkDeletePage{WorldID: from, Error: i18n.M("worlds.snapshots.bulk.nothing_deleted_unticked")}
 		s.page(w, r, http.StatusBadRequest, u.Username, p)
 		return
 	}
+	count, err := s.worlds.CountSnapshots()
+	if err != nil {
+		s.fail(w, r, "read snapshots", err)
+		return
+	}
+	to := PathSnapshots
+	if from != "" {
+		to = snapshotsPath(from)
+	}
+	if sel.rule != "" {
+		now := sel.ruleSet(count)
+		switch {
+		case len(now) == 0:
+			// Nothing the rule covers is left, as a second submit of the
+			// same page finds, so nothing unseen can go: only the snapshots
+			// named by hand are acted on.
+			sel.rule = ""
+		case fingerprint(now) != sel.fingerprint:
+			sel.fingerprint = ""
+			p := s.planFrom(r.Context(), count, sel.resolve(count))
+			p.WorldID, p.sel, p.Error = from, sel, i18n.M("worlds.snapshots.bulk.changed")
+			s.page(w, r, http.StatusConflict, u.Username, p)
+			return
+		}
+	}
+	refs := sel.resolve(count)
+	if len(refs) == 0 {
+		http.Redirect(w, r, to, http.StatusSeeOther)
+		return
+	}
+	p := s.planFrom(r.Context(), count, refs)
+	p.WorldID = from
 	deleted, stayed, failures, fault := s.deleteBulk(r.Context(), actor(u), p, func(err error) (i18n.Msg, bool) {
 		return s.failureText(r, err)
 	})
 	if len(stayed) == 0 {
-		to := PathSnapshots
-		if p.WorldID != "" {
-			to = snapshotsPath(p.WorldID)
-		}
 		http.Redirect(w, r, to+"?"+removedQuery(len(deleted)), http.StatusSeeOther)
 		return
 	}
-	rest, ok := s.bulkPage(w, r, stayed)
-	if !ok {
+	rest, err := s.bulkPlan(r.Context(), stayed)
+	if err != nil {
+		s.fail(w, r, "read snapshots", err)
 		return
 	}
+	rest.WorldID = from
 	for i, item := range rest.Items {
 		rest.Items[i].Failure = failures[world.SnapshotRef{WorldID: item.WorldID, Name: item.Snapshot.Name}]
 	}

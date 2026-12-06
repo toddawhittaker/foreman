@@ -1,0 +1,26 @@
+{{define "title"}}{{t "worlds.saves.delete.title" "world" .Page.WorldName}}{{end}}
+
+{{define "head-title"}}{{with .Page}}{{tHTML "worlds.saves.delete.question" "file" (code .Save.Name) "world" .WorldName}}{{end}}{{end}}
+
+{{define "content" -}}
+{{with .Page}}
+{{template "pagehead" $}}
+<section class="confirm">
+  {{- if .LoadsNext}}
+  {{template "message" (message "warning" (t "worlds.saves.delete.loads_next"))}}
+  {{- end}}
+  <p>{{t "common.confirm.will"}}</p>
+  <ul>
+    <li>{{t "worlds.saves.delete.snapshot" "world" .WorldName}}</li>
+    <li>{{tHTML "worlds.saves.delete.removes" "file" (code .Save.Name) "size" (bytes .Save.Size)}}</li>
+  </ul>
+  <p class="hint">{{t "worlds.saves.col.saved"}} {{template "when" .Save.Saved}}</p>
+  <form method="post" action="{{.Path}}" novalidate>
+    <div class="actions">
+      <a href="{{.BackPath}}">{{t "worlds.saves.delete.cancel"}}</a>
+      <button type="submit" class="button button--danger">{{t "worlds.saves.delete.button"}}</button>
+    </div>
+  </form>
+</section>
+{{- end}}
+{{- end}}

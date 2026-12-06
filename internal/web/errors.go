@@ -75,6 +75,8 @@ func worldError(err error) (int, i18n.Msg) {
 		return http.StatusBadRequest, i18n.M("worlds.error.name_empty")
 	case errors.Is(err, world.ErrNameTaken):
 		return http.StatusBadRequest, i18n.M("worlds.error.name_taken")
+	case errors.Is(err, world.ErrNameBad):
+		return http.StatusBadRequest, i18n.M("worlds.error.name_bad", "count", world.MaxWorldName)
 	case errors.Is(err, world.ErrBadGameVersion):
 		return http.StatusBadRequest, msgBadGameVersion()
 	case errors.Is(err, world.ErrNoFolder):

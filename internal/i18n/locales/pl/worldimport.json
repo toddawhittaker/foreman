@@ -26,6 +26,8 @@
   "worldimport.button": "Importuj świat",
   "worldimport.error.bad": "Foreman nie może odczytać tego pliku świata. Może być uszkodzony lub ucięty albo nie został wyeksportowany przez Foremana.",
   "worldimport.error.newer": "Ten plik świata utworzyła nowsza wersja Foremana, więc ta wersja nie może go odczytać. Należy zaktualizować Foremana i spróbować ponownie.",
+  "worldimport.error.game_version": "Ten plik świata jest dla wersji gry, której Foreman nie może uruchomić. Foreman uruchamia Factorio 1.1, 2.0 i 2.1.",
+  "worldimport.error.space_age_old": "Ten plik świata włącza Erę Kosmosu dla wersji gry starszej niż 2.0, która nie może go uruchomić.",
   "worldimport.refused.title": "Foreman nie może zaimportować tego pliku",
   "worldimport.retry": "Wróć do importu",
   "worldimport.gone.title": "Przesłanego pliku już nie ma",

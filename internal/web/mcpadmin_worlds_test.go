@@ -371,6 +371,22 @@ func TestMCPCloneWorld(t *testing.T) {
 	}
 }
 
+// SPEC 5.8: rename_world holds a name to the form's limit of 100
+// characters with no control characters, so the REST API, which calls the
+// same tools, does too.
+func TestMCPWorldNameLimit(t *testing.T) {
+	r := newWorldsRig(t)
+	_, id := r.seedTwo()
+	for _, bad := range []string{strings.Repeat("x", 101), "two\nlines"} {
+		if res, _ := call(t, r.cs, "rename_world", map[string]any{"world_id": id, "name": bad}); !res.IsError || !strings.Contains(resultText(res), "100 characters") {
+			t.Errorf("name %q: %s", bad, resultText(res))
+		}
+	}
+	if res, _ := call(t, r.cs, "generate_world", map[string]any{"name": strings.Repeat("y", 101), "game_version": "2.0.77"}); !res.IsError || !strings.Contains(resultText(res), "100 characters") {
+		t.Errorf("generate: %s", resultText(res))
+	}
+}
+
 // SPEC 5.8, 5.11: rename_world, list_saves and choose_save do what their
 // pages do.
 func TestMCPRenameAndSaves(t *testing.T) {

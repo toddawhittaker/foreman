@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 
 	"github.com/toddawhittaker/foreman/internal/gamesettings"
 	"github.com/toddawhittaker/foreman/internal/mapgen"
+	"github.com/toddawhittaker/foreman/internal/secret"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -31,6 +33,11 @@ type SettingsChange struct {
 	// SeenHash is the Hash of world.ConfigRead when the page showed the diff,
 	// empty for a file that did not exist then.
 	SeenHash string
+	// Detail is the player action this change makes, such as "ban bob:
+	// griefing", for the audit entry, as a live player action records it
+	// (SPEC 12.9); empty for a settings form save. The world's secrets are
+	// masked in it.
+	Detail string
 }
 
 // SettingsResult says what a saved change needs next.
@@ -96,6 +103,7 @@ func (c *Controller) SaveSettings(ctx context.Context, id string, by Actor, chan
 	}
 	var files, saved, live, commands []string
 	var cfg []world.ConfigChange
+	auditText := func() string { return strings.Join(files, ", ") }
 	for _, ch := range changes {
 		wc := world.ConfigChange{File: ch.File, Data: ch.Data, SeenHash: ch.SeenHash}
 		files = append(files, ch.File)
@@ -118,8 +126,17 @@ func (c *Controller) SaveSettings(ctx context.Context, id string, by Actor, chan
 		}
 		cfg = append(cfg, wc)
 	}
+	if details := settingsDetails(changes); details != "" {
+		// A player chooses their own name, and a reason is free text, so the
+		// world's secrets are masked; when they cannot be read, only the
+		// files are named (SPEC 14.8).
+		if secrets, err := c.auditSecrets(id); err == nil {
+			text := auditText() + ": " + Redact(details, secrets...)
+			auditText = func() string { return text }
+		}
+	}
 	snap, err := c.worlds.SaveSettingsHeld(id, cfg, by.Username, func() error {
-		return c.audit(ctx, by, AuditSettingsSave, id, strings.Join(files, ", "))
+		return c.audit(ctx, by, AuditSettingsSave, id, auditText())
 	})
 	if err != nil {
 		return SettingsResult{}, err
@@ -135,6 +152,42 @@ func (c *Controller) SaveSettings(ctx context.Context, id string, by Actor, chan
 		Live:          len(live) > 0,
 		Snapshot:      snap,
 	}, nil
+}
+
+// auditSecrets are the secrets masked in a list save's detail: those of
+// the server settings and the RCON password. The password file is only
+// read, never created, as a stopped world may not have one yet; then there
+// is no password to mask.
+func (c *Controller) auditSecrets(id string) ([]secret.Secret, error) {
+	secrets, err := c.settingsSecrets(id)
+	if err != nil {
+		return nil, err
+	}
+	b, err := c.worlds.ReadFile(id, world.RCONPasswordFile, maxRCONPasswordRead)
+	switch {
+	case errors.Is(err, fs.ErrNotExist) && !errors.Is(err, world.ErrWorldGone):
+		return secrets, nil
+	case err != nil:
+		return nil, err
+	}
+	if pw := strings.TrimSpace(string(b)); pw != "" {
+		secrets = append(secrets, secret.New(pw))
+	}
+	return secrets, nil
+}
+
+// maxRCONPasswordRead bounds the read of the RCON password file.
+const maxRCONPasswordRead = 4096
+
+// settingsDetails joins the changes' player actions for the audit entry.
+func settingsDetails(changes []SettingsChange) string {
+	var out []string
+	for _, ch := range changes {
+		if ch.Detail != "" {
+			out = append(out, ch.Detail)
+		}
+	}
+	return strings.Join(out, "; ")
 }
 
 // checkSettings refuses a new file that fails the checks of SPEC 11.2, before

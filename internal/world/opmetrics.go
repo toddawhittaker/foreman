@@ -19,7 +19,7 @@ func timeOp(op telemetry.Op) func(*error) {
 var opRefusals = []error{
 	ErrBusy, ErrNoSpace, ErrNotDeleted, ErrWorldArchived,
 	ErrBadGameVersion, ErrSpaceAgeOld, ErrNoSaves, ErrNoFolder, ErrSaveClash,
-	ErrNameEmpty, ErrNameTaken, ErrSaveName, ErrWrongName,
+	ErrNameEmpty, ErrNameBad, ErrNameTaken, ErrSaveName, ErrWrongName,
 	ErrWorldFileBad, ErrWorldFileNewer, ErrNotZip, ErrUnsafeEntry, ErrTooManyEntries,
 	ErrUnsupportedFile,
 }

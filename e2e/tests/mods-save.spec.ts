@@ -1,4 +1,4 @@
-import { test, expect, checkPage, setUpModsWorld, doneBox, stateBadge, creates, live } from "./foreman.js";
+import { test, expect, checkPage, setUpModsWorld, doneBox, stateBadge, creates, live, version20 } from "./foreman.js";
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -32,8 +32,10 @@ test.describe("turning off a mod the loading save uses", () => {
     const box = page.getByRole("checkbox", { name: 'Delete what foreman-test built. The snapshot "Before mod change" keeps a copy.' });
     await expect(box).toHaveId("confirm-drops");
     await expect(box).not.toBeChecked();
-    const top = async (sel: string) => (await page.locator(sel).boundingBox())!.y;
-    expect(await top("#plan-drops")).toBeLessThan(await top("#plan-changes"));
+    // It is read before the changes: above them, or in the column before them on a wide screen (DESIGN 8.11).
+    const drops = (await page.locator("#plan-drops").boundingBox())!;
+    const changes = (await page.locator("#plan-changes").boundingBox())!;
+    expect(drops.y < changes.y || drops.x + drops.width <= changes.x).toBe(true);
     await expect(page.locator("#countdown")).toBeVisible();
     // It drops what the save built, so it is the red plan.
     await expect(page.getByRole("button", { name: "Disable 1 mod" })).toHaveClass(/button--danger/);
@@ -82,6 +84,36 @@ test.describe("turning off a mod the loading save uses", () => {
     await expect(stateBadge(page)).toHaveText("Running", live);
     expect(modEnabled(foreman.dataDir, "fp-extra")).toBe(false);
   });
+});
+
+// SPEC 7.4, 9.4: a drop confirmed on a stopped world is remembered for that
+// world, so the next Start goes through with no "start anyway"; a Space Age
+// mismatch, which is not a mod problem, is confirmed in the same box.
+test.describe("a drop confirmed on a stopped world", () => {
+  const cases = [
+    { what: "a mod the save uses", seed: withMod, mod: "foreman-test", warning: "The save that loads uses foreman-test, which this change disables." },
+    {
+      what: "Space Age content on a world with it off",
+      seed: { version: version20, fixture: "2.0.77-space-age.zip", spaceAge: false, mods: { "fp-extra": "2.0" } },
+      mod: "fp-extra",
+      warning: "Space Age is off for this world, and the save that loads uses 3 of its mods: elevated-rails, quality, space-age.",
+    },
+  ];
+  for (const c of cases) {
+    test(`lets the next Start go: ${c.what}`, async ({ page, foreman, fakeGame }) => {
+      await setUpModsWorld(page, foreman, fakeGame!, c.seed);
+      await page.goto(`/worlds/base/mods/plan?kind=disable&name=${c.mod}`);
+      await expect(page.locator("#plan-drops")).toContainText(c.warning);
+      await checkPage(page);
+      await page.locator("#confirm-drops").check();
+      await page.getByRole("button", { name: "Disable 1 mod" }).click();
+      await expect(doneBox(page)).toContainText(/ Base\. Foreman took the snapshot "Before mod change" first\./, live);
+      await expect(stateBadge(page)).toHaveText("Stopped");
+      await page.getByRole("button", { name: "Start server" }).click();
+      await expect(stateBadge(page)).toHaveText("Running", live);
+      await expect(page.locator("summary", { hasText: "Or start anyway" })).toHaveCount(0);
+    });
+  }
 });
 
 test("a start the check refuses leads to the plan that matches the mods to the save", async ({ page, foreman, fakeGame }) => {

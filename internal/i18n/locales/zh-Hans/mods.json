@@ -204,6 +204,7 @@
   "mods.plan.heading.disable": "在 {world} 中禁用 {mod}？",
   "mods.plan.heading.remove": "从 {world} 中移除 {mod}？",
   "mods.plan.heading.upload": "在 {world} 中安装已上传的 {mod} {version}？",
+  "mods.upload.other_line": "{mod} {version} 是为 Factorio {made} 制作的，而此世界运行 Factorio {game}。游戏拒绝加载为其他版本制作的模组，因此在更新或移除此模组之前，世界无法启动。",
   "mods.plan.heading.change": "更改 {world} 的模组？",
   "mods.plan.heading.version": "更改 {world} 中 {mod} 的版本？",
   "mods.plan.changed": "自显示计划以来，计划已发生变化，原因是 {world} 的模组或模组门户有所变化。未做任何更改。这是新的计划；请检查后再次确认。",
@@ -300,6 +301,9 @@
   "mods.unresolved.upload_button": "上传 zip 文件",
   "mods.drops.warning": {
     "other": "加载的存档使用 {count} 个此更改会禁用的模组：{mods}。没有它们，游戏会删除它们在世界中建造的一切。"
+  },
+  "mods.drops.space_age": {
+    "other": "此世界已关闭 Space Age，而要加载的存档使用了它的 {count} 个模组：{mods}。没有它们，游戏会在下次启动时删除它们在世界中建造的一切。"
   },
   "mods.drops.confirm_missing": {
     "other": "请勾选复选框，确认游戏会删除这 {count} 个模组建造的内容，或取消。"

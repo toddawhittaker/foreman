@@ -22,6 +22,8 @@
   "worldimport.button": "导入世界",
   "worldimport.error.bad": "Foreman 无法读取此世界文件。文件可能已损坏、被截断，或并非由 Foreman 导出。",
   "worldimport.error.newer": "此世界文件由更新版本的 Foreman 创建，因此当前版本无法读取。请更新 Foreman 后重试。",
+  "worldimport.error.game_version": "此世界文件所用的游戏版本 Foreman 无法运行。Foreman 支持运行 Factorio 1.1、2.0 和 2.1。",
+  "worldimport.error.space_age_old": "此世界文件为 2.0 之前的游戏版本开启了太空时代，而该版本无法运行它。",
   "worldimport.refused.title": "Foreman 无法导入此文件",
   "worldimport.retry": "返回导入页面",
   "worldimport.gone.title": "上传的文件已不存在",

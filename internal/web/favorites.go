@@ -27,6 +27,13 @@ const (
 	PathFavoriteRename = "/favorites/{fav}/rename"
 )
 
+// Audit actions for favorites (SPEC 12.9). A rename is not recorded.
+const (
+	AuditFavoriteMake   = "favorite-make"
+	AuditFavoriteImport = "favorite-import"
+	AuditFavoriteDelete = "favorite-delete"
+)
+
 // favoriteImportField is the import form's file field.
 const favoriteImportField = "favorite"
 
@@ -278,6 +285,7 @@ func (s *server) handleFavoriteImport(w http.ResponseWriter, r *http.Request, u 
 			s.fail(w, r, "read imported favorite", gerr)
 			return
 		}
+		s.audit(r.Context(), actor(u), AuditFavoriteImport, "", fav.Name)
 		s.favoritesPage(w, r, u, http.StatusOK, FavoritesPage{Imported: fav.Name})
 		return
 	}
@@ -373,6 +381,7 @@ func (s *server) handleFavoriteDelete(w http.ResponseWriter, r *http.Request, u 
 		s.fail(w, r, "delete favorite", err)
 		return
 	}
+	s.audit(r.Context(), actor(u), AuditFavoriteDelete, "", fav.Name)
 	s.favoritesPage(w, r, u, http.StatusOK, FavoritesPage{Deleted: fav.Name})
 }
 
@@ -389,6 +398,13 @@ func (s *server) handleMakeFavorite(w http.ResponseWriter, r *http.Request, u st
 	name := r.PostFormValue("favorite_name")
 	id, err := s.favorites.Make(r.Context(), sum.ID, name)
 	if err == nil {
+		// The audit names the favorite as saved, which may differ from the
+		// posted name by its outer spaces.
+		made := name
+		if fav, _, err := s.favorites.Get(id); err == nil {
+			made = fav.Name
+		}
+		s.audit(r.Context(), actor(u), AuditFavoriteMake, sum.ID, made)
 		http.Redirect(w, r, worldPath(sum.ID)+"?"+url.Values{favoriteQuery: {id}}.Encode(), http.StatusSeeOther)
 		return
 	}

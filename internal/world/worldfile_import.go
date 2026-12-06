@@ -101,10 +101,18 @@ func (m *Manager) ReadWorldFile(temp string, lim WorldFileLimits) (WorldFileInfo
 	return wf.info(), nil
 }
 
+// WorldFileRefused reports whether err refuses the world file itself, so no
+// other try with the same file can succeed: it is bad, a newer Foreman made
+// it, or its game version cannot run here (SPEC 5.14).
+func WorldFileRefused(err error) bool {
+	return errors.Is(err, ErrWorldFileBad) || errors.Is(err, ErrWorldFileNewer) ||
+		errors.Is(err, ErrBadGameVersion) || errors.Is(err, ErrSpaceAgeOld)
+}
+
 // ImportWorldFile makes a new world from a staged world file under the name
-// given, and returns its id. It removes temp on success and on a bad file,
-// and keeps it on a refusal the form can fix: a name in use, or too little
-// disk space (SPEC 5.14).
+// given, and returns its id. It removes temp on success and when the file
+// itself is refused, and keeps it on a refusal the form can fix: a name in
+// use, or too little disk space (SPEC 5.14).
 func (m *Manager) ImportWorldFile(ctx context.Context, temp, name string, lim WorldFileLimits) (_ string, err error) {
 	defer timeOp(telemetry.OpImport)(&err)
 	worlds, err := openFolder(m.dirs.Worlds)
@@ -113,7 +121,7 @@ func (m *Manager) ImportWorldFile(ctx context.Context, temp, name string, lim Wo
 	}
 	defer func() { _ = worlds.Close() }()
 	id, err := m.importWorldFile(ctx, worlds, temp, name, lim)
-	if err == nil || errors.Is(err, ErrWorldFileBad) || errors.Is(err, ErrWorldFileNewer) {
+	if err == nil || WorldFileRefused(err) {
 		if validWorldFileTemp(temp) {
 			_ = worlds.Remove(temp)
 		}
@@ -362,9 +370,12 @@ func (wf *worldFile) checkContent(formatEntry, metaEntry, serverEntry *zip.File)
 		return ErrWorldFileNewer
 	}
 	meta := &wf.meta
-	if meta.FormatVersion < 1 || !SupportedGameVersion(meta.GameVersion) ||
-		(meta.SpaceAge && !HasSpaceAge(meta.GameVersion)) {
+	if meta.FormatVersion < 1 {
 		return ErrWorldFileBad
+	}
+	// A sound file for a game this Foreman cannot run gets its own words.
+	if err := checkVersion(meta.GameVersion, meta.SpaceAge); err != nil {
+		return err
 	}
 	if fm := meta.FactoryMap; fm != nil && fm.Mode != FactoryMapManual && fm.Mode != FactoryMapAutomatic && fm.Mode != FactoryMapOff {
 		return ErrWorldFileBad

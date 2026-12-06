@@ -73,6 +73,7 @@ type gameRuns struct {
 	toastSeq  uint64                          // counts page loads and marks; see toastMark
 	followed  map[uint64]bool                 // page loads a switch's reload went on from, each honoured once
 	edited    map[string]uint64               // by world id, counts changes to the world's own record outside an action, such as a rename
+	detached  map[string][]string             // by world id, the MCP tools' detached work running on it (mcpDetached)
 	changed   chan struct{}                   // closed and replaced when a result is stored, or when a snapshot is taken or deleted outside a task
 	closeOnce sync.Once
 }
@@ -516,6 +517,7 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 	if v, err := s.game.SavePlayers(ctx, sum.ID); err == nil {
 		p.SavePlayers, p.HaveSavePlayers = v, true
 	}
+	s.offlinePlayerLists(ctx, sum, &p)
 	// The time of drawing, after the reads above, which may take up to
 	// playersLimit: the countdown's time left is measured from it, so it
 	// is never sent too long (SPEC 7.6).

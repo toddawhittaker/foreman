@@ -439,6 +439,45 @@ test("filters by user, action and world, and clears them", async ({ page, forema
   await expect(page.getByLabel("User", { exact: true })).toHaveValue("");
 });
 
+test("exports the filtered view as CSV, with formula cells made text", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  const now = Math.floor(Date.now() / 1000) + 3600;
+  seed(foreman, [
+    ...manyEntries(),
+    { time: now + 500, username: "bob", action: "console", world: null, detail: "=HYPERLINK(\"http://x\")", token: "" },
+  ]);
+  await openAuditLog(page);
+  // The menus as shown, even before Filter is pressed.
+  await page.getByLabel("User", { exact: true }).selectOption("bob");
+  await page.getByLabel("Action", { exact: true }).selectOption("console");
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("foreman-audit-log.csv");
+  const text = (await (await file.createReadStream()).toArray()).join("").replace(/^\uFEFF/, "");
+  const lines = text.trim().split(/\r?\n/);
+  expect(lines[0]).toBe("Time,User,API token,Action,World,Detail");
+  // Every matching entry, not one page, and nothing the filters leave out.
+  expect(lines).toHaveLength(1 + count(foreman, "username = 'bob' AND action = 'console'"));
+  expect(lines.slice(1).every((l) => l.includes(",bob,") && l.includes("Console command"))).toBe(true);
+  expect(lines[1]).toContain(`"'=HYPERLINK(""http://x"")"`);
+});
+
+test("the action menu is sorted by the words it shows", async ({ page, foreman, context }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  seed(foreman, manyEntries());
+  for (const lang of ["en", "de"]) {
+    await context.addCookies([{ name: "foreman_lang", value: lang, url: foreman.url }]);
+    await page.goto("/settings/audit-log");
+    const shown = (await page.locator("#audit-action option:not([value=''])").allTextContents()).map((t) => t.trim());
+    expect(shown.length).toBeGreaterThan(2);
+    expect(shown, lang).toEqual([...shown].sort((a, b) => a.localeCompare(b, lang, { sensitivity: "base" })));
+  }
+});
+
 test("an entry shows its time, user, token, action, world and escaped detail", async ({ page, foreman }) => {
   await createAdmin(page);
   seedWorld(foreman);

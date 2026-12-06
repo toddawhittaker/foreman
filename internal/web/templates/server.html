@@ -293,6 +293,40 @@
 {{- end}}
 {{- end}}
 
+{{/* A player who is not online, with ban, unban and admin (SPEC 8.2, 8.14):
+     through the running game, or the world's list files while no game runs.
+     Laid out as an online player's row, with the last-seen facts in the
+     summary's own line so opening the actions moves nothing (DESIGN 8.12). */}}
+{{define "server-offline-player" -}}
+<details class="player-actions disclosure" name="player-actions" id="{{.DetailsID}}" data-keep-open>
+  <summary id="{{.SummaryID}}"><span class="player-actions__name" translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}}{{if .Banned}} <span class="badge">{{t "players.row.banned"}}</span>{{end}}{{if not .LastSeen.IsZero}} <span class="hint player-actions__total">{{tHTML "saveplayers.last_seen" "when" (momentUTC .LastSeen)}}</span>{{end}}{{if .BeforeForeman}} <span class="hint player-actions__total">{{t "saveplayers.before_foreman"}}</span>{{end}}<span class="visually-hidden">{{t "server.players.actions_hidden"}}</span></summary>
+  {{- /* Each action is described by the note that says why a list's buttons are missing, as on an online row (SPEC 17). */}}
+  {{- $notes := .NoteIDs}}
+  <div class="actions">
+    {{- range .OfflineAtOnce}}
+    <form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
+      <input type="hidden" name="name" value="{{.Name}}">
+      <input type="hidden" name="return" value="{{.Return}}">
+      <button type="submit" class="button" id="{{.ID}}"{{with $notes}} aria-describedby="{{.}}"{{end}}>{{msg .Word}}<span class="visually-hidden"> {{.Name}}</span></button>
+    </form>
+    {{- end}}
+    {{- /* The places of the online row's whitelist button and Kick, so Ban and Unban sit where its Ban does (DESIGN 6, "Controls stay put"). */}}
+    {{- range .OfflineSlots}}
+    <span class="button button--risky button-slot" aria-hidden="true">{{msg .}}</span>
+    {{- end}}
+    {{- if .OfflineBan}}
+    <a href="{{.BanPath}}" class="button button--risky" id="{{.BanID}}"{{with $notes}} aria-describedby="{{.}}"{{end}}>{{t "server.players.ban"}}<span class="visually-hidden"> {{.Name}}</span></a>
+    {{- else if .OfflineUnban}}{{with .UnbanPost}}
+    <form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
+      <input type="hidden" name="name" value="{{.Name}}">
+      <input type="hidden" name="return" value="{{.Return}}">
+      <button type="submit" class="button" id="{{.ID}}"{{with $notes}} aria-describedby="{{.}}"{{end}}>{{msg .Word}}<span class="visually-hidden"> {{.Name}}</span></button>
+    </form>
+    {{- end}}{{end}}
+  </div>
+</details>
+{{- end}}
+
 {{/* Every player of the save, online players first (SPEC 8.1, 8.14): an
      online row has the "Online" chip, the session length and its actions;
      the others have play time and last seen, and no actions (SPEC 8.2).
@@ -309,7 +343,7 @@
     {{- if .Online}}
     <tr role="row" id="{{.RowID}}" data-flip="{{.Name}}"><td role="cell">{{template "server-player" .}}</td><td class="num" role="cell" data-label="{{t "server.players.online_for"}}">{{msg .SessionText}}</td></tr>
     {{- else}}
-    <tr role="row" data-flip="{{.Name}}"><td role="cell"><span translate="no">{{.Name}}</span>{{if not .LastSeen.IsZero}}<br><span class="hint">{{tHTML "saveplayers.last_seen" "when" (momentUTC .LastSeen)}}</span>{{end}}{{if .BeforeForeman}}<br><span class="hint">{{t "saveplayers.before_foreman"}}</span>{{end}}</td><td class="num" role="cell" data-label="{{t "server.playtime.label"}}">{{msg .PlayTimeText}}</td></tr>
+    <tr role="row" data-flip="{{.Name}}"><td role="cell">{{if .Acts}}{{template "server-offline-player" .}}{{else}}<span translate="no">{{.Name}}</span>{{if not .LastSeen.IsZero}}<br><span class="hint">{{tHTML "saveplayers.last_seen" "when" (momentUTC .LastSeen)}}</span>{{end}}{{if .BeforeForeman}}<br><span class="hint">{{t "saveplayers.before_foreman"}}</span>{{end}}{{end}}</td><td class="num" role="cell" data-label="{{t "server.playtime.label"}}">{{msg .PlayTimeText}}</td></tr>
     {{- end}}
     {{- end}}
   </tbody>
@@ -317,6 +351,9 @@
 {{- /* Rows offer no Make admin or Remove admin while the admin list cannot be read; this says why (SPEC 8.2, 8.3). */}}
 {{- if .AdminListUnreadable}}
 <p class="hint server-players__note" id="server-players-adminlist" data-flip="adminlist">{{t "server.players.admin_list_unreadable"}}</p>
+{{- end}}
+{{- if .BanListUnreadable}}
+<p class="hint server-players__note" id="server-players-banlist" data-flip="banlist">{{t "players.row.banlist_unreadable"}}</p>
 {{- end}}
 {{- if .PlayersInexact}}
 <p class="hint server-players__note" data-flip="inexact">{{t "server.players.inexact"}}</p>

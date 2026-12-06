@@ -33,5 +33,10 @@
   "players.error.rcon": "Hra světa {world} neodpověděla přes RCON, takže Foreman nemůže zjistit, zda byla změna u hráče {name} provedena. Je třeba zkontrolovat seznam a zkusit to znovu.",
   "players.error.not_running": "Server světa {world} neběží, takže do hry nelze nic odeslat.",
   "players.error.whitelist_off": "Server světa {world} byl spuštěn s vypnutým seznamem povolených hráčů, takže hra by tuto změnu nezachovala. Seznam povolených hráčů je třeba upravit na kartě Nastavení hry.",
-  "players.error.failed": "Změnu se nepodařilo odeslat do hry světa {world}. Je třeba to zkusit znovu."
+  "players.error.failed": "Změnu se nepodařilo odeslat do hry světa {world}. Je třeba to zkusit znovu.",
+  "players.ban.snapshot_first": "Nejprve se pořídí snímek nastavení světa. Hra neběží, takže seznam zabanovaných zapíše Foreman sám.",
+  "players.error.list_broken": "Hráč {name} nebyl ve světě {world} změněn: soubor seznamu světa nelze přečíst. Opravit ho lze na kartě Nastavení hry daného světa.",
+  "players.row.unban": "Odbanovat",
+  "players.row.banned": "Zabanován",
+  "players.row.banlist_unreadable": "Foreman nemůže přečíst seznam zabanovaných server-banlist.json, proto nejsou pro hráče offline nabídnuty možnosti „Zabanovat“ a „Odbanovat“. Podrobnosti jsou v protokolu Foremanu."
 }

@@ -343,3 +343,28 @@ func TestSetNewMapSaveRefusalComesBeforeIdle(t *testing.T) {
 		t.Errorf("error %v, Idle called %v", err, called)
 	}
 }
+
+// SPEC 5.6, 11.3: a map file that fails after the other was written says
+// which was written; one that fails first says none was.
+func TestSetNewMapNamesTheFileItWrote(t *testing.T) {
+	m, _ := newTestManager(t)
+	for _, tc := range []struct {
+		block string
+		want  []string
+	}{{MapSettingsFile, []string{MapGenSettingsFile}}, {MapGenSettingsFile, nil}} {
+		id := newUnfinished(t, m, "Fresh "+tc.block)
+		blockConfig(t, m, id, tc.block)
+		err := m.SetNewMap(context.Background(), id, NewMapFiles{
+			MapGenSettings: []byte(`{"width":1}`), MapSettings: []byte(`{"enemy_evolution":{}}`),
+		})
+		pe, partial := errors.AsType[*PartialWriteError](err)
+		switch {
+		case err == nil:
+			t.Errorf("%s blocked: no error", tc.block)
+		case tc.want == nil && partial:
+			t.Errorf("%s blocked: %v names %q, though nothing was written", tc.block, err, pe.Written)
+		case tc.want != nil && (!partial || len(pe.Written) != 1 || pe.Written[0] != tc.want[0]):
+			t.Errorf("%s blocked: %#v, want %q written", tc.block, err, tc.want)
+		}
+	}
+}

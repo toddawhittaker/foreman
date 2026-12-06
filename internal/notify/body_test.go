@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,8 +27,12 @@ func sample() []Message {
 		{Event: CrashLoop, Time: at, World: w},
 		{Event: PlayerJoin, Time: at, World: w, Player: "ann"},
 		{Event: PlayerLeave, Time: at, World: w, Player: "ann"},
-		{Event: ScheduledRestart, Time: at, World: w},
-		{Event: ScheduledRestart, Time: at, World: w, Skipped: true},
+		{Event: ScheduledRestart, Time: at, World: w, Outcome: RestartRan},
+		{Event: ScheduledRestart, Time: at, World: w, Outcome: RestartSkipped},
+		{Event: ScheduledRestart, Time: at, World: w, Outcome: RestartFailed},
+		{Event: ScheduledRestart, Time: at, World: w, Outcome: RestartCancelled},
+		{Event: ScheduledRestart, Time: at, World: w, Outcome: RestartMissed},
+		{Event: ScheduledRestart, Time: at, World: w, Outcome: RestartRefused, Reason: "mod-missing"},
 		{Event: LowDisk, Time: at, World: w, FreeBytes: 3_500_000_000},
 		{Event: TokenExpiring, Time: at, Token: Token{Name: "Claude", Owner: "ann", Expires: at.Add(24 * time.Hour)}},
 	}
@@ -215,5 +220,70 @@ func TestTokenExpiringOffByDefault(t *testing.T) {
 	off := parseEventsOff(eventsOff(on))
 	if len(off) != 1 || !off[TokenExpiring] {
 		t.Errorf("off-list %v", off)
+	}
+}
+
+// RestartOutcomes lists every outcome of a scheduled restart.
+var RestartOutcomes = []RestartOutcome{RestartRan, RestartSkipped, RestartFailed, RestartCancelled, RestartMissed, RestartRefused}
+
+// Each outcome of a scheduled restart is one event with its own words in
+// every preset and every language, and the generic body names it; skipped
+// keeps its meaning, that the restart did not run (SPEC 7.12, 8.10, 8.11).
+func TestScheduledRestartOutcomes(t *testing.T) {
+	for _, l := range i18n.Languages {
+		seen := map[string]RestartOutcome{}
+		for _, o := range RestartOutcomes {
+			text := Text(l.Tag, Message{Event: ScheduledRestart, World: world, Outcome: o}, plain)
+			if prev, dup := seen[text]; dup {
+				t.Errorf("%s: %s and %s have the same words %q", l.Tag, prev, o, text)
+			}
+			seen[text] = o
+		}
+	}
+	for _, o := range RestartOutcomes {
+		m := Message{Event: ScheduledRestart, World: world, Outcome: o}
+		want := Text(i18n.English, m, plain)
+		for _, p := range []Preset{Discord, Ntfy, Pushover, Generic} {
+			r, err := build(p, "https://example.com/x?token=t&user=u", i18n.English, m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := string(r.body)
+			if p == Discord {
+				quoted, _ := json.Marshal(Text(i18n.English, m, discordName))
+				if !strings.Contains(body, string(quoted[1:len(quoted)-1])) {
+					t.Errorf("%s %s: body %s lacks its words", p, o, body)
+				}
+				continue
+			}
+			if p == Pushover {
+				body, _ = url.QueryUnescape(strings.ReplaceAll(body, "+", " "))
+			}
+			if !strings.Contains(body, want) {
+				t.Errorf("%s %s: body %s lacks %q", p, o, body, want)
+			}
+		}
+		r, _ := build(Generic, "", i18n.English, m)
+		var got struct {
+			Skipped *bool  `json:"skipped"`
+			Outcome string `json:"outcome"`
+		}
+		if err := json.Unmarshal(r.body, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Outcome != string(o) || got.Skipped == nil || *got.Skipped != (o != RestartRan) {
+			t.Errorf("%s: generic body %s", o, r.body)
+		}
+	}
+	// A failed restart may leave the game down, so it is urgent.
+	r, _ := build(Ntfy, "", i18n.English, Message{Event: ScheduledRestart, World: world, Outcome: RestartFailed})
+	if r.headers["Priority"] != "high" {
+		t.Errorf("a failed scheduled restart is not high priority: %v", r.headers)
+	}
+	for _, o := range []RestartOutcome{RestartMissed, RestartRefused} {
+		r, _ = build(Ntfy, "", i18n.English, Message{Event: ScheduledRestart, World: world, Outcome: o})
+		if r.headers["Priority"] != "" {
+			t.Errorf("a %s scheduled restart is high priority: %v", o, r.headers)
+		}
 	}
 }

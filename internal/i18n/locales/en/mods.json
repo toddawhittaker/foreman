@@ -219,6 +219,7 @@
   "mods.plan.heading.disable": "Disable {mod} in {world}?",
   "mods.plan.heading.remove": "Remove {mod} from {world}?",
   "mods.plan.heading.upload": "Install the uploaded {mod} {version} in {world}?",
+  "mods.upload.other_line": "{mod} {version} was made for Factorio {made}, and this world runs Factorio {game}. The game refuses to load a mod made for another version, so the world will not start until this mod is updated or removed.",
   "mods.plan.heading.change": "Change the mods of {world}?",
   "mods.plan.heading.version": "Change the version of {mod} in {world}?",
   "mods.plan.changed": "The plan changed since you saw it, because the mods of {world} or the mod portal changed. Nothing was changed. This is the new plan; check it, then confirm again.",
@@ -328,6 +329,10 @@
   "mods.drops.warning": {
     "one": "The save that loads uses {mods}, which this change disables. Without it, the game deletes everything {mods} built in the world.",
     "other": "The save that loads uses {count} mods this change disables: {mods}. Without them, the game deletes everything they built in the world."
+  },
+  "mods.drops.space_age": {
+    "one": "Space Age is off for this world, and the save that loads uses {mods}. Without it, the game deletes everything {mods} built in the world at the next start.",
+    "other": "Space Age is off for this world, and the save that loads uses {count} of its mods: {mods}. Without them, the game deletes everything they built in the world at the next start."
   },
   "mods.drops.confirm_missing": {
     "one": "Tick the box to confirm that the game deletes what this mod built, or cancel.",

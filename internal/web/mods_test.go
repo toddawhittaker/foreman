@@ -120,13 +120,19 @@ func (g *modsRig) modsDir(id string) string {
 
 func modZip(t *testing.T, name, version string) []byte {
 	t.Helper()
+	return modZipFor(t, name, version, "2.0")
+}
+
+// modZipFor is a mod zip whose info.json says it was made for factorio.
+func modZipFor(t *testing.T, name, version, factorio string) []byte {
+	t.Helper()
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	w, err := zw.Create(name + "_" + version + "/info.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, _ := json.Marshal(map[string]any{"name": name, "version": version, "factorio_version": "2.0"})
+	info, _ := json.Marshal(map[string]any{"name": name, "version": version, "factorio_version": factorio})
 	_, _ = w.Write(info)
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
@@ -543,6 +549,40 @@ func TestDroppingASaveModNeedsConfirmation(t *testing.T) {
 	}
 }
 
+// SPEC 7.4, 9.4: a drop confirmed on a stopped world is remembered, so
+// the next Start's check passes it. A Space Age mismatch, which is not a mod
+// problem, is confirmed in the same box.
+func TestStoppedConfirmedDropPassesTheNextCheck(t *testing.T) {
+	g := newModsRig(t, true)
+	modded, err := g.worlds.Create(context.Background(), "Modded", "2.1.24", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.copySave(modded, "2.1.24-space-age-testmod.zip")
+	g.writeMod(modded, "foreman-test", "0.1.0")
+	off := g.world20("Off", "alpha_1.0.0")
+	g.copySave(off, "2.0.77-space-age.zip")
+	for _, c := range []struct{ id, mod, want string }{
+		{modded, "foreman-test", "which this change disables"},
+		{off, "alpha", "Space Age is off for this world, and the save that loads uses 3 of its mods: elevated-rails, quality, space-age."},
+	} {
+		_, body := g.getStatus(kindPlanPath(c.id, mods.KindDisable, c.mod))
+		wantIn(t, "plan", plain(body), c.want, `name="confirm-drops"`)
+		v := planValues(t, body)
+		v.Set("confirm-drops", "1")
+		if rep := g.post(modsPath(c.id)+"/plan", v); rep.StatusCode != http.StatusSeeOther {
+			t.Fatalf("%s: post %d\n%s", c.mod, rep.StatusCode, rep.body)
+		}
+		if err := g.waitResult(c.id, game.AuditMods); err != nil {
+			t.Fatal(err)
+		}
+		check, err := g.worlds.PreStartCheck(c.id)
+		if err != nil || !check.OK() {
+			t.Errorf("%s: the next start's check refuses after the confirmed drop: %+v %v", c.mod, check.Problems, err)
+		}
+	}
+}
+
 // SPEC 9.4: the drops a confirmation is for are part of the plan the page
 // showed. If the save that loads now uses a mod the plan turns off, the plan
 // changed, and the post applies nothing.
@@ -634,6 +674,30 @@ func TestModUpload(t *testing.T) {
 	v := url.Values{"kind": {"upload"}, "staged": {"../" + id + "/world.json"}}
 	if code, body := g.getStatus(planPath(id, v)); code != http.StatusBadGateway || !strings.Contains(body, "no longer on the server") {
 		t.Errorf("crafted staged name: %d", code)
+	}
+}
+
+// SPEC 9.5, 7.4: an uploaded zip made for another game line than the
+// world's is one the game refuses at start, so the plan warns before the
+// install, naming the mod and both versions; a zip for the world's line
+// gets no warning.
+func TestModUploadForAnotherLineWarns(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.world20("Base")
+	rep := g.postMultipart(modsPath(id)+"/upload", [][2]string{{"kind", "upload"}}, "mod", "old.zip", modZipFor(t, "delta", "3.2.1", "1.1"))
+	if rep.StatusCode != http.StatusOK {
+		t.Fatalf("upload: %d\n%s", rep.StatusCode, rep.body)
+	}
+	want := `id="plan-upload-version"`
+	if !strings.Contains(rep.body, want) || !strings.Contains(rep.body, "Factorio 1.1") || !strings.Contains(rep.body, "Factorio 2.0") {
+		t.Fatalf("no warning naming both versions:\n%s", rep.body)
+	}
+	if !strings.Contains(rep.body, "delta") || !strings.Contains(rep.body, `id="act-apply"`) {
+		t.Errorf("the warning should name the mod and leave the install possible:\n%s", rep.body)
+	}
+	rep = g.postMultipart(modsPath(id)+"/upload", [][2]string{{"kind", "upload"}}, "mod", "new.zip", modZip(t, "delta", "3.2.2"))
+	if strings.Contains(rep.body, want) {
+		t.Errorf("a zip made for the world's line warns")
 	}
 }
 

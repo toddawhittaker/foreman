@@ -397,6 +397,11 @@ func (s *server) mcpStatus(ctx context.Context, req *mcp.CallToolRequest, in mcp
 	} else if run.Running {
 		out.Running = &mcpRunning{Action: "unknown"}
 		lines = append(lines, "An action is running.")
+	} else if work := s.runs.detachedOn(sum.ID); len(work) > 0 {
+		// Work that outlasted its call, such as a clone, shows until it ends
+		// (SPEC 21.4).
+		out.Running = &mcpRunning{Action: work[0]}
+		lines = append(lines, fmt.Sprintf("A %s is running.", strings.ReplaceAll(work[0], "-", " ")))
 	}
 	if ended {
 		o := s.outcome(sum, res, mcpAdmin(req))

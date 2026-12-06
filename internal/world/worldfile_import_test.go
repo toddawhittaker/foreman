@@ -264,8 +264,8 @@ func TestWorldFileRefusals(t *testing.T) {
 		"format unknown key": {replace(WorldFileFormatFile, []byte(strings.Replace(importFormat, "{", `{"x":1,`, 1))), ErrWorldFileBad},
 		"format two values":  {replace(WorldFileFormatFile, []byte(importFormat+importFormat)), ErrWorldFileBad},
 		"newer world.json":   {replace(MetaFile, []byte(strings.Replace(importMeta(""), `"format_version":1`, `"format_version":2`, 1))), ErrWorldFileNewer},
-		"bad game version":   {replace(MetaFile, []byte(strings.Replace(importMeta(""), "2.0.77", "9.9.9", 1))), ErrWorldFileBad},
-		"space age on 1.1":   {replace(MetaFile, []byte(strings.Replace(importMeta(""), "2.0.77", "1.1.110", 1))), ErrWorldFileBad},
+		"bad game version":   {replace(MetaFile, []byte(strings.Replace(importMeta(""), "2.0.77", "9.9.9", 1))), ErrBadGameVersion},
+		"space age on 1.1":   {replace(MetaFile, []byte(strings.Replace(importMeta(""), "2.0.77", "1.1.110", 1))), ErrSpaceAgeOld},
 		"world.json array":   {replace(MetaFile, []byte(`[]`)), ErrWorldFileBad},
 		"server not object":  {replace("config/server-settings.json", []byte(`[1]`)), ErrWorldFileBad},
 		"save over limit":    {replace("saves/a.zip", big), ErrWorldFileBad},
@@ -291,6 +291,9 @@ func TestWorldFileRefusals(t *testing.T) {
 			}
 			if staged(m, temp) {
 				t.Error("staged file kept after a bad file")
+			}
+			if !WorldFileRefused(c.want) {
+				t.Errorf("WorldFileRefused(%v) is false", c.want)
 			}
 			if worlds, _ := m.List(context.Background()); len(worlds) != 0 {
 				t.Errorf("a world was made: %v", worlds)

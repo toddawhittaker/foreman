@@ -282,11 +282,6 @@
   min-inline-size: 0;
 }
 
-/* DESIGN 6, "Controls stay put" */
-.audit-slot {
-  visibility: hidden;
-}
-
 .audit-panel {
   gap: var(--space-5);
 }
