@@ -53,8 +53,9 @@ Here is how that works on Foreman:
   security and accessibility, the same specialties a mature team staffs.
   Their definitions are checked in under [.claude/agents/](.claude/agents/),
   with the project rules in [CLAUDE.md](CLAUDE.md).
-- **Honest docs.** Each epic records what it delivered and the gaps it
-  left in [docs/STATUS.md](docs/STATUS.md), and the guides change in the
+- **Honest docs.** [docs/STATUS.md](docs/STATUS.md) keeps the current
+  known limits, open gaps and owed hand checks, updated by each epic, and
+  the guides change in the
   same pull request as the code.
 - **Continual improvement.** I test Foreman by hand on my own servers,
   and each round of fixes, whole-codebase quality audit and graded design

@@ -16,7 +16,8 @@ cited by file and section, never here.
 - `docs/STACK.md`: technology choices, rejected options and the `make`
   targets. Wins on how it is built.
 - `docs/DESIGN.md`: the design system. Wins over taste on any UI.
-- `docs/STATUS.md`: what each epic delivered and the gaps it left.
+- `docs/STATUS.md`: the current state: what is released, the known
+  limits, the open gaps and the hand checks owed.
 - `docs/WORKFLOW.md`: branches, checks, epic plans, agents on other
   machines, code style, pull requests, commits, secret scanning, and
   updating the shared team.

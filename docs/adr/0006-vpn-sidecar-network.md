@@ -1,6 +1,6 @@
 # 0006. Running the game inside a VPN sidecar's network
 
-- **Status**: Accepted and built in Epic 9b (SPEC 18.9b). Live Tailscale and host-reboot acceptance are still open (STATUS.md, Epic 9b).
+- **Status**: Accepted and built in Epic 9b (SPEC 18.9b). Live Tailscale and host-reboot acceptance are still open (STATUS.md, "The VPN sidecar"; #1350).
 - **Date**: 2026-11-04. Revised 2026-11-14 (shared sidecars, RCON and trust rules).
 - **References**: SPEC.md sections 3.2, 4.4, 4.6, 4.13, 12.6, 14.1, 14.16, 18.9b. Amends ADR 0003.
 
