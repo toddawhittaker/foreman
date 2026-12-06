@@ -22,7 +22,7 @@
   {{template "required-note"}}
   <div class="field">
     <label for="clone-name" class="required">{{t "worlds.clone.name.label"}}</label>
-    <p class="hint" id="clone-name-hint">{{t "worlds.import.name.hint" "count" 100}}</p>
+    <p class="hint" id="clone-name-hint">{{t "worlds.import.name.hint" "count" .MaxName}}</p>
     <input id="clone-name" name="name" type="text" value="{{.Name}}" required maxlength="{{.MaxName}}" autocomplete="off" placeholder="{{t "worlds.name.placeholder"}}"
       {{- if not .NameError.IsZero}} aria-invalid="true" aria-describedby="clone-name-hint clone-name-error"{{else}} aria-describedby="clone-name-hint"{{end}}>
     {{- if not .NameError.IsZero}}

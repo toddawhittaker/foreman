@@ -607,7 +607,7 @@
   "server.schedule.unasked": "Foreman 无法向游戏询问谁在线，因此按有人在线的情况等待。",
   "server.schedule.skipped_players": "今天的计划重启已于 {time} 跳过，因为仍有玩家在线。",
   "server.schedule.skipped_admin": "今天的计划重启已于 {time} 跳过，因为管理员取消了它。",
-  "server.schedule.skipped_missed": "今天的计划重启已跳过，因为当时 Foreman 没有运行。",
+  "server.schedule.skipped_missed": "今天的计划重启已错过，因为 Foreman 在设定时间之后仍处于暂停或停滞状态，因此没有重启游戏。",
   "server.schedule.next_is": "下次重启时间：{time}。",
   "server.op.scheduled_restart": "计划重启",
   "server.disk.low": "磁盘空间仅剩 {free}。低于 {reserve} 时自动存档可能失败，快照也将停止。请删除不再需要的快照或世界。",

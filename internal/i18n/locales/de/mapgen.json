@@ -131,7 +131,7 @@
   "mapgen.preset.rail_world": "Eisenbahnwelt",
   "mapgen.preset.reset": "Auf Standard zurücksetzen",
   "mapgen.preset.undo": "Rückgängig machen",
-  "mapgen.preset.replaced": "Änderungen ersetzt.",
+  "mapgen.preset.replaced": "Durch Vorlage ersetzt.",
   "mapgen.preset.undo_preset": "Rückgängig",
   "mapgen.preview.no_image": "Foreman kann keine Vorschau erstellen, weil das Spiel-Image für Factorio {version} hier nicht heruntergeladen ist. Lade es herunter und erstelle die Vorschau dann noch einmal.",
   "mapgen.resources.spots_cut": {

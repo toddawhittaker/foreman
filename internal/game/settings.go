@@ -38,6 +38,10 @@ type SettingsChange struct {
 	// (SPEC 12.9); empty for a settings form save. The world's secrets are
 	// masked in it.
 	Detail string
+	// Action is the audit action of the save, AuditPlayer for a player
+	// action, so it is filed as the same change made live is (SPEC 12.9);
+	// empty for AuditSettingsSave.
+	Action string
 }
 
 // SettingsResult says what a saved change needs next.
@@ -103,9 +107,13 @@ func (c *Controller) SaveSettings(ctx context.Context, id string, by Actor, chan
 	}
 	var files, saved, live, commands []string
 	var cfg []world.ConfigChange
+	action := AuditSettingsSave
 	auditText := func() string { return strings.Join(files, ", ") }
 	for _, ch := range changes {
 		wc := world.ConfigChange{File: ch.File, Data: ch.Data, SeenHash: ch.SeenHash}
+		if ch.Action != "" {
+			action = ch.Action
+		}
 		files = append(files, ch.File)
 		sendLive := running && slices.Contains(listFiles, ch.File) &&
 			(ch.File != world.ServerWhiteListFile || keptWhitelist)
@@ -136,7 +144,7 @@ func (c *Controller) SaveSettings(ctx context.Context, id string, by Actor, chan
 		}
 	}
 	snap, err := c.worlds.SaveSettingsHeld(id, cfg, by.Username, func() error {
-		return c.audit(ctx, by, AuditSettingsSave, id, auditText())
+		return c.audit(ctx, by, action, id, auditText())
 	})
 	if err != nil {
 		return SettingsResult{}, err

@@ -1189,7 +1189,7 @@ func TestScheduledRestartOnTheServerPage(t *testing.T) {
 	for reason, want := range map[schedule.SkipReason]string{
 		schedule.SkipPlayers: "because players were still online.",
 		schedule.SkipAdmin:   "because an admin canceled it.",
-		schedule.SkipMissed:  "Today&#39;s scheduled restart was skipped because Foreman was not running at the time.",
+		schedule.SkipMissed:  "Today&#39;s scheduled restart was missed because Foreman was paused or stalled past the set time, so it did not restart the game.",
 	} {
 		skipped := serverCase(game.StateRunning, func(p *ServerPage) {
 			p.Schedule = schedule.State{Next: scheduleNow.Add(24 * time.Hour), Phase: schedule.PhaseSkipped, WorldID: "base", SkippedAt: scheduleNow, Reason: reason}

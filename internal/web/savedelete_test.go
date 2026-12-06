@@ -58,7 +58,7 @@ func TestSaveDelete(t *testing.T) {
 	}
 	confirm := rec.Body.String()
 	for _, want := range []string{"Delete the save <code>old.zip</code> of Family base?", "Take a snapshot of Family base first",
-		`action="` + saveDeletePath(id, "old.zip") + `"`, `href="` + savesPath(id) + `"`, "Delete save"} {
+		`action="` + saveDeletePath(id, "old.zip") + `"`, `href="` + savesPath(id) + `"`, "Delete save", `id="act-save-delete"`} {
 		if !strings.Contains(confirm, want) {
 			t.Errorf("confirm page lacks %q", want)
 		}

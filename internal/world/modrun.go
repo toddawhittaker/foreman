@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"slices"
 )
 
@@ -87,7 +88,7 @@ func (m *Manager) writeModRun(id string, snap Snapshot, drops []string) error {
 // or not a mod snapshot, or the world's files changed since the last mod
 // change (a game ran, a save was added, settings or a restore).
 func (m *Manager) ModRunSnapshot(id string) (Snapshot, bool) {
-	run, man, ok := m.openModRun(id)
+	run, man, ok := m.openModRun(id, nil)
 	if !ok {
 		return Snapshot{}, false
 	}
@@ -96,8 +97,12 @@ func (m *Manager) ModRunSnapshot(id string) (Snapshot, bool) {
 
 // confirmedDrops are the drops the world's open run of mod changes
 // confirmed, none when no run holds (SPEC 7.4).
+//
+// A change to the player lists, such as a ban while the game is stopped,
+// keeps the drops: it is not a change to the world's mods. It still ends the
+// run, as the run's snapshot would undo it.
 func (m *Manager) confirmedDrops(id string) []string {
-	run, _, ok := m.openModRun(id)
+	run, _, ok := m.openModRun(id, notPlayerList)
 	if !ok {
 		return nil
 	}
@@ -105,8 +110,9 @@ func (m *Manager) confirmedDrops(id string) []string {
 }
 
 // openModRun reads the world's open run of mod changes and its snapshot's
-// manifest; ok is false whenever ModRunSnapshot would report none.
-func (m *Manager) openModRun(id string) (modRun, Manifest, bool) {
+// manifest; ok is false whenever ModRunSnapshot would report none. Only the
+// files keep says to keep are compared; nil keeps them all.
+func (m *Manager) openModRun(id string, keep func(ManifestEntry) bool) (modRun, Manifest, bool) {
 	snaps, err := m.openSnapshots(id, false)
 	if err != nil {
 		return modRun{}, Manifest{}, false
@@ -126,10 +132,27 @@ func (m *Manager) openModRun(id string) (modRun, Manifest, bool) {
 	}
 	defer func() { _ = w.Close() }()
 	files, err := modRunFiles(w)
-	if err != nil || !slices.EqualFunc(files, run.Files, sameEntry) {
+	if err != nil {
+		return modRun{}, Manifest{}, false
+	}
+	was := run.Files
+	if keep != nil {
+		files = slices.DeleteFunc(files, func(e ManifestEntry) bool { return !keep(e) })
+		was = slices.DeleteFunc(slices.Clone(was), func(e ManifestEntry) bool { return !keep(e) })
+	}
+	if !slices.EqualFunc(files, was, sameEntry) {
 		return modRun{}, Manifest{}, false
 	}
 	return run, man, true
+}
+
+// notPlayerList is false for the server-side player lists.
+func notPlayerList(e ManifestEntry) bool {
+	switch e.Path {
+	case path.Join(ConfigDir, ServerBanListFile), path.Join(ConfigDir, ServerAdminListFile), path.Join(ConfigDir, ServerWhiteListFile):
+		return false
+	}
+	return true
 }
 
 // readModRun reads the run's marker as it stands, without checking it

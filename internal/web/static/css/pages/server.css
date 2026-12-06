@@ -1583,8 +1583,11 @@ tr:has(> td > .player-actions) > td.num {
     margin: 0 0 0 var(--space-1);
   }
 
-  .server-players td > .player-actions {
-    display: inline-block;
+  /* The time column is as wide as its words and the player column takes the
+     rest, so a row's summary never sets where its buttons wrap (DESIGN 6). */
+  .server-players tr > :last-child {
+    inline-size: 1%;
+    white-space: nowrap;
   }
 
   .server-players tbody :is(td, th) {

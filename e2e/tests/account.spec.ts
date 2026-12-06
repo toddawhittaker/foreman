@@ -26,6 +26,7 @@ async function removeAccount(page: import("@playwright/test").Page) {
   await page.getByRole("link", { name: "Remove account" }).click();
   await expect(page).toHaveURL(/\/settings\/factorio-account\/remove/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Remove the stored factorio.com account?");
+  await checkPage(page);
   await page.getByRole("button", { name: "Remove account" }).click();
 }
 
@@ -153,6 +154,8 @@ test.describe("with a secret key", () => {
     await tabTo(page, page.getByRole("link", { name: "Remove account" }));
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/settings/factorio-account/remove");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Remove the stored factorio.com account?");
+    await checkPage(page);
     await tabTo(page, page.getByRole("button", { name: "Remove account" }));
     await page.keyboard.press("Enter");
     await expect(page.locator("#toasts .toast--success").first()).toHaveText("Done: The account is removed.");

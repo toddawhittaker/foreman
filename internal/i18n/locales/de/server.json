@@ -626,7 +626,7 @@
   "server.schedule.unasked": "Foreman kann das Spiel nicht fragen, wer online ist, und wartet deshalb, als wäre jemand online.",
   "server.schedule.skipped_players": "Der geplante Neustart von heute ist um {time} entfallen, weil noch Spieler online waren.",
   "server.schedule.skipped_admin": "Der geplante Neustart von heute ist um {time} entfallen, weil ein Admin ihn abgebrochen hat.",
-  "server.schedule.skipped_missed": "Der geplante Neustart von heute ist entfallen, weil Foreman zu diesem Zeitpunkt nicht lief.",
+  "server.schedule.skipped_missed": "Der geplante Neustart von heute wurde verpasst, weil Foreman über die eingestellte Zeit hinaus angehalten oder blockiert war und das Spiel daher nicht neu gestartet hat.",
   "server.schedule.next_is": "Der nächste Neustart ist {time}.",
   "server.op.scheduled_restart": "Geplanter Neustart",
   "server.disk.low": "Nur noch {free} Speicherplatz ist frei. Unter {reserve} können automatische Speicherungen scheitern, und Snapshots werden nicht mehr erstellt. Lösche Snapshots oder Welten, die du nicht mehr brauchst.",

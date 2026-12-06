@@ -83,6 +83,24 @@ func TestAnOtherChangeDropsTheConfirmation(t *testing.T) {
 	wantKinds(t, runCheck(t, m, id), ProblemModDisabled)
 }
 
+// A ban, unban or admin change while the game is stopped writes a player
+// list, which is not a change to the world's mods: the confirmation holds.
+// The run still ends, as its snapshot would undo the list change (SPEC 9.4).
+func TestAPlayerListChangeKeepsTheConfirmation(t *testing.T) {
+	for _, file := range []string{ServerBanListFile, ServerAdminListFile, ServerWhiteListFile} {
+		t.Run(file, func(t *testing.T) {
+			m, id := dropCheckWorld(t)
+			dir := filepath.Join(m.Dirs().Worlds, id)
+			droppedChange(t, m, id, offTestMod, "foreman-test")
+			writeAt(t, filepath.Join(dir, ConfigDir, file), `["bob"]`, t0.Add(1))
+			wantKinds(t, runCheck(t, m, id))
+			if _, ok := m.ModRunSnapshot(id); ok {
+				t.Error("the run's snapshot still undoes mod changes after a list change")
+			}
+		})
+	}
+}
+
 // SPEC 7.4: a drop that is not a mod problem, a save using Space Age on a
 // world with it off, is confirmed the same way, by every Space Age mod the
 // problem names.

@@ -203,8 +203,8 @@ test("a player who is not online is made admin, banned and unbanned from their r
 });
 
 // DESIGN 6, "Controls stay put": when its player leaves, Ban does not slide into Kick's place.
-// The offline row keeps Kick's place, at the same spot and size, with Ban right after it. (The
-// name column's width follows the summary's words, which can wrap the row's buttons either way.)
+// The offline row keeps Kick's place, at the same spot and size, with Ban right after it, at the
+// same spot too: the summary's words, which differ, do not set where the buttons wrap.
 test("Ban stays after Kick's place when its player leaves", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
   await createAdmin(page);
   seedWorld(foreman, {});
@@ -234,9 +234,8 @@ test("Ban stays after Kick's place when its player leaves", { tag: "@looks" }, a
   await expect(page.locator("#pa-ban-carol")).toBeVisible();
   const offline = await places();
   expect(offline.map((p) => p.text)).toEqual(["Make admin carol", "Kick", "Ban carol"]);
-  // Make admin and Kick's place keep their spots and sizes; Ban keeps its size, after them.
-  expect(offline.slice(0, 2).map(({ x, width }) => ({ x, width }))).toEqual(online.slice(0, 2).map(({ x, width }) => ({ x, width })));
-  expect(offline[2].width).toBe(online[2].width);
+  // Every button keeps its spot and size, Ban included, whatever the summary's words.
+  expect(offline.map(({ x, width }) => ({ x, width }))).toEqual(online.map(({ x, width }) => ({ x, width })));
   await expect(page.locator("#pd-carol .button-slot")).toHaveAttribute("aria-hidden", "true");
   await checkPage(page);
 });

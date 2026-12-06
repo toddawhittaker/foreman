@@ -22,14 +22,14 @@ async function speak(page: Page, tag: string) {
 async function addCountdownAndTime(page: Page, seconds: number, daysAgo: number) {
   await page.evaluate(
     ([sec, days]) => {
-      const until = document.createElement("span");
-      until.id = "test-countdown";
-      until.dataset.until = new Date(Date.now() + sec * 1000).toISOString();
+      const countdown = document.createElement("span");
+      countdown.id = "test-countdown";
+      countdown.dataset.left = String(sec * 1000);
       const time = document.createElement("time");
       time.id = "test-time";
       time.setAttribute("datetime", new Date(Date.now() - days * 86_400_000).toISOString());
       time.textContent = "UTC";
-      document.body.append(until, time);
+      document.body.append(countdown, time);
       document.dispatchEvent(new Event("htmx:afterSettle"));
     },
     [seconds, daysAgo],

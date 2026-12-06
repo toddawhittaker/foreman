@@ -158,7 +158,7 @@
     <div class="field">
       <label for="favorite-name" class="required">{{t "favorites.make.label"}}</label>
       <div class="inline-row">
-        <input id="favorite-name" name="favorite_name" type="text" value="{{.FavName}}" required maxlength="100" autocomplete="off"
+        <input id="favorite-name" name="favorite_name" type="text" value="{{.FavName}}" required maxlength="{{.MaxFavoriteName}}" autocomplete="off"
           {{- if not .FavError.IsZero}} aria-invalid="true" aria-describedby="favorite-hint favorite-name-error" autofocus{{else}} aria-describedby="favorite-hint"{{end}}>
         <button type="submit" class="button" id="act-favorite">{{t "favorites.make.button"}}</button>
       </div>
@@ -209,7 +209,7 @@
     <div class="field">
       <label for="name" class="required">{{t "worlds.world.rename.label"}}</label>
       <div class="inline-row">
-        <input id="name" name="name" type="text" value="{{.Name}}" required maxlength="100"
+        <input id="name" name="name" type="text" value="{{.Name}}" required maxlength="{{.MaxName}}"
           {{- if not .NameError.IsZero}} aria-invalid="true" aria-describedby="name-hint name-error"{{else}} aria-describedby="name-hint"{{end}}>
         <button type="submit" class="button" id="rename-submit">{{t "worlds.world.rename.button"}}</button>
       </div>
