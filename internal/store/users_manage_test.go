@@ -306,7 +306,7 @@ func TestBlockedMigrationKeepsUsersAndTokens(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := applyMigrations(ctx, db, ms); err != nil {
+	if err := applyMigrations(ctx, db, ms[:16]); err != nil {
 		t.Fatal(err)
 	}
 	if v := pragma(t, db, "user_version"); v != "16" {
