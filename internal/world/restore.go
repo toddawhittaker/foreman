@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"strings"
 )
 
 // PrefixRestoreOld names a live world moved aside during a restore's swap
@@ -181,15 +182,21 @@ func (m *Manager) restorableMeta(id, name string) (Meta, error) {
 
 // checkRestoreName refuses, as CheckSnapshotFormat does, a snapshot whose
 // world.json cannot be read or a newer Foreman wrote, and one whose world
-// name another world now has (SPEC 5.1, 5.2).
+// name another world now has (SPEC 5.1, 5.2). The name's shape is not
+// checked: a restore puts back a name the world already had, even one an
+// older Foreman let through.
 func (m *Manager) checkRestoreName(ctx context.Context, id string, snap Snapshot) error {
 	meta, err := m.restorableMeta(id, snap.Name)
 	if err != nil {
 		return err
 	}
-	if _, err := m.checkName(ctx, id, meta.Name); errors.Is(err, ErrNameTaken) {
+	name := strings.TrimSpace(meta.Name)
+	if name == "" {
+		return nil
+	}
+	if err := m.nameFree(ctx, id, name); errors.Is(err, ErrNameTaken) {
 		return ErrRestoreNameTaken
-	} else if err != nil && !errors.Is(err, ErrNameEmpty) {
+	} else if err != nil {
 		return err
 	}
 	return nil

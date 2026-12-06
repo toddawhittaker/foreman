@@ -3,7 +3,9 @@ package world
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -23,6 +25,9 @@ var (
 	ErrSaveLoadUnknown = errors.New("Foreman cannot tell which save the running game loaded. Stop the game first") //nolint:staticcheck // starts with the product's name
 	// ErrSaveWriting is a save the game is still writing.
 	ErrSaveWriting = errors.New("the game is still writing this save, so it cannot be deleted")
+	// ErrSaveChanged is a save the game wrote again after the snapshot, so
+	// the snapshot does not hold what would be deleted.
+	ErrSaveChanged = errors.New("the game wrote this save again while it was being deleted, so it was kept. Try again")
 )
 
 // RunningSave says whether the world's game is running and, if so, which
@@ -75,6 +80,15 @@ func (m *Manager) DeleteSave(id, name, by string, running RunningSave, audit fun
 	if err != nil {
 		return Snapshot{}, err
 	}
+	if m.afterSaveDeleteSnapshot != nil {
+		m.afterSaveDeleteSnapshot()
+	}
+	// The game runs outside the world lock and may have written the save
+	// again since the snapshot; deleting it then would lose what no
+	// snapshot holds (SPEC 6.2). It is checked again just before the remove.
+	if err := sameAsSnapshot(root, file, snap); err != nil {
+		return Snapshot{}, err
+	}
 	if err := audit(); err != nil {
 		return Snapshot{}, err
 	}
@@ -84,8 +98,31 @@ func (m *Manager) DeleteSave(id, name, by string, running RunningSave, audit fun
 	if err := m.changeableNow(root); err != nil {
 		return Snapshot{}, err
 	}
+	if err := sameAsSnapshot(root, file, snap); err != nil {
+		return Snapshot{}, err
+	}
 	if err := root.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return Snapshot{}, err
 	}
 	return snap, nil
+}
+
+// sameAsSnapshot returns ErrSaveChanged unless the file in the world has
+// the size and modification time the snapshot recorded for it.
+func sameAsSnapshot(root *os.Root, file string, snap Snapshot) error {
+	i := slices.IndexFunc(snap.Files, func(f ManifestEntry) bool { return f.Path == file })
+	if i < 0 {
+		return ErrSaveChanged
+	}
+	info, err := root.Lstat(file)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return ErrSaveChanged
+		}
+		return err
+	}
+	if rec := snap.Files[i]; info.Size() != rec.Size || !info.ModTime().Equal(rec.ModTime) {
+		return ErrSaveChanged
+	}
+	return nil
 }

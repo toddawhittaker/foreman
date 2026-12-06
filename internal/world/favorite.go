@@ -137,7 +137,7 @@ func checkFavoriteName(name string) (string, error) {
 	if name == "" {
 		return "", ErrFavoriteNameEmpty
 	}
-	if !nameShapeOK(name) {
+	if !nameShapeOK(name, MaxFavoriteName) {
 		return "", ErrFavoriteNameBad
 	}
 	return name, nil

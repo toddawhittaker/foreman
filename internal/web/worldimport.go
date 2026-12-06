@@ -28,7 +28,7 @@ const (
 	worldFileStagedField = "staged"
 	// maxNameRunes is the length the name field takes, as the other import
 	// forms' name fields do.
-	maxNameRunes = 100
+	maxNameRunes = world.MaxWorldName
 	// maxStagedName caps a posted staged name.
 	maxStagedName = 100
 	// maxVersionText caps the Foreman version a file claims, which is shown

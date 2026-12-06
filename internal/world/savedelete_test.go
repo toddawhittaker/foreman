@@ -136,3 +136,35 @@ func TestDeleteSaveStopsOnAuditBusyAndNewer(t *testing.T) {
 		t.Error("a refused delete removed the save")
 	}
 }
+
+// SPEC 6.2: when the game writes the save again after the snapshot, the
+// snapshot no longer holds what the delete would remove, so the save is
+// kept, with its new content, and nothing is recorded.
+func TestDeleteSaveRefusesASaveWrittenAfterTheSnapshot(t *testing.T) {
+	m, _ := newTestManager(t)
+	id := seedWorld(t, m)
+	dir := filepath.Join(m.dirs.Worlds, id)
+	putSave(t, dir, "_autosave1.zip", "first", t0)
+	m.afterSaveDeleteSnapshot = func() {
+		p := filepath.Join(dir, SavesDir, "_autosave1.zip")
+		// The game writes a new file and renames it into place.
+		tmp := p + ".new"
+		if err := os.WriteFile(tmp, []byte("second, longer"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(tmp, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	audited := false
+	if _, err := m.DeleteSave(id, "_autosave1.zip", "alice", notRunning, func() error { audited = true; return nil }); !errors.Is(err, ErrSaveChanged) {
+		t.Fatalf("err %v, want ErrSaveChanged", err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, SavesDir, "_autosave1.zip"))
+	if err != nil || string(b) != "second, longer" {
+		t.Errorf("the rewritten save: %q, %v", b, err)
+	}
+	if audited {
+		t.Error("a kept save was audited as deleted")
+	}
+}

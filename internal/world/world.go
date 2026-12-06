@@ -76,6 +76,9 @@ type Manager struct {
 	// marker and the live world are moved aside; an error fails the swap
 	// there. Nil in production.
 	midSwap func() error
+	// afterSaveDeleteSnapshot is a test seam, called by DeleteSave once its
+	// snapshot is taken. Nil in production.
+	afterSaveDeleteSnapshot func()
 }
 
 // ErrNameTaken is returned when another world already has the name,
@@ -85,12 +88,12 @@ var ErrNameTaken = errors.New("another world already has this name. Choose a dif
 // ErrNameEmpty is returned for a blank name.
 var ErrNameEmpty = errors.New("enter a name for the world")
 
-// MaxWorldName is the longest world name, in characters, the same limit
-// the name fields set (SPEC 5.8).
-const MaxWorldName = MaxFavoriteName
+// MaxWorldName is the longest world name, in characters, the limit the
+// name fields set (SPEC 5.8).
+const MaxWorldName = 100
 
 // ErrNameBad is returned for a name over MaxWorldName characters or with a
-// control character, which only a hand-made request can send.
+// control or format character, which only a hand-made request can send.
 var ErrNameBad = fmt.Errorf("the world's name must be at most %d characters, with no control characters", MaxWorldName)
 
 // ErrWorldsIsLink is returned by NewManager when the worlds folder is a
@@ -236,30 +239,37 @@ func (m *Manager) checkName(ctx context.Context, id, name string) (string, error
 	if name == "" {
 		return "", ErrNameEmpty
 	}
-	if !nameShapeOK(name) {
+	if !nameShapeOK(name, MaxWorldName) {
 		return "", ErrNameBad
 	}
+	return name, m.nameFree(ctx, id, name)
+}
+
+// nameFree refuses a name that a world other than id has, ignoring case
+// (SPEC 5.2). Call with createMu held.
+func (m *Manager) nameFree(ctx context.Context, id, name string) error {
 	worlds, err := m.List(ctx)
 	if err != nil {
-		return "", err
+		return err
 	}
 	for _, w := range worlds {
 		if w.ID != id && strings.EqualFold(w.Name, name) {
-			return "", ErrNameTaken
+			return ErrNameTaken
 		}
 	}
-	return name, nil
+	return nil
 }
 
-// nameShapeOK reports whether a trimmed name is valid UTF-8 of at most
-// MaxFavoriteName characters with no control characters, the rule world and
-// favorite names share.
-func nameShapeOK(name string) bool {
-	if !utf8.ValidString(name) || utf8.RuneCountInString(name) > MaxFavoriteName {
+// nameShapeOK reports whether a trimmed name is valid UTF-8 of at most max
+// characters with no control or format characters, the rule world and
+// favorite names share. A format character, such as a right-to-left
+// override or a zero-width space, can make a name read as another.
+func nameShapeOK(name string, max int) bool {
+	if !utf8.ValidString(name) || utf8.RuneCountInString(name) > max {
 		return false
 	}
 	for _, r := range name {
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return false
 		}
 	}

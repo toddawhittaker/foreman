@@ -1,6 +1,7 @@
 package world
 
 import (
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -51,11 +52,14 @@ func TestCheckNameShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	bad := map[string]string{
-		"101 characters": strings.Repeat("a", MaxWorldName+1),
-		"a newline":      "two\nlines",
-		"a bell":         "ding\a",
-		"a delete":       "del\x7f",
-		"bad UTF-8":      "bad\xff",
+		"101 characters":           strings.Repeat("a", MaxWorldName+1),
+		"a newline":                "two\nlines",
+		"a bell":                   "ding\a",
+		"a delete":                 "del\x7f",
+		"bad UTF-8":                "bad\xff",
+		"a right-to-left override": "evil\u202egnp.zip",
+		"a zero-width space":       "Base\u200b",
+		"a soft hyphen":            "Ba\u00adse",
 	}
 	for what, name := range bad {
 		t.Run(what, func(t *testing.T) {
@@ -83,5 +87,42 @@ func TestCheckNameShape(t *testing.T) {
 	}
 	if _, err := m.Create(ctx, "Tab\tinside", "2.0.72", false); !errors.Is(err, ErrNameBad) {
 		t.Errorf("a tab: %v", err)
+	}
+}
+
+// A restore puts back the name the world had, even one an older Foreman let
+// through that today's rule refuses, so a snapshot of such a world, or the
+// Undo of a later change, still restores (SPEC 5.2, 6.5).
+func TestRestoreKeepsANameTheRuleNowRefuses(t *testing.T) {
+	for what, old := range map[string]string{
+		"150 characters":     strings.Repeat("L", 150),
+		"a format character": "Old\u200bname",
+	} {
+		t.Run(what, func(t *testing.T) {
+			m, _ := newTestManager(t)
+			id := seedWorld(t, m)
+			meta, err := m.Meta(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			meta.Name = old
+			b, err := json.Marshal(meta)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(m.dirs.Worlds, id, MetaFile), b, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			snap, err := m.TakeSnapshot(id, "with the old name", "alice")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := m.Restore(t.Context(), id, snap.Name, "alice"); err != nil {
+				t.Fatalf("restore: %v", err)
+			}
+			if got, _ := m.Name(id); got != old {
+				t.Errorf("name after restore %q", got)
+			}
+		})
 	}
 }
