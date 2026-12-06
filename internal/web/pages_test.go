@@ -281,6 +281,15 @@ func TestServerCrumb(t *testing.T) {
 		`<li><span aria-current="page" id="crumb-current">Base</span></li></ol></nav>`)
 }
 
+// SPEC 17.18: the webhook edit page's trail ends on the page shown, named
+// as its title is, even when the stored webhook has no host.
+func TestWebhookEditCrumb(t *testing.T) {
+	r := newTestRenderer(t)
+	p := WebhookFormPage{Edit: true, ID: 3, Kept: WebhookView{Preset: i18n.M("notify.preset.generic")}}
+	_, body := render(t, r, pageCase{status: 200, user: "todd", page: p})
+	wantIn(t, p.templateName(), body, `<li><span aria-current="page">Edit the Generic JSON webhook to </span></li></ol></nav>`)
+}
+
 // DESIGN 6: the longest trail, Mod settings, is a nav holding an ordered
 // list: three ancestors as links, then the page shown, marked current.
 func TestModSettingsCrumb(t *testing.T) {
