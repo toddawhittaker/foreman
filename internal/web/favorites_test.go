@@ -412,17 +412,9 @@ func TestGenerateFromAFavoriteOnAnotherLineLetsTheReviewPick(t *testing.T) {
 	if q := loc.Query(); q.Get(favoriteQuery) != favID || len(q) != 2 {
 		t.Errorf("review query %v, want the favorite alone", q)
 	}
-	// On another line the review pins no versions: each mod gets the
-	// newest that fits.
+	// On another line Generate saves the names without pins, and the
+	// review reads the picks: each mod gets the newest that fits.
 	id := strings.TrimSuffix(strings.TrimPrefix(loc.Path, PathWorlds+"/"), "/mods/plan")
-	sum, err := hn.worlds.Get(context.Background(), id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f, _, _ := (&server{favorites: favs}).favoriteForm(context.Background(), sum, favID)
-	if strings.Join(f.Names, ",") != "Krastorio2,flib" || len(f.Versions) != 0 || f.FavoriteVersion != "" {
-		t.Errorf("review form %+v, want names without pinned versions", f)
-	}
 	picks, err := hn.store.ModPlan(context.Background(), id)
 	if err != nil || len(picks) != 2 {
 		t.Fatalf("picks %v, %v", picks, err)
@@ -432,9 +424,12 @@ func TestGenerateFromAFavoriteOnAnotherLineLetsTheReviewPick(t *testing.T) {
 			t.Errorf("pick %s pinned to %q on another line", m.Name, m.Version)
 		}
 	}
-	sum.GameVersion = "2.0.77"
-	if f, _, _ := (&server{favorites: favs}).favoriteForm(context.Background(), sum, favID); f.Versions["Krastorio2"] != "1.3.24" || f.Versions["flib"] != "0.12.9" {
-		t.Errorf("same line versions %v, want the favorite's", f.Versions)
+	fav, _, err := favs.Get(favID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pins := favoritePins(fav, "2.0.77"); pins["Krastorio2"] != "1.3.24" || pins["flib"] != "0.12.9" {
+		t.Errorf("same line versions %v, want the favorite's", pins)
 	}
 }
 

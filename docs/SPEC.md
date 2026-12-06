@@ -1444,21 +1444,25 @@ a game version, Space Age, a map, server settings, mods and mod settings.
   favorite", a plain form that works without script. Choosing one fills in
   the game version (still changeable) and Space Age. When the world is
   made, the favorite's map settings files, server settings and
-  `mod-settings.dat` are written, the favorite's mod names become the
-  world's saved picks (9.14, up to 500), and the person lands on step 2,
+  `mod-settings.dat` are written, the favorite's mod names and their pinned
+  versions become the world's saved picks (9.14, up to 500), and the person lands on step 2,
   the world's review page, with a note that the world was made, the
   favorite's mods, and their pinned versions. Step 4 then starts from the
   favorite's map settings, and the person can change any of them there. Generate passes the
-  favorite's id, never its mod names, and the review reads the names and
-  versions from the favorite by that id (17.17). One
+  favorite's id, never its mod names (17.17). The review reads the names
+  and versions from the world's saved picks, not from the favorite, so a
+  version chosen there stays chosen when the same address opens again; the
+  favorite adds only the note on an unsupported game version below. A
+  favorite mod that is not a pick, such as one taken out of an earlier
+  review, is not listed. One
   install, step 2's "Next: Mod settings" (5.6), then goes through the
   checks, checksums and snapshot of 9.13; there is no second download path. A favorite with no mods leads to
   step 2 on the world's Mods tab, as Generate does. A favorite deleted in the meantime is
   an error on the form and no world is made. Generate's audit entry (12.9)
   names the favorite.
-- **Other game lines.** The pinned versions are passed to the review page
-  only when the new world is on the favorite's game line. On another line
-  only the names go, and the review page takes the newest release that fits,
+- **Other game lines.** The pinned versions are saved with the picks only
+  when the new world is on the favorite's game line. On another line only
+  the names are saved, and the review page takes the newest release that fits,
   or shows a conflict for a mod with none. A favorite saved on a game version
   this Foreman does not support pins no versions: each mod gets the newest
   release that fits, and the review page says why. A mod taken out of the
@@ -2977,7 +2981,10 @@ the names of the mods picked with "+", at most 500, and for each the
 release pinned for it, if any (3.4, ADR 0046, which supersedes ADR 0021).
 Generate from a favorite saves the favorite's pins with its picks when the
 world is on the favorite's game line (5.12), and a version chosen on the
-review page is saved with its pick; choosing "newest" clears it. A pick with
+review page is saved with its pick; choosing "newest" clears it. A change
+that sets a mod's release outside the install review, such as an upload or
+a version chosen by hand on the Mods tab, clears that mod's pin and keeps
+the pick, so a later review never goes back to the old pin. A pick with
 no pin, which is every pick saved before pins were kept, gets the newest
 release that fits. A pin that no longer fits, such as after the world moves
 to another game line, shows on the review as a conflict. Each
