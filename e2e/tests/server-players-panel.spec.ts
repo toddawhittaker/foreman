@@ -176,7 +176,8 @@ test("a player who is not online is made admin, banned and unbanned from their r
   await expect(rows(page).nth(0).locator("summary .badge")).toHaveText("Admin");
   expect(list("server-adminlist.json")).toContain('"bob"');
 
-  await page.locator("#ps-bob").click();
+  // The row stays open after its own change (DESIGN 8.12).
+  await expect(page.locator("#pd-bob")).toHaveAttribute("open", "");
   await page.getByRole("link", { name: "Ban bob" }).click();
   await expect(page.locator(".confirm")).toContainText("Take a snapshot of the world's settings first.");
   await checkPage(page);
@@ -186,8 +187,9 @@ test("a player who is not online is made admin, banned and unbanned from their r
   await expect(rows(page).nth(0).locator("summary")).toContainText("Banned");
   expect(list("server-banlist.json")).toContain("griefing");
 
+  // The ban's Done message offers Unban too; the row's own button does the same.
   await page.locator("#ps-bob").click();
-  await page.getByRole("button", { name: "Unban bob" }).click();
+  await rows(page).nth(0).getByRole("button", { name: "Unban bob" }).click();
   await expect(rows(page).nth(0).locator("summary")).not.toContainText("Banned");
   expect(list("server-banlist.json")).not.toContain("bob");
   await checkPage(page);

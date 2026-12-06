@@ -199,7 +199,7 @@ test.describe("with a secret key", () => {
   // Each form comes back to this page, so each swaps <main> in place: no
   // reload, no history entry, the toast still showing stays (SPEC 9.11, 17;
   // DESIGN 6 "Toasts"). A refusal swaps in place too.
-  test("save, refuse, replace and remove swap the page in place", async ({ page }) => {
+  test("save, refuse and replace swap the page in place, and remove asks first", async ({ page }) => {
     await createAdmin(page);
     await page.goto("/settings/factorio-account");
     const toasts = page.locator("#toasts > [data-toast]");
