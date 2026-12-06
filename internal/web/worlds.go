@@ -256,6 +256,11 @@ func (WorldsPage) FavoritesPath() string { return PathFavorites }
 // Problems lists the rename field's error.
 func (p WorldPage) Problems() []Problem { return problems(Problem{"name", p.NameError}) }
 
+// MaxName and MaxFavoriteName are the longest names the rename and favorite
+// fields allow (SPEC 5.8).
+func (WorldPage) MaxName() int         { return world.MaxWorldName }
+func (WorldPage) MaxFavoriteName() int { return world.MaxFavoriteName }
+
 // Paths the world page links and posts to.
 func (p WorldPage) WorldPath() string     { return worldPath(p.World.ID) }
 func (p WorldPage) RenamePath() string    { return worldURL(PathWorldRename, p.World.ID) }

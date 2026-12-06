@@ -72,7 +72,7 @@
   {{- end}}
   <div class="field">
     <label for="generate-name" class="required">{{t "worlds.import.name.label"}}</label>
-    <p class="hint" id="generate-name-hint">{{t "worlds.import.name.hint" "count" 100}}</p>
+    <p class="hint" id="generate-name-hint">{{t "worlds.import.name.hint" "count" .MaxName}}</p>
     <input id="generate-name" name="name" type="text" value="{{.Name}}" required maxlength="{{.MaxName}}" autocomplete="off" placeholder="{{t "worlds.name.placeholder"}}"
       {{- if not .NameError.IsZero}} aria-invalid="true" aria-describedby="generate-name-hint generate-name-error"{{else}} aria-describedby="generate-name-hint"{{end}}>
     {{- if not .NameError.IsZero}}
