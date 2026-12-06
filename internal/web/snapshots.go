@@ -105,7 +105,7 @@ type RestorePage struct {
 // restore_snapshot preview gives too (SPEC 6.5, 21.8).
 func (p RestorePage) Will() []i18n.Msg {
 	before := i18n.M("worlds.snapshot.label.before_restore")
-	size, count, folder := i18n.Size(p.Snapshot.Size()), len(p.Snapshot.Files), i18n.Code("worlds/"+p.WorldID)
+	size, count, folder := i18n.Size(p.Snapshot.DiskSize()), len(p.Snapshot.Files), i18n.Code("worlds/"+p.WorldID)
 	if p.Deleted {
 		return []i18n.Msg{i18n.M("server.restore.recreate", "folder", folder, "count", count, "size", size), i18n.M("server.restore.keep")}
 	}
@@ -381,6 +381,9 @@ func (s *server) restorePage(ctx context.Context, id, snapName string) (RestoreP
 	if err != nil {
 		return RestorePage{}, err
 	}
+	if snap, err = s.countedSnapshot(id, snap); err != nil {
+		return RestorePage{}, fmt.Errorf("read snapshot size: %w", err)
+	}
 	if !found {
 		// A deleted world's snapshots stay restorable (SPEC 6.6).
 		name = s.worlds.SnapshotWorldName(id, snapName)
@@ -400,6 +403,21 @@ func (s *server) restorePage(ctx context.Context, id, snapName string) (RestoreP
 		}
 	}
 	return p, nil
+}
+
+// countedSnapshot is snap as the snapshot lists count it, so that its
+// DiskSize, snapshot.json included, is the size they show (SPEC 6.12).
+func (s *server) countedSnapshot(id string, snap world.Snapshot) (world.Snapshot, error) {
+	count, err := s.worlds.CountWorldSnapshots(id)
+	if err != nil {
+		return snap, err
+	}
+	for _, u := range count.Snapshots() {
+		if u.Name == snap.Name {
+			return u.Snapshot, nil
+		}
+	}
+	return snap, nil
 }
 
 func (s *server) handleRestoreForm(w http.ResponseWriter, r *http.Request, u store.User) {
