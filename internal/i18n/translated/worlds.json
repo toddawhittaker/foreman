@@ -121,6 +121,7 @@
   "worlds.error.damaged.changed_since": "1dfb8655",
   "worlds.error.damaged.missing": "82a98cde",
   "worlds.error.folder_missing": "ca860809",
+  "worlds.error.name_bad": "1a2bd7d7",
   "worlds.error.name_empty": "264c2854",
   "worlds.error.name_taken": "c4d41f6c",
   "worlds.error.newer_format": "32ca64f5",

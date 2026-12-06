@@ -139,10 +139,6 @@ func (s *server) handleWorldFileUpload(w http.ResponseWriter, r *http.Request, u
 	defer func() { _ = root.Close() }()
 	up, err := receiveInto(r, s.worlds.CreateWorldFileTemp, root.Remove, worldFileField, s.worlds.Dirs().Worlds, world.MaxWorldFile, map[string]string{})
 	if err != nil {
-		if msg := worldFileFormError(err); !msg.IsZero() {
-			s.importPageWith(w, r, u, http.StatusUnprocessableEntity, ImportForm{Download: true}, ImportForm{Download: true}, nil, msg)
-			return
-		}
 		s.worldFileRefused(w, r, u, "receive a world file", err)
 		return
 	}
@@ -247,25 +243,39 @@ func (s *server) worldFileImportFailed(w http.ResponseWriter, r *http.Request, u
 	s.worldFilePreview(w, r, u, status, p)
 }
 
-// worldFileRefused answers a refusal that ends the attempt with a page that
-// says why and offers the Import page again. The file's own content never
+// worldFileRefused answers a refusal that ends the attempt. A refusal of
+// the file itself shows on the Import page's world file field, so another
+// file can be chosen at once; anything else is a page that says why and
+// offers the Import page again (SPEC 5.14). The file's own content never
 // reaches the words.
 func (s *server) worldFileRefused(w http.ResponseWriter, r *http.Request, u store.User, what string, err error) {
-	status := http.StatusUnprocessableEntity
-	var msg i18n.Msg
-	switch {
-	case errors.Is(err, world.ErrWorldFileNewer):
-		msg = i18n.M("worldimport.error.newer")
-	case errors.Is(err, world.ErrWorldFileBad):
-		msg = i18n.M("worldimport.error.bad")
-	default:
-		var ok bool
-		if status, msg, ok = s.refusal(w, r, u, what, err); !ok {
-			return
-		}
+	if msg := worldFileFieldError(err); !msg.IsZero() {
+		s.importPageWith(w, r, u, http.StatusUnprocessableEntity, ImportForm{Download: true}, ImportForm{Download: true}, nil, msg)
+		return
+	}
+	status, msg, ok := s.refusal(w, r, u, what, err)
+	if !ok {
+		return
 	}
 	s.page(w, r, status, u.Username, ErrorPage{Status: status, Title: i18n.M("worldimport.refused.title"), Detail: msg,
 		ActionLabel: i18n.M("worldimport.retry"), ActionPath: PathImport})
+}
+
+// worldFileFieldError words a refusal of the world file itself, in fixed
+// words that never repeat what the file holds. It is zero for any other
+// error.
+func worldFileFieldError(err error) i18n.Msg {
+	switch {
+	case errors.Is(err, world.ErrWorldFileNewer):
+		return i18n.M("worldimport.error.newer")
+	case errors.Is(err, world.ErrWorldFileBad):
+		return i18n.M("worldimport.error.bad")
+	case errors.Is(err, world.ErrBadGameVersion):
+		return i18n.M("worldimport.error.game_version")
+	case errors.Is(err, world.ErrSpaceAgeOld):
+		return i18n.M("worldimport.error.space_age_old")
+	}
+	return worldFileFormError(err)
 }
 
 // worldFileGone answers a confirm whose staged file is not there: it was

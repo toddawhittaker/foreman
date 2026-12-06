@@ -316,23 +316,29 @@ func TestWorldFileConfirmOfAGoneFile(t *testing.T) {
 	}
 }
 
-// SPEC 14.5: a file that is not a world file is refused in fixed words that
-// do not repeat the file, and leaves no staged file and no world.
+// SPEC 14.5, 5.14: a file that is not a world file, a newer Foreman's, or
+// one for a game this Foreman cannot run is refused on the Import page's
+// world file field, in fixed words that do not repeat the file, and leaves
+// no staged file and no world.
 func TestWorldFileUploadRefusals(t *testing.T) {
 	g := newImportRig(t, nil)
-	for name, content := range map[string][]byte{
-		"not a zip":    []byte("PRIVATE-TEXT-IN-THE-FILE"),
-		"empty":        nil,
-		"newer format": wfBytes(t, wfSpec{name: "Club", formatVersion: world.WorldFileFormat + 1}),
-		"a plain save": saveZip(t),
-		"damaged tail": wfBytes(t, wfSpec{name: "Club"})[:200],
+	bad := "not a world file Foreman can read"
+	for name, c := range map[string]struct {
+		content []byte
+		words   string
+	}{
+		"not a zip":         {[]byte("PRIVATE-TEXT-IN-THE-FILE"), bad},
+		"empty":             {nil, "Choose a file"},
+		"newer format":      {wfBytes(t, wfSpec{name: "Club", formatVersion: world.WorldFileFormat + 1}), "newer version of Foreman"},
+		"a plain save":      {saveZip(t), bad},
+		"damaged tail":      {wfBytes(t, wfSpec{name: "Club"})[:200], bad},
+		"unsupported game":  {wfBytes(t, wfSpec{name: "Club", gameVersion: "9.9.9"}), "game version Foreman cannot run"},
+		"space age on 1.1":  {wfBytes(t, wfSpec{name: "Club", gameVersion: "1.1.110", spaceAge: true}), "before 2.0"},
+		"hostile game text": {wfBytes(t, wfSpec{name: "Club", gameVersion: "PRIVATE-TEXT-IN-THE-FILE"}), "game version Foreman cannot run"},
 	} {
-		rep := wfUpload(t, g.liveServer, g.cookie, content)
-		if rep.StatusCode < 400 || rep.StatusCode >= 500 {
-			t.Errorf("%s: status %d, want a 4xx refusal", name, rep.StatusCode)
-		}
+		rep := wfUpload(t, g.liveServer, g.cookie, c.content)
+		wfImportPageError(t, name, rep, c.words)
 		wfWantNone(t, name+" refusal", rep.body, "PRIVATE-TEXT-IN-THE-FILE")
-		wfWantAll(t, name+" refusal", rep.body, `href="`+PathImport+`"`)
 		if got := stagedFiles(t, g.harness); len(got) != 0 {
 			t.Errorf("%s left staged files %v", name, got)
 		}
@@ -340,8 +346,33 @@ func TestWorldFileUploadRefusals(t *testing.T) {
 	if worldCount(t, g.harness) != 0 {
 		t.Error("a refused upload made a world")
 	}
-	newer := wfUpload(t, g.liveServer, g.cookie, wfBytes(t, wfSpec{name: "Club", formatVersion: world.WorldFileFormat + 1}))
-	wfWantAll(t, "newer-format refusal", newer.body, "newer version of Foreman")
+}
+
+// SPEC 5.14: a staged file that turns out bad by the confirm is refused on
+// the Import page's field too, and removed at once, not left for the
+// hourly cleanup.
+func TestWorldFileConfirmOfABadFileShowsOnTheImportPage(t *testing.T) {
+	for name, content := range map[string][]byte{
+		"newer format":     wfBytes(t, wfSpec{name: "Club", formatVersion: world.WorldFileFormat + 1}),
+		"unsupported game": wfBytes(t, wfSpec{name: "Club", gameVersion: "9.9.9"}),
+		"damaged":          []byte("not a zip"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newImportRig(t, nil)
+			staged := wfStaged(t, wfUpload(t, g.liveServer, g.cookie, wfBytes(t, wfSpec{name: "Club"})).body)
+			if err := os.WriteFile(filepath.Join(g.worlds.Dirs().Worlds, staged), content, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			rep := g.post(PathWorldFileConfirm, url.Values{"staged": {staged}, "name": {"Club"}})
+			wfImportPageError(t, name, rep, "")
+			if got := stagedFiles(t, g.harness); len(got) != 0 {
+				t.Errorf("staged files left: %v", got)
+			}
+			if worldCount(t, g.harness) != 0 {
+				t.Error("a refused confirm made a world")
+			}
+		})
+	}
 }
 
 // SPEC 5.14: a request with no file says so, and a request that is not a

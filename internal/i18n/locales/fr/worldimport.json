@@ -24,6 +24,8 @@
   "worldimport.button": "Importer le monde",
   "worldimport.error.bad": "Foreman ne peut pas lire ce fichier de monde. Il est peut-être endommagé, tronqué ou n’a pas été exporté par Foreman.",
   "worldimport.error.newer": "Une version plus récente de Foreman a créé ce fichier de monde, donc cette version ne peut pas le lire. Mettez Foreman à jour, puis réessayez.",
+  "worldimport.error.game_version": "Ce fichier de monde est prévu pour une version du jeu que Foreman ne peut pas exécuter. Foreman exécute Factorio 1.1, 2.0 et 2.1.",
+  "worldimport.error.space_age_old": "Ce fichier de monde active l’Ère spatiale pour une version du jeu antérieure à 2.0, qui ne peut pas l’exécuter.",
   "worldimport.refused.title": "Foreman ne peut pas importer ce fichier",
   "worldimport.retry": "Retour à l’importation",
   "worldimport.gone.title": "Le fichier envoyé a disparu",
