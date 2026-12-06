@@ -246,3 +246,23 @@ func TestSaveDeleteChangedWords(t *testing.T) {
 		t.Errorf("message %q", msg.Key)
 	}
 }
+
+// SPEC 5.8: every form that names a new world takes its length limit from
+// world.MaxWorldName, the limit the server holds it to, not a copy of it.
+func TestWorldNameFieldsUseTheServerLimit(t *testing.T) {
+	for _, f := range []string{"clone", "generate", "import", "worldfile"} {
+		b, err := templateFS.ReadFile("templates/" + f + ".html")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), `required maxlength="{{.MaxName}}"`) || strings.Contains(string(b), `required maxlength="100"`) {
+			t.Errorf("%s.html: the name field's maxlength is not MaxName", f)
+		}
+	}
+	for what, got := range map[string]int{"clone": ClonePage{}.MaxName(), "generate": GenerateForm{}.MaxName(),
+		"import": ImportForm{}.MaxName(), "world file": WorldFilePage{}.MaxName()} {
+		if got != world.MaxWorldName {
+			t.Errorf("%s: MaxName %d, want %d", what, got, world.MaxWorldName)
+		}
+	}
+}

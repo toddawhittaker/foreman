@@ -79,6 +79,9 @@ type Manager struct {
 	// afterSaveDeleteSnapshot is a test seam, called by DeleteSave once its
 	// snapshot is taken. Nil in production.
 	afterSaveDeleteSnapshot func()
+	// beforeSaveDeleteLastCheck is a test seam, called by DeleteSave just
+	// before its last look at the save. Nil in production.
+	beforeSaveDeleteLastCheck func()
 }
 
 // ErrNameTaken is returned when another world already has the name,

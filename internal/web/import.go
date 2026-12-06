@@ -393,6 +393,9 @@ func (f *ImportForm) checkSpaceAge() {
 	}
 }
 
+// MaxName is the longest world name, which the name field allows (SPEC 5.8).
+func (ImportForm) MaxName() int { return world.MaxWorldName }
+
 func (f ImportForm) failed() bool {
 	return !f.SourceError.IsZero() || !f.NameError.IsZero() || !f.VersionError.IsZero() || !f.SpaceAgeError.IsZero()
 }

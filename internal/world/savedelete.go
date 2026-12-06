@@ -37,7 +37,8 @@ type RunningSave func() (loaded string, running bool)
 // DeleteSave removes one save from a world's saves folder (SPEC 5.11). It
 // holds the world, refuses a save still being written and the save the
 // running game loaded, takes the automatic snapshot SPEC 6.2 requires,
-// calls audit, and only then removes the file. A failure before the
+// checks the save is still what the snapshot holds, calls audit, and only
+// then removes the file. A failure before the
 // removal leaves the save where it was. name is only ever a file name in
 // the world's saves folder.
 func (m *Manager) DeleteSave(id, name, by string, running RunningSave, audit func() error) (Snapshot, error) {
@@ -85,11 +86,9 @@ func (m *Manager) DeleteSave(id, name, by string, running RunningSave, audit fun
 	}
 	// The game runs outside the world lock and may have written the save
 	// again since the snapshot; deleting it then would lose what no
-	// snapshot holds (SPEC 6.2). It is checked again just before the remove.
+	// snapshot holds (SPEC 6.2). The early look saves the work below; the
+	// last one comes right before the audit entry and the remove.
 	if err := sameAsSnapshot(root, file, snap); err != nil {
-		return Snapshot{}, err
-	}
-	if err := audit(); err != nil {
 		return Snapshot{}, err
 	}
 	if err := m.checkSnapshotFirst(id, snap); err != nil {
@@ -98,7 +97,14 @@ func (m *Manager) DeleteSave(id, name, by string, running RunningSave, audit fun
 	if err := m.changeableNow(root); err != nil {
 		return Snapshot{}, err
 	}
+	if m.beforeSaveDeleteLastCheck != nil {
+		m.beforeSaveDeleteLastCheck()
+	}
 	if err := sameAsSnapshot(root, file, snap); err != nil {
+		return Snapshot{}, err
+	}
+	// Audit first: a failed entry keeps the file (SPEC 12.9).
+	if err := audit(); err != nil {
 		return Snapshot{}, err
 	}
 	if err := root.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {

@@ -70,8 +70,11 @@ type WorldFilePage struct {
 }
 
 func (WorldFilePage) templateName() string { return "worldfile" }
-func (WorldFilePage) navItem() string      { return PathWorlds }
-func (p WorldFilePage) hasErrors() bool    { return !p.NameError.IsZero() || !p.Error.IsZero() }
+
+// MaxName is the longest world name, which the name field allows (SPEC 5.8).
+func (WorldFilePage) MaxName() int      { return world.MaxWorldName }
+func (WorldFilePage) navItem() string   { return PathWorlds }
+func (p WorldFilePage) hasErrors() bool { return !p.NameError.IsZero() || !p.Error.IsZero() }
 
 // Problems lists the form's field errors.
 func (p WorldFilePage) Problems() []Problem {
