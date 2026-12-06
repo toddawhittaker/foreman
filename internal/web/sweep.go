@@ -19,14 +19,13 @@ const remindEvery = 15 * time.Minute
 // emitter is the part of the notifier the reminders use.
 type emitter interface{ Emit(notify.Message) }
 
-// Sweep deletes sessions idle for longer than idle, audit entries older
-// than the retention setting, and the snapshots of worlds deleted 30 days
-// ago, once at start and then once an hour until ctx ends.
-// Lookup already refuses expired sessions; this only keeps the tables small.
-func (h *Handler) Sweep(ctx context.Context, idle time.Duration) {
+// Sweep deletes idle sessions, audit entries older than the retention
+// setting, and the snapshots of worlds deleted 30 days ago, once at start and
+// then once an hour until ctx ends.
+func (h *Handler) Sweep(ctx context.Context) {
 	// The first sweep runs at start, so a deleted world not yet timed gets
 	// its removal date within seconds (SPEC 6.6).
-	h.srv.sweepOnce(ctx, idle)
+	h.srv.sweepOnce(ctx)
 	t := time.NewTicker(sweepEvery)
 	defer t.Stop()
 	for {
@@ -34,21 +33,13 @@ func (h *Handler) Sweep(ctx context.Context, idle time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			h.srv.sweepOnce(ctx, idle)
+			h.srv.sweepOnce(ctx)
 		}
 	}
 }
 
-func (s *server) sweepOnce(ctx context.Context, idle time.Duration) {
-	n, err := s.store.DeleteSessionsIdleSince(ctx, s.now().Add(-idle))
-	if err != nil {
-		// Foreman stopping cancels ctx mid-query; that is not a fault.
-		if ctx.Err() == nil {
-			s.log.Error("sweep idle sessions", "error", err)
-		}
-	} else {
-		s.log.Debug("swept idle sessions", "count", n)
-	}
+func (s *server) sweepOnce(ctx context.Context) {
+	s.sessions.Sweep(ctx, s.log)
 	s.sweepAudit(ctx)
 	s.sweepPurges(ctx)
 }

@@ -61,6 +61,20 @@ func (f *fakeSessions) DeleteSession(_ context.Context, h string) error {
 	return nil
 }
 
+func (f *fakeSessions) DeleteSessionsIdleSince(_ context.Context, cutoff time.Time) (int64, error) {
+	if f.err != nil {
+		return 0, f.err
+	}
+	var n int64
+	for h, s := range f.rows {
+		if s.lastSeen.Before(cutoff) {
+			delete(f.rows, h)
+			n++
+		}
+	}
+	return n, nil
+}
+
 const idle = 24 * time.Hour
 
 func setup(secure bool) (*SessionManager, *fakeSessions, *fakeClock) {

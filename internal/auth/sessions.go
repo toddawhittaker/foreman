@@ -27,6 +27,7 @@ type Sessions interface {
 	SessionUser(ctx context.Context, tokenHash string) (userID int64, lastSeen time.Time, found bool, err error)
 	TouchSession(ctx context.Context, tokenHash string, now time.Time) error
 	DeleteSession(ctx context.Context, tokenHash string) error
+	DeleteSessionsIdleSince(ctx context.Context, cutoff time.Time) (int64, error)
 }
 
 // SessionManager issues, checks and ends sessions (SPEC 12.8).
