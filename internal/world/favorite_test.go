@@ -392,6 +392,8 @@ func TestFavoriteRename(t *testing.T) {
 	for name, want := range map[string]error{
 		"   ":                                  ErrFavoriteNameEmpty,
 		strings.Repeat("x", MaxFavoriteName+1): ErrFavoriteNameBad,
+		"Club\u202eevil":                       ErrFavoriteNameBad,
+		"Club\u200bstart":                      ErrFavoriteNameBad,
 		"OTHER":                                ErrFavoriteNameTaken,
 	} {
 		if err := f.Rename(ctx, id, name); !errors.Is(err, want) {

@@ -83,6 +83,8 @@ func pageCases() []pageCase {
 		{"all snapshots", "todd", 200, allSnapshotsCase()},
 		{"all snapshots empty", "todd", 200, AllSnapshotsPage{}},
 		{"snapshot delete", "todd", 200, SnapshotDeletePage{WorldID: "base", WorldName: longName, Snapshot: snapshotsCase().Snapshots[0], Frees: 1000, FromAll: true}},
+		{"save delete", "todd", 200, SaveDeletePage{WorldID: "base", WorldName: longName, Save: SaveRow{Name: "_autosave3.zip", Size: 4096, Saved: time.Date(2026, 11, 3, 14, 25, 0, 0, time.UTC), WorldName: longName}, LoadsNext: true}},
+		{"save delete refused", "todd", 409, SaveDeletePage{WorldID: "base", WorldName: "Base", Save: SaveRow{Name: "base.zip", Size: 10}, Error: i18n.M("worlds.saves.delete.nothing", "reason", i18n.M("worlds.saves.delete.in_use"))}},
 		{"snapshot delete rollback", "todd", 409, SnapshotDeletePage{WorldID: "base", WorldName: "Base", Snapshot: snapshotsCase().Snapshots[1], Rollback: "2.0.72", Error: i18n.M("worlds.snapshots.delete.nothing", "reason", msgBusy())}},
 		{"snapshots bulk delete", "todd", 200, bulkDeleteCase()},
 		{"snapshots bulk delete partly done", "todd", 409, bulkDeletePartlyDone()},
@@ -257,6 +259,7 @@ func pageCases() []pageCase {
 		{"account stored", "todd", 200, AccountPage{Source: factorioaccount.Stored, CanStore: true, UpdatedAt: time.Date(2026, 11, 3, 14, 25, 0, 0, time.UTC),
 			UpdatedBy: longName, Return: "/worlds/base/mods", Done: i18n.M("account.done.saved")}},
 		{"account env", "todd", 200, AccountPage{Source: factorioaccount.Env}},
+		{"account remove", "todd", 200, AccountRemovePage{Return: "/worlds"}},
 		{"account unreadable", "todd", 200, AccountPage{Source: factorioaccount.Unreadable, CanStore: true}},
 		{"account no key", "todd", 200, AccountPage{Source: factorioaccount.None}},
 		{"account unreadable without a key", "todd", 200, AccountPage{Source: factorioaccount.Unreadable}},
@@ -825,7 +828,8 @@ func TestVendoredChecksums(t *testing.T) {
 }
 
 // The flags are flag-icons 7.6.0's 4x3 pictures (npm tarball integrity
-// sha512-hir/PsXw...PfC9/BaGSQ==), unchanged, with its MIT licence (STACK 3).
+// sha512-hir/PsXw...PfC9/BaGSQ==), unchanged except es.svg, whose coat of arms
+// is redrawn small (SPEC 22.2), with its MIT licence (STACK 3).
 // They hold nothing active (unsafeSVG), since they are served as images.
 func TestFlagChecksums(t *testing.T) {
 	for _, bad := range []string{`<SCRIPT>`, `<g OnLoad ="x">`, `<foreignObject>`, `<!doctype svg>`, `<!ENTITY a "b">`, `<use href="https://x/y"/>`, `<a xlink:href='javascript:x'>`} {

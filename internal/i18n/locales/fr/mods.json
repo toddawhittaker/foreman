@@ -219,6 +219,7 @@
   "mods.plan.heading.disable": "Désactiver {mod} dans {world} ?",
   "mods.plan.heading.remove": "Retirer {mod} de {world} ?",
   "mods.plan.heading.upload": "Installer le mod envoyé {mod} {version} dans {world} ?",
+  "mods.upload.other_line": "{mod} {version} a été fait pour Factorio {made}, et ce monde utilise Factorio {game}. Le jeu refuse de charger un mod fait pour une autre version, donc le monde ne démarrera pas tant que ce mod ne sera pas mis à jour ou retiré.",
   "mods.plan.heading.change": "Modifier les mods de {world} ?",
   "mods.plan.heading.version": "Changer la version de {mod} dans {world} ?",
   "mods.plan.changed": "Le plan a changé depuis que vous l’avez vu, car les mods de {world} ou le portail de mods ont changé. Rien n’a été modifié. Voici le nouveau plan ; vérifiez-le, puis confirmez à nouveau.",
@@ -328,6 +329,10 @@
   "mods.drops.warning": {
     "one": "La sauvegarde chargée utilise {mods}, que ce changement désactive. Sans lui, le jeu supprime tout ce que {mods} a construit dans le monde.",
     "other": "La sauvegarde chargée utilise {count} mods que ce changement désactive : {mods}. Sans eux, le jeu supprime tout ce qu’ils ont construit dans le monde."
+  },
+  "mods.drops.space_age": {
+    "one": "Space Age est désactivé pour ce monde, et la sauvegarde chargée utilise {mods}. Sans lui, le jeu supprime au prochain démarrage tout ce que {mods} a construit dans le monde.",
+    "other": "Space Age est désactivé pour ce monde, et la sauvegarde chargée utilise {count} de ses mods : {mods}. Sans eux, le jeu supprime au prochain démarrage tout ce qu'ils ont construit dans le monde."
   },
   "mods.drops.confirm_missing": {
     "one": "Cochez la case pour confirmer que le jeu supprime ce que ce mod a construit, ou annulez.",

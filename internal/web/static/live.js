@@ -131,8 +131,10 @@
   // A player's actions are a details element in the players region. Its
   // open state and the button inside it that had focus are copied to the
   // new row with the same id, so an update to the list does not close the
-  // row in the admin's hands. A player who left takes their row with them;
-  // focus then goes to the players heading (DESIGN 8.12).
+  // row in the admin's hands. A player who leaves keeps their row, now with
+  // the actions an offline player has: focus stays on the same control when
+  // it is still there, such as Ban, else on the row's summary. Only a row
+  // that is gone sends focus to the players heading (DESIGN 8.12).
   // The keys of the result toasts this page has shown, from its load on.
   const shownToasts = new Set(Array.from(document.querySelectorAll("[data-toast-key]"), (t) => t.getAttribute("data-toast-key")));
   // Whether the stream's next sentence carries a result's words: an update
@@ -141,6 +143,7 @@
   let resultSaid = false;
   let held = null;
   let heldFocus = "";
+  let heldRow = "";
   let openRows = [];
   document.addEventListener("htmx:sseBeforeMessage", (e) => {
     // The server's sentence is read out here rather than swapped in, so it
@@ -177,6 +180,7 @@
     if (e.target.getAttribute("sse-swap") === "strip") return;
     held = e.target.contains(document.activeElement) ? e.target : null;
     heldFocus = held ? document.activeElement.id : "";
+    heldRow = held ? (document.activeElement.closest("details[id]")?.id ?? "") : "";
     openRows = Array.from(e.target.querySelectorAll("details[open][id]"), (d) => d.id);
   });
   document.addEventListener("htmx:sseMessage", (e) => {
@@ -189,6 +193,9 @@
     held = null;
     const again = heldFocus && document.getElementById(heldFocus);
     if (again && e.target.contains(again)) again.focus({ preventScroll: true });
+    if (e.target.contains(document.activeElement)) return;
+    const row = heldRow && document.getElementById(heldRow);
+    if (row && e.target.contains(row)) row.querySelector(":scope > summary")?.focus({ preventScroll: true });
     if (e.target.contains(document.activeElement)) return;
     const heading = e.target.getAttribute("sse-swap") === "players" ? "players-heading" : "control-heading";
     document.getElementById(heading)?.focus();

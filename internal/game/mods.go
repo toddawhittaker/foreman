@@ -221,7 +221,7 @@ func (c *Controller) modsLocked(ctx context.Context, o *opRun, by Actor, op ModO
 	o.done(StepApplyMods)
 
 	if !wasRunning {
-		c.worlds.ContinueModRunHeld(id, snap)
+		c.worlds.ContinueModRunHeld(id, snap, op.ConfirmedDrops)
 		o.skip(StepCheck)
 		o.skip(launchSteps...)
 		return staged, nil
@@ -231,7 +231,7 @@ func (c *Controller) modsLocked(ctx context.Context, o *opRun, by Actor, op ModO
 		return staged, err
 	}
 	o.done(StepCheck)
-	return staged, c.launchLocked(ctx, o)
+	return staged, c.launchLocked(ctx, o, by)
 }
 
 // precheckMods is the pre-start check after a mod change. A problem about
@@ -246,8 +246,10 @@ func (c *Controller) precheckMods(id string, drops []string, before []world.Prob
 	if err != nil {
 		return err
 	}
+	// The run marker's drops apply only to a stopped world, so a running
+	// world's change passes its own confirmed drops here.
 	check.Problems = slices.DeleteFunc(check.Problems, func(p world.Problem) bool {
-		return confirmedDrop(p, drops) || ranWith(p, before)
+		return world.DropConfirmed(p, drops) || ranWith(p, before)
 	})
 	return c.allowStart(check, StartOptions{})
 }
@@ -267,13 +269,6 @@ func ranWith(p world.Problem, before []world.Problem) bool {
 // subset reports whether every name in a is in b.
 func subset(a, b []string) bool {
 	return !slices.ContainsFunc(a, func(n string) bool { return !slices.Contains(b, n) })
-}
-
-func confirmedDrop(p world.Problem, drops []string) bool {
-	if p.Kind != world.ProblemModDisabled && p.Kind != world.ProblemModMissing {
-		return false
-	}
-	return len(p.Mods) > 0 && !slices.ContainsFunc(p.Mods, func(m string) bool { return !slices.Contains(drops, m) })
 }
 
 // downloadMods fetches each release into a staged file and returns the

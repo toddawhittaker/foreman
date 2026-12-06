@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -606,7 +607,14 @@ func (s *server) handleNewMapSave(w http.ResponseWriter, r *http.Request, u stor
 	}
 	msg, err := s.saveNewMap(r.Context(), actor(u), p.World, files, p.Form.MapForm)
 	if err != nil {
-		s.fail(w, r, "save the world's map settings", err)
+		saved, failed := newMapPartial(err, files)
+		if len(saved) == 0 || len(failed) == 0 {
+			s.fail(w, r, "save the world's map settings", err)
+			return
+		}
+		s.log.Error("save the world's map settings", "world", p.World.ID, "saved", saved, "failed", failed, "error", err)
+		p.SaveError = i18n.M("newmap.error.partial", "saved", strings.Join(saved, ", "), "failed", strings.Join(failed, ", "))
+		s.page(w, r, http.StatusInternalServerError, u.Username, p)
 		return
 	}
 	if !msg.IsZero() {
@@ -654,4 +662,27 @@ func (s *server) saveNewMap(ctx context.Context, by game.Actor, sum world.Summar
 	}
 	s.audit(ctx, by, AuditNewMap, id, newMapDetail(f, sum.GameVersion))
 	return i18n.Msg{}, nil
+}
+
+// newMapPartial names, from the writer's own account, the files a failed
+// save of the map settings wrote and those it did not: they are written one
+// at a time, so a fault part way leaves the first one saved (SPEC 5.6,
+// 11.3). Both are empty unless the writer wrote one.
+func newMapPartial(err error, files world.NewMapFiles) (saved, failed []string) {
+	pw, ok := errors.AsType[*world.PartialWriteError](err)
+	if !ok {
+		return nil, nil
+	}
+	for _, f := range []struct {
+		name string
+		data []byte
+	}{{world.MapGenSettingsFile, files.MapGenSettings}, {world.MapSettingsFile, files.MapSettings}} {
+		switch {
+		case slices.Contains(pw.Written, f.name):
+			saved = append(saved, f.name)
+		case len(f.data) > 0:
+			failed = append(failed, f.name)
+		}
+	}
+	return saved, failed
 }

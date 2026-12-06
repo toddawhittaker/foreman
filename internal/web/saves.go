@@ -43,6 +43,7 @@ func (s *server) saveRoutes() {
 	s.handleUpload("POST "+patternSaves, withFraming(s.saveUploadLimit), s.requireUser(s.guardUpload(s.handleSaveUpload)))
 	s.handleLong("GET "+patternSave, s.requireUser(s.handleSaveDownload))
 	s.mux.HandleFunc("POST "+patternLoadSave, s.requireUser(s.handleLoadSave))
+	s.saveDeleteRoutes()
 }
 
 // SaveRow is one row of the saves table.
@@ -58,6 +59,9 @@ type SaveRow struct {
 	// LoadValue is what the row's "Load next" button posts: the save's name,
 	// or empty on the newest row, so later autosaves still win (SPEC 7.11).
 	LoadValue string
+	// DeleteHref is the row's delete confirmation, "" for the save the
+	// running game loaded and while no save can be deleted (SPEC 5.11).
+	DeleteHref string
 }
 
 // ButtonID is the row's "Load next" button id: a hash of the save's file
@@ -91,9 +95,14 @@ type SavesPage struct {
 	LoadSave string
 	// LoadMissing is true when the chosen save is no longer in the folder.
 	LoadMissing bool
-	// Uploaded and Chosen report what the last request did.
+	// DeleteBlocked is true while a game runs whose loaded save Foreman
+	// cannot tell: any delete would be refused, so no row offers one.
+	DeleteBlocked bool
+	// Uploaded and Chosen report what the last request did; Deleted is the
+	// toast after a save was deleted.
 	Uploaded string
 	Chosen   bool
+	Deleted  []Toast
 
 	UploadError i18n.Msg
 	LoadError   i18n.Msg
@@ -144,17 +153,19 @@ func loadSavePath(id string) string { return worldURL(patternLoadSave, id) }
 // buildSavesPage reads a world and lays out its page. all shows every save
 // instead of the newest maxListRows.
 func (s *server) buildSavesPage(id string, all bool) (SavesPage, error) {
+	inUse, running := s.runningSave(id)()
 	list, err := s.worlds.Saves(id)
 	if err != nil {
 		return SavesPage{}, err
 	}
 	p := SavesPage{
-		WorldName: list.WorldName,
-		WorldHref: worldPath(id),
-		SavesHref: savesPath(id),
-		LoadHref:  loadSavePath(id),
-		Newer:     list.Newer,
-		LoadSave:  list.LoadSave,
+		DeleteBlocked: running && inUse == "" && !list.Newer,
+		WorldName:     list.WorldName,
+		WorldHref:     worldPath(id),
+		SavesHref:     savesPath(id),
+		LoadHref:      loadSavePath(id),
+		Newer:         list.Newer,
+		LoadSave:      list.LoadSave,
 	}
 	chosen := chosenIndex(list)
 	p.LoadMissing = list.LoadSave != "" && chosen < 0
@@ -178,6 +189,9 @@ func (s *server) buildSavesPage(id string, all bool) (SavesPage, error) {
 		}
 		if i > 0 {
 			row.LoadValue = sv.Name
+		}
+		if !list.Newer && (!running || (inUse != "" && sv.Name != inUse)) {
+			row.DeleteHref = saveDeletePath(id, sv.Name)
 		}
 		p.Rows = append(p.Rows, row)
 	}
@@ -232,6 +246,7 @@ func (s *server) handleSaves(w http.ResponseWriter, r *http.Request, u store.Use
 			p.Uploaded = name
 		}
 		p.Chosen = q.Get("chosen") != ""
+		p.Deleted = s.deletedSaveToast(r.PathValue("id"), q, p.Rows)
 	})
 }
 

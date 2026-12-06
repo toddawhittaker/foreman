@@ -24,6 +24,8 @@
   "worldimport.button": "Importar mundo",
   "worldimport.error.bad": "Foreman no puede leer este archivo de mundo. Puede estar dañado, cortado o no haber sido exportado por Foreman.",
   "worldimport.error.newer": "Una versión más reciente de Foreman creó este archivo de mundo, así que esta versión no puede leerlo. Actualiza Foreman e inténtalo de nuevo.",
+  "worldimport.error.game_version": "Este archivo de mundo es para una versión del juego que Foreman no puede ejecutar. Foreman ejecuta Factorio 1.1, 2.0 y 2.1.",
+  "worldimport.error.space_age_old": "Este archivo de mundo activa Space Age para una versión del juego anterior a la 2.0, que no puede ejecutarlo.",
   "worldimport.refused.title": "Foreman no puede importar este archivo",
   "worldimport.retry": "Volver a Importar",
   "worldimport.gone.title": "El archivo subido ya no está",

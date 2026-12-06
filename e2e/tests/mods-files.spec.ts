@@ -46,6 +46,22 @@ test.describe("upload a mod zip", () => {
     await expect(row).not.toContainText("Disabled");
   });
 
+  // SPEC 7.4, 9.5: the game refuses a mod made for another game line, so the
+  // plan warns before the install, naming the mod and both versions.
+  test("a zip made for another Factorio version is warned about before the install", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    await setUpModsWorld(page, foreman, fakeGame!, world);
+    const oldZip = makeZip({ "old-mod_1.0.0/info.json": JSON.stringify({ name: "old-mod", version: "1.0.0", factorio_version: "1.1" }) });
+    await page.goto("/worlds/base/mods");
+    await openModTools(page);
+    await page.locator("#mod-upload > summary").click();
+    await page.locator("#mod-file").setInputFiles({ name: "old-mod_1.0.0.zip", mimeType: "application/zip", buffer: oldZip });
+    await page.getByRole("button", { name: "Upload mod", exact: true }).click();
+    const warning = page.locator("#plan-upload-version");
+    await expect(warning).toContainText(`old-mod 1.0.0 was made for Factorio 1.1, and this world runs Factorio ${version20}.`);
+    expect((await warning.boundingBox())!.y).toBeLessThan((await page.locator("#act-apply").boundingBox())!.y);
+    await checkPage(page);
+  });
+
   test("a file that is not a mod zip is refused on the Mods tab, with the error summary", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
     await setUpModsWorld(page, foreman, fakeGame!, world);
     await page.goto("/worlds/base/mods");

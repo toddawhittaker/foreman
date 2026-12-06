@@ -48,6 +48,9 @@ func (g *Game) SetCrashLoop(name string, on bool) {
 	g.mu.Lock()
 	b := g.behave[name]
 	b.crashLoop = on
+	if !on {
+		b.crashLoopNext = false
+	}
 	g.behave[name] = b
 	g.mu.Unlock()
 	if !on {
@@ -56,6 +59,18 @@ func (g *Game) SetCrashLoop(name string, on bool) {
 	if in, err := g.running(name); err == nil {
 		g.died(in, 1, false)
 	}
+}
+
+// SetCrashLoopFromNextStart arms the crash loop for the next start of the
+// named container, and leaves a game that is running now alone. It is how a
+// test makes the restart after a change fail, without turning the loop on
+// while the old game is still up. SetCrashLoop(name, false) turns it off.
+func (g *Game) SetCrashLoopFromNextStart(name string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	b := g.behave[name]
+	b.crashLoopNext = true
+	g.behave[name] = b
 }
 
 // Join adds a player to the game, with the line the game logs. The log

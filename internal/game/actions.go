@@ -168,7 +168,7 @@ func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartO
 	if err := c.anywaySnapshot(o, by, check); err != nil {
 		return end(err)
 	}
-	return end(c.launchLocked(ctx, o))
+	return end(c.launchLocked(ctx, o, by))
 }
 
 // startAsk is a Start in progress, from when it is asked until it returns.
@@ -309,7 +309,7 @@ func (c *Controller) startLocked(ctx context.Context, o *opRun, by Actor, opts S
 	if err := c.checkLocked(ctx, o, by, opts); err != nil {
 		return err
 	}
-	return c.launchLocked(ctx, o)
+	return c.launchLocked(ctx, o, by)
 }
 
 // checkLocked runs the pre-start check, reads the save's players when they

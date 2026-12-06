@@ -137,13 +137,8 @@ func checkFavoriteName(name string) (string, error) {
 	if name == "" {
 		return "", ErrFavoriteNameEmpty
 	}
-	if !utf8.ValidString(name) || utf8.RuneCountInString(name) > MaxFavoriteName {
+	if !nameShapeOK(name, MaxFavoriteName) {
 		return "", ErrFavoriteNameBad
-	}
-	for _, r := range name {
-		if unicode.IsControl(r) {
-			return "", ErrFavoriteNameBad
-		}
 	}
 	return name, nil
 }

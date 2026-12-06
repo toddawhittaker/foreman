@@ -187,6 +187,7 @@
   "server.step.apply_mods": "Cambiar los mods",
   "server.done.box": "{message} Terminado a las {time}.",
   "server.done.stop": "El servidor está detenido.",
+  "server.done.restart_scheduled": "Reiniciado según la programación de reinicios.",
   "server.cancel_stop": "Cancelar la detención",
   "server.op.start_refused": "Inicio rechazado",
   "server.op.start_failed": "El inicio falló",

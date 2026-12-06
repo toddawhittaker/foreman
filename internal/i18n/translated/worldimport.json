@@ -1,7 +1,9 @@
 {
   "worldimport.button": "1d297bb5",
   "worldimport.error.bad": "f04d59aa",
+  "worldimport.error.game_version": "7580376e",
   "worldimport.error.newer": "4325b35f",
+  "worldimport.error.space_age_old": "72026854",
   "worldimport.fact.loads": "61dd545a",
   "worldimport.fact.made_by": "3d444a10",
   "worldimport.fact.mod_files": "58ad315a",

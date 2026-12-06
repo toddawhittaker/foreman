@@ -95,6 +95,10 @@ type ServerPage struct {
 	// Lists is what the player rows read from the world's lists while the
 	// game runs (DESIGN 8.12).
 	Lists PlayerLists
+	// OfflineActions is true when the rows of players who are not online
+	// offer ban, unban and admin: through the running game, or the world's
+	// list files while no game runs (SPEC 8.2, 8.3).
+	OfflineActions bool
 	// Schedule is where the restart schedule stands (DESIGN 8.15).
 	Schedule schedule.State
 	// StopSeconds is the stop countdown setting, which the go-ahead box of a
@@ -1077,6 +1081,12 @@ type PlayerLists struct {
 	// its names, lower-cased.
 	WhitelistKept bool
 	Whitelisted   map[string]bool
+	// Banned holds the ban list's names, lower-cased, for the rows of
+	// players who are not online; BansKnown is false when it was not read
+	// or could not be, and BansUnreadable says it could not be.
+	Banned         map[string]bool
+	BansKnown      bool
+	BansUnreadable bool
 }
 
 // PlayerRow is one row of the players table.
@@ -1120,7 +1130,7 @@ func (t PlayerTable) rows(p ServerPage) []PlayerRow {
 // AdminListUnreadable says the players panel's rows offer no Make admin or
 // Remove admin because the admin list could not be read (SPEC 8.2, 8.3).
 func (p ServerPage) AdminListUnreadable() bool {
-	return p.Lists.AdminsUnreadable && slices.ContainsFunc(p.PlayerRows(), func(r PlayerRow) bool { return r.Actions })
+	return p.Lists.AdminsUnreadable && (slices.ContainsFunc(p.PlayerRows(), func(r PlayerRow) bool { return r.Actions }) || p.offlineActs())
 }
 
 // PlayerRows are the rows of the table the page shows.
@@ -1200,6 +1210,8 @@ func (s *server) readPlayerLists(ctx context.Context, id string) PlayerLists {
 	var l PlayerLists
 	l.Admins, l.AdminsKnown = s.readNameList(id, world.ServerAdminListFile, gamesettings.ParseAdminList)
 	l.AdminsUnreadable = !l.AdminsKnown
+	l.Banned, l.BansKnown = s.readBanNames(id)
+	l.BansUnreadable = !l.BansKnown
 	kept, err := s.game.WhitelistKept(ctx, id)
 	if err != nil {
 		s.log.Warn("read whitelist switch of the running game", "world", id, "error", err)

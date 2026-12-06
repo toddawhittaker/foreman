@@ -1,6 +1,6 @@
 {{define "title"}}{{t "worlds.snapshots.title" "world" .Page.WorldName}}{{end}}
 
-{{define "scripts"}}<script src="{{static "ticks.js"}}" defer></script>{{end}}
+{{define "scripts"}}<script src="{{static "ticks.js"}}" defer></script><script src="{{static "snapshotrule.js"}}" defer></script>{{end}}
 
 {{define "head-crumb"}}{{with .Page}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .Tabs.Path .WorldName "" (t "worlds.world.snapshots"))}}{{end}}{{end}}
 {{define "head-title"}}{{with .Page}}{{.WorldName}}{{if .Active}} <span class="badge badge--active">{{t "worlds.badge.active"}}</span>{{end}}{{end}}{{end}}
@@ -38,6 +38,10 @@
 {{- if .Snapshots}}
 <form method="post" action="{{.BulkPath}}" class="panel" aria-labelledby="list-heading">
   <input type="hidden" name="world" value="{{.WorldID}}">
+  {{- /* With script, the rule is posted in place of the names it covers (snapshotrule.js); without, every ticked box is posted by name. */}}
+  {{- with .Rule}}
+  <input type="hidden" name="rule" value="{{.}}" disabled data-rule>
+  {{- end}}
   <div class="group__head">
     <h2 id="list-heading">{{t "worlds.snapshots.list"}}</h2>
     <button type="submit" class="button" id="select-automatic" name="select" value="{{.SelectAll}}" formaction="{{.SelectPath}}" hx-post="{{.SelectPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>{{t "worlds.snapshots.select_automatic"}}</button>
@@ -65,7 +69,7 @@
       {{- range .Snapshots}}
       <tr role="row">
         <td role="cell">
-          <label class="check"><input type="checkbox" name="snap" value="{{$.Page.BulkValue .Name}}"{{if index $.Page.Ticked .Name}} checked{{end}}><span class="snap-name">{{with snapReason .}}<span class="snap-kind">{{.}}</span><br>{{end}}{{snapLabel .}}<span class="visually-hidden"> {{tHTML "worlds.snapshots.taken_note" "when" (momentUTCSeconds .TakenAt)}}</span></span></label>
+          <label class="check"><input type="checkbox" name="snap" value="{{$.Page.BulkValue .Name}}"{{if index $.Page.Ticked .Name}} checked{{end}}{{if index $.Page.Ruled .Name}} data-ruled{{end}}><span class="snap-name">{{with snapReason .}}<span class="snap-kind">{{.}}</span><br>{{end}}{{snapLabel .}}<span class="visually-hidden"> {{tHTML "worlds.snapshots.taken_note" "when" (momentUTCSeconds .TakenAt)}}</span></span></label>
           {{- /* On a phone: the age and size on one line, the rest folded under Details (DESIGN 8.3). */}}
           <p class="snap-meta"><time datetime="{{isoTime .TakenAt}}" data-age-only>{{utc .TakenAt}}</time><span>{{bytes .DiskSize}}</span></p>
           <details class="disclosure snap-details">

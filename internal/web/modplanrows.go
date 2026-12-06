@@ -130,9 +130,6 @@ type ConflictRow struct {
 // Conflicts words the plan's conflicts, each with its fix.
 func (p ModPlanPage) Conflicts() []ConflictRow {
 	out := make([]ConflictRow, 0, len(p.Plan.Conflicts)+1)
-	if v := p.Form.FavoriteVersion; v != "" {
-		out = append(out, ConflictRow{Text: i18n.M("favorites.review.unsupported_version", "version", v)})
-	}
 	var offered []string
 	for _, c := range p.Plan.Conflicts {
 		row := ConflictRow{Text: p.conflictText(c)}

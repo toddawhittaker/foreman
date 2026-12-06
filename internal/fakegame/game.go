@@ -76,9 +76,11 @@ const SelfAddress = "10.250.0.2/24"
 // behaviour is what the hooks set for a container name. It outlives the
 // container, because Foreman makes a new container for every start.
 type behaviour struct {
-	crashLoop  bool // every start fails to load its save
-	rconRefuse bool // RCON logins are refused
-	saveHangs  bool // /server-save never finishes
+	crashLoop bool // every start fails to load its save
+	// crashLoopNext turns crashLoop on at the next start, and itself off.
+	crashLoopNext bool
+	rconRefuse    bool // RCON logins are refused
+	saveHangs     bool // /server-save never finishes
 	// blankTime makes /time answer with an empty line, as a real game does
 	// on a map that has not yet run a second (internal/game's real-game
 	// test, step 4).

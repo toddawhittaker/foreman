@@ -252,7 +252,13 @@ func (s *server) mcpDeleteSnapshots(ctx context.Context, req *mcp.CallToolReques
 			var deleted []string
 			var stayed []world.SnapshotRef
 			var failures map[world.SnapshotRef]i18n.Msg
-			finished, err := s.mcpDetached(ctx, func(ctx context.Context) error {
+			var ids []string
+			for _, it := range p.Items {
+				if !slices.Contains(ids, it.WorldID) {
+					ids = append(ids, it.WorldID)
+				}
+			}
+			finished, err := s.mcpDetached(ctx, AuditSnapshotDelete, ids, func(ctx context.Context) error {
 				deleted, stayed, failures, _ = s.deleteBulk(ctx, by, p, s.bulkFailure)
 				// The call may have stopped waiting, so what stayed is logged here.
 				// The reasons are plain words, never secrets.

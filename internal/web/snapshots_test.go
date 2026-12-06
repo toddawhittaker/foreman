@@ -125,3 +125,42 @@ func TestSnapshotRoutesRefuseBadInput(t *testing.T) {
 	}
 	hn.wantRedirect(hn.get(snapshotsPath(id)), signInAfter(snapshotsPath(id)))
 }
+
+// SPEC 6.5, 6.12: the restore page states the snapshot's size as the lists
+// do, every file counted, snapshot.json included; for a live world and a
+// deleted one alike.
+func TestRestorePageSizeMatchesTheLists(t *testing.T) {
+	hn := newHarness(t, nil)
+	c := hn.signIn()
+	_, id := hn.seedTwo()
+	if _, err := hn.worlds.TakeSnapshot(id, "Sized", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	// check compares the world's newest snapshot on the list and on its
+	// restore page.
+	check := func(state string) {
+		t.Helper()
+		count, err := hn.worlds.CountWorldSnapshots(id)
+		if err != nil || len(count.Snapshots()) == 0 {
+			t.Fatalf("%s: count: %v", state, err)
+		}
+		snap := count.Snapshots()[0]
+		listed := snap.DiskSize()
+		if listed <= snap.Size() {
+			t.Fatalf("%s: the test needs a snapshot.json that adds to the size", state)
+		}
+		if body := hn.get(PathSnapshots, withCookie(c)).Body.String(); !strings.Contains(body, world.FormatBytes(listed)) {
+			t.Fatalf("%s: the list does not show %s", state, world.FormatBytes(listed))
+		}
+		want := "in this snapshot (" + world.FormatBytes(listed) + ")"
+		if body := hn.get(restorePath(id, snap.Name), withCookie(c)).Body.String(); !strings.Contains(body, want) {
+			t.Errorf("%s: the restore page does not say %q:\n%s", state, want, body)
+		}
+	}
+	check("live world")
+	hn.clock.Advance(time.Minute)
+	if err := hn.worlds.Delete(t.Context(), id, "Second", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	check("deleted world")
+}

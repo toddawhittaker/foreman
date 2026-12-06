@@ -2,6 +2,7 @@ import { test, expect, checkPage, createAdmin, seedWorld, image21, live, stateBa
 import type { Page } from "@playwright/test";
 import { readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 // The autosave tidy after the slot count goes down (SPEC 11.6): the
 // settings preview says what the next start will do, and the start does it
@@ -56,6 +57,17 @@ test("lowering the slots says what the next start keeps and removes, and the sta
   await page.goto("/worlds/base/snapshots");
   await expect(page.getByText("Before autosave tidy").first()).toBeVisible();
   await checkPage(page);
+
+  // The person who started the game is credited, not Foreman.
+  const snapDir = join(foreman.dataDir, "snapshots", "base");
+  const manifests = readdirSync(snapDir).map((n) => JSON.parse(readFileSync(join(snapDir, n, "snapshot.json"), "utf8")));
+  expect(manifests.filter((m) => m.reason === "autosaves").map((m) => m.taken_by)).toEqual(["admin"]);
+  const db = new DatabaseSync(join(foreman.dataDir, "foreman.db"));
+  try {
+    expect(db.prepare("SELECT username FROM audit_log WHERE action = 'autosave-tidy'").all().map((r) => r.username)).toEqual(["admin"]);
+  } finally {
+    db.close();
+  }
 });
 
 test("raising the slots shows no tidy note", async ({ page, foreman }) => {

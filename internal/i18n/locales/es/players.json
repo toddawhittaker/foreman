@@ -33,5 +33,10 @@
   "players.error.rcon": "El juego de {world} no respondió por RCON, así que Foreman no puede saber si se hizo el cambio para {name}. Revisa la lista y vuelve a intentarlo.",
   "players.error.not_running": "El servidor de {world} no está en marcha, así que no se puede enviar nada al juego.",
   "players.error.whitelist_off": "El servidor de {world} se inició con la lista blanca desactivada, así que el juego no conservaría este cambio. Edita la lista blanca en la pestaña Configuración del juego.",
-  "players.error.failed": "No se pudo enviar el cambio al juego de {world}. Vuelve a intentarlo."
+  "players.error.failed": "No se pudo enviar el cambio al juego de {world}. Vuelve a intentarlo.",
+  "players.ban.snapshot_first": "Tomar primero una instantánea de la configuración del mundo. El juego no está en marcha, así que Foreman escribe la lista de baneados.",
+  "players.error.list_broken": "No se ha cambiado a {name} en {world}: el archivo de la lista del mundo no se puede leer. Corrígelo en la pestaña Configuración del juego del mundo.",
+  "players.row.unban": "Desbanear",
+  "players.row.banned": "Baneado",
+  "players.row.banlist_unreadable": "Foreman no puede leer la lista de baneados, server-banlist.json, así que no se ofrecen «Banear» ni «Desbanear» para los jugadores que no están conectados. Los detalles están en el registro de Foreman."
 }

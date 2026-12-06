@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -458,5 +459,60 @@ func TestSaveAdminListWithNoChangeSendsNothing(t *testing.T) {
 		if strings.HasPrefix(c, "/promote") || strings.HasPrefix(c, "/demote") {
 			t.Errorf("sent %q", c)
 		}
+	}
+}
+
+// A player action saved as a list file is named in the audit entry, as a
+// live one is, with the world's secrets masked (SPEC 12.9, 14.8).
+func TestSaveSettingsDetailNamesThePlayerAction(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.settingsWorld("Stopped")
+	_, err := r.c.SaveSettings(context.Background(), id, admin, []SettingsChange{{
+		File: world.ServerBanListFile, Data: []byte(`[{"username": "bob", "reason": "said old-secret"}]`),
+		SeenHash: r.seen(id, world.ServerBanListFile), Detail: "ban bob: said old-secret",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := r.audit.list()
+	if len(entries) != 1 || entries[0].Detail != world.ServerBanListFile+": ban bob: said ••••" {
+		t.Fatalf("audit %+v", entries)
+	}
+}
+
+// The RCON password is masked in a list save's detail too, read without
+// creating its file (SPEC 14.8).
+func TestSaveSettingsDetailMasksTheRCONPassword(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.settingsWorld("Stopped")
+	r.writeFile(id, world.RCONPasswordFile, []byte("rcon-pw-4471\n"))
+	_, err := r.c.SaveSettings(context.Background(), id, admin, []SettingsChange{{
+		File: world.ServerBanListFile, Data: []byte(`[{"username": "bob", "reason": "rcon-pw-4471"}]`),
+		SeenHash: r.seen(id, world.ServerBanListFile), Detail: "ban bob: rcon-pw-4471",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := r.audit.list()
+	if len(entries) != 1 || entries[0].Detail != world.ServerBanListFile+": ban bob: ••••" {
+		t.Fatalf("audit %+v", entries)
+	}
+}
+
+// A world with no RCON password file gets none from a list save.
+func TestSaveSettingsDetailCreatesNoRCONPassword(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.settingsWorld("Stopped")
+	if _, err := r.c.SaveSettings(context.Background(), id, admin, []SettingsChange{{
+		File: world.ServerBanListFile, Data: []byte(`["bob"]`),
+		SeenHash: r.seen(id, world.ServerBanListFile), Detail: "ban bob",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(r.worlds.Dirs().Worlds, id, world.RCONPasswordFile)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the save made an RCON password file: %v", err)
+	}
+	if e := r.audit.list(); len(e) != 1 || e[0].Detail != world.ServerBanListFile+": ban bob" {
+		t.Errorf("audit %+v", e)
 	}
 }

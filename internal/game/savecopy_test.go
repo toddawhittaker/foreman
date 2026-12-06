@@ -722,7 +722,7 @@ func TestLaunchCancelsARunningRead(t *testing.T) {
 	ch := r.ask(context.Background(), testSaveCopyMod)
 	r.waitRunning()
 	ctx, o := r.c.beginOp(context.Background(), r.c.world(r.id), AuditStart, startSteps(StartOptions{}))
-	if err := o.end(r.c.launchLocked(ctx, o)); err != nil {
+	if err := o.end(r.c.launchLocked(ctx, o, Actor{})); err != nil {
 		t.Fatal(err)
 	}
 	if out := r.outcome(ch); !errors.Is(out.err, context.Canceled) {

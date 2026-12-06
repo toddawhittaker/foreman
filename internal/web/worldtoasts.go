@@ -58,7 +58,7 @@ func (p SavesPage) toasts() []Toast {
 		}
 		ts = append(ts, chosen)
 	}
-	return ts
+	return append(ts, p.Deleted...)
 }
 
 // deletedToast sums up the snapshots a delete removed: the one by its time,

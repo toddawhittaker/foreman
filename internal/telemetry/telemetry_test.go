@@ -65,8 +65,8 @@ func TestFixedSeriesStartAtZero(t *testing.T) {
 	if n := seriesCount("foreman_upstream_requests_total"); n != 12 {
 		t.Errorf("upstream series = %d; want 4 services by 3 results", n)
 	}
-	if n := seriesCount("foreman_scheduled_restarts_total"); n != 4 {
-		t.Errorf("scheduled restart series = %d, want 4", n)
+	if n := seriesCount("foreman_scheduled_restarts_total"); n != 6 {
+		t.Errorf("scheduled restart series = %d, want 6: done, skipped, cancelled, missed, failed and refused", n)
 	}
 	if n := seriesCount("foreman_signin_refused_total"); n != 5 {
 		t.Errorf("sign-in refusal series = %d, want 5", n)

@@ -130,6 +130,7 @@
   "server.done.close": "7a8bead4",
   "server.done.dismiss_undo": "412f958e",
   "server.done.mods_short": "7263e6e3",
+  "server.done.restart_scheduled": "05cb118b",
   "server.done.restore": "069489ae",
   "server.done.restore_short": "ade7548c",
   "server.done.rollback": "de4eb833",

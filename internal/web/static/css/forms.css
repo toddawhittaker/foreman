@@ -197,7 +197,9 @@
 }
 
 /* The mod review (DESIGN 8.11): a tick grows the changes below every control,
-   so nothing moves; on a wide screen the choices take the first column. */
+   so nothing moves. On a wide screen the controls (choices, steps, buttons)
+   hold the first column and the changes the second, with or without choices,
+   so an offer coming or going never moves a version list sideways. */
 .confirm__main,
 .confirm__changes,
 .confirm__side,
@@ -209,42 +211,38 @@
 }
 
 @container (min-width: 64rem) {
-  .confirm form:has(> .confirm__main) {
+  .confirm form:has(> .confirm__changes):has(> :is(.confirm__main, .confirm__side, .confirm__act)) {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
     column-gap: var(--space-6);
     align-items: start;
   }
 
-  .confirm form > .confirm__main {
+  .confirm form:has(> .confirm__changes) > :is(.confirm__main, .confirm__side, .confirm__act) {
     grid-column: 1;
-    grid-row: 1 / span 3;
-    align-self: stretch;
-    padding-inline-end: var(--space-6);
-    border-inline-end: var(--border-width) solid var(--color-line);
   }
 
-  .confirm form:has(> .confirm__main) > :is(.confirm__side, .confirm__changes, .confirm__act) {
+  .confirm form:has(> :is(.confirm__main, .confirm__side, .confirm__act)) > .confirm__changes {
     grid-column: 2;
-  }
-
-  .confirm form:has(> :is(.confirm__changes, .confirm__side)):not(:has(> .confirm__main)) {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    column-gap: var(--space-6);
-    align-items: start;
-  }
-
-  .confirm form:not(:has(> .confirm__main)) > .confirm__changes {
-    grid-column: 1;
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 4;
     align-self: stretch;
-    padding-inline-end: var(--space-6);
-    border-inline-end: var(--border-width) solid var(--color-line);
+    padding-inline-start: var(--space-6);
+    border-inline-start: var(--border-width) solid var(--color-line);
   }
 
-  .confirm form:not(:has(> .confirm__main)) > :is(.confirm__side, .confirm__act) {
-    grid-column: 2;
+  /* The controls' column is the narrow one, so Cancel wraps its own words
+     rather than leave the button's row (DESIGN 7.1). */
+  .confirm form:has(> .confirm__changes) > .confirm__act > .actions {
+    flex-wrap: nowrap;
+  }
+
+  .confirm form:has(> .confirm__changes) > .confirm__act > .actions > a:not(.button) {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
+
+  .confirm form:has(> .confirm__changes) > .confirm__act > .actions > .button {
+    flex: none;
   }
 }
 

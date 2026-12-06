@@ -604,6 +604,13 @@ func (h *settingsHandlers) saveFailed(w http.ResponseWriter, r *http.Request, u 
 	var saved, failed []string
 	if pe, ok := errors.AsType[*game.PartialSaveError](err); ok {
 		saved, failed = pe.Saved, pe.Failed
+	} else if pw, ok := errors.AsType[*world.PartialWriteError](err); ok {
+		saved = pw.Written
+		for _, f := range c.Files {
+			if !slices.Contains(saved, f.File) {
+				failed = append(failed, f.File)
+			}
+		}
 	}
 	rest := &pendingChange{UserID: c.UserID, WorldID: c.WorldID, Raw: c.Raw, Form: c.Form, Section: c.Section}
 	for _, f := range c.Files {
@@ -628,6 +635,10 @@ func (h *settingsHandlers) saveFailed(w http.ResponseWriter, r *http.Request, u 
 	p := h.formPage(r.Context(), sw, sw.formText(), sw.admins)
 	p.Error, p.Section = msg, c.Section
 	if len(saved) > 0 {
+		if msg.Key == "settings.error.failed" {
+			// That message says nothing was written, which is not so here.
+			msg = i18n.M("common.error.internal.text")
+		}
 		p.Error = i18n.M("settings.error.partial", "saved", strings.Join(saved, ", "), "failed", strings.Join(failed, ", "), "reason", msg)
 	}
 	s.page(w, r, status, u.Username, p)

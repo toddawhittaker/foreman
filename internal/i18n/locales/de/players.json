@@ -33,5 +33,10 @@
   "players.error.rcon": "Das Spiel von {world} hat über RCON nicht geantwortet, daher kann Foreman nicht sagen, ob die Änderung an {name} vorgenommen wurde. Prüfe die Liste und versuche es dann erneut.",
   "players.error.not_running": "Der Server von {world} läuft nicht, daher kann nichts an das Spiel gesendet werden.",
   "players.error.whitelist_off": "Der Server von {world} wurde mit ausgeschalteter Whitelist gestartet, daher würde das Spiel diese Änderung nicht behalten. Bearbeite die Whitelist stattdessen im Tab „Spieleinstellungen“.",
-  "players.error.failed": "Die Änderung konnte nicht an das Spiel von {world} gesendet werden. Versuche es erneut."
+  "players.error.failed": "Die Änderung konnte nicht an das Spiel von {world} gesendet werden. Versuche es erneut.",
+  "players.ban.snapshot_first": "Zuerst einen Snapshot der Einstellungen der Welt erstellen. Das Spiel läuft nicht, daher schreibt Foreman die Bannliste selbst.",
+  "players.error.list_broken": "{name} wurde in {world} nicht geändert: Die Listendatei der Welt ist nicht lesbar. Korrigiere sie im Tab „Spieleinstellungen“ der Welt.",
+  "players.row.unban": "Entbannen",
+  "players.row.banned": "Gebannt",
+  "players.row.banlist_unreadable": "Foreman kann die Bannliste server-banlist.json nicht lesen, daher werden „Bannen“ und „Entbannen“ für Spieler, die nicht online sind, nicht angeboten. Die Einzelheiten stehen im Protokoll von Foreman."
 }

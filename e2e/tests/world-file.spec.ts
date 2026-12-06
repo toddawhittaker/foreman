@@ -197,7 +197,19 @@ async function upload(page: Page, file: Buffer, name = "world.zip") {
 
 // The Import page shows one way in at a time; the world file is the third choice.
 const pickWorldFile = (page: Page) => page.locator("#import-pick-file").check();
-const backToImport = (page: Page) => page.getByRole("link", { name: "Back to Import" });
+
+// A refusal of the file itself is the Import page again, with the error on the world file field and focus on
+// the error summary, so another file can be chosen at once (SPEC 5.14, DESIGN 7.2).
+async function refusedOnField(page: Page, words?: RegExp) {
+  const summary = page.locator("#error-summary");
+  await expect(summary).toBeFocused();
+  await expect(page).toHaveTitle(/^Error: /);
+  await expect(page).toHaveURL(/\/import/);
+  await expect(summary.locator("a[href='#world-file']")).toBeVisible();
+  const field = page.locator("#world-file");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  if (words) await expect(page.locator("#world-file-error")).toContainText(words);
+}
 const nameField = (page: Page) => page.locator("#world-file-name");
 const confirm = (page: Page) => page.locator("#act-import-world-file");
 
@@ -509,11 +521,10 @@ test("the world file form says once what the asterisk means, before its field", 
   await expect(page.locator('label[for="world-file"]')).toHaveClass(/\brequired\b/);
 });
 
-test("a world file made by a newer Foreman is refused, and says so", { tag: "@looks" }, async ({ page, foreman }) => {
+test("a world file made by a newer Foreman is refused on the field, and says so", { tag: "@looks" }, async ({ page, foreman }) => {
   await createAdmin(page);
   await upload(page, worldFile({ format: { format_version: 2 } }));
-  await expect(page.locator("main")).toContainText(/newer/i);
-  await expect(backToImport(page)).toBeVisible();
+  await refusedOnField(page, /newer/i);
   expect(worldIds(foreman)).toEqual([]);
   expect(staged(foreman)).toEqual([]);
   await checkPage(page);
@@ -535,16 +546,27 @@ const refusals: [string, () => Buffer][] = [
   ["a save in a subfolder", () => worldFile({ extra: [{ name: `saves/sub/${canary}.zip`, data: "x" }] })],
   ["a repeated name", () => worldFile({ extra: [{ name: "saves/base.zip", data: "again" }] })],
   ["no saves and no new map", () => worldFile({ skip: ["saves/base.zip"] })],
-  ["a game version this Foreman does not support", () => worldFile({ world: { game_version: "0.0.1" } })],
   ["a world.json that is not JSON", () => buildZip([{ name: "foreman-world.json", data: '{"format_version":1}' }, { name: "world.json", data: canary }, { name: "saves/base.zip", data: saveBytes }])],
 ];
+
+// A game this Foreman cannot run has its own fixed words, which still never repeat the file's version.
+test("a world file for a game version this Foreman cannot run is refused on the field", async ({ page, foreman }) => {
+  await createAdmin(page);
+  await upload(page, worldFile({ world: { game_version: "0.0.1" } }));
+  await refusedOnField(page, /game version Foreman cannot run/);
+  await expect(page.locator("main")).not.toContainText("0.0.1");
+  await upload(page, worldFile({ world: { game_version: "1.1.110", space_age: true } }));
+  await refusedOnField(page, /before 2\.0/);
+  expect(worldIds(foreman)).toEqual([]);
+  expect(staged(foreman)).toEqual([]);
+  await checkPage(page);
+});
 
 for (const [what, make] of refusals) {
   test(`a bad file is refused with a fixed message: ${what}`, async ({ page, foreman }) => {
     await createAdmin(page);
     await upload(page, make());
-    // An upload refusal is an error page with a way back, not a field error (T4).
-    await expect(backToImport(page)).toBeVisible();
+    await refusedOnField(page, /not a world file Foreman can read/);
     // The page never repeats a name, a value or a secret from the file.
     const body = await page.content();
     for (const never of [canary, ...secretValues]) expect(body, never).not.toContain(never);
@@ -552,9 +574,6 @@ for (const [what, make] of refusals) {
     expect(staged(foreman)).toEqual([]);
     expect(auditRows(foreman, "world-import")).toEqual([]);
     await checkPage(page);
-    // The way back leads to the form, to try again.
-    await backToImport(page).click();
-    await expect(page.locator("#world-file")).toBeVisible();
   });
 }
 
