@@ -1064,8 +1064,8 @@ sidecar, and it never holds a VPN credential. The setup below uses
 Tailscale; any VPN that runs in a container should work the same way.
 
 As of 1.0.0 the sidecar has not been tried against a live VPN with
-players joining through it. If you try it,
-issue #1350 tracks that check, and a report there helps.
+players joining through it, and I don't plan to run that check. If you
+try it, a report as a GitHub issue helps.
 
 ### How it fits together
 
