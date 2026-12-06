@@ -266,7 +266,7 @@
   <a href="{{serverPath}}" data-design-icon="settings">{{t "settings.link"}}</a>
   <a href="{{worldsPath}}" data-design-icon="switch">{{t "server.links.switch"}}</a>
 </div>
-<section class="panel card" aria-labelledby="{{.Theme}}-card">
+<section class="panel card server-players-panel" aria-labelledby="{{.Theme}}-card">
   <div class="section-head">
     <h2 id="{{.Theme}}-card">{{t "server.players.heading"}}</h2>
     <div><div class="save-players-count"><a class="more-link" href="{{serverPath}}">{{t "server.players.all" "count" 12}}</a></div></div>
@@ -483,13 +483,13 @@
         </td>
       </tr>
       {{- /* The same row with its menu open, as it shows after a click. */}}
-      <tr role="row" class="design-menu-open">
+      <tr role="row">
         <td role="cell"><div class="mod-line inline-row"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.3</span></div></td>
         <td role="cell" data-label="{{t "mods.col.actions"}}">
           <div class="row-actions mod-actions">
             <details class="row-menu" open>
               <summary class="button row-menu__toggle"><span class="row-menu__word" aria-hidden="true">{{t "mods.row.more_word"}}</span><span class="visually-hidden">{{t "mods.row.more" "name" $.Page.Mod}}</span></summary>
-              <div class="row-menu__panel">
+              <div class="row-menu__panel row-menu__panel--in-flow">
                 <a href="{{worldsPath}}" class="row-menu__item mod-version">{{t "mods.row.version"}}</a>
                 <a href="{{worldsPath}}" class="row-menu__item mod-toggle">{{t "mods.row.disable"}}</a>
                 <a href="{{worldsPath}}" class="row-menu__item row-menu__item--danger mod-remove">{{t "mods.row.remove"}}</a>

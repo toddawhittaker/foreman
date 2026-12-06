@@ -5618,6 +5618,15 @@ wide-screen, forced-colours and reduced-motion rules sit with it. A group of
 selectors that share a look may list a member that also has a rule of its
 own, as long as the two set different properties.
 
+Where one place shows a component differently, the difference is a named
+variant: a modifier class defined in the component's shared part and set
+in the template, never a page rule on the component's class. Each variant
+keeps a look one page had; some could later fold into the base look.
+
+| Variant | Part | Where | What it changes |
+| --- | --- | --- | --- |
+| `.row-menu__panel--in-flow` | controls | The component page's open row menu | The panel sits in the flow, below its toggle, so it covers no specimen |
+
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
 so:
 

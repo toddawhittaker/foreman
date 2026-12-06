@@ -746,8 +746,6 @@ func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 // moves it into its shared part or a page-only class. Remove an entry when
 // its rule goes; add none.
 var pageRestylesToFix = map[string]string{
-	"pages/design.css .design-menu-open .row-menu__panel":                                                             "#1017",
-	"pages/design.css .design-pane .server-grid > .panel:has(.section-head)":                                          "#1017",
 	"pages/generate.css #preset-box + .field > .error":                                                                "#1017",
 	"pages/generate.css #preset-box + .field > .hint":                                                                 "#1017",
 	"pages/generate.css #preset-box + .field > .inline-row":                                                           "#1017",

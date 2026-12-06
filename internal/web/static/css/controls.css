@@ -367,6 +367,11 @@ tbody tr:has(> td > .check > input:checked) {
   box-shadow: var(--shadow-pop);
 }
 
+.row-menu__panel--in-flow {
+  position: static;
+  margin-block-start: var(--space-1);
+}
+
 .row-menu__panel > span {
   display: contents;
 }

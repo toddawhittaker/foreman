@@ -92,25 +92,8 @@
   position: static;
 }
 
-/* The Server page places the players card by its heading's id, which a specimen
-   cannot repeat. */
-@media (min-width: 64rem) {
-  .design-pane .server-grid > .panel:has(.section-head) {
-    grid-row: 1 / span 2;
-    grid-column: 1;
-    align-self: start;
-    align-content: start;
-  }
-}
-
 /* The account menu's panel floats, so the specimen keeps room for it. */
 .design-menu-bar {
   padding-block-end: 17.5rem;
-}
-
-/* The panel sits in the flow, so it covers no specimen. */
-.design-menu-open .row-menu__panel {
-  position: static;
-  margin-block-start: var(--space-1);
 }
 }
