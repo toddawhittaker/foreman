@@ -145,8 +145,45 @@ func (s *server) picksForm(ctx context.Context, id string) planForm {
 	}
 	for _, m := range picks {
 		f.Names = append(f.Names, m.Name)
+		if m.Version != "" {
+			f.Versions[m.Name] = m.Version
+		}
 	}
 	return f
+}
+
+// favoritePins are a favorite's pinned versions by mod name when a world on
+// gameVersion takes them: only on the favorite's game line, and only from a
+// game version this Foreman supports (SPEC 5.12). Otherwise none.
+func favoritePins(fav world.Favorite, gameVersion string) map[string]string {
+	pins := map[string]string{}
+	favLine, known := mapgen.Line(fav.GameVersion)
+	if !known || !world.SupportedGameVersion(fav.GameVersion) || favLine != mods.GameLine(gameVersion) {
+		return pins
+	}
+	for _, m := range fav.Mods {
+		if m.Version != "" {
+			pins[m.Name] = m.Version
+		}
+	}
+	return pins
+}
+
+// savePins saves the versions an install review chose with the world's
+// picks, so the review opened again without its draft pins them too; a mod
+// left on "newest" clears its pin, and a mod that is not a pick is left out
+// (SPEC 9.14). A failure only loses the pins, so it is logged.
+func (s *server) savePins(ctx context.Context, worldID string, f planForm) {
+	if f.Kind != mods.KindInstall {
+		return
+	}
+	pins := make(map[string]string, len(f.Names))
+	for _, n := range f.Names {
+		pins[n] = f.Versions[n]
+	}
+	if err := s.store.SetModPlanVersions(ctx, worldID, pins); err != nil {
+		s.log.Warn("save the review's versions with the picks", "world", worldID, "error", err)
+	}
 }
 
 // favoriteForm installs a favorite's mods, at its pinned versions when the
@@ -163,16 +200,13 @@ func (s *server) favoriteForm(ctx context.Context, sum world.Summary, id string)
 		return s.picksForm(ctx, sum.ID), true, true
 	}
 	f := newInstallForm()
-	favLine, known := mapgen.Line(fav.GameVersion)
-	if !known || !world.SupportedGameVersion(fav.GameVersion) {
+	if _, known := mapgen.Line(fav.GameVersion); !known || !world.SupportedGameVersion(fav.GameVersion) {
 		f.FavoriteVersion = fav.GameVersion
 	}
 	for _, m := range fav.Mods {
 		f.Names = append(f.Names, m.Name)
-		if known && favLine == mods.GameLine(sum.GameVersion) && m.Version != "" {
-			f.Versions[m.Name] = m.Version
-		}
 	}
+	f.Versions = favoritePins(fav, sum.GameVersion)
 	return f, false, true
 }
 
@@ -192,6 +226,7 @@ func (s *server) handlePlanRedraw(w http.ResponseWriter, r *http.Request, u stor
 		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
 		return
 	}
+	s.savePins(r.Context(), sum.ID, f)
 	f.Added = tickedOffer(r.Header.Get("HX-Trigger"), f.Optional)
 	f.Versioned = versionedMod(r.Header.Get("HX-Trigger"), f.Names)
 	token := r.PostForm.Get(draftField)

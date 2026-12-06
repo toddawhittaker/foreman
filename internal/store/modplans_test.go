@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
@@ -228,4 +230,90 @@ func TestModPlanAddRacingRemoveIsNeverFull(t *testing.T) {
 		}
 	}()
 	wg.Wait()
+}
+
+// planVersions is the saved plan's pinned version by name; "" is none.
+func planVersions(t *testing.T, s *Store, world string) map[string]string {
+	t.Helper()
+	plan, err := s.ModPlan(context.Background(), world)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, m := range plan {
+		out[m.Name] = m.Version
+	}
+	return out
+}
+
+// SPEC 9.14: a pick keeps the release pinned for it; a pick with none gets
+// the newest that fits. Only picks already in the plan are pinned, and only
+// in their own world.
+func TestModPlanPinsVersions(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	for _, n := range []string{"a", "b"} {
+		if err := s.AddModPlanName(ctx, "w1", n, "ann", t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.AddModPlanName(ctx, "w2", "a", "ann", t0); err != nil {
+		t.Fatal(err)
+	}
+	if got := planVersions(t, s, "w1"); got["a"] != "" || got["b"] != "" {
+		t.Fatalf("new picks pin nothing: %v", got)
+	}
+	if err := s.SetModPlanVersions(ctx, "w1", map[string]string{"a": "1.2.3", "b": "", "gone": "9.9.9"}); err != nil {
+		t.Fatal(err)
+	}
+	got := planVersions(t, s, "w1")
+	if len(got) != 2 || got["a"] != "1.2.3" || got["b"] != "" {
+		t.Errorf("w1 after pinning a: %v", got)
+	}
+	if got := planVersions(t, s, "w2"); got["a"] != "" {
+		t.Errorf("another world's pick was pinned: %v", got)
+	}
+	// "" clears a pin back to the newest that fits.
+	if err := s.SetModPlanVersions(ctx, "w1", map[string]string{"a": ""}); err != nil {
+		t.Fatal(err)
+	}
+	if got := planVersions(t, s, "w1"); got["a"] != "" {
+		t.Errorf("a pin was not cleared: %v", got)
+	}
+	// Removing a pick drops its pin, so adding it again pins nothing.
+	_ = s.SetModPlanVersions(ctx, "w1", map[string]string{"a": "1.2.3"})
+	_ = s.RemoveModPlanName(ctx, "w1", "a")
+	_ = s.AddModPlanName(ctx, "w1", "a", "ann", t0)
+	if got := planVersions(t, s, "w1"); got["a"] != "" {
+		t.Errorf("a removed pick kept its pin: %v", got)
+	}
+}
+
+// SPEC 9.14: picks saved before versions were kept stay, each meaning the
+// newest release that fits.
+func TestModPlanVersionMigrationKeepsOldPicks(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", dsn(filepath.Join(t.TempDir(), "f.db")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	ms, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := applyMigrations(ctx, db, ms[:14]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO mod_plan_mods (world_id, name, added_at, added_by) VALUES ('w1', 'a', 5, 'ann')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyMigrations(ctx, db, ms); err != nil {
+		t.Fatal(err)
+	}
+	s := &Store{db: db}
+	plan, err := s.ModPlan(ctx, "w1")
+	if err != nil || len(plan) != 1 || plan[0].Name != "a" || plan[0].Version != "" || plan[0].AddedBy != "ann" {
+		t.Errorf("old pick after the migration: %+v %v", plan, err)
+	}
 }
