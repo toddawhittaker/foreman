@@ -117,11 +117,13 @@ func TestReleasesThroughProxyChild(t *testing.T) {
 	}
 
 	// The real addresses are https, so the client asks the proxy for a
-	// tunnel; the fake proxy refuses it and nothing leaves this machine.
+	// tunnel; the fake proxy refuses it, so no request reaches the real sites.
 	if _, err := New().Latest(ctx); !errors.Is(err, ErrUnreachable) {
 		t.Fatalf("New().Latest with a refusing proxy: err = %v, want ErrUnreachable", err)
 	}
 
+	// NO_PROXY skips the proxy, so this host is resolved by a real DNS lookup;
+	// the .invalid name (RFC 6761) never resolves, so the call fails.
 	direct := NewForTest("http://"+directHost+hubPath, "http://"+directHost+"/api/latest-releases")
 	if _, err := direct.Latest(ctx); !errors.Is(err, ErrUnreachable) {
 		t.Fatalf("Latest from an unresolvable NO_PROXY host: err = %v, want ErrUnreachable", err)
