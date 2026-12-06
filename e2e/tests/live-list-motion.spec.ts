@@ -715,8 +715,10 @@ for (const reduced of [false, true]) {
     await online(page, fakeGame!, ["carol"]);
     const carol = page.locator("#ps-carol");
     await carol.focus();
-    // The list's top and its heading are above the window; carol's row shows.
-    await topAt(page, row("carol"));
+    // The list's top and its heading are above the window; carol's row shows in full.
+    await page.locator(row("carol")).evaluate((el) => scrollBy({ top: el.getBoundingClientRect().top - 8, behavior: "instant" }));
+    const was = await page.locator("#players-heading").evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(was, "the heading is above the window").toBeLessThan(0);
     await fakeGame!.call("/leave", { name: container, player: "carol" });
     await expect(page.locator(carolOnline)).toHaveCount(0, live);
     // Her row sorts last, under every player with more play time.
@@ -727,6 +729,31 @@ for (const reduced of [false, true]) {
     const r = await page.locator(row("carol")).evaluate((el) => el.getBoundingClientRect());
     expect(r.top >= 0 && r.bottom <= 200, `carol's row is out of the window (top ${r.top})`).toBe(true);
     await checkPage(page);
+  });
+
+  // A focused row that shows only in part and does not move in a live
+  // update never scrolls the page to show the rest of it (DESIGN 6).
+  test(`the Server page's players${how}: a live update that leaves a focused row in part view where it was scrolls nothing`, { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+    if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 200 });
+    await setUp(page, foreman, [{ name: "bob", hours: 20 }, ...Array.from({ length: 5 }, (_, i) => ({ name: `p${i}`, hours: 10 - i }))]);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await startServer(page);
+    await online(page, fakeGame!, ["bob"]);
+    await page.locator("#ps-bob").focus({ preventScroll: true } as never);
+    await expect(page.locator("#ps-bob")).toBeFocused();
+    // bob's row shows by 24 px at the window's foot, past its scroll padding.
+    await page.locator(row("bob")).evaluate((el) => scrollBy({ top: el.getBoundingClientRect().top - (innerHeight - 24), behavior: "instant" }));
+    const before = await page.evaluate((sel) => ({ y: scrollY, top: document.querySelector(sel)!.getBoundingClientRect().top }), row("bob"));
+    expect(before.top, "bob's row shows only in part").toBeGreaterThan(170);
+    // The newcomer joins after bob, so bob's row stays where it is.
+    await fakeGame!.call("/join", { name: container, player: "newcomer" });
+    await expect(page.locator(`${row("newcomer")} .badge--online`)).toHaveCount(1, live);
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const after = await page.evaluate((sel) => ({ y: scrollY, top: document.querySelector(sel)!.getBoundingClientRect().top }), row("bob"));
+    expect(Math.abs(after.y - before.y), "the window scrolled").toBeLessThan(1);
+    expect(Math.abs(after.top - before.top), "bob's row moved in the window").toBeLessThan(1);
+    await expect(page.locator("#ps-bob")).toBeFocused();
   });
 
   // Only a row that keeps no actions sends focus to the panel heading: here

@@ -414,6 +414,7 @@
       hold: holds(target, zones[target.id]) ? anchors(target, zones[target.id]) : null,
       active: document.activeElement,
       activeShown: inWindow(document.activeElement),
+      activeTop: inWindow(document.activeElement) ? focusRow(document.activeElement).getBoundingClientRect().top : 0,
     };
   });
   window.addEventListener("htmx:sseMessage", (e) => {
@@ -510,10 +511,14 @@
     } else if (was.live && was.activeShown && !refocused && root.contains(act)) {
       // Focus a live update kept in the list, such as a player's row that
       // moves to the offline players when they leave, stays in view if it
-      // showed: the page scrolls by just enough to show its row (DESIGN 8.12).
+      // showed: the page scrolls by just enough to show its row, and never by
+      // more than the row itself moved, so a row that did not move never
+      // scrolls the page (DESIGN 8.12).
       const { top, bottom } = viewBand();
       const r = focusRow(act).getBoundingClientRect();
-      const dy = r.top < top ? r.top - top : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : 0;
+      const moved = r.top - was.activeTop;
+      const need = r.top < top ? r.top - top : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : 0;
+      const dy = Math.sign(need) === Math.sign(moved) ? Math.sign(need) * Math.min(Math.abs(need), Math.abs(moved)) : 0;
       if (Math.abs(dy) >= 0.5) window.scrollTo({ top: window.scrollY + dy, behavior: "instant" });
     }
     // What will hold focus: the control in use, else the one the reply
