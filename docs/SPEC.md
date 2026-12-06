@@ -1572,8 +1572,7 @@ a copy of a save (8.16). (P1)
 - **Pictures are drawn on the server**: the base picture and one
   transparent PNG per category, on the same pixel grid, at most 4096
   pixels a side. A larger charted area is scaled down, and the page says
-  how many tiles a pixel is. When the helper mod's chart cap leaves
-  surfaces out, the page names them in a note.
+  how many tiles a pixel is.
 - **Where they are kept.** In `factorymaps/<world-id>/` under the data
   directory, never in a world or a snapshot. One drawing per world. It is
   removed when the world no longer exists.
