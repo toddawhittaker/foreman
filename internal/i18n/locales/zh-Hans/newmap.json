@@ -44,6 +44,7 @@
   },
   "newmap.ready": "地图设置已就绪。",
   "newmap.error.builtin": "无法读取此世界的模组的星球，现在保存会丢弃这些星球的设置。未保存任何内容。请重试，或检查世界的模组。",
+  "newmap.error.partial": "Foreman 已保存 {saved}，但无法保存 {failed}，因此地图设置只保存了一部分。详细信息在 Foreman 的日志中。请再次保存以写入两个文件。",
   "newmap.link.retry": "重试",
   "newmap.link.mods": "前往第 2 步：模组",
   "newmap.link.server": "前往服务器页面停止服务器",

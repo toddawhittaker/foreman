@@ -46,6 +46,7 @@
   },
   "newmap.ready": "Karteneinstellungen bereit.",
   "newmap.error.builtin": "Die Planeten der Mods dieser Welt konnten nicht gelesen werden; ein Speichern jetzt würde die Einstellungen ihrer Planeten verwerfen. Es wurde nichts gespeichert. Versuche es erneut oder prüfe die Mods der Welt.",
+  "newmap.error.partial": "Foreman hat {saved} gespeichert, konnte aber {failed} nicht speichern; die Karteneinstellungen sind also nur teilweise gespeichert. Die Details stehen im Protokoll von Foreman. Speichere erneut, um beide Dateien zu schreiben.",
   "newmap.link.retry": "Erneut versuchen",
   "newmap.link.mods": "Zu Schritt 2, Mods",
   "newmap.link.server": "Zur Serverseite, um ihn zu stoppen",

@@ -224,7 +224,7 @@ func (s *server) mcpClone(ctx context.Context, req *mcp.CallToolRequest, in mcpC
 	}
 	by := mcpActor(req)
 	var id string
-	finished, err := s.mcpDetached(ctx, func(ctx context.Context) error {
+	finished, err := s.mcpDetached(ctx, AuditClone, []string{sum.ID}, func(ctx context.Context) error {
 		var err error
 		id, _, err = s.cloneWorld(ctx, by, sum, in.Name, in.Map)
 		return err
@@ -339,7 +339,7 @@ func (s *server) mcpDeleteWorld(ctx context.Context, req *mcp.CallToolRequest, i
 		moved: fmt.Sprintf("World %s changed since the preview, so nothing was deleted. Here is a fresh preview and code.", sum.ID),
 		act: func() (*mcp.CallToolResult, mcpDeleteWorldOut, error) {
 			by := mcpActor(req)
-			finished, err := s.mcpDetached(ctx, func(ctx context.Context) error {
+			finished, err := s.mcpDetached(ctx, AuditWorldDelete, []string{sum.ID}, func(ctx context.Context) error {
 				return s.deleteWorld(ctx, by, sum, sum.Name)
 			})
 			out := mcpDeleteWorldOut{mcpPreview: mcpPreview{Done: true}, World: worldRef(sum), Finished: finished}

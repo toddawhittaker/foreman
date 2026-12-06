@@ -69,8 +69,10 @@ func checkMapFiles(preset string, mapGen, mapSettings []byte) error {
 // writeMapFiles is the one writer of config/map-gen-settings.json and
 // config/map-settings.json (ADR 0010). A file with data is replaced
 // atomically; an empty one is removed, so an unchanged preset leaves no
-// file behind. root is a world's folder.
+// file behind. root is a world's folder. A failure after a file was
+// written is a *PartialWriteError naming it.
 func writeMapFiles(root *os.Root, mapGen, mapSettings []byte) error {
+	var written []string
 	for _, f := range []struct {
 		name string
 		data []byte
@@ -78,10 +80,11 @@ func writeMapFiles(root *os.Root, mapGen, mapSettings []byte) error {
 		p := path.Join(ConfigDir, f.name)
 		if len(f.data) > 0 {
 			if err := writeFileAtomicMode(root, p, f.data); err != nil {
-				return err
+				return partialWrite(written, err)
 			}
+			written = append(written, f.name)
 		} else if err := root.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
+			return partialWrite(written, err)
 		}
 	}
 	return nil

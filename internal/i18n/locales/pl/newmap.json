@@ -48,6 +48,7 @@
   },
   "newmap.ready": "Ustawienia mapy gotowe.",
   "newmap.error.builtin": "Nie udało się odczytać planet z modyfikacji tego świata, więc zapisanie teraz usunęłoby ustawienia ich planet. Nic nie zapisano. Można spróbować ponownie lub sprawdzić modyfikacje świata.",
+  "newmap.error.partial": "Foreman zapisał {saved}, ale nie mógł zapisać {failed}, więc ustawienia mapy są zapisane tylko częściowo. Szczegóły są w dzienniku Foremana. Ponowne zapisanie zapisze oba pliki.",
   "newmap.link.retry": "Spróbuj ponownie",
   "newmap.link.mods": "Przejdź do kroku 2, modyfikacje",
   "newmap.link.server": "Przejdź do strony serwera, aby go zatrzymać",

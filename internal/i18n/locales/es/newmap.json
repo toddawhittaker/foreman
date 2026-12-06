@@ -46,6 +46,7 @@
   },
   "newmap.ready": "Ajustes del mapa listos.",
   "newmap.error.builtin": "No se pudieron leer los planetas de los mods de este mundo, así que guardar ahora descartaría los ajustes de sus planetas. No se guardó nada. Inténtalo de nuevo o revisa los mods del mundo.",
+  "newmap.error.partial": "Foreman guardó {saved}, pero no pudo guardar {failed}, así que los ajustes del mapa solo se guardaron en parte. Los detalles están en el registro de Foreman. Vuelve a guardar para escribir ambos archivos.",
   "newmap.link.retry": "Reintentar",
   "newmap.link.mods": "Ir al paso 2, mods",
   "newmap.link.server": "Ir a la página del servidor para detenerlo",

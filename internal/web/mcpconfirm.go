@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -276,11 +277,12 @@ func runTwoStep[O any](s *server, req *mcp.CallToolRequest, in any, call confirm
 // result for mcpRun to report (a clone, a world or snapshot delete). It
 // waits up to mcpWait; finished is false when the work is still running.
 // The work goes on if the client leaves, and shutdown waits for it.
-// server_status does not show detached work: its result shows in the audit
-// log and on the pages. A failure is logged only when the caller stopped
-// waiting; otherwise the caller words it and logs what needs logging.
-func (s *server) mcpDetached(ctx context.Context, do func(ctx context.Context) error) (finished bool, err error) {
-	if !s.runs.track() {
+// server_status shows action, an audit action, as running on each world
+// in ids until the work ends; its result shows in the audit log and on
+// the pages. A failure is logged only when the caller stopped waiting;
+// otherwise the caller words it and logs what needs logging.
+func (s *server) mcpDetached(ctx context.Context, action string, ids []string, do func(ctx context.Context) error) (finished bool, err error) {
+	if !s.runs.detach(action, ids) {
 		return false, errors.New("foreman is shutting down")
 	}
 	// claimed is set by whichever comes first: the work handing its result
@@ -290,6 +292,7 @@ func (s *server) mcpDetached(ctx context.Context, do func(ctx context.Context) e
 	go func() {
 		defer s.runs.wg.Done()
 		err := do(s.runs.ctx)
+		s.runs.undetach(action, ids)
 		done <- err
 		if !claimed.CompareAndSwap(false, true) && err != nil {
 			s.log.Error("mcp: detached work failed", "error", err)
@@ -311,4 +314,45 @@ func (s *server) mcpDetached(ctx context.Context, do func(ctx context.Context) e
 	case <-ctx.Done():
 		return giveUp(ctx.Err())
 	}
+}
+
+// detach counts detached work as in flight and notes action as running on
+// each world in ids, or reports false once close has begun.
+func (g *gameRuns) detach(action string, ids []string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.trackLocked() {
+		return false
+	}
+	if g.detached == nil {
+		g.detached = map[string][]string{}
+	}
+	for _, id := range ids {
+		g.detached[id] = append(g.detached[id], action)
+	}
+	return true
+}
+
+// undetach ends what detach noted.
+func (g *gameRuns) undetach(action string, ids []string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, id := range ids {
+		list := g.detached[id]
+		if i := slices.Index(list, action); i >= 0 {
+			list = slices.Delete(list, i, i+1)
+		}
+		if len(list) == 0 {
+			delete(g.detached, id)
+		} else {
+			g.detached[id] = list
+		}
+	}
+}
+
+// detachedOn is the detached work running on a world, oldest first.
+func (g *gameRuns) detachedOn(id string) []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return slices.Clone(g.detached[id])
 }

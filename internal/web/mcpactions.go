@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"time"
 
@@ -188,6 +189,9 @@ func (s *server) mcpRun(ctx context.Context, req *mcp.CallToolRequest, sum world
 	case res := <-done:
 		res.At = s.now()
 		cancelled = errors.Is(res.Err, game.ErrStopCancelled)
+		if actionFault(res.Err) {
+			markFault(ctx)
+		}
 		o := s.outcome(sum, res, mcpAdmin(req))
 		out.Finished, out.Outcome = true, &o
 	case <-timer.C:
@@ -218,6 +222,17 @@ func (s *server) mcpRun(ctx context.Context, req *mcp.CallToolRequest, sum world
 		text += fmt.Sprintf(" %d snapshots were taken.", n)
 	}
 	return mcpText("%s", text), out, nil
+}
+
+// actionFault reports whether an action ended in a fault Foreman cannot
+// word, as finish logs it, rather than a refusal or a failure it words. A
+// shutdown that cancelled the action is not a fault.
+func actionFault(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) {
+		return false
+	}
+	status, _ := gameError(err)
+	return status == http.StatusInternalServerError
 }
 
 // snapshotNames lists a world's snapshots by name; a list that cannot be
