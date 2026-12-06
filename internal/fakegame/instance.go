@@ -100,6 +100,10 @@ func (g *Game) boot(id string) {
 		in.ip = g.addrLocked(id)
 	}
 	g.insts[id] = in
+	if b := g.behave[c.Name]; b.crashLoopNext {
+		b.crashLoop, b.crashLoopNext = true, false
+		g.behave[c.Name] = b
+	}
 	loops := g.behave[c.Name].crashLoop
 	oom := g.behave[c.Name].oom
 	if !loops {
