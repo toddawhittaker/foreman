@@ -11,8 +11,9 @@ accepted open gaps and the hand checks still owed. Wanted work lives in
 GitHub issues. The spec-leftovers batch (2026-12-06) fixed most of the
 old gap lists' issues (#1365, #1367 and #1370 to #1411). The post-release
 batch (2026-12-06) fixed #1393, #1421 and #1425 and most of #1394, #1409
-and #1410. Still open: #1394, #1396, #1404, #1405, #1409, #1410 and the
-follow-ups #1436, #1437 and #1438.
+and #1410. The cleanup 2 batch (2026-12-06) fixed #1394, #1405, #1436,
+#1437 and #1438, and moved `foreman.db` to schema 17. Still open: #1409
+(the slow real-game work) and #1410 (the page restyles).
 Each epic's fold keeps it current: it adds the gaps and
 limits the epic leaves, removes the ones it fixed, and updates the header
 and the gates (docs/WORKFLOW.md, "Epic plans"). The history of what each epic delivered lives in git, the
@@ -130,6 +131,9 @@ work is in GitHub issues, not here.
 
 ### Server control and live operations
 
+- A scheduled restart can be skipped only from the Server page and the
+  schedule page; MCP and the REST API have no skip tool (7.12).
+
 - The check that nothing else shares the game network runs at start only
   (4.4, 12.6).
 - A runtime that creates neither `/.dockerenv` nor `/run/.containerenv`,
@@ -226,9 +230,8 @@ work is in GitHub issues, not here.
 - A pinned mod version is saved with the world's pick, from a favorite or
   the review page. A pin that stops fitting after the world moves to
   another game line shows as a conflict until "newest" is chosen. A pin
-  stays when that mod is later uploaded or changed by hand (#1436), and the
-  review opened from a favorite still reads the favorite file, not the saved
-  picks (#1437) (9.14).
+  chosen in another tab while a change runs is cleared when that change
+  sets the mod's release; the review then offers "newest" (9.14).
 - A sync plan accepts one uploaded zip, and the sync after an import is
   offered only when the pre-start check finds a save mod missing or off
   (9.8).
@@ -273,6 +276,13 @@ work is in GitHub issues, not here.
   binding cookie; the first fails safe (12.7).
 - A form post with neither an Origin nor a Sec-Fetch-Site header is
   accepted, by design of Go's cross-origin protection (14.7).
+- A rename takes the new name's proxy and single sign-on identity, so
+  renaming a user into a name another person uses at the proxy hands them
+  the account (12.12).
+- A proxy name that differs from an existing user's only in the case of a
+  non-ASCII letter is refused, not given a lookalike account (12.12).
+- Signing in after a block lands mid sign-in says the password is wrong,
+  not that the account is blocked; no session starts (12.12).
 
 ### MCP, REST API and metrics
 
@@ -336,8 +346,6 @@ work is in GitHub issues, not here.
 
 - 179 page-level restyle entries remain in `pageRestylesToFix` (17.23,
   #1410).
-- No end-to-end test reaches the game-range header refusal, the crash box's
-  mod name or low disk on the Server page; each needs a test hook (#1438).
 - The real-game browser flows (Generate, Clone, Settings, a start after
   `set_new_map`, a 1.1 world's step 3), the 2.0 planet-mod set and the
   heavy-set memory measurements are not yet tested (#1409).
