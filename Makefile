@@ -347,15 +347,18 @@ SHARD ?=
 E2E_ARGS ?=
 
 # e2e builds Foreman with a release version so the update check (SPEC 13.1) runs; the fake portal answers GitHub.
+# The slice's file arguments come one per line and are split by line alone, with globbing off, into the
+# shell's argument list, so a space or a bracket in a spec file's name stays inside its one argument.
 # Playwright names a blob report by slice only under --shard, so each slice names its own for the report job's merge.
 # In CI, slice 1 fails unless the timings read and the slices hold exactly the spec files Playwright itself lists
 # (playwright test --list runs no test), so a broken split or a config that hides files shows.
 e2e: LDFLAGS := -X $(VERSION_PKG).Version=v0.0.0-e2e -X $(VERSION_PKG).Commit=$(FOREMAN_COMMIT)
 e2e: build build-fakegame build-fakeportal build-fakeidp e2e-deps
 	$(if $(and $(CI),$(filter 1/%,$(SHARD))),$(DOCKER_RUN) -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) sh -c 'npx --no-install playwright test --list --reporter=json > /tmp/list.json && node shards.mjs --check $(lastword $(subst /, ,$(SHARD))) --playwright /tmp/list.json' && )\
-	$(if $(SHARD),slice=$$($(DOCKER_RUN) -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) node shards.mjs '$(SHARD)') || exit 1; )\
+	$(if $(SHARD),slice=$$($(DOCKER_RUN) -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) node shards.mjs '$(SHARD)') || exit 1; \
+	nl=$$(printf '\n_'); IFS=$${nl%_}; set -f; set -- $$slice; unset IFS; set +f; )\
 	$(DOCKER_RUN) --ipc=host -e CI $(if $(SHARD),-e PLAYWRIGHT_BLOB_OUTPUT_NAME=report-$(subst /,-of-,$(SHARD)).zip) \
-		-w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) npx --no-install playwright test $(if $(SHARD),$$slice) $(E2E_ARGS)
+		-w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) npx --no-install playwright test "$$@" $(E2E_ARGS)
 
 # Rewrites e2e/shard-times.json from green CI runs' blob reports, each spec
 # file's median time over the runs: make e2e-times RUNS="<run id> <run id> <run id>".

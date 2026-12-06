@@ -11,7 +11,8 @@ const asPlaywrightReads = (arg) => {
   assert.ok(m, `${arg} is not in the /pattern/ form Playwright uses as it stands`);
   return new RegExp(m[1], m[2]);
 };
-const abs = (f) => `/work/foreman/e2e/tests/${f}`;
+const testDir = "/work/foreman/e2e/tests";
+const abs = (f) => `${testDir}/${f}`;
 
 const files = [
   "a.spec.ts",
@@ -21,6 +22,7 @@ const files = [
   "tests/a.spec.ts",
   "tests/tests/a.spec.ts",
   "sub/tests/a.spec.ts",
+  "x/e2e/tests/a.spec.ts",
   "c++.spec.ts",
   "c.spec.ts",
   "cc.spec.ts",
@@ -33,19 +35,20 @@ const files = [
 
 test("each file's argument matches its own file once and no other file", () => {
   for (const f of files) {
-    const re = asPlaywrightReads(sliceArg(f));
+    const re = asPlaywrightReads(sliceArg(testDir, f));
     const hits = files.filter((g) => re.test(abs(g)));
-    assert.deepEqual(hits, [f], `the argument for ${f} is ${sliceArg(f)}`);
+    assert.deepEqual(hits, [f], `the argument for ${f} is ${sliceArg(testDir, f)}`);
   }
 });
 
-test("a folder named like the tests folder does not widen the match", () => {
-  const re = asPlaywrightReads(sliceArg("a.spec.ts"));
+test("a nested e2e/tests folder or a longer path does not widen the match", () => {
+  const re = asPlaywrightReads(sliceArg(testDir, "a.spec.ts"));
   assert.ok(re.test(abs("a.spec.ts")));
-  assert.ok(!re.test(abs("tests/a.spec.ts")));
-  assert.ok(!re.test("/work/other/e2e/tests/sub/e2e/tests/b/a.spec.ts"));
+  assert.ok(!re.test(abs("x/e2e/tests/a.spec.ts")));
+  assert.ok(!re.test(`/other${abs("a.spec.ts")}`));
+  assert.ok(!re.test(`${abs("a.spec.ts")}.bak`));
 });
 
 test("a letter's case is not folded", () => {
-  assert.ok(!asPlaywrightReads(sliceArg("A.spec.ts")).test(abs("a.spec.ts")));
+  assert.ok(!asPlaywrightReads(sliceArg(testDir, "A.spec.ts")).test(abs("a.spec.ts")));
 });
