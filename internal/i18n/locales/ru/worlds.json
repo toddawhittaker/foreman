@@ -216,6 +216,7 @@
   "worlds.snapshots.bulk.item_failed": "{world}: «{label}», создан {when}. Последняя попытка не удалась: {failure}",
   "worlds.snapshots.bulk.leaves": "Оставит миры и все неотмеченные снимки без изменений.",
   "worlds.snapshots.bulk.none_deleted": "Ничего не удалено. Причина указана для каждого снимка ниже.",
+  "worlds.snapshots.bulk.changed": "Автоматические снимки изменились с тех пор, как вы видели эту страницу, поэтому ничего не удалено. Это новый выбор; проверьте его и подтвердите снова.",
   "worlds.snapshots.bulk.nothing_deleted_unticked": "Ничего не удалено: ничего не отмечено.",
   "worlds.snapshots.bulk.nothing_ticked": "Ничего не отмечено. Вернитесь, отметьте снимки для удаления и нажмите «Удалить выбранные».",
   "worlds.snapshots.bulk.question": {

@@ -1,9 +1,10 @@
 package web
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -15,18 +16,17 @@ import (
 // A snapshot selection is a rule, such as "every automatic snapshot", plus
 // the boxes ticked by hand and the boxes the rule ticked that were unticked.
 // "Select all automatic" posts the rule rather than one name per snapshot,
-// so a selection of thousands fits the form size limit (SPEC 6.12). Every
-// post that changes the selection is kept in memory under a token and
-// answers with a redirect to an address that names it, so a reload never
-// asks to send the form again, and no address carries the list (SPEC 17.17).
+// so a selection of thousands fits the form size limit (SPEC 6.12). Its post
+// is kept in memory under a token and answers with a redirect to the list,
+// at an address that names it, so a reload never asks to send the form
+// again, and no address carries the list (SPEC 17.17).
 const (
 	// fieldRule carries the rule the list was drawn with, fieldSkip each
-	// box the rule covers that was unticked, and fieldBefore the newest
-	// snapshot the confirmation counted under the rule, in Unix nanoseconds,
-	// as exact as the time a snapshot records.
-	fieldRule   = "rule"
-	fieldSkip   = "skip"
-	fieldBefore = "before"
+	// box the rule covers that was unticked, and fieldFingerprint the
+	// fingerprint of the snapshots the confirmation counted under the rule.
+	fieldRule        = "rule"
+	fieldSkip        = "skip"
+	fieldFingerprint = "fingerprint"
 	// fieldSel names a kept selection in an address.
 	fieldSel = "sel"
 
@@ -45,9 +45,10 @@ type selection struct {
 	rule string
 	// skips are snapshots the rule covers that were unticked.
 	skips []world.SnapshotRef
-	// before, when set, limits the rule to snapshots taken at or before it:
-	// the confirmation counted those, and one taken since stays.
-	before time.Time
+	// fingerprint names the set the confirmation counted under the rule. A
+	// snapshot's time is when it began, not when it was listed, so a time
+	// limit could let in one that landed later; a fingerprint cannot.
+	fingerprint string
 	// pressed is true when the shortcut button was just pressed.
 	pressed bool
 }
@@ -86,9 +87,7 @@ func readSelection(r *http.Request) selection {
 	if v := r.PostForm.Get(fieldRule); validRule(v) {
 		sel.rule = v
 		sel.skips = readRefs(r.PostForm[fieldSkip])
-		if n, err := strconv.ParseInt(r.PostForm.Get(fieldBefore), 10, 64); err == nil && n > 0 {
-			sel.before = time.Unix(0, n).UTC()
-		}
+		sel.fingerprint = r.PostForm.Get(fieldFingerprint)
 	}
 	return sel
 }
@@ -106,10 +105,30 @@ func (sel selection) empty() bool { return len(sel.refs) == 0 && sel.rule == "" 
 // covers reports whether the rule takes in a snapshot. It never takes a
 // manual or "Before delete" snapshot; only a hand tick does.
 func (sel selection) covers(id string, s world.Snapshot) bool {
-	if !s.Automatic() || (sel.rule != selectAutomatic && sel.rule != selectAutomatic+selectionWorldSeparator+id) {
-		return false
+	return s.Automatic() && (sel.rule == selectAutomatic || sel.rule == selectAutomatic+selectionWorldSeparator+id)
+}
+
+// ruleSet lists the snapshots the rule selects now, less its exceptions.
+func (sel selection) ruleSet(count *world.SnapshotCount) []world.SnapshotRef {
+	var out []world.SnapshotRef
+	for _, u := range count.Snapshots() {
+		ref := world.SnapshotRef{WorldID: u.WorldID, Name: u.Name}
+		if sel.covers(u.WorldID, u.Snapshot) && !slices.Contains(sel.skips, ref) {
+			out = append(out, ref)
+		}
 	}
-	return sel.before.IsZero() || !s.TakenAt.After(sel.before)
+	return out
+}
+
+// fingerprint is a short hash of a set of snapshots, whatever their order.
+func fingerprint(refs []world.SnapshotRef) string {
+	vals := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		vals = append(vals, refValue(ref.WorldID, ref.Name))
+	}
+	slices.Sort(vals)
+	sum := sha256.Sum256([]byte(strings.Join(vals, "\n")))
+	return hex.EncodeToString(sum[:16])
 }
 
 // ticks reports whether a snapshot's box is ticked.
@@ -157,22 +176,10 @@ func (sel selection) tickToast(n int) []Toast {
 	return []Toast{{Text: i18n.M("worlds.snapshots.tick.none")}}
 }
 
-// bulkResult is what a delete that left some snapshots behind reports.
-type bulkResult struct {
-	failures map[world.SnapshotRef]i18n.Msg
-	deleted  []string
-	err      i18n.Msg
-	status   int
-}
-
 // keptSelection is one selection kept under a token for one user.
 type keptSelection struct {
-	user int64
-	sel  selection
-	// world is the world's page a bulk delete started on; empty for the
-	// Snapshots tab.
-	world   string
-	result  *bulkResult
+	user    int64
+	sel     selection
 	expires time.Time
 }
 

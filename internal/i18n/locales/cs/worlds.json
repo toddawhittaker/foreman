@@ -216,6 +216,7 @@
   "worlds.snapshots.bulk.item_failed": "{world}: „{label}“, pořízeno {when}. Poslední pokus selhal: {failure}",
   "worlds.snapshots.bulk.leaves": "Světy a všechny nezaškrtnuté snímky zůstanou beze změny.",
   "worlds.snapshots.bulk.none_deleted": "Nic nebylo smazáno. U každého snímku je níže uveden důvod.",
+  "worlds.snapshots.bulk.changed": "Automatické snímky se od zobrazení této stránky změnily, proto nebylo nic smazáno. Toto je nový výběr; je třeba ho zkontrolovat a znovu potvrdit.",
   "worlds.snapshots.bulk.nothing_deleted_unticked": "Nic nebylo smazáno: nic není zaškrtnuto.",
   "worlds.snapshots.bulk.nothing_ticked": "Nic není zaškrtnuto. Je třeba se vrátit, zaškrtnout snímky ke smazání a poté zvolit „Smazat vybrané“.",
   "worlds.snapshots.bulk.question": {

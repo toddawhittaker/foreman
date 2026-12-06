@@ -216,6 +216,7 @@
   "worlds.snapshots.bulk.item_failed": "{world}: „{label}”, utworzono {when}. Ostatnia próba się nie powiodła: {failure}",
   "worlds.snapshots.bulk.leaves": "Światy i wszystkie niezaznaczone migawki pozostaną bez zmian.",
   "worlds.snapshots.bulk.none_deleted": "Nic nie zostało usunięte. Przyczyna jest podana poniżej przy każdej migawce.",
+  "worlds.snapshots.bulk.changed": "Automatyczne migawki zmieniły się od chwili wyświetlenia tej strony, więc nic nie zostało usunięte. To jest nowy wybór; należy go sprawdzić i potwierdzić ponownie.",
   "worlds.snapshots.bulk.nothing_deleted_unticked": "Nic nie zostało usunięte: nic nie jest zaznaczone.",
   "worlds.snapshots.bulk.nothing_ticked": "Nic nie jest zaznaczone. Należy wrócić, zaznaczyć migawki do usunięcia, a potem wybrać „Usuń zaznaczone”.",
   "worlds.snapshots.bulk.question": {

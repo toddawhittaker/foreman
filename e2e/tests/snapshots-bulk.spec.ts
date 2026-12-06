@@ -98,7 +98,7 @@ test("select all automatic ticks, and delete selected asks first", async ({ page
   await checkPage(page);
 
   await page.getByRole("button", { name: "Delete selected" }).click();
-  await expect(page).toHaveURL(/\/snapshots\/review\?sel=[\w-]+$/);
+  await expect(page).toHaveURL("/snapshots/review");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 snapshots?");
   await expect(page.getByText(/^Free .* of disk space/)).toBeVisible();
   await expect(page.locator(".confirm li", { hasText: /^Family base: "Before restore"/ })).toHaveCount(2);
@@ -138,8 +138,8 @@ test("select all automatic ticks, and delete selected asks first", async ({ page
 });
 
 // SPEC 6.12: after Select all automatic the list posts the rule, not a name
-// per snapshot, with an unticked box as its one exception; every post
-// redirects, so a reload asks nothing and posts nothing.
+// per snapshot, with an unticked box as its one exception; the shortcut's
+// post redirects, so reloading the list asks nothing and posts nothing.
 test("select all automatic posts the rule, and a reload never posts again", async ({ page, foreman }) => {
   await createAdmin(page);
   seedWorld(foreman);
@@ -149,6 +149,14 @@ test("select all automatic posts the rule, and a reload never posts again", asyn
   await page.goto("/snapshots");
   await page.getByRole("button", { name: "Select all automatic", exact: true }).click();
   await expect(ticked(page)).toHaveCount(3);
+  // A reload of the list is a GET of the same selection.
+  await expect(page).toHaveURL(/\/snapshots\?sel=[\w-]+$/);
+  const reloaded = await page.reload();
+  expect(reloaded!.request().method()).toBe("GET");
+  await expect(ticked(page)).toHaveCount(3);
+  // axe needs script, so the list the shortcut draws is checked here; the
+  // no-script test below draws the same markup.
+  await checkPage(page);
   const unticked = page.locator('input[name="snap"][data-ruled]').first();
   const kept = (await unticked.getAttribute("value"))!;
   await unticked.uncheck();
@@ -159,12 +167,7 @@ test("select all automatic posts the rule, and a reload never posts again", asyn
   expect(body.get("rule")).toBe("automatic");
   expect(body.getAll("skip")).toEqual([kept]);
   expect(body.getAll("snap")).toEqual([]);
-  await expect(page).toHaveURL(/\/snapshots\/review\?sel=[\w-]+$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 snapshots?");
-
-  // A reload is a GET of the same confirmation.
-  const again = await page.reload();
-  expect(again!.request().method()).toBe("GET");
+  await expect(page).toHaveURL("/snapshots/review");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 snapshots?");
   await checkPage(page);
 
@@ -178,8 +181,8 @@ test("select all automatic posts the rule, and a reload never posts again", asyn
 test.describe("select all automatic without script", () => {
   test.use({ javaScriptEnabled: false });
 
-  // Without script every ticked box is posted by name, and each post still
-  // redirects.
+  // Without script every ticked box is posted by name, and the shortcut's
+  // post still redirects.
   test("ticks, confirms and deletes", async ({ page, foreman }) => {
     await createAdmin(page);
     seedWorld(foreman);
@@ -193,7 +196,7 @@ test.describe("select all automatic without script", () => {
     await expect(page.locator("#tick-note")).toHaveText("Select all automatic ticked 2 snapshots.");
     await expect(ticked(page)).toHaveCount(2);
     await page.getByRole("button", { name: "Delete selected" }).click();
-    await expect(page).toHaveURL(/\/snapshots\/review\?sel=[\w-]+$/);
+    await expect(page).toHaveURL("/snapshots/review");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 snapshots?");
     await page.getByRole("button", { name: "Delete 2 snapshots" }).click();
     await expect(page).toHaveURL(new RegExp(`${world}/snapshots\\?removed=2$`));

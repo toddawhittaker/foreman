@@ -204,6 +204,7 @@
   "worlds.snapshots.bulk.item_failed": "{world}：“{label}”，创建于 {when}。上一次尝试失败：{failure}",
   "worlds.snapshots.bulk.leaves": "世界以及所有未勾选的快照保持不变。",
   "worlds.snapshots.bulk.none_deleted": "未删除任何内容。下方列出了每个快照的原因。",
+  "worlds.snapshots.bulk.changed": "自显示此页面以来，自动快照已发生变化，因此未删除任何内容。这是新的选择；请检查后再次确认。",
   "worlds.snapshots.bulk.nothing_deleted_unticked": "未删除任何内容：没有勾选任何快照。",
   "worlds.snapshots.bulk.nothing_ticked": "没有勾选任何快照。请返回，勾选要删除的快照，然后选择“删除所选”。",
   "worlds.snapshots.bulk.question": {

@@ -65,9 +65,9 @@ func hidden(body string) url.Values {
 
 // SPEC 6.12: "Select all automatic" is a rule. Past what one form can name
 // (64 KB, about 1,500 snapshots), the list, the confirmation and the delete
-// carry the rule, not the names; each post answers with a redirect, so a
-// reload never posts again; the confirmation says how many go, and a
-// snapshot taken after it stays.
+// carry the rule, not the names; the shortcut's post answers with a
+// redirect, so a reload never posts again; the confirmation says how many
+// go, and the delete removes exactly those or nothing.
 func TestSelectAllAutomaticWorksPastTheFormLimit(t *testing.T) {
 	hn := newHarness(t, nil)
 	c := hn.signIn()
@@ -124,34 +124,19 @@ func TestSelectAllAutomaticWorksPastTheFormLimit(t *testing.T) {
 	if len(form.Encode()) > 2048 {
 		t.Fatalf("the post is %d bytes", len(form.Encode()))
 	}
-	rec := hn.follow(PathSnapshotsReview, form, c)
+	rec := hn.post(PathSnapshotsReview, form, withCookie(c))
 	review := rec.Body.String()
 	if rec.Code != http.StatusOK || !strings.Contains(review, "<h1>Delete 1,600 snapshots?</h1>") {
 		t.Fatalf("status %d, the confirmation does not count %d:\n%s", rec.Code, n, review[strings.Index(review, "<main"):][:3000])
 	}
 	confirm := hidden(review)
-	if confirm.Get("rule") != "automatic:"+id || confirm.Get("before") == "" || len(confirm["snap"]) != 1 || len(confirm["skip"]) != 1 {
+	if confirm.Get("rule") != "automatic:"+id || confirm.Get("fingerprint") == "" || len(confirm["snap"]) != 1 || len(confirm["skip"]) != 1 {
 		t.Fatalf("the confirmation posts %v", confirm)
 	}
 	if size := len(confirm.Encode()); size > 2048 {
 		t.Fatalf("the confirmation posts %d bytes", size)
 	}
 
-	// An automatic snapshot taken between the confirmation and the delete
-	// was not counted, so it stays.
-	newer := hn.copySnapshot(id, first, autos[n-1].TakenAt.Add(time.Minute), first.Seq+n)
-	hn.wantRedirect(hn.post(PathSnapshotsDelete, confirm, withCookie(c)), snapshotsPath(id)+fmt.Sprintf("?removed=%d", n))
-	left, err := hn.worlds.Snapshots(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var kept []string
-	for _, s := range left {
-		kept = append(kept, s.Name)
-	}
-	if len(kept) != 2 || !strings.Contains(strings.Join(kept, " "), skipped.Name) || !strings.Contains(strings.Join(kept, " "), newer.Name) {
-		t.Errorf("left %v, want the unticked one and the newer one", kept)
-	}
 	deletes := func() int {
 		list, err := hn.store.ListAudit(t.Context(), store.AuditFilter{Limit: 2 * n})
 		if err != nil {
@@ -165,21 +150,49 @@ func TestSelectAllAutomaticWorksPastTheFormLimit(t *testing.T) {
 		}
 		return k
 	}
-	// The rule's 1,599 and the manual one ticked by hand, one entry each.
-	if got := deletes(); got != n {
-		t.Errorf("%d audit entries, want %d", got, n)
+
+	// A snapshot records when it began, and is listed only once its copy
+	// lands, so a slow one can land after the confirmation with a time
+	// older than the ones it counted. The rule now selects another set: nothing is
+	// deleted, and the confirmation is shown again with the new count.
+	late := hn.copySnapshot(id, first, first.TakenAt.Add(-30*time.Second), first.Seq+n)
+	rec = hn.post(PathSnapshotsDelete, confirm, withCookie(c))
+	again := rec.Body.String()
+	if rec.Code != http.StatusConflict || !strings.Contains(again, "<h1>Delete 1,601 snapshots?</h1>") ||
+		!strings.Contains(again, "The automatic snapshots changed since you saw this page, so nothing was deleted.") {
+		t.Fatalf("status %d, a changed selection is not shown again:\n%s", rec.Code, again[strings.Index(again, "<main"):][:3000])
+	}
+	if got := deletes(); got != 0 {
+		t.Fatalf("%d snapshots deleted from a changed selection", got)
+	}
+	confirm = hidden(again)
+
+	hn.wantRedirect(hn.post(PathSnapshotsDelete, confirm, withCookie(c)), snapshotsPath(id)+fmt.Sprintf("?removed=%d", n+1))
+	left, err := hn.worlds.Snapshots(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) != 1 || left[0].Name != skipped.Name {
+		t.Errorf("left %+v, want only the unticked one", left)
+	}
+	if late.Name == "" {
+		t.Fatal("no late snapshot")
+	}
+	// The rule's 1,600 and the manual one ticked by hand, one entry each.
+	if got := deletes(); got != n+1 {
+		t.Errorf("%d audit entries, want %d", got, n+1)
 	}
 
 	// The same confirmation again finds the rule's snapshots gone and the
 	// hand-ticked one deleted already: it ends on the Done page.
 	hn.wantRedirect(hn.post(PathSnapshotsDelete, confirm, withCookie(c)), snapshotsPath(id)+"?removed=1")
-	if got := deletes(); got != n {
+	if got := deletes(); got != n+1 {
 		t.Errorf("a resubmit was audited: %d entries", got)
 	}
 }
 
-// SPEC 6.12, 17.17: a kept selection is the user's own; an unknown or
-// another user's token ticks nothing and confirms nothing.
+// SPEC 6.12, 17.17: a kept selection is the user's own; an unknown,
+// expired or another user's token ticks nothing.
 func TestKeptSelectionIsTheUsersOwn(t *testing.T) {
 	hn := newHarness(t, nil)
 	c := hn.signIn()
@@ -188,21 +201,26 @@ func TestKeptSelectionIsTheUsersOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := hn.post(PathSnapshotsReview, url.Values{"snap": {ref(id, snap.Name)}}, withCookie(c))
+	rec := hn.post(PathSnapshots+"/select", url.Values{"select": {"automatic"}, "snap": {ref(id, snap.Name)}}, withCookie(c))
 	loc := rec.Header().Get("Location")
-	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(loc, PathSnapshotsReview+"?sel=") {
+	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(loc, PathSnapshots+"?sel=") {
 		t.Fatalf("got %d to %q", rec.Code, loc)
+	}
+	if got := ticked(hn.get(loc, withCookie(c)).Body.String()); len(got) != 1 {
+		t.Errorf("the user's own selection ticks %v", got)
 	}
 	hn.addUser("bob", testPassword)
 	other := sessionCookie(hn.post(PathSignIn, signInForm("bob", testPassword)))
-	hn.wantRedirect(hn.get(loc, withCookie(other)), PathSnapshots)
-	hn.wantRedirect(hn.get(PathSnapshotsReview+"?sel=nope", withCookie(c)), PathSnapshots)
-	if got := ticked(hn.get(PathSnapshots+"?sel="+strings.TrimPrefix(loc, PathSnapshotsReview+"?sel="), withCookie(other)).Body.String()); len(got) != 0 {
+	if got := ticked(hn.get(loc, withCookie(other)).Body.String()); len(got) != 0 {
 		t.Errorf("another user's selection ticks %v", got)
 	}
-	// The selection expires.
+	if got := ticked(hn.get(PathSnapshots+"?sel=nope", withCookie(c)).Body.String()); len(got) != 0 {
+		t.Errorf("an unknown token ticks %v", got)
+	}
 	hn.clock.Advance(selectionTTL)
-	hn.wantRedirect(hn.get(loc, withCookie(c)), PathSnapshots)
+	if got := ticked(hn.get(loc, withCookie(c)).Body.String()); len(got) != 0 {
+		t.Errorf("an expired selection ticks %v", got)
+	}
 }
 
 func TestSelectionStoreIsBounded(t *testing.T) {
@@ -226,27 +244,18 @@ func TestSelectionStoreIsBounded(t *testing.T) {
 	}
 }
 
-// The confirmation's limit is as exact as a snapshot's time: one taken a
-// nanosecond after the newest it counted is not taken in.
-func TestSelectionRuleStopsAtTheCountedSnapshot(t *testing.T) {
-	at := time.Date(2026, 12, 5, 10, 0, 0, 123456789, time.UTC)
-	form := url.Values{"rule": {"automatic:base"}, "before": {fmt.Sprint(at.UnixNano())}}
-	r, _ := http.NewRequest(http.MethodPost, PathSnapshotsDelete, strings.NewReader(form.Encode()))
-	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	sel := readSelection(r)
-	auto := func(t time.Time) world.Snapshot {
-		return world.Snapshot{Manifest: world.Manifest{Reason: world.ReasonSwitch, TakenAt: t}}
+// The fingerprint names a set: the same snapshots in any order match, and
+// one more or one other does not.
+func TestFingerprintNamesASet(t *testing.T) {
+	a := world.SnapshotRef{WorldID: "base", Name: "20261205T100000Z"}
+	b := world.SnapshotRef{WorldID: "base", Name: "20261205T100001Z"}
+	c := world.SnapshotRef{WorldID: "other", Name: "20261205T100000Z"}
+	if fingerprint([]world.SnapshotRef{a, b}) != fingerprint([]world.SnapshotRef{b, a}) {
+		t.Error("the order changes the fingerprint")
 	}
-	if !sel.covers("base", auto(at)) {
-		t.Error("the newest counted snapshot is not covered")
-	}
-	if sel.covers("base", auto(at.Add(time.Nanosecond))) {
-		t.Error("a later snapshot is covered")
-	}
-	if sel.covers("other", auto(at)) {
-		t.Error("another world's snapshot is covered")
-	}
-	if sel.covers("base", world.Snapshot{Manifest: world.Manifest{Reason: world.ReasonManual, TakenAt: at}}) {
-		t.Error("a manual snapshot is covered")
+	for _, other := range [][]world.SnapshotRef{{a}, {a, b, c}, {a, c}, nil} {
+		if fingerprint(other) == fingerprint([]world.SnapshotRef{a, b}) {
+			t.Errorf("%v has the same fingerprint as {a, b}", other)
+		}
 	}
 }

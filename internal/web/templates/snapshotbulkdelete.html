@@ -22,10 +22,10 @@
     {{- end}}
   </ul>
   <form method="post" action="{{.Path}}" novalidate>
-    {{- /* A rule goes as the rule, limited to what this page counted; the snapshots ticked by hand go by name. */}}
+    {{- /* A rule goes as the rule, with the fingerprint of what this page counted; the snapshots ticked by hand go by name. */}}
     {{- with .Rule}}
     <input type="hidden" name="rule" value="{{.}}">
-    <input type="hidden" name="before" value="{{$.Page.Before}}">
+    <input type="hidden" name="fingerprint" value="{{$.Page.Fingerprint}}">
     {{- end}}
     {{- range .Skips}}
     <input type="hidden" name="skip" value="{{.}}">

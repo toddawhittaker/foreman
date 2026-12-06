@@ -160,7 +160,6 @@ func (s *server) allSnapshotRoutes() {
 	s.mux.HandleFunc("GET "+PathSnapshotDelete, s.requireUser(s.handleSnapshotDeleteForm))
 	s.mux.HandleFunc("POST "+PathSnapshotDelete, s.requireUser(s.handleSnapshotDelete))
 	s.mux.HandleFunc("POST "+PathSnapshotsReview, s.requireUser(s.handleSnapshotsReview))
-	s.mux.HandleFunc("GET "+PathSnapshotsReview, s.requireUser(s.handleSnapshotsReviewPage))
 	// A shortcut button posts the ticked boxes and gets the list again with
 	// its boxes ticked; it changes nothing.
 	s.mux.HandleFunc("POST "+PathSnapshots+"/select", s.requireUser(s.handleSelect))

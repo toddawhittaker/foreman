@@ -137,16 +137,15 @@ func (p SnapshotBulkDeletePage) Rule() string {
 	return p.sel.rule
 }
 
-// Before limits the posted rule to the snapshots this page counted: an
-// automatic snapshot taken after it stays (SPEC 6.12).
-func (p SnapshotBulkDeletePage) Before() int64 {
-	var newest time.Time
+// Fingerprint names the exact set of snapshots the posted rule selects
+// here; the delete goes ahead only while the rule still selects that set
+// (SPEC 6.12).
+func (p SnapshotBulkDeletePage) Fingerprint() string {
+	var refs []world.SnapshotRef
 	for _, i := range p.ruled() {
-		if i.TakenAt().After(newest) {
-			newest = i.TakenAt()
-		}
+		refs = append(refs, world.SnapshotRef{WorldID: i.WorldID, Name: i.Snapshot.Name})
 	}
-	return newest.UnixNano()
+	return fingerprint(refs)
 }
 
 // Skips are the posted rule's exceptions: the boxes unticked under it, and
@@ -283,29 +282,16 @@ func bulkWorld(r *http.Request) string {
 	return ""
 }
 
-// handleSnapshotsReview keeps the posted selection and sends the browser to
-// the page that confirms it, so a reload does not post again.
+// handleSnapshotsReview confirms the posted selection, counted now: a rule
+// takes in the snapshots it covers at this moment.
 func (s *server) handleSnapshotsReview(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !s.readForm(w, r) {
 		return
 	}
-	sel := readSelection(r)
+	sel, from := readSelection(r), bulkWorld(r)
 	if sel.empty() {
-		p := SnapshotBulkDeletePage{WorldID: bulkWorld(r), Error: i18n.M("worlds.snapshots.bulk.nothing_ticked")}
+		p := SnapshotBulkDeletePage{WorldID: from, Error: i18n.M("worlds.snapshots.bulk.nothing_ticked")}
 		s.page(w, r, http.StatusBadRequest, u.Username, p)
-		return
-	}
-	token := s.selections.keep(u.ID, keptSelection{sel: sel, world: bulkWorld(r)})
-	http.Redirect(w, r, selectionPath(PathSnapshotsReview, token), http.StatusSeeOther)
-}
-
-// handleSnapshotsReviewPage confirms a kept selection, counted again now: a
-// rule takes in the snapshots it covers at this moment. A selection that
-// has expired sends the browser back to the Snapshots tab.
-func (s *server) handleSnapshotsReviewPage(w http.ResponseWriter, r *http.Request, u store.User) {
-	k, ok := s.keptFor(r, u.ID)
-	if !ok {
-		http.Redirect(w, r, PathSnapshots, http.StatusSeeOther)
 		return
 	}
 	count, err := s.worlds.CountSnapshots()
@@ -313,18 +299,12 @@ func (s *server) handleSnapshotsReviewPage(w http.ResponseWriter, r *http.Reques
 		s.fail(w, r, "read snapshots", err)
 		return
 	}
-	refs := k.sel.resolve(count)
+	refs := sel.resolve(count)
 	p := s.planFrom(r.Context(), count, refs)
-	p.WorldID, p.sel = k.world, k.sel
+	p.WorldID, p.sel = from, sel
 	status := http.StatusOK
-	switch res := k.result; {
-	case res != nil:
-		for i, item := range p.Items {
-			p.Items[i].Failure = res.failures[world.SnapshotRef{WorldID: item.WorldID, Name: item.Snapshot.Name}]
-		}
-		p.Deleted, p.Error, status = deletedTimes(res.deleted), res.err, res.status
-	case len(refs) == 0:
-		p.Error = i18n.M("worlds.snapshots.bulk.nothing_ticked")
+	if len(refs) == 0 {
+		p.Error, status = i18n.M("worlds.snapshots.bulk.nothing_ticked"), http.StatusBadRequest
 	}
 	s.page(w, r, status, u.Username, p)
 }
@@ -374,9 +354,10 @@ func (s *server) deleteBulk(ctx context.Context, by game.Actor, p SnapshotBulkDe
 
 // handleSnapshotsDelete deletes the confirmed snapshots one at a time, each
 // audited before it is removed. A failure does not undo the deletes already
-// done; the browser is sent to a page that lists what stayed and why
-// (SPEC 6.12). A rule is counted again here, limited to the snapshots the
-// confirmation counted.
+// done; the page then lists what stayed and why (SPEC 6.12). A rule is
+// counted again here, and when it no longer selects exactly the snapshots
+// the confirmation counted, nothing is deleted and the confirmation is
+// shown again with what it selects now.
 func (s *server) handleSnapshotsDelete(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !s.readForm(w, r) {
 		return
@@ -396,10 +377,24 @@ func (s *server) handleSnapshotsDelete(w http.ResponseWriter, r *http.Request, u
 	if from != "" {
 		to = snapshotsPath(from)
 	}
+	if sel.rule != "" {
+		now := sel.ruleSet(count)
+		switch {
+		case len(now) == 0:
+			// Nothing the rule covers is left, as a second submit of the
+			// same page finds, so nothing unseen can go: only the snapshots
+			// named by hand are acted on.
+			sel.rule = ""
+		case fingerprint(now) != sel.fingerprint:
+			sel.fingerprint = ""
+			p := s.planFrom(r.Context(), count, sel.resolve(count))
+			p.WorldID, p.sel, p.Error = from, sel, i18n.M("worlds.snapshots.bulk.changed")
+			s.page(w, r, http.StatusConflict, u.Username, p)
+			return
+		}
+	}
 	refs := sel.resolve(count)
 	if len(refs) == 0 {
-		// Only a rule names nothing: what it covered is gone, as a second
-		// submit of the same page finds.
 		http.Redirect(w, r, to, http.StatusSeeOther)
 		return
 	}
@@ -412,14 +407,23 @@ func (s *server) handleSnapshotsDelete(w http.ResponseWriter, r *http.Request, u
 		http.Redirect(w, r, to+"?"+removedQuery(len(deleted)), http.StatusSeeOther)
 		return
 	}
-	res := &bulkResult{failures: failures, deleted: deleted, status: http.StatusConflict,
-		err: i18n.M("worlds.snapshots.bulk.some_stayed", "failed", len(stayed), "count", len(refs))}
+	rest, err := s.bulkPlan(r.Context(), stayed)
+	if err != nil {
+		s.fail(w, r, "read snapshots", err)
+		return
+	}
+	rest.WorldID = from
+	for i, item := range rest.Items {
+		rest.Items[i].Failure = failures[world.SnapshotRef{WorldID: item.WorldID, Name: item.Snapshot.Name}]
+	}
+	rest.Deleted = deletedTimes(deleted)
+	rest.Error = i18n.M("worlds.snapshots.bulk.some_stayed", "failed", len(stayed), "count", len(refs))
 	if len(deleted) == 0 {
-		res.err = i18n.M("worlds.snapshots.bulk.none_deleted")
+		rest.Error = i18n.M("worlds.snapshots.bulk.none_deleted")
 	}
+	status := http.StatusConflict
 	if fault {
-		res.status = http.StatusInternalServerError
+		status = http.StatusInternalServerError
 	}
-	token := s.selections.keep(u.ID, keptSelection{sel: selection{refs: stayed}, world: from, result: res})
-	http.Redirect(w, r, selectionPath(PathSnapshotsReview, token), http.StatusSeeOther)
+	s.page(w, r, status, u.Username, rest)
 }

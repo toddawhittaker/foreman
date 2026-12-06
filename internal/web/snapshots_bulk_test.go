@@ -30,8 +30,8 @@ func (hn *harness) playOn(id string) {
 	}
 }
 
-// follow posts a bulk form, wants a redirect to a short address, so a
-// reload never asks to post again (SPEC 6.12, 17.17), and gets that page.
+// follow posts a form, wants a redirect to a short address, so a reload
+// never asks to post again (SPEC 6.12, 17.17), and gets that page.
 func (hn *harness) follow(path string, form url.Values, c *http.Cookie) *httptest.ResponseRecorder {
 	hn.t.Helper()
 	rec := hn.post(path, form, withCookie(c))
@@ -140,7 +140,7 @@ func TestBulkDeleteConfirmationCountsTheSelectionTogether(t *testing.T) {
 	}
 
 	form := url.Values{"snap": {ref(id, first.Name), ref(id, second.Name), ref(id, "20991103T142500Z"), "junk"}}
-	rec := hn.follow(PathSnapshotsReview, form, c)
+	rec := hn.post(PathSnapshotsReview, form, withCookie(c))
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
@@ -183,7 +183,7 @@ func TestBulkDeleteGoneSnapshotWithoutADateShowsItsName(t *testing.T) {
 	if _, ok := world.SnapshotNameTime(bad); ok || !world.ValidSnapshotName(bad) {
 		t.Fatal("the test needs a name of the right shape that holds no date")
 	}
-	rec := hn.follow(PathSnapshotsReview, url.Values{"snap": {ref(id, bad)}}, c)
+	rec := hn.post(PathSnapshotsReview, url.Values{"snap": {ref(id, bad)}}, withCookie(c))
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK || !strings.Contains(body, "Already deleted") {
 		t.Fatalf("status %d:\n%s", rec.Code, body)
@@ -214,7 +214,7 @@ func TestBulkDeleteWarnsAboutRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	unlock()
-	body := hn.follow(PathSnapshotsReview, url.Values{"snap": {ref(id, snap.Name)}}, c).Body.String()
+	body := hn.post(PathSnapshotsReview, url.Values{"snap": {ref(id, snap.Name)}}, withCookie(c)).Body.String()
 	if !strings.Contains(body, "you can no longer roll Base back to game version 2.0.72") {
 		t.Errorf("no rollback warning:\n%s", body)
 	}
@@ -273,7 +273,7 @@ func TestBulkDeleteReportsWhatStayed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := hn.follow(PathSnapshotsDelete, url.Values{"snap": {ref(id, a.Name), ref(other, b.Name)}}, c)
+	rec := hn.post(PathSnapshotsDelete, url.Values{"snap": {ref(id, a.Name), ref(other, b.Name)}}, withCookie(c))
 	unlock()
 	body := rec.Body.String()
 	if rec.Code != http.StatusConflict {
@@ -302,7 +302,7 @@ func TestBulkDeleteReportsWhatStayed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec = hn.follow(PathSnapshotsDelete, url.Values{"snap": {ref(other, b.Name)}}, c)
+	rec = hn.post(PathSnapshotsDelete, url.Values{"snap": {ref(other, b.Name)}}, withCookie(c))
 	unlock()
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "Nothing was deleted.") {
 		t.Errorf("all busy: %d", rec.Code)
@@ -347,7 +347,7 @@ func TestBulkDeleteCountsGoneSnapshotsAsDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer unlock()
-	rec := hn.follow(PathSnapshotsDelete, url.Values{"snap": {ref(id, a.Name), ref(other, c2.Name)}}, c)
+	rec := hn.post(PathSnapshotsDelete, url.Values{"snap": {ref(id, a.Name), ref(other, c2.Name)}}, withCookie(c))
 	body := rec.Body.String()
 	if rec.Code != http.StatusConflict || !strings.Contains(body, "1 of 2 snapshots were not deleted.") {
 		t.Errorf("partial: %d\n%s", rec.Code, body)
@@ -438,13 +438,18 @@ func TestBulkDeleteOf200SnapshotsKeepsEveryAddressShort(t *testing.T) {
 	form := url.Values{"snap": picks, "world": {id}}
 
 	for _, path := range []string{PathSnapshots + "/select", snapshotsPath(id) + "/select", PathSnapshotsReview} {
-		body := hn.follow(path, form, c).Body.String()
+		var body string
+		if path == PathSnapshotsReview {
+			body = hn.post(path, form, withCookie(c)).Body.String()
+		} else {
+			body = hn.follow(path, form, c).Body.String()
+		}
 		hn.wantShortAddresses(path, body)
 		if path != PathSnapshotsReview && len(ticked(body)) == 0 {
 			t.Errorf("%s ticked nothing", path)
 		}
 	}
-	review := hn.follow(PathSnapshotsReview, form, c).Body.String()
+	review := hn.post(PathSnapshotsReview, form, withCookie(c)).Body.String()
 	if got := strings.Count(review, `<input type="hidden" name="snap"`); got != n {
 		t.Fatalf("the confirmation posts %d snapshots, want %d", got, n)
 	}
