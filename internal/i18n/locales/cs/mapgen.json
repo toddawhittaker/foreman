@@ -131,6 +131,14 @@
   "mapgen.preset.rail_world": "Železniční svět",
   "mapgen.preset.reset": "Obnovit výchozí",
   "mapgen.preset.undo": "Vrátit zpět obnovení",
+  "mapgen.preset.replaced": "Předvolba nahradila předchozí změny.",
+  "mapgen.preset.undo_preset": "Vrátit zpět",
+  "mapgen.preview.no_image": "Foreman nemůže vytvořit náhled, protože obraz hry pro Factorio {version} zde není stažen. Po stažení obrazu je možné náhled vytvořit znovu.",
+  "mapgen.resources.spots_cut": {
+    "one": "{count} nejmenší místo s kapalinou je vynecháno, aby počítání zůstalo ve svých mezích.",
+    "few": "{count} nejmenší místa s kapalinou jsou vynechána, aby počítání zůstalo ve svých mezích.",
+    "other": "{count} nejmenších míst s kapalinou je vynecháno, aby počítání zůstalo ve svých mezích."
+  },
   "mapgen.preset.ribbon_world": "Úzký svět",
   "mapgen.preset.rich_resources": "Bohatá ložiska",
   "mapgen.preview.control_mod_taken": "Tento svět má mod se stejným názvem jako mod, který Foreman přidává ke čtení světa, proto jej Foreman nemůže přečíst. Je třeba tento mod odebrat nebo přejmenovat.",

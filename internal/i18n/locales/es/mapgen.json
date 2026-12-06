@@ -131,6 +131,13 @@
   "mapgen.preset.rail_world": "Mundo ferroviario",
   "mapgen.preset.reset": "Restablecer los valores por defecto",
   "mapgen.preset.undo": "Deshacer el restablecimiento",
+  "mapgen.preset.replaced": "El ajuste predefinido ha sustituido tus cambios.",
+  "mapgen.preset.undo_preset": "Deshacer",
+  "mapgen.preview.no_image": "Foreman no puede crear una vista previa porque la imagen del juego de Factorio {version} no está descargada aquí. Descárgala y vuelve a crear la vista previa.",
+  "mapgen.resources.spots_cut": {
+    "one": "Se omite {count} zona de fluido, la más pequeña, para que el recuento no supere sus límites.",
+    "other": "Se omiten las {count} zonas de fluido más pequeñas, para que el recuento no supere sus límites."
+  },
   "mapgen.preset.ribbon_world": "Mundo estrecho",
   "mapgen.preset.rich_resources": "Recursos abundantes",
   "mapgen.preview.control_mod_taken": "Este mundo tiene un mod con el mismo nombre que un mod que Foreman añade para leer el mundo, así que Foreman no puede leerlo. Quita ese mod o cámbiale el nombre.",

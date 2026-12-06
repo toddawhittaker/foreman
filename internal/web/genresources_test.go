@@ -313,7 +313,7 @@ func TestPreviewStoreKeepsResourcesPerPlanet(t *testing.T) {
 // form never sends it, and the counting line hidden until it counts.
 func TestLargeViewHasTheResourceBox(t *testing.T) {
 	hn, _, c := newResourceHarness(t)
-	body := getLong(hn, strings.TrimSuffix(refreshPath(t, hn, c, "2.1.24"), "/refresh")+"?wait=1", c).Body.String()
+	body := hn.postLong(strings.TrimSuffix(refreshPath(t, hn, c, "2.1.24"), "/refresh")+"/form", url.Values{}, c).Body.String()
 	for _, want := range []string{
 		`<input type="checkbox" id="large-amounts"> Show resource amounts</label>`,
 		// The working bar's spot under the box, held while idle (DESIGN 7.6); the

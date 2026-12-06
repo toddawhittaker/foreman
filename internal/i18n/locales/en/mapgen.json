@@ -131,6 +131,13 @@
   "mapgen.preset.rail_world": "Rail world",
   "mapgen.preset.reset": "Reset to defaults",
   "mapgen.preset.undo": "Undo reset",
+  "mapgen.preset.replaced": "The preset replaced your changes.",
+  "mapgen.preset.undo_preset": "Undo",
+  "mapgen.preview.no_image": "Foreman cannot make a preview because the game image for Factorio {version} is not downloaded here. Download it, then make the preview again.",
+  "mapgen.resources.spots_cut": {
+    "one": "{count} fluid spot, the smallest, is left out, to keep the count within its limits.",
+    "other": "The {count} smallest fluid spots are left out, to keep the count within its limits."
+  },
   "mapgen.preset.ribbon_world": "Ribbon world",
   "mapgen.preset.rich_resources": "Rich resources",
   "mapgen.preview.control_mod_taken": "This world has a mod with the same name as a mod Foreman adds to read the world, so Foreman cannot read it. Remove or rename that mod.",

@@ -145,6 +145,11 @@
     </div></div>
     {{- end}}
     <p class="hint">{{t "worlds.generate.preview.kept"}}</p>
+    {{- else if .ImageMissing}}
+    {{- /* The download has its own form outside the map form, which step 4 holds (SPEC 5.6, 17.9). */}}
+    {{template "message-open" (message "error" (msg .Error) "id" "preview-no-image")}}
+      <div class="actions"><button type="submit" class="button" form="preview-image-pull" id="preview-image-download">{{t "server.action.download"}}</button></div>
+    {{template "message-close"}}
     {{- else}}
     {{template "message" (message "error" (msg .Error))}}
     {{- end}}
@@ -349,7 +354,8 @@
      each patch and where it is from the start, largest first, then one list a
      fluid with its spots, each spot's tiles and place; or why there
      are none, with Try again where it can work. A count of no patches says so
-     beside the box, where an error shows, not in an empty list (SPEC 5.6). Takes ResourceView. */}}
+     beside the box, where an error shows, not in an empty list. A note under the list says how many
+     of the smallest fluid spots the count left out, if any (SPEC 5.6). Takes ResourceView. */}}
 {{define "resource-result" -}}
 {{- if not .Error.IsZero}}
 {{template "message-open" (message "error" (msg .Error))}}
@@ -370,6 +376,9 @@
   </ul>
   {{- end}}
 </details>
+{{- if .SpotsCut}}
+<p class="hint resources-cut">{{t "mapgen.resources.spots_cut" "count" .SpotsCut}}</p>
+{{- end}}
 {{- else}}
 {{template "message" (message "note" (msg .None))}}
 {{- end}}

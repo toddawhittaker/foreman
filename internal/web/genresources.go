@@ -53,6 +53,9 @@ type ResourceView struct {
 	Kept bool
 	// None is what the page says when there are no patches.
 	None i18n.Msg
+	// SpotsCut is how many of the smallest fluid spots the count left out
+	// to stay within its limits, which the text list says (SPEC 5.6).
+	SpotsCut int
 }
 
 // ResourceLabel is one patch's label, centred on Left and Top percent of the
@@ -78,7 +81,7 @@ type ResourceList struct {
 // resourceView turns the amounts counted on planet for a picture of size
 // tiles into what the large view shows, worded in loc.
 func resourceView(loc i18n.Locale, cat mapgen.Catalogue, planet string, res resource.Result, size int) *ResourceView {
-	v := &ResourceView{Patches: len(res.Patches), Labels: resourceLabels(loc, res, size), None: i18n.M("worlds.generate.resources.none")}
+	v := &ResourceView{Patches: len(res.Patches), Labels: resourceLabels(loc, res, size), None: i18n.M("worlds.generate.resources.none"), SpotsCut: res.SpotsCut}
 	byName, spots := map[string][]resource.Patch{}, map[string][]resource.Patch{}
 	for _, p := range res.Patches {
 		if p.Fluid {
@@ -341,7 +344,7 @@ func (s *server) runFailure(r *http.Request, version string, err error, what str
 	pf, failure := errors.AsType[*game.PreviewError](err)
 	switch {
 	case errors.Is(err, game.ErrPreviewImageMissing):
-		return i18n.M("worlds.generate.preview.no_image", "version", version), false
+		return i18n.M("mapgen.preview.no_image", "version", version), false
 	case errors.Is(err, game.ErrPreviewBusy):
 		return m.busy, true
 	case errors.Is(err, game.ErrPreviewTimeout):

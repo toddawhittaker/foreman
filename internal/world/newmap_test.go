@@ -343,3 +343,24 @@ func TestSetNewMapSaveRefusalComesBeforeIdle(t *testing.T) {
 		t.Errorf("error %v, Idle called %v", err, called)
 	}
 }
+
+// SPEC 5.6: step 4's save is recorded in the world's own new_map, so
+// whether the world is Ready never depends on the audit log. A world fresh
+// from Generate is not marked.
+func TestSetNewMapMarksNewMapSaved(t *testing.T) {
+	m, _ := newTestManager(t)
+	id := newUnfinished(t, m, "Fresh")
+	if meta := readWorldMetaFile(t, m, id); meta.NewMap == nil || meta.NewMap.Saved {
+		t.Fatalf("a new world's new_map: %+v", meta.NewMap)
+	}
+	if err := m.SetNewMap(context.Background(), id, NewMapFiles{Preset: "rich-resources"}); err != nil {
+		t.Fatal(err)
+	}
+	if meta := readWorldMetaFile(t, m, id); meta.NewMap == nil || !meta.NewMap.Saved {
+		t.Errorf("new_map after the save: %+v", meta.NewMap)
+	}
+	b, err := os.ReadFile(filepath.Join(m.Dirs().Worlds, id, MetaFile)) //nolint:gosec // a test temp folder
+	if err != nil || !strings.Contains(string(b), `"saved": true`) {
+		t.Errorf("world.json: %s, %v", b, err)
+	}
+}

@@ -111,6 +111,9 @@ type PreviewView struct {
 	Chart        *ChartView
 	// StarMap is the world's star map, or nil when it has none (SPEC 5.6).
 	StarMap *StarMapPicture
+	// ImageMissing says the preview was refused because the world's game
+	// image is not downloaded, so the page offers the download (SPEC 5.6).
+	ImageMissing bool
 }
 
 // LimitTip is the toggletip on what the fast preview cannot show.
@@ -270,6 +273,7 @@ func (s *server) handleGeneratePreview(w http.ResponseWriter, r *http.Request, u
 	} else {
 		view.Token = ""
 		view.Error = s.previewFailure(r, req.GameVersion, err)
+		view.ImageMissing = errors.Is(err, game.ErrPreviewImageMissing)
 	}
 	// Without script the territories are read here, after the pictures; with
 	// it the page asks for them once the picture has arrived (DESIGN 8.8).
