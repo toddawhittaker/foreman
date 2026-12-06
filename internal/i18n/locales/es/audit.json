@@ -57,6 +57,7 @@
   "audit.action.world-unarchive": "Mundo desarchivado",
   "audit.empty": "Todavía no se ha registrado nada.",
   "audit.empty.filtered": "Ninguna entrada coincide con estos filtros.",
+  "audit.export": "Exportar CSV",
   "audit.fact.detail": "Detalle",
   "audit.fact.time": "Hora",
   "audit.fact.token": "Token de API",

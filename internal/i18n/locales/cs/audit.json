@@ -57,6 +57,7 @@
   "audit.action.world-unarchive": "Svět vyjmut z archivu",
   "audit.empty": "Zatím nebylo nic zaznamenáno.",
   "audit.empty.filtered": "Těmto filtrům neodpovídá žádný záznam.",
+  "audit.export": "Exportovat CSV",
   "audit.fact.detail": "Podrobnosti",
   "audit.fact.time": "Čas",
   "audit.fact.token": "Token API",

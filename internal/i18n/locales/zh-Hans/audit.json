@@ -57,6 +57,7 @@
   "audit.action.world-unarchive": "已取消归档世界",
   "audit.empty": "还没有任何记录。",
   "audit.empty.filtered": "没有符合这些筛选条件的条目。",
+  "audit.export": "导出 CSV",
   "audit.fact.detail": "详情",
   "audit.fact.time": "时间",
   "audit.fact.token": "API 令牌",

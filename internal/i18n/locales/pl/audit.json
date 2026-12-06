@@ -57,6 +57,7 @@
   "audit.action.world-unarchive": "Archiwizacja świata cofnięta",
   "audit.empty": "Nic jeszcze nie zostało zapisane.",
   "audit.empty.filtered": "Żaden wpis nie pasuje do tych filtrów.",
+  "audit.export": "Eksportuj CSV",
   "audit.fact.detail": "Szczegóły",
   "audit.fact.time": "Czas",
   "audit.fact.token": "Token API",

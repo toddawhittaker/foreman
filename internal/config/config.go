@@ -32,6 +32,10 @@ const (
 	DefaultGamePort = "34197"
 )
 
+// PlaceholderSecretKey is the example key in the operator guide's compose
+// file. It is public, so Foreman refuses to seal secrets with it (SPEC 14).
+const PlaceholderSecretKey = "replace-with-at-least-32-random-characters"
+
 // Log formats for FOREMAN_LOG_FORMAT (SPEC 3.2, 15.1).
 const (
 	LogJSON = "json"
@@ -312,7 +316,9 @@ func loadSecrets(e env, c *Config, errs *[]error) {
 		*errs = append(*errs, err)
 	}
 	if haveKey {
-		if len(key.Reveal()) < secret.MinKeyLength {
+		if key.Reveal() == PlaceholderSecretKey {
+			*errs = append(*errs, fmt.Errorf("%s is still the example value from the operator guide; replace it with a random key, for example the output of: openssl rand -hex 32", varSecretKey))
+		} else if len(key.Reveal()) < secret.MinKeyLength {
 			*errs = append(*errs, fmt.Errorf("%s must be at least %d characters long", varSecretKey, secret.MinKeyLength))
 		} else {
 			c.SecretKey = key

@@ -57,6 +57,7 @@
   "audit.action.world-unarchive": "Monde désarchivé",
   "audit.empty": "Rien n’a encore été enregistré.",
   "audit.empty.filtered": "Aucune entrée ne correspond à ces filtres.",
+  "audit.export": "Exporter en CSV",
   "audit.fact.detail": "Détail",
   "audit.fact.time": "Heure",
   "audit.fact.token": "Jeton d’API",

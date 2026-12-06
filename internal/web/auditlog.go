@@ -11,6 +11,8 @@ import (
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/store"
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
 )
 
 // Audit actions of the world file export and import (SPEC 12.9). The export
@@ -135,6 +137,8 @@ type AuditLogPage struct {
 	Newer, Older string
 	// ClearPath is the address with no filters, keeping the page size.
 	ClearPath string
+	// ExportPath downloads every entry the filters match as CSV.
+	ExportPath string
 }
 
 // AuditSize is one choice of the page-size menu.
@@ -151,6 +155,7 @@ func (AuditLogPage) Path() string { return auditLogPath() }
 
 func (s *server) auditRoutes() {
 	s.mux.HandleFunc("GET "+auditLogPath(), s.requireUser(s.handleAuditLog))
+	s.mux.HandleFunc("GET "+auditCSVPath(), s.requireUser(s.handleAuditCSV))
 }
 
 // auditCursorText writes a cursor as "<unix seconds>.<id>".
@@ -274,9 +279,10 @@ func (s *server) handleAuditLog(w http.ResponseWriter, r *http.Request, u store.
 	}
 
 	p := AuditLogPage{
-		Filtered:  f.Username != "" || f.Action != "" || f.WorldID != "",
-		Size:      size,
-		ClearPath: auditQuery(url.Values{}, size, "", ""),
+		Filtered:   f.Username != "" || f.Action != "" || f.WorldID != "",
+		Size:       size,
+		ClearPath:  auditQuery(url.Values{}, size, "", ""),
+		ExportPath: auditExportPath(f),
 	}
 	for _, n := range auditPageSizes {
 		p.Sizes = append(p.Sizes, AuditSize{Value: n, Selected: n == size})
@@ -304,6 +310,7 @@ func (s *server) handleAuditLog(w http.ResponseWriter, r *http.Request, u store.
 	p.Actions = auditOptions(values.Actions, f.Action, func(v string) AuditOption {
 		return AuditOption{Word: auditActionWords[v], Label: v}
 	})
+	sortAuditActions(localeOf(r), p.Actions)
 	p.Worlds = auditOptions(values.Worlds, f.WorldID, func(v string) AuditOption {
 		if name, ok := names[v]; ok {
 			return AuditOption{Label: name}
@@ -311,6 +318,21 @@ func (s *server) handleAuditLog(w http.ResponseWriter, r *http.Request, u store.
 		return AuditOption{Word: i18n.M("audit.world.deleted", "world", v)}
 	})
 	s.page(w, r, http.StatusOK, u.Username, p)
+}
+
+// sortAuditActions orders the action menu by the words it shows, in the
+// page's language, so it reads as sorted in every language (SPEC 12.9, 22).
+func sortAuditActions(loc i18n.Locale, opts []AuditOption) {
+	c := collate.New(language.Make(loc.String()), collate.IgnoreCase)
+	shown := func(o AuditOption) string {
+		if o.Word.IsZero() {
+			return o.Label
+		}
+		return loc.Format(o.Word)
+	}
+	slices.SortStableFunc(opts, func(a, b AuditOption) int {
+		return c.CompareString(shown(a), shown(b))
+	})
 }
 
 func auditCursorOf(e store.AuditEntry) store.AuditCursor {
