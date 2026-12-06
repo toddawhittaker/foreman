@@ -30,15 +30,15 @@ type launch struct {
 // in game and answers over RCON (SPEC 7.3). The caller holds the world's
 // lock. Every start goes through here, so an archived world, or one a newer
 // Foreman wrote, is refused for a mod change, an update or a restore too
-// (SPEC 5.1, 5.9).
-func (c *Controller) launchLocked(ctx context.Context, o *opRun) error {
+// (SPEC 5.1, 5.9). by is who started it.
+func (c *Controller) launchLocked(ctx context.Context, o *opRun, by Actor) error {
 	// Every start cancels the world's save reads before its container is
 	// made, whichever operation it is part of (SPEC 8.16).
 	defer c.beginStartSaveCopies(o.w.id)()
 	if err := c.startRefusal(o.w.id); err != nil {
 		return err
 	}
-	p, err := c.prepareContainer(ctx, o)
+	p, err := c.prepareContainer(ctx, o, by)
 	if err != nil {
 		return err
 	}
@@ -47,7 +47,7 @@ func (c *Controller) launchLocked(ctx context.Context, o *opRun) error {
 }
 
 // prepareContainer creates a fresh container for the world (ADR 0003).
-func (c *Controller) prepareContainer(ctx context.Context, o *opRun) (launch, error) {
+func (c *Controller) prepareContainer(ctx context.Context, o *opRun, by Actor) (launch, error) {
 	id := o.w.id
 	o.begin(StepImage)
 	meta, ref, err := c.gameImage(ctx, id)
@@ -79,7 +79,7 @@ func (c *Controller) prepareContainer(ctx context.Context, o *opRun) (launch, er
 		return launch{}, err
 	}
 	// The game is stopped and the lock held, so the files stay still.
-	c.tidyAutosaves(ctx, o.w)
+	c.tidyAutosaves(ctx, o.w, by)
 	if err := c.clearStaleLoadSave(o.w); err != nil {
 		return launch{}, err
 	}

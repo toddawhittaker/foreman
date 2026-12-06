@@ -130,7 +130,7 @@ func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, versi
 		return err
 	}
 	o.done(StepCheck)
-	return c.launchLocked(ctx, o)
+	return c.launchLocked(ctx, o, by)
 }
 
 // Rollback restores the newest "Before update" snapshot from an older game

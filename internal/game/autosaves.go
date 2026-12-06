@@ -13,21 +13,30 @@ import (
 // 12.9).
 const AuditAutosaveTidy = "autosave-tidy"
 
-// tidyActor is who the tidy's snapshot and audit entry name: Foreman does
-// it on its own at a start, whoever asked for the start.
-var tidyActor = Actor{Username: "Foreman"}
+// foremanActor names Foreman itself, for work no person started.
+var foremanActor = Actor{Username: "Foreman"}
+
+// tidyActor is who the tidy's snapshot and audit entry name: the person,
+// or the API token, that started the game, and Foreman when no person did,
+// as for a scheduled restart (SPEC 11.6).
+func tidyActor(by Actor) Actor {
+	if by.UserID == 0 {
+		return foremanActor
+	}
+	return by
+}
 
 // tidyAutosaves removes the autosaves above the world's slot count and
 // renames the newest into slots, before the save to load is chosen
 // (SPEC 11.6). The caller holds the world's lock and the game is stopped.
 // A failure is only logged: the start carries on.
-func (c *Controller) tidyAutosaves(ctx context.Context, w *worldRun) {
-	if err := c.tidyAutosavesErr(ctx, w); err != nil {
+func (c *Controller) tidyAutosaves(ctx context.Context, w *worldRun, by Actor) {
+	if err := c.tidyAutosavesErr(ctx, w, tidyActor(by)); err != nil {
 		c.log.Warn("did not tidy the autosaves", "world", w.id, "error", err)
 	}
 }
 
-func (c *Controller) tidyAutosavesErr(ctx context.Context, w *worldRun) error {
+func (c *Controller) tidyAutosavesErr(ctx context.Context, w *worldRun, by Actor) error {
 	id := w.id
 	conf, err := c.worlds.ReadConfig(id, world.ServerSettingsFile)
 	if err != nil {
@@ -50,12 +59,12 @@ func (c *Controller) tidyAutosavesErr(ctx context.Context, w *worldRun) error {
 	if err != nil || !ok {
 		return err
 	}
-	snap, err := c.worlds.AutoSnapshot(id, world.ReasonAutosaves, world.LabelBeforeAutosaves, tidyActor.Username)
+	snap, err := c.worlds.AutoSnapshot(id, world.ReasonAutosaves, world.LabelBeforeAutosaves, by.Username)
 	if err != nil {
 		return fmt.Errorf("take the snapshot before the tidy: %w", err)
 	}
 	detail := fmt.Sprintf("kept %d, renamed %d, removed %d", plan.Kept, len(plan.Moves), plan.Removed)
-	if err := c.audit(ctx, tidyActor, AuditAutosaveTidy, id, detail); err != nil {
+	if err := c.audit(ctx, by, AuditAutosaveTidy, id, detail); err != nil {
 		return err
 	}
 	err = c.worlds.ApplyAutosaveTidyHeld(id, snap, plan)
