@@ -270,6 +270,17 @@ func TestCrumbsEndOnThePageShown(t *testing.T) {
 	}
 }
 
+// SPEC 17.18: the Server page has a trail too, ending on the world shown,
+// marked current, under a plain Server step.
+func TestServerCrumb(t *testing.T) {
+	r := newTestRenderer(t)
+	p := ServerPage{HasWorld: true, World: world.Summary{ID: "base", Name: "Base"}}
+	_, body := render(t, r, pageCase{status: 200, user: "todd", page: p})
+	wantIn(t, p.templateName(), body, `<nav class="crumb" aria-label="Breadcrumb"><ol role="list">`+
+		`<li><span>Server</span></li>`+
+		`<li><span aria-current="page" id="crumb-current">Base</span></li></ol></nav>`)
+}
+
 // DESIGN 6: the longest trail, Mod settings, is a nav holding an ordered
 // list: three ancestors as links, then the page shown, marked current.
 func TestModSettingsCrumb(t *testing.T) {
