@@ -35,8 +35,10 @@ func snapshotDeletePath(id, snap string) string {
 // SnapshotRow is one snapshot on the Snapshots tab.
 type SnapshotRow struct {
 	world.SnapshotUse
-	// Ticked is true when the snapshot's box starts ticked.
+	// Ticked is true when the snapshot's box starts ticked, and Ruled when
+	// the page's Rule covers it, so the list posts it as the rule.
 	Ticked bool
+	Ruled  bool
 }
 
 // SnapshotGroup is one world's rows on the Snapshots tab.
@@ -60,6 +62,9 @@ type AllSnapshotsPage struct {
 	// them would free.
 	AddBytes  uint64
 	FreeBytes uint64
+	// Rule is the selection's rule, which the list posts in place of the
+	// names it covers.
+	Rule string
 	// TickNote says what a shortcut button ticked; zero when none was pressed
 	// or it ticked nothing, which TickToasts say.
 	TickNote i18n.Msg
@@ -146,27 +151,38 @@ func (p SnapshotsPage) SelectPath() string { return snapshotsPath(p.WorldID) + "
 func (SnapshotsPage) BulkPath() string { return PathSnapshotsReview }
 
 // SelectAll is the value of the button that ticks this world's automatic snapshots.
-func (SnapshotsPage) SelectAll() string { return selectAutomatic }
+func (p SnapshotsPage) SelectAll() string {
+	return selectAutomatic + selectionWorldSeparator + p.WorldID
+}
 
 func (s *server) allSnapshotRoutes() {
 	s.mux.HandleFunc("GET "+PathSnapshots, s.requireUser(s.handleAllSnapshots))
 	s.mux.HandleFunc("GET "+PathSnapshotDelete, s.requireUser(s.handleSnapshotDeleteForm))
 	s.mux.HandleFunc("POST "+PathSnapshotDelete, s.requireUser(s.handleSnapshotDelete))
 	s.mux.HandleFunc("POST "+PathSnapshotsReview, s.requireUser(s.handleSnapshotsReview))
-	// A shortcut button posts the ticked boxes back and gets the list again
-	// with its boxes ticked; it changes nothing.
-	s.mux.HandleFunc("POST "+PathSnapshots+"/select", s.requireUser(s.reselect(s.handleAllSnapshots)))
-	s.mux.HandleFunc("POST "+PathWorldSnapshots+"/select", s.requireUser(s.reselect(s.handleSnapshots)))
+	s.mux.HandleFunc("GET "+PathSnapshotsReview, s.requireUser(s.handleSnapshotsReviewPage))
+	// A shortcut button posts the ticked boxes and gets the list again with
+	// its boxes ticked; it changes nothing.
+	s.mux.HandleFunc("POST "+PathSnapshots+"/select", s.requireUser(s.handleSelect))
+	s.mux.HandleFunc("POST "+PathWorldSnapshots+"/select", s.requireUser(s.handleSelect))
 	s.mux.HandleFunc("POST "+PathSnapshotsDelete, s.requireUser(s.handleSnapshotsDelete))
 }
 
-// reselect reads a posted selection before showing a snapshot list.
-func (s *server) reselect(list func(http.ResponseWriter, *http.Request, store.User)) func(http.ResponseWriter, *http.Request, store.User) {
-	return func(w http.ResponseWriter, r *http.Request, u store.User) {
-		if s.readForm(w, r) {
-			list(w, r, u)
-		}
+// handleSelect keeps the posted selection and sends the browser back to the
+// list it came from, which draws it, so a reload does not post again.
+func (s *server) handleSelect(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.readForm(w, r) {
+		return
 	}
+	sel, to := readSelection(r), PathSnapshots
+	if id := r.PathValue("id"); id != "" {
+		if !world.ValidID(id) {
+			s.notFound(w, r, u)
+			return
+		}
+		sel, to = sel.within(id), snapshotsPath(id)
+	}
+	http.Redirect(w, r, selectionPath(to, s.selections.keep(u.ID, keptSelection{sel: sel})), http.StatusSeeOther)
 }
 
 func (s *server) handleAllSnapshots(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -186,8 +202,9 @@ func (s *server) handleAllSnapshots(w http.ResponseWriter, r *http.Request, u st
 			names[sum.ID] = sum.Name
 		}
 	}
-	sel, adds := readSelection(r), count.WorldAdds()
-	p := AllSnapshotsPage{AddBytes: count.Total(), FreeBytes: free}
+	k, _ := s.keptFor(r, u.ID)
+	sel, adds := k.sel, count.WorldAdds()
+	p := AllSnapshotsPage{AddBytes: count.Total(), FreeBytes: free, Rule: sel.rule}
 	automatic := 0
 	for _, sn := range count.Snapshots() {
 		if n := len(p.Groups); n == 0 || p.Groups[n-1].WorldID != sn.WorldID {
@@ -200,7 +217,7 @@ func (s *server) handleAllSnapshots(w http.ResponseWriter, r *http.Request, u st
 		}
 		g := &p.Groups[len(p.Groups)-1]
 		ticked := sel.ticks(sn.WorldID, sn.Snapshot)
-		g.Rows = append(g.Rows, SnapshotRow{SnapshotUse: sn, Ticked: ticked})
+		g.Rows = append(g.Rows, SnapshotRow{SnapshotUse: sn, Ticked: ticked, Ruled: sel.covers(sn.WorldID, sn.Snapshot)})
 		if ticked && sn.Automatic() {
 			automatic++
 		}

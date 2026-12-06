@@ -3,6 +3,7 @@ package web
 import (
 	"html"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -29,10 +30,25 @@ func (hn *harness) playOn(id string) {
 	}
 }
 
+// follow posts a bulk form, wants a redirect to a short address, so a
+// reload never asks to post again (SPEC 6.12, 17.17), and gets that page.
+func (hn *harness) follow(path string, form url.Values, c *http.Cookie) *httptest.ResponseRecorder {
+	hn.t.Helper()
+	rec := hn.post(path, form, withCookie(c))
+	loc := rec.Header().Get("Location")
+	if rec.Code != http.StatusSeeOther || loc == "" {
+		hn.t.Fatalf("POST %s: %d, want a redirect\n%s", path, rec.Code, rec.Body.String())
+	}
+	if len(loc) > maxAddress {
+		hn.t.Fatalf("POST %s: the address is %d bytes", path, len(loc))
+	}
+	return hn.get(loc, withCookie(c))
+}
+
 // ticked lists the checkbox values that start ticked on a page.
 func ticked(body string) []string {
 	var out []string
-	for _, m := range regexp.MustCompile(`<input type="checkbox" name="snap" value="([^"]+)"( checked)?>`).FindAllStringSubmatch(body, -1) {
+	for _, m := range regexp.MustCompile(`<input type="checkbox" name="snap" value="([^"]+)"( checked)?[^>]*>`).FindAllStringSubmatch(body, -1) {
 		if m[2] != "" {
 			out = append(out, m[1])
 		}
@@ -67,11 +83,12 @@ func TestSelectAllAutomaticTicksOnlyAutomaticSnapshots(t *testing.T) {
 		}
 		return ticked(rec.Body.String())
 	}
-	// The shortcut posts its selection, so no address carries it.
+	// The shortcut posts its selection, so no address carries it, and
+	// redirects to the list it came from.
 	press := func(path string, form url.Values) []string {
-		rec := hn.post(path+"/select", form, withCookie(c))
+		rec := hn.follow(path+"/select", form, c)
 		if rec.Code != http.StatusOK {
-			t.Fatalf("POST %s/select: %d", path, rec.Code)
+			t.Fatalf("POST %s/select, then GET: %d", path, rec.Code)
 		}
 		return ticked(rec.Body.String())
 	}
@@ -123,7 +140,7 @@ func TestBulkDeleteConfirmationCountsTheSelectionTogether(t *testing.T) {
 	}
 
 	form := url.Values{"snap": {ref(id, first.Name), ref(id, second.Name), ref(id, "20991103T142500Z"), "junk"}}
-	rec := hn.post(PathSnapshotsReview, form, withCookie(c))
+	rec := hn.follow(PathSnapshotsReview, form, c)
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
@@ -166,7 +183,7 @@ func TestBulkDeleteGoneSnapshotWithoutADateShowsItsName(t *testing.T) {
 	if _, ok := world.SnapshotNameTime(bad); ok || !world.ValidSnapshotName(bad) {
 		t.Fatal("the test needs a name of the right shape that holds no date")
 	}
-	rec := hn.post(PathSnapshotsReview, url.Values{"snap": {ref(id, bad)}}, withCookie(c))
+	rec := hn.follow(PathSnapshotsReview, url.Values{"snap": {ref(id, bad)}}, c)
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK || !strings.Contains(body, "Already deleted") {
 		t.Fatalf("status %d:\n%s", rec.Code, body)
@@ -197,7 +214,7 @@ func TestBulkDeleteWarnsAboutRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	unlock()
-	body := hn.post(PathSnapshotsReview, url.Values{"snap": {ref(id, snap.Name)}}, withCookie(c)).Body.String()
+	body := hn.follow(PathSnapshotsReview, url.Values{"snap": {ref(id, snap.Name)}}, c).Body.String()
 	if !strings.Contains(body, "you can no longer roll Base back to game version 2.0.72") {
 		t.Errorf("no rollback warning:\n%s", body)
 	}
@@ -256,7 +273,7 @@ func TestBulkDeleteReportsWhatStayed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := hn.post(PathSnapshotsDelete, url.Values{"snap": {ref(id, a.Name), ref(other, b.Name)}}, withCookie(c))
+	rec := hn.follow(PathSnapshotsDelete, url.Values{"snap": {ref(id, a.Name), ref(other, b.Name)}}, c)
 	unlock()
 	body := rec.Body.String()
 	if rec.Code != http.StatusConflict {
@@ -285,7 +302,7 @@ func TestBulkDeleteReportsWhatStayed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec = hn.post(PathSnapshotsDelete, url.Values{"snap": {ref(other, b.Name)}}, withCookie(c))
+	rec = hn.follow(PathSnapshotsDelete, url.Values{"snap": {ref(other, b.Name)}}, c)
 	unlock()
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "Nothing was deleted.") {
 		t.Errorf("all busy: %d", rec.Code)
@@ -330,7 +347,7 @@ func TestBulkDeleteCountsGoneSnapshotsAsDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer unlock()
-	rec := hn.post(PathSnapshotsDelete, url.Values{"snap": {ref(id, a.Name), ref(other, c2.Name)}}, withCookie(c))
+	rec := hn.follow(PathSnapshotsDelete, url.Values{"snap": {ref(id, a.Name), ref(other, c2.Name)}}, c)
 	body := rec.Body.String()
 	if rec.Code != http.StatusConflict || !strings.Contains(body, "1 of 2 snapshots were not deleted.") {
 		t.Errorf("partial: %d\n%s", rec.Code, body)
@@ -421,13 +438,13 @@ func TestBulkDeleteOf200SnapshotsKeepsEveryAddressShort(t *testing.T) {
 	form := url.Values{"snap": picks, "world": {id}}
 
 	for _, path := range []string{PathSnapshots + "/select", snapshotsPath(id) + "/select", PathSnapshotsReview} {
-		body := hn.post(path, form, withCookie(c)).Body.String()
+		body := hn.follow(path, form, c).Body.String()
 		hn.wantShortAddresses(path, body)
 		if path != PathSnapshotsReview && len(ticked(body)) == 0 {
 			t.Errorf("%s ticked nothing", path)
 		}
 	}
-	review := hn.post(PathSnapshotsReview, form, withCookie(c)).Body.String()
+	review := hn.follow(PathSnapshotsReview, form, c).Body.String()
 	if got := strings.Count(review, `<input type="hidden" name="snap"`); got != n {
 		t.Fatalf("the confirmation posts %d snapshots, want %d", got, n)
 	}
@@ -476,7 +493,7 @@ func TestSelectAllAutomaticWithNoneSaysSoInAToast(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{PathSnapshots, snapshotsPath(id)} {
-		rec := hn.post(path+"/select", url.Values{"select": {"automatic"}}, withCookie(c))
+		rec := hn.follow(path+"/select", url.Values{"select": {"automatic"}}, c)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("POST %s/select: %d", path, rec.Code)
 		}

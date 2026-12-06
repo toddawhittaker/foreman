@@ -89,16 +89,16 @@ test("select all automatic ticks, and delete selected asks first", async ({ page
   await expect(ticked(page)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Select all automatic", exact: true }).click();
-  // The ticked boxes are posted and the list is redrawn in place, so the
-  // address stays the page's own.
-  await expect(page).toHaveURL("/snapshots");
+  // The ticked boxes are posted and the list is redrawn in place, at the
+  // address the post redirected to, which names the kept selection.
+  await expect(page).toHaveURL(/\/snapshots\?sel=[\w-]+$/);
   await expect(rowsOf(page)).toHaveCount(3);
   await expect(ticked(page)).toHaveCount(2);
   await expect(rowsOf(page).filter({ hasText: "Keep me" }).locator('input[name="snap"]')).not.toBeChecked();
   await checkPage(page);
 
   await page.getByRole("button", { name: "Delete selected" }).click();
-  await expect(page).toHaveURL("/snapshots/review");
+  await expect(page).toHaveURL(/\/snapshots\/review\?sel=[\w-]+$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 snapshots?");
   await expect(page.getByText(/^Free .* of disk space/)).toBeVisible();
   await expect(page.locator(".confirm li", { hasText: /^Family base: "Before restore"/ })).toHaveCount(2);
@@ -135,6 +135,70 @@ test("select all automatic ticks, and delete selected asks first", async ({ page
   await page.getByRole("button", { name: "Delete 1 snapshot" }).click();
   await expect(page).toHaveURL(`${world}/snapshots`);
   await expect(page.getByText(/No snapshots yet/)).toBeVisible();
+});
+
+// SPEC 6.12: after Select all automatic the list posts the rule, not a name
+// per snapshot, with an unticked box as its one exception; every post
+// redirects, so a reload asks nothing and posts nothing.
+test("select all automatic posts the rule, and a reload never posts again", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  await takeSnapshot(page, "Keep me");
+  for (let i = 0; i < 3; i++) await restore(page, "Keep me");
+
+  await page.goto("/snapshots");
+  await page.getByRole("button", { name: "Select all automatic", exact: true }).click();
+  await expect(ticked(page)).toHaveCount(3);
+  const unticked = page.locator('input[name="snap"][data-ruled]').first();
+  const kept = (await unticked.getAttribute("value"))!;
+  await unticked.uncheck();
+
+  const posted = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/snapshots/review");
+  await page.getByRole("button", { name: "Delete selected" }).click();
+  const body = new URLSearchParams((await posted).postData() ?? "");
+  expect(body.get("rule")).toBe("automatic");
+  expect(body.getAll("skip")).toEqual([kept]);
+  expect(body.getAll("snap")).toEqual([]);
+  await expect(page).toHaveURL(/\/snapshots\/review\?sel=[\w-]+$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 snapshots?");
+
+  // A reload is a GET of the same confirmation.
+  const again = await page.reload();
+  expect(again!.request().method()).toBe("GET");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 snapshots?");
+  await checkPage(page);
+
+  await page.getByRole("button", { name: "Delete 2 snapshots" }).click();
+  await expect(page.locator("#toasts").getByText("Done: Foreman deleted 2 snapshots.")).toBeVisible();
+  await expect(rowsOf(page)).toHaveCount(2);
+  await expect(page.locator(`input[name="snap"][value="${kept}"]`)).toHaveCount(1);
+  await expect(rowsOf(page).filter({ hasText: "Keep me" })).toHaveCount(1);
+});
+
+test.describe("select all automatic without script", () => {
+  test.use({ javaScriptEnabled: false });
+
+  // Without script every ticked box is posted by name, and each post still
+  // redirects.
+  test("ticks, confirms and deletes", async ({ page, foreman }) => {
+    await createAdmin(page);
+    seedWorld(foreman);
+    await takeSnapshot(page, "Keep me");
+    await restore(page, "Keep me");
+    await restore(page, "Keep me");
+
+    await page.goto(`${world}/snapshots`);
+    await page.getByRole("button", { name: "Select all automatic", exact: true }).click();
+    await expect(page).toHaveURL(/\/worlds\/family-base\/snapshots\?sel=[\w-]+$/);
+    await expect(page.locator("#tick-note")).toHaveText("Select all automatic ticked 2 snapshots.");
+    await expect(ticked(page)).toHaveCount(2);
+    await page.getByRole("button", { name: "Delete selected" }).click();
+    await expect(page).toHaveURL(/\/snapshots\/review\?sel=[\w-]+$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 snapshots?");
+    await page.getByRole("button", { name: "Delete 2 snapshots" }).click();
+    await expect(page).toHaveURL(new RegExp(`${world}/snapshots\\?removed=2$`));
+    await expect(rowsOf(page)).toHaveCount(1);
+  });
 });
 
 // The tab groups rows under a linked world, links Restore, and shows a

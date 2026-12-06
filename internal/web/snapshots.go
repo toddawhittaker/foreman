@@ -44,8 +44,11 @@ type SnapshotsPage struct {
 	// of them would free (SPEC 6.6).
 	AddBytes  uint64
 	FreeBytes uint64
-	// Ticked names the snapshots whose boxes start ticked.
+	// Ticked names the snapshots whose boxes start ticked, and Ruled those
+	// the selection's Rule covers, which the list posts as the rule.
 	Ticked map[string]bool
+	Ruled  map[string]bool
+	Rule   string
 	// TickNote says what a shortcut button ticked; zero when none was pressed
 	// or it ticked nothing, which TickToasts say.
 	TickNote i18n.Msg
@@ -208,8 +211,9 @@ func (s *server) notFound(w http.ResponseWriter, r *http.Request, u store.User) 
 	s.page(w, r, http.StatusNotFound, u.Username, ErrorPage{Status: http.StatusNotFound})
 }
 
-// snapshotsPage fills the list, disk use and free space for a world.
-func (s *server) snapshotsPage(r *http.Request, sum world.Summary) (SnapshotsPage, error) {
+// snapshotsPage fills the list, disk use and free space for a world, with
+// the boxes the selection ticks.
+func (s *server) snapshotsPage(r *http.Request, sum world.Summary, sel selection) (SnapshotsPage, error) {
 	id := sum.ID
 	count, err := s.worlds.CountWorldSnapshots(id)
 	if err != nil {
@@ -219,21 +223,22 @@ func (s *server) snapshotsPage(r *http.Request, sum world.Summary) (SnapshotsPag
 	if err != nil {
 		return SnapshotsPage{}, err
 	}
-	sel := readSelection(r)
-	p := SnapshotsPage{WorldID: id, WorldName: sum.Name, Active: sum.Active, AddBytes: count.Total(), FreeBytes: free, Ticked: map[string]bool{}}
+	p := SnapshotsPage{WorldID: id, WorldName: sum.Name, Active: sum.Active, AddBytes: count.Total(), FreeBytes: free,
+		Ticked: map[string]bool{}, Ruled: map[string]bool{}, Rule: sel.rule}
 	var list []world.Snapshot
 	automatic := 0
 	for _, u := range count.Snapshots() {
 		list = append(list, u.Snapshot)
 		p.Copied = p.Copied || u.Copied
 		p.Ticked[u.Name] = sel.ticks(id, u.Snapshot)
+		p.Ruled[u.Name] = sel.covers(id, u.Snapshot)
 		if p.Ticked[u.Name] && u.Automatic() {
 			automatic++
 		}
 	}
 	p.TickNote, p.TickToasts = sel.tickNote(automatic), sel.tickToast(automatic)
-	// A box ticked by the shortcut must be on screen to be reviewed.
-	if len(list) > maxListRows && r.URL.Query().Get("all") == "" && sel.automatic == "" {
+	// A box ticked by the rule must be on screen to be reviewed.
+	if len(list) > maxListRows && r.URL.Query().Get("all") == "" && sel.rule == "" {
 		list, p.More = list[:maxListRows], true
 	}
 	p.Snapshots = list
@@ -245,7 +250,8 @@ func (s *server) handleSnapshots(w http.ResponseWriter, r *http.Request, u store
 	if !ok {
 		return
 	}
-	p, err := s.snapshotsPage(r, sum)
+	k, _ := s.keptFor(r, u.ID)
+	p, err := s.snapshotsPage(r, sum, k.sel)
 	if err != nil {
 		s.notFoundOrFail(w, r, u, "list snapshots", err)
 		return
@@ -319,7 +325,7 @@ func (s *server) handleTakeSnapshot(w http.ResponseWriter, r *http.Request, u st
 			return
 		}
 	}
-	p, perr := s.snapshotsPage(r, sum)
+	p, perr := s.snapshotsPage(r, sum, selection{})
 	if perr != nil {
 		s.notFoundOrFail(w, r, u, "list snapshots", perr)
 		return

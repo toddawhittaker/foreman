@@ -79,7 +79,9 @@ for (const at of ["/worlds/second/snapshots", "/snapshots"]) {
     await expect(page.locator("[data-select-all]")).toBeVisible();
     await page.locator('input[name="snap"]').first().uncheck();
     await expect(page.locator("[data-select-bar]")).toBeHidden();
-    await expect(page).toHaveURL(new RegExp(`${at.replace(/\//g, "\\/")}$`));
+    // The post redirects to the list, which names the kept selection, so
+    // the address is the answer's own, as a reload would show it (SPEC 17.24).
+    await expect(page).toHaveURL(new RegExp(`${at.replace(/\//g, "\\/")}\\?sel=[\\w-]+$`));
     await checkPage(page);
   });
 }
@@ -107,7 +109,7 @@ test("Delete selected is one Shift+Tab from the first box", { tag: "@looks" }, a
   const lastRow = (await page.locator("table.snapshot-list tbody tr").last().boundingBox())!;
   expect(bar.y).toBeGreaterThanOrEqual(lastRow.y + lastRow.height - 0.5);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL("/snapshots/review");
+  await expect(page).toHaveURL(/\/snapshots\/review\?sel=[\w-]+$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Delete");
 
   // On the Snapshots tab the bar comes just before the first world's list:
