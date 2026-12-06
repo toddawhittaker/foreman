@@ -2,12 +2,12 @@
 
 {{define "scripts"}}
 {{- if .Page.ShowForm}}<script src="{{static "generateshared.js"}}" defer></script><script src="{{static "generate.js"}}" defer></script><script src="{{static "toggletip.js"}}" defer></script>
-{{- if .Page.CanPreview}}<script src="{{static "viewer.js"}}" defer></script><script src="{{static "largeview.js"}}" defer></script><script src="{{static "preview.js"}}" defer></script>{{end}}
+{{- if .Page.CanPreview}}<script src="{{static "viewer.js"}}" defer></script><script src="{{static "largeview.js"}}" defer></script><script src="{{static "previewamounts.js"}}" defer></script><script src="{{static "previewprep.js"}}" defer></script><script src="{{static "previewchart.js"}}" defer></script><script src="{{static "preview.js"}}" defer></script>{{end}}
 {{- else if .Page.Loading}}
 {{- /* With script the form part is loaded after the page; without it a
      button posts for the page with the form (SPEC 5.6, 14.7). */}}
 <script src="{{static "generateshared.js"}}" defer></script><script src="{{static "generate.js"}}" defer></script><script src="{{static "toggletip.js"}}" defer></script>
-{{- if .Page.CanPreview}}<script src="{{static "viewer.js"}}" defer></script><script src="{{static "largeview.js"}}" defer></script><script src="{{static "preview.js"}}" defer></script>{{end}}
+{{- if .Page.CanPreview}}<script src="{{static "viewer.js"}}" defer></script><script src="{{static "largeview.js"}}" defer></script><script src="{{static "previewamounts.js"}}" defer></script><script src="{{static "previewprep.js"}}" defer></script><script src="{{static "previewchart.js"}}" defer></script><script src="{{static "preview.js"}}" defer></script>{{end}}
 {{- end}}{{end}}
 
 
