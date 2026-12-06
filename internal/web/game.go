@@ -73,6 +73,7 @@ type gameRuns struct {
 	toastSeq  uint64                          // counts page loads and marks; see toastMark
 	followed  map[uint64]bool                 // page loads a switch's reload went on from, each honoured once
 	edited    map[string]uint64               // by world id, counts changes to the world's own record outside an action, such as a rename
+	detached  map[string][]string             // by world id, the MCP tools' detached work running on it (mcpDetached)
 	changed   chan struct{}                   // closed and replaced when a result is stored, or when a snapshot is taken or deleted outside a task
 	closeOnce sync.Once
 }
@@ -497,7 +498,10 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 			p.Image, p.ImageMissing = ref, !present
 		}
 	}
-	if st.State == game.StateRunning {
+	// While a stop warns players the game still runs, and the list shows
+	// who joins or leaves meanwhile (SPEC 7.6).
+	_, warning := st.Operation.CountdownEnds()
+	if st.State == game.StateRunning || warning {
 		ctx, cancel := context.WithTimeout(ctx, playersLimit)
 		defer cancel()
 		players, err := s.game.Players(ctx, sum.ID)
@@ -513,6 +517,11 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 	if v, err := s.game.SavePlayers(ctx, sum.ID); err == nil {
 		p.SavePlayers, p.HaveSavePlayers = v, true
 	}
+	s.offlinePlayerLists(ctx, sum, &p)
+	// The time of drawing, after the reads above, which may take up to
+	// playersLimit: the countdown's time left is measured from it, so it
+	// is never sent too long (SPEC 7.6).
+	p.Now = s.now()
 	return p
 }
 
@@ -969,7 +978,13 @@ func (s *server) handlePull(w http.ResponseWriter, r *http.Request, u store.User
 		return
 	}
 	by := actor(u)
-	s.begin(w, r, sum.ID, false, func(ctx context.Context) actionResult {
+	// The Server page shows only the active world, so another world's
+	// download shows on its own page (SPEC 3.7).
+	to := PathServerResult
+	if !sum.Active {
+		to = worldPath(sum.ID)
+	}
+	s.beginTo(w, r, to, []string{sum.ID}, false, func(ctx context.Context) actionResult {
 		return s.finish(sum.ID, game.AuditImageDownload, s.game.PullImage(ctx, sum.ID, by))
 	})
 }

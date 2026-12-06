@@ -405,14 +405,14 @@ func TestAuditCarriesTokenName(t *testing.T) {
 func TestMCPDetached(t *testing.T) {
 	s := &server{runs: newGameRuns(), log: slog.New(slog.DiscardHandler)}
 	t.Cleanup(s.runs.close)
-	if done, err := s.mcpDetached(context.Background(), func(context.Context) error { return errors.New("no") }); !done || err == nil {
+	if done, err := s.mcpDetached(context.Background(), AuditClone, nil, func(context.Context) error { return errors.New("no") }); !done || err == nil {
 		t.Errorf("quick work: %v %v", done, err)
 	}
 	was := mcpWait
 	mcpWait = 10 * time.Millisecond
 	t.Cleanup(func() { mcpWait = was })
 	release, ended := make(chan struct{}), make(chan struct{})
-	done, err := s.mcpDetached(context.Background(), func(context.Context) error {
+	done, err := s.mcpDetached(context.Background(), AuditClone, nil, func(context.Context) error {
 		<-release
 		close(ended)
 		return nil
@@ -431,7 +431,7 @@ func TestMCPDetachedLogsOnlyWhenNobodyWaits(t *testing.T) {
 	logs := &syncBuffer{}
 	s := &server{runs: newGameRuns(), log: slog.New(slog.NewTextHandler(logs, nil))}
 	t.Cleanup(s.runs.close)
-	if done, err := s.mcpDetached(context.Background(), func(context.Context) error { return errors.New("busy") }); !done || err == nil {
+	if done, err := s.mcpDetached(context.Background(), AuditClone, nil, func(context.Context) error { return errors.New("busy") }); !done || err == nil {
 		t.Fatalf("quick work: %v %v", done, err)
 	}
 	if strings.Contains(logs.String(), "detached work failed") {
@@ -441,7 +441,7 @@ func TestMCPDetachedLogsOnlyWhenNobodyWaits(t *testing.T) {
 	mcpWait = 10 * time.Millisecond
 	t.Cleanup(func() { mcpWait = was })
 	release := make(chan struct{})
-	if done, err := s.mcpDetached(context.Background(), func(context.Context) error {
+	if done, err := s.mcpDetached(context.Background(), AuditClone, nil, func(context.Context) error {
 		<-release
 		return errors.New("late")
 	}); done || err != nil {
@@ -461,7 +461,7 @@ func TestMCPDetachedShutdownWaits(t *testing.T) {
 	mcpWait = 10 * time.Millisecond
 	t.Cleanup(func() { mcpWait = was })
 	var ended atomic.Bool
-	if done, _ := s.mcpDetached(context.Background(), func(context.Context) error {
+	if done, _ := s.mcpDetached(context.Background(), AuditClone, nil, func(context.Context) error {
 		time.Sleep(200 * time.Millisecond)
 		ended.Store(true)
 		return nil

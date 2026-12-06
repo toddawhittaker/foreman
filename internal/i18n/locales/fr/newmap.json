@@ -46,6 +46,7 @@
   },
   "newmap.ready": "Paramètres de la carte prêts.",
   "newmap.error.builtin": "Les planètes des mods de ce monde n’ont pas pu être lues ; enregistrer maintenant supprimerait les paramètres de leurs planètes. Rien n’a été enregistré. Réessayez ou vérifiez les mods du monde.",
+  "newmap.error.partial": "Foreman a enregistré {saved}, mais n’a pas pu enregistrer {failed} : les paramètres de la carte ne sont donc enregistrés qu’en partie. Les détails se trouvent dans le journal de Foreman. Enregistrez à nouveau pour écrire les deux fichiers.",
   "newmap.link.retry": "Réessayer",
   "newmap.link.mods": "Aller à l’étape 2, mods",
   "newmap.link.server": "Aller à la page Serveur pour l’arrêter",

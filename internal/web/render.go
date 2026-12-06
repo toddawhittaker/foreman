@@ -479,7 +479,11 @@ func crumbs(pairs ...string) ([]crumbStep, error) {
 	for i := 1; i < len(pairs); i += 2 {
 		steps = append(steps, crumbStep{Href: pairs[i-1], Label: pairs[i]})
 	}
-	if last := len(steps) - 1; last >= 0 && steps[last].Href == "" {
+	// The trail ends on the page shown, never on a link (SPEC 17.18).
+	if last := len(steps) - 1; last >= 0 {
+		if steps[last].Href != "" {
+			return nil, fmt.Errorf("crumbs: the last step links to %s, want the page shown", steps[last].Href)
+		}
 		steps[last].Current = true
 	}
 	return steps, nil

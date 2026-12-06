@@ -131,6 +131,12 @@
   "mapgen.preset.rail_world": "铁道纵横",
   "mapgen.preset.reset": "重置为默认",
   "mapgen.preset.undo": "撤销重置",
+  "mapgen.preset.replaced": "已替换之前的更改。",
+  "mapgen.preset.undo_preset": "撤销",
+  "mapgen.preview.no_image": "Foreman 无法生成预览，因为这里没有下载 Factorio {version} 的游戏镜像。下载后再重新生成预览。",
+  "mapgen.resources.spots_cut": {
+    "other": "为使计数不超出限制，最小的 {count} 处流体区域未计入。"
+  },
   "mapgen.preset.ribbon_world": "冤家路窄",
   "mapgen.preset.rich_resources": "富饶之地",
   "mapgen.preview.control_mod_taken": "此世界有一个模组与 Foreman 为读取世界而添加的模组同名，因此 Foreman 无法读取。请移除或重命名该模组。",

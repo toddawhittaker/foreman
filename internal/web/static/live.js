@@ -131,8 +131,10 @@
   // A player's actions are a details element in the players region. Its
   // open state and the button inside it that had focus are copied to the
   // new row with the same id, so an update to the list does not close the
-  // row in the admin's hands. A player who left takes their row with them;
-  // focus then goes to the players heading (DESIGN 8.12).
+  // row in the admin's hands. A player who leaves keeps their row, now with
+  // the actions an offline player has: focus stays on the same control when
+  // it is still there, such as Ban, else on the row's summary. Only a row
+  // that is gone sends focus to the players heading (DESIGN 8.12).
   // The keys of the result toasts this page has shown, from its load on.
   const shownToasts = new Set(Array.from(document.querySelectorAll("[data-toast-key]"), (t) => t.getAttribute("data-toast-key")));
   // Whether the stream's next sentence carries a result's words: an update
@@ -141,6 +143,7 @@
   let resultSaid = false;
   let held = null;
   let heldFocus = "";
+  let heldRow = "";
   let openRows = [];
   document.addEventListener("htmx:sseBeforeMessage", (e) => {
     // The server's sentence is read out here rather than swapped in, so it
@@ -177,6 +180,7 @@
     if (e.target.getAttribute("sse-swap") === "strip") return;
     held = e.target.contains(document.activeElement) ? e.target : null;
     heldFocus = held ? document.activeElement.id : "";
+    heldRow = held ? (document.activeElement.closest("details[id]")?.id ?? "") : "";
     openRows = Array.from(e.target.querySelectorAll("details[open][id]"), (d) => d.id);
   });
   document.addEventListener("htmx:sseMessage", (e) => {
@@ -189,6 +193,9 @@
     held = null;
     const again = heldFocus && document.getElementById(heldFocus);
     if (again && e.target.contains(again)) again.focus({ preventScroll: true });
+    if (e.target.contains(document.activeElement)) return;
+    const row = heldRow && document.getElementById(heldRow);
+    if (row && e.target.contains(row)) row.querySelector(":scope > summary")?.focus({ preventScroll: true });
     if (e.target.contains(document.activeElement)) return;
     const heading = e.target.getAttribute("sse-swap") === "players" ? "players-heading" : "control-heading";
     document.getElementById(heading)?.focus();
@@ -239,6 +246,45 @@
   });
   document.addEventListener("htmx:sseMessage", (e) => {
     if (closing && !document.getElementById("result-undo") && e.target.querySelector(".server-actions")) focusFirstControl();
+  });
+
+  // Chat (SPEC 8.5): the field empties as a message goes, so the next can be
+  // typed while it is sent. The answer swaps the whole panel, field
+  // included; what was typed meanwhile is put back with its caret, and a
+  // refused message comes back only into a field left empty. A send that
+  // gets no answer puts its words back into an empty field.
+  let chatSent = null;
+  let chatTyped = null;
+  const chatField = () => document.getElementById("chat-message");
+  document.addEventListener("htmx:beforeRequest", (e) => {
+    const f = chatField();
+    if (!f || !e.detail.elt?.closest?.("#chat-panel")) return;
+    chatSent = f.value;
+    f.value = "";
+  });
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    if (e.detail.target?.id !== "chat-panel") return;
+    const f = chatField();
+    chatTyped = f && f.value !== "" ? { value: f.value, start: f.selectionStart, end: f.selectionEnd, focused: document.activeElement === f } : null;
+  });
+  // Only the chat panel's own answer ends a send; a live swap of another
+  // region meanwhile must not drop the words a failed send puts back.
+  document.addEventListener("htmx:afterSwap", (e) => {
+    if (e.detail.target?.id !== "chat-panel") return;
+    const typed = chatTyped;
+    chatTyped = null;
+    chatSent = null;
+    const f = chatField();
+    if (!typed || !f) return;
+    f.value = typed.value;
+    if (typed.focused) f.focus({ preventScroll: true });
+    f.setSelectionRange(typed.start, typed.end);
+  });
+  document.addEventListener("htmx:afterRequest", (e) => {
+    if (e.detail.successful || chatSent === null || !e.detail.elt?.closest?.("#chat-panel")) return;
+    const f = chatField();
+    if (f && f.value === "") f.value = chatSent;
+    chatSent = null;
   });
 
   // The mods notice is a status region and loads again after each operation

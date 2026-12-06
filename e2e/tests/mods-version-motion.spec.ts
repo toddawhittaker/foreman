@@ -160,8 +160,6 @@ function expectEased(r: Result, label: string) {
   let moved = 0;
   for (const b of r.final) {
     const old = was.get(b.key);
-    // The row holding the list in use lands in a new column at once (DESIGN 8.11).
-    if (b.key === r.held && old && Math.abs(old.x - b.x) >= 0.5) continue;
     // A part that is new, or that moved in the window, is animating right after the swap.
     if (!old || !near(old, b)) {
       moved++;
@@ -183,12 +181,12 @@ function expectAtOnce(r: Result, label: string) {
   expect(r.final, label).toEqual(r.settled);
 }
 
-function expectListKept(r: Result, id: string, label: string, sideways: boolean) {
+function expectListKept(r: Result, id: string, label: string) {
   expect(r.focused, label).toBe(id);
   expect(r.leftAfter, `${label}: the list slides sideways`).toBeCloseTo(r.leftSettled, 1);
-  // It keeps its column unless the choices column came or went and the
-  // columns flipped (DESIGN 8.11); then it is there at once.
-  if (!sideways) expect(r.leftAfter, `${label}: the list moved sideways`).toBeCloseTo(r.leftBefore, 1);
+  // The changes keep their column whether or not the choices column is
+  // there, so the list never moves sideways (DESIGN 8.11, "no moving controls").
+  expect(r.leftAfter, `${label}: the list moved sideways`).toBeCloseTo(r.leftBefore, 1);
   // Either the window stayed and the list moved with its row (the change
   // showed in the window), or the page scrolled just enough to keep the list
   // in view (it ends at the edge of the view), or the list kept its place
@@ -201,11 +199,11 @@ function expectListKept(r: Result, id: string, label: string, sideways: boolean)
 }
 
 const cases = [
-  { mod: "fp-main", what: "an offer column that stays", flips: false },
-  { mod: "fp-flat", what: "the choices column coming and going", flips: true },
+  { mod: "fp-main", what: "an offer column that stays" },
+  { mod: "fp-flat", what: "the choices column coming and going" },
 ];
 
-for (const { mod, what, flips } of cases) {
+for (const { mod, what } of cases) {
   test(`a version change that takes an offer out and brings it back eases what moves (${what})`, { tag: "@looks" }, async ({ page }) => {
     await page.goto(`/worlds/base/mods/plan?kind=install&name=${mod}`);
     const id = await page.getByLabel(`Version of ${mod}`).getAttribute("id");
@@ -217,7 +215,7 @@ for (const { mod, what, flips } of cases) {
     await expect(rec).toHaveCount(0);
     await expect(planRow(page, "fp-rec")).toHaveCount(0);
     expectEased(out, "taken out");
-    expectListKept(out, id!, "taken out", flips);
+    expectListKept(out, id!, "taken out");
     // A screen reader hears which offer went (DESIGN 8.11).
     await expect(page.locator("#announcer")).toContainText(/No longer offered: [^.]*fp-rec/i);
 
@@ -226,7 +224,7 @@ for (const { mod, what, flips } of cases) {
     await expect(planRow(page, "fp-rec")).toContainText("(recommended by");
     expectEased(back, "brought back");
     expect(back.moving, "the new offer slides in").toContain("offer-" + (await rec.getAttribute("id")));
-    expectListKept(back, id!, "brought back", flips);
+    expectListKept(back, id!, "brought back");
     await expect(page.locator(`#${id}`)).toBeFocused();
     await expect(page.locator("#announcer")).toContainText(/Now offered: [^.]*fp-rec[^.]* \(recommended, ticked\)/i);
     await checkPage(page);
@@ -243,12 +241,12 @@ for (const { mod, what, flips } of cases) {
     const out = await choose(page, id!, "1.0.0");
     await expect(rec).toHaveCount(0);
     expectAtOnce(out, "taken out");
-    expectListKept(out, id!, "taken out", flips);
+    expectListKept(out, id!, "taken out");
 
     const back = await choose(page, id!, "");
     await expect(rec).toBeChecked();
     expectAtOnce(back, "brought back");
-    expectListKept(back, id!, "brought back", flips);
+    expectListKept(back, id!, "brought back");
     await checkPage(page);
   });
 }

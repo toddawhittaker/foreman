@@ -34,7 +34,7 @@
   <a href="{{serverPath}}" class="product"><img src="{{static "icons/wordmark-296.webp"}}" alt="Foreman" width="148" height="46"></a>
   {{- if .User}}
   {{- /* The live world and its state show in the bar on every width; Server's tab says the state to screen readers (DESIGN 7.5). */}}
-  <div class="site-strip">{{with .Lamp.Name}}<span class="site-world" aria-hidden="true">{{.}}</span>{{end}}<span id="site-state" class="site-state" aria-hidden="true">{{template "nav-lamp" .Lamp}}</span></div>
+  <div class="site-strip" id="site-strip">{{template "site-strip" .Lamp}}</div>
   <nav aria-label="{{t "common.nav.label"}}">
     <ul class="tabs" role="list">
       {{- /* "page" only on the page itself; "true" on the section a page belongs to (DESIGN 6). */}}
@@ -252,6 +252,13 @@
      7.9). Takes a page with ActiveName, Status and StateWord. */}}
 {{define "server-title" -}}
 {{.ActiveName}} <span class="state state--{{.Status.State}}">{{msg .StateWord}}</span>
+{{- end}}
+
+{{/* The live world's name and the server's state in the top bar. A live
+     update replaces both, so a switch renames it with the state (SPEC 7.9,
+     16.3). Takes LiveState. */}}
+{{define "site-strip" -}}
+{{with .Name}}<span class="site-world" aria-hidden="true">{{.}}</span>{{end}}<span id="site-state" class="site-state" aria-hidden="true">{{template "nav-lamp" .}}</span>
 {{- end}}
 
 {{/* The server's state under Server in the main navigation, on every page:

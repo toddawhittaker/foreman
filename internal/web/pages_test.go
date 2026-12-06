@@ -258,6 +258,38 @@ func TestCrumbsOddArguments(t *testing.T) {
 	}
 }
 
+// SPEC 17.18: a breadcrumb ends on the page shown, never on a link, so a
+// trail whose last step links elsewhere is a template mistake, refused.
+func TestCrumbsEndOnThePageShown(t *testing.T) {
+	if steps, err := crumbs("/settings/general", "Settings", "/settings/users", "Users"); err == nil {
+		t.Fatalf("a trail ending on a link = %v, want an error", steps)
+	}
+	steps, err := crumbs("/settings/general", "Settings", "/settings/users", "Users", "", "Confirmation")
+	if err != nil || !steps[len(steps)-1].Current {
+		t.Fatalf("a trail ending on the page shown = %v, %v; want its last step current", steps, err)
+	}
+}
+
+// SPEC 17.18: the Server page has a trail too, ending on the world shown,
+// marked current, under a plain Server step.
+func TestServerCrumb(t *testing.T) {
+	r := newTestRenderer(t)
+	p := ServerPage{HasWorld: true, World: world.Summary{ID: "base", Name: "Base"}}
+	_, body := render(t, r, pageCase{status: 200, user: "todd", page: p})
+	wantIn(t, p.templateName(), body, `<nav class="crumb" aria-label="Breadcrumb"><ol role="list">`+
+		`<li><span>Server</span></li>`+
+		`<li><span aria-current="page" id="crumb-current">Base</span></li></ol></nav>`)
+}
+
+// SPEC 17.18: the webhook edit page's trail ends on the page shown, named
+// as its title is, even when the stored webhook has no host.
+func TestWebhookEditCrumb(t *testing.T) {
+	r := newTestRenderer(t)
+	p := WebhookFormPage{Edit: true, ID: 3, Kept: WebhookView{Preset: i18n.M("notify.preset.generic")}}
+	_, body := render(t, r, pageCase{status: 200, user: "todd", page: p})
+	wantIn(t, p.templateName(), body, `<li><span aria-current="page">Edit the Generic JSON webhook to </span></li></ol></nav>`)
+}
+
 // DESIGN 6: the longest trail, Mod settings, is a nav holding an ordered
 // list: three ancestors as links, then the page shown, marked current.
 func TestModSettingsCrumb(t *testing.T) {

@@ -1,6 +1,6 @@
 import { test, expect, checkPage, createAdmin, seedWorld, image21, live, type Foreman } from "./foreman.js";
 import type { Page } from "@playwright/test";
-import { statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The Server page's Players panel (SPEC 8.1, 8.14, 16.3): every player of the save, online
@@ -127,10 +127,16 @@ test("more than ten players link to the full list", async ({ page, foreman, fake
   await checkPage(page);
 });
 
-test("when a player leaves while focus is in their actions menu, focus goes to the panel heading and their row stays", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+// A row that keeps no actions when its player leaves (here, both lists the offline row needs
+// cannot be read) sends focus to the panel heading (DESIGN 8.12).
+test("when a player leaves and their row keeps no actions, focus goes to the panel heading and their row stays", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
   await createAdmin(page);
   seedWorld(foreman, {});
   writeRecord(foreman, [{ name: "carol", hours: 2 }]);
+  const config = join(foreman.dataDir, "worlds", "base", "config");
+  mkdirSync(config, { recursive: true });
+  writeFileSync(join(config, "server-adminlist.json"), "{not json");
+  writeFileSync(join(config, "server-banlist.json"), "{not json");
   await fakeGame!.call("/image", { ref: image21, on: true });
   await page.goto("/");
   await page.getByRole("button", { name: "Start server" }).click();
@@ -144,7 +150,93 @@ test("when a player leaves while focus is in their actions menu, focus goes to t
   await expect(panel(page).locator(".badge--online")).toHaveCount(0, live);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).nth(0)).toContainText("carol");
+  await expect(page.locator("#pd-carol")).toHaveCount(0);
   await expect(page.locator("#players-heading")).toBeFocused();
+  await checkPage(page);
+});
+
+// SPEC 8.2, 8.3, 8.14: a player who is not online can be made admin, banned and unbanned from
+// their row. With no game running, Foreman writes the world's lists after a settings snapshot.
+test("a player who is not online is made admin, banned and unbanned from their row while stopped", async ({ page, foreman, fakeGame }) => {
+  await createAdmin(page);
+  seedWorld(foreman, {});
+  writeRecord(foreman, [{ name: "bob", hours: 5 }]);
+  await fakeGame!.call("/image", { ref: image21, on: true });
+  await page.goto("/");
+  const config = join(foreman.dataDir, "worlds", "base", "config");
+  const list = (file: string) => {
+    try {
+      return readFileSync(join(config, file), "utf8");
+    } catch {
+      return "";
+    }
+  };
+
+  await expect(rows(page)).toHaveCount(1, live);
+  await page.locator("#ps-bob").click();
+  // Kick needs the player in the game, so it is not offered.
+  await expect(rows(page).nth(0).locator(".actions").locator("a, button")).toHaveText(["Make admin bob", "Ban bob"]);
+  await checkPage(page);
+
+  await page.getByRole("button", { name: "Make admin bob" }).click();
+  await expect(page.locator("#toasts .toast")).toContainText("bob is now an admin of Base.");
+  await expect(rows(page).nth(0).locator("summary .badge")).toHaveText("Admin");
+  expect(list("server-adminlist.json")).toContain('"bob"');
+
+  // The row stays open after its own change (DESIGN 8.12).
+  await expect(page.locator("#pd-bob")).toHaveAttribute("open", "");
+  await page.getByRole("link", { name: "Ban bob" }).click();
+  await expect(page.locator(".confirm")).toContainText("Take a snapshot of the world's settings first.");
+  await checkPage(page);
+  await page.getByLabel("Reason").fill("griefing");
+  await page.getByRole("button", { name: "Ban bob" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(rows(page).nth(0).locator("summary")).toContainText("Banned");
+  expect(list("server-banlist.json")).toContain("griefing");
+
+  // The ban's Done message offers Unban too; the row's own button does the same.
+  await page.locator("#ps-bob").click();
+  await rows(page).nth(0).getByRole("button", { name: "Unban bob" }).click();
+  await expect(rows(page).nth(0).locator("summary")).not.toContainText("Banned");
+  expect(list("server-banlist.json")).not.toContain("bob");
+  await checkPage(page);
+});
+
+// DESIGN 6, "Controls stay put": when its player leaves, Ban does not slide into Kick's place.
+// The offline row keeps Kick's place, at the same spot and size, with Ban right after it, at the
+// same spot too: the summary's words, which differ, do not set where the buttons wrap.
+test("Ban stays after Kick's place when its player leaves", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+  await createAdmin(page);
+  seedWorld(foreman, {});
+  writeRecord(foreman, [{ name: "carol", hours: 2 }]);
+  await fakeGame!.call("/image", { ref: image21, on: true });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start server" }).click();
+  await expect(page.locator("main h1 .state")).toHaveText("Running", live);
+  await fakeGame!.call("/join", { name: container, player: "carol" });
+  await expect(rows(page).nth(0).locator(".badge--online")).toHaveText("Online", live);
+  await page.locator("#ps-carol").click();
+  // Each action's place, left offset and width from the row, in order.
+  const places = () =>
+    page.locator("#pd-carol > .actions > a, #pd-carol > .actions > span, #pd-carol > .actions > form > button").evaluateAll((els) => {
+      const row = document.getElementById("pd-carol")!.getBoundingClientRect();
+      return els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { text: e.textContent!.trim(), x: Math.round(r.x - row.x), width: Math.round(r.width) };
+      });
+    });
+  const online = await places();
+  expect(online.map((p) => p.text)).toEqual(["Make admin carol", "Kick carol", "Ban carol"]);
+
+  await fakeGame!.call("/leave", { name: container, player: "carol" });
+  await expect(panel(page).locator(".badge--online")).toHaveCount(0, live);
+  if ((await page.locator("#pd-carol").getAttribute("open")) === null) await page.locator("#ps-carol").click();
+  await expect(page.locator("#pa-ban-carol")).toBeVisible();
+  const offline = await places();
+  expect(offline.map((p) => p.text)).toEqual(["Make admin carol", "Kick", "Ban carol"]);
+  // Every button keeps its spot and size, Ban included, whatever the summary's words.
+  expect(offline.map(({ x, width }) => ({ x, width }))).toEqual(online.map(({ x, width }) => ({ x, width })));
+  await expect(page.locator("#pd-carol .button-slot")).toHaveAttribute("aria-hidden", "true");
   await checkPage(page);
 });
 

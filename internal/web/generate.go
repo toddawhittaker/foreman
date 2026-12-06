@@ -169,7 +169,10 @@ type MapForm struct {
 }
 
 func (GeneratePage) templateName() string { return "generate" }
-func (GeneratePage) navItem() string      { return PathWorlds }
+
+// MaxName is the longest world name, which the name field allows (SPEC 5.8).
+func (GenerateForm) MaxName() int    { return world.MaxWorldName }
+func (GeneratePage) navItem() string { return PathWorlds }
 
 func (p GeneratePage) hasErrors() bool { return len(p.Problems()) > 0 }
 

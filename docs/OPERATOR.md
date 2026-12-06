@@ -260,7 +260,9 @@ networks:
 
 Before you start it, replace both example values: set
 `FOREMAN_SECRET_KEY` to the output of `openssl rand -hex 32`, and
-`FOREMAN_PUBLIC_ADDRESS` to your host's name or IP address.
+`FOREMAN_PUBLIC_ADDRESS` to your host's name or IP address. Foreman
+refuses to start while the secret key is still the example value above,
+and the error says how to make a new one.
 
 Notes:
 
@@ -272,7 +274,8 @@ Notes:
   Leave it out and the Server page shows no join address.
 - The secret key encrypts the factorio.com token that Foreman stores. Keep
   it apart from the data directory, and do not lose it: with a new key you
-  must enter the account again. For Docker secrets, use
+  must enter the factorio.com account and the webhook addresses again,
+  since they were sealed with the old key. For Docker secrets, use
   `FOREMAN_SECRET_KEY_FILE`, which names a file holding the key.
 - Instead of the key, you can give the account directly as
   `FOREMAN_FACTORIO_USERNAME` and `FOREMAN_FACTORIO_TOKEN` (or
@@ -705,8 +708,11 @@ their user the first time they arrive. Every user is an admin.
 
 Then enter the factorio.com account, so Foreman can download mods: choose
 **Settings**, then the **factorio.com account** tab, fill in the username
-and token, and choose **Save account**. Foreman never shows the token
-again. Storing it needs `FOREMAN_SECRET_KEY` (section 5). If you set the
+and token, and choose **Save account**. Foreman asks factorio.com
+whether they match before it saves them, and refuses a pair factorio.com
+says does not match. If factorio.com cannot be reached, the account is
+saved anyway and the page says it was not checked. Foreman never shows the
+token again. Storing it needs `FOREMAN_SECRET_KEY` (section 5). If you set the
 account in the environment instead, the tab only says where it comes
 from.
 
@@ -842,7 +848,7 @@ body uses:
 | `crash-loop` | the server kept crashing, so Foreman stopped restarting it |
 | `player-join` | a player joined |
 | `player-leave` | a player left |
-| `scheduled-restart` | a scheduled restart ran, or was skipped |
+| `scheduled-restart` | a scheduled restart ran, was skipped, was refused, failed, was canceled or was missed |
 | `low-disk` | free disk space fell too low (section 13) |
 | `token-expiring` | an API token will expire in 5 days or in 1 day (section 6, "Connect an AI assistant") |
 
@@ -904,6 +910,13 @@ Fields that appear only for some events:
   as "unknown".
 - `skipped`: `true` or `false`, for `scheduled-restart`. `true` means the
   restart did not run.
+- `outcome`: how a `scheduled-restart` ended. One of `ran`, `skipped`
+  (players stayed online), `refused` (a check refused the restart before
+  it touched the game, which kept running), `failed` (the game was stopped
+  and did not come back), `cancelled` (an admin pressed **Cancel stop**)
+  or `missed` (Foreman was paused at the set time, as on a suspended host,
+  and woke too late). `skipped` is `false` only for `ran`. With `refused`,
+  `reason` names the check when it has a name, such as `mod-missing`.
 - `free_bytes`: free disk space in bytes, for `low-disk`.
 - `token`: for `token-expiring`, an object with `name` (the token's name),
   `owner` (the user who made it) and `expires` (when it expires, UTC, in
@@ -961,9 +974,10 @@ hours from 0 to 12, and starts at 1.
    players still online, that day's restart is skipped, and the
    `scheduled-restart` webhook is sent with `skipped` set to `true`
    (section 12). A limit of 0 skips at once if anyone is online. A restart
-   that runs sends the same event with `skipped` set to `false`.
+   that runs sends the same event with `skipped` set to `false`, and the
+   Server page shows "Restarted on schedule."
 5. An admin who presses **Cancel stop** during the countdown skips that
-   day's restart. No webhook is sent for that.
+   day's restart. The webhook is sent with `outcome` set to `cancelled`.
 
 The Server page shows where today's restart stands.
 
@@ -977,11 +991,17 @@ The Server page shows where today's restart stands.
   to 10 minutes late still runs. Later than that it is counted as missed,
   and the next one is the next set time after now. A wait that Foreman
   wakes into more than 10 minutes past its limit is skipped the same way,
-  and shown as missed. No webhook is sent for a missed restart.
+  and shown as missed. Either sends the webhook once, on waking, with
+  `outcome` set to `missed`. A set time that passed while Foreman itself
+  was not running sends nothing.
 - It never starts a game. The restart refuses if the game stopped or
-  crashed after the schedule looked, and does nothing.
-- A scheduled restart that fails sends no webhook. The Server page shows
-  the failure.
+  crashed after the schedule looked, and does nothing. A restart that a
+  check refuses before it touches the game (the pre-start check, say)
+  leaves the game running and sends the webhook with `outcome` set to
+  `refused`, not marked urgent.
+- A scheduled restart that fails sends the webhook with `outcome` set to
+  `failed`, marked urgent for ntfy and Pushover. The Server page shows the
+  failure.
 
 **Daylight saving time.** If the clocks skip the set time, the restart
 runs at the next valid minute. If the clocks pass the set time twice, it

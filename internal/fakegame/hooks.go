@@ -48,6 +48,9 @@ func (g *Game) SetCrashLoop(name string, on bool) {
 	g.mu.Lock()
 	b := g.behave[name]
 	b.crashLoop = on
+	if !on {
+		b.crashLoopNext = false
+	}
 	g.behave[name] = b
 	g.mu.Unlock()
 	if !on {
@@ -56,6 +59,18 @@ func (g *Game) SetCrashLoop(name string, on bool) {
 	if in, err := g.running(name); err == nil {
 		g.died(in, 1, false)
 	}
+}
+
+// SetCrashLoopFromNextStart arms the crash loop for the next start of the
+// named container, and leaves a game that is running now alone. It is how a
+// test makes the restart after a change fail, without turning the loop on
+// while the old game is still up. SetCrashLoop(name, false) turns it off.
+func (g *Game) SetCrashLoopFromNextStart(name string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	b := g.behave[name]
+	b.crashLoopNext = true
+	g.behave[name] = b
 }
 
 // Join adds a player to the game, with the line the game logs. The log
@@ -322,6 +337,10 @@ func (g *Game) FailPull(ref, message string) {
 	g.daemon.FailPull(ref, message)
 }
 
+// HoldPulls makes every pull wait before it ends, as a large download
+// does, until it is called again with false.
+func (g *Game) HoldPulls(on bool) { g.daemon.HoldPulls(on) }
+
 // ContainerState is what State reports about one container.
 type ContainerState struct {
 	Name         string   `json:"name"`
@@ -409,7 +428,7 @@ type hookRequest struct {
 	Ref    string `json:"ref"`    // image: the full reference
 	Code   int    `json:"code"`   // crash: exit code, 1 when left out
 	OOM    bool   `json:"oom"`    // crash: the out-of-memory killer did it
-	On     bool   `json:"on"`     // crash-loop, rcon-refuse, save-hangs, blank-time, image
+	On     bool   `json:"on"`     // crash-loop, rcon-refuse, save-hangs, blank-time, image, pull-hold
 	Mode   string `json:"mode"`   // preview-mode
 	Text   string `json:"text"`   // chat; pull-fail: the daemon's message
 	Count  int    `json:"count"`  // chat-many: how many lines, text0 and up
@@ -430,6 +449,7 @@ type hookRequest struct {
 //	POST /blank-time    name, on (/time answers with an empty line)
 //	POST /image         ref, on (the image is present)
 //	POST /pull-fail     ref, text (each pull fails with it; "" fails as a missing tag)
+//	POST /pull-hold     on (each pull waits until turned off)
 //	POST /chat          name, player, text
 //	POST /chat-many     name, player, text (a prefix), count
 //	POST /oom           name, on
@@ -496,6 +516,7 @@ func (g *Game) HookHandler() http.Handler {
 		g.FailPull(q.Ref, q.Text)
 		return nil
 	})
+	hook("/pull-hold", func(q hookRequest) error { g.HoldPulls(q.On); return nil })
 	hook("/image", func(q hookRequest) error {
 		if q.Ref == "" {
 			return errors.New("an image needs a ref")

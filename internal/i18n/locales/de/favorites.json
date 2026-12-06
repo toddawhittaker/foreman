@@ -43,7 +43,7 @@
   "favorites.start.unreadable": "Foreman konnte die Favoriten nicht lesen. Die Einzelheiten stehen im Protokoll von Foreman.",
   "favorites.start.note": "Beginnt mit dem Favoriten „{name}“. Seine Spielversion, Space-Age-Einstellung, Voreinstellung und Karteneinstellungen sind unten eingetragen; ändere, was du willst. Die neue Welt bekommt seine Servereinstellungen und Mod-Einstellungen.",
   "favorites.review.generated": "{name} wurde aus dem Favoriten generiert. Unten stehen die Mods des Favoriten, die du darauf installieren kannst.",
-  "favorites.review.unsupported_version": "Der Favorit wurde mit der Spielversion {version} gespeichert, die dieses Foreman nicht unterstützt, daher können seine Mods nicht daraus installiert werden. Geh zurück zum Tab „Mods“, um stattdessen die neuesten Versionen zu installieren.",
+  "favorites.review.unsupported_note": "Der Favorit wurde mit der Spielversion {version} gespeichert, die dieses Foreman nicht unterstützt, daher werden seine festgelegten Versionen nicht genutzt: Jede Mod bekommt die neueste Version, die zu Factorio {line} passt.",
   "favorites.start.mods": {
     "one": "Nachdem die Welt erstellt ist, prüfst du {count} Mod zur Installation.",
     "other": "Nachdem die Welt erstellt ist, prüfst du {count} Mods zur Installation."

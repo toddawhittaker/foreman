@@ -210,8 +210,29 @@
     // reload would show it. A refusal is drawn at the post's address, which
     // is not a page to reload, so the address stays.
     if (landed.pathname === location.pathname && d.xhr.status < 400) history.replaceState(history.state, "", landed.pathname + landed.search);
+    // The page stays where it was. The browser's scroll anchoring would
+    // otherwise move it, as the old <main> it anchors to leaves while the
+    // new one comes in. A refusal's error takes focus and is brought into
+    // view instead.
+    keptScroll = d.xhr.status < 400 ? { x: window.scrollX, y: window.scrollY } : null;
+    const notice = document.getElementById("release-notice");
+    keptNotice = notice ? { from: notice.getAttribute("hx-get"), html: notice.innerHTML } : null;
     topBar(answer);
   });
+  let keptScroll = null;
+  // The world page's release notice loads after the page is drawn, so the
+  // answer holds only its short "checking" line. The notice already shown
+  // takes its place until the load answers, so the page around it keeps its
+  // height and the kept scroll still shows the same part of the page.
+  let keptNotice = null;
+  const keepScroll = () => {
+    if (keptNotice) {
+      const notice = document.getElementById("release-notice");
+      if (notice && notice.getAttribute("hx-get") === keptNotice.from) notice.innerHTML = keptNotice.html;
+      keptNotice = null;
+    }
+    if (keptScroll) window.scrollTo(keptScroll.x, keptScroll.y);
+  };
 
   // The top bar's world name sits outside <main>, so it is copied from the
   // answer, which a rename of the active world changes. An answer with no
@@ -228,7 +249,9 @@
   }
 
   document.addEventListener("htmx:afterSwap", (e) => {
-    if (!markedOf(e.detail) || !keptRow) return;
+    if (!markedOf(e.detail)) return;
+    keepScroll();
+    if (!keptRow) return;
     const row = document.getElementById(keptRow);
     if (row && row.matches("details")) row.open = true;
   });
@@ -243,10 +266,18 @@
   // (WCAG 2.4.11).
   document.addEventListener("htmx:afterSettle", (e) => {
     if (!markedOf(e.detail)) return;
+    keepScroll();
+    keptScroll = null;
     const row = keptRow && document.getElementById(keptRow);
     keptRow = "";
     const at = document.activeElement;
-    if (at && at !== document.body) return;
+    if (at && at !== document.body) {
+      // A message the answer drew to take focus may lie outside the kept
+      // scroll; it is brought just into view, so what is read is also what
+      // shows (WCAG 2.4.11).
+      if (at.matches("[autofocus]")) at.scrollIntoView({ block: "nearest" });
+      return;
+    }
     const main = document.getElementById("main");
     const summary = row && row.open ? row.querySelector(":scope > summary") : null;
     const heading = summary || document.getElementById("control-heading") || (main && main.querySelector("h1"));

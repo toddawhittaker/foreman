@@ -91,8 +91,8 @@ test.describe("with the fake game", () => {
     await expect(warn).toContainText(/Warn players: \d+ seconds left/, live);
     const first = await warn.innerText();
     await expect(warn).not.toHaveText(first, { timeout: 5000 });
-    // Who is being warned stays listed while the game stops.
-    await expect(page.getByRole("table")).toContainText("1 online when the stop began");
+    // Who is online stays listed while the players are warned.
+    await expect(page.getByRole("table")).toContainText("Players: 1 online");
     await expect(page.locator("#pr-alice")).toBeVisible();
     await checkPage(page);
 

@@ -95,6 +95,10 @@ type ServerPage struct {
 	// Lists is what the player rows read from the world's lists while the
 	// game runs (DESIGN 8.12).
 	Lists PlayerLists
+	// OfflineActions is true when the rows of players who are not online
+	// offer ban, unban and admin: through the running game, or the world's
+	// list files while no game runs (SPEC 8.2, 8.3).
+	OfflineActions bool
 	// Schedule is where the restart schedule stands (DESIGN 8.15).
 	Schedule schedule.State
 	// StopSeconds is the stop countdown setting, which the go-ahead box of a
@@ -260,7 +264,19 @@ func (p ServerPage) UptimeISO() string { return durationISO(p.Status.Uptime) }
 
 // Lamp is the server's state for the main navigation's lamp, which the
 // live facts replace (DESIGN 7.5).
-func (p ServerPage) Lamp() LiveState { return LiveState{State: p.Status.State, Have: true} }
+func (p ServerPage) Lamp() LiveState {
+	return LiveState{State: p.Status.State, Have: true, Name: p.activeName()}
+}
+
+// activeName is the name of the world the container presents: this page's,
+// or, once a switch from it has presented the new one, that one's, so the top
+// bar names it with its state before the page loads again (SPEC 7.9).
+func (p ServerPage) activeName() string {
+	if o := p.Status.Operation; o != nil && o.Switch != nil && o.Switch.Presented && o.Switch.From == p.World.ID {
+		return p.name(o.Switch.To)
+	}
+	return p.World.Name
+}
 
 // CPUMeter is the CPU figure as a meter's fill, 0 to 100, and CPULevel
 // names the band it is in: "warn" above 75, "danger" above 90, else "".
@@ -496,9 +512,9 @@ type PlayerTable struct {
 	Live    bool
 }
 
-// PlayerTable returns who is online now, or else, while a stop warns
-// players, who was online when it began (SPEC 7.6, 8.1); nil when there is
-// nobody to list.
+// PlayerTable returns who is online now, also while a stop warns players;
+// when who is online cannot be read during the warning, who was online when
+// it began (SPEC 7.6, 8.1). It is nil when there is nobody to list.
 func (p ServerPage) PlayerTable() *PlayerTable {
 	if p.PlayersKnown {
 		if len(p.Players) == 0 {
@@ -771,6 +787,13 @@ func (l stepList) Left(s game.Step) i18n.Msg {
 		return i18n.M("server.step.ending_now")
 	}
 	return i18n.M("server.step.seconds_left", "count", n)
+}
+
+// LeftMillis is the countdown's time left in milliseconds by the server's
+// clock, which the browser counts down from, so a device whose clock is
+// wrong still shows the right time left (SPEC 7.6).
+func (l stepList) LeftMillis(s game.Step) int64 {
+	return max(s.Until.Sub(l.Page.Now).Milliseconds(), 0)
 }
 
 // StepName is a step's words.
@@ -1077,6 +1100,12 @@ type PlayerLists struct {
 	// its names, lower-cased.
 	WhitelistKept bool
 	Whitelisted   map[string]bool
+	// Banned holds the ban list's names, lower-cased, for the rows of
+	// players who are not online; BansKnown is false when it was not read
+	// or could not be, and BansUnreadable says it could not be.
+	Banned         map[string]bool
+	BansKnown      bool
+	BansUnreadable bool
 }
 
 // PlayerRow is one row of the players table.
@@ -1120,7 +1149,7 @@ func (t PlayerTable) rows(p ServerPage) []PlayerRow {
 // AdminListUnreadable says the players panel's rows offer no Make admin or
 // Remove admin because the admin list could not be read (SPEC 8.2, 8.3).
 func (p ServerPage) AdminListUnreadable() bool {
-	return p.Lists.AdminsUnreadable && slices.ContainsFunc(p.PlayerRows(), func(r PlayerRow) bool { return r.Actions })
+	return p.Lists.AdminsUnreadable && (slices.ContainsFunc(p.PlayerRows(), func(r PlayerRow) bool { return r.Actions }) || p.offlineActs())
 }
 
 // PlayerRows are the rows of the table the page shows.
@@ -1200,6 +1229,8 @@ func (s *server) readPlayerLists(ctx context.Context, id string) PlayerLists {
 	var l PlayerLists
 	l.Admins, l.AdminsKnown = s.readNameList(id, world.ServerAdminListFile, gamesettings.ParseAdminList)
 	l.AdminsUnreadable = !l.AdminsKnown
+	l.Banned, l.BansKnown = s.readBanNames(id)
+	l.BansUnreadable = !l.BansKnown
 	kept, err := s.game.WhitelistKept(ctx, id)
 	if err != nil {
 		s.log.Warn("read whitelist switch of the running game", "world", id, "error", err)

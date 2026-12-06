@@ -10,6 +10,7 @@
   "newmap.error.builtin": "90c5b734",
   "newmap.error.busy": "fb1b52bc",
   "newmap.error.exchange_other_line": "5f78a435",
+  "newmap.error.partial": "1a6e5397",
   "newmap.error.running": "e57bf1c1",
   "newmap.exchange.button": "31fdcbf6",
   "newmap.exchange.hint": "ab5e1d25",

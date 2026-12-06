@@ -210,6 +210,11 @@ func (m *Manager) PreStartCheckAt(id, version string) (PreCheck, error) {
 			p := modVersionProblem(meta.Name, running, wrong)
 			out.Problems = slices.Insert(out.Problems, modAt, p)
 		}
+		// A drop the admin confirmed in a mod change since the last launch
+		// is passed (SPEC 7.4, 9.4).
+		if drops := m.confirmedDrops(id); len(drops) > 0 {
+			out.Problems = slices.DeleteFunc(out.Problems, func(p Problem) bool { return DropConfirmed(p, drops) })
+		}
 		if titles := m.InstalledTitles(id); len(titles) > 0 {
 			for i := range out.Problems {
 				out.Problems[i].Titles = titles
@@ -255,6 +260,23 @@ func (m *Manager) PreStartCheckAt(id, version string) (PreCheck, error) {
 	out.SaveVersion = save.Version
 	out.Problems = append(out.Problems, compareSave(meta, mods, present, name, save)...)
 	return finish()
+}
+
+// DropConfirmed reports whether drops, the mods the admin confirmed the game
+// deletes from the save, cover problem p: a mod in the save that is missing
+// or off, or Space Age content on a world with it off, where every mod p
+// names is confirmed (SPEC 7.4, 9.4).
+func DropConfirmed(p Problem, drops []string) bool {
+	var names []string
+	switch p.Kind {
+	case ProblemModMissing, ProblemModDisabled:
+		names = p.Mods
+	case ProblemSpaceAgeOff:
+		names = p.Names
+	default:
+		return false
+	}
+	return len(names) > 0 && !slices.ContainsFunc(names, func(n string) bool { return !slices.Contains(drops, n) })
 }
 
 // loadName is the single decision of which save the game will load: the one

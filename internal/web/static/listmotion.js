@@ -64,8 +64,10 @@
     },
     // The live lists: each reply is the list's content (inner), not the list.
     // A row is keyed by its player's name or its snapshot's.
-    "server-players": { parts: ["#server-players > *", "#server-players-table>tbody>tr"], inner: true },
-    "server-snaps": { parts: ["#server-snaps > *", ".recent-snaps__list > li"], inner: true },
+    // beside: the Server page's other column, which a scroll for the list
+    // would move.
+    "server-players": { parts: ["#server-players > *", "#server-players-table>tbody>tr"], inner: true, beside: ".server-grid > :not(.server-players-panel)" },
+    "server-snaps": { parts: ["#server-snaps > *", ".recent-snaps__list > li"], inner: true, beside: ".server-grid > .server-players-panel" },
     "save-players": { parts: ["#save-players > *", "#save-players-table>tbody>tr"], inner: true },
   };
   // The look a part keeps when it fades out from outside its list.
@@ -162,6 +164,19 @@
       }
     }
     return null;
+  }
+
+  // A live list whose top is above the window's holds its place there, unless
+  // a column beside it shows: a scroll would move that column for a change it
+  // has no part in, so the list's own rows slide instead (DESIGN 6, Motion).
+  function holds(root, zone) {
+    const t = root.getBoundingClientRect();
+    if (t.top >= 0) return false;
+    if (!zone.beside) return true;
+    return ![...document.querySelectorAll(zone.beside)].some((el) => {
+      const r = el.getBoundingClientRect();
+      return inView(r) && (r.left >= t.right || r.right <= t.left);
+    });
   }
 
   // What holds a live list's place in the window across its swap: its rows
@@ -340,7 +355,6 @@
     const m = measure(target.id, ease);
     const cls = settled(target.id, e.detail.serverResponse);
     const live = Boolean(asked) && !use;
-    const box = target.getBoundingClientRect();
     before = {
       xhr: e.detail.xhr,
       target: target.id,
@@ -356,7 +370,7 @@
       m,
       cls,
       y: window.scrollY,
-      hold: live && box.top < 0 ? anchors(target, zone) : null,
+      hold: live && holds(target, zone) ? anchors(target, zone) : null,
       active: document.activeElement,
     };
   });
@@ -397,8 +411,10 @@
       m,
       cls: settled(target.id, e.detail.data),
       y: window.scrollY,
-      hold: target.getBoundingClientRect().top < 0 ? anchors(target, zones[target.id]) : null,
+      hold: holds(target, zones[target.id]) ? anchors(target, zones[target.id]) : null,
       active: document.activeElement,
+      activeShown: inWindow(document.activeElement),
+      activeTop: inWindow(document.activeElement) ? focusRow(document.activeElement).getBoundingClientRect().top : 0,
     };
   });
   window.addEventListener("htmx:sseMessage", (e) => {
@@ -406,6 +422,22 @@
     coming = null;
     if (was && e.target === was.el) land(was);
   });
+
+  // The part of the window not under the pinned top bar or a bar stuck to
+  // the foot (the page's scroll padding).
+  function viewBand() {
+    const cs = getComputedStyle(document.documentElement);
+    return { top: parseFloat(cs.scrollPaddingTop) || 0, bottom: innerHeight - (parseFloat(cs.scrollPaddingBottom) || 0) };
+  }
+  // The row that holds a focused element, or the element itself.
+  const focusRow = (el) => el.closest("tr") || el.closest("li") || el;
+  // Whether a focused element's row shows in that part of the window.
+  function inWindow(el) {
+    if (!(el instanceof Element) || el === document.body) return false;
+    const { top, bottom } = viewBand();
+    const r = focusRow(el).getBoundingClientRect();
+    return r.bottom > top && r.top < bottom;
+  }
 
   // The new list is in: each part eases from where it showed to its place.
   function land(was) {
@@ -475,6 +507,18 @@
         [...was.m.parts].some(([k, v]) => !fresh.has(k) && shows(v.r));
       const r = use.getBoundingClientRect();
       const dy = !seen ? r.top - was.top : r.top < top ? r.top - top : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : 0;
+      if (Math.abs(dy) >= 0.5) window.scrollTo({ top: window.scrollY + dy, behavior: "instant" });
+    } else if (was.live && was.activeShown && !refocused && root.contains(act)) {
+      // Focus a live update kept in the list, such as a player's row that
+      // moves to the offline players when they leave, stays in view if it
+      // showed: the page scrolls by just enough to show its row, and never by
+      // more than the row itself moved, so a row that did not move never
+      // scrolls the page (DESIGN 8.12).
+      const { top, bottom } = viewBand();
+      const r = focusRow(act).getBoundingClientRect();
+      const moved = r.top - was.activeTop;
+      const need = r.top < top ? r.top - top : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : 0;
+      const dy = Math.sign(need) === Math.sign(moved) ? Math.sign(need) * Math.min(Math.abs(need), Math.abs(moved)) : 0;
       if (Math.abs(dy) >= 0.5) window.scrollTo({ top: window.scrollY + dy, behavior: "instant" });
     }
     // What will hold focus: the control in use, else the one the reply

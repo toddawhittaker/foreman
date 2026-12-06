@@ -251,6 +251,15 @@ time[data-age-only] .time-short {
   text-decoration-color: transparent;
 }
 
+/* Pinned to the cell's end, so a wider name column after a choice does not
+   move them either. */
+.save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 /* Four columns do not fit 320 px in the longer languages; fixed widths keep
    size and time aligned. */
 @container (min-width: 14rem) and (max-width: 24rem) {

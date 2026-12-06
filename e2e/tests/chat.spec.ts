@@ -166,6 +166,64 @@ test.describe("with the fake game", () => {
     expect(chatAudit(foreman)).toEqual([]);
   });
 
+  // SPEC 8.5: the field empties as a message goes, so the next one can be
+  // typed while it is sent; the answer never takes what was typed meanwhile.
+  test("text typed while a message is sending is kept", async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route("**/worlds/base/chat", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await field(page).fill("first message");
+    await page.locator("#chat-panel").evaluate((el) => el.setAttribute("data-sent", ""));
+    await field(page).press("Enter");
+    await expect(field(page)).toHaveValue("");
+    await field(page).pressSequentially("second");
+    release();
+    await expect(page.locator("#chat-panel[data-sent]")).toHaveCount(0);
+    await expect(field(page)).toHaveValue("second");
+    await expect(field(page)).toBeFocused();
+    await expect(rows(page).filter({ hasText: "first message" })).toHaveCount(1, live);
+    await page.unroute("**/worlds/base/chat");
+
+    // A refused message comes back into a field left empty, and stays out of
+    // one that holds new words.
+    await send(page, "/c game.print(1)");
+    await expect(field(page)).toHaveValue("/c game.print(1)");
+    const slow = new Promise<void>((done) => (release = done));
+    await page.route("**/worlds/base/chat", async (route) => {
+      await slow;
+      await route.continue();
+    });
+    await page.locator("#chat-panel").evaluate((el) => el.setAttribute("data-sent", ""));
+    await field(page).press("Enter");
+    await expect(field(page)).toHaveValue("");
+    await field(page).pressSequentially("hello");
+    release();
+    await expect(page.locator("#chat-panel[data-sent]")).toHaveCount(0);
+    await expect(field(page)).toHaveValue("hello");
+  });
+
+  test("a send that fails after a live swap elsewhere keeps its text", async ({ page, foreman, fakeGame }) => {
+    await setUp(page, foreman, fakeGame!);
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route("**/worlds/base/chat", async (route) => {
+      await held;
+      await route.abort();
+    });
+    await field(page).fill("lost?");
+    await field(page).press("Enter");
+    await expect(field(page)).toHaveValue("");
+    // The live stream swaps another region while the send is in flight,
+    // as a facts event does; htmx fires afterSwap for it.
+    await page.locator('[sse-swap="facts"]').evaluate((el) => el.dispatchEvent(new CustomEvent("htmx:afterSwap", { bubbles: true, detail: { target: el, elt: el } })));
+    release();
+    await expect(field(page)).toHaveValue("lost?", live);
+  });
+
   test("an empty, a long and a multi-line message are refused", async ({ page, foreman, fakeGame }) => {
     await setUp(page, foreman, fakeGame!);
     await send(page, "   ");

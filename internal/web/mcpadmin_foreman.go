@@ -544,6 +544,10 @@ func (s *server) mcpSetAccount(ctx context.Context, req *mcp.CallToolRequest, in
 	if p.hasErrors() {
 		return nil, mcpAccountOut{}, mcpAccountRefusal("the factorio.com account was not stored", p)
 	}
+	if p.Unchecked {
+		return mcpText("The factorio.com account was stored, but factorio.com could not be asked whether it works; the next mod download will tell."),
+			mcpAccountOut{Source: accountSource(factorioaccount.Stored)}, nil
+	}
 	return mcpText("The factorio.com account was stored."), mcpAccountOut{Source: accountSource(factorioaccount.Stored)}, nil
 }
 

@@ -383,7 +383,7 @@ func (c *Controller) switchLocked(ctx context.Context, o *opRun, from, to string
 	if !start {
 		return nil
 	}
-	if err := c.launchLocked(ctx, o); err != nil {
+	if err := c.launchLocked(ctx, o, by); err != nil {
 		return err
 	}
 	// The record is deleted next, so a failed write here changes nothing

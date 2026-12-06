@@ -121,7 +121,7 @@ func TestSnapshotDeleteConfirmsThenDeletesAndAudits(t *testing.T) {
 	saves := filepath.Join(hn.worlds.Dirs().Worlds, id, "saves", "base.zip")
 
 	form := hn.get(snapshotDeletePath(id, first.Name), withCookie(c)).Body.String()
-	for _, want := range []string{`Delete the snapshot &#34;First&#34; of Base from`, "2026-11-02 12:00:00 UTC", "Free ", "Delete snapshot"} {
+	for _, want := range []string{`Delete the snapshot &#34;First&#34; of Base from`, "2026-11-02 12:00:00 UTC", "Free ", "Delete snapshot", `id="act-snapshot-delete"`} {
 		if !strings.Contains(form, want) {
 			t.Errorf("confirmation missing %q:\n%s", want, form)
 		}

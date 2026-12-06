@@ -2,7 +2,7 @@
 
 {{define "scripts"}}<script src="{{static "copy.js"}}" defer></script>{{end}}
 
-{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") apiTokensPath (t "apitokens.tab"))}}{{end}}
+{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") apiTokensPath (t "apitokens.tab") "" .Page.Token.Name)}}{{end}}
 {{define "head-title"}}{{t "apitokens.created.title" "name" .Page.Token.Name}}{{end}}
 {{define "head-nav"}}{{template "settings-tabs" "api-token"}}{{end}}
 

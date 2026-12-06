@@ -1,6 +1,6 @@
 # Foreman: specification
 
-*Approved 2026-11-02, changed 2026-12-05. Grows out of docs/VISION.md.*
+*Approved 2026-11-02, changed 2026-12-06. Grows out of docs/VISION.md.*
 
 ## 1. How to read this
 
@@ -96,7 +96,7 @@ as unset. Foreman reports every problem with them at once, in plain words.
 | `FOREMAN_OIDC_REQUIRED_GROUP` | none | Group a user must belong to. Required when `oidc` is on: without it, anyone the provider signs in would become an admin (12.7) |
 | `FOREMAN_SESSION_IDLE` | `168h` | Idle time before a session ends, as a Go duration (12.8) |
 | `FOREMAN_FACTORIO_USERNAME`, `FOREMAN_FACTORIO_TOKEN` | none | The factorio.com account that downloads mods (9.11). Set both or neither: one alone is a startup error. Either may use its `_FILE` form |
-| `FOREMAN_SECRET_KEY` | none | At least 32 characters; a shorter key is a startup error. It seals secrets an admin enters in the UI (9.11). Without it, an account cannot be stored in the UI. Changing it makes stored secrets unreadable, so they must be entered again. It may use its `_FILE` form |
+| `FOREMAN_SECRET_KEY` | none | At least 32 characters; a shorter key is a startup error. It seals secrets an admin enters in the UI (9.11). Without it, an account cannot be stored in the UI. Changing it makes stored secrets unreadable, so they must be entered again. A key equal to the operator guide's example value is a startup error, which says to replace it (`openssl rand -hex 32`) and to enter the stored factorio.com account and webhook addresses again after the change. It may use its `_FILE` form |
 | `FOREMAN_MCP` | none | `off` forces MCP access off (21.2). The setting then shows that the environment turned it off and cannot be changed. Any other value is a startup error |
 | `FOREMAN_API` | none | `off` forces REST API access off (23.8), as `FOREMAN_MCP` does for MCP. Any other value is a startup error |
 | `FOREMAN_LOG_FORMAT` | `json` | `json` or `text` (15.1). Any other value is a startup error |
@@ -452,7 +452,8 @@ this accepts.
   save's name, size and modification time (to the nanosecond), and the
   time of the import (5.5). A world that has no save yet also holds
   `new_map`, such as `{"preset": "rich-resources", "seed": 123}`, where
-  either part may be missing. It lets the next start create the map (4.3,
+  either part may be missing. Saving step 4 of Generate adds
+  `"saved": true` to it (5.6). It lets the next start create the map (4.3,
   5.6); Foreman clears it once that start reaches the in-game state.
   It also holds the factory map mode, `factory_map` (5.16), when one was
   set, and `chosen_mods`, the names of the mods the admin chose (9.6);
@@ -661,12 +662,12 @@ not) or a map exchange string, with Space Age on or off. (P0)
   that opens where work remains: step 2 while the world has mod picks not
   yet installed (9.14), then step 3 while the world has no `mod-settings.dat`
   and its map settings were never saved, otherwise step 4. "Saved" is read
-  from the audit log's `new-map` entry, since nothing else records a step 4
-  save; if audit pruning removes that entry, Continue shows step 3 again,
-  which can be skipped. It is derived, not stored. Foreman never deletes
+  from the `saved` mark in `new_map` (5.1). A world saved before the mark
+  existed falls back to its audit log `new-map` entry; if audit pruning
+  removed that entry, Continue shows step 3 again, which can be skipped. It is derived, not stored. Foreman never deletes
   one by itself; Delete works as for any world (5.10).
 - **Ready worlds** (my ruling, 2026-11-23). Once step 4 has been saved
-  (the same audit log test), the world's set-up is done: it is shown as
+  (the same test), the world's set-up is done: it is shown as
   "Ready", not Unfinished, on the Worlds list and on its page, and its page
   says the map is made the first time the world starts. Switch is then its
   primary action, as for any world, and a secondary "Change setup" link on
@@ -753,7 +754,10 @@ not) or a map exchange string, with Space Age on or off. (P0)
   off for good. At most 2 saves are read at once, a result is kept per save
   file (path, size, modified time), and the string never goes in an address.
 - **One form for map settings.** Choosing a preset fills every tab from
-  it. Once any field differs from the preset, the form shows the game's
+  it, map settings included, so Custom starts from the preset's full
+  settings. Choosing a preset over changed settings replaces them without
+  asking, and a short note under the preset offers an Undo that puts the
+  changes back. A preset chosen while the form redraws is kept. Once any field differs from the preset, the form shows the game's
   own word "[modified]". **One "Reset to defaults"** for the whole world,
   shown while a field differs or a preset other than the default is
   chosen, returns the preset and every map setting to the default
@@ -934,8 +938,8 @@ not) or a map exchange string, with Space Age on or off. (P0)
   them; 4096 was measured to draw every planet within the container's
   limits (14.3), but its territories ran out of memory.
   Previewing is optional. It uses only an image already downloaded, and
-  otherwise says the image must be downloaded first; it never downloads
-  one (3.7).
+  otherwise says the image must be downloaded first and offers the
+  "Download game image" button; it never downloads one by itself (3.7).
   - **It draws by itself** with script: on page load, and 0.8 seconds
     after the last change to anything that changes the map. The newest
     request wins; a change cancels the one on its way, and Foreman stops
@@ -1155,7 +1159,8 @@ not) or a map exchange string, with Space Age on or off. (P0)
       listed on another. Spots share the file's limits on patches and
       bytes (14.6) with the ore patches: when they would pass them, the
       count keeps the ores and the largest spots and records how many it
-      left out.
+      left out, and a note under the resource list says how many spots
+      were left out.
     - **Bounds.** Amounts cover the picture only, so a patch cut by its
       edge counts the part inside, and the page says so. The count loads
       the world's mods (ADR 0033), so modded resources appear, on modded
@@ -1259,6 +1264,13 @@ keep the save. (P1)
 - Clone records the audit entry `clone` (12.9).
 
 5.8. **Rename** a world (display name only). (P0)
+
+A world's name is at most 100 characters of valid UTF-8, with no control
+or invisible format characters (Unicode categories Cc and Cf). Every path
+that names a world refuses another name: create, generate, clone, rename,
+folder import and world file import, through the pages, MCP and the REST
+API. A restore keeps a name the world already had, even one these rules
+would now refuse.
 
 5.9. **Archive** a world: it is hidden from the main list and cannot be
 started until unarchived. Its files stay where they are. (P1)
@@ -1370,6 +1382,16 @@ ends in `.tmp.zip` is a save still being written: it cannot be uploaded,
 loaded or chosen to load next, and a folder import skips it; only its
 download is allowed. (P0)
 
+Each save has a Delete, whose confirmation page names the save. Foreman
+takes an automatic snapshot first (reason `save-delete`, labelled "Before
+save delete", 6.2), records `save-delete` (12.9), and removes only that
+file. The save the running game loaded cannot be deleted and shows no
+Delete. While a game runs whose loaded save Foreman cannot tell, no save
+can be deleted: Delete is hidden and one line on the Saves page says why.
+A `.tmp.zip` file cannot be deleted. If the game wrote the save again after
+the snapshot, the delete is refused and the save is kept. After a delete,
+the page links to the snapshot that holds the save. (P1)
+
 5.12. **Favorites.** A favorite is a saved bundle to start new worlds from:
 a game version, Space Age, a map, server settings, mods and mod settings.
 (P1)
@@ -1413,8 +1435,8 @@ a game version, Space Age, a map, server settings, mods and mod settings.
   allowed. Renaming takes the same lock as making a favorite and rewrites
   only the favorite's `favorite.json`, atomically, so it takes no snapshot
   and changes nothing else in the favorite. An export made afterwards
-  carries the new name. A rename, like making and deleting a favorite, is
-  not in the audit log. Nothing else in a favorite is edited; to change
+  carries the new name. Making, importing and deleting a favorite are in
+  the audit log (12.9); a rename is not. Nothing else in a favorite is edited; to change
   its map, mods or settings, make a new one from a world.
 - **Starting from one.** Generate's step 1 (5.6) offers "Start from a
   favorite", a plain form that works without script. Choosing one fills in
@@ -1436,9 +1458,9 @@ a game version, Space Age, a map, server settings, mods and mod settings.
   only when the new world is on the favorite's game line. On another line
   only the names go, and the review page takes the newest release that fits,
   or shows a conflict for a mod with none. A favorite saved on a game version
-  this Foreman does not support shows a conflict on the review page, which
-  cannot then be applied; the admin installs the mods from the Mods tab,
-  where Generate saved them as picks.
+  this Foreman does not support pins no versions: each mod gets the newest
+  release that fits, and the review page says why. A mod taken out of the
+  review leaves the saved picks when the install goes ahead.
 - **Export and import** (P1). A favorite exports as `<name>-favorite.zip`:
   its folder plus `foreman-favorite.json`, which holds the file format
   version. `mod-settings.dat` travels with it, and a visible warning in
@@ -1521,7 +1543,10 @@ through its own drop zone. (P1)
   checks of 5.5, and at least one save is needed unless `world.json` has
   `new_map`. A `load_save` that names no save in the file is dropped. A
   refusal of a bad file uses one fixed message that never repeats what
-  the file holds.
+  the file holds. A refused file is shown on the Import page's world file
+  field, with the error summary, and the staged file is removed at once. A
+  game version this Foreman cannot run, and Space Age on 1.1, have their
+  own fixed messages, which never repeat the file's version.
 - **Staged files** are removed after an hour, at startup, or when a third
   is staged.
 - **Writing** goes through a staging folder, so any failure changes
@@ -1597,7 +1622,8 @@ operation does not run. A switch snapshots both worlds, labelled "Before
 switch" with reason `switch` (7.9). A confirmed settings save snapshots
 the world first, labelled "Before settings change" with reason `settings`
 (11.3). A mod change snapshots it, labelled "Before mod change" with reason
-`mods` (9.2). On a stopped world, a run of mod changes shares the snapshot
+`mods` (9.2). A save delete snapshots it, labelled "Before save delete"
+with reason `save-delete` (5.11). On a stopped world, a run of mod changes shares the snapshot
 taken before its first change; the run ends when the game launches or any
 other change touches the world's files, and whenever Foreman cannot be sure
 the run still holds it takes a new snapshot (9.4, ADR 0014). (P0)
@@ -1678,7 +1704,7 @@ back. (P0)
 `snapshot.json` manifest (6.1). The folder is named by its UTC time, for
 example `20261103T142501Z`, with `-2` added on a clash. The manifest
 holds the label, the reason (`manual`, `before-delete`, `before-restore`,
-`settings`, `mods`, `autosaves`, or the risky operation), the time, who took it, and for each file its
+`settings`, `mods`, `autosaves`, `save-delete`, or the risky operation), the time, who took it, and for each file its
 path, size and modification time to the nanosecond, read from the copy the
 snapshot holds once it is placed, so the manifest matches the snapshot even
 when a file such as `players.json` changed while it was taken. For each save and mod
@@ -1751,6 +1777,15 @@ on the page, also by a post; on the tab that is every world's, and the world hea
 carry only the world's name and what its snapshots add. It keeps any hand
 ticks and never ticks a manual or "Before delete" snapshot. After it, the page says how many snapshots it
 ticked, also to a screen reader, and moves focus to that note.
+"Select all automatic" selects by a rule (every automatic snapshot, in all
+worlds or in one), not by a list of names, and its post answers with a
+redirect to the list, whose address names the kept selection; it is the
+only bulk post that redirects. With script, the list posts the rule with
+its exceptions, so a selection of thousands fits the form limit; without
+script every ticked box is still posted by name. The confirmation posts
+the rule with a fingerprint of the exact set it showed. When the rule
+selects another set at the delete, nothing is deleted and the confirmation
+is shown again with the new count.
 
 When a snapshot is the one rollback restores (10.4), its confirmation
 says plainly that rollback to that version goes away with it. On the
@@ -1878,7 +1913,14 @@ unsupported version, a world with no save and no `new_map`, and a mod list that 
 with the Space Age flag are plain refusals with no start-anyway, because
 the game could not load the save or would load the wrong mods. A save
 Foreman cannot read is reported as such, never guessed at; "Start anyway"
-then says the mods could not be checked. (P0)
+then says the mods could not be checked. A drop confirmed on a stopped
+world (9.4) is remembered once: at the next start, a problem whose every
+mod a confirmed drop names passes the check, and the launch clears the
+confirmation. A drop that is not a mod problem, such as Space Age content
+the save uses on a world with Space Age off, is confirmed and remembered
+the same way. The confirmation survives a change to the server player
+lists (admin, ban and whitelist); the next mod change starts a new run of
+mod changes and asks again. (P0)
 
 7.5. **Stop** is graceful by default (section 7.6). (P0)
 
@@ -1901,8 +1943,10 @@ checkbox. The page's Cancel returns to the page that opened it (the
 settings page after a save, for example) when that is one of Foreman's
 own pages, and to the Server page otherwise. (P0)
 
-While players are warned, the Server page shows the time left and who was
-online when the countdown began, and offers **Cancel stop**. Cancelling
+While players are warned, the Server page shows the time left, counted
+from the server's clock so a wrong device clock does not matter, and who
+is online now, read over RCON during the countdown (who was online when
+the stop began, when RCON cannot answer), and offers **Cancel stop**. Cancelling
 ends the whole action (stop, restart, switch, restore or update) with
 nothing changed; an image already downloaded stays. Warned players get a
 chat line saying the stop was cancelled. The audit action is `stop-cancel`.
@@ -2038,13 +2082,19 @@ chosen time zone). It runs only when nobody is online. (P1)
 - **No catch-up.** A restart missed while Foreman or its host was not
   running is not made up. A set time reached more than ten minutes late
   does not run, and a wait that the schedule wakes into more than ten
-  minutes past its limit is skipped as "missed". After a long sleep the next
-  restart is the next set time after now.
+  minutes past its limit is skipped as "missed". Missed means Foreman was
+  paused or stalled past the set time, as on a suspended host. After a
+  long sleep the next restart is the next set time after now.
 - **Daylight saving.** A time that a clock change skips runs at the next
   valid minute. A time the clocks pass twice runs once, at the first pass.
-- A scheduled restart that ran, or was skipped because players stayed
-  online, sends the scheduled-restart webhook (8.10). The restart's own
-  start sends the start webhook too.
+- A scheduled restart sends the scheduled-restart webhook (8.10) for each
+  outcome: it ran, it was skipped because players stayed online, a check
+  refused it before the game was touched, it began and the game did not
+  come back (failed), an admin cancelled it, or it was missed (sent once on
+  waking). A restart that refuses because the game stopped or crashed
+  since the last look sends nothing. The restart's own start sends the
+  start webhook too. One that ran shows "Restarted on schedule." as a Done
+  message on the Server page.
 
 ### Refused or failed
 
@@ -2099,7 +2149,9 @@ their own on the Settings tab (8.3).
 - A reply that does not say the game made the change is shown as a refusal
   with the game's words. A whitelist change is refused while the running
   game was started with the whitelist switch off (8.3), because the game
-  would lose it at its next restart. (P1)
+  would lose it at its next restart.
+- **Players not online** can be banned, unbanned and made or removed as
+  admin from their row (8.14). Kick needs the player online. (P1)
 
 8.3. View and edit the admin list, ban list and whitelist of any world,
 including one that is not running, on the world's Settings tab.
@@ -2292,8 +2344,9 @@ admin's stop. (P0)
 
 8.10. Webhooks on these events, each with a stable id: `start`, `stop`,
 `crash` (with the reason id of 8.7 when one is known), `crash-loop`,
-`player-join`, `player-leave`, `scheduled-restart` (it ran, or it was
-skipped because players stayed online, 7.12), `low-disk` (8.13) and
+`player-join`, `player-leave`, `scheduled-restart` (one event id, with the
+outcome `ran`, `skipped`, `refused`, `failed`, `cancelled` or `missed`,
+7.12), `low-disk` (8.13) and
 `token-expiring` (12.10). Each event can be turned on or off per
 webhook, and an event added later is on by default, except
 `token-expiring`, which is off until an admin turns it on, because a
@@ -2309,6 +2362,13 @@ except `token-expiring`, which names a token and its owner and no world.
   something that happened before it. The first state Foreman sees is only
   noted, and a join or leave is sent only for a log line stamped after
   Foreman started. Events that happen while Foreman is down are not sent. (P1)
+- **Scheduled-restart outcomes.** `failed` means the restart began and the
+  game did not come back; it is urgent for ntfy and Pushover. `refused`
+  means a check refused it before the game was touched, and it carries the
+  check's reason id, at normal priority. `cancelled` is an admin's Cancel
+  stop. `missed` means Foreman was paused or stalled past the set time; it
+  is sent once on waking, and never for time that passed while Foreman was
+  down.
 - **Token expiring** is sent 5 days and again 1 day before a Valid
   token expires, naming the token, its owner and its expiry, never the
   secret. Foreman checks at start and every 15 minutes. Each reminder is
@@ -2337,7 +2397,7 @@ it.
 - **Generic** posts JSON, version 1:
   `{"version":1,"event":"<id>","time": "<RFC 3339,
   UTC>","world":{"id","name"},"text":"<message>"}`, plus `player` for a
-  join or leave, `reason` for a crash, `skipped` for a scheduled restart,
+  join or leave, `reason` for a crash, `skipped` and `outcome` for a scheduled restart,
   `free_bytes` for low disk, and `token` (`{"name","owner","expires"}`)
   for token expiring, whose `world` has an empty id and name. A new
   optional field keeps the version; any other change to the body raises
@@ -2458,6 +2518,19 @@ they were last seen. (P1)
 - A read changes no file the game uses, so it is not audited and takes no
   snapshot. Not in MCP or the REST API (21.7); `list_players` stays "online
   now" (21.4).
+- **Actions on players not online.** A row of a player who is not online
+  offers ban, unban and make or remove admin, by what the world's lists
+  say. While the game runs they go to the game's own commands, which take
+  a name that is not online. While no game runs, Foreman writes the
+  world's ban list or admin list after the settings snapshot (6.2, 8.3); a
+  list that already says what was asked is left alone, and a list that
+  cannot be read is not rewritten. Each is audited as a player action with
+  the player and reason, secrets masked (12.9). Kick and the whitelist
+  change are not offered.
+- **A player who leaves.** When the player of an open row that holds the
+  focus leaves, the row becomes their offline row in place, stays open and
+  keeps the focus. The Players heading takes the focus only when the row
+  goes or has no actions left.
 
 8.15. **Total play time.** A world shows how long its map has been played,
 as hours and minutes. It is `game.tick`, which the game's `/time` command
@@ -2491,6 +2564,8 @@ and its factory map (5.16) by running the save in a one-off container
   silently and still succeeds. The pre-start check (7.4) runs first. After
   the run, the mods the helper saw must equal the world's enabled mods and
   versions. Either failure gives `mods-differ`, and no figures are kept.
+  A read on a stopped world with a confirmed drop (7.4) follows that drop,
+  so it matches what the next start loads.
 - **The result is kept** only if the save that loads next is still the
   save that was read.
 - **Every start cancels a read.** A start of the world, a switch, an
@@ -2658,7 +2733,10 @@ game runs, every enabled mod counts as used, since stopping it to apply
 the change saves the world with all of them. The restart after the
 change then passes exactly those mods in the pre-start check (7.4), and the
 world ends running. Without the confirmation the plan cannot be applied. A
-confirmation given on a stopped world is not remembered for the next Start.
+confirmation given on a stopped world is kept for that world until the
+game next launches, and the next start honours it (7.4). On a stopped world
+with Space Age off, Space Age content the save uses is confirmed in the
+same box.
 On a stopped world, only the first mod change since the game last launched
 takes a snapshot; later ones reuse it, so undo returns the world to before
 the first, and the page can say "Undo the mod changes since" that
@@ -2678,7 +2756,9 @@ which mods were picked on purpose; the removal is snapshotted, so it can be
 undone.
 
 9.5. **Upload** a local mod zip. Foreman reads its `info.json` to name and
-version it, and treats it as any other mod afterwards. (P1)
+version it, and treats it as any other mod afterwards. An uploaded zip
+made for another Factorio line than the world's is warned about on its
+plan, naming the mod, its version and both Factorio versions. (P1)
 
 9.6. **Mod settings.** Upload and download `mod-settings.dat`. The page
 shows where the Factorio client keeps the file and, for a running world,
@@ -2739,9 +2819,10 @@ the 64-bit range means no limit.
   `elevated-rails`) are neither named nor named by. Each name links to its
   group on the page when that mod has settings. The groups of mods nobody
   names come first, then the others; each part keeps its order.
-- **Without script** the page cannot load the form, so its progress line is
-  followed by a link to the same page with `?wait=1`, which reads the form
-  on the server before it answers.
+- **No GET starts a run.** The page's script posts to `/form` as the page
+  loads, and without script a button does the same post. A GET to the
+  page, to `/form` or with `?wait=1` never reads the form, so a link from
+  another site cannot start a game run.
 - **Planets** (#775). The same run also writes the world's planets and
   their autoplace controls as `planets.json`, for Generate's step 4 (5.6).
   On 2.x it lists every space location of type planet with the controls
@@ -2840,8 +2921,12 @@ than 32 characters, is a startup error (3.2). The account page is at
 variables hold the account, and offers no form then. A stored account is
 replaced or removed there. The page leads with whether mod downloads are on,
 says that every admin's downloads use this one account, and keeps the
-replace form folded while an account is stored; neither the username nor the token is shown back,
-and the token is not checked against factorio.com when saved. A stored
+replace form folded while an account is stored; neither the username nor the token is shown back.
+Removing a stored account asks first, on its own page. On save, Foreman
+checks the username and token against factorio.com's updater: a 401
+refuses the save on the token field, and any other answer, or none, saves
+the account with a note that it could not be checked. An account that
+cannot be stored (no secret key) is refused before factorio.com is asked. A stored
 account that cannot be opened (the key changed) is treated as not set and
 asked for again; it never stops Foreman. How it is sealed is in ADR 0013.
 (P0)
@@ -2881,7 +2966,9 @@ of the `mod-settings.dat` its form was drawn from, and is refused as
 changed when the file no longer matches. (P0)
 
 9.14. **The plan is worked out, not stored.** Foreman saves, per world,
-only the names of the mods picked with "+", at most 500 (3.4, ADR 0021). Each
+only the names of the mods picked with "+", at most 500 (3.4, ADR 0021).
+A favorite's picks hold names only too; keeping its pinned versions is
+issue #1421. Each
 time the panel is drawn the tree is worked out again, so removing a pick
 also drops every dependency nothing else needs, and a dependency has no
 remove button of its own. The install button counts the recommended mods that are ticked apart from the others ("Install 3 mods and 10 recommended"), and its label follows each tick; in Generate's step 2 the same button reads "Next: Mod settings" (5.6). When the install is accepted, the mods it
@@ -3229,8 +3316,9 @@ separate design (issue #207).
   untouched. A tidy cut short is finished by the next, which keeps each
   `.tidy.zip` file in slot N and works out the rest of the mapping from
   them; if they fit no mapping for the current S, the tidy is skipped and
-  the reason is logged. The snapshot and the audit entry are made by
-  "Foreman", not by the user who started the game.
+  the reason is logged. The snapshot and the audit entry name the user
+  who started the game, or Foreman when no user did, as for a scheduled
+  restart.
 - **Accuracy.** The mapping is exact when K is the last real autosave and
   either the new count divides the old one or the map has made fewer
   autosaves than the old count. Otherwise the game's first overwrite may
@@ -3452,6 +3540,9 @@ P0)
   `audit-retention-set`, `save-upload-limit-set` or `mod-upload-limit-set`,
   with the detail "from A to B" (nothing is recorded for a value that did
   not change). An action through MCP carries the token's name as always.
+- **Saves and favorites.** `save-delete` names the save (5.11).
+  `favorite-make`, `favorite-import` and `favorite-delete` name the
+  favorite (5.12).
 - **The viewer.** The audit log is a Settings tab, "Audit log", at
   `/settings/audit-log`. It lists entries newest first in a table with the
   columns Time, User, API token, Action, World and Detail, 50 a page by
@@ -3464,7 +3555,12 @@ P0)
   none), the action in words (or as recorded when no words exist), the
   world (its current name as a link, or its id marked deleted) and the
   detail, escaped. Console arguments are masked when recorded, so
-  they stay masked. (my rulings, 2026-11-18.) (P1)
+  they stay masked. (my rulings, 2026-11-18.) The action menu is sorted by
+  its shown words in the viewer's language. "Export CSV" downloads every
+  entry the filters match, newest first, with the page's columns and times
+  in UTC; a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage
+  return gets a leading `'`, so a spreadsheet never reads it as a
+  formula. (P1)
 - **Retention.** The log keeps 365 days by default. The setting takes 7 to
   3650 days (13.1). An hourly sweep deletes older entries. The sweep is not
   recorded; a change to the setting is. If the setting cannot be read, or
@@ -3951,7 +4047,9 @@ exceptions. Each takes only a bearer API token and never reads a cookie or
 trusted header. A browser does not send that header on its own, so a
 forged cross-site request carries no identity. It still refuses a
 request whose `Origin` header is present and is not one of the origins
-above (14.19). (P0)
+above (14.19). No GET starts a game run: a form that can start one is
+read only by a post, from the page's script as it loads or from the
+no-script button (5.6, 9.6). (P0)
 
 14.8. **Secrets** (the RCON password, the portal token, the OIDC client
 secret, the game password, the factorio.com `username`, `password` and
@@ -4584,7 +4682,7 @@ sideways. (P1)
 three links in an `ol`, the current step marked `aria-current="step"` and
 named in words, never by colour or number alone. Without script, step 4
 is drawn by the server once the world's planet run has finished, within
-its time limit (14.3); with script the page shows at once and the form
+its time limit (14.3), after its no-script button posts (14.7); with script the page shows at once and the form
 part loads after it, with its progress said once. Skip, Continue and every
 "next step" are links or buttons (17.9). (P1)
 
@@ -4883,7 +4981,9 @@ needs no new tool. Tool descriptions, results and errors are in English
 the action running now and the last action's result, as the Server page
 shows them; list worlds (5.4); players online (8.1); the most recent log
 lines, with secrets removed (8.6); list snapshots (6.4); list a world's
-mods and available updates (9.3). The tools are `server_status`,
+mods and available updates (9.3). `server_status` shows a clone, a world
+delete or a bulk snapshot delete that outlasts its call as
+`running_action` until the work ends. The tools are `server_status`,
 `list_worlds` (which includes archived worlds, with `archived: true`, 5.9),
 `list_players` (who is online now, never the save's full list),
 `recent_log` (the newest 200 lines),
@@ -4974,7 +5074,10 @@ refuses it while step 3 is unfinished, since step 3 is optional.
 
 `set_new_map` (#775) takes `world_id` and either a preset, a seed and
 values per planet and control, or a map exchange string, and saves them as
-step 4 of Generate does (5.6), with no snapshot. It is refused for a world
+step 4 of Generate does (5.6), with no snapshot. Its `settings` object
+takes every Custom setting under the page's own field names (`mg.` and
+`ms.`), in the units the page shows, checked as the page checks them; a
+setting the world's game version lacks refuses the call. It is refused for a world
 with a save or a busy one. A planet or control not in the world's list,
 or a value the control does not support, refuses the whole call with an
 error that names it; nothing is dropped silently. A value may be a step
@@ -5199,7 +5302,9 @@ off, every `/api/` request is refused (14.19). (P1)
 23.10. **OpenAPI.** `GET /api/v1/openapi.json` serves an OpenAPI 3.1
 document generated at startup from the same tool schemas, describing
 the tools the token's scope allows. It needs a token, like the tool
-list, and is never written by hand. (P1)
+list, and is never written by hand. Its `servers` entry is relative
+(`../..`), so a client finds the tools under any path prefix, and its
+`info.license` is MIT, as `LICENSE` says. (P1)
 
 ## 24. Telemetry
 
@@ -5250,7 +5355,7 @@ metrics cover every world that is not deleted. (P1)
 | `foreman_game_paused` | gauge | world | 1 while Foreman knows the game is paused (24.7) |
 | `foreman_game_crashes_total` | counter | world, reason | Crashes by reason id of 8.7, or `unknown` |
 | `foreman_game_starts_total` | counter | world, result | Starts, restarts and switch starts: `ok`, `refused`, `failed` (7.13) |
-| `foreman_scheduled_restarts_total` | counter | outcome | `done`, `skipped` (players stayed online), `cancelled` (an admin's Cancel stop), `missed` (7.12) |
+| `foreman_scheduled_restarts_total` | counter | outcome | `done`, `skipped` (players stayed online), `refused` (a check refused it before the game was touched), `failed` (the game did not come back), `cancelled` (an admin's Cancel stop), `missed` (7.12) |
 | `foreman_game_cpu_seconds_total` | counter | world | CPU time the game container used, from Docker; starts again at each new container |
 | `foreman_game_memory_bytes` | gauge | world | Memory in use, as 7.2 shows it |
 | `foreman_game_memory_limit_bytes` | gauge | world | Docker's limit, which is the host's memory when none is set |
@@ -5267,7 +5372,7 @@ metrics cover every world that is not deleted. (P1)
 | `foreman_http_requests_total` | counter | route, code | Requests by route (24.10) and status |
 | `foreman_http_request_duration_seconds` | histogram | route | Time to answer |
 | `foreman_signin_refused_total` | counter | reason | `password`, `rate-limited`, `busy`, `oidc`, `header-network` |
-| `foreman_api_calls_total` | counter | tool, scope, result | MCP and REST tool calls: `ok`, `refused`, `error`. Never the token or its name |
+| `foreman_api_calls_total` | counter | tool, scope, result | MCP and REST tool calls: `ok`, `refused` (the action finished without working), `error` (it ended in a fault Foreman cannot word). Never the token or its name |
 | `foreman_upstream_requests_total` | counter | service, result | `mod-portal`, `factorio-releases`, `docker-hub`, `github`; result `ok`, `http-error`, `failed` |
 | `foreman_upstream_duration_seconds` | histogram | service | Time per request |
 | `foreman_update_available` | gauge | component | `foreman`: 1 when the update check (14.10) found a newer release |

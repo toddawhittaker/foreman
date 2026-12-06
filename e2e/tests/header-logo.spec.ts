@@ -1,5 +1,7 @@
 import { test, expect, checkPage, createAdmin, openMenu, seedWorld, signOut } from "./foreman.js";
 import type { Page } from "@playwright/test";
+import { languages, t } from "./i18n.js";
+import { chooseLanguage } from "./i18n-shared.js";
 
 // The header (DESIGN 6, Shell): the rusty wordmark, linking home; the
 // nav; the user menu with the languages and Sign out. Every project runs
@@ -127,4 +129,89 @@ test("the user menu panel holds its rows on one line at 1920 and 390 px", { tag:
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
   }
+});
+
+// SPEC 17.2, 22.7; DESIGN 6, "How the bar lays out": at 320 px the live
+// world's name and every state's words fit beside the logo in every
+// language, each word whole: none is cut or broken inside itself. From 40 to
+// 50rem in German the wordmark, the live world and the menu keep one row.
+const stateKeys = ["stopped", "starting", "running", "stopping", "crashed", "crash_looping", "unknown"] as const;
+
+// Puts word in the strip as a live update would, then says which of its
+// words show cut or broken over two lines, in the strip's name and state.
+const stripWords = (page: Page, word: string) =>
+  page.evaluate((w) => {
+    const state = document.querySelector("header.site #site-state")!;
+    state.innerHTML = `<span class="lamp lamp--stopped"></span>&nbsp;${w}`;
+    const bad: string[] = [];
+    for (const el of [document.querySelector("header.site .site-world")!, state]) {
+      const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())!;
+      if (el.scrollWidth > el.clientWidth + 1) bad.push(`"${el.textContent!.trim()}" is cut`);
+      const s = text.textContent!;
+      for (const m of s.matchAll(/[^\s ]+/g)) {
+        const r = document.createRange();
+        r.setStart(text, m.index!);
+        r.setEnd(text, m.index! + m[0].length);
+        const lines = new Set([...r.getClientRects()].map((b) => Math.round(b.top)));
+        if (lines.size > 1) bad.push(`"${m[0]}" breaks over ${lines.size} lines`);
+      }
+    }
+    return bad;
+  }, word);
+
+// In each language the header's height is the same in every state, so a
+// state change never moves the page under the reader (DESIGN 6, "Controls
+// stay put"). Languages may differ: in Spanish the main tabs take two rows.
+test("the live world and every state keep their words whole at 320 px, in every language", { tag: "@looks" }, async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const bad: string[] = [];
+  const moved: string[] = [];
+  for (const lang of languages) {
+    await chooseLanguage(page.context(), lang, foreman.url);
+    await page.goto("/worlds");
+    const heights = new Set<number>();
+    for (const key of stateKeys) {
+      for (const b of await stripWords(page, t(`server.state.${key}`, {}, lang))) bad.push(`${lang}: ${b}`);
+      heights.add(Math.round((await page.locator("header.site").boundingBox())!.height));
+    }
+    if (heights.size > 1) moved.push(`${lang}: ${[...heights].join(", ")} px`);
+  }
+  expect(bad).toEqual([]);
+  expect(moved, "header heights that change with the state").toEqual([]);
+  await checkPage(page);
+});
+
+// Forced colours drop a mask's fill; the person badge keeps its own, or the
+// narrow menu button would show only its caret.
+test("the menu's person badge shows in forced colours at 320 px", { tag: "@looks" }, async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/worlds");
+  const badge = await page.locator("header.site .menu > summary > .menu__user").evaluate((el) => {
+    const b = getComputedStyle(el, "::before");
+    return { adjust: b.forcedColorAdjust, width: parseFloat(b.width) };
+  });
+  expect(badge).toEqual({ adjust: "none", width: 24 });
+});
+
+test("in German from 40 to 50rem the wordmark, the live world and the menu keep one row", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  await chooseLanguage(page.context(), "de", foreman.url);
+  for (const width of [640, 720, 800]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/worlds");
+    for (const key of stateKeys) {
+      await stripWords(page, t(`server.state.${key}`, {}, "de"));
+      const [logo, strip, menu] = await Promise.all(["header.site > .product", "header.site #site-state", "header.site > .menu > summary"].map(async (q) => (await page.locator(q).boundingBox())!));
+      const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
+      expect(Math.abs(mid(strip) - mid(logo)), `${width} px, ${key}: the state's row`).toBeLessThan(4);
+      expect(Math.abs(mid(menu) - mid(logo)), `${width} px, ${key}: the menu's row`).toBeLessThan(4);
+    }
+  }
+  await checkPage(page);
 });

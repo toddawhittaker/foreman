@@ -108,7 +108,50 @@ func TestStartTidiesAutosaves(t *testing.T) {
 		}
 	}
 	if tidy == nil || tidy.WorldID != id || tidy.Detail != "kept 3, renamed 3, removed 3" {
-		t.Errorf("audit %+v", r.audit.list())
+		t.Fatalf("audit %+v", r.audit.list())
+	}
+	// The person who started the game is credited, not Foreman.
+	if tidy.UserID != admin.UserID || tidy.Username != admin.Username {
+		t.Errorf("tidy audited as %d %q, want %q", tidy.UserID, tidy.Username, admin.Username)
+	}
+	if by := r.tidySnapshotBy(id); by != admin.Username {
+		t.Errorf("tidy snapshot taken by %q, want %q", by, admin.Username)
+	}
+}
+
+func (r *rig) tidySnapshotBy(id string) string {
+	r.t.Helper()
+	snaps, err := r.worlds.Snapshots(id)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	for _, s := range snaps {
+		if s.Reason == world.ReasonAutosaves {
+			return s.TakenBy
+		}
+	}
+	r.t.Fatal("no snapshot before the tidy")
+	return ""
+}
+
+// SPEC 11.6: a start no person asked for, such as a scheduled restart,
+// credits the tidy to Foreman.
+func TestScheduledStartTidyIsForemans(t *testing.T) {
+	r, id := tidyRig(t, 6, 3, 10, nil)
+	if err := r.c.Start(context.Background(), id, Actor{Username: "restart schedule"}, StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	var tidy *store.AuditEntry
+	for _, e := range r.audit.list() {
+		if e.Action == AuditAutosaveTidy {
+			tidy = &e
+		}
+	}
+	if tidy == nil || tidy.UserID != 0 || tidy.Username != "Foreman" {
+		t.Errorf("tidy audit %+v, want Foreman", tidy)
+	}
+	if by := r.tidySnapshotBy(id); by != "Foreman" {
+		t.Errorf("tidy snapshot taken by %q, want Foreman", by)
 	}
 }
 

@@ -43,13 +43,21 @@
 {{- if not .SpaceAgeWarning.IsZero}}
 {{template "message" (message "warning" (msg .SpaceAgeWarning) "id" "import-space-age-warning")}}
 {{- end}}
+{{- /* While an action runs, the page reloads this block until it ends, so the result of an update of this world appears without a refresh. */}}
+<div id="world-activity"{{if .Working}} hx-get="{{.WorldPath}}{{if .FollowDownload}}?follow=download{{end}}" hx-trigger="every 2s" hx-select="#world-activity" hx-swap="outerHTML"{{end}}>
+{{- /* The image download's note is in the block, so its end is swapped in place (SPEC 17.9). */}}
 {{- if eq .Download "running"}}
 {{template "message" (message "note" (tHTML "worlds.world.download_running" "version" (code .World.GameVersion)) "id" "image-download")}}
 {{- else if eq .Download "failed"}}
 {{template "message" (message "warning" (tHTML "worlds.world.download_failed" "version" (code .World.GameVersion)) "id" "image-download")}}
 {{- end}}
-{{- /* While an action runs, the page reloads this block until it ends, so the result of an update of this world appears without a refresh. */}}
-<div id="world-activity"{{if .Working}} hx-get="{{.WorldPath}}" hx-trigger="every 2s" hx-select="#world-activity" hx-swap="outerHTML"{{end}}>
+{{- if not .DownloadEnded.IsZero}}
+<div hx-swap-oob="innerHTML:#announcer">{{msg .DownloadEnded}}</div>
+{{- /* A download that brought the image ends the Switch panel's note that one is needed. */}}
+{{- if not .MissingImage}}
+<div id="world-missing-image" hx-swap-oob="delete"></div>
+{{- end}}
+{{- end}}
 {{- if not .Busy.IsZero}}
 {{template "message-open" (message "note" (msg .Busy))}}
   {{- /* The fixed id lets htmx give focus back to the link after each reload. */}}
@@ -78,7 +86,7 @@
 <section class="panel" aria-label="{{t "worlds.world.switch.heading"}}">
   <p class="hint">{{t "worlds.world.switch.text"}}</p>
   {{- with .MissingImage}}
-  {{template "message" (message "note" (tHTML "worlds.world.switch.missing_image" "image" (code .)))}}
+  {{template "message" (message "note" (tHTML "worlds.world.switch.missing_image" "image" (code .)) "id" "world-missing-image")}}
   {{- end}}
   <div class="actions">
     {{- /* Continue, when shown, is the one primary action (DESIGN 7.1). */}}
@@ -150,7 +158,7 @@
     <div class="field">
       <label for="favorite-name" class="required">{{t "favorites.make.label"}}</label>
       <div class="inline-row">
-        <input id="favorite-name" name="favorite_name" type="text" value="{{.FavName}}" required maxlength="100" autocomplete="off"
+        <input id="favorite-name" name="favorite_name" type="text" value="{{.FavName}}" required maxlength="{{.MaxFavoriteName}}" autocomplete="off"
           {{- if not .FavError.IsZero}} aria-invalid="true" aria-describedby="favorite-hint favorite-name-error" autofocus{{else}} aria-describedby="favorite-hint"{{end}}>
         <button type="submit" class="button" id="act-favorite">{{t "favorites.make.button"}}</button>
       </div>
@@ -201,7 +209,7 @@
     <div class="field">
       <label for="name" class="required">{{t "worlds.world.rename.label"}}</label>
       <div class="inline-row">
-        <input id="name" name="name" type="text" value="{{.Name}}" required maxlength="100"
+        <input id="name" name="name" type="text" value="{{.Name}}" required maxlength="{{.MaxName}}"
           {{- if not .NameError.IsZero}} aria-invalid="true" aria-describedby="name-hint name-error"{{else}} aria-describedby="name-hint"{{end}}>
         <button type="submit" class="button" id="rename-submit">{{t "worlds.world.rename.button"}}</button>
       </div>

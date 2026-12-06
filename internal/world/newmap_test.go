@@ -343,3 +343,55 @@ func TestSetNewMapSaveRefusalComesBeforeIdle(t *testing.T) {
 		t.Errorf("error %v, Idle called %v", err, called)
 	}
 }
+
+// SPEC 5.6: step 4's save is recorded in the world's own new_map, so
+// whether the world is Ready never depends on the audit log. A world fresh
+// from Generate is not marked.
+func TestSetNewMapMarksNewMapSaved(t *testing.T) {
+	m, _ := newTestManager(t)
+	id := newUnfinished(t, m, "Fresh")
+	if meta := readWorldMetaFile(t, m, id); meta.NewMap == nil || meta.NewMap.Saved {
+		t.Fatalf("a new world's new_map: %+v", meta.NewMap)
+	}
+	if err := m.SetNewMap(context.Background(), id, NewMapFiles{Preset: "rich-resources"}); err != nil {
+		t.Fatal(err)
+	}
+	if meta := readWorldMetaFile(t, m, id); meta.NewMap == nil || !meta.NewMap.Saved {
+		t.Errorf("new_map after the save: %+v", meta.NewMap)
+	}
+	b, err := os.ReadFile(filepath.Join(m.Dirs().Worlds, id, MetaFile)) //nolint:gosec // a test temp folder
+	if err != nil || !strings.Contains(string(b), `"saved": true`) {
+		t.Errorf("world.json: %s, %v", b, err)
+	}
+}
+
+// SPEC 5.6, 11.3: a map file that fails after the other was written says
+// which was written; one that fails first says none was. Removing the
+// map-gen file, when the new settings have none, counts as writing it.
+func TestSetNewMapNamesTheFileItWrote(t *testing.T) {
+	m, _ := newTestManager(t)
+	for _, tc := range []struct {
+		block  string
+		mapGen string
+		want   []string
+	}{
+		{MapSettingsFile, `{"width":1}`, []string{MapGenSettingsFile}},
+		{MapGenSettingsFile, `{"width":1}`, nil},
+		{MapSettingsFile, "", []string{MapGenSettingsFile}},
+	} {
+		id := newUnfinished(t, m, "Fresh "+tc.block+tc.mapGen)
+		blockConfig(t, m, id, tc.block)
+		err := m.SetNewMap(context.Background(), id, NewMapFiles{
+			MapGenSettings: []byte(tc.mapGen), MapSettings: []byte(`{"enemy_evolution":{}}`),
+		})
+		pe, partial := errors.AsType[*PartialWriteError](err)
+		switch {
+		case err == nil:
+			t.Errorf("%s blocked: no error", tc.block)
+		case tc.want == nil && partial:
+			t.Errorf("%s blocked: %v names %q, though nothing was written", tc.block, err, pe.Written)
+		case tc.want != nil && (!partial || len(pe.Written) != 1 || pe.Written[0] != tc.want[0]):
+			t.Errorf("%s blocked: %#v, want %q written", tc.block, err, tc.want)
+		}
+	}
+}

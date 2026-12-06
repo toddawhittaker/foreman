@@ -31,6 +31,10 @@ func apiOpenAPI(tools map[string][]apiTool) http.Handler {
 	})
 }
 
+// openAPIServerURL climbs from the document's folder, /api/v1/, to the
+// folder the paths start from.
+const openAPIServerURL = "../.."
+
 func openAPIDocument(tools []apiTool) map[string]any {
 	paths := map[string]any{
 		PathAPITools: map[string]any{"get": openAPIListOperation()},
@@ -40,7 +44,15 @@ func openAPIDocument(tools []apiTool) map[string]any {
 	}
 	return map[string]any{
 		"openapi": "3.1.0",
-		"info":    map[string]any{"title": "Foreman REST API", "version": "1"},
+		"info": map[string]any{
+			"title": "Foreman REST API", "version": "1",
+			"license": map[string]any{"name": "MIT", "identifier": "MIT"},
+		},
+		// The document's own address, less api/v1/openapi.json, so a client
+		// finds the tools under whatever path prefix a proxy serves Foreman
+		// at; OpenAPI resolves a relative server URL against the document's
+		// address. Foreman does not know its public address or prefix.
+		"servers": []any{map[string]any{"url": openAPIServerURL}},
 		"components": map[string]any{"securitySchemes": map[string]any{
 			"bearerAuth": map[string]any{"type": "http", "scheme": "bearer"},
 		}},

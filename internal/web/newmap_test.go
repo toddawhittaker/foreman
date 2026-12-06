@@ -36,6 +36,13 @@ func getLong(hn *harness, p string, c *http.Cookie) *httptest.ResponseRecorder {
 	return hn.serveLong(r)
 }
 
+// newMapFormPage is step 4 with its form, as the page's script or the
+// no-script button posts for it.
+func newMapFormPage(hn *harness, id string, c *http.Cookie) *httptest.ResponseRecorder {
+	hn.t.Helper()
+	return hn.postLong(newMapPath(id)+"/form", url.Values{}, c)
+}
+
 // newMapPost is step 3's form for a 2.0.77 Space Age world, as the page sends it.
 func newMapPost(extra ...string) url.Values {
 	f := generateForm(extra...)
@@ -44,9 +51,9 @@ func newMapPost(extra ...string) url.Values {
 	return f
 }
 
-// SPEC 5.6, 17.19: without wait the page comes at once, with the form to
-// load after it and a button for a browser without script; with wait it
-// holds the form, the step bar marking step 3.
+// SPEC 5.6, 17.19: the page comes at once, with the form to load after it
+// by a post and a button for a browser without script; the post's answer
+// holds the form, the step bar marking step 4.
 func TestNewMapPageLoadsItsFormAfterThePage(t *testing.T) {
 	hn := newGenerateHarness(t, nil)
 	c := hn.signIn()
@@ -57,7 +64,7 @@ func TestNewMapPageLoadsItsFormAfterThePage(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
 	}
-	for _, want := range []string{`id="newmap-load"`, `hx-get="` + newMapPath(id) + `?wait=1"`, `<form method="post" action="` + newMapPath(id) + `/form"><button type="submit" id="newmap-wait">`} {
+	for _, want := range []string{`id="newmap-load"`, `hx-post="` + newMapPath(id) + `/form" hx-trigger="load"`, `<form method="post" action="` + newMapPath(id) + `/form"><button type="submit" id="newmap-wait">`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %s in the first page", want)
 		}
@@ -66,7 +73,7 @@ func TestNewMapPageLoadsItsFormAfterThePage(t *testing.T) {
 		t.Error("the first page already holds the form")
 	}
 
-	body = getLong(hn, newMapPath(id)+"?wait=1", c).Body.String()
+	body = newMapFormPage(hn, id, c).Body.String()
 	for _, want := range []string{`id="generate-form"`, `id="newmap-body"`, `href="` + newMapPath(id) + `" aria-current="step"`, `href="` + modsPath(id) + `"`, `id="generate-preset"`, `id="newmap-save"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %s on the waited page", want)
@@ -129,7 +136,7 @@ func TestNewMapSaveWritesTheSettingsAndAudits(t *testing.T) {
 	if plainPage := hn.get(worldPath(id), withCookie(c)).Body.String(); !strings.Contains(plainPage, `<div class="message message--note" id="world-ready">`) {
 		t.Error("the Ready note is a Done box without the Finish mark")
 	}
-	body := getLong(hn, newMapPath(id)+"?wait=1", c).Body.String()
+	body := newMapFormPage(hn, id, c).Body.String()
 	for _, want := range []string{`<option value="rich-resources" selected>`, `value="77"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %s after the save", want)
@@ -143,7 +150,7 @@ func TestNewMapSaveOfAChangedSettingWritesTheFiles(t *testing.T) {
 	hn := newGenerateHarness(t, nil)
 	c := hn.signIn()
 	id := newMapWorld(t, hn, c)
-	page := getLong(hn, newMapPath(id)+"?wait=1", c).Body.String()
+	page := newMapFormPage(hn, id, c).Body.String()
 	m := regexp.MustCompile(`(?s)<form method="post" action="` + newMapPath(id) + `"[^>]*>(.*?)</form>`).FindStringSubmatch(page)
 	if m == nil {
 		t.Fatalf("no step 3 form:\n%s", page)
@@ -342,14 +349,14 @@ func TestFlowStepBarRendering(t *testing.T) {
 		t.Errorf("want only step 1 done:\n%s", bar)
 	}
 	wantIn(t, "step 4's account note", page, `<p class="hint" id="newmap-no-account">This world has no mods. Mod downloads need a factorio.com account, and none is set. <a href="`+html.EscapeString(accountLink(modsPath(bare)))+`" id="newmap-to-account">Enter the factorio.com account</a></p>`)
-	form := g.do(http.MethodGet, newMapPath(bare)+"?"+newMapWaitQuery+"=1", nil, http.Header{"Cookie": {g.cookie.String()}, "Sec-Fetch-Site": {"same-origin"}}).body
+	form := g.do(http.MethodPost, newMapPath(bare)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "Sec-Fetch-Site": {"same-origin"}}).body
 	wantIn(t, "step 4's footer", form, `<a href="`+modsPath(bare)+`" class="flow-back" id="flow-back">Back to the mods</a>`, `id="newmap-save">Finish</button>`)
 }
 
 // newMapPageValues are the values step 3's form on the waited page sends.
 func newMapPageValues(t *testing.T, hn *harness, c *http.Cookie, id string) url.Values {
 	t.Helper()
-	page := getLong(hn, newMapPath(id)+"?wait=1", c).Body.String()
+	page := newMapFormPage(hn, id, c).Body.String()
 	m := regexp.MustCompile(`(?s)<form method="post" action="` + newMapPath(id) + `"[^>]*>(.*?)</form>`).FindStringSubmatch(page)
 	if m == nil {
 		t.Fatalf("no step 3 form:\n%s", page)
@@ -390,7 +397,7 @@ func TestNewMapNamesTheHelperModClash(t *testing.T) {
 	c := hn.signIn()
 	id := newMapWorld(t, hn, c)
 	withWorldCatalogue(t, mapgen.Builtin("2.0", true), fmt.Errorf("%w: %w", game.ErrModSettingsBadOutput, game.ErrControlModTaken))
-	body := getLong(hn, newMapPath(id)+"?wait=1", c).Body.String()
+	body := newMapFormPage(hn, id, c).Body.String()
 	if !strings.Contains(body, html.EscapeString(i18n.English.T("mapgen.preview.control_mod_taken"))) {
 		t.Errorf("no helper-mod message in:\n%s", body)
 	}
@@ -438,7 +445,7 @@ func TestNewMapSaveDropsAGoneControl(t *testing.T) {
 	if err := os.WriteFile(file, []byte(`{"autoplace_controls":{"fake-ore":{"frequency":1,"size":1,"richness":1}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	page := getLong(hn, newMapPath(id)+"?wait=1", c).Body.String()
+	page := newMapFormPage(hn, id, c).Body.String()
 	if !strings.Contains(page, `id="newmap-gone"`) || !strings.Contains(page, ">fake-ore<") {
 		t.Fatal("the gone control is not listed")
 	}
@@ -466,7 +473,7 @@ func TestNewMapPreviewDrawsTheWorldsCatalogue(t *testing.T) {
 	if form.Get("world") != id {
 		t.Fatalf("world field %q", form.Get("world"))
 	}
-	if !strings.Contains(getLong(hn, newMapPath(id)+"?wait=1", c).Body.String(), `data-planet="cerys"`) {
+	if !strings.Contains(newMapFormPage(hn, id, c).Body.String(), `data-planet="cerys"`) {
 		t.Error("no Cerys row on step 3")
 	}
 	form.Set("planet", "cerys")

@@ -96,6 +96,49 @@ test("make a favorite, start Generate from it, land on the review page, then del
   await expect(page.locator("#toasts")).toContainText('Deleted the favorite "Club start".');
   await expect(page.locator("#favorites-empty")).toBeVisible();
   await checkPage(page);
+
+  // Making and deleting it are in the audit log, by name (SPEC 12.9).
+  await page.goto("/settings/audit-log");
+  const audit = page.locator("#audit-list tbody > tr");
+  await expect(audit.filter({ hasText: "Favorite made" })).toContainText("Club start");
+  await expect(audit.filter({ hasText: "Favorite deleted" })).toContainText("Club start");
+});
+
+// SPEC 5.12, 9.14: a favorite saved on a game version this Foreman does not
+// support still installs, each mod at the newest release that fits, with a
+// note that says so; a mod taken out of the review leaves the plan with the
+// install, so no turned-down pick is left behind.
+test("an unsupported favorite installs the newest that fits, and a mod taken out leaves the plan", async ({ page, foreman, fakeGame, fakePortal }) => {
+  await fakePortal!.add("fp-signs", "1.0.0", ["base >= 2.0"]);
+  await fakePortal!.add("fp-other", "1.0.0", ["base >= 2.0"]);
+  await setUpModsWorld(page, foreman, fakeGame!, { version: version20, fixture: "2.0.77-no-space-age.zip" });
+  const dir = join(foreman.dataDir, "favorites", favID);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "favorite.json"), JSON.stringify({
+    name: "Old pack", created_at: "2026-11-15T00:00:00Z", source_world: "Base", game_version: "0.17.79",
+    space_age: false, has_map_settings: false, format_version: 1, left_out: [],
+    mods: [{ name: "fp-signs", version: "0.9.0" }, { name: "fp-other", version: "0.9.0" }],
+  }));
+  // Both mods are the world's picks, as Generate saves a favorite's mods.
+  await page.goto("/worlds/base/mods");
+  await page.getByLabel("Mod name").fill("fp-");
+  for (const n of ["fp-signs", "fp-other"]) {
+    await page.locator(`#mod-${n}-hit`).getByRole("button", { name: `Add ${n} to the plan`, exact: true }).click();
+    await expect(page.locator(`#mod-${n}-hit`)).toContainText("In plan");
+  }
+
+  await page.goto(`/worlds/base/mods/plan?favorite=${favID}`);
+  await expect(page.locator("#plan-favorite-version")).toContainText("0.17.79");
+  await expect(page.locator("#plan-favorite-version")).toContainText("newest release that fits Factorio 2.0");
+  await expect(page.locator("#plan-conflicts")).toHaveCount(0);
+  await expect(planRow(page, "fp-signs")).toContainText("1.0.0");
+  await checkPage(page);
+  await page.getByRole("link", { name: "Remove fp-other from the plan" }).click();
+  await expect(planRow(page, "fp-other")).toHaveCount(0);
+  await page.getByRole("button", { name: "Install 1 mod" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto("/worlds/base/mods");
+  await expect(page.locator("#plan-panel .plan-tree__pick")).toHaveCount(0);
 });
 
 // SPEC 5.12, DESIGN 7.11: a favorite exports as a file and imports again

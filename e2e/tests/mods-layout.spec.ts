@@ -205,6 +205,28 @@ test.describe("a long plan on a wide screen", () => {
     await checkPage(page);
   });
 
+  // SPEC 9.13, DESIGN 8.11: with a long plan, a pointer user scrolls to Mod
+  // tools and sees them beside the plan, never under it, while the plan
+  // stays in view; nothing needs scrolling past the plan.
+  for (const width of [1024, 1280, 1600]) {
+    test(`at ${width} px a pointer user sees Mod tools beside a long plan`, { tag: "@looks" }, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto("/worlds/base/mods");
+      await page.getByLabel("Mod name").fill("fp-cap");
+      for (const n of caps) await add(page, n);
+      await openModTools(page);
+      for (const id of ["mod-upload-summary", "act-settings-edit"]) {
+        await page.locator(`#${id}`).evaluate((el) => el.scrollIntoView({ block: "center" }));
+        expect(await seen(page, `#${id}`), `${id} is seen and takes the click`).toBe(true);
+        const planBox = (await plan(page).boundingBox())!;
+        const tool = (await page.locator(`#${id}`).boundingBox())!;
+        expect(tool.x + tool.width, `${id} is beside the plan`).toBeLessThan(planBox.x);
+        expect(await seen(page, "#act-review-plan"), "Review stays in view").toBe(true);
+      }
+      await checkPage(page);
+    });
+  }
+
   // Hand-test bug: the card showed a second scrollbar of its own beside the
   // list's, which did nothing. Only the list scrolls, with one pick and with many.
   test("only the list scrolls, never the card itself", { tag: "@looks" }, async ({ page }) => {

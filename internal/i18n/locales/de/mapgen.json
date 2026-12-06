@@ -131,6 +131,13 @@
   "mapgen.preset.rail_world": "Eisenbahnwelt",
   "mapgen.preset.reset": "Auf Standard zurücksetzen",
   "mapgen.preset.undo": "Rückgängig machen",
+  "mapgen.preset.replaced": "Durch Vorlage ersetzt.",
+  "mapgen.preset.undo_preset": "Rückgängig",
+  "mapgen.preview.no_image": "Foreman kann keine Vorschau erstellen, weil das Spiel-Image für Factorio {version} hier nicht heruntergeladen ist. Lade es herunter und erstelle die Vorschau dann noch einmal.",
+  "mapgen.resources.spots_cut": {
+    "one": "{count} Flüssigkeitsvorkommen, das kleinste, ist ausgelassen, damit die Zählung in ihren Grenzen bleibt.",
+    "other": "Die {count} kleinsten Flüssigkeitsvorkommen sind ausgelassen, damit die Zählung in ihren Grenzen bleibt."
+  },
   "mapgen.preset.ribbon_world": "Streifenwelt",
   "mapgen.preset.rich_resources": "Ressourcenreich",
   "mapgen.preview.control_mod_taken": "Diese Welt hat eine Mod mit demselben Namen wie eine Mod, die Foreman zum Lesen der Welt hinzufügt, daher kann Foreman sie nicht lesen. Entferne diese Mod oder benenne sie um.",

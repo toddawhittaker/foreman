@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -16,7 +18,11 @@ import (
 // they can be compared byte for byte.
 type openAPIDoc struct {
 	OpenAPI string `json:"openapi"`
-	Info    struct{ Title, Version string }
+	Info    struct {
+		Title, Version string
+		License        struct{ Name, Identifier string }
+	}
+	Servers []struct{ URL string }
 	Paths   map[string]map[string]struct {
 		OperationID string `json:"operationId"`
 		Summary     string
@@ -147,6 +153,47 @@ func TestAPIOpenAPI(t *testing.T) {
 	}
 	if counts[auth.ScopeRead] == 0 || counts[auth.ScopeRead] >= counts[auth.ScopeOperate] || counts[auth.ScopeOperate] >= counts[auth.ScopeAdmin] {
 		t.Errorf("tool counts by scope: %v", counts)
+	}
+}
+
+// SPEC 23.10: a client built from the document reaches the tools under
+// whatever path prefix a proxy serves Foreman at, since the server URL is
+// relative to the document's own address, and the document names the
+// repository's licence.
+func TestAPIOpenAPIServersAndLicense(t *testing.T) {
+	hn := newHarness(t, nil)
+	apiOnFor(t, hn)
+	u, _, _ := hn.store.UserByUsername(context.Background(), "alice")
+	secret, _ := apiToken(t, hn, u, "Script", auth.ScopeRead)
+	rec := apiReq(hn, http.MethodGet, PathAPIOpenAPI, "", bearer(secret))
+	var doc openAPIDoc
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &doc) != nil {
+		t.Fatalf("document: %d %q", rec.Code, rec.Body)
+	}
+	if len(doc.Servers) != 1 {
+		t.Fatalf("servers %+v, want one", doc.Servers)
+	}
+	server, err := url.Parse(doc.Servers[0].URL)
+	if err != nil || server.IsAbs() || server.Host != "" {
+		t.Fatalf("server URL %q is not relative: %v", doc.Servers[0].URL, err)
+	}
+	for _, prefix := range []string{"", "/foreman", "/a/b"} {
+		docAt, _ := url.Parse("https://example.test" + prefix + PathAPIOpenAPI)
+		base := docAt.ResolveReference(server)
+		got := strings.TrimSuffix(base.String(), "/") + PathAPITools
+		if want := "https://example.test" + prefix + PathAPITools; got != want {
+			t.Errorf("under %q the tools are at %q, want %q", prefix, got, want)
+		}
+	}
+	licence, err := os.ReadFile("../../LICENSE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first, _, _ := strings.Cut(string(licence), "\n"); first != "MIT License" {
+		t.Fatalf("the repository's licence starts %q; update this test and the document", first)
+	}
+	if doc.Info.License.Name != "MIT" || doc.Info.License.Identifier != "MIT" {
+		t.Errorf("info.license %+v, want MIT", doc.Info.License)
 	}
 }
 

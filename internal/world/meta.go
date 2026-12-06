@@ -71,9 +71,12 @@ type metaKnown struct {
 
 // NewMap says how the world's first start makes its map: the game's own
 // preset name (may be empty) and map seed (nil lets the game choose).
+// Saved says step 4 of the guided Generate saved the map settings, which
+// makes the world Ready (SPEC 5.6).
 type NewMap struct {
 	Preset string  `json:"preset"`
 	Seed   *uint32 `json:"seed,omitempty"`
+	Saved  bool    `json:"saved,omitempty"`
 }
 
 // ImportedFrom records the inbox folder a world was imported from and that

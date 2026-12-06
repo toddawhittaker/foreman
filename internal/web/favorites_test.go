@@ -111,6 +111,46 @@ func TestMakeFavoriteFromWorldPage(t *testing.T) {
 	}
 }
 
+// SPEC 12.9: making, importing and deleting a favorite are in the audit
+// log, by name; a refused make records nothing.
+func TestFavoriteMakeImportAndDeleteAreAudited(t *testing.T) {
+	hn, favs := newFavoritesHarness(t)
+	c := hn.signIn()
+	id := favSource(t, hn)
+	if rec := hn.post(favoriteMakePath(id), url.Values{"favorite_name": {""}}, withCookie(c)); rec.Code == http.StatusSeeOther {
+		t.Fatal("an empty name made a favorite")
+	}
+	if got := hn.audits(AuditFavoriteMake); len(got) != 0 {
+		t.Errorf("a refused make was audited: %v", got)
+	}
+	if rec := hn.post(favoriteMakePath(id), url.Values{"favorite_name": {"Club start"}}, withCookie(c)); rec.Code != http.StatusSeeOther {
+		t.Fatalf("make: %d", rec.Code)
+	}
+	if got := hn.audits(AuditFavoriteMake); !slices.Equal(got, []string{"alice " + id + " Club start"}) {
+		t.Errorf("make audited %v", got)
+	}
+	list, err := favs.List(context.Background())
+	if err != nil || len(list) != 1 {
+		t.Fatalf("favorites %v, %v", list, err)
+	}
+	_, data, err := favs.Export(list[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec := hn.post(favoriteDeletePath(list[0].ID), nil, withCookie(c)); rec.Code != http.StatusOK {
+		t.Fatalf("delete: %d", rec.Code)
+	}
+	if got := hn.audits(AuditFavoriteDelete); !slices.Equal(got, []string{"alice  Club start"}) {
+		t.Errorf("delete audited %v", got)
+	}
+	if rec := hn.importFavorite(c, "club-favorite.zip", data); rec.Code != http.StatusOK {
+		t.Fatalf("import: %d", rec.Code)
+	}
+	if got := hn.audits(AuditFavoriteImport); !slices.Equal(got, []string{"alice  Club start"}) {
+		t.Errorf("import audited %v", got)
+	}
+}
+
 func TestImportedWorldFavoriteSaysDefaultMap(t *testing.T) {
 	hn, _ := newFavoritesHarness(t)
 	c := hn.signIn()
@@ -627,5 +667,29 @@ func TestFavoriteImportHoldsTheSpaceReserve(t *testing.T) {
 	}
 	if err := world.CheckSpace(t.TempDir(), 64<<20); err != nil {
 		t.Errorf("reserve still held after the import: %v", err)
+	}
+}
+
+// SPEC 12.9, 21.8: a favorite made or deleted through MCP is audited too.
+func TestMCPFavoriteMakeAndDeleteAreAudited(t *testing.T) {
+	r := newWorldsRig(t)
+	src := favSource(t, r.harness)
+	res, made := call(t, r.cs, "make_favorite", map[string]any{"world_id": src, "name": "Club"})
+	if res.IsError {
+		t.Fatalf("make_favorite: %s", resultText(res))
+	}
+	if got := r.harness.audits(AuditFavoriteMake); len(got) != 1 || !strings.HasSuffix(got[0], " "+src+" Club") {
+		t.Errorf("make audited %v", got)
+	}
+	args := map[string]any{"favorite_id": made["id"]}
+	_, preview := call(t, r.cs, "delete_favorite", args)
+	if got := r.harness.audits(AuditFavoriteDelete); len(got) != 0 {
+		t.Errorf("the preview was audited: %v", got)
+	}
+	if res, _ := call(t, r.cs, "delete_favorite", withCode(args, preview["confirm_code"].(string))); res.IsError {
+		t.Fatalf("delete_favorite: %s", resultText(res))
+	}
+	if got := r.harness.audits(AuditFavoriteDelete); len(got) != 1 || !strings.HasSuffix(got[0], "  Club") {
+		t.Errorf("delete audited %v", got)
 	}
 }

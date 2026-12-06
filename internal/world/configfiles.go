@@ -160,15 +160,36 @@ func (m *Manager) SaveSettingsHeld(id string, changes []ConfigChange, by string,
 	if err := audit(); err != nil {
 		return Snapshot{}, err
 	}
+	var written []string
 	for _, ch := range changes {
 		if ch.NoWrite {
 			continue
 		}
 		if err := m.writeConfigHeld(id, snap, ch.File, ch.Data); err != nil {
-			return Snapshot{}, err
+			return Snapshot{}, partialWrite(written, err)
 		}
+		written = append(written, ch.File)
 	}
 	return snap, nil
+}
+
+// PartialWriteError is a failure after some of a change's files were
+// written. Written names them, in the order they were written; the caller
+// says which were saved (SPEC 11.3).
+type PartialWriteError struct {
+	Written []string
+	Err     error
+}
+
+func (e *PartialWriteError) Error() string { return e.Err.Error() }
+func (e *PartialWriteError) Unwrap() error { return e.Err }
+
+// partialWrite is err, as a *PartialWriteError when written names a file.
+func partialWrite(written []string, err error) error {
+	if len(written) == 0 {
+		return err
+	}
+	return &PartialWriteError{Written: written, Err: err}
 }
 
 // writeFileAtomicMode is WriteFileAtomic with the mode copyMode gives name.

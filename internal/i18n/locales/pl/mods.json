@@ -234,6 +234,7 @@
   "mods.plan.heading.disable": "Wyłączyć {mod} w świecie {world}?",
   "mods.plan.heading.remove": "Usunąć {mod} ze świata {world}?",
   "mods.plan.heading.upload": "Zainstalować przesłaną modyfikację {mod} {version} w świecie {world}?",
+  "mods.upload.other_line": "{mod} {version} powstała dla Factorio {made}, a ten świat działa na Factorio {game}. Gra nie wczytuje modyfikacji dla innej wersji, więc świat nie uruchomi się, dopóki ta modyfikacja nie zostanie zaktualizowana lub usunięta.",
   "mods.plan.heading.change": "Zmienić modyfikacje świata {world}?",
   "mods.plan.heading.version": "Zmienić wersję {mod} w świecie {world}?",
   "mods.plan.changed": "Plan zmienił się od chwili, gdy go wyświetlono, ponieważ zmieniły się modyfikacje świata {world} lub portal modyfikacji. Nic nie zmieniono. To jest nowy plan; należy go sprawdzić i potwierdzić ponownie.",
@@ -356,6 +357,11 @@
     "one": "Wczytywany zapis używa {mods}, którą ta zmiana wyłącza. Bez niej gra usunie wszystko, co zostało przez nią zbudowane w świecie.",
     "few": "Wczytywany zapis używa {count} modyfikacji, które ta zmiana wyłącza: {mods}. Bez nich gra usunie wszystko, co zostało przez nie zbudowane w świecie.",
     "many": "Wczytywany zapis używa {count} modyfikacji, które ta zmiana wyłącza: {mods}. Bez nich gra usunie wszystko, co zostało przez nie zbudowane w świecie."
+  },
+  "mods.drops.space_age": {
+    "one": "Space Age jest w tym świecie wyłączone, a wczytywany zapis używa {mods}. Bez niej gra przy następnym uruchomieniu usunie wszystko, co zostało przez nią zbudowane w świecie.",
+    "few": "Space Age jest w tym świecie wyłączone, a wczytywany zapis używa {count} jego modyfikacji: {mods}. Bez nich gra przy następnym uruchomieniu usunie wszystko, co zostało przez nie zbudowane w świecie.",
+    "many": "Space Age jest w tym świecie wyłączone, a wczytywany zapis używa {count} jego modyfikacji: {mods}. Bez nich gra przy następnym uruchomieniu usunie wszystko, co zostało przez nie zbudowane w świecie."
   },
   "mods.drops.confirm_missing": {
     "one": "Należy zaznaczyć pole, aby potwierdzić, że gra usunie to, co zostało zbudowane przez {count} modyfikację, albo anulować.",

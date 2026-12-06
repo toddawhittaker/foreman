@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	mcpauth "github.com/modelcontextprotocol/go-sdk/auth"
@@ -292,31 +294,56 @@ func (s *server) mcpServers() map[string]*mcp.Server {
 func countToolCalls(scope string, known map[string]bool) mcp.Middleware {
 	return func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
-			res, err := next(ctx, method, req)
 			if method != "tools/call" {
-				return res, err
+				return next(ctx, method, req)
 			}
+			fault := new(atomic.Bool)
+			res, err := next(context.WithValue(ctx, callFaultKey{}, fault), method, req)
 			tool := "unknown"
 			if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok && known[p.Name] {
 				tool = p.Name
 			}
-			telemetry.APICall(tool, scope, toolCallResult(res, err))
+			telemetry.APICall(tool, scope, toolCallResult(res, err, fault.Load()))
 			return res, err
 		}
 	}
 }
 
-// toolCallResult sorts a call's end: Foreman's own fault is an error, any
-// other refusal, by the SDK or by the tool, is refused.
-func toolCallResult(res mcp.Result, err error) telemetry.APIResult {
+// callFaultKey holds, in a tool call's context, whether the call ended in
+// Foreman's own fault that its answer does not word as mcpFail's.
+type callFaultKey struct{}
+
+// markFault records that the tool call in ctx ended in Foreman's own fault,
+// for a tool that answers with an outcome rather than through mcpFail, such
+// as an action whose operation failed with a fault (SPEC 24.6).
+func markFault(ctx context.Context) {
+	if f, ok := ctx.Value(callFaultKey{}).(*atomic.Bool); ok {
+		f.Store(true)
+	}
+}
+
+// toolCallResult sorts a call's end: Foreman's own fault is an error; any
+// other refusal, by the SDK or by the tool, and an action that finished
+// without working, as the REST API's 422 answers it, is refused. faulted
+// says a tool marked the call with markFault.
+func toolCallResult(res mcp.Result, err error, faulted bool) telemetry.APIResult {
 	if err != nil {
 		if rpc, ok := errors.AsType[*jsonrpc.Error](err); ok && rpc.Code != jsonrpc.CodeInternalError {
 			return telemetry.APIRefused
 		}
 		return telemetry.APIError
 	}
+	if faulted {
+		return telemetry.APIError
+	}
 	r, ok := res.(*mcp.CallToolResult)
-	if !ok || !r.IsError {
+	if !ok {
+		return telemetry.APIOK
+	}
+	if !r.IsError {
+		if raw, ok := r.StructuredContent.(json.RawMessage); ok && actionRefused(raw) {
+			return telemetry.APIRefused
+		}
 		return telemetry.APIOK
 	}
 	for _, c := range r.Content {

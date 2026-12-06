@@ -55,8 +55,11 @@ type ClonePage struct {
 }
 
 func (ClonePage) templateName() string { return "clone" }
-func (ClonePage) navItem() string      { return PathWorlds }
-func (p ClonePage) hasErrors() bool    { return len(p.Problems()) > 0 || !p.Error.IsZero() }
+
+// MaxName is the longest world name, which the name field allows (SPEC 5.8).
+func (ClonePage) MaxName() int      { return world.MaxWorldName }
+func (ClonePage) navItem() string   { return PathWorlds }
+func (p ClonePage) hasErrors() bool { return len(p.Problems()) > 0 || !p.Error.IsZero() }
 
 // Problems lists the form's errors in the order the fields appear.
 func (p ClonePage) Problems() []Problem {

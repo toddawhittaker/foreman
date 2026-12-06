@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/config"
 	"github.com/toddawhittaker/foreman/internal/factorioaccount"
+	"github.com/toddawhittaker/foreman/internal/game"
 )
 
 const (
@@ -104,9 +106,9 @@ func TestAccountSaveSwapsInPlaceOnlyWithoutReturn(t *testing.T) {
 	}
 }
 
-// With an account stored, Replace and Remove both come back to this page, so
-// both swap in place. With a page to go back to, Replace lands there and is a
-// plain post, while Remove stays here and still swaps (SPEC 14.17).
+// With an account stored, Replace comes back to this page, so it swaps in
+// place; with a page to go back to, it lands there and is a plain post
+// (SPEC 14.17). Remove is a link to its confirmation, never a form here.
 func TestAccountStoredFormsSwapInPlaceAsTheirAnswerLands(t *testing.T) {
 	ah := newAccountHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
 	c := ah.signIn()
@@ -119,7 +121,7 @@ func TestAccountStoredFormsSwapInPlaceAsTheirAnswerLands(t *testing.T) {
 		{PathAccount + "?return=%2Fworlds", false},
 	} {
 		body := ah.get(tc.path, withCookie(c)).Body.String()
-		want := map[string]bool{"act-account-replace": tc.replace, "act-account-remove": true}
+		want := map[string]bool{"act-account-replace": tc.replace}
 		count := 0
 		for button, inPlace := range want {
 			if got := formOfButtonInPlace(t, body, button); got != inPlace {
@@ -412,4 +414,127 @@ func TestAccountReturnPath(t *testing.T) {
 	// Removing keeps the path for the page it lands on.
 	rm := url.Values{"action": {"remove"}, "return": {back}}
 	ah.wantRedirect(ah.post(PathAccount, rm, withCookie(c)), PathAccount+"?done=removed&return="+url.QueryEscape(back))
+}
+
+// Remove asks first on a page of its own, and only its confirming post
+// removes the account; Cancel and the confirmation keep the way back
+// (SPEC 9.11, DESIGN 7.4).
+func TestAccountRemoveAsksFirst(t *testing.T) {
+	ah := newAccountHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	c := ah.signIn()
+
+	// Nothing stored: nothing to ask about.
+	ah.wantRedirect(ah.get(pathAccountRemove, withCookie(c)), PathAccount)
+
+	ah.wantRedirect(ah.post(PathAccount, accountForm(acctUser, acctToken), withCookie(c)), PathAccount+"?done=saved")
+	body := ah.get(PathAccount+"?return=%2Fworlds", withCookie(c)).Body.String()
+	link := regexp.MustCompile(`<a href="([^"]+)"[^>]*id="act-account-remove"`).FindStringSubmatch(body)
+	if link == nil || strings.ReplaceAll(link[1], "&amp;", "&") != pathAccountRemove+"?return=%2Fworlds" {
+		t.Fatalf("Remove is not a link to its confirmation keeping the way back: %v", link)
+	}
+	if strings.Contains(body, `name="action" value="remove"`) {
+		t.Error("the account page still removes in one click")
+	}
+	if _, src, _, _ := ah.svc.Get(context.Background()); src != factorioaccount.Stored {
+		t.Fatalf("opening the page removed the account: %v", src)
+	}
+
+	rec := ah.get(pathAccountRemove+"?return=%2Fworlds", withCookie(c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("confirm page: %d", rec.Code)
+	}
+	body = rec.Body.String()
+	for _, want := range []string{
+		"Remove the stored factorio.com account?", `id="act-account-remove-confirm"`,
+		`name="action" value="remove"`, `name="return" value="/worlds"`,
+		`href="` + PathAccount + `?return=%2Fworlds"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the confirmation lacks %s", want)
+		}
+	}
+	if _, src, _, _ := ah.svc.Get(context.Background()); src != factorioaccount.Stored {
+		t.Fatalf("the confirmation page removed the account: %v", src)
+	}
+	ah.wantNoSecrets("the confirmation", body, acctUser, acctToken)
+
+	ah.wantRedirect(ah.post(PathAccount, url.Values{"action": {"remove"}, "return": {"/worlds"}}, withCookie(c)), PathAccount+"?done=removed&return=%2Fworlds")
+	if _, src, _, _ := ah.svc.Get(context.Background()); src != factorioaccount.None {
+		t.Errorf("the confirming post left the account: %v", src)
+	}
+}
+
+// fakeUpdater answers as factorio.com's updater list: 200 for acctUser and
+// acctToken, 401 for any other pair, or status for every request when set.
+func fakeUpdater(t *testing.T, status int) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case status != 0:
+			w.WriteHeader(status)
+		case q.Get("username") == acctUser && q.Get("token") == acctToken:
+			_, _ = w.Write([]byte(`{}`))
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+// A token factorio.com refuses is not saved and the field says why; one it
+// could not be asked about is saved, with a note; neither value is shown or
+// logged (SPEC 9.11, 14.8).
+func TestAccountSaveChecksTheToken(t *testing.T) {
+	ah := newAccountHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	c := ah.signIn()
+	ah.svc.UseChecker(factorioaccount.NewCheckerFor(fakeUpdater(t, 0)))
+
+	rec := ah.post(PathAccount, accountForm(acctUser, "typo-token-1234"), withCookie(c))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "factorio.com says this username and token don&#39;t match.") ||
+		!strings.Contains(rec.Body.String(), `id="account-token-error"`) {
+		t.Fatalf("a refused token: %d\n%s", rec.Code, rec.Body.String())
+	}
+	if _, src, _, _ := ah.svc.Get(context.Background()); src != factorioaccount.None {
+		t.Fatalf("a refused token was stored: %v", src)
+	}
+	ah.wantNoSecrets("the refusal", rec.Body.String(), "typo-token-1234")
+
+	ah.wantRedirect(ah.post(PathAccount, accountForm(acctUser, acctToken), withCookie(c)), PathAccount+"?done=saved")
+
+	ah.svc.UseChecker(factorioaccount.NewCheckerFor(fakeUpdater(t, http.StatusBadGateway)))
+	ah.wantRedirect(ah.post(PathAccount, accountForm("other-user-1", "other-token-1"), withCookie(c)), PathAccount+"?done=saved-unchecked")
+	if _, src, _, _ := ah.svc.Get(context.Background()); src != factorioaccount.Stored {
+		t.Fatalf("an unchecked account was not stored: %v", src)
+	}
+	body := ah.get(PathAccount+"?done=saved-unchecked", withCookie(c)).Body.String()
+	if !strings.Contains(body, "factorio.com could not be asked whether it works") {
+		t.Errorf("the page does not say the account was not checked:\n%s", body)
+	}
+	ah.wantNoSecrets("the unchecked save", body, "other-user-1", "other-token-1", acctToken)
+}
+
+// A save on an instance whose account comes from the environment is refused
+// before factorio.com is asked, on the page and through MCP (SPEC 9.11).
+func TestAccountSaveAsksNothingWhenTheEnvironmentHoldsIt(t *testing.T) {
+	ah := newAccountHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey, //nolint:gosec // made-up test values
+		"FOREMAN_FACTORIO_USERNAME": "env-user-1", "FOREMAN_FACTORIO_TOKEN": "env-token-1"})
+	c := ah.signIn()
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { asked++ }))
+	t.Cleanup(srv.Close)
+	ah.svc.UseChecker(factorioaccount.NewCheckerFor(srv.URL))
+	rec := ah.post(PathAccount, accountForm(acctUser, acctToken), withCookie(c))
+	if rec.Code != http.StatusConflict {
+		t.Errorf("a save over the environment: %d, want 409", rec.Code)
+	}
+	// The page and MCP's set_factorio_account share setAccount.
+	p, err := ah.h.(*Handler).srv.setAccount(context.Background(), game.Actor{Username: "mcp"}, acctUser, acctToken)
+	if err != nil || p.Error.IsZero() {
+		t.Errorf("setAccount over the environment: %+v, %v; want its refusal", p.Error, err)
+	}
+	if asked != 0 {
+		t.Errorf("factorio.com was asked %d times", asked)
+	}
 }

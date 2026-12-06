@@ -211,6 +211,7 @@ func serve(cfg *config.Config) error {
 	if err != nil {
 		return err
 	}
+	portalAccount.UseChecker(factorioaccount.NewChecker())
 	// The notifier reads the store, so it stops before the store closes.
 	// Events still queued then are not sent (SPEC 8.12).
 	notifier, err := notify.New(st, cfg.SecretKey, slog.Default())

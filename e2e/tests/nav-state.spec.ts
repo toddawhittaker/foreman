@@ -47,7 +47,9 @@ async function expectStateWord(page: Page, word: string) {
     expect(shown.x).toBeGreaterThanOrEqual(nav.x + nav.width - 1);
   }
   expect(shown.x + shown.width).toBeLessThanOrEqual(next.x + 1);
-  expect(Math.abs(shown.y + shown.height / 2 - (logo.y + logo.height / 2)), "level with the logo").toBeLessThan(6);
+  // The live world, its name over its state on a phone, is level with the logo.
+  const strip = (await page.locator("header.site .site-strip").boundingBox())!;
+  expect(Math.abs(strip.y + strip.height / 2 - (logo.y + logo.height / 2)), "level with the logo").toBeLessThan(6);
 }
 
 test("the header says the server's state in words, and follows it live", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {

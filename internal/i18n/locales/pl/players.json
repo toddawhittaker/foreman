@@ -33,5 +33,10 @@
   "players.error.rcon": "Gra świata {world} nie odpowiedziała przez RCON, więc Foreman nie wie, czy zmiana dla gracza {name} została wprowadzona. Należy sprawdzić listę i spróbować ponownie.",
   "players.error.not_running": "Serwer świata {world} nie działa, więc nie można nic wysłać do gry.",
   "players.error.whitelist_off": "Serwer świata {world} został uruchomiony z wyłączoną białą listą, więc gra nie zachowałaby tej zmiany. Białą listę należy zmienić na karcie Ustawienia gry.",
-  "players.error.failed": "Nie udało się wysłać zmiany do gry świata {world}. Należy spróbować ponownie."
+  "players.error.failed": "Nie udało się wysłać zmiany do gry świata {world}. Należy spróbować ponownie.",
+  "players.ban.snapshot_first": "Najpierw zostanie wykonana migawka ustawień świata. Gra nie działa, więc Foreman sam zapisze listę banów.",
+  "players.error.list_broken": "Nie zmieniono gracza {name} w świecie {world}: nie można odczytać pliku listy świata. Można go poprawić na karcie Ustawienia gry tego świata.",
+  "players.row.unban": "Odbanuj",
+  "players.row.banned": "Zbanowany",
+  "players.row.banlist_unreadable": "Foreman nie może odczytać listy banów server-banlist.json, więc opcje „Zbanuj” i „Odbanuj” są niedostępne dla graczy offline. Szczegóły są w dzienniku Foremana."
 }

@@ -150,8 +150,8 @@
 {{define "import-fields" -}}
 <div class="field">
   <label for="{{.IDPrefix}}-name" class="required">{{t "worlds.import.name.label"}}</label>
-  <p class="hint" id="{{.IDPrefix}}-name-hint">{{t "worlds.import.name.hint" "count" 100}}</p>
-  <input id="{{.IDPrefix}}-name" name="name" type="text" value="{{.Name}}" required maxlength="100" placeholder="{{t "worlds.name.placeholder"}}"
+  <p class="hint" id="{{.IDPrefix}}-name-hint">{{t "worlds.import.name.hint" "count" .MaxName}}</p>
+  <input id="{{.IDPrefix}}-name" name="name" type="text" value="{{.Name}}" required maxlength="{{.MaxName}}" placeholder="{{t "worlds.name.placeholder"}}"
     {{- if not .NameError.IsZero}} aria-invalid="true" aria-describedby="{{.IDPrefix}}-name-hint {{.IDPrefix}}-name-error"{{else}} aria-describedby="{{.IDPrefix}}-name-hint"{{end}}>
   {{- if not .NameError.IsZero}}
   <p class="error" id="{{$.IDPrefix}}-name-error"><strong>{{t "common.error.label"}}</strong> {{msg .NameError}}</p>

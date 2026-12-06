@@ -21,6 +21,8 @@
 {{- /* The facts event carries the heading's badge and the announce event is read out, so state changes are spoken here too (DESIGN 7.5). */}}
 <div sse-swap="facts" hidden></div>
 <div sse-swap="announce" hidden></div>
+{{- /* A switch away from this world loads the page again to show the new one, as on the Server page (SPEC 7.9). */}}
+<div sse-swap="moved" hidden></div>
 <section class="panel chat-plate" aria-labelledby="chat-heading">
   {{- /* The plate's title, in its raised band like every plate's (DESIGN 7, "The title band"). */}}
   <h2 id="chat-heading">{{t "common.nav.chat"}}</h2>

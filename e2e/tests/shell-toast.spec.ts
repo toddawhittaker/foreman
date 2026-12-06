@@ -153,6 +153,33 @@ test("a success toast is announced politely, stays 15 s, and waits while hovered
   await expect(toast).toHaveCount(0);
 });
 
+// SPEC 17.21: a toast that lands under a pointer that does not move waits
+// as a hovered one does, and counts again once the pointer leaves it. The
+// browser says the pointer came over it only once the pointer moves.
+test("a toast that lands under a still pointer waits until the pointer leaves", async ({ page }) => {
+  // The paused clock holds a slide where it starts, so the toasts land in place.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await createAdmin(page);
+  await page.goto("/worlds");
+  await stopClock(page);
+  const toast = toasts(page);
+  await show(page, "success", "Snapshot taken.");
+  await page.clock.runFor(1_000);
+  const box = (await toast.boundingBox())!;
+  await toast.evaluate((el) => el.remove());
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await show(page, "success", "Saved.");
+  await page.clock.runFor(30_000);
+  // A toast fading out still has a box, so the test asks whether it is closing.
+  await expect(toast).not.toHaveAttribute("data-closing");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 200);
+  await page.clock.runFor(14_800);
+  await expect(toast).not.toHaveAttribute("data-closing");
+  await page.clock.runFor(1_000);
+  await expect(toast).toHaveCount(0);
+});
+
 // Until every toast has slid in (DESIGN 6, "Toasts", Place).
 const landed = (page: Page) => toasts(page).evaluateAll((els) => Promise.all(els.flatMap((el) => el.getAnimations().map((a) => a.finished))).then(() => {}));
 

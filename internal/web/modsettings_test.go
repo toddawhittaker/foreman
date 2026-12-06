@@ -157,7 +157,7 @@ func (g *modsRig) readFirst(page string) reply {
 
 func (g *modsRig) settingsForm(id string) (string, url.Values) {
 	g.t.Helper()
-	rep := g.do(http.MethodGet, modSettingsEditPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "HX-Request": {"true"}})
+	rep := g.do(http.MethodPost, modSettingsEditPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "HX-Request": {"true"}})
 	code, body := rep.StatusCode, rep.body
 	if code != http.StatusOK {
 		g.t.Fatalf("form: %d\n%s", code, body)
@@ -198,7 +198,7 @@ func TestModSettingsPageLoadsTheFormAfter(t *testing.T) {
 	}
 	wantIn(t, "tab", tab, `href="/worlds/`+id+`/mods/settings"`)
 	page := g.fromHere(modSettingsEditPath(id))
-	wantIn(t, "page", page, `hx-get="/worlds/`+id+`/mods/settings/form" hx-trigger="load"`, `role="status"`, "Reading the mods&#39; settings.")
+	wantIn(t, "page", page, `hx-post="/worlds/`+id+`/mods/settings/form" hx-trigger="load"`, `role="status"`, "Reading the mods&#39; settings.")
 	if strings.Contains(page, "<form method=\"post\" action=\"/worlds/"+id+"/mods/settings\"") {
 		t.Error("the page drew the form before the definitions were read")
 	}
@@ -235,7 +235,7 @@ func TestModSettingsFormShowsTheSettings(t *testing.T) {
 		}
 	}
 	// SPEC 22.3: text the mod has only in English is marked so on a German page.
-	de := g.do(http.MethodGet, modSettingsEditPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String() + "; " + LangCookie + "=de"}, "HX-Request": {"true"}})
+	de := g.do(http.MethodPost, modSettingsEditPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String() + "; " + LangCookie + "=de"}, "HX-Request": {"true"}})
 	wantIn(t, "German form", de.body, `<label for="`+intID+`" lang="en" class="required">Startup integer</label>`, `id="`+intID+`-hint" lang="en"`)
 }
 

@@ -62,6 +62,9 @@ var cannedSpots = []cannedPatch{
 	{"", 70, 10, 0, 1, [4]int{70, 10, 70, 10}},
 }
 
+// cannedSpotsCut is how many smaller spots FakePlanet's count says it left out.
+const cannedSpotsCut = 2
+
 var cannedColors = map[string][3]int{
 	"large":    {104, 132, 146},
 	"small":    {184, 115, 51},
@@ -117,6 +120,7 @@ func writeResources(c dockertest.Container, patches bool) error {
 		Resources map[string]resource `json:"resources"`
 		Fluids    map[string]fluid    `json:"fluids"`
 		Patches   []patch             `json:"patches"`
+		SpotsCut  int                 `json:"spots_cut"`
 	}{Planet: planet, Resources: map[string]resource{}, Fluids: map[string]fluid{}, Patches: []patch{}}
 	for kind, name := range nameOf {
 		res := resource{Infinite: kind == "infinite", Color: cannedColors[kind]}
@@ -142,6 +146,8 @@ func writeResources(c dockertest.Container, patches bool) error {
 		for _, p := range cannedSpots {
 			out.Patches = append(out.Patches, patch{Name: FakeGas, Fluid: true, X: p.x, Y: p.y, N: p.n, Box: p.box})
 		}
+		// As if the count had left its smallest spots out to stay within its limits.
+		out.SpotsCut = cannedSpotsCut
 	}
 	b, err := json.Marshal(out)
 	if err != nil {

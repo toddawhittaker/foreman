@@ -94,7 +94,15 @@ test("at 320 px and 200% text the header keeps the menu's words whole", { tag: "
       range.selectNodeContents(el);
       return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
     });
-  expect(await lines("details.menu .menu__user")).toBe(1);
+  // Below 22rem the button shows a person badge in place of the user's
+  // name, which stays its accessible name (DESIGN 6, "Shell").
+  const badge = await page.locator("details.menu .menu__user").evaluate((el) => {
+    const b = getComputedStyle(el, "::before");
+    return { width: parseFloat(b.width), height: parseFloat(b.height) };
+  });
+  expect(badge.width).toBeGreaterThan(0);
+  expect(badge.height).toBe(badge.width);
+  await expect(page.locator("details.menu > summary")).toContainText("admin");
   // On a phone the button shows the user only; the language is the open menu's first row.
   await openMenu(page);
   expect(await lines("details.menu .menu__langs > summary .menu__name")).toBe(1);
@@ -103,4 +111,5 @@ test("at 320 px and 200% text the header keeps the menu's words whole", { tag: "
   const size = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
   expect(size.scroll).toBeLessThanOrEqual(size.client);
   await expect(page.getByText("Signed in as admin")).toBeVisible();
+  await checkPage(page);
 });

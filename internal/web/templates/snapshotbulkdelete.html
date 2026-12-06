@@ -22,7 +22,15 @@
     {{- end}}
   </ul>
   <form method="post" action="{{.Path}}" novalidate>
-    {{- range .Going}}
+    {{- /* A rule goes as the rule, with the fingerprint of what this page counted; the snapshots ticked by hand go by name. */}}
+    {{- with .Rule}}
+    <input type="hidden" name="rule" value="{{.}}">
+    <input type="hidden" name="fingerprint" value="{{$.Page.Fingerprint}}">
+    {{- end}}
+    {{- range .Skips}}
+    <input type="hidden" name="skip" value="{{.}}">
+    {{- end}}
+    {{- range .Named}}
     <input type="hidden" name="snap" value="{{$.Page.Value .}}">
     {{- end}}
     {{- with .WorldID}}

@@ -118,8 +118,8 @@ test("a result is a toast: the control just used and the page around it keep the
   await checkPage(page);
 });
 
-// Known gap: the rename posts and redirects, so the new page loads at the top.
-test.fixme("a rename keeps the page's scroll", async ({ page, foreman }) => {
+// A rename swaps in place, so the page stays where it was (SPEC 17.24).
+test("a rename keeps the page's scroll", async ({ page, foreman }) => {
   await createAdmin(page);
   seedWorld(foreman);
   seedSecond(foreman);
@@ -132,6 +132,22 @@ test.fixme("a rename keeps the page's scroll", async ({ page, foreman }) => {
     await expect(page.locator("#toasts .toast--success")).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(await scrollY(page), `${label}: scroll`).toBe(y);
+  });
+});
+
+test.describe("without script", () => {
+  test.use({ javaScriptEnabled: false });
+
+  // The rename form stays a plain post: it redirects to the world's page.
+  test("a rename posts and lands on the world's page", async ({ page, foreman }) => {
+    await createAdmin(page);
+    seedWorld(foreman);
+    seedSecond(foreman);
+    await page.goto("/worlds/second");
+    await page.getByLabel("Name", { exact: true }).fill("Renamed");
+    await page.getByRole("button", { name: "Rename world" }).click();
+    await expect(page).toHaveURL(/\/worlds\/second\?renamed=Renamed$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Renamed");
   });
 });
 

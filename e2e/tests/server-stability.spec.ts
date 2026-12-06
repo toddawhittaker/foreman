@@ -1,5 +1,7 @@
 import { test, expect, createAdmin, seedWorld, seedSecond, image21, live, redrawn, type Foreman, type FakeGame } from "./foreman.js";
 import type { Page } from "@playwright/test";
+import { languages } from "./i18n.js";
+import { chooseLanguage } from "./i18n-shared.js";
 import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -106,6 +108,48 @@ test("the Server plate's buttons keep their place when a result comes, stopped a
       await expect(page.locator(".plate .message--success")).toHaveCount(0);
     });
   }
+});
+
+// DESIGN 6, "Controls stay put", in every language (SPEC 22.7): from 64rem
+// the plate's actions start at the same place in each state, and Restart,
+// Stop and Emergency actions keep theirs when a stop's countdown adds Cancel
+// stop. A row too long for its room wraps at its end rather than move its
+// start.
+test("the Server plate's buttons keep their place from state to state in every language", async ({ page, foreman, fakeGame }) => {
+  await setUp(page, foreman, fakeGame!);
+  const at: Record<string, Record<string, string>> = {};
+  const measure = async (state: string) => {
+    for (const lang of languages) {
+      await chooseLanguage(page.context(), lang, foreman.url);
+      for (const width of [1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/");
+        await expect(page.locator("#act-snapshot")).toBeVisible(live);
+        const boxes = await page.evaluate(() =>
+          Object.fromEntries(["act-snapshot", "act-restart", "act-stop", "emergency-summary"].map((id) => {
+            const r = document.getElementById(id)?.getBoundingClientRect();
+            return [id, r ? `${Math.round(r.x)},${Math.round(r.y)}` : ""];
+          })),
+        );
+        for (const [id, xy] of Object.entries(boxes)) (at[`${lang} ${width} ${id}`] ??= {})[state] = xy;
+      }
+    }
+  };
+  await measure("stopped");
+  await chooseLanguage(page.context(), "en", foreman.url);
+  await start(page);
+  await measure("running");
+  await fakeGame!.call("/join", { name: container, player: "alice" });
+  expect((await page.request.post("/worlds/base/stop", { form: { countdown: "600" }, maxRedirects: 0 })).status()).toBe(303);
+  await page.goto("/");
+  await expect(page.locator("#act-cancel-stop")).toBeVisible(live);
+  await measure("countdown");
+  const moved: string[] = [];
+  for (const [what, by] of Object.entries(at)) {
+    const xs = Object.entries(by).filter(([, xy]) => xy);
+    if (new Set(xs.map(([, xy]) => xy)).size > 1) moved.push(`${what}: ${xs.map(([s, xy]) => `${s} ${xy}`).join(", ")}`);
+  }
+  expect(moved).toEqual([]);
 });
 
 // While a snapshot is being taken (its save hangs here, so it stays in

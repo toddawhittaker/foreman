@@ -29,8 +29,8 @@
   <input type="hidden" name="{{.StagedField}}" value="{{.Staged}}">
   <div class="field">
     <label for="world-file-name" class="required">{{t "worldimport.name.label"}}</label>
-    <p class="hint" id="world-file-name-hint">{{t "worlds.import.name.hint" "count" 100}}</p>
-    <input id="world-file-name" name="name" type="text" value="{{.Name}}" required maxlength="100" autocomplete="off" placeholder="{{t "worlds.name.placeholder"}}"
+    <p class="hint" id="world-file-name-hint">{{t "worlds.import.name.hint" "count" .MaxName}}</p>
+    <input id="world-file-name" name="name" type="text" value="{{.Name}}" required maxlength="{{.MaxName}}" autocomplete="off" placeholder="{{t "worlds.name.placeholder"}}"
       {{- if not .NameError.IsZero}} aria-invalid="true" aria-describedby="world-file-name-hint world-file-name-error"{{else}} aria-describedby="world-file-name-hint"{{end}}>
     {{- if not .NameError.IsZero}}
     <p class="error" id="world-file-name-error"><strong>{{t "common.error.label"}}</strong> {{msg .NameError}}</p>

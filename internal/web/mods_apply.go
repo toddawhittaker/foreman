@@ -17,16 +17,25 @@ import (
 // start makes the map. A world with a save is neither (SPEC 5.6).
 func setupReady(sum world.Summary, mapSaved bool) bool { return sum.Unfinished && mapSaved }
 
-// ready is setupReady for sum, reading the audit log only for an Unfinished
-// world.
+// ready is setupReady for sum, reading the world's new_map only for an
+// Unfinished world.
 func (s *server) ready(ctx context.Context, sum world.Summary) bool {
 	return sum.Unfinished && setupReady(sum, s.mapSettingsSaved(ctx, sum.ID))
 }
 
-// mapSettingsSaved says step 4 has been saved for the world: its save is
-// in the audit log (SPEC 12.9). A log that cannot be read says no, so
-// Continue shows step 3, which can be skipped.
+// mapSettingsSaved says step 4 has been saved for the world, as its
+// new_map records (SPEC 5.6). A world saved before new_map recorded it has
+// only the save's audit log entry (SPEC 12.9). A world that cannot be read
+// says no, so Continue shows step 3, which can be skipped.
 func (s *server) mapSettingsSaved(ctx context.Context, id string) bool {
+	meta, err := s.worlds.Meta(id)
+	if err != nil {
+		s.log.Warn("read the world's new map", "world", id, "error", err)
+		return false
+	}
+	if meta.NewMap != nil && meta.NewMap.Saved {
+		return true
+	}
 	list, err := s.store.ListAudit(ctx, store.AuditFilter{Action: AuditNewMap, WorldID: id, Limit: 1})
 	if err != nil {
 		s.log.Warn("read the audit log", "world", id, "error", err)

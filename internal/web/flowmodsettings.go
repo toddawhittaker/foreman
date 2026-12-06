@@ -62,8 +62,9 @@ func (FlowModSettingsPage) InFlow() bool { return true }
 func (s *server) flowModSettingsRoutes() {
 	s.mux.HandleFunc("GET "+PathFlowModSettings, s.requireUser(s.thisSiteOnly(fromThisSite, s.handleFlowModSettings)))
 	// A definitions cache miss runs the game, as on the mod settings page,
-	// and a browser without script posts for the page with the form in it.
-	s.handleLong("GET "+PathFlowModSettings+"/form", s.requireUser(s.handleFlowModSettingsForm))
+	// so only a post reads the form: the page's script for the form part, a
+	// browser without script for the page with the form in it (SPEC 14.7).
+	s.mux.HandleFunc("GET "+PathFlowModSettings+"/form", s.requireUser(s.handleFlowModSettingsFormNav))
 	s.handleLong("POST "+PathFlowModSettings+"/form", s.requireUser(s.handleFlowModSettingsRead))
 	s.handleUpload("POST "+PathFlowModSettings, fixedLimit(MaxSettingsUpload), s.requireUser(s.handleFlowModSettingsSave))
 }
@@ -123,16 +124,18 @@ func (s *server) handleFlowModSettings(w http.ResponseWriter, r *http.Request, u
 	s.page(w, r, http.StatusOK, u.Username, FlowModSettingsPage{ModSettingsPage{World: np.World, AskFirst: !mayStartRun(r)}})
 }
 
-// handleFlowModSettingsRead is step 3 with the form read first. It is a
-// post, so the cross-origin check keeps another site's page from starting
-// the run (SPEC 5.6, 14.7).
+// handleFlowModSettingsRead reads step 3's form: the form part for the
+// page's script, the page with the form in it for a browser without
+// script. With no startup setting it sends the browser on to step 4. It is
+// a post, so the cross-origin check keeps another site's page from
+// starting the run (SPEC 5.6, 14.7).
 func (s *server) handleFlowModSettingsRead(w http.ResponseWriter, r *http.Request, u store.User) {
 	np, ok := s.newMapWorld(w, r, u)
 	if !ok {
 		return
 	}
 	if np.NoModSettings {
-		http.Redirect(w, r, skippedPath(np.World.ID), http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
+		goOn(w, r, skippedPath(np.World.ID))
 		return
 	}
 	p, ok := s.loadFlowModSettings(w, r, np)
@@ -140,42 +143,26 @@ func (s *server) handleFlowModSettingsRead(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if p.Empty() && p.RunError.IsZero() {
-		http.Redirect(w, r, p.SkippedPath(), http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
+		goOn(w, r, p.SkippedPath())
+		return
+	}
+	if isHTMX(r) {
+		p.Fragment = true
+		s.fragment(w, s.withWorldIcons(r, np.World.ID), p, "modsettings-form")
 		return
 	}
 	s.page(w, s.withWorldIcons(r, np.World.ID), http.StatusOK, u.Username, p)
 }
 
-// handleFlowModSettingsForm is the form part, for the page's own script
-// only, as the mod settings page's is. With no startup setting it sends
-// the browser on to step 4 (SPEC 5.6, 14.7).
-func (s *server) handleFlowModSettingsForm(w http.ResponseWriter, r *http.Request, u store.User) {
+// handleFlowModSettingsFormNav sends a navigation to where the form is
+// read, such as the language menu's way back from the page a post
+// answered, to the page. It starts nothing (SPEC 14.7).
+func (s *server) handleFlowModSettingsFormNav(w http.ResponseWriter, r *http.Request, u store.User) {
 	np, ok := s.newMapWorld(w, r, u)
 	if !ok {
 		return
 	}
-	// A navigation here, such as the language menu's way back from the
-	// page a post answered, gets the page. It starts nothing, so it comes
-	// before the check, whose retry link would lead back here.
-	if !isHTMX(r) {
-		http.Redirect(w, r, flowModSettingsPath(np.World.ID), http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
-		return
-	}
-	if !mayStartRun(r) {
-		s.anotherSite(w, r, u)
-		return
-	}
-	p, ok := s.loadFlowModSettings(w, r, np)
-	if !ok {
-		return
-	}
-	if p.Empty() && p.RunError.IsZero() {
-		w.Header().Set("HX-Redirect", p.SkippedPath())
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-	p.Fragment = true
-	s.fragment(w, s.withWorldIcons(r, np.World.ID), p, "modsettings-form")
+	http.Redirect(w, r, flowModSettingsPath(np.World.ID), http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
 }
 
 // loadFlowModSettings reads the form, as the mod settings page's form part

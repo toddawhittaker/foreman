@@ -1,6 +1,6 @@
 {{define "title"}}{{t "notify.delete.question" "preset" (msg .Page.Hook.Preset) "host" .Page.Hook.Host}}{{end}}
 
-{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") notificationsPath (t "common.menu.notifications"))}}{{end}}
+{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") notificationsPath (t "common.menu.notifications") "" (t "common.crumb.confirm"))}}{{end}}
 {{define "head-title"}}{{t "notify.delete.question" "preset" (msg .Page.Hook.Preset) "host" .Page.Hook.Host}}{{end}}
 {{define "head-nav"}}{{template "settings-tabs" "notification"}}{{end}}
 

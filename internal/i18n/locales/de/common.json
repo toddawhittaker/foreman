@@ -2,6 +2,7 @@
   "common.skip": "Zum Inhalt springen",
   "common.error.label": "Fehler:",
   "common.crumb.label": "Brotkrümelnavigation",
+  "common.crumb.confirm": "Bestätigung",
   "common.nav.label": "Hauptmenü",
   "common.nav.server": "Server",
   "common.nav.console": "Konsole",
