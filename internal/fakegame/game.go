@@ -24,6 +24,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sync"
@@ -67,6 +68,11 @@ type Config struct {
 	// SidecarPort is the host port the sidecar publishes 34197/udp on, "" for
 	// none, which is what the missing-publication warning is about.
 	SidecarPort string
+	// SelfAddress is the self container's address and prefix length on
+	// SelfNetwork, "" for the default SelfAddress. A range that holds the
+	// browser's 127.0.0.1 makes the browser a peer inside the game network's
+	// range, which trusted-header sign-in refuses (SPEC 12.6).
+	SelfAddress string
 }
 
 // SelfAddress is the seeded self container's address on SelfNetwork, in a
@@ -153,6 +159,9 @@ func start(cfg Config, report func(string)) (*Game, error) {
 	if err := checkSidecarConfig(cfg); err != nil {
 		return nil, err
 	}
+	if err := checkSelfAddress(cfg); err != nil {
+		return nil, err
+	}
 	g := &Game{
 		cfg:      cfg,
 		behave:   map[string]behaviour{},
@@ -226,7 +235,11 @@ func (g *Game) seedSelf(network string) {
 	if id == "" {
 		return // Foreman could not look for itself either
 	}
-	c := dockertest.Container{Name: hostname, Status: "running", Networks: map[string]string{network: SelfAddress}}
+	addr := g.cfg.SelfAddress
+	if addr == "" {
+		addr = SelfAddress
+	}
+	c := dockertest.Container{Name: hostname, Status: "running", Networks: map[string]string{network: addr}}
 	if id != hostname {
 		c.ID = id
 	}
@@ -234,6 +247,21 @@ func (g *Game) seedSelf(network string) {
 	if seeded, ok := g.daemon.Container(id); ok {
 		g.selfID = seeded.ID
 	}
+}
+
+// checkSelfAddress accepts "" or an address with its prefix length, which
+// needs the self network it is on.
+func checkSelfAddress(cfg Config) error {
+	if cfg.SelfAddress == "" {
+		return nil
+	}
+	if cfg.SelfNetwork == "" {
+		return errors.New("a self address needs the self network")
+	}
+	if _, err := netip.ParsePrefix(cfg.SelfAddress); err != nil {
+		return fmt.Errorf("the self address %q is not an address with a prefix length", cfg.SelfAddress)
+	}
+	return nil
 }
 
 // claimPrefix picks a random 127.A.B. prefix and holds 127.A.B.1:27015, so a
