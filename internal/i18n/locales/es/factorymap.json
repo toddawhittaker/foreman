@@ -23,6 +23,12 @@
   "factorymap.kind.platform": "plataforma espacial",
   "factorymap.kind.surface": "superficie",
   "factorymap.layers.legend": "Edificios que mostrar en el mapa",
+  "factorymap.limit.left_out": {
+    "one": "{count} superficie cartografiada más no se dibujó:",
+    "other": "{count} superficies cartografiadas más no se dibujaron:"
+  },
+  "factorymap.limit.partly": "Solo se dibujó una parte de {surface}.",
+  "factorymap.limit.reached": "El mapa de la fábrica alcanzó su límite de tamaño, así que no está completo.",
   "factorymap.mode.automatic": "Automático",
   "factorymap.mode.automatic_hint": "Se dibuja cuando el mundo lleva 2 minutos detenido, no hay ninguna partida en curso y la partida guardada ha cambiado.",
   "factorymap.mode.heading": "Cuándo dibujar",
@@ -52,6 +58,7 @@
   "factorymap.view.alt": "Mapa de la fábrica de {surface}",
   "factorymap.view.fit": "Ajustar",
   "factorymap.view.keys": "Teclas: flechas para mover, + − zoom, 0 ajustar. Arrastra para mover, toca para centrar.",
+  "factorymap.view.partly": "Solo se dibujó una parte de esta superficie, porque el mapa de la fábrica alcanzó su límite de tamaño.",
   "factorymap.view.scale": {
     "one": "Un píxel mide {count} casilla de ancho.",
     "other": "Un píxel mide {count} casillas de ancho."

@@ -818,3 +818,24 @@ func TestReadManifestCutsOffAtTheLimit(t *testing.T) {
 		t.Errorf("one byte over: %v, want bad output", err)
 	}
 }
+
+// The surfaces the helper's limits left off the map, and the one they cut
+// partway, reach the kept drawing, so the page can name them (SPEC 5.16).
+func TestDrawFactoryMapFilesKeepsWhatWasLeftOut(t *testing.T) {
+	surfaces := twoSurfaces()[:1]
+	useFakeDrawing(t, surfaces)
+	leftOut := []factorymap.ManifestLeftOut{{Index: 5, Name: "platform-5", Kind: "platform"}}
+	parseManifest = func(r io.Reader) (factorymap.Manifest, error) {
+		_, _ = io.ReadAll(r)
+		return factorymap.Manifest{Format: 1, GameVersion: "2.0.77", Surfaces: surfaces, LeftOut: leftOut}, nil
+	}
+	dir := outputDir(t, map[string]int{"surface-1.jsonl": 100, "surface-1-entities.jsonl": 100})
+	out, err := drawFactoryMapFilesUnder(dir, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []factorymap.LeftOutSurface{{Index: 5, Name: "platform-5", Kind: "platform"}}
+	if fmt.Sprint(out.leftOut) != fmt.Sprint(want) {
+		t.Errorf("left out %+v, want %+v", out.leftOut, want)
+	}
+}

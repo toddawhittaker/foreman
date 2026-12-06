@@ -23,6 +23,13 @@
   "factorymap.kind.platform": "vesmírná platforma",
   "factorymap.kind.surface": "povrch",
   "factorymap.layers.legend": "Budovy zobrazené na mapě",
+  "factorymap.limit.left_out": {
+    "one": "{count} další prozkoumaný povrch není nakreslen:",
+    "few": "{count} další prozkoumané povrchy nejsou nakresleny:",
+    "other": "{count} dalších prozkoumaných povrchů není nakresleno:"
+  },
+  "factorymap.limit.partly": "Z povrchu {surface} je nakreslena jen část.",
+  "factorymap.limit.reached": "Mapa továrny dosáhla limitu velikosti, a proto není úplná.",
   "factorymap.mode.automatic": "Automaticky",
   "factorymap.mode.automatic_hint": "Kreslí se, když je svět 2 minuty zastavený, neběží žádná hra a uložená hra se změnila.",
   "factorymap.mode.heading": "Kdy kreslit",
@@ -52,6 +59,7 @@
   "factorymap.view.alt": "Mapa továrny: {surface}",
   "factorymap.view.fit": "Přizpůsobit",
   "factorymap.view.keys": "Klávesy: šipky posun, + − přiblížení, 0 přizpůsobit. Tažením posunout, klepnutím vystředit.",
+  "factorymap.view.partly": "Z tohoto povrchu je nakreslena jen část, protože mapa továrny dosáhla limitu velikosti.",
   "factorymap.view.scale": {
     "one": "Jeden pixel odpovídá {count} poli na šířku.",
     "few": "Jeden pixel odpovídá {count} polím na šířku.",

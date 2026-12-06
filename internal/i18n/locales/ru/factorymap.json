@@ -23,6 +23,13 @@
   "factorymap.kind.platform": "космическая платформа",
   "factorymap.kind.surface": "поверхность",
   "factorymap.layers.legend": "Здания на карте",
+  "factorymap.limit.left_out": {
+    "one": "Ещё {count} разведанная поверхность не нарисована:",
+    "few": "Ещё {count} разведанные поверхности не нарисованы:",
+    "many": "Ещё {count} разведанных поверхностей не нарисовано:"
+  },
+  "factorymap.limit.partly": "Поверхность {surface} нарисована лишь частично.",
+  "factorymap.limit.reached": "Карта фабрики достигла предела размера, поэтому она неполная.",
   "factorymap.mode.automatic": "Автоматически",
   "factorymap.mode.automatic_hint": "Рисуется, когда мир остановлен уже 2 минуты, никакая игра не запущена и сохранение изменилось.",
   "factorymap.mode.heading": "Когда рисовать",
@@ -52,6 +59,7 @@
   "factorymap.view.alt": "Карта фабрики: {surface}",
   "factorymap.view.fit": "Вписать",
   "factorymap.view.keys": "Клавиши: стрелки сдвигают, + − масштаб, 0 вписать. Перетащите, чтобы сдвинуть; коснитесь, чтобы поставить в центр.",
+  "factorymap.view.partly": "Эта поверхность нарисована лишь частично, потому что карта фабрики достигла предела размера.",
   "factorymap.view.scale": {
     "one": "Один пиксель — {count} клетка в ширину.",
     "few": "Один пиксель — {count} клетки в ширину.",

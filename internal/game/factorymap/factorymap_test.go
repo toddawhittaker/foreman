@@ -157,3 +157,41 @@ func TestEntityLineContract(t *testing.T) {
 		t.Error("the manifest must be written after every surface")
 	}
 }
+
+// What the limits keep off the map is recorded, never dropped silently: a
+// surface the chart stopped partway is flagged, and a charted surface past
+// the byte cap or the surface limit is listed in left_out, which is itself
+// capped (SPEC 5.16, 14.6).
+func TestLimitsRecordWhatTheyLeaveOut(t *testing.T) {
+	src := string(Control)
+	for _, want := range []string{
+		`,"left_out":' .. left`,
+		"left = helpers.table_to_json(left_out)",
+		"if #left_out < MAX_SURFACES then",
+		"{ index = s.index, name = s.name, kind = surface_kind(s) }",
+		"chart_truncated = chart_truncated,",
+		"elseif chart_truncated then",
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("control.lua lacks %q", want)
+		}
+	}
+	typ := reflect.TypeOf(factorymap.ManifestLeftOut{})
+	for i := 0; i < typ.NumField(); i++ {
+		tag := strings.Split(typ.Field(i).Tag.Get("json"), ",")[0]
+		if !strings.Contains(src, " "+tag+" = ") {
+			t.Errorf("control.lua does not write the left-out field %q", tag)
+		}
+	}
+	// Past the surface limit the loop goes on, so later charted surfaces are
+	// listed, and a cap is only a cut when a charted chunk is still to come.
+	read := src[strings.Index(src, "local function read_factory"):]
+	if strings.Contains(read[:strings.Index(read, "\nend\n")], "break") {
+		t.Error("read_factory must not stop at the surface limit")
+	}
+	chart := src[strings.Index(src, "local function write_chart"):]
+	chart = chart[:strings.Index(chart, "\nend\n")]
+	if strings.Index(chart, "is_chunk_charted") > strings.Index(chart, "total_bytes >= MAX_CHART_BYTES") {
+		t.Error("write_chart must check a chunk is charted before it calls the surface cut")
+	}
+}

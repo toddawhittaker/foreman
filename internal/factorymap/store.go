@@ -78,6 +78,7 @@ type facts struct {
 	DrawnAt     time.Time      `json:"drawn_at"`
 	GameVersion string         `json:"game_version"`
 	Surfaces    []factsSurface `json:"surfaces"`
+	LeftOut     []factsLeftOut `json:"left_out,omitempty"`
 	Failure     string         `json:"failure,omitempty"`
 }
 
@@ -88,6 +89,14 @@ type factsSurface struct {
 	Width         int    `json:"width"`
 	Height        int    `json:"height"`
 	TilesPerPixel int    `json:"tiles_per_pixel"`
+	// A record written before the field reads as a whole chart.
+	ChartTruncated bool `json:"chart_truncated,omitempty"`
+}
+
+type factsLeftOut struct {
+	Index int    `json:"index"`
+	Name  string `json:"name"`
+	Kind  string `json:"kind"`
 }
 
 func (f facts) drawing() Drawing {
@@ -99,6 +108,9 @@ func (f facts) drawing() Drawing {
 	}
 	for _, s := range f.Surfaces {
 		d.Surfaces = append(d.Surfaces, Surface(s))
+	}
+	for _, s := range f.LeftOut {
+		d.LeftOut = append(d.LeftOut, LeftOutSurface(s))
 	}
 	return d
 }
@@ -116,6 +128,9 @@ func factsOf(d Drawing, dir string) facts {
 	}
 	for _, s := range d.Surfaces {
 		f.Surfaces = append(f.Surfaces, factsSurface(s))
+	}
+	for _, s := range d.LeftOut {
+		f.LeftOut = append(f.LeftOut, factsLeftOut(s))
 	}
 	return f
 }
@@ -205,7 +220,7 @@ func readFacts(root *os.Root) (facts, error) {
 	if err := dec.Decode(&fc); err != nil {
 		return facts{}, fmt.Errorf("%s: %w", factsFile, err)
 	}
-	if fc.Format != factsFormat || !genPattern.MatchString(fc.Dir) || len(fc.Surfaces) > MaxSurfaces {
+	if fc.Format != factsFormat || !genPattern.MatchString(fc.Dir) || len(fc.Surfaces) > MaxSurfaces || len(fc.LeftOut) > MaxSurfaces {
 		return facts{}, fmt.Errorf("%s: not a drawing this Foreman wrote", factsFile)
 	}
 	for _, s := range fc.Surfaces {
@@ -260,7 +275,7 @@ func (s *Store) Replace(d Drawing, pngs map[string][]byte) error {
 		return s.commit(root, factsOf(d, newGen()), pngs, old.Dir)
 	}
 	if old.Dir == "" {
-		d.Surfaces = nil
+		d.Surfaces, d.LeftOut = nil, nil
 		return s.commit(root, factsOf(d, newGen()), nil, "")
 	}
 	old.Failure = d.Failure
@@ -416,6 +431,23 @@ func checkShape(d Drawing) error {
 		if len(sf.Name) > maxNameBytes || sf.Width < 0 || sf.Height < 0 || sf.Width > MaxSidePixels || sf.Height > MaxSidePixels ||
 			sf.TilesPerPixel < 0 || sf.TilesPerPixel > 1<<24 {
 			return bad("surface %d has a bad name or size", sf.Index)
+		}
+	}
+	if len(d.LeftOut) > MaxSurfaces {
+		return bad("%d surfaces left out", len(d.LeftOut))
+	}
+	for _, lo := range d.LeftOut {
+		if lo.Index < 0 || lo.Index > maxWholeNumber || indexes[lo.Index] {
+			return bad("surface %d", lo.Index)
+		}
+		indexes[lo.Index] = true
+		switch lo.Kind {
+		case "planet", "platform", "surface":
+		default:
+			return bad("surface %d has kind %q", lo.Index, lo.Kind)
+		}
+		if len(lo.Name) > maxNameBytes {
+			return bad("surface %d has a bad name", lo.Index)
 		}
 	}
 	return nil

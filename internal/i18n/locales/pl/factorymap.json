@@ -23,6 +23,13 @@
   "factorymap.kind.platform": "platforma kosmiczna",
   "factorymap.kind.surface": "powierzchnia",
   "factorymap.layers.legend": "Budynki pokazywane na mapie",
+  "factorymap.limit.left_out": {
+    "one": "Nie narysowano {count} kolejnej zbadanej powierzchni:",
+    "few": "Nie narysowano {count} kolejnych zbadanych powierzchni:",
+    "many": "Nie narysowano {count} kolejnych zbadanych powierzchni:"
+  },
+  "factorymap.limit.partly": "Narysowano tylko część powierzchni {surface}.",
+  "factorymap.limit.reached": "Mapa fabryki osiągnęła limit rozmiaru, więc nie jest pełna.",
   "factorymap.mode.automatic": "Automatycznie",
   "factorymap.mode.automatic_hint": "Rysowana, gdy świat jest zatrzymany od 2 minut, żadna gra nie działa, a zapis się zmienił.",
   "factorymap.mode.heading": "Kiedy rysować",
@@ -52,6 +59,7 @@
   "factorymap.view.alt": "Mapa fabryki: {surface}",
   "factorymap.view.fit": "Dopasuj",
   "factorymap.view.keys": "Klawisze: strzałki przesuwają, + − powiększenie, 0 dopasowanie. Przeciągnięcie przesuwa, dotknięcie wyśrodkowuje.",
+  "factorymap.view.partly": "Narysowano tylko część tej powierzchni, ponieważ mapa fabryki osiągnęła limit rozmiaru.",
   "factorymap.view.scale": {
     "one": "Jeden piksel to {count} pole szerokości.",
     "few": "Jeden piksel to {count} pola szerokości.",

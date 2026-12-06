@@ -3,7 +3,11 @@
 -- script-output/factorymap/, the player force's chart and buildings:
 --
 --   manifest.json              format 1, written last, so a run that stops
---                              early leaves no manifest and Foreman refuses it
+--                              early leaves no manifest and Foreman refuses it.
+--                              It lists the drawn surfaces (chart_truncated
+--                              when a limit stopped one partway) and, in
+--                              left_out, the charted surfaces the limits kept
+--                              off the map
 --   surface-<i>.jsonl          one {"x","y","data"} line per charted chunk:
 --                              x and y are the chunk's position, data is
 --                              helpers.encode_string of
@@ -124,16 +128,20 @@ local function ordered_surfaces()
 end
 
 -- write_chart writes the chart file of one surface and returns the chunk count
--- and the inclusive chunk bounds, or nil when no chunk is charted.
+-- and the inclusive chunk bounds, or nil when it wrote no chunk; and, last,
+-- whether a limit stopped it before a charted chunk. A surface reached after
+-- the byte cap writes nothing and returns nil and true.
 local function write_chart(force, s, file)
   local count = 0
   local min_x, min_y, max_x, max_y
+  local truncated = false
   for c in s.get_chunks() do
-    if count >= MAX_CHUNKS_PER_SURFACE or total_bytes >= MAX_CHART_BYTES then
-      break
-    end
     local pos = { c.x, c.y }
     if force.is_chunk_charted(s, pos) then
+      if count >= MAX_CHUNKS_PER_SURFACE or total_bytes >= MAX_CHART_BYTES then
+        truncated = true
+        break
+      end
       local ok, data = pcall(function()
         return force.get_chunk_chart(s, pos)
       end)
@@ -153,9 +161,19 @@ local function write_chart(force, s, file)
   end
   flush(file)
   if count == 0 then
-    return nil
+    return nil, nil, nil, nil, nil, truncated
   end
-  return count, min_x, min_y, max_x, max_y
+  return count, min_x, min_y, max_x, max_y, truncated
+end
+
+-- has_charted_chunk reports whether the force has charted any chunk of s.
+local function has_charted_chunk(force, s)
+  for c in s.get_chunks() do
+    if force.is_chunk_charted(s, { c.x, c.y }) then
+      return true
+    end
+  end
+  return false
 end
 
 local function corner(point, axis)
@@ -228,31 +246,44 @@ end
 local function read_factory()
   local force = game.forces[FORCE_NAME]
   local manifest_surfaces = {}
+  -- Charted surfaces the limits keep off the map, so the page can name them.
+  local left_out = {}
+  local function leave_out(s)
+    if #left_out < MAX_SURFACES then
+      left_out[#left_out + 1] = { index = s.index, name = s.name, kind = surface_kind(s) }
+    end
+  end
   local entities_left = MAX_ENTITIES
   for _, s in ipairs(ordered_surfaces()) do
     if #manifest_surfaces >= MAX_SURFACES then
-      break
-    end
-    local chart_file = "surface-" .. string.format("%d", s.index) .. ".jsonl"
-    local entity_file = "surface-" .. string.format("%d", s.index) .. "-entities.jsonl"
-    local count, min_x, min_y, max_x, max_y = write_chart(force, s, chart_file)
-    if count then
-      local total, truncated = write_entities(force, s, entity_file, min_x, min_y, max_x, max_y, entities_left)
-      entities_left = entities_left - total
-      manifest_surfaces[#manifest_surfaces + 1] = {
-        index = s.index,
-        name = s.name,
-        kind = surface_kind(s),
-        chunks = count,
-        min_x = min_x,
-        min_y = min_y,
-        max_x = max_x,
-        max_y = max_y,
-        chart = chart_file,
-        entities = entity_file,
-        entities_total = total,
-        entities_truncated = truncated,
-      }
+      if has_charted_chunk(force, s) then
+        leave_out(s)
+      end
+    else
+      local chart_file = "surface-" .. string.format("%d", s.index) .. ".jsonl"
+      local entity_file = "surface-" .. string.format("%d", s.index) .. "-entities.jsonl"
+      local count, min_x, min_y, max_x, max_y, chart_truncated = write_chart(force, s, chart_file)
+      if count then
+        local total, truncated = write_entities(force, s, entity_file, min_x, min_y, max_x, max_y, entities_left)
+        entities_left = entities_left - total
+        manifest_surfaces[#manifest_surfaces + 1] = {
+          index = s.index,
+          name = s.name,
+          kind = surface_kind(s),
+          chunks = count,
+          min_x = min_x,
+          min_y = min_y,
+          max_x = max_x,
+          max_y = max_y,
+          chart = chart_file,
+          entities = entity_file,
+          entities_total = total,
+          entities_truncated = truncated,
+          chart_truncated = chart_truncated,
+        }
+      elseif chart_truncated then
+        leave_out(s)
+      end
     end
   end
   -- table_to_json writes an empty list as an object, so none is written by
@@ -261,9 +292,14 @@ local function read_factory()
   if #manifest_surfaces > 0 then
     surfaces = helpers.table_to_json(manifest_surfaces)
   end
+  local left = "[]"
+  if #left_out > 0 then
+    left = helpers.table_to_json(left_out)
+  end
   local manifest = '{"format":1,"game_version":' .. helpers.table_to_json({ script.active_mods["base"] or "" }):sub(2, -2)
     .. ',"tick":' .. string.format("%d", game.tick)
-    .. ',"surfaces":' .. surfaces .. "}"
+    .. ',"surfaces":' .. surfaces
+    .. ',"left_out":' .. left .. "}"
   helpers.write_file(OUT .. "manifest.json", manifest, false)
 end
 

@@ -32,6 +32,16 @@ type Manifest struct {
 	GameVersion string            `json:"game_version"`
 	Tick        int64             `json:"tick"`
 	Surfaces    []ManifestSurface `json:"surfaces"`
+	// LeftOut are the surfaces with charted chunks that the helper's limits
+	// kept off the map: the chart's byte cap, or MaxSurfaces drawn already.
+	LeftOut []ManifestLeftOut `json:"left_out"`
+}
+
+// ManifestLeftOut is a surface the helper did not draw, though it is charted.
+type ManifestLeftOut struct {
+	Index int    `json:"index"`
+	Name  string `json:"name"`
+	Kind  string `json:"kind"`
 }
 
 // ManifestSurface is one surface of the manifest.
@@ -49,6 +59,9 @@ type ManifestSurface struct {
 	Entities          string `json:"entities"`
 	EntitiesTotal     int    `json:"entities_total"`
 	EntitiesTruncated bool   `json:"entities_truncated"`
+	// ChartTruncated is set when a limit stopped the chart partway, so only
+	// part of the surface's charted chunks are drawn.
+	ChartTruncated bool `json:"chart_truncated"`
 }
 
 // MaxManifestBytes is the most a manifest may hold: 300 surfaces take about
@@ -82,7 +95,9 @@ func EntitiesFile(i int) string { return "surface-" + strconv.Itoa(i) + "-entiti
 
 // ParseManifest reads the manifest under the limits of SPEC 14.6: at most 1
 // MiB, format 1, unknown fields refused, at most MaxSurfaces surfaces with
-// distinct indexes and the file names ChartFile and EntitiesFile give, whole
+// distinct indexes and the file names ChartFile and EntitiesFile give, at
+// most MaxSurfaces left-out surfaces whose indexes are distinct from every
+// other, whole
 // numbers only, and counts that fit the surface's bounds and the limits. The
 // helper mod's output is untrusted, so every field is checked.
 func ParseManifest(r io.Reader) (Manifest, error) {
@@ -136,20 +151,40 @@ func (m Manifest) check() error {
 			return refuse("more than %d buildings in all", MaxEntities)
 		}
 	}
+	if len(m.LeftOut) > MaxSurfaces {
+		return refuse("%d surfaces left out, at most %d", len(m.LeftOut), MaxSurfaces)
+	}
+	for _, s := range m.LeftOut {
+		if err := checkSurfaceID(s.Index, s.Name, s.Kind); err != nil {
+			return err
+		}
+		if seen[s.Index] {
+			return refuse("surface %d listed twice", s.Index)
+		}
+		seen[s.Index] = true
+	}
+	return nil
+}
+
+// checkSurfaceID checks what names a surface, drawn or left out.
+func checkSurfaceID(index int, name, kind string) error {
+	if index < 0 || index > maxWholeNumber {
+		return refuse("surface index out of range")
+	}
+	if !plainText(name, maxNameBytes) {
+		return refuse("surface %d has a bad name", index)
+	}
+	switch kind {
+	case "planet", "platform", "surface":
+	default:
+		return refuse("surface %d has kind %q", index, kind)
+	}
 	return nil
 }
 
 func (s ManifestSurface) check() error {
-	if s.Index < 0 || s.Index > maxWholeNumber {
-		return refuse("surface index out of range")
-	}
-	if !plainText(s.Name, maxNameBytes) {
-		return refuse("surface %d has a bad name", s.Index)
-	}
-	switch s.Kind {
-	case "planet", "platform", "surface":
-	default:
-		return refuse("surface %d has kind %q", s.Index, s.Kind)
+	if err := checkSurfaceID(s.Index, s.Name, s.Kind); err != nil {
+		return err
 	}
 	if s.Chunks < 0 || s.Chunks > MaxChunksPerSurface {
 		return refuse("surface %d has %d chunks, at most %d", s.Index, s.Chunks, MaxChunksPerSurface)

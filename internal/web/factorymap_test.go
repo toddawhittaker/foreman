@@ -742,3 +742,54 @@ func TestCombinedDownloadFailureGivesTheSlotBack(t *testing.T) {
 		}
 	}
 }
+
+// SPEC 5.16: a surface the helper's size limit cut partway, and the charted
+// surfaces it left off the map, are named in a note by the names the surface
+// list shows, escaped as the untrusted text they are. A whole map has no
+// note.
+func TestMapPageNamesWhatTheLimitLeftOut(t *testing.T) {
+	m := newMapRig(t)
+	body := m.do(http.MethodGet, m.base(), nil).Body.String()
+	if strings.Contains(body, `id="fm-limit-note"`) || strings.Contains(body, `id="fm-partly"`) {
+		t.Fatal("a whole map shows the limit note")
+	}
+
+	m.be.view.Drawing.Surfaces[1].ChartTruncated = true
+	m.be.view.Drawing.LeftOut = []factorymap.LeftOutSurface{
+		{Index: 7, Name: "platform-7", Kind: "platform"},
+		{Index: 9, Name: `<script>x</script>`, Kind: "surface"},
+	}
+	body = m.do(http.MethodGet, m.base(), nil).Body.String()
+	en := i18n.English
+	for _, want := range []string{
+		`id="fm-limit-note"`,
+		html.EscapeString(en.T("factorymap.limit.reached")),
+		html.EscapeString(en.T("factorymap.limit.partly", "surface", `Evil/../name"`)),
+		html.EscapeString(en.T("factorymap.limit.left_out", "count", 2)),
+		"<li>platform-7 ",
+		"<li>&lt;script&gt;x&lt;/script&gt; ",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	if strings.Contains(body, "<script>x") {
+		t.Error("a left-out name is not escaped")
+	}
+	if strings.Contains(body, html.EscapeString(en.T("factorymap.limit.partly", "surface", "nauvis"))) {
+		t.Error("a whole surface is called partly drawn")
+	}
+	// The cut surface's own caption says so; a whole one's does not.
+	if strings.Contains(body, `id="fm-partly"`) {
+		t.Error("the first surface, drawn whole, is marked partly drawn")
+	}
+	body = m.do(http.MethodGet, m.base()+"?surface=4", nil).Body.String()
+	if !strings.Contains(body, `id="fm-partly"`) || !strings.Contains(body, html.EscapeString(en.T("factorymap.view.partly"))) {
+		t.Error("the cut surface's caption does not say it is partly drawn")
+	}
+	// The note is in the live region, so a drawing that ends brings it.
+	frag := m.do(http.MethodGet, m.base()+"?fragment=1", nil).Body.String()
+	if !strings.Contains(frag, `id="fm-limit-note"`) {
+		t.Error("the state region alone lacks the note")
+	}
+}

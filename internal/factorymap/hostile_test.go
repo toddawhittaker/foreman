@@ -265,6 +265,46 @@ func TestHostileManifestRefused(t *testing.T) {
 	}
 }
 
+// The left-out list names surfaces the page shows, so it is checked as
+// strictly as the drawn surfaces: names, kinds, indexes and its length.
+func TestHostileLeftOutRefused(t *testing.T) {
+	mod := func(f func(*Manifest)) string {
+		m := oneSurface()
+		m.LeftOut = []ManifestLeftOut{{Index: 2, Name: "platform-2", Kind: "platform"}}
+		f(&m)
+		return manifestJSON(t, m)
+	}
+	tooMany := mod(func(m *Manifest) {
+		m.LeftOut = nil
+		for i := 0; i <= MaxSurfaces; i++ {
+			m.LeftOut = append(m.LeftOut, ManifestLeftOut{Index: i + 10, Name: "p", Kind: "platform"})
+		}
+	})
+	cases := map[string]string{
+		"unknown left-out field":    strings.Replace(mod(func(*Manifest) {}), `"name":"platform-2"`, `"name":"platform-2","evil":1`, 1),
+		"left out not a list":       strings.Replace(manifestJSON(t, oneSurface()), `"left_out":null`, `"left_out":{}`, 1),
+		"too many left out":         tooMany,
+		"left-out empty name":       mod(func(m *Manifest) { m.LeftOut[0].Name = "" }),
+		"left-out long name":        mod(func(m *Manifest) { m.LeftOut[0].Name = strings.Repeat("n", 201) }),
+		"left-out control char":     mod(func(m *Manifest) { m.LeftOut[0].Name = "a\u001bb" }),
+		"left-out C1 control":       mod(func(m *Manifest) { m.LeftOut[0].Name = "a\u0085b" }),
+		"left-out unknown kind":     mod(func(m *Manifest) { m.LeftOut[0].Kind = "moon" }),
+		"left-out negative index":   mod(func(m *Manifest) { m.LeftOut[0].Index = -1 }),
+		"left-out index past 2^53":  strings.Replace(mod(func(*Manifest) {}), `"index":2`, `"index":9007199254740993`, 1),
+		"left-out fractional index": strings.Replace(mod(func(*Manifest) {}), `"index":2`, `"index":2.5`, 1),
+		"left out and drawn":        mod(func(m *Manifest) { m.LeftOut[0].Index = 1 }),
+		"left out twice":            mod(func(m *Manifest) { m.LeftOut = append(m.LeftOut, m.LeftOut[0]) }),
+		"truncated not a bool":      strings.Replace(manifestJSON(t, oneSurface()), `"chart_truncated":false`, `"chart_truncated":1`, 1),
+	}
+	for name, in := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := ParseManifest(strings.NewReader(in)); !errors.Is(err, ErrManifest) {
+				t.Errorf("ParseManifest: err = %v, want ErrManifest", err)
+			}
+		})
+	}
+}
+
 // A manifest that never ends is refused once it passes the output limit,
 // without reading the whole stream.
 func TestHostileOversizedManifestStops(t *testing.T) {

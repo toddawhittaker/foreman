@@ -23,6 +23,9 @@
   "factorymap.kind.platform": "3797727c",
   "factorymap.kind.surface": "763cdc62",
   "factorymap.layers.legend": "cf90c1ea",
+  "factorymap.limit.left_out": "cbefc528",
+  "factorymap.limit.partly": "aed2cbb5",
+  "factorymap.limit.reached": "39ee5a94",
   "factorymap.mode.automatic": "d461a493",
   "factorymap.mode.automatic_hint": "515a7615",
   "factorymap.mode.heading": "819f4cca",
@@ -52,6 +55,7 @@
   "factorymap.view.alt": "7b164fab",
   "factorymap.view.fit": "9f872ed4",
   "factorymap.view.keys": "19ffb054",
+  "factorymap.view.partly": "d6db72b3",
   "factorymap.view.scale": "092e0fe2",
   "factorymap.view.zoom_in": "0e47f09a",
   "factorymap.view.zoom_out": "bc7b631a"

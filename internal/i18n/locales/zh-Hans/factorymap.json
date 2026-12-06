@@ -23,6 +23,11 @@
   "factorymap.kind.platform": "太空平台",
   "factorymap.kind.surface": "地表",
   "factorymap.layers.legend": "在地图上显示的建筑",
+  "factorymap.limit.left_out": {
+    "other": "另有 {count} 个已探明的地表未绘制："
+  },
+  "factorymap.limit.partly": "{surface} 只绘制了一部分。",
+  "factorymap.limit.reached": "工厂地图已达到大小上限，因此并不完整。",
   "factorymap.mode.automatic": "自动",
   "factorymap.mode.automatic_hint": "当世界已停止 2 分钟、没有游戏在运行且存档已变化时绘制。",
   "factorymap.mode.heading": "何时绘制",
@@ -52,6 +57,7 @@
   "factorymap.view.alt": "{surface} 的工厂地图",
   "factorymap.view.fit": "适应",
   "factorymap.view.keys": "按键：方向键平移，+ − 缩放，0 适应。拖动平移，点按居中。",
+  "factorymap.view.partly": "此地表只绘制了一部分，因为工厂地图已达到大小上限。",
   "factorymap.view.scale": {
     "other": "一个像素宽 {count} 格。"
   },

@@ -116,6 +116,18 @@ type FactoryMapPage struct {
 	MemoryBytes uint64
 }
 
+// PartlyDrawn are the drawn surfaces whose chart the helper's size limit
+// stopped partway, in the surface list's order (SPEC 5.16).
+func (p FactoryMapPage) PartlyDrawn() []factorymap.Surface {
+	var out []factorymap.Surface
+	for _, s := range p.View.Drawing.Surfaces {
+		if s.ChartTruncated {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 func (FactoryMapPage) templateName() string { return "factorymap" }
 func (FactoryMapPage) navItem() string      { return PathWorlds }
 
