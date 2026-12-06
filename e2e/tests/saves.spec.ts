@@ -462,6 +462,7 @@ test("a world a newer Foreman wrote can be downloaded from but not changed", asy
   await expect(page.getByRole("link", { name: "new.zip", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Upload save" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Load next/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Delete/ })).toHaveCount(0);
   await checkPage(page);
 });
 
@@ -580,9 +581,8 @@ test.describe("at phone width", () => {
     seedTwoSaves(foreman);
     await page.goto("/worlds/family-base/saves");
     await expect(page.getByRole("button", { name: "Load next: old.zip" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Delete new.zip" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    // A row with no button has no empty line under it.
-    await expect(page.locator("tbody tr").nth(0).locator("td.save-load")).toHaveCSS("display", "none");
     await checkPage(page);
   });
 
@@ -708,4 +708,47 @@ test.describe("autosave rows at phone width", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await checkPage(page);
   });
+});
+
+// SPEC 5.11, 6.2: a save is deleted from a confirmation that names it,
+// after a snapshot that holds it, and the page then links to that snapshot.
+test("a save is deleted after a confirmation and a snapshot", { tag: "@looks" }, async ({ page, foreman }) => {
+  await createAdmin(page);
+  const dir = seedTwoSaves(foreman);
+  await page.goto("/worlds/family-base/saves");
+  await page.getByRole("link", { name: "Delete old.zip" }).click();
+
+  await expect(page).toHaveURL("/worlds/family-base/saves/old.zip/delete");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete the save old.zip of Family base?");
+  await expect(page.locator("main")).toContainText("Take a snapshot of Family base first.");
+  await checkPage(page);
+  // Cancelling keeps the save.
+  await page.getByRole("link", { name: "Cancel, keep the save" }).click();
+  await expect(page).toHaveURL("/worlds/family-base/saves");
+  expect(readdirSync(join(dir, "saves")).sort()).toEqual(["new.zip", "old.zip"]);
+
+  await page.getByRole("link", { name: "Delete old.zip" }).click();
+  await page.getByRole("button", { name: "Delete save" }).click();
+  await expect(page).toHaveURL(/\/worlds\/family-base\/saves/);
+  await expect(page.locator("#toasts")).toContainText("Done: Deleted old.zip.");
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  expect(readdirSync(join(dir, "saves"))).toEqual(["new.zip"]);
+  await checkPage(page);
+
+  // The snapshot holds the deleted save, and its link opens the world's snapshots.
+  await page.getByRole("link", { name: "Open the snapshot that holds it" }).click();
+  await expect(page).toHaveURL(/\/worlds\/family-base\/snapshots/);
+  await expect(page.getByText("Before save delete").first()).toBeVisible();
+  const snaps = readdirSync(join(foreman.dataDir, "snapshots", "family-base"));
+  expect(snaps).toHaveLength(1);
+  expect(readFileSync(join(foreman.dataDir, "snapshots", "family-base", snaps[0], "saves", "old.zip"))).toEqual(oldSave);
+});
+
+// SPEC 5.11: the save chosen to load next says so before it is deleted.
+test("deleting the save chosen to load next warns first", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedTwoSaves(foreman, { load_save: "old.zip" });
+  await page.goto("/worlds/family-base/saves/old.zip/delete");
+  await expect(page.locator("main")).toContainText("This is the save chosen to load next.");
+  await checkPage(page);
 });

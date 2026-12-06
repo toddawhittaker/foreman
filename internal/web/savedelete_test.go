@@ -184,11 +184,11 @@ func TestSaveDeleteRefusesTheRunningSave(t *testing.T) {
 	// in the folder, older than base.zip, beside base.zip.
 	loaded := filepath.Join(dir, world.SavesDir, st.Save)
 	if !fileThere(t, loaded) {
-		b, err := os.ReadFile(filepath.Join(dir, world.SavesDir, "base.zip"))
+		b, err := os.ReadFile(filepath.Join(dir, world.SavesDir, "base.zip")) //nolint:gosec // a test temp folder
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(loaded, b, 0o600); err != nil {
+		if err := os.WriteFile(loaded, b, 0o600); err != nil { //nolint:gosec // the name the fake game logged, in a test temp folder
 			t.Fatal(err)
 		}
 		at := time.Now().Add(-2 * time.Hour)
