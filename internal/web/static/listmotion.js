@@ -430,7 +430,7 @@
     return { top: parseFloat(cs.scrollPaddingTop) || 0, bottom: innerHeight - (parseFloat(cs.scrollPaddingBottom) || 0) };
   }
   // The row that holds a focused element, or the element itself.
-  const focusRow = (el) => el.closest("tr, li") || el;
+  const focusRow = (el) => el.closest("tr") || el.closest("li") || el;
   // Whether a focused element's row shows in that part of the window.
   function inWindow(el) {
     if (!(el instanceof Element) || el === document.body) return false;
