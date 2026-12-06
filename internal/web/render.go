@@ -45,8 +45,11 @@ func generalPath() string  { return "/settings/general" }
 func usersPath() string    { return "/settings/users" }
 func auditLogPath() string { return "/settings/audit-log" }
 
-func userDeletePath(id int64) string {
-	return usersPath() + "/" + strconv.FormatInt(id, 10) + "/delete"
+func userDeletePath(id int64) string { return userActionPath(id, "delete") }
+
+// userActionPath is the path of an action on one user, such as "rename".
+func userActionPath(id int64, action string) string {
+	return usersPath() + "/" + strconv.FormatInt(id, 10) + "/" + action
 }
 
 // faviconFile is the static file answered at PathFavicon.

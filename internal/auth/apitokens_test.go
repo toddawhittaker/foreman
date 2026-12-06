@@ -443,3 +443,33 @@ func TestMetricsTokenNeverExpires(t *testing.T) {
 		t.Errorf("renew revoked: err = %v, want store.ErrTokenRevoked", err)
 	}
 }
+
+// SPEC 12.12: a blocked owner's tokens are refused by Check and Recheck,
+// and work again once the owner is unblocked.
+func TestBlockedOwnersTokensRefused(t *testing.T) {
+	m, s, clk, ann := newTokens(t)
+	ctx := context.Background()
+	admin, err := s.CreateUser(ctx, "admin", "h", clk.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret, tok, err := m.Create(ctx, ann, "Claude", ScopeAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.BlockUser(ctx, ann, admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Check(ctx, secret); !errors.Is(err, ErrTokenUnknown) {
+		t.Errorf("Check while blocked: %v", err)
+	}
+	if err := m.Recheck(ctx, tok.ID); !errors.Is(err, ErrTokenUnknown) {
+		t.Errorf("Recheck while blocked: %v", err)
+	}
+	if _, err := s.UnblockUser(ctx, ann); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Check(ctx, secret); err != nil {
+		t.Errorf("Check after the unblock: %v", err)
+	}
+}

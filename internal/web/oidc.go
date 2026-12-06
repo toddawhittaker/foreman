@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"crypto/subtle"
 	"errors"
 	"net/http"
@@ -176,8 +177,17 @@ func (o *oidcSignIn) callback(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, "find the single sign-on user", err)
 		return
 	}
-	if err := s.sessions.Start(ctx, w, u.ID); err != nil {
+	// The block check is part of the session's insert, so a sign-in that
+	// raced a block gets no session (SPEC 12.12).
+	made, err := s.sessions.StartIf(ctx, w, func(ctx context.Context, tokenHash string, now time.Time) (bool, error) {
+		return s.store.CreateSessionIfUnblocked(ctx, tokenHash, u.ID, now)
+	})
+	if err != nil {
 		s.fail(w, r, "start session", err)
+		return
+	}
+	if !made {
+		failed(http.StatusForbidden, i18n.M("users.blocked.signin"), false, "the user is blocked")
 		return
 	}
 	if next == "" {

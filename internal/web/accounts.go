@@ -240,6 +240,15 @@ func (s *server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 	}
 
 	passwordChecked()
+	// Only the right password learns that the account is blocked; the
+	// attempt still counts in the limit (SPEC 12.4, 12.12).
+	if u.Blocked {
+		s.log.Info("sign-in refused: the user is blocked", "client", client)
+		telemetry.SigninRefused(telemetry.SigninPassword)
+		pg.PasswordError = i18n.M("users.blocked.signin")
+		s.page(w, r, http.StatusForbidden, "", pg)
+		return
+	}
 	rehash := ""
 	if needsRehash {
 		rehash = s.rehash(u.ID, password)

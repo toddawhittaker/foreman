@@ -1,0 +1,25 @@
+{{define "title"}}{{t "users.rename.title" "name" .Page.User.Username}}{{end}}
+
+{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") usersPath (t "common.menu.users") "" .Page.User.Username)}}{{end}}
+{{define "head-title"}}{{t "users.rename.title" "name" .Page.User.Username}}{{end}}
+{{define "head-nav"}}{{template "settings-tabs" "user"}}{{end}}
+
+{{define "content" -}}
+{{template "pagehead" $}}
+{{with .Page}}
+<form method="post" action="{{.User.RenamePath}}" class="panel form-stack" novalidate>
+  {{- template "summary-h3" .Problems}}
+  {{template "required-note"}}
+  <div class="field">
+    <label for="rename-name" class="required">{{t "users.rename.label"}}</label>
+    <p class="hint" id="rename-name-hint">{{t "users.rename.hint"}}</p>
+    <input id="rename-name" name="username" type="text" required autocomplete="off" spellcheck="false" value="{{.Name}}"
+      {{- if not .NameError.IsZero}} aria-invalid="true"{{end}} aria-describedby="rename-name-hint{{if not .NameError.IsZero}} rename-name-error{{end}}">
+    {{- if not .NameError.IsZero}}
+    <p class="error" id="rename-name-error"><strong>{{t "common.error.label"}}</strong> {{msg .NameError}}</p>
+    {{- end}}
+  </div>
+  {{template "form-foot" (formFoot "submit" (t "users.rename.button") "submitID" "act-user-rename" "cancel" .BackPath "cancelText" (t "worlds.cancel"))}}
+</form>
+{{- end}}
+{{- end}}

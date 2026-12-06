@@ -1,0 +1,31 @@
+{{define "title"}}{{t "users.reset.done.title" "name" .Page.User.Username}}{{end}}
+
+{{define "scripts"}}<script src="{{static "copy.js"}}" defer></script>{{end}}
+
+{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") usersPath (t "common.menu.users") "" .Page.User.Username)}}{{end}}
+{{define "head-title"}}{{t "users.reset.done.title" "name" .Page.User.Username}}{{end}}
+{{define "head-nav"}}{{template "settings-tabs" "user"}}{{end}}
+
+{{define "content" -}}
+{{template "pagehead" $}}
+{{with .Page}}
+<section class="panel">
+  <p id="done-message" tabindex="-1" autofocus><strong>{{t "common.label.done"}}</strong> {{t "users.reset.done" "name" .User.Username}}</p>
+  {{- /* The password is in this POST answer only, sent with no-store, and never shown again (SPEC 12.12). */}}
+  <div class="exchange">
+  <div class="field">
+    <label for="reset-password">{{t "users.reset.done.label"}}</label>
+    {{template "message" (message "warning" (t "users.reset.done.once") "id" "reset-once")}}
+    <div class="copy-field">
+      <textarea id="reset-password" class="exchange__value" readonly rows="1" spellcheck="false" autocomplete="off" translate="no" aria-describedby="reset-once">{{.Password}}</textarea>
+      <button type="button" class="button button--primary" id="reset-password-copy" data-copy-from="reset-password" data-done="reset-password-done" hidden>{{t "users.reset.done.copy"}}</button>
+    </div>
+    <p class="copy-done" id="reset-password-done" hidden>{{t "users.reset.done.copied"}}</p>
+  </div>
+  </div>
+  <div class="actions">
+    <a href="{{.BackPath}}" class="button" id="act-reset-back">{{t "users.reset.done.back"}}</a>
+  </div>
+</section>
+{{- end}}
+{{- end}}

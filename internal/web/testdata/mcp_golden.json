@@ -1951,5 +1951,8 @@
   "{\"args\":{},\"error\":false,\"out\":{\"action\":\"restore\",\"finished\":true,\"outcome\":{\"action\":\"restore\",\"ended_at\":\"\\u003ctime\\u003e\",\"ok\":false,\"untrusted_failure\":\"Foreman could not finish this. The details are in Foreman's log.\"},\"world\":{\"id\":\"base\",\"name\":\"Base\"}},\"text\":\"The restore on world base failed; see outcome.\",\"tool\":\"zq7_restore\"}",
   "{\"args\":{},\"error\":false,\"out\":{\"action\":\"restore\",\"finished\":true,\"outcome\":{\"action\":\"restore\",\"ended_at\":\"\\u003ctime\\u003e\",\"ok\":false,\"untrusted_failure\":\"The game is already running. Stop it first.\"},\"world\":{\"id\":\"base\",\"name\":\"Base\"}},\"text\":\"The restore on world base failed; see outcome.\",\"tool\":\"zq7_restore\"}",
   "{\"args\":{},\"error\":false,\"out\":{\"action\":\"restore\",\"finished\":true,\"outcome\":{\"action\":\"restore\",\"ended_at\":\"\\u003ctime\\u003e\",\"ok\":true,\"result\":\"The world is restored. Foreman took the snapshot \\\"Before restore\\\" first.\"},\"world\":{\"id\":\"base\",\"name\":\"Base\"}},\"text\":\"The world is restored. Foreman took the snapshot \\\"Before restore\\\" first.\",\"tool\":\"zq7_restore\"}"
+ ],
+ "TestUserBlockAndUnblock": [
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"invalid token\\n\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":401}"
  ]
 }

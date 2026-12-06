@@ -1,7 +1,8 @@
 package web
 
 // The Users tab: every user, deleting another user, and changing your own
-// password (SPEC 12.12).
+// password (SPEC 12.12). Renaming, resetting a password and blocking are in
+// users_manage.go.
 
 import (
 	"context"
@@ -57,12 +58,13 @@ type UserRow struct {
 	Username string
 	Kind     string
 	Created  time.Time
-	// Me is the signed-in user, who cannot delete themselves.
-	Me bool
+	// Me is the signed-in user, who cannot delete, block or reset themselves.
+	Me      bool
+	Blocked bool
 }
 
 func userRow(u store.User, me int64) UserRow {
-	return UserRow{ID: u.ID, Username: u.Username, Kind: signInKind(u), Created: u.CreatedAt, Me: u.ID == me}
+	return UserRow{ID: u.ID, Username: u.Username, Kind: signInKind(u), Created: u.CreatedAt, Me: u.ID == me, Blocked: u.Blocked}
 }
 
 // KindWord is the sign-in kind in words.
@@ -78,6 +80,22 @@ func (r UserRow) KindWord() i18n.Msg {
 
 // DeletePath is the user's delete confirm page.
 func (r UserRow) DeletePath() string { return userDeletePath(r.ID) }
+
+// RenamePath is the user's rename form.
+func (r UserRow) RenamePath() string { return userActionPath(r.ID, "rename") }
+
+// ResetPath is the confirm page of a reset of the user's password.
+func (r UserRow) ResetPath() string { return userActionPath(r.ID, "password-reset") }
+
+// BlockPath is the user's block confirm page.
+func (r UserRow) BlockPath() string { return userActionPath(r.ID, "block") }
+
+// UnblockPath is where the unblock button posts.
+func (r UserRow) UnblockPath() string { return userActionPath(r.ID, "unblock") }
+
+// Renamable: a proxy user's name is how the proxy finds them, so it is not
+// renamed here (SPEC 12.12).
+func (r UserRow) Renamable() bool { return r.Kind != SignInProxy }
 
 // PasswordForm is the change-password form. Passwords are never sent back.
 type PasswordForm struct {
@@ -132,6 +150,7 @@ func (s *server) usersRoutes() {
 	s.mux.HandleFunc("POST "+pathUserPassword, s.requireUser(s.handlePasswordChange))
 	s.mux.HandleFunc("GET "+usersPath()+"/{id}/delete", s.requireUser(s.handleUserDeleteAsk))
 	s.mux.HandleFunc("POST "+usersPath()+"/{id}/delete", s.requireUser(s.handleUserDelete))
+	s.userManageRoutes()
 }
 
 func (s *server) usersPage(r *http.Request, me store.User) (UsersPage, error) {
@@ -154,16 +173,17 @@ func (s *server) handleUsers(w http.ResponseWriter, r *http.Request, u store.Use
 	}
 	q := r.URL.Query()
 	switch d := q.Get("done"); d {
-	case userDoneDeleted, userDonePassword:
+	case userDoneDeleted, userDonePassword, userDoneRenamed, userDoneBlocked, userDoneUnblocked:
 		p.Done = d
 	}
 	s.page(w, r, http.StatusOK, u.Username, p)
 }
 
 // targetUser reads the user the path names, or answers the request itself.
-// Deleting yourself is refused: another user must do it, so the last user
-// is never deleted (SPEC 12.12).
-func (s *server) targetUser(w http.ResponseWriter, r *http.Request, u store.User) (store.User, bool) {
+// When self is set, naming yourself is refused with it: deleting, blocking
+// or resetting yourself is another user's job, so the last unblocked user
+// always stays (SPEC 12.12).
+func (s *server) targetUser(w http.ResponseWriter, r *http.Request, u store.User, self i18n.Msg) (store.User, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		s.notFound(w, r, u)
@@ -178,15 +198,15 @@ func (s *server) targetUser(w http.ResponseWriter, r *http.Request, u store.User
 		s.notFound(w, r, u)
 		return store.User{}, false
 	}
-	if t.ID == u.ID {
-		s.page(w, r, http.StatusForbidden, u.Username, ErrorPage{Status: http.StatusForbidden, Detail: i18n.M("users.delete.self")})
+	if t.ID == u.ID && !self.IsZero() {
+		s.page(w, r, http.StatusForbidden, u.Username, ErrorPage{Status: http.StatusForbidden, Detail: self})
 		return store.User{}, false
 	}
 	return t, true
 }
 
 func (s *server) handleUserDeleteAsk(w http.ResponseWriter, r *http.Request, u store.User) {
-	t, ok := s.targetUser(w, r, u)
+	t, ok := s.targetUser(w, r, u, i18n.M("users.delete.self"))
 	if !ok {
 		return
 	}
@@ -205,7 +225,7 @@ func (s *server) handleUserDelete(w http.ResponseWriter, r *http.Request, u stor
 	if !s.readForm(w, r) {
 		return
 	}
-	t, ok := s.targetUser(w, r, u)
+	t, ok := s.targetUser(w, r, u, i18n.M("users.delete.self"))
 	if !ok {
 		return
 	}

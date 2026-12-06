@@ -180,3 +180,18 @@ func TestHashLimitedRefusesWhenAllSlotsAreTaken(t *testing.T) {
 		t.Errorf("short password: got %v, want ErrPasswordLength", err)
 	}
 }
+
+// SPEC 12.12: a reset password is long enough to sign in with, and two are
+// never the same.
+func TestRandomPassword(t *testing.T) {
+	a, b := RandomPassword(), RandomPassword()
+	if err := CheckPassword(a); err != nil {
+		t.Errorf("%d characters: %v", len(a), err)
+	}
+	if len(a) < 20 {
+		t.Errorf("only %d characters", len(a))
+	}
+	if a == b {
+		t.Error("two passwords are the same")
+	}
+}

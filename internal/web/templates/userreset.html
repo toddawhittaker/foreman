@@ -1,0 +1,25 @@
+{{define "title"}}{{t "users.reset.question" "name" .Page.User.Username}}{{end}}
+
+{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") usersPath (t "common.menu.users") "" (t "common.crumb.confirm"))}}{{end}}
+{{define "head-title"}}{{t "users.reset.question" "name" .Page.User.Username}}{{end}}
+{{define "head-nav"}}{{template "settings-tabs" "user"}}{{end}}
+
+{{define "content" -}}
+{{template "pagehead" $}}
+{{with .Page}}
+<section class="confirm">
+  <p>{{t "common.confirm.will"}}</p>
+  <ul>
+    <li>{{t "users.reset.new"}}</li>
+    <li>{{t "users.reset.signout"}}</li>
+    <li>{{t "users.reset.once"}}</li>
+  </ul>
+  <form method="post" action="{{.User.ResetPath}}" novalidate>
+    <div class="actions">
+      <a href="{{.BackPath}}">{{t "users.reset.cancel"}}</a>
+      <button type="submit" class="button button--danger" id="act-user-reset">{{t "users.reset.button"}}</button>
+    </div>
+  </form>
+</section>
+{{- end}}
+{{- end}}
