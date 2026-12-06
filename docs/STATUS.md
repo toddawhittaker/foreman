@@ -70,7 +70,8 @@ Each fails safe or is a risk the spec already accepts.
 - DESIGN "no moving controls": the Server page buttons keep their place
   in English only.
 - The Unraid template has not been run against a published image.
-- 4.13, 14.16: the VPN sidecar is untried against a live VPN (#1350).
+- 4.13, 14.16: the VPN sidecar is untried against a live VPN, and I don't
+  plan that check.
 
 ## Open gaps
 
@@ -333,7 +334,6 @@ work is in GitHub issues, not here.
   sending one webhook; `/players` with players listed; in-game `/promote`
   and `/ban` persisting; a scheduled restart waiting while a player is
   online; a pasted map string in the game client.
-- The live VPN acceptance on a separate test stack (#1350).
 - The Unraid template against a published image.
 - A native-speaker check of the translations, starting with the five
   named in the record: French and Spanish whitelist enforcement, Czech
