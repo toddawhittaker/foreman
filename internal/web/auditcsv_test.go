@@ -117,7 +117,7 @@ func TestAuditActionMenuSortedByWords(t *testing.T) {
 		{"en", "token-create chat start stop"},
 		{"de", "token-create chat start stop"},
 	} {
-		rec := hn.get(auditLogPath(), withCookie(c), withCookie(&http.Cookie{Name: LangCookie, Value: tc.lang}))
+		rec := hn.get(auditLogPath(), withCookie(c), withCookie(&http.Cookie{Name: LangCookie, Value: tc.lang})) //nolint:gosec // a request cookie in a test
 		menu := between(rec.Body.String(), `<select id="audit-action"`, "</select>")
 		var got []string
 		for _, m := range reAuditActionOption.FindAllStringSubmatch(menu, -1) {
