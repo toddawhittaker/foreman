@@ -70,6 +70,10 @@ test("two switches on the API tokens page show both toasts, the older above", { 
   await page.goto("/settings/api-tokens");
   await page.getByRole("button", { name: "Turn on MCP access" }).click();
   await expect(toasts(page)).toHaveText(["Done: Turned MCP access on."]);
+  // Read out before the next press: a result's words still in their 50 ms
+  // wait are read with the next result's, in one sentence (text.js), and
+  // that is not the carry this test is about.
+  await expect(page.locator("#announcer")).toHaveText("Done: Turned MCP access on.");
   await page.getByRole("button", { name: "Turn on REST API access" }).click();
   await expect(page.locator("#api-state")).toContainText("REST API access is on.");
   // Newest first in the region, drawn newest last: the carried one is above.
