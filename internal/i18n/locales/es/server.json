@@ -425,6 +425,7 @@
   "server.start.rcon_refused": "El juego no se inició: está cargado, pero rechazó la contraseña RCON de Foreman.",
   "server.network.unset": "FOREMAN_GAME_NETWORK debe estar definida cuando Foreman se ejecuta en un contenedor: nombra la red de Docker a la que se une el juego. Elige una red en la que esté Foreman y en la que no esté el proxy de socket de Docker.",
   "server.network.not_joined": "FOREMAN_GAME_NETWORK nombra la red «{network}», pero el contenedor de Foreman no está en ella, así que Foreman no pudo conectar con el juego. Conecta Foreman a esa red, o nombra una en la que esté.",
+  "server.network.reserved": "FOREMAN_GAME_NETWORK nombra la red «{network}», que un juego no puede usar: el juego necesita su propio sitio en una red de Docker que comparta con Foreman.",
   "server.network.no_range": "No se puede leer de Docker el rango de direcciones de la red «{network}», así que Foreman no puede comprobar que un juego en ella se mantiene alejado del proxy de socket de Docker y de FOREMAN_TRUSTED_PROXIES. Comprueba que Docker responde y vuelve a intentarlo.",
   "server.network.proxy_overlap": "La red del juego «{network}» ({subnet}) se solapa con FOREMAN_TRUSTED_PROXIES ({proxies}), así que un juego podría hacerse pasar por el proxy que inicia la sesión de los usuarios. Usa una red de juego fuera de esos rangos, o reduce FOREMAN_TRUSTED_PROXIES.",
   "server.network.shared": "Foreman no iniciará un juego en la red «{network}» mientras haya otros contenedores en ella, porque un juego podría alcanzarlos. Ahora hay en ella: {members}.",

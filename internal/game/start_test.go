@@ -243,10 +243,6 @@ func TestGameNetwork(t *testing.T) {
 	if err != nil || !c.dockerTCP || c.dockerHost != "socket-proxy" || len(c.proxies) != 1 {
 		t.Errorf("Config's DockerHost and TrustedProxies were not taken: %v", err)
 	}
-	if _, err := New(Config{Docker: r.docker, Worlds: r.worlds, Audit: r.audit, HostDataDir: r.data,
-		Network: "host"}); err == nil {
-		t.Error("FOREMAN_GAME_NETWORK=host was accepted (SPEC 14.4)")
-	}
 }
 
 // SPEC 4.4: only Foreman and this install's games may be on the game
@@ -758,5 +754,29 @@ func TestTwoWorldsAreSeparate(t *testing.T) {
 	r.waitState(a, StateStopped)
 	if st := r.c.Status(b); st.State != StateRunning {
 		t.Errorf("world b is %s after stopping a", st.State)
+	}
+}
+
+// SPEC 4.4, 7.1: a game network named host, none or container:... is
+// refused when a game is created, in a container or not, and never when
+// Foreman starts.
+func TestReservedNetworkRefusedAtCreateNotAtStart(t *testing.T) {
+	for _, name := range []string{"host", "none", "container:vpn"} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t, rigOptions{network: name, noRun: true}) // New accepts it
+			for _, inContainer := range []bool{false, true} {
+				if inContainer {
+					r.seemInContainer()
+				}
+				err := r.c.checkNetwork(context.Background())
+				var ne *NetworkError
+				if !errors.As(err, &ne) || ne.Kind != NetworkReserved || ne.Network != name {
+					t.Fatalf("in a container %v: got %v, want a %s refusal naming %q", inContainer, err, NetworkReserved, name)
+				}
+				if !strings.Contains(err.Error(), `FOREMAN_GAME_NETWORK names the "`+name+`" network`) {
+					t.Errorf("the refusal does not name the network: %q", err)
+				}
+			}
+		})
 	}
 }

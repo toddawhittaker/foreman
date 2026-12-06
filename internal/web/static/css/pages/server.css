@@ -573,7 +573,8 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   background: var(--color-secondary-hover);
 }
 
-:dir(rtl) .shortcuts > a::after {
+:dir(rtl) .shortcuts > a::after,
+:dir(rtl) .shortcuts > .shortcut--switch::after {
   transform: scaleX(-1);
 }
 
@@ -712,6 +713,11 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   vertical-align: -0.125em;
   background: currentColor;
   mask: var(--i-chevron) center / contain no-repeat;
+}
+
+/* The chevron points on, the way the text runs. */
+#act-recent-snapshots:dir(rtl)::after {
+  transform: scaleX(-1);
 }
 
 /* 8.12: the one disclosure with its chevron at the end; a full-cell target with

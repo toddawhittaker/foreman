@@ -120,11 +120,11 @@
   {{- end}}
 </section>
 <section class="panel" aria-labelledby="installed-heading" data-view="installed">
-  <div class="group__head">
+  <div class="section-head">
     {{- /* The view switch above shows the name and count; the table's caption gives a screen reader the count. */}}
     <h2 id="installed-heading" class="visually-hidden">{{t "mods.installed.heading"}}</h2>
     {{- /* Update all sits beside the heading; the portal's answer fills it in. */}}
-    <span id="mod-update-all" class="group__action"></span>
+    <span id="mod-update-all" class="section-head__action"></span>
   </div>
   {{- /* The portal's answer loads after the page, so a slow portal never holds up the list (SPEC 9.3). */}}
   <div id="mod-status" class="mod-status" role="status" hx-get="{{.StatusPath}}" hx-trigger="load" hx-swap="innerHTML">
@@ -298,7 +298,7 @@
 {{- end}}
 {{- end}}
 {{- if .Updates}}
-<span id="mod-update-all" class="group__action" hx-swap-oob="true"><a href="{{.UpdateAllPath}}" class="button" id="act-update-all">{{t "mods.status.update_all"}} <span class="count" aria-hidden="true">{{len .Updates}}</span></a></span>
+<span id="mod-update-all" class="section-head__action" hx-swap-oob="true"><a href="{{.UpdateAllPath}}" class="button" id="act-update-all">{{t "mods.status.update_all"}} <span class="count" aria-hidden="true">{{len .Updates}}</span></a></span>
 {{- end}}
 {{- range .Rows}}
 {{- if .UpdateTo}}

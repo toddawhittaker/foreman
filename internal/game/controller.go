@@ -342,9 +342,6 @@ func New(cfg Config) (*Controller, error) {
 		strings.ContainsAny(cfg.HostDataDir, ":,") {
 		return nil, fmt.Errorf("the host data directory %q must be a clean absolute path without a colon or comma", cfg.HostDataDir)
 	}
-	if err := checkNetworkName(cfg.Network); err != nil {
-		return nil, err
-	}
 	if cfg.NetworkContainer != "" && cfg.Network == "" {
 		return nil, errors.New("FOREMAN_GAME_NETWORK must be set when FOREMAN_GAME_NETWORK_CONTAINER is set")
 	}

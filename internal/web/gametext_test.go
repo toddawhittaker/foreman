@@ -54,6 +54,7 @@ var typedFailures = []error{
 	game.NotActiveError{Name: "Bravo"},
 	&game.NetworkError{Kind: game.NetworkUnset},
 	&game.NetworkError{Kind: game.NetworkNotJoined, Network: "games"},
+	&game.NetworkError{Kind: game.NetworkReserved, Network: "host"},
 	&game.NetworkError{Kind: game.NetworkNoRange, Network: "games"},
 	&game.NetworkError{Kind: game.NetworkProxyOverlap, Network: "games", Subnet: "172.20.0.0/16", Proxies: "172.20.0.0/24"},
 	&game.NetworkError{Kind: game.NetworkShared, Network: "games", Members: []game.NetworkMember{
@@ -110,6 +111,7 @@ func TestTypedFailuresNameTheirFactsInGerman(t *testing.T) {
 		{&game.ForcedStopError{World: "Alpha", Stopped: true}, []string{"Alpha"}},
 		{game.NotActiveError{Name: "Bravo"}, []string{"Bravo"}},
 		{&game.NetworkError{Kind: game.NetworkNotJoined, Network: "games"}, []string{"games", "FOREMAN_GAME_NETWORK"}},
+		{&game.NetworkError{Kind: game.NetworkReserved, Network: "host"}, []string{"host", "FOREMAN_GAME_NETWORK"}},
 		{&game.NetworkError{Kind: game.NetworkSidecarMissing, Container: "vpn"}, []string{"vpn", "FOREMAN_GAME_NETWORK_CONTAINER"}},
 		{&game.NetworkError{Kind: game.NetworkSidecarStopped, Container: "vpn"}, []string{"vpn"}},
 		{&game.NetworkError{Kind: game.NetworkSidecarHost, Container: "vpn", Network: "games"}, []string{"vpn", "games"}},

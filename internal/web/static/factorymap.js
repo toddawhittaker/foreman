@@ -108,7 +108,13 @@
       if (window.htmx) window.htmx.process(next);
       const news = document.getElementById("factorymap-news");
       const summary = next.querySelector("[data-news]");
-      if (news && summary) news.textContent = summary.textContent.replace(/\s+/g, " ").trim();
+      if (news && summary) {
+        // The left-out surfaces' names and kinds are read in the list, not run
+        // together in the live status: it ends at the count sentence.
+        const spoken = summary.cloneNode(true);
+        spoken.querySelectorAll("ul").forEach((ul) => ul.remove());
+        news.textContent = spoken.textContent.replace(/\s+/g, " ").trim();
+      }
       // Focus moves after start, which unhides the zoom buttons.
       start(next);
       if (at) {

@@ -22,6 +22,7 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/docker"
+	"github.com/toddawhittaker/foreman/internal/game/gametest"
 	"github.com/toddawhittaker/foreman/internal/savefile"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
@@ -68,7 +69,10 @@ type gameEnv struct {
 
 func newGameEnv(t *testing.T) *gameEnv {
 	t.Helper()
-	root := repoRoot(t)
+	root, err := gametest.RepoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
 	host := os.Getenv("DOCKER_HOST")
 	if host == "" {
 		host = "unix:///var/run/docker.sock"
@@ -102,24 +106,6 @@ func newGameEnv(t *testing.T) *gameEnv {
 		t.Fatal(err)
 	}
 	return &gameEnv{data: data, docker: dc, worlds: m, audit: &memAudit{}, run: run, uid: os.Getuid(), gid: os.Getgid()}
-}
-
-func repoRoot(t *testing.T) string {
-	t.Helper()
-	dir, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			t.Fatal("go.mod not found above the test's folder")
-		}
-		dir = parent
-	}
 }
 
 // requireImage fails when the image is not already on this host (make

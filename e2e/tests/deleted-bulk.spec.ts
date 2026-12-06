@@ -77,6 +77,34 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+// The line under a world's title row ("Removed for good on ...") is plain body
+// text, not the faint help style a paragraph right after a section head gets
+// (DESIGN 2, 8.3). A probe paragraph after the table, which no help rule
+// reaches, is what plain body text looks like here.
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [360, 1280]) {
+    test(`the purge line is plain body text (${theme}, ${width} px)`, async ({ page, foreman }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 800 });
+      await seedDeleted(page, foreman);
+      const line = panel(page, "Alpha").locator(".deleted-world__head + p");
+      const looks = await line.evaluate((el) => {
+        const probe = document.createElement("p");
+        probe.textContent = el.textContent;
+        el.closest("section")!.append(probe);
+        const pick = (e: Element) => {
+          const s = getComputedStyle(e);
+          return { color: s.color, fontSize: s.fontSize, fontWeight: s.fontWeight, lineHeight: s.lineHeight, maxWidth: s.maxWidth, marginTop: s.marginTop, marginBottom: s.marginBottom };
+        };
+        const out = { line: pick(el), plain: pick(probe) };
+        probe.remove();
+        return out;
+      });
+      expect(looks.line).toEqual(looks.plain);
+    });
+  }
+}
+
 test("tick two worlds and restore them; back on Deleted worlds with a link to each", async ({ page, foreman }) => {
   await seedDeleted(page, foreman);
   const bar = page.locator("[data-select-bar]");

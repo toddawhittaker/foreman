@@ -440,6 +440,7 @@
   "server.start.rcon_refused": "Gra się nie uruchomiła: jest już w grze, ale odrzuciła hasło RCON Foremana.",
   "server.network.unset": "FOREMAN_GAME_NETWORK musi być ustawione, gdy Foreman działa w kontenerze: wskazuje ono sieć Dockera, do której dołącza gra. Należy wybrać sieć, w której jest Foreman, a nie ma proxy gniazda Dockera.",
   "server.network.not_joined": "FOREMAN_GAME_NETWORK wskazuje sieć „{network}”, ale kontenera Foremana w niej nie ma, więc Foreman nie mógł połączyć się z grą. Należy podłączyć Foremana do tej sieci albo wskazać sieć, w której jest.",
+  "server.network.reserved": "FOREMAN_GAME_NETWORK wskazuje sieć „{network}”, której gra nie może używać: gra potrzebuje własnego miejsca w sieci Dockera wspólnej z Foremanem.",
   "server.network.no_range": "Nie można odczytać z Dockera zakresu adresów sieci „{network}”, więc Foreman nie może sprawdzić, czy gra w niej nie dosięgnie proxy gniazda Dockera ani FOREMAN_TRUSTED_PROXIES. Należy sprawdzić, czy Docker odpowiada, a potem spróbować ponownie.",
   "server.network.proxy_overlap": "Sieć gry „{network}” ({subnet}) pokrywa się z FOREMAN_TRUSTED_PROXIES ({proxies}), więc gra mogłaby podszyć się pod proxy, które loguje użytkowników. Należy użyć sieci gry spoza tych zakresów albo zawęzić FOREMAN_TRUSTED_PROXIES.",
   "server.network.shared": "Foreman nie uruchomi gry w sieci „{network}”, dopóki są w niej inne kontenery, bo gra mogłaby się z nimi połączyć. Obecnie są w niej: {members}.",

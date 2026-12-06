@@ -125,6 +125,16 @@ func (e *gameEnv) runCatalogue(t *testing.T, tag, fixture, version string) {
 		// running game, as the captures did (testdata README, 10). The
 		// kernel kills each restart while it loads.
 		before := e.inspect(t, id)
+		// A docker exec reaches whichever run the container holds then, so
+		// the kill below checks it is still this run, by its start time.
+		// Factorio 2.0.77 hangs for good on a TERM in its first
+		// milliseconds, so a TERM that reached a restart would stop the
+		// crash loop.
+		startOut, err := exec.CommandContext(context.Background(), "docker", "exec", before.ID, "cut", "-d", " ", "-f", "22", "/proc/1/stat").CombinedOutput() //nolint:gosec // fixed arguments on the test's own container
+		runStart := strings.TrimSpace(string(startOut))
+		if err != nil || runStart == "" {
+			t.Fatalf("reading the game's start time: %v: %s", err, startOut)
+		}
 		e.dockerCLI(t, "update", "--memory", "96m", "--memory-swap", "96m", ContainerName(id))
 		// Docker sets the memory limit before the swap limit, so on a host
 		// with swap the running game can move to swap and live on. Ending
@@ -138,7 +148,7 @@ func (e *gameEnv) runCatalogue(t *testing.T, tag, fixture, version string) {
 		}
 		if sameRun() {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			out, err := exec.CommandContext(ctx, "docker", "exec", before.ID, "sh", "-c", "kill -TERM 1").CombinedOutput() //nolint:gosec // fixed arguments on the test's own container
+			out, err := exec.CommandContext(ctx, "docker", "exec", before.ID, "sh", "-c", `[ "$(cut -d " " -f 22 /proc/1/stat)" != "`+runStart+`" ] || kill -TERM 1`).CombinedOutput() //nolint:gosec // fixed arguments on the test's own container
 			cancel()
 			if err != nil {
 				// The runtime can lose the process's namespaces before Docker

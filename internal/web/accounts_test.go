@@ -323,29 +323,6 @@ func TestCrossOriginPostsAreRefused(t *testing.T) {
 	hn.wantRedirect(hn.post(PathSignIn, signInForm("alice", testPassword), same), PathServer)
 }
 
-func TestSweepOnceRemovesIdleSessions(t *testing.T) {
-	hn := newHarness(t, nil)
-	u := hn.addUser("alice", testPassword)
-	ctx := context.Background()
-	old := hn.clock.Now().Add(-48 * time.Hour)
-	if err := hn.store.CreateSession(ctx, "old", u.ID, old); err != nil {
-		t.Fatal(err)
-	}
-	if err := hn.store.CreateSession(ctx, "fresh", u.ID, hn.clock.Now()); err != nil {
-		t.Fatal(err)
-	}
-	hn.generalServer().sweepOnce(ctx, 24*time.Hour)
-	if _, _, found, _ := hn.store.SessionUser(ctx, "old"); found {
-		t.Error("the idle session survived the sweep")
-	}
-	if _, _, found, _ := hn.store.SessionUser(ctx, "fresh"); !found {
-		t.Error("the sweep removed a live session")
-	}
-	if !strings.Contains(hn.logs.String(), `"count":1`) {
-		t.Errorf("sweep did not log its count: %s", hn.logs.String())
-	}
-}
-
 // SPEC 12.3: with FOREMAN_PUBLIC_URL set, setup is accepted only from a
 // page at the public URL's host, a literal IP address or localhost, so a
 // page that rebinds its own name to Foreman's address cannot create the

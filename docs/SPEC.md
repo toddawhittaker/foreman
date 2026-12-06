@@ -113,7 +113,8 @@ snapshots, and the app database. Its layout is in section 5.2. (P0)
 app settings, notification settings, the audit log, which world is
 active (a table of world ids, so that several could be active later), the
 record of a switch in progress (7.10), and each world's unfinished mod plan
-(9.14: the names of the mods picked, nothing else; ADR 0021). It never holds
+(9.14: the names of the mods picked and any pinned versions, nothing else;
+ADR 0046). It never holds
 other game data: saves, mods and game settings live only in world
 directories. (P0)
 
@@ -260,7 +261,8 @@ creates or connects networks (14.3). (P0)
 
 - Outside a container (local development and tests) the setting is
   optional, unless a VPN sidecar is set (4.13), and the game joins
-  Docker's default `bridge`.
+  Docker's default `bridge`. The names `host`, `none` and `container:...`
+  are refused there too, when a game is created.
 - Inside a container the setting is required; there is no automatic pick.
   Foreman refuses to create a game, and says what to change, when:
   - it cannot find its own container (by ID or hostname) while it can tell
@@ -1566,6 +1568,11 @@ a copy of a save (8.16). (P1)
   (`force.get_chunk_chart`), plus building outlines by category from the
   same run. Games from 2.0.61; a 1.1 or older 2.0 world says "not
   supported".
+- **Limits are named.** The helper stops charting at its size cap and lists
+  at most 300 surfaces (14.6). The page names each surface left off by
+  either limit, with its kind, and says "at least" when the list is full,
+  because later surfaces are then not scanned. A surface drawn only in part
+  is marked, on the list and on its caption.
 - **Categories** are fixed and come from the engine's prototype type, so a
   modded building lands in one too: belts and inserters, production,
   power, fluids, rail, defence, logistic network and storage, and other.
@@ -2966,9 +2973,14 @@ of the `mod-settings.dat` its form was drawn from, and is refused as
 changed when the file no longer matches. (P0)
 
 9.14. **The plan is worked out, not stored.** Foreman saves, per world,
-only the names of the mods picked with "+", at most 500 (3.4, ADR 0021).
-A favorite's picks hold names only too; keeping its pinned versions is
-issue #1421. Each
+the names of the mods picked with "+", at most 500, and for each the
+release pinned for it, if any (3.4, ADR 0046, which supersedes ADR 0021).
+Generate from a favorite saves the favorite's pins with its picks when the
+world is on the favorite's game line (5.12), and a version chosen on the
+review page is saved with its pick; choosing "newest" clears it. A pick with
+no pin, which is every pick saved before pins were kept, gets the newest
+release that fits. A pin that no longer fits, such as after the world moves
+to another game line, shows on the review as a conflict. Each
 time the panel is drawn the tree is worked out again, so removing a pick
 also drops every dependency nothing else needs, and a dependency has no
 remove button of its own. The install button counts the recommended mods that are ticked apart from the others ("Install 3 mods and 10 recommended"), and its label follows each tick; in Generate's step 2 the same button reads "Next: Mod settings" (5.6). When the install is accepted, the mods it
@@ -3680,10 +3692,13 @@ they were created. (P1)
   provider. A posted form from them is refused, because a password would let
   them past the proxy.
 - **No reset in the UI.** A forgotten password is reset on the host with
-  `foreman reset-password <username>`, run with `docker exec -i`. It reads
-  the first line of standard input as the new password (at least 12
-  characters), never prints it, ends that user's sessions and refuses a
-  user without a password. It is recorded as `password-change` by `system`,
+  `foreman reset-password <username>`. Run with `docker exec -it`, it asks
+  for the password and does not echo what is typed; run with `docker exec
+  -i` and a pipe or file, it reads the first line of standard input without
+  asking. Either way the password has at least 12 characters, and input
+  past the length limit is refused and discarded, never left for the host's
+  shell. The command never prints the password, ends that user's sessions
+  and refuses a user without a password. It is recorded as `password-change` by `system`,
   with the user's name as the detail. (my ruling, 2026-11-18.)
 - Users are not in MCP (21.7).
 

@@ -128,3 +128,36 @@ func (c *countingReader) Read(p []byte) (int, error) {
 	c.n += len(p)
 	return len(p), nil
 }
+
+// A surface the limits stopped partway is flagged, and charted surfaces they
+// kept off the map are listed, so the page can say what is missing (SPEC
+// 5.16). A manifest without either field is a whole map.
+func TestParseManifestReadsWhatTheLimitsLeftOut(t *testing.T) {
+	cut := strings.Replace(goodSurface, `"entities_truncated":false`, `"entities_truncated":false,"chart_truncated":true`, 1)
+	body := strings.Replace(manifestWith(cut), `]}`,
+		`],"left_out":[{"index":7,"name":"platform-7","kind":"platform"},{"index":3,"name":"Fulgora orbit","kind":"surface"}]}`, 1)
+	m, err := ParseManifest(strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !m.Surfaces[0].ChartTruncated {
+		t.Error("chart_truncated was not read")
+	}
+	want := []ManifestLeftOut{{7, "platform-7", "platform"}, {3, "Fulgora orbit", "surface"}}
+	if fmt.Sprint(m.LeftOut) != fmt.Sprint(want) {
+		t.Errorf("left out %+v, want %+v", m.LeftOut, want)
+	}
+
+	m, err = ParseManifest(strings.NewReader(manifestWith(goodSurface)))
+	if err != nil || m.Surfaces[0].ChartTruncated || len(m.LeftOut) != 0 {
+		t.Errorf("a whole map: %+v, %v", m, err)
+	}
+	full := make([]string, MaxSurfaces)
+	for i := range full {
+		full[i] = fmt.Sprintf(`{"index":%d,"name":"p","kind":"platform"}`, i+10)
+	}
+	body = strings.Replace(manifestWith(goodSurface), `]}`, `],"left_out":[`+strings.Join(full, ",")+`]}`, 1)
+	if _, err := ParseManifest(strings.NewReader(body)); err != nil {
+		t.Errorf("%d surfaces left out: %v", MaxSurfaces, err)
+	}
+}

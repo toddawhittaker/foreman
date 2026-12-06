@@ -16,7 +16,7 @@
   <input type="hidden" name="rule" value="{{.}}" disabled data-rule>
   {{- end}}
   {{- /* One shortcut ticks every world's automatic snapshots; the world headings carry only the world and its size, so the page has one such button. */}}
-  <div class="group__head">
+  <div class="section-head">
     <h2 id="list-heading">{{t "worlds.allsnapshots.list"}}</h2>
     <button type="submit" class="button" id="select-automatic" name="select" value="{{.SelectAll}}" formaction="{{.SelectPath}}" hx-post="{{.SelectPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>{{t "worlds.snapshots.select_automatic"}}</button>
   </div>
@@ -36,7 +36,7 @@
   </div>
   {{- range .Groups}}{{$name := .WorldName}}
   <section class="group" aria-labelledby="world-{{.WorldID}}">
-    <div class="group__head">
+    <div class="section-head">
       <h3 id="world-{{.WorldID}}">{{if .Known}}<a href="{{$.Page.WorldPath .WorldID}}">{{.WorldName}}</a>{{else}}{{t "worlds.allsnapshots.deleted_world" "world" .WorldName}}{{end}}</h3>
       <p class="hint">{{tHTML "worlds.allsnapshots.world_adds" "size" (nowrap (bytes .Adds))}}</p>
     </div>

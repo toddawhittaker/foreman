@@ -1006,18 +1006,18 @@ ol.plan-steps > li:not(:last-child)::after {
 
 /* Drawn tighter so heading, count and button share a line at 390 px. */
 @media (max-width: 39.99rem) {
-  .group__head:has(> #mod-update-all) {
+  .section-head:has(> #mod-update-all) {
     flex-wrap: nowrap;
     gap: var(--space-2);
   }
 
-  .group__head:has(> #mod-update-all) > h2 {
+  .section-head:has(> #mod-update-all) > h2 {
     min-inline-size: 0;
   }
 }
 
 @container (max-width: 17rem) {
-  .group__head:has(> #mod-update-all) {
+  .section-head:has(> #mod-update-all) {
     flex-wrap: wrap;
   }
 }
@@ -1418,7 +1418,7 @@ a.mod-title:hover {
   grid-column: 1 / -1;
 }
 
-#main section[data-view="installed"].panel > .group__head {
+#main section[data-view="installed"].panel > .section-head {
   grid-column: 2;
   grid-row: 1;
   align-self: start;
@@ -1435,17 +1435,17 @@ a.mod-title:hover {
   align-self: center;
 }
 
-#main section[data-view="installed"].panel > .group__head > .group__action:not(:empty) {
+#main section[data-view="installed"].panel > .section-head > .section-head__action:not(:empty) {
   margin-inline-start: var(--space-4);
 }
 
 @container (max-width: 17rem) {
-  #main section[data-view="installed"].panel > :is(.group__head, #mod-status) {
+  #main section[data-view="installed"].panel > :is(.section-head, #mod-status) {
     grid-column: 1 / -1;
     grid-row: auto;
   }
 
-  #main section[data-view="installed"].panel > .group__head > .group__action:not(:empty) {
+  #main section[data-view="installed"].panel > .section-head > .section-head__action:not(:empty) {
     margin-inline-start: 0;
   }
 }

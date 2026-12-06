@@ -182,6 +182,55 @@ test("the surfaces are listed and choosing one shows its picture", async ({ page
   await expect(ui.base(page)).not.toHaveAttribute("alt", /^$/);
 });
 
+// ---------------------------------------------------------------- the size limit's note
+
+// SPEC 5.16, 14.6: the helper mod stops at its size limits. What they keep off the map is named in a note
+// by the names the surface list shows, and the surface drawn only in part says so. A whole map has none.
+const limitNote = (p: Page) => p.locator("#fm-limit-note");
+
+test("a whole map has no size-limit note", async ({ page }) => {
+  await page.goto(base);
+  await draw(page);
+  await expect(limitNote(page)).toHaveCount(0);
+  await expect(page.locator("#fm-partly")).toHaveCount(0);
+});
+
+test("a map cut by the size limit names the surfaces left off and the one drawn in part", { tag: "@looks" }, async ({ page, fakeGame }) => {
+  const g = fakeGame as FakeGame;
+  await g.call("/preview-mode", { mode: "map-cut" });
+  try {
+    await page.goto(base);
+    await draw(page);
+  } finally {
+    await g.call("/preview-mode", { mode: "ok" });
+  }
+  // The note arrives with the drawing, in the live region, with no reload.
+  const note = limitNote(page);
+  await expect(note).toContainText("Note: The factory map reached its size limit, so it is not complete.");
+  await expect(note).toContainText("Only part of platform-1 is drawn.");
+  await expect(note).toContainText("2 more charted surfaces are not drawn:");
+  // The live status says the count sentence and stops: the left-out names and kinds are in the list, not run together in the speech.
+  const news = page.locator("#factorymap-news");
+  await expect(news).toHaveText(/2 more charted surfaces are not drawn:$/);
+  await expect(news).not.toContainText("platform-3");
+  await expect(news).not.toContainText("Lab");
+  await expect(news).not.toContainText("orbit");
+  await expect(news).not.toContainText("space platform");
+  // The fake names one surface with markup, which is shown as text, never as markup.
+  const items = note.getByRole("listitem");
+  await expect(items).toHaveText([/^platform-3\s+space platform$/, /^<b>Lab<\/b> & orbit\s+surface$/]);
+  await expect(note.locator("b")).toHaveCount(0);
+  // The planet was drawn whole; the platform's own caption says it is drawn in part.
+  await expect(note).not.toContainText("nauvis");
+  await expect(page.locator("#fm-partly")).toHaveCount(0);
+  await ui.surfaces(page).getByRole("link", { name: /platform-1/ }).click();
+  await expect(page.locator("#fm-partly")).toHaveText(/Only part of this surface is drawn/);
+  await checkPage(page);
+  // It is kept with the drawing: a fresh page view still says it.
+  await page.reload();
+  await expect(limitNote(page)).toContainText("platform-3");
+});
+
 test("the wheel zooms by 1.15 a notch around the pointer and stops at the fitted size", { tag: "@looks" }, async ({ page }) => {
   await page.goto(base);
   await draw(page);

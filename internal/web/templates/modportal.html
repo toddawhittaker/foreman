@@ -139,7 +139,7 @@
 {{/* The world's unfinished plan beside the results: each picked mod with what it needs under it (SPEC 9.2). On a phone it follows the results and holds to the bottom of the screen once it has a mod. Takes PlanPanel. */}}
 {{define "plan-panel" -}}
 <section class="panel plan-panel{{if not .Picks}} plan-panel--empty{{end}}{{if .Step}} plan-panel--step{{end}}" id="plan-panel" aria-labelledby="plan-heading">
-  <div class="group__head plan-panel__head" data-flip="plan-head">
+  <div class="section-head plan-panel__head" data-flip="plan-head">
     <h2 id="plan-heading" tabindex="-1">{{t "mods.plan_panel.heading"}}</h2>
     {{- with .Picks}}<span class="count" aria-hidden="true">{{if and $.Count (not $.Unreachable)}}{{$.Count}}{{else}}{{len .}}{{end}}</span>{{end}}
   </div>

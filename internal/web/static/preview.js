@@ -11,7 +11,10 @@
 // Terrain fields beside the map, so a change there redraws it in place.
 // While a "Show resource amounts" box is ticked, the large view's or the One
 // planet picture's, the amounts of the planet shown in that place are asked
-// for once the picture is there, and its patches labelled.
+// for once the picture is there, and its patches labelled (previewamounts.js).
+// A download that asks for amounts or territories is prepared first
+// (previewprep.js), and one planet can be drawn from a real game
+// (previewchart.js); both load before this file.
 // It starts once the form is in (generateshared.js).
 window.foremanGenerate.whenForm(() => {
   const { setBusy, isBusy, isRefresh } = window.foremanGenerate;
@@ -21,6 +24,7 @@ window.foremanGenerate.whenForm(() => {
   if (!formEl() || !button()) return;
   const path = button().getAttribute("formaction");
   const pause = 800;
+  const el = (id) => document.getElementById(id);
 
   // One kind of request on its way at a time, the newest winning: a start
   // or a drop aborts the one on its way, and its reply, come late, is
@@ -99,34 +103,37 @@ window.foremanGenerate.whenForm(() => {
   loadPictures(document);
   document.body.addEventListener("htmx:afterSettle", () => loadPictures(document));
 
-  // Only the newest words are said: a later announcement or status text
-  // cancels one still waiting, so older news never overwrites newer.
-  let saying = 0;
-  // News a count's start owes the newer words said in the same moment: a
-  // planet's name or "Map preview ready." must not hide that a count began.
-  let alsoSaid = "";
-  // News owed until it is said: a download's end that newer words would hide.
-  let owed = "";
-  // The words announce() is about to say, so a count that ends first can withdraw them.
-  let waitingSaid = "";
+  // What the announcer is saying, shared with the amounts and the downloads.
+  const voice = {
+    // Only the newest words are said: a later announcement or status text
+    // cancels one still waiting, so older news never overwrites newer.
+    saying: 0,
+    // News a count's start owes the newer words said in the same moment: a
+    // planet's name or "Map preview ready." must not hide that a count began.
+    alsoSaid: "",
+    // News owed until it is said: a download's end that newer words would hide.
+    owed: "",
+    // The words announce() is about to say, so a count that ends first can withdraw them.
+    waitingSaid: "",
+  };
   // Unseen news repeats words already shown elsewhere in the open view, so its
   // length cannot move the stage below the status line (SPEC 5.6).
   function announce(said, unseen) {
-    if (alsoSaid) said += (/[.…!?]$/.test(said) ? " " : ". ") + alsoSaid;
-    if (owed && !said.includes(owed)) said += (/[.…!?]$/.test(said) ? " " : ". ") + owed;
+    if (voice.alsoSaid) said += (/[.…!?]$/.test(said) ? " " : ". ") + voice.alsoSaid;
+    if (voice.owed && !said.includes(voice.owed)) said += (/[.…!?]$/.test(said) ? " " : ". ") + voice.owed;
     // Outside an open modal dialog the page is inert, so the dialog says it itself.
     const target = dialog && dialog.open ? document.getElementById(unseen ? "large-prep-news" : "large-status") : document.getElementById("announcer");
-    clearTimeout(saying);
+    clearTimeout(voice.saying);
     if (!target) return;
     target.textContent = "";
-    waitingSaid = said;
-    saying = setTimeout(() => { target.textContent = said; owed = ""; waitingSaid = ""; }, 50);
+    voice.waitingSaid = said;
+    voice.saying = setTimeout(() => { target.textContent = said; voice.owed = ""; voice.waitingSaid = ""; }, 50);
   }
   function largeStatus(text) {
-    clearTimeout(saying);
+    clearTimeout(voice.saying);
     // Owed news is said with it, as this line replaces what was waiting.
-    document.getElementById("large-status").textContent = owed && !text.includes(owed) ? `${text} ${owed}` : text;
-    owed = "";
+    document.getElementById("large-status").textContent = voice.owed && !text.includes(voice.owed) ? `${text} ${voice.owed}` : text;
+    voice.owed = "";
   }
 
   // A working bar's spot under its box or on its held line: idle, it keeps its room unseen (DESIGN 8.8).
@@ -143,9 +150,9 @@ window.foremanGenerate.whenForm(() => {
     const ready = tr("js.generate.preview_ready");
     const said = document.getElementById("large-status");
     if (on && said && said.textContent.startsWith(ready)) said.textContent = "";
-    if (on && waitingSaid.startsWith(ready)) {
-      clearTimeout(saying);
-      waitingSaid = "";
+    if (on && voice.waitingSaid.startsWith(ready)) {
+      clearTimeout(voice.saying);
+      voice.waitingSaid = "";
     }
     const slot = document.getElementById("preview");
     if (slot) slot.setAttribute("aria-busy", on ? "true" : "false");
@@ -237,21 +244,6 @@ window.foremanGenerate.whenForm(() => {
     if (on) url.searchParams.set(name, "1");
     else url.searchParams.delete(name);
     return url.pathname + url.search;
-  }
-
-  // While the page's box is ticked, every download asks for the amounts, and
-  // a planet with none held yet is counted when it is clicked (SPEC 5.6).
-  function amountDownloads() {
-    const on = Boolean(el("preview-amounts") && pageAmounts);
-    const zip = zipLink();
-    // The star map has no amounts to ask for.
-    document.querySelectorAll("#preview li a.download:not([data-starmap])").forEach((a) => {
-      a.setAttribute("href", askFor(a.href, "amounts", on));
-      nameDownload(a);
-    });
-    if (!zip) return;
-    zip.setAttribute("href", askFor(zip.href, "amounts", on));
-    (zip.querySelector("[data-label]") || zip).textContent = on ? zip.dataset.amounts : zip.dataset.plain;
   }
 
   // What the server holds, as it marked it on the section and as counts made since add to it.
@@ -387,6 +379,7 @@ window.foremanGenerate.whenForm(() => {
     endPrep(tr("js.preview.prepare_canceled"));
     swap(fresh);
     keepPageAmounts();
+    territoryDownloads();
     large.offerStarMap();
     const after = terrBox();
     if (ticked !== null && after && after.checked !== ticked) {
@@ -424,88 +417,6 @@ window.foremanGenerate.whenForm(() => {
     if (say) announce(error ? words(error) : tr("js.generate.preview_ready"));
   }
 
-  // The real-game picture (SPEC 5.6, 14.3): one planet drawn from a real game
-  // on request, in the preview's turn. While it draws the form's actions wait,
-  // as they do for Preview map, and the section is busy; a new draw or a change
-  // of settings drops it. The result is said once. It takes the fast
-  // picture's place until "Back to the fast preview".
-  const chartActions = "#preview-button, #generate-button, #generate-default, #newmap-save, #preview-chart-button";
-  const charted = newest();
-  function chartBusy(on) {
-    const wait = el("preview-chart-wait");
-    if (wait) wait.hidden = !on;
-    const slot = el("preview");
-    if (slot) slot.setAttribute("aria-busy", on ? "true" : "false");
-    setBusy(chartActions, on);
-  }
-  function endChart() {
-    if (!charted.pending) return;
-    charted.drop();
-    chartBusy(false);
-  }
-  function fastShown(on) {
-    const list = document.querySelector("#preview section > ul.pictures");
-    // The list's own display outranks the hidden attribute.
-    if (list) list.style.display = on ? "" : "none";
-    const offer = el("preview-chart-offer");
-    if (offer) offer.hidden = !on;
-  }
-  // A busy action does nothing while the picture draws.
-  document.addEventListener("click", (e) => {
-    if (charted.pending && e.target.closest && e.target.closest(chartActions)) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    }
-  }, true);
-  document.addEventListener("click", async (e) => {
-    if (!e.target.closest) return;
-    if (e.target.closest("#preview-chart-back")) {
-      el("preview-chart").replaceChildren();
-      fastShown(true);
-      // The button pressed is gone, so focus goes to the one that drew the picture.
-      const draw = el("preview-chart-button");
-      if (draw) draw.focus();
-      return;
-    }
-    if (!e.target.closest("#preview-chart-button") || charted.pending) return;
-    const box = el("preview-chart-box");
-    const body = new URLSearchParams(new FormData(formEl()));
-    body.set("planet", box.dataset.planet);
-    const req = charted.start();
-    el("preview-chart").replaceChildren();
-    chartBusy(true);
-    const wait = el("preview-chart-wait");
-    if (wait) announce(words(wait));
-    let html = "";
-    try {
-      html = await inTurn(box.dataset.path, body, req.signal);
-    } catch {
-      if (req.signal.aborted) return;
-    }
-    if (req.stale()) return;
-    req.done();
-    chartBusy(false);
-    const slot = el("preview-chart");
-    const reply = html && new DOMParser().parseFromString(html, "text/html").getElementById("chart-reply");
-    if (!reply) {
-      // The server sent the box, so its bold word and its words are in the
-      // page's language. An alert added after load is often missed (VoiceOver
-      // on iOS), so the announcer says the box once and the box has no role.
-      slot.replaceChildren(el("preview-chart-failed").content.cloneNode(true));
-      announce(words(slot.querySelector(".message")));
-      return;
-    }
-    slot.replaceChildren(...reply.childNodes);
-    if (slot.querySelector("img")) {
-      fastShown(false);
-      el("preview-chart-back").focus();
-      announce(box.dataset.ready);
-      return;
-    }
-    const error = slot.querySelector(".message");
-    if (error) announce(words(error));
-  });
-
   // The newest previewed seed, for a seed box that had focus when it came.
   let seedToFill = "";
   function fillSeed(seed, value) {
@@ -520,14 +431,6 @@ window.foremanGenerate.whenForm(() => {
     seedToFill = "";
     if (value && seed.value.trim() === "") fillSeed(seed, value);
   });
-
-  // A new section brings the page's amounts box unticked; it shows the choice made.
-  function keepPageAmounts() {
-    const box = el("preview-amounts");
-    if (box) box.checked = pageAmounts;
-    amountDownloads();
-    territoryDownloads();
-  }
 
   const words = (node) => node.textContent.replace(/\s+/g, " ").trim();
   const pictureLink = (planet) => document.querySelector(`#preview a.picture[data-planet="${CSS.escape(planet)}"]`);
@@ -646,10 +549,7 @@ window.foremanGenerate.whenForm(() => {
   document.addEventListener("input", (e) => { if (counts(e.target)) soon(); });
   document.addEventListener("change", (e) => {
     if (e.target.id === "preview-amounts") {
-      pageAmounts = e.target.checked;
-      if (pageAmounts) amounts(places.page);
-      else clearAmounts(places.page);
-      amountDownloads();
+      pageTicked(e.target.checked);
       return;
     }
     if (e.target.id === "preview-territories") {
@@ -711,6 +611,7 @@ window.foremanGenerate.whenForm(() => {
     const all = el("preview-view-all");
     if (all) showAll = all.checked;
     keepPageAmounts();
+    territoryDownloads();
     territories(false);
     amounts();
     // As a draw's reply does: the open view shows the new picture, never the old section's.
@@ -725,456 +626,6 @@ window.foremanGenerate.whenForm(() => {
     // A redraw that ends while Preview map runs leaves that preview to finish.
     if (state.refreshing === 0 && !isBusy(button())) soon();
   });
-
-  // The page's language, for the labels' numbers, and an element by its id.
-  const lang = document.documentElement.lang || undefined;
-  const el = (id) => document.getElementById(id);
-
-  // One planet's resource amounts (SPEC 5.6), in two places, each with its
-  // own box, off on load and kept while the page lives: the large view, and
-  // the One planet picture on the page. Ticked, the planet shown there is
-  // counted once its picture is there, so the picture never waits. A draw or
-  // a change of settings clears both places; another planet, unticking or
-  // closing the view clears only the place it happens in. Each place speaks
-  // only while it is shown: the page is hidden behind the open view, so a
-  // page count that lands meanwhile is shown, not said. The server keeps
-  // what it counted, so going back is quick.
-  const amountsPath = path + "/resources";
-  let pageAmounts = false; // the page's box, which each new section brings unticked
-  const largeMap = () => document.querySelector("#large-view .map");
-  const viewOpen = () => Boolean(dialog && dialog.open);
-  // Each place's elements, and its count: the request on its way, the planet
-  // shown, failed or on its way, and the labels placed on its map. "unsaid" is
-  // read only for the page: it is the one place the open view can hide, so its
-  // count is said when the view closes.
-  const newCount = () => ({ counted: newest(), asked: "", labelled: null, sizes: new Map(), saying: 0, unsaid: false });
-  const places = {
-    large: {
-      box: "large-amounts", bar: "large-amounts-bar", counting: "large-amounts-work", text: "large-counting-text",
-      slot: "large-amounts-result", news: "large-amounts-news", status: "large-status", overlays: "#large-view .resources",
-      shown: viewOpen,
-      // The star map has no planet to count.
-      planet: () => (state.starShown ? "" : state.viewing || firstPlanet()),
-      map: () => largeMap(),
-      ...newCount(),
-    },
-    page: {
-      box: "preview-amounts", bar: "preview-amounts-bar", counting: "preview-amounts-work", text: "preview-counting-text",
-      slot: "preview-amounts-result", news: "preview-amounts-news", status: "announcer", overlays: "#preview .resources",
-      shown: () => !viewOpen(),
-      // The box is there only while one planet is shown.
-      planet: () => { const one = document.querySelector("#preview a.picture[data-planet]"); return one ? one.dataset.planet : ""; },
-      map: (planet) => { const link = pictureLink(planet); return link && link.querySelector(".map"); },
-      ...newCount(),
-    },
-  };
-  const place = () => (viewOpen() ? places.large : places.page);
-  const ticked = (at) => { const box = el(at.box); return Boolean(box && box.checked); };
-
-  function counting(at, on) {
-    working(at.counting, on);
-  }
-
-  // Clears one place; the other keeps its own count, labels and list.
-  function clearAmounts(at) {
-    const slot = el(at.slot);
-    // The Try again button or the list's summary goes with the slot, so focus goes back to the box.
-    if (slot && slot.contains(document.activeElement)) el(at.box).focus();
-    if (slot) slot.replaceChildren();
-    if (at === places.large) {
-      large.hideToast();
-      const text = el("large-amounts-text");
-      if (text && text.contains(document.activeElement)) el(at.box).focus();
-      if (text) text.replaceChildren();
-    }
-    counting(at, false);
-    const news = el(at.news);
-    if (news) news.textContent = "";
-    // Its status line, still about this count, says nothing now.
-    const said = el(at.status);
-    const bar = el(at.bar);
-    const line = el(at.text);
-    if (said && bar && line && [bar.dataset.ready, words(line)].includes(said.textContent)) {
-      if (at.shown()) clearTimeout(saying);
-      said.textContent = "";
-    }
-    clearTimeout(at.saying);
-    at.unsaid = false;
-    at.counted.drop();
-    at.asked = "";
-    document.querySelectorAll(at.overlays).forEach((o) => o.remove());
-    if (at.labelled && at.labelled !== largeMap()) resized.unobserve(at.labelled);
-    at.labelled = null;
-    at.sizes = new Map();
-  }
-
-  async function amounts(at = place()) {
-    const planet = at.planet();
-    const slot = el(at.slot);
-    if (!ticked(at) || waiting || !slot || !planet || !pictureLink(planet)) return;
-    // The page does not count behind the open view; the view's close asks again.
-    if (!at.shown()) return;
-    if (at.asked === planet) return; // shown, failed, or on its way
-    clearAmounts(at);
-    at.asked = planet;
-    const req = at.counted.start();
-    counting(at, true);
-    // Said once as it starts (SPEC 17.15); the bar beside it is only seen.
-    const startSaid = words(el(at.text));
-    announce(startSaid);
-    // A draw or a step that follows in this moment says it as well (SPEC 17.15).
-    alsoSaid = startSaid;
-    queueMicrotask(() => { alsoSaid = ""; });
-    const body = new URLSearchParams(new FormData(formEl()));
-    body.set("planet", planet);
-    // It counts no longer and its message says why, so its start sentence, shown
-    // or on its way, goes; said late, it would grow the status line and move the
-    // stage (SPEC 5.6). News said with it stays, and is said now, before the message.
-    const unsayStart = () => {
-      const said = el(at.status);
-      const without = (text) => text.replace(startSaid, "").replace(/\s+/g, " ").trim();
-      if (said && at.shown() && waitingSaid.includes(startSaid)) {
-        clearTimeout(saying);
-        said.textContent = without(waitingSaid);
-        waitingSaid = "";
-        owed = "";
-      } else if (said && said.textContent.includes(startSaid)) said.textContent = without(said.textContent);
-    };
-    let html;
-    try {
-      html = await inTurn(amountsPath, body, req.signal);
-    } catch {
-      if (req.stale() || req.signal.aborted) return;
-      req.done();
-      counting(at, false);
-      unsayStart();
-      const failed = el("resource-failed");
-      if (failed) slot.replaceChildren(failed.content.cloneNode(true));
-      sayAmounts(at, large.toastMessage(at, slot));
-      return;
-    }
-    if (req.stale()) return;
-    req.done();
-    counting(at, false);
-    const reply = new DOMParser().parseFromString(html, "text/html").getElementById("resource-reply");
-    const result = reply && reply.querySelector(".resource-result");
-    if (!result) return;
-    slot.replaceChildren(...[...result.childNodes].map((node) => document.importNode(node, true)));
-    // The server holds this count now, so the planet's download can draw it.
-    if (result.hasAttribute("data-kept")) markCounted(planet);
-    amountDownloads();
-    if (at === places.large) {
-      large.largeDownload(planet);
-      // Beside the map's settings, the list goes last in their column, out of the header (DESIGN 8.8).
-      const panel = el("large-settings");
-      const list = slot.querySelector(".resource-text");
-      // The note on spots left out belongs to the list, so it goes with it.
-      const cut = slot.querySelector(".resources-cut");
-      if (list && panel && !panel.hidden && panel.offsetParent) el("large-amounts-text").replaceChildren(...[list, cut].filter(Boolean));
-    }
-    const overlay = reply.querySelector(".resources");
-    const map = at.map(planet);
-    if (overlay && map) writeLabels(at, map, map.insertBefore(document.importNode(overlay, true), map.querySelector(".pin")));
-    // An error or a count of no patches is said by its message, not "ready".
-    if (slot.querySelector(".message")) unsayStart();
-    sayAmounts(at, large.toastMessage(at, slot));
-  }
-
-  // A download that asks for amounts or territories never comes out plain or
-  // mixed (SPEC 5.6): before it starts, the page counts each of its planets
-  // that has nothing held yet, one at a time, saying which planet of how
-  // many, with Cancel. A planet that fails is named, with Try again and, for
-  // the zip, the zip without it. What is counted stays held for the page.
-
-  function prepSteps(href) {
-    const url = new URL(href, location.href);
-    const q = url.searchParams;
-    const zip = url.pathname.endsWith("/all.zip");
-    const without = q.getAll("without");
-    const list = zip ? zipPlanets(zipLink()).filter((p) => !without.includes(p)) : [url.pathname.split("/").at(-2)];
-    const steps = [];
-    for (const planet of list) {
-      const territories = q.has("territories") && planet === terrPlanet && !heldTerritories();
-      const amounts = q.has("amounts") && !heldAmounts(planet);
-      if (territories || amounts) steps.push({ planet, territories, amounts });
-    }
-    return { zip, steps, count: list.length };
-  }
-
-  // A count asked for now would be of the form's settings, newer than the
-  // pictures shown, so a preparation waits until they are drawn.
-  const redrawing = () => Boolean(drawn.pending || waiting || state.refreshing > 0 || isBusy(button()));
-
-  document.addEventListener("click", (e) => {
-    const a = e.target.closest && e.target.closest("#preview a.download, #large-download");
-    if (!a) return;
-    if (state.prep) {
-      e.preventDefault();
-      // One download is prepared at a time; another link says so.
-      // The same link says where its preparation is; another says one is on its way.
-      const news = a === state.prep.a ? words(state.prep.block.querySelector("[data-hook=prep-failed]").hidden ? state.prep.block.querySelector("[data-prep-wait] .working__text") : state.prep.block.querySelector("[data-hook=prep-failed]")) : tr("js.preview.prepare_busy");
-      // Another link is offered the Cancel of the one on its way.
-      if (a !== state.prep.a) state.prep.block.querySelector("[data-prep-cancel]").focus();
-      owed = news;
-      announce(news, state.prep.inView);
-      return;
-    }
-    const plan = prepSteps(a.getAttribute("href"));
-    if (!plan.steps.length) return;
-    e.preventDefault();
-    if (redrawing()) {
-      announce(tr("js.preview.prepare_redrawing"));
-      return;
-    }
-    const block = el("download-prep").content.firstElementChild.cloneNode(true);
-    // In the large view it sits over the top of the stage, as the controls do, so the picture does not move (DESIGN 8.8).
-    const inView = a.id === "large-download";
-    if (inView) dialog.querySelector(".large-view__stage").prepend(block);
-    // The zip's link sits in a paragraph, which cannot hold the block's own.
-    else (a.parentElement.tagName === "P" ? a.parentElement : a).after(block);
-    state.prep = { a, block, inView, planet: plan.steps[0].planet, href: a.getAttribute("href"), ...plan, at: 0, ctrl: null };
-    block.querySelector("[data-prep-cancel]").addEventListener("click", () => endPrep(tr("js.preview.prepare_canceled")));
-    block.querySelector("[data-prep-retry]").addEventListener("click", () => runPrep(state.prep));
-    block.querySelector("[data-prep-without]").addEventListener("click", () => {
-      const step = state.prep.steps[state.prep.at];
-      const url = new URL(state.prep.href, location.href);
-      url.searchParams.append("without", step.planet);
-      state.prep.href = url.pathname + url.search;
-      state.prep.steps.splice(state.prep.at, 1);
-      state.prep.count--;
-      runPrep(state.prep);
-    });
-    runPrep(state.prep);
-  });
-
-  // Ends the preparation, saying why when there is something to say; focus
-  // in the block goes back to the link.
-  function endPrep(said) {
-    if (!state.prep) return;
-    const p = state.prep;
-    state.prep = null;
-    if (p.ctrl) p.ctrl.abort();
-    if (p.block.contains(document.activeElement)) p.a.focus();
-    p.block.remove();
-    // Its news goes with it, so the dialog never tells of a download no longer there.
-    const news = el("large-prep-news");
-    if (news) news.textContent = "";
-    if (!said) return;
-    // Owed until said, so a planet's news that follows says it as well (SPEC 17.15).
-    owed = said;
-    announce(said);
-  }
-
-  async function runPrep(p) {
-    const block = p.block;
-    const wait = block.querySelector("[data-prep-wait]");
-    const text = block.querySelector("[data-prep-wait] .working__text");
-    const failure = block.querySelector("[data-hook=prep-failed]");
-    const retry = block.querySelector("[data-prep-retry]");
-    const without = block.querySelector("[data-prep-without]");
-    // The choice just made goes away, so focus moves to Cancel, which stays.
-    if (block.contains(document.activeElement)) block.querySelector("[data-prep-cancel]").focus();
-    failure.hidden = true;
-    retry.hidden = true;
-    without.hidden = true;
-    wait.hidden = false;
-    const lang = document.documentElement.lang;
-    while (p.at < p.steps.length) {
-      const step = p.steps[p.at];
-      const vars = { planet: nameOf(step.planet), n: (p.at + 1).toLocaleString(lang), total: p.steps.length.toLocaleString(lang) };
-      // The words say which planet of how many; the working bar beside them only shows it works.
-      // Said once as each run starts; the bar is only seen.
-      const tell = (key) => {
-        text.textContent = tr(key, vars);
-        // The block shows the words, so in the large view they are only said.
-        announce(text.textContent, p.inView);
-      };
-      p.ctrl = new AbortController();
-      const why = await prepStep(step, p.ctrl.signal, block, tell);
-      if (state.prep !== p) return;
-      if (why) {
-        // Focus on the download or in its block goes to the first choice, so the failure is not passed by.
-        const here = document.activeElement;
-        const lead = here === document.body || here === p.a || block.contains(here);
-        wait.hidden = true;
-        failure.querySelector("[data-prep-why]").textContent = tr("js.preview.prepare_failed", { planet: vars.planet }) + " " + why;
-        failure.hidden = false;
-        // Named with the planet, so it differs from the count's own Try again.
-        retry.textContent = tr("js.preview.prepare_retry", { planet: vars.planet });
-        retry.hidden = false;
-        // The zip can go without the planet when others are left in it.
-        if (p.zip && p.count > 1) {
-          without.textContent = tr("js.preview.prepare_without", { planet: vars.planet });
-          without.hidden = false;
-        }
-        announce(words(failure), p.inView);
-        if (lead) (without.hidden ? retry : without).focus();
-        return;
-      }
-      p.at++;
-    }
-    const href = p.href;
-    const parent = p.a.parentElement;
-    endPrep(tr("js.preview.prepare_started"));
-    // A plain link, so this handler leaves it alone, where the open view can click it.
-    const go = document.createElement("a");
-    go.href = href;
-    go.download = "";
-    go.hidden = true;
-    parent.append(go);
-    go.click();
-    go.remove();
-  }
-
-  // One planet's step: its territories, then its amounts. It returns why it
-  // failed, or "" once both are held.
-  async function prepStep(step, signal, block, tell) {
-    if (step.territories) {
-      tell("js.preview.prepare_territories");
-      // A read on its way is waited for, and may hold them by then.
-      await turn;
-      if (signal.aborted) return "";
-      if (!heldTerritories()) {
-        const why = await prepAsk(terrPath, null, "territory-reply", ".territory-result", block.dataset.territoriesFailed, "", signal);
-        if (why) return why;
-        markTerritories();
-        // Shown on the page too, from what the server now holds.
-        if (pictureLink(terrPlanet)) territories(false);
-      }
-    }
-    if (step.amounts) {
-      tell("js.preview.prepare_amounts");
-      // A count on its way, of any planet, is waited for; it may be this one's.
-      await turn;
-      if (signal.aborted) return "";
-      if (!heldAmounts(step.planet)) {
-        const why = await prepAsk(amountsPath, step.planet, "resource-reply", ".resource-result", block.dataset.amountsFailed, block.dataset.notKept, signal);
-        if (why) return why;
-        markCounted(step.planet);
-      }
-    }
-    return "";
-  }
-
-  // Asks the server for one result, in turn; a reply with its error message
-  // (not a note, such as a count of no patches) gives that sentence, a failed request the block's own sentence for it.
-  // With notKept set, a result the server did not keep is a failure too.
-  async function prepAsk(to, planet, reply, found, failed, notKept, signal) {
-    const body = new URLSearchParams(new FormData(formEl()));
-    if (planet) body.set("planet", planet);
-    try {
-      const html = await inTurn(to, body, signal);
-      const doc = new DOMParser().parseFromString(html, "text/html").getElementById(reply);
-      const message = doc && doc.querySelector(".message--error p");
-      if (message) return sentence(message);
-      const result = doc && doc.querySelector(found);
-      if (!result) return failed;
-      return notKept && !result.hasAttribute("data-kept") ? notKept : "";
-    } catch {
-      return signal.aborted ? "" : failed;
-    }
-  }
-
-  // A message's sentence, without its "Error:" label.
-  function sentence(p) {
-    const copy = p.cloneNode(true);
-    copy.querySelectorAll("strong").forEach((s) => s.remove());
-    return words(copy);
-  }
-
-  // The status line says the amounts are ready. A failure is shown beside the
-  // box, so it is said unseen: the sentence only, not Try again's label. A
-  // place hidden behind the open view shows it and says it once it is seen.
-  function sayAmounts(at, slot) {
-    at.unsaid = !at.shown();
-    if (at.unsaid) return;
-    const why = slot.querySelector(".message p");
-    const news = el(at.news);
-    if (!why) {
-      const bar = el(at.bar);
-      if (bar) announce(bar.dataset.ready);
-      return;
-    }
-    if (!news) return;
-    news.textContent = "";
-    clearTimeout(at.saying);
-    at.saying = setTimeout(() => { news.textContent = words(why); }, 50);
-  }
-
-  // Each label is the amount, short in the page's language ("1.2M"), a
-  // well field's yield as a percentage, or a fluid spot's tiles as the server
-  // words them; measured once, as its size is fixed.
-  function writeLabels(at, map, overlay) {
-    const amount = new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 });
-    const yieldOf = new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 0 });
-    const labels = [...overlay.querySelectorAll(".resources__label")];
-    labels.forEach((l) => {
-      l.textContent = l.dataset.kind === "tiles" ? l.dataset.text : (l.dataset.kind === "yield" ? yieldOf : amount).format(Number(l.dataset.amount));
-    });
-    at.sizes = new Map(labels.map((l) => [l, [l.offsetWidth, l.offsetHeight]]));
-    at.labelled = map;
-    resized.observe(map);
-    placeLabels(at);
-  }
-
-  // Labels never overlap: in the server's order, largest patch first, each is
-  // shown only where it meets no label already placed, no demolisher label
-  // and not the pin, which are always kept. Zooming in makes room for more.
-  // The boxes are kept in a grid of cells, so each label checks only its own.
-  const cell = 64;
-  const gap = 2;
-  function placeLabels(at) {
-    const map = at.labelled;
-    if (!map || !map.isConnected || !at.sizes.size) return;
-    const w = map.clientWidth;
-    const h = map.clientHeight;
-    const origin = map.getBoundingClientRect();
-    const grid = new Map();
-    const cells = (b, each) => {
-      for (let cx = Math.floor(b.x0 / cell); cx <= Math.floor(b.x1 / cell); cx++) {
-        for (let cy = Math.floor(b.y0 / cell); cy <= Math.floor(b.y1 / cell); cy++) {
-          if (each(cx + "," + cy)) return true;
-        }
-      }
-      return false;
-    };
-    const meets = (b) => cells(b, (k) => (grid.get(k) || []).some((o) => b.x0 < o.x1 && o.x0 < b.x1 && b.y0 < o.y1 && o.y0 < b.y1));
-    const take = (b) => cells(b, (k) => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(b); });
-    map.querySelectorAll(".territories__label, .pin").forEach((kept) => {
-      const r = kept.getBoundingClientRect();
-      take({ x0: r.left - origin.left - gap, y0: r.top - origin.top - gap, x1: r.right - origin.left + gap, y1: r.bottom - origin.top + gap });
-    });
-    for (const [label, [lw, lh]] of at.sizes) {
-      // Pulled in by as much of its size as its spot is across the map, as the style sheet does, so it stays inside.
-      const u = Number(label.style.getPropertyValue("--x")) / 100;
-      const v = Number(label.style.getPropertyValue("--y")) / 100;
-      const x0 = Math.min(Math.max(0, u * (w - lw)), Math.max(0, w - lw));
-      const y0 = Math.min(Math.max(0, v * (h - lh)), Math.max(0, h - lh));
-      const b = { x0: x0 - gap, y0: y0 - gap, x1: x0 + lw + gap, y1: y0 + lh + gap };
-      const free = !meets(b);
-      label.hidden = !free;
-      if (free) take(b);
-    }
-  }
-  const placeAll = () => Object.values(places).forEach(placeLabels);
-
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest("[data-resource-retry]")) return;
-    const at = e.target.closest("#large-view") ? places.large : places.page;
-    // The button goes with the message, so focus goes back to the box.
-    const box = el(at.box);
-    if (box) box.focus();
-    clearAmounts(at);
-    amounts(at);
-  });
-
-  // After each zoom and resize, once a frame: the map's own size changes with both.
-  let placing = 0;
-  const resized = new ResizeObserver(() => {
-    if (placing) return;
-    placing = requestAnimationFrame(() => { placing = 0; placeAll(); });
-  });
-  if (largeMap()) resized.observe(largeMap());
 
   // The list from the last section that had one: a section holding only an
   // error has none, and Previous and Next must still move then.
@@ -1195,6 +646,27 @@ window.foremanGenerate.whenForm(() => {
     const caption = link && link.closest("figure").querySelector("figcaption");
     return caption ? caption.textContent.trim() : planet;
   }
+
+  // The amounts, the downloads' preparation and the real-game picture, each
+  // with what it shares with the page.
+  const amountsPath = path + "/resources";
+  const {
+    places, ticked, largeMap, amounts, clearAmounts, sayAmounts, placeLabels, placeAll,
+    keepPageAmounts, pageTicked,
+  } = window.foremanPreviewAmounts({
+    state, voice, el, words, formEl, dialog, announce, working, inTurn, newest,
+    waiting: () => waiting, large: () => large,
+    pictureLink, firstPlanet, zipLink, nameDownload, askFor, markCounted, amountsPath,
+  });
+  // A count asked for now would be of the form's settings, newer than the
+  // pictures shown, so a preparation waits until they are drawn.
+  const redrawing = () => Boolean(drawn.pending || waiting || state.refreshing > 0 || isBusy(button()));
+  const { endPrep } = window.foremanPreviewPrep({
+    state, voice, tr, el, words, formEl, dialog, announce, inTurn, turn: () => turn, redrawing,
+    zipLink, zipPlanets, pictureLink, nameOf, terrPlanet, terrPath, amountsPath,
+    heldTerritories, markTerritories, territories, heldAmounts, markCounted,
+  });
+  const { endChart } = window.foremanPreviewChart({ el, formEl, setBusy, newest, inTurn, announce, words });
 
   // The large view, with what it shares with the page; it calls back through these names.
   const large = window.foremanLargeView({

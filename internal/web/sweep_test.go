@@ -152,7 +152,7 @@ func TestBackgroundJobsStayQuietWhenTheirContextEnds(t *testing.T) {
 
 	var out emitted
 	remindOnce(ctx, tokens, &out, hn.slog)
-	hn.generalServer().sweepOnce(ctx, time.Hour)
+	hn.h.(*Handler).srv.sweepOnce(ctx)
 
 	if got := hn.logs.String(); strings.Contains(got, `"level":"ERROR"`) {
 		t.Errorf("a job whose context ended logged an error: %s", got)
@@ -168,8 +168,30 @@ func TestSweepLogsAStoreFailure(t *testing.T) {
 	if err := hn.store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	hn.generalServer().sweepOnce(context.Background(), time.Hour)
+	hn.h.(*Handler).srv.sweepOnce(context.Background())
 	if got := hn.logs.String(); !strings.Contains(got, `"level":"ERROR"`) || !strings.Contains(got, "sweep idle sessions") {
 		t.Errorf("logs %s", got)
+	}
+}
+
+// The hourly sweep removes sessions idle past FOREMAN_SESSION_IDLE from the
+// database (SPEC 12.8); internal/auth holds the rule itself.
+func TestSweepOnceRemovesIdleSessions(t *testing.T) {
+	hn := newHarness(t, nil)
+	u := hn.addUser("alice", testPassword)
+	ctx := context.Background()
+	old := hn.clock.Now().Add(-hn.cfg.SessionIdle - time.Hour)
+	if err := hn.store.CreateSession(ctx, "old", u.ID, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := hn.store.CreateSession(ctx, "fresh", u.ID, hn.clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	hn.h.(*Handler).srv.sweepOnce(ctx)
+	if _, _, found, _ := hn.store.SessionUser(ctx, "old"); found {
+		t.Error("the idle session survived the sweep")
+	}
+	if _, _, found, _ := hn.store.SessionUser(ctx, "fresh"); !found {
+		t.Error("the sweep removed a live session")
 	}
 }

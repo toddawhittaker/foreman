@@ -8,7 +8,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -18,7 +17,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -84,7 +82,11 @@ func main() {
 const resetPasswordUsage = `usage: foreman reset-password <username>
 
 Reads the new password as one line from standard input and never prints it.
-For example, from the host:
+At a terminal it asks for the password and hides what is typed:
+
+  docker exec -it foreman foreman reset-password alice
+
+Or it reads the password from a file, from the host:
 
   docker exec -i foreman foreman reset-password alice < new-password.txt
 
@@ -105,14 +107,15 @@ func resetPasswordCommand(username string) error {
 		return err
 	}
 	defer func() { _ = st.Close() }()
-	return resetPassword(ctx, st, username, os.Stdin, time.Now())
+	return resetPassword(ctx, st, username, os.Stdin, os.Stderr, time.Now())
 }
 
-// resetPassword reads one line from in as username's new password, stores
-// its hash, ends the user's sessions and records password-change by
-// system. A user without a password is refused: a password would let a
-// proxy or single sign-on user past the proxy or identity provider.
-func resetPassword(ctx context.Context, st *store.Store, username string, in io.Reader, now time.Time) error {
+// resetPassword reads one line from in as username's new password, asking
+// on prompt when in is a terminal (readPassword), stores its hash, ends the
+// user's sessions and records password-change by system. A user without a
+// password is refused: a password would let a proxy or single sign-on user
+// past the proxy or identity provider.
+func resetPassword(ctx context.Context, st *store.Store, username string, in io.Reader, prompt io.Writer, now time.Time) error {
 	u, found, err := st.UserByUsername(ctx, username)
 	if err != nil {
 		return err
@@ -123,12 +126,10 @@ func resetPassword(ctx context.Context, st *store.Store, username string, in io.
 	if u.PasswordHash == "" {
 		return fmt.Errorf("%s signs in through the proxy or single sign-on, so has no password to reset", u.Username)
 	}
-	// One byte past the longest password, so a longer one is refused, not cut.
-	line, err := bufio.NewReader(io.LimitReader(in, auth.MaxPasswordBytes+2)).ReadString('\n')
-	if err != nil && !errors.Is(err, io.EOF) {
-		return fmt.Errorf("read the new password: %w", err)
+	password, err := readPassword(in, prompt)
+	if err != nil {
+		return err
 	}
-	password := strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
 	if password == "" {
 		return errors.New("no password was given on standard input")
 	}
@@ -247,7 +248,7 @@ func serve(cfg *config.Config) error {
 	srv := web.NewHTTPServer(cfg.Listen, handler)
 
 	// The sweepers use the store, so they must stop before the store closes.
-	defer startWorker(ctx, func(ctx context.Context) { handler.Sweep(ctx, cfg.SessionIdle) })()
+	defer startWorker(ctx, func(ctx context.Context) { handler.Sweep(ctx) })()
 	// Token reminders go out once at start, so one that came due while
 	// Foreman was down is not missed (SPEC 8.10).
 	defer startWorker(ctx, func(ctx context.Context) {

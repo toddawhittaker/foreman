@@ -191,9 +191,10 @@ touched:
 
 - Run the full `make test-game` only when the epic changes game, world,
   snapshot, mod or version code itself (`internal/game`,
-  `internal/world`, the mod and version code). It takes about an hour.
+  `internal/world`, the mod and version code). It takes about an hour
+  and a half.
 - Otherwise run only the real-game tests for the areas it changed, for
-  example `go test -tags game -count=1 -p 1 -v -run
+  example `go test -tags game -count=1 -p 1 -v -timeout 30m -run
   'TestRealGameAPI|TestRealGameMCP' ./internal/web/`, with the image
   variables the Makefile's `GAME_GO_TEST` sets. An epic that reaches the
   game only through existing code (the API layer, a page) needs no more
@@ -522,7 +523,9 @@ under `pages/` are page parts.
 rule are listed there in `pageRestylesToFix`, owned by issue #1017; that
 list only shrinks. `TestStylesheetHasNoDeadSelectors` fails on a class or id
 selector that no template, script or Go string literal uses; a name built at
-run time goes in `builtNames` with where it is built.
+run time goes in `builtNames` with where it is built. It also reads
+`log.css`, and fails on a custom property that nothing reads with `var()` or
+`getPropertyValue`.
 
 ## Pull requests
 
