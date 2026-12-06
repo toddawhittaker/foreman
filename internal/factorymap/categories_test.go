@@ -111,7 +111,7 @@ func TestCategoryColorsAreDistinctAndOpaque(t *testing.T) {
 }
 
 // The legend's swatch is written from Hex, so it is the colour the layer is
-// drawn in (#1410).
+// drawn in (DESIGN 8.22).
 func TestCategoryHexIsTheLayerColour(t *testing.T) {
 	if got := CategoryBelts.Hex(); got != "#ffd11a" {
 		t.Errorf("belts: %s, want #ffd11a", got)

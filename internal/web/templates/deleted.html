@@ -35,7 +35,7 @@
       {{- /* Red, at the end of the title row: it acts on the whole world, not one snapshot (DESIGN 8.3). */}}
       <a class="button button--danger deleted-world__forget" href="{{$.Page.DeleteForGoodPath .ID}}">{{t "worlds.deleted.forgood.button"}}<span class="visually-hidden" translate="no"> {{.Name}}</span></a>
     </div>
-    <p>{{with .PurgeAt}}{{if .IsZero}}{{t "worlds.deleted.purge_unknown"}}{{else}}{{tHTML "worlds.deleted.purge_at" "date" (momentDay .)}}{{end}}{{end}}</p>
+    <p class="deleted-world__purge">{{with .PurgeAt}}{{if .IsZero}}{{t "worlds.deleted.purge_unknown"}}{{else}}{{tHTML "worlds.deleted.purge_at" "date" (momentDay .)}}{{end}}{{end}}</p>
     <table class="snapshot-list" role="table">
       <caption>{{t "worlds.deleted.caption" "world" .Name}}</caption>
       <thead role="rowgroup">

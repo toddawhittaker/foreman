@@ -136,7 +136,7 @@ func CategoryColor(c Category) color.NRGBA {
 }
 
 // Hex is the colour of the category's layer as CSS writes it, for the page's
-// legend swatch, so the legend matches the picture (#1410).
+// legend swatch, so the legend matches the picture (DESIGN 8.22).
 func (c Category) Hex() string {
 	col := CategoryColor(c)
 	return fmt.Sprintf("#%02x%02x%02x", col.R, col.G, col.B)

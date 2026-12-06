@@ -62,7 +62,7 @@
   </form>
   {{- end}}
 </section>
-{{- /* REST API access has its own switch, built as MCP's is (SPEC 23.8). The badge reuses the MCP state classes, which carry only the on and off colours. */}}
+{{- /* REST API access has its own switch, built as MCP's is (SPEC 23.8). */}}
 <section class="inline-row state-plate state-plate--{{if .APIOn}}on{{else}}off{{end}}" id="api-access" aria-labelledby="api-heading">
   <div class="state-plate__text">
     <h2 id="api-heading" class="inline-row">{{t "apitokens.api.heading"}} <span class="state state--{{if .APIOn}}on{{else}}off{{end}}">{{if .APIOn}}{{t "worlds.on"}}{{else}}{{t "worlds.off"}}{{end}}</span></h2>

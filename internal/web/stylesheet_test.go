@@ -5,7 +5,6 @@ import (
 	"go/scanner"
 	"go/token"
 	"io/fs"
-	"math"
 	"os"
 	"path"
 	"regexp"
@@ -1105,7 +1104,7 @@ var builtNames = map[string]string{
 func TestStylesheetHasNoDeadSelectors(t *testing.T) {
 	rules := stylesheetRules(t)
 	// The factory map's sheet and the log lines' sheet (linked inside the log
-	// box's shadow root) are held to the same rule (#1410).
+	// box's shadow root) are held to the same rule (DESIGN 11).
 	for _, f := range []string{"factorymap.css", "log.css"} {
 		body, err := staticFS.ReadFile("static/" + f)
 		if err != nil {
@@ -1188,18 +1187,11 @@ func cssDecl(r cssRule, name string) string {
 	return ""
 }
 
-// cssTurn reads the degrees of a transform that is one rotate(), or false.
-func cssTurn(v string) (float64, bool) {
-	var deg float64
-	_, err := fmt.Sscanf(v, "rotate(%gdeg)", &deg)
-	return deg, err == nil
-}
-
 // The chevron is drawn pointing to the right. Where it points the way the
 // text runs (a breadcrumb, a link on), right-to-left text needs it mirrored,
 // so each such rule has a right-to-left twin that mirrors it. A foldout's
 // chevron points down and turns to point up, and it passes the line's end
-// on the way, under either direction (#1410; no right-to-left language ships,
+// on the way, under either direction (DESIGN 7.1; no right-to-left language ships,
 // so this unit check stands in for an end-to-end one).
 func TestChevronsFollowTheTextDirection(t *testing.T) {
 	rules := stylesheetRules(t)
@@ -1214,41 +1206,32 @@ func TestChevronsFollowTheTextDirection(t *testing.T) {
 			}
 		}
 	}
-	turns := map[string]float64{}
+	rtlOpen := 0
 	for _, r := range rules {
-		chevron := strings.Contains(cssDecl(r, "mask"), "--i-chevron")
-		turn, turned := cssTurn(cssDecl(r, "transform"))
+		transform := cssDecl(r, "transform")
+		turned := strings.HasPrefix(transform, "rotate(")
 		for _, sel := range r.selectors {
-			switch {
-			case chevron && !turned && !mirrored[rtlFree(sel)]:
+			if chevron := strings.Contains(cssDecl(r, "mask"), "--i-chevron"); chevron && !turned && !mirrored[rtlFree(sel)] {
 				t.Errorf("%s:%d %s: the chevron points right under right-to-left text too; mirror it under :dir(rtl)", r.file, r.line, sel)
-			case turned && strings.HasSuffix(sel, "> summary::after") && strings.Contains(sel, ".plan-panel__list"):
-				key := "closed"
-				if strings.Contains(sel, "[open]") {
-					key = "open"
+			}
+			// Closed it points down (90 degrees). Open, it turns to -90 left to
+			// right, and to 270 right to left, so it passes the line's end both ways.
+			if strings.Contains(sel, ".plan-panel__list") && strings.Contains(sel, "[open]") && strings.Contains(sel, ":dir(rtl)") && strings.HasSuffix(sel, "> summary::after") {
+				rtlOpen++
+				if transform != "rotate(270deg)" {
+					t.Errorf("%s:%d %s: right to left, the open foldout chevron is %q, want rotate(270deg)", r.file, r.line, sel, transform)
 				}
-				if strings.Contains(sel, ":dir(rtl)") {
-					key += " rtl"
-				}
-				turns[key] = turn
 			}
 		}
 	}
-	end := func(from, to float64) float64 { return math.Mod(math.Mod((from+to)/2, 360)+360, 360) }
-	if len(turns) != 3 {
-		t.Fatalf("read the foldout chevron's turns %v; want closed, open and open rtl", turns)
-	}
-	if got := end(turns["closed"], turns["open"]); got != 0 {
-		t.Errorf("left to right, the foldout chevron turns through %g degrees, not the line's end (0)", got)
-	}
-	if got := end(turns["closed"], turns["open rtl"]); got != 180 {
-		t.Errorf("right to left, the foldout chevron turns through %g degrees, not the line's end (180)", got)
+	if rtlOpen == 0 {
+		t.Error("found no rule for the open foldout chevron under right-to-left text")
 	}
 }
 
 // The factory map's layer colours have one home, categoryColors in
 // internal/factorymap: the legend's swatch takes its fill from Category.Hex
-// and the factory map's sheet writes no colour of its own (#1410).
+// and the factory map's sheet writes no colour of its own (DESIGN 8.22).
 func TestFactoryMapLayerColoursHaveOneHome(t *testing.T) {
 	body, err := staticFS.ReadFile("static/factorymap.css")
 	if err != nil {

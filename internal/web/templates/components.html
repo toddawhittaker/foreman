@@ -10,7 +10,7 @@
 <p class="empty empty--art empty--{{.Thing}}"{{with .ID}} id="{{.}}"{{end}}><span class="empty__text">{{.Text}}</span></p>
 {{- end}}
 
-{{- /* A form's foot bar (DESIGN 7.1): a guided step's Back leads it, then what is pending, then Cancel, a second button and the primary action at its end. Its input comes from the formFoot function. */ -}}
+{{- /* A form's foot bar (DESIGN 7.1): a guided step's Back leads it, then what is pending, then Cancel and the primary action at its end. Its input comes from the formFoot function. */ -}}
 {{define "form-foot" -}}
 <div class="actions form-foot">
   {{- if .Back.Path}}
@@ -21,9 +21,6 @@
   {{- end}}
   {{- with .Cancel}}
   <a href="{{.}}" class="button button--ghost"{{if $.DraftDrop}} data-draft-drop{{end}}>{{$.CancelText}}</a>
-  {{- end}}
-  {{- with .Second}}
-  <button type="submit" class="button"{{with $.SecondID}} id="{{.}}"{{end}}{{with $.SecondAction}} formaction="{{.}}"{{end}}>{{.}}</button>
   {{- end}}
   <button type="submit" class="button button--primary"{{with .SubmitID}} id="{{.}}"{{end}}>{{.Submit}}</button>
 </div>

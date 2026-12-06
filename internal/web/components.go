@@ -141,18 +141,15 @@ func workingWords(words any) (any, error) {
 // (settingsdraft.js). Second, when set, is a plain submit button just before
 // the primary, posting to SecondAction when that is set.
 type FormFoot struct {
-	Back         FlowLink
-	Note         any
-	NoteID       string
-	Status       bool
-	Cancel       string
-	CancelText   string
-	DraftDrop    bool
-	Second       string
-	SecondID     string
-	SecondAction string
-	Submit       string
-	SubmitID     string
+	Back       FlowLink
+	Note       any
+	NoteID     string
+	Status     bool
+	Cancel     string
+	CancelText string
+	DraftDrop  bool
+	Submit     string
+	SubmitID   string
 }
 
 // formFoot makes the form-foot partial's input from name and value pairs:
@@ -181,12 +178,6 @@ func formFoot(pairs ...any) (FormFoot, error) {
 			f.CancelText, ok = value.(string)
 		case "draftDrop":
 			f.DraftDrop, ok = value.(bool)
-		case "second":
-			f.Second, ok = value.(string)
-		case "secondID":
-			f.SecondID, ok = value.(string)
-		case "secondAction":
-			f.SecondAction, ok = value.(string)
 		case "submit":
 			f.Submit, ok = value.(string)
 		case "submitID":
@@ -209,9 +200,6 @@ func formFoot(pairs ...any) (FormFoot, error) {
 	}
 	if f.DraftDrop && f.Cancel == "" {
 		return f, fmt.Errorf("form foot: draftDrop marks Cancel, and there is none")
-	}
-	if f.Second == "" && (f.SecondID != "" || f.SecondAction != "") {
-		return f, fmt.Errorf("form foot: secondID and secondAction mark the second button, and there is none")
 	}
 	return f, nil
 }

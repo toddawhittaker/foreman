@@ -290,7 +290,7 @@ func TestAPITokenAPISwitch(t *testing.T) {
 	if !strings.Contains(body, `name="api" value="off"`) || !strings.Contains(body, `name="mcp" value="on"`) || !strings.Contains(body, "Turned REST API access on.") {
 		t.Error("the page does not show REST API on and MCP still off")
 	}
-	// Both switches share one neutral badge, not MCP's (#1410).
+	// Both switches share one neutral badge, not MCP's (SPEC 23.8).
 	if !strings.Contains(body, `id="api-heading" class="inline-row">REST API access <span class="state state--on">`) ||
 		!strings.Contains(body, `class="state state--off">`) || strings.Contains(body, "state--mcp-") {
 		t.Error("the access badges are not the shared state--on and state--off")

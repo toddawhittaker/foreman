@@ -1412,9 +1412,7 @@ the block padding is `--space-2` so a two-line label is not cramped.
   "submit" (t "…") "cancel" .BackPath "cancelText" (t "worlds.cancel"))}}`,
   with an optional `note`, `noteID` and `status` (a live note a script
   fills, so `status` needs a `noteID`; the render fails without one), an
-  optional `back` (a guided step's Back, which leads the bar) and an
-  optional `second` button (with `secondID` and `secondAction`, its
-  `formaction`) just before the primary. It is a `raised` bar with a 1 px `line` rule, the form's last
+  optional `back` (a guided step's Back, which leads the bar). It is a `raised` bar with a 1 px `line` rule, the form's last
   part on every page: as a plate's last part it runs to the plate's edges
   and takes its bottom corners; on its own it is a framed bar with
   `--radius-lg`, never wider than its column. The guided
