@@ -258,6 +258,18 @@ func TestCrumbsOddArguments(t *testing.T) {
 	}
 }
 
+// SPEC 17.18: a breadcrumb ends on the page shown, never on a link, so a
+// trail whose last step links elsewhere is a template mistake, refused.
+func TestCrumbsEndOnThePageShown(t *testing.T) {
+	if steps, err := crumbs("/settings/general", "Settings", "/settings/users", "Users"); err == nil {
+		t.Fatalf("a trail ending on a link = %v, want an error", steps)
+	}
+	steps, err := crumbs("/settings/general", "Settings", "/settings/users", "Users", "", "Confirmation")
+	if err != nil || !steps[len(steps)-1].Current {
+		t.Fatalf("a trail ending on the page shown = %v, %v; want its last step current", steps, err)
+	}
+}
+
 // DESIGN 6: the longest trail, Mod settings, is a nav holding an ordered
 // list: three ancestors as links, then the page shown, marked current.
 func TestModSettingsCrumb(t *testing.T) {

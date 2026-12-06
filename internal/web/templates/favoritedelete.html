@@ -1,6 +1,6 @@
 {{define "title"}}{{t "favorites.delete.question" "name" .Page.Favorite.Name}}{{end}}
 
-{{define "head-crumb"}}{{with .Page}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .ListPath (t "favorites.title"))}}{{end}}{{end}}
+{{define "head-crumb"}}{{with .Page}}{{template "crumb" (crumbs worldsPath (t "common.nav.worlds") .ListPath (t "favorites.title") "" (t "common.crumb.confirm"))}}{{end}}{{end}}
 {{define "head-title"}}{{t "favorites.delete.question" "name" .Page.Favorite.Name}}{{end}}
 
 {{define "content" -}}

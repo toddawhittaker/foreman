@@ -759,14 +759,15 @@ func (s *server) handleStripEvents(w http.ResponseWriter, r *http.Request, _ sto
 		return
 	}
 	var updates <-chan game.Update
-	sent := ""
+	sent, name := "", ""
 	if found {
 		view, ups, stop := s.game.Watch(id)
 		defer stop()
 		updates = ups
 		// The page was drawn with the state it shows; the first event is
 		// sent anyway, so a page that reconnects misses nothing.
-		if sent, err = out.strip(LiveState{State: view.Status.State, Have: true}, ""); err != nil {
+		name = s.worldName(id)
+		if sent, err = out.strip(LiveState{State: view.Status.State, Have: true, Name: name}, ""); err != nil {
 			return
 		}
 	}
@@ -791,7 +792,7 @@ func (s *server) handleStripEvents(w http.ResponseWriter, r *http.Request, _ sto
 			if s.movedOn(r, id, found) {
 				return
 			}
-			if sent, err = out.strip(LiveState{State: up.Status.State, Have: true}, sent); err != nil {
+			if sent, err = out.strip(LiveState{State: up.Status.State, Have: true, Name: name}, sent); err != nil {
 				return
 			}
 		case <-beat.C:
@@ -822,11 +823,14 @@ func (l *liveStream) strip(st LiveState, last string) (string, error) {
 	if err != nil {
 		return last, err
 	}
-	var lamp strings.Builder
+	var lamp, strip strings.Builder
 	if err := t.ExecuteTemplate(&lamp, "nav-lamp", st); err != nil {
 		return last, err
 	}
-	data := `<span id="site-state" hx-swap-oob="innerHTML">` + lamp.String() + `</span>` +
+	if err := t.ExecuteTemplate(&strip, "site-strip", st); err != nil {
+		return last, err
+	}
+	data := `<div id="site-strip" hx-swap-oob="innerHTML">` + strip.String() + `</div>` +
 		`<span id="nav-lamp" hx-swap-oob="innerHTML">` + lamp.String() + `</span>`
 	if data == last {
 		return last, nil

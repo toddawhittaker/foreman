@@ -43,16 +43,19 @@ func TestStripStream(t *testing.T) {
 		t.Fatalf("Content-Type %q", ct)
 	}
 	r := bufio.NewReader(resp.Body)
+	name := "Base"
 	want := func(word string) {
 		t.Helper()
-		name, data, err := readEvent(t, r)
+		event, data, err := readEvent(t, r)
 		if err != nil {
 			t.Fatal(err)
 		}
 		lamp := `<span class="lamp lamp--` + strings.ToLower(word) + `"></span>&nbsp;` + word
-		only := `<span id="site-state" hx-swap-oob="innerHTML">` + lamp + `</span><span id="nav-lamp" hx-swap-oob="innerHTML">` + lamp + `</span>`
-		if name != stripEvent || data != only {
-			t.Fatalf("event %q: %s\nwant only the strip and the tab: %s", name, data, only)
+		// The world's name goes with its state, so a switch renames it (SPEC 7.9).
+		only := `<div id="site-strip" hx-swap-oob="innerHTML"><span class="site-world" aria-hidden="true">` + name + `</span>` +
+			`<span id="site-state" class="site-state" aria-hidden="true">` + lamp + `</span></div><span id="nav-lamp" hx-swap-oob="innerHTML">` + lamp + `</span>`
+		if event != stripEvent || data != only {
+			t.Fatalf("event %q: %s\nwant only the strip and the tab: %s", event, data, only)
 		}
 	}
 	want("Running")

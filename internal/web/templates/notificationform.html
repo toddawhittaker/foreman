@@ -1,6 +1,6 @@
 {{define "title"}}{{if .Page.Edit}}{{t "notify.edit.named" "preset" (msg .Page.Kept.Preset) "host" .Page.Kept.Host}}{{else}}{{t "notify.add"}}{{end}}{{end}}
 
-{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") notificationsPath (t "common.menu.notifications"))}}{{end}}
+{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") notificationsPath (t "common.menu.notifications") "" (or (and .Page.Edit .Page.Kept.Host) (t "notify.add")))}}{{end}}
 {{define "head-title"}}{{if .Page.Edit}}{{t "notify.edit.named" "preset" (msg .Page.Kept.Preset) "host" .Page.Kept.Host}}{{else}}{{t "notify.add"}}{{end}}{{end}}
 {{define "head-nav"}}{{template "settings-tabs" "notification"}}{{end}}
 

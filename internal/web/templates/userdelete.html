@@ -1,6 +1,6 @@
 {{define "title"}}{{t "users.delete.question" "name" .Page.User.Username}}{{end}}
 
-{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") usersPath (t "common.menu.users"))}}{{end}}
+{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") usersPath (t "common.menu.users") "" (t "common.crumb.confirm"))}}{{end}}
 {{define "head-title"}}{{t "users.delete.question" "name" .Page.User.Username}}{{end}}
 {{define "head-nav"}}{{template "settings-tabs" "user"}}{{end}}
 

@@ -260,7 +260,19 @@ func (p ServerPage) UptimeISO() string { return durationISO(p.Status.Uptime) }
 
 // Lamp is the server's state for the main navigation's lamp, which the
 // live facts replace (DESIGN 7.5).
-func (p ServerPage) Lamp() LiveState { return LiveState{State: p.Status.State, Have: true} }
+func (p ServerPage) Lamp() LiveState {
+	return LiveState{State: p.Status.State, Have: true, Name: p.activeName()}
+}
+
+// activeName is the name of the world the container presents: this page's,
+// or, once a switch from it has presented the new one, that one's, so the top
+// bar names it with its state before the page loads again (SPEC 7.9).
+func (p ServerPage) activeName() string {
+	if o := p.Status.Operation; o != nil && o.Switch != nil && o.Switch.Presented && o.Switch.From == p.World.ID {
+		return p.name(o.Switch.To)
+	}
+	return p.World.Name
+}
 
 // CPUMeter is the CPU figure as a meter's fill, 0 to 100, and CPULevel
 // names the band it is in: "warn" above 75, "danger" above 90, else "".
