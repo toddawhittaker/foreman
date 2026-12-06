@@ -30,10 +30,12 @@ func TestScheduledRestartDoneToast(t *testing.T) {
 	}
 
 	for name, edit := range map[string]func(*ServerPage){
-		"another world":  func(p *ServerPage) { p.Schedule.WorldID = "other" },
-		"a newer result": func(p *ServerPage) { p.Result, p.HaveResult = actionResult{Action: actionSnapshot, At: scheduleNow.Add(time.Minute)}, true },
-		"an operation":   func(p *ServerPage) { p.Status.Operation = &game.Operation{Action: game.AuditStop} },
-		"no restart":     func(p *ServerPage) { p.Schedule.Phase = schedule.PhaseNone },
+		"another world": func(p *ServerPage) { p.Schedule.WorldID = "other" },
+		"a newer result": func(p *ServerPage) {
+			p.Result, p.HaveResult = actionResult{Action: actionSnapshot, At: scheduleNow.Add(time.Minute)}, true
+		},
+		"an operation": func(p *ServerPage) { p.Status.Operation = &game.Operation{Action: game.AuditStop} },
+		"no restart":   func(p *ServerPage) { p.Schedule.Phase = schedule.PhaseNone },
 	} {
 		for _, toast := range restarted(edit).ResultToasts() {
 			if strings.Contains(english(toast.Text), "Restarted on schedule") {
