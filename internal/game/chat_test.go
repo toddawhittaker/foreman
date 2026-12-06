@@ -169,7 +169,7 @@ func TestSendChatNeverRunsACommand(t *testing.T) {
 			t.Errorf("SendChat(%q) was accepted", msg)
 		}
 	}
-	if got := r.commands(id)[before:]; len(got) != 0 {
+	if got := chatSent(r, id, before); len(got) != 0 {
 		t.Errorf("the game was sent %q", got)
 	}
 	if got := chatAudit(r); len(got) != 0 {
@@ -187,9 +187,23 @@ func TestSendChatRefusesOtherBadMessagesWithoutSending(t *testing.T) {
 			t.Errorf("SendChat(%.20q) was accepted", msg)
 		}
 	}
-	if len(r.commands(id)) != before || len(chatAudit(r)) != 0 {
-		t.Errorf("something was sent or audited: %q, %q", r.commands(id)[before:], chatAudit(r))
+	if got := chatSent(r, id, before); len(got) != 0 || len(chatAudit(r)) != 0 {
+		t.Errorf("something was sent or audited: %q, %q", got, chatAudit(r))
 	}
+}
+
+// chatSent is what the game was sent after the first before commands,
+// leaving out the readings' own /time and /players online: a new run is read
+// at once, on its own goroutine, so that reading can land at any moment
+// during a test (SPEC 24.7).
+func chatSent(r *rig, id string, before int) []string {
+	var out []string
+	for _, cmd := range r.commands(id)[before:] {
+		if cmd != "/time" && cmd != "/players online" {
+			out = append(out, cmd)
+		}
+	}
+	return out
 }
 
 // SPEC 12.9, the plan's invariant: if the audit fails, nothing is sent.
@@ -202,7 +216,7 @@ func TestSendChatIsNotSentWhenTheAuditFails(t *testing.T) {
 	if err := r.c.SendChat(context.Background(), id, admin, "hello"); err == nil {
 		t.Fatal("SendChat succeeded without an audit entry")
 	}
-	if got := r.commands(id)[before:]; len(got) != 0 {
+	if got := chatSent(r, id, before); len(got) != 0 {
 		t.Errorf("the game was sent %q", got)
 	}
 }

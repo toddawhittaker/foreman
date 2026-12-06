@@ -215,10 +215,22 @@
     // new one comes in. A refusal's error takes focus and is brought into
     // view instead.
     keptScroll = d.xhr.status < 400 ? { x: window.scrollX, y: window.scrollY } : null;
+    const notice = document.getElementById("release-notice");
+    keptNotice = notice ? { from: notice.getAttribute("hx-get"), html: notice.innerHTML } : null;
     topBar(answer);
   });
   let keptScroll = null;
+  // The world page's release notice loads after the page is drawn, so the
+  // answer holds only its short "checking" line. The notice already shown
+  // takes its place until the load answers, so the page around it keeps its
+  // height and the kept scroll still shows the same part of the page.
+  let keptNotice = null;
   const keepScroll = () => {
+    if (keptNotice) {
+      const notice = document.getElementById("release-notice");
+      if (notice && notice.getAttribute("hx-get") === keptNotice.from) notice.innerHTML = keptNotice.html;
+      keptNotice = null;
+    }
     if (keptScroll) window.scrollTo(keptScroll.x, keptScroll.y);
   };
 
