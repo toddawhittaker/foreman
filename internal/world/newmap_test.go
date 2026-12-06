@@ -366,17 +366,23 @@ func TestSetNewMapMarksNewMapSaved(t *testing.T) {
 }
 
 // SPEC 5.6, 11.3: a map file that fails after the other was written says
-// which was written; one that fails first says none was.
+// which was written; one that fails first says none was. Removing the
+// map-gen file, when the new settings have none, counts as writing it.
 func TestSetNewMapNamesTheFileItWrote(t *testing.T) {
 	m, _ := newTestManager(t)
 	for _, tc := range []struct {
-		block string
-		want  []string
-	}{{MapSettingsFile, []string{MapGenSettingsFile}}, {MapGenSettingsFile, nil}} {
-		id := newUnfinished(t, m, "Fresh "+tc.block)
+		block  string
+		mapGen string
+		want   []string
+	}{
+		{MapSettingsFile, `{"width":1}`, []string{MapGenSettingsFile}},
+		{MapGenSettingsFile, `{"width":1}`, nil},
+		{MapSettingsFile, "", []string{MapGenSettingsFile}},
+	} {
+		id := newUnfinished(t, m, "Fresh "+tc.block+tc.mapGen)
 		blockConfig(t, m, id, tc.block)
 		err := m.SetNewMap(context.Background(), id, NewMapFiles{
-			MapGenSettings: []byte(`{"width":1}`), MapSettings: []byte(`{"enemy_evolution":{}}`),
+			MapGenSettings: []byte(tc.mapGen), MapSettings: []byte(`{"enemy_evolution":{}}`),
 		})
 		pe, partial := errors.AsType[*PartialWriteError](err)
 		switch {

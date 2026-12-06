@@ -83,7 +83,13 @@ func writeMapFiles(root *os.Root, mapGen, mapSettings []byte) error {
 				return partialWrite(written, err)
 			}
 			written = append(written, f.name)
-		} else if err := root.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		// A file removed is a change saved, as a file written is.
+		switch err := root.Remove(p); {
+		case err == nil:
+			written = append(written, f.name)
+		case !errors.Is(err, fs.ErrNotExist):
 			return partialWrite(written, err)
 		}
 	}

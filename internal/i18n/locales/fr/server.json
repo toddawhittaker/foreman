@@ -626,7 +626,7 @@
   "server.schedule.unasked": "Foreman ne peut pas demander au jeu qui est en ligne, il attend donc comme si quelqu’un l’était.",
   "server.schedule.skipped_players": "Le redémarrage planifié d’aujourd’hui a été sauté à {time}, car des joueurs étaient encore en ligne.",
   "server.schedule.skipped_admin": "Le redémarrage planifié d’aujourd’hui a été sauté à {time}, car un administrateur l’a annulé.",
-  "server.schedule.skipped_missed": "Le redémarrage planifié d’aujourd’hui a été sauté, car Foreman ne fonctionnait pas à ce moment-là.",
+  "server.schedule.skipped_missed": "Le redémarrage planifié d’aujourd’hui a été manqué, car Foreman était suspendu ou bloqué au-delà de l’heure prévue et n’a donc pas redémarré le jeu.",
   "server.schedule.next_is": "Le prochain redémarrage est prévu {time}.",
   "server.op.scheduled_restart": "Redémarrage planifié",
   "server.disk.low": "Il ne reste que {free} d’espace disque libre. En dessous de {reserve}, les sauvegardes automatiques peuvent échouer et les instantanés s’arrêtent. Supprimez les instantanés ou les mondes dont vous n’avez plus besoin.",
