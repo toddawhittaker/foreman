@@ -1,10 +1,10 @@
-{{/* The form part before it loads: the script fetches it, and without
+{{/* The form part before it loads: the script posts for it, and without
      script a button posts for the page with the form read first. With
      AskFirst only the button reads it. Takes a page with FormPath and
      AskFirst. */}}
 {{define "modsettings-loading" -}}
 {{- /* A cache miss runs the world's game for a few seconds, so the form loads after the page (SPEC 9.6). */}}
-<div id="mod-settings-form" class="mod-settings"{{if not .AskFirst}} hx-get="{{.FormPath}}" hx-trigger="load" hx-swap="outerHTML"{{end}}>
+<div id="mod-settings-form" class="mod-settings"{{if not .AskFirst}} hx-post="{{.FormPath}}" hx-trigger="load" hx-swap="outerHTML"{{end}}>
   <section class="panel" aria-labelledby="mod-settings-heading">
     <h2 id="mod-settings-heading">{{t "mods.settings.edit.heading"}}</h2>
     {{- /* The moving bar is the one Generate shows while it waits; the words carry the meaning (DESIGN 6, Motion). */}}

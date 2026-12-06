@@ -978,7 +978,13 @@ func (s *server) handlePull(w http.ResponseWriter, r *http.Request, u store.User
 		return
 	}
 	by := actor(u)
-	s.begin(w, r, sum.ID, false, func(ctx context.Context) actionResult {
+	// The Server page shows only the active world, so another world's
+	// download shows on its own page (SPEC 3.7).
+	to := PathServerResult
+	if !sum.Active {
+		to = worldPath(sum.ID)
+	}
+	s.beginTo(w, r, to, []string{sum.ID}, false, func(ctx context.Context) actionResult {
 		return s.finish(sum.ID, game.AuditImageDownload, s.game.PullImage(ctx, sum.ID, by))
 	})
 }

@@ -35,3 +35,7 @@ func (s *server) previewPage(w http.ResponseWriter, r *http.Request, u store.Use
 	}
 	s.page(w, r, status, u.Username, p)
 }
+
+// PullPath is the world's game image download, which a preview refused for
+// the image's lack offers (SPEC 5.6).
+func (p NewMapPage) PullPath() string { return worldURL(PathGamePull, p.World.ID) }

@@ -35,8 +35,9 @@ var plainHXForms = map[string]bool{
 
 // plainHXControls are the other elements, by template and hx-post, that
 // post with htmx but are not swapped in place: each redraws one part of its
-// page as its value changes. Any other element with hx-post is either a
-// marked button or added here on purpose.
+// page as its value changes, or reads its form as the page loads, by a post
+// since the read can start a game run (SPEC 14.7). Any other element with
+// hx-post is either a marked button or added here on purpose.
 var plainHXControls = map[string]bool{
 	"modplan.html {{.RedrawPath}}":       true,
 	"modplan.html {{$.Page.RedrawPath}}": true,
@@ -44,6 +45,8 @@ var plainHXControls = map[string]bool{
 	"modplan.html {{$r.Path}}":           true,
 	"newmap.html {{.PreviewPath}}":       true,
 	"newmap.html {{.RefreshPath}}":       true,
+	"newmap.html {{.ReadPath}}":          true,
+	"modsettingsform.html {{.FormPath}}": true,
 }
 
 // htmlTag is one start tag: its name, its attributes, and where it starts

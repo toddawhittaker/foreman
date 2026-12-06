@@ -868,7 +868,9 @@ window.foremanGenerate.whenForm(() => {
       // Beside the map's settings, the list goes last in their column, out of the header (DESIGN 8.8).
       const panel = el("large-settings");
       const list = slot.querySelector(".resource-text");
-      if (list && panel && !panel.hidden && panel.offsetParent) el("large-amounts-text").replaceChildren(list);
+      // The note on spots left out belongs to the list, so it goes with it.
+      const cut = slot.querySelector(".resources-cut");
+      if (list && panel && !panel.hidden && panel.offsetParent) el("large-amounts-text").replaceChildren(...[list, cut].filter(Boolean));
     }
     const overlay = reply.querySelector(".resources");
     const map = at.map(planet);

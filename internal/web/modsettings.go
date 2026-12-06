@@ -40,9 +40,10 @@ func (s *server) modSettingsRoutes() {
 	s.mux.HandleFunc("GET "+PathModSettingsEdit, s.requireUser(s.thisSiteOnly(fromThisSite, s.handleModSettingsPage)))
 	// A definitions cache miss runs the game, which can outlast the usual
 	// write deadline, and a large mod pack's form outgrows the usual body
-	// limit. The page's script gets the form part; a browser without
-	// script posts for the whole page with the form in it.
-	s.handleLong("GET "+PathModSettingsForm, s.requireUser(s.handleModSettingsForm))
+	// limit. Only a post reads the form, since a GET never starts a run
+	// (SPEC 14.7): the page's script posts for the form part, a browser
+	// without script for the whole page with the form in it.
+	s.mux.HandleFunc("GET "+PathModSettingsForm, s.requireUser(s.handleModSettingsFormNav))
 	s.handleLong("POST "+PathModSettingsForm, s.requireUser(s.handleModSettingsRead))
 	s.handleUpload("POST "+PathModSettingsEdit, fixedLimit(MaxSettingsUpload), s.requireUser(s.handleModSettingsSave))
 }
@@ -71,12 +72,13 @@ func (s *server) anotherSite(w http.ResponseWriter, r *http.Request, u store.Use
 	s.page(w, r, http.StatusForbidden, u.Username, p)
 }
 
-// mayStartRun reports whether a GET may start a settings run: Foreman's
-// own page or the browser itself made it. A browser sends Sec-Fetch-Site
-// only to HTTPS and localhost, so over plain HTTP the request must carry
-// HX-Request, which only the page's own script sends: another site's page
-// can neither navigate with it nor send it without a CORS preflight that
-// Foreman never answers (SPEC 14.7).
+// mayStartRun reports whether a page may post for its form as it loads,
+// which can start a settings run: Foreman's own page or the browser itself
+// asked for the page. A browser sends Sec-Fetch-Site only to HTTPS and
+// localhost, so over plain HTTP the request must carry HX-Request, which
+// only the page's own script sends: another site's page can neither
+// navigate with it nor send it without a CORS preflight that Foreman never
+// answers. Otherwise the page waits for its button (SPEC 14.7).
 func mayStartRun(r *http.Request) bool {
 	switch r.Header.Get("Sec-Fetch-Site") {
 	case "same-origin", "none":
@@ -333,10 +335,12 @@ func (s *server) handleModSettingsPage(w http.ResponseWriter, r *http.Request, u
 	s.page(w, r, http.StatusOK, u.Username, ModSettingsPage{World: sum, AskFirst: !mayStartRun(r)})
 }
 
-// handleModSettingsRead is the page with the form read first, for a
-// browser without script or a page that asked first. It is a post, so the
-// cross-origin check keeps another site's page from starting the run
-// (SPEC 9.6, 14.7).
+// handleModSettingsRead reads the form, which can take a game run. The
+// page's script gets the form part; a browser without script, or a page
+// that asked first, the page with the form in it. It is a post, so the
+// cross-origin check keeps another site's page from starting the run. A
+// failure of Foreman's own still answers with the form, so the page offers
+// the retry, the download and the upload (SPEC 9.6, 14.7).
 func (s *server) handleModSettingsRead(w http.ResponseWriter, r *http.Request, u store.User) {
 	sum, ok := s.modSettingsWorld(w, r, u)
 	if !ok {
@@ -349,38 +353,23 @@ func (s *server) handleModSettingsRead(w http.ResponseWriter, r *http.Request, u
 		}
 		p = ModSettingsPage{World: sum, Loaded: true, HasFile: p.HasFile, RunError: i18n.M("mods.settings.edit.run.failed")}
 	}
+	if isHTMX(r) {
+		p.Fragment = true
+		s.fragment(w, s.withWorldIcons(r, sum.ID), p, "modsettings-form")
+		return
+	}
 	s.page(w, s.withWorldIcons(r, sum.ID), http.StatusOK, u.Username, p)
 }
 
-// handleModSettingsForm is the form part, which can take a game run, so
-// only the page's own script may ask for it. A failure of Foreman's own
-// still answers with the form part, so the page offers the retry, the
-// download and the upload.
-func (s *server) handleModSettingsForm(w http.ResponseWriter, r *http.Request, u store.User) {
+// handleModSettingsFormNav sends a navigation to where the form is read,
+// such as the language menu's way back from the page a post answered, to
+// the page. It starts nothing (SPEC 14.7).
+func (s *server) handleModSettingsFormNav(w http.ResponseWriter, r *http.Request, u store.User) {
 	sum, ok := s.modSettingsWorld(w, r, u)
 	if !ok {
 		return
 	}
-	// A navigation here, such as the language menu's way back from the
-	// page a post answered, gets the page. It starts nothing, so it comes
-	// before the check, whose retry link would lead back here.
-	if !isHTMX(r) {
-		http.Redirect(w, r, modSettingsEditPath(sum.ID), http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
-		return
-	}
-	if !mayStartRun(r) {
-		s.anotherSite(w, r, u)
-		return
-	}
-	p, _, err := s.modSettingsPage(r.Context(), localeOf(r).String(), sum, false)
-	if err != nil {
-		if r.Context().Err() == nil {
-			s.log.Error("read the mod settings", "world", sum.ID, "error", err)
-		}
-		p = ModSettingsPage{World: sum, Loaded: true, HasFile: p.HasFile, RunError: i18n.M("mods.settings.edit.run.failed")}
-	}
-	p.Fragment = true
-	s.fragment(w, s.withWorldIcons(r, sum.ID), p, "modsettings-form")
+	http.Redirect(w, r, modSettingsEditPath(sum.ID), http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
 }
 
 // settingsState is what a post needs beyond the page: the world's file

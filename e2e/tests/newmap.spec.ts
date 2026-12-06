@@ -60,7 +60,8 @@ test("step 3 shows the step bar, saves a preset and lands on a next step", { tag
   await expect(page.locator("#world-ready")).toContainText("Done: This world is set up.");
   await checkPage(page);
   const meta = worldJSON(foreman.dataDir, id);
-  expect(meta.new_map).toEqual({ preset: "rich-resources", seed: 4242 });
+  // Finish marks the map settings saved, which makes the world Ready (SPEC 5.6).
+  expect(meta.new_map).toEqual({ preset: "rich-resources", seed: 4242, saved: true });
   await page.goto(newMapPath(id));
   await expect(page.locator("#generate-preset")).toHaveValue("rich-resources");
 });
@@ -129,7 +130,10 @@ test("the wait is said once, then the form's arrival, and focus moves to the hea
   // Hold the form back, so the loading box can be looked at.
   let release = () => {};
   const held = new Promise<void>((done) => { release = done; });
-  await page.route(/new-map\?wait=1/, async (route) => { await held; await route.continue(); });
+  await page.route(/new-map\/form$/, async (route) => { await held; await route.continue(); });
+  // Reading the form can start a game run, so the script posts for it; no GET reads it (SPEC 14.7).
+  const reads: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("/new-map/form") || r.url().includes("wait=")) reads.push(`${r.method()} ${new URL(r.url()).pathname}`); });
   await page.goto(newMapPath(id));
   const status = page.locator("#newmap-load-status");
   await expect(status).toHaveAttribute("role", "status");
@@ -140,6 +144,7 @@ test("the wait is said once, then the form's arrival, and focus moves to the hea
   await expect(page.locator("#generate-form")).toBeVisible();
   await expect(page.locator("#announcer")).toHaveText("Map settings ready.");
   await expect(page.locator("main .pagehead > h1")).toBeFocused();
+  expect(reads).toEqual([`POST ${newMapPath(id)}/form`]);
 });
 
 test("when the world's planets cannot be read, the page says so and the save is refused", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {

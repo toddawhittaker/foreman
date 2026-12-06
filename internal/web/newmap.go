@@ -17,11 +17,6 @@ import (
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
-// newMapWaitQuery asks for the whole page at once: the server waits for the
-// world's planet list first. Without script the page is reached this way;
-// with script the form part is loaded from it (SPEC 5.6, 17.19).
-const newMapWaitQuery = "wait"
-
 // setupDoneQuery marks the world's page reached by step 4's Finish, whose
 // Ready note is then its Done box (SPEC 5.6).
 const setupDoneQuery = "setup"
@@ -208,15 +203,9 @@ func (p NewMapPage) Problems() []Problem {
 
 // Paths the page uses.
 func (p NewMapPage) Path() string { return newMapPath(p.World.ID) }
-func (p NewMapPage) WaitPath() string {
-	if p.Skipped {
-		return skippedPath(p.World.ID) + "&" + newMapWaitQuery + "=1"
-	}
-	return newMapPath(p.World.ID) + "?" + newMapWaitQuery + "=1"
-}
 
-// ReadPath is where the button posts for the page with its form, keeping
-// step 3's skip note.
+// ReadPath is where the script and the button post for the page with its
+// form, keeping step 3's skip note.
 func (p NewMapPage) ReadPath() string {
 	if p.Skipped {
 		return newMapPath(p.World.ID) + "/form?" + newMapSkippedQuery + "=1"
@@ -336,9 +325,9 @@ func flowSteps(id string, current int, noModSettings bool) []FlowStep {
 // newMapRoutes registers step 4. The preview endpoints stay Generate's.
 func (s *server) newMapRoutes() {
 	s.flowModSettingsRoutes()
-	s.handleLong("GET "+PathNewMap, s.requireUser(s.handleNewMap))
-	// Reading the planet list can start a game run, so a browser without
-	// script, or a page that asked first, posts for the form.
+	s.mux.HandleFunc("GET "+PathNewMap, s.requireUser(s.handleNewMap))
+	// Reading the planet list can start a game run, so only a post reads
+	// the form: the page's script and, without script, the button (SPEC 14.7).
 	s.mux.HandleFunc("GET "+PathNewMap+"/form", s.requireUser(s.handleNewMapFormNav))
 	s.handleLong("POST "+PathNewMap+"/form", s.requireUser(s.handleNewMapRead))
 	s.handleUpload("POST "+PathNewMap, fixedLimit(generateFormLimit), s.requireUser(s.handleNewMapSave))
@@ -395,30 +384,26 @@ func newMapInput(sum world.Summary, cat mapgen.Catalogue) mapInput {
 	return mapInput{Line: line, Cat: cat, MapKey: mapKey(line, cat.SpaceAge), Version: sum.GameVersion}
 }
 
-// handleNewMap shows step 4. Without wait the page comes at once, and its
-// script loads the form, which waits for the world's planet list; without
-// script a button posts for it. Reading the list can start a game run, so
-// a request that cannot be told from another site's navigation gets the
-// page with only the button, wait or not (SPEC 5.6, 14.7, 17.19).
+// handleNewMap shows step 4 without its form. Reading the form waits for
+// the world's planet list, which can start a game run, so a GET never
+// reads it: the page's script posts for it, and without script a button
+// does. A request that cannot be told from another site's navigation gets
+// the page with only the button (SPEC 5.6, 14.7, 17.19).
 func (s *server) handleNewMap(w http.ResponseWriter, r *http.Request, u store.User) {
 	p, ok := s.newMapWorld(w, r, u)
 	if !ok {
 		return
 	}
 	p.Skipped = r.URL.Query().Get(newMapSkippedQuery) != ""
-	if r.URL.Query().Get(newMapWaitQuery) == "" || !mayStartRun(r) {
-		p.Loading, p.AskFirst = true, !mayStartRun(r)
-		p.CanPreview = s.previewer != nil
-		s.page(w, r, http.StatusOK, u.Username, p)
-		return
-	}
-	s.newMapWithForm(w, r, u, p)
+	p.Loading, p.AskFirst = true, !mayStartRun(r)
+	p.CanPreview = s.previewer != nil
+	s.page(w, r, http.StatusOK, u.Username, p)
 }
 
-// handleNewMapRead is step 4 with the form read first, for a browser
-// without script or a page that asked first. It is a post, so the
-// cross-origin check keeps another site's page from starting the run
-// (SPEC 5.6, 14.7).
+// handleNewMapRead is step 4 with its form read, for the page's own script
+// as the page loads and for the button a browser without script, or a page
+// that asked first, posts. It is a post, so the cross-origin check keeps
+// another site's page from starting the run (SPEC 5.6, 14.7).
 func (s *server) handleNewMapRead(w http.ResponseWriter, r *http.Request, u store.User) {
 	p, ok := s.newMapWorld(w, r, u)
 	if !ok {

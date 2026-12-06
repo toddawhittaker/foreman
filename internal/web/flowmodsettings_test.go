@@ -24,7 +24,7 @@ func (g *modsRig) flowWorld() string {
 // flowForm reads step 3's form part and the values a browser would post.
 func (g *modsRig) flowForm(id string) (string, url.Values) {
 	g.t.Helper()
-	rep := g.do(http.MethodGet, flowModSettingsPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "HX-Request": {"true"}})
+	rep := g.do(http.MethodPost, flowModSettingsPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "HX-Request": {"true"}})
 	if rep.StatusCode != http.StatusOK {
 		g.t.Fatalf("form: %d\n%s", rep.StatusCode, rep.body)
 	}
@@ -39,7 +39,7 @@ func TestFlowModSettingsShowsTheStartupSettings(t *testing.T) {
 	fakeDefs(t, fmtestSettingDefs(t), nil)
 	g.writeSettingsFile(id, gameFile(t, "2.0.77"))
 	page := g.fromHere(flowModSettingsPath(id))
-	wantIn(t, "page", page, `hx-get="`+flowModSettingsPath(id)+`/form"`, `href="`+flowModSettingsPath(id)+`" aria-current="step"`,
+	wantIn(t, "page", page, `hx-post="`+flowModSettingsPath(id)+`/form"`, `href="`+flowModSettingsPath(id)+`" aria-current="step"`,
 		`<a href="`+newMapPath(id)+`" id="flow-modsettings-skip">`)
 	body, v := g.flowForm(id)
 	wantIn(t, "form", body, `id="`+fieldOf("fm-sta-int", modsettings.Startup)+`"`, `action="`+flowModSettingsPath(id)+`"`, `<legend>`)
@@ -126,7 +126,7 @@ func TestFlowModSettingsSkipsItselfWhenThereIsNothing(t *testing.T) {
 		}
 	}
 	fakeDefs(t, &game.ModSettingDefs{Defs: runtimeOnly, Defaults: defs.Defaults}, nil)
-	rep := g.do(http.MethodGet, flowModSettingsPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "HX-Request": {"true"}})
+	rep := g.do(http.MethodPost, flowModSettingsPath(id)+"/form", nil, http.Header{"Cookie": {g.cookie.String()}, "HX-Request": {"true"}})
 	if rep.Header.Get("HX-Redirect") != skippedPath(id) {
 		t.Errorf("form part: %d, HX-Redirect %q", rep.StatusCode, rep.Header.Get("HX-Redirect"))
 	}
