@@ -2,7 +2,6 @@ package web
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -13,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/mapgen"
 	"github.com/toddawhittaker/foreman/internal/store"
@@ -387,16 +385,6 @@ func (s *server) handleFavoriteDelete(w http.ResponseWriter, r *http.Request, u 
 	s.favoritesPage(w, r, u, http.StatusOK, FavoritesPage{Deleted: fav.Name})
 }
 
-// auditFavoriteMade records a favorite made from a world, by the name it
-// was saved under.
-func (s *server) auditFavoriteMade(ctx context.Context, by game.Actor, worldID, id string) {
-	name := id
-	if fav, _, err := s.favorites.Get(id); err == nil {
-		name = fav.Name
-	}
-	s.audit(ctx, by, AuditFavoriteMake, worldID, name)
-}
-
 // handleMakeFavorite makes a favorite from the world (SPEC 5.12). It only
 // reads the world's files, so it takes no snapshot.
 func (s *server) handleMakeFavorite(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -410,7 +398,13 @@ func (s *server) handleMakeFavorite(w http.ResponseWriter, r *http.Request, u st
 	name := r.PostFormValue("favorite_name")
 	id, err := s.favorites.Make(r.Context(), sum.ID, name)
 	if err == nil {
-		s.auditFavoriteMade(r.Context(), actor(u), sum.ID, id)
+		// The audit names the favorite as saved, which may differ from the
+		// posted name by its outer spaces.
+		made := name
+		if fav, _, err := s.favorites.Get(id); err == nil {
+			made = fav.Name
+		}
+		s.audit(r.Context(), actor(u), AuditFavoriteMake, sum.ID, made)
 		http.Redirect(w, r, worldPath(sum.ID)+"?"+url.Values{favoriteQuery: {id}}.Encode(), http.StatusSeeOther)
 		return
 	}

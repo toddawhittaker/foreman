@@ -506,11 +506,11 @@ func (s *server) mcpMakeFavorite(ctx context.Context, req *mcp.CallToolRequest, 
 		}
 		return nil, mcpFavoriteRef{}, s.mcpWorldFail("make the favorite", err)
 	}
-	s.auditFavoriteMade(ctx, mcpActor(req), sum.ID, id)
 	fav, _, err := s.favorites.Get(id)
 	if err != nil {
 		return nil, mcpFavoriteRef{}, s.mcpFail("read the new favorite", err)
 	}
+	s.audit(ctx, mcpActor(req), AuditFavoriteMake, sum.ID, fav.Name)
 	return mcpText("A favorite was made from %s, with id %s; its name is in untrusted_name.", worldInProse(sum.ID), id), mcpFavoriteRef{ID: id, UntrustedName: fav.Name}, nil
 }
 

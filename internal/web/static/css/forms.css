@@ -229,6 +229,21 @@
     padding-inline-start: var(--space-6);
     border-inline-start: var(--border-width) solid var(--color-line);
   }
+
+  /* The controls' column is the narrow one, so Cancel wraps its own words
+     rather than leave the button's row (DESIGN 7.1). */
+  .confirm form:has(> .confirm__changes) > .confirm__act > .actions {
+    flex-wrap: nowrap;
+  }
+
+  .confirm form:has(> .confirm__changes) > .confirm__act > .actions > a:not(.button) {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
+
+  .confirm form:has(> .confirm__changes) > .confirm__act > .actions > .button {
+    flex: none;
+  }
 }
 
 td > .hint {

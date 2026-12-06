@@ -246,6 +246,8 @@ func (c *Controller) precheckMods(id string, drops []string, before []world.Prob
 	if err != nil {
 		return err
 	}
+	// The run marker's drops apply only to a stopped world, so a running
+	// world's change passes its own confirmed drops here.
 	check.Problems = slices.DeleteFunc(check.Problems, func(p world.Problem) bool {
 		return world.DropConfirmed(p, drops) || ranWith(p, before)
 	})

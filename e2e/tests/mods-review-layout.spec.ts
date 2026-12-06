@@ -1,4 +1,4 @@
-import { test, expect, checkPage, setUpModsWorld, version20, doneBox, live } from "./foreman.js";
+import { test, expect, checkPage, setUpModsWorld, version20, doneBox, live, pickLanguage } from "./foreman.js";
 import type { Page } from "@playwright/test";
 
 // DESIGN 8.11, SPEC 9.2: the mod plan review's layout. One column reads the
@@ -63,6 +63,26 @@ test("the choices lead; the steps, the buttons and the changes follow, the chang
     expect(act.y + act.height).toBeLessThanOrEqual(changes.y);
   }
   await noHorizontalScroll(page);
+  await checkPage(page);
+});
+
+// DESIGN 7.1: on a wide screen Cancel and the install button share one row in
+// the controls' column, in the longer German and Russian labels too.
+test("on a wide screen Cancel and Install share one row in every language", { tag: "@looks" }, async ({ page }, info) => {
+  test.skip(info.project.name.startsWith("phone"), "the wide layout only");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const lang of ["en", "de", "ru"]) {
+    if (lang !== "en") await pickLanguage(page, lang);
+    await page.goto(plan);
+    const apply = (await page.locator("#act-apply").boundingBox())!;
+    const cancel = (await page.locator('[data-flip="plan-cancel"]').boundingBox())!;
+    const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
+    expect(Math.abs(mid(apply) - mid(cancel)), `${lang}: Cancel and Install on one row`).toBeLessThanOrEqual(2);
+    expect(cancel.x + cancel.width, `${lang}: Cancel before Install`).toBeLessThanOrEqual(apply.x);
+    const act = (await page.locator(".confirm__act").boundingBox())!;
+    expect(apply.x + apply.width, `${lang}: Install inside its column`).toBeLessThanOrEqual(act.x + act.width + 1);
+    await noHorizontalScroll(page);
+  }
   await checkPage(page);
 });
 
