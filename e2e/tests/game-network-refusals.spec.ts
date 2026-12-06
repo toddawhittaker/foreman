@@ -50,7 +50,7 @@ for (const name of ["host", "none"]) {
       await expectRefused(
         page,
         fakeGame!,
-        `FOREMAN_GAME_NETWORK names the "${name}" network, which a game cannot use: the game needs its own place on a Docker network it shares with Foreman. Name a network Foreman is on that the Docker socket proxy is not on.`,
+        `FOREMAN_GAME_NETWORK names the "${name}" network, which a game cannot use: the game needs its own place on a Docker network it shares with Foreman.`,
       );
     });
   });

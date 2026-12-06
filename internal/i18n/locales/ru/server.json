@@ -440,7 +440,7 @@
   "server.start.rcon_refused": "Игра не запустилась: она загрузилась, но отклонила пароль RCON от Foreman.",
   "server.network.unset": "FOREMAN_GAME_NETWORK нужно задать, когда Foreman работает в контейнере: эта переменная называет сеть Docker, к которой подключается игра. Выберите сеть, в которой есть Foreman и нет прокси сокета Docker.",
   "server.network.not_joined": "FOREMAN_GAME_NETWORK называет сеть «{network}», но контейнера Foreman в ней нет, поэтому Foreman не смог подключиться к игре. Подключите Foreman к этой сети или назовите сеть, в которой он есть.",
-  "server.network.reserved": "FOREMAN_GAME_NETWORK называет сеть «{network}», которую игра использовать не может: игре нужно своё место в сети Docker, общей с Foreman. Назовите сеть, в которой есть Foreman и нет прокси сокета Docker.",
+  "server.network.reserved": "FOREMAN_GAME_NETWORK называет сеть «{network}», которую игра использовать не может: игре нужно своё место в сети Docker, общей с Foreman.",
   "server.network.no_range": "Не удаётся прочитать из Docker диапазон адресов сети «{network}», поэтому Foreman не может проверить, что игра в ней не достанет до прокси сокета Docker и FOREMAN_TRUSTED_PROXIES. Проверьте, что Docker отвечает, и повторите попытку.",
   "server.network.proxy_overlap": "Игровая сеть «{network}» ({subnet}) пересекается с FOREMAN_TRUSTED_PROXIES ({proxies}), поэтому игра могла бы выдать себя за прокси, который выполняет вход пользователей. Используйте игровую сеть вне этих диапазонов или сузьте FOREMAN_TRUSTED_PROXIES.",
   "server.network.shared": "Foreman не запустит игру в сети «{network}», пока в ней есть другие контейнеры, потому что игра могла бы до них добраться. Сейчас в ней: {members}.",

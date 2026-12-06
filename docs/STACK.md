@@ -310,7 +310,8 @@ Cheap to change.
   recorded replies in Go tests, and `cmd/fakeportal`, built by `make e2e`,
   is an HTTPS proxy with its own test certificate authority that the
   browser tests reach through `HTTPS_PROXY` and `SSL_CERT_FILE`, so the
-  product has no portal setting (ADR 0012).
+  product has no portal setting (ADR 0012). The same fake also answers as
+  Docker Hub and as factorio.com's release API, for the release-notice tests.
 - **Real game**: Go integration tests behind the `game` build tag run
   against a real `factoriotools/factorio` container (`make test-game`),
   and a Playwright scenario runs against the real 2.1 image (`make

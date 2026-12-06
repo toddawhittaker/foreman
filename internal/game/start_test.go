@@ -243,8 +243,6 @@ func TestGameNetwork(t *testing.T) {
 	if err != nil || !c.dockerTCP || c.dockerHost != "socket-proxy" || len(c.proxies) != 1 {
 		t.Errorf("Config's DockerHost and TrustedProxies were not taken: %v", err)
 	}
-	// FOREMAN_GAME_NETWORK=host is refused when a game is created, not by
-	// New: TestReservedNetworkRefusedAtCreateNotAtStart.
 }
 
 // SPEC 4.4: only Foreman and this install's games may be on the game

@@ -440,7 +440,7 @@
   "server.start.rcon_refused": "Hra se nespustila: je načtená, ale odmítla heslo RCON od Foremanu.",
   "server.network.unset": "FOREMAN_GAME_NETWORK musí být nastaveno, když Foreman běží v kontejneru: určuje síť Dockeru, ke které se hra připojí. Je třeba zvolit síť, ve které Foreman je a proxy soketu Dockeru není.",
   "server.network.not_joined": "FOREMAN_GAME_NETWORK určuje síť „{network}“, ale kontejner Foremanu v ní není, takže se Foreman nemohl ke hře připojit. Je třeba připojit Foreman k té síti, nebo určit síť, ve které je.",
-  "server.network.reserved": "FOREMAN_GAME_NETWORK určuje síť „{network}“, kterou hra nemůže použít: hra potřebuje vlastní místo v síti Dockeru, kterou sdílí s Foremanem. Je třeba určit síť, ve které Foreman je a proxy soketu Dockeru není.",
+  "server.network.reserved": "FOREMAN_GAME_NETWORK určuje síť „{network}“, kterou hra nemůže použít: hra potřebuje vlastní místo v síti Dockeru, kterou sdílí s Foremanem.",
   "server.network.no_range": "Z Dockeru nelze přečíst rozsah adres sítě „{network}“, takže Foreman nemůže ověřit, že hra v ní nedosáhne na proxy soketu Dockeru a na FOREMAN_TRUSTED_PROXIES. Je třeba zkontrolovat, zda Docker odpovídá, a zkusit to znovu.",
   "server.network.proxy_overlap": "Síť hry „{network}“ ({subnet}) se překrývá s FOREMAN_TRUSTED_PROXIES ({proxies}), takže by se hra mohla vydávat za proxy, které přihlašuje uživatele. Je třeba použít síť hry mimo tyto rozsahy nebo zúžit FOREMAN_TRUSTED_PROXIES.",
   "server.network.shared": "Foreman nespustí hru v síti „{network}“, dokud jsou v ní jiné kontejnery, protože by se k nim hra mohla dostat. Nyní jsou v ní: {members}.",

@@ -290,7 +290,7 @@ func (e *NetworkError) Error() string {
 	case NetworkNotJoined:
 		return fmt.Sprintf("FOREMAN_GAME_NETWORK names the %q network, but the Foreman container is not on it, so Foreman could not reach the game. Connect Foreman to that network, or name one it is on", e.Network)
 	case NetworkReserved:
-		return fmt.Sprintf("FOREMAN_GAME_NETWORK names the %q network, which a game cannot use: the game needs its own place on a Docker network it shares with Foreman. Name a network Foreman is on that the Docker socket proxy is not on", e.Network)
+		return fmt.Sprintf("FOREMAN_GAME_NETWORK names the %q network, which a game cannot use: the game needs its own place on a Docker network it shares with Foreman", e.Network)
 	case NetworkNoRange:
 		return fmt.Sprintf("cannot read the address range of the %q network from Docker, so Foreman cannot check that a game on it stays away from the Docker socket proxy and FOREMAN_TRUSTED_PROXIES. Check that Docker answers, then try again", e.Network)
 	case NetworkProxyOverlap:
