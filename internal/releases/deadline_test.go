@@ -11,9 +11,9 @@ import (
 	"time"
 )
 
-// tenSeconds is written out rather than read from callTimeout, so a change
-// to the constant fails this test.
-const tenSeconds = 10 * time.Second
+// specDeadline is the promised 10 s, written out rather than read from
+// callTimeout, so a change to the constant fails this test.
+const specDeadline = 10 * time.Second
 
 // silentTransport dials a server that reads the request and never answers.
 // It runs over net.Pipe so a synctest bubble's fake clock covers the wait.
@@ -55,13 +55,13 @@ func TestASilentServerFailsWithinTheDeadline(t *testing.T) {
 				if !errors.Is(err, ErrUnreachable) {
 					t.Fatalf("err = %v, want ErrUnreachable", err)
 				}
-				if elapsed < tenSeconds || elapsed > tenSeconds+time.Second {
-					t.Fatalf("gave up after %v, want the %v deadline", elapsed, tenSeconds)
+				if elapsed < specDeadline || elapsed > specDeadline+time.Second {
+					t.Fatalf("gave up after %v, want the %v deadline", elapsed, specDeadline)
 				}
 				// A failed answer is not kept: the next call asks again.
 				start = time.Now()
 				_ = tc.call(c)
-				if again := time.Since(start); again < tenSeconds {
+				if again := time.Since(start); again < specDeadline {
 					t.Fatalf("the second call returned after %v; a failure was cached", again)
 				}
 			})
