@@ -107,8 +107,33 @@ func TestCheckerLimits(t *testing.T) {
 
 // With no checker the service asks nothing.
 func TestServiceWithoutCheckerAsksNothing(t *testing.T) {
-	s := &Service{}
+	s := &Service{box: &secret.Box{}}
 	if err := s.Check(context.Background(), acct(checkUser, "anything")); err != nil {
 		t.Errorf("Check = %v", err)
+	}
+}
+
+// An account set by the environment, or with no key to store one, is
+// refused before factorio.com is asked, so a save reveals nothing about a
+// pair (SPEC 9.11, 14).
+func TestCheckAsksNothingWhenNothingCanBeStored(t *testing.T) {
+	var seen []string
+	url := fakeUpdater(t, 0, &seen).URL
+	env, err := New(acct("env-user", "env-token"), secret.New("keykeykeykeykeykeykeykeykeykeykey"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nokey, err := New(Account{}, secret.Secret{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for want, s := range map[error]*Service{ErrFromEnvironment: env, ErrNoSecretKey: nokey} {
+		s.UseChecker(NewCheckerFor(url))
+		if err := s.Check(context.Background(), acct(checkUser, checkToken)); !errors.Is(err, want) {
+			t.Errorf("Check = %v, want %v", err, want)
+		}
+	}
+	if len(seen) != 0 {
+		t.Errorf("factorio.com was asked: %q", seen)
 	}
 }

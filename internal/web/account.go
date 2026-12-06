@@ -207,6 +207,8 @@ func (s *server) setAccount(ctx context.Context, by game.Actor, username, token 
 	// A token factorio.com refuses is never saved; one it could not be asked
 	// about is saved, and the page says so (SPEC 9.11).
 	switch err := s.account.Check(ctx, acct); {
+	case p.refused(err):
+		return p, nil
 	case errors.Is(err, factorioaccount.ErrRejected):
 		p.TokenError = i18n.M("account.token.rejected")
 		return p, nil

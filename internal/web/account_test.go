@@ -11,6 +11,7 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/config"
 	"github.com/toddawhittaker/foreman/internal/factorioaccount"
+	"github.com/toddawhittaker/foreman/internal/game"
 )
 
 const (
@@ -512,4 +513,28 @@ func TestAccountSaveChecksTheToken(t *testing.T) {
 		t.Errorf("the page does not say the account was not checked:\n%s", body)
 	}
 	ah.wantNoSecrets("the unchecked save", body, "other-user-1", "other-token-1", acctToken)
+}
+
+// A save on an instance whose account comes from the environment is refused
+// before factorio.com is asked, on the page and through MCP (SPEC 9.11).
+func TestAccountSaveAsksNothingWhenTheEnvironmentHoldsIt(t *testing.T) {
+	ah := newAccountHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey, //nolint:gosec // made-up test values
+		"FOREMAN_FACTORIO_USERNAME": "env-user-1", "FOREMAN_FACTORIO_TOKEN": "env-token-1"})
+	c := ah.signIn()
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { asked++ }))
+	t.Cleanup(srv.Close)
+	ah.svc.UseChecker(factorioaccount.NewCheckerFor(srv.URL))
+	rec := ah.post(PathAccount, accountForm(acctUser, acctToken), withCookie(c))
+	if rec.Code != http.StatusConflict {
+		t.Errorf("a save over the environment: %d, want 409", rec.Code)
+	}
+	// The page and MCP's set_factorio_account share setAccount.
+	p, err := ah.h.(*Handler).srv.setAccount(context.Background(), game.Actor{Username: "mcp"}, acctUser, acctToken)
+	if err != nil || p.Error.IsZero() {
+		t.Errorf("setAccount over the environment: %+v, %v; want its refusal", p.Error, err)
+	}
+	if asked != 0 {
+		t.Errorf("factorio.com was asked %d times", asked)
+	}
 }

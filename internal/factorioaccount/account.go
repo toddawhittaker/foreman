@@ -131,8 +131,13 @@ func (s *Service) Get(ctx context.Context) (Account, Source, Meta, error) {
 func (s *Service) UseChecker(c *Checker) { s.checker = c }
 
 // Check asks factorio.com whether acct works, as Checker.Check says; with
-// no checker it asks nothing and returns nil.
+// no checker it asks nothing and returns nil. An account that could not be
+// stored is refused first, with Set's error, and factorio.com is not asked:
+// a save must not tell anyone whether a pair is valid.
 func (s *Service) Check(ctx context.Context, acct Account) error {
+	if err := s.canChange(); err != nil {
+		return err
+	}
 	if s.checker == nil {
 		return nil
 	}

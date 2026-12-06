@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 
 	"github.com/toddawhittaker/foreman/internal/gamesettings"
 	"github.com/toddawhittaker/foreman/internal/mapgen"
+	"github.com/toddawhittaker/foreman/internal/secret"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -127,8 +129,8 @@ func (c *Controller) SaveSettings(ctx context.Context, id string, by Actor, chan
 	if details := settingsDetails(changes); details != "" {
 		// A player chooses their own name, and a reason is free text, so the
 		// world's secrets are masked; when they cannot be read, only the
-		// files are named.
-		if secrets, err := c.settingsSecrets(id); err == nil {
+		// files are named (SPEC 14.8).
+		if secrets, err := c.auditSecrets(id); err == nil {
 			text := auditText() + ": " + Redact(details, secrets...)
 			auditText = func() string { return text }
 		}
@@ -151,6 +153,31 @@ func (c *Controller) SaveSettings(ctx context.Context, id string, by Actor, chan
 		Snapshot:      snap,
 	}, nil
 }
+
+// auditSecrets are the secrets masked in a list save's detail: those of
+// the server settings and the RCON password. The password file is only
+// read, never created, as a stopped world may not have one yet; then there
+// is no password to mask.
+func (c *Controller) auditSecrets(id string) ([]secret.Secret, error) {
+	secrets, err := c.settingsSecrets(id)
+	if err != nil {
+		return nil, err
+	}
+	b, err := c.worlds.ReadFile(id, world.RCONPasswordFile, maxRCONPasswordRead)
+	switch {
+	case errors.Is(err, fs.ErrNotExist) && !errors.Is(err, world.ErrWorldGone):
+		return secrets, nil
+	case err != nil:
+		return nil, err
+	}
+	if pw := strings.TrimSpace(string(b)); pw != "" {
+		secrets = append(secrets, secret.New(pw))
+	}
+	return secrets, nil
+}
+
+// maxRCONPasswordRead bounds the read of the RCON password file.
+const maxRCONPasswordRead = 4096
 
 // settingsDetails joins the changes' player actions for the audit entry.
 func settingsDetails(changes []SettingsChange) string {
