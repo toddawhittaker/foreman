@@ -106,6 +106,7 @@ type factoryMapStore interface {
 type drawnFactoryMap struct {
 	gameVersion string
 	surfaces    []factorymap.Surface
+	leftOut     []factorymap.LeftOutSurface
 	pngs        map[string][]byte
 }
 
@@ -444,6 +445,7 @@ func (c *Controller) keepFactoryMap(id string, basis saveplayers.Basis, drawn dr
 	}
 	return c.replaceIfWorld(id, factorymap.Drawing{
 		Basis: basis, DrawnAt: c.now().UTC(), GameVersion: drawn.gameVersion, Surfaces: drawn.surfaces,
+		LeftOut: drawn.leftOut,
 	}, drawn.pngs)
 }
 
@@ -511,6 +513,9 @@ func drawFactoryMapFilesUnder(dir *os.Root, limit int64) (drawnFactoryMap, error
 			return drawnFactoryMap{}, err
 		}
 		out.surfaces = append(out.surfaces, s)
+	}
+	for _, lo := range manifest.LeftOut {
+		out.leftOut = append(out.leftOut, factorymap.LeftOutSurface(lo))
 	}
 	return out, nil
 }

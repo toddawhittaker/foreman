@@ -125,7 +125,7 @@ func drawChart(ms ManifestSurface, chunks io.Reader) (*image.NRGBA, Surface, err
 	}
 	return img, Surface{
 		Index: ms.Index, Name: ms.Name, Kind: ms.Kind,
-		Width: w, Height: h, TilesPerPixel: k,
+		Width: w, Height: h, TilesPerPixel: k, ChartTruncated: ms.ChartTruncated,
 	}, nil
 }
 

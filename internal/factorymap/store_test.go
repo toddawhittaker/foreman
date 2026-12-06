@@ -788,3 +788,66 @@ func TestReaderGivesUpWhenTheDrawingIsGone(t *testing.T) {
 		t.Errorf("OpenPNG = %v, want not exist", err)
 	}
 }
+
+// What the helper's limits left off the map is kept with the drawing, so the
+// page can name it after a restart, and a failure later keeps it with the
+// picture it belongs to (SPEC 5.16).
+func TestReplaceKeepsWhatWasLeftOut(t *testing.T) {
+	s, dir := openStore(t, "w1")
+	pics := map[string][]byte{PNGName(0, ""): pngOf(t, 4, 2, color.NRGBA{A: 255})}
+	d := drawing("2.0.77", 0)
+	d.Surfaces[0].ChartTruncated = true
+	d.LeftOut = []LeftOutSurface{{Index: 4, Name: "platform-4", Kind: "platform"}, {Index: 9, Name: "Gleba orbit", Kind: "surface"}}
+	if err := s.Replace(d, pics); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := s.Read()
+	if err != nil || !got.Surfaces[0].ChartTruncated || len(got.LeftOut) != 2 || got.LeftOut[1] != d.LeftOut[1] {
+		t.Fatalf("Read = %+v, %v", got, err)
+	}
+	if err := s.Replace(Drawing{Failure: "timeout"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ = s.Read(); len(got.LeftOut) != 2 || !got.Surfaces[0].ChartTruncated {
+		t.Errorf("a failure dropped what was left out: %+v", got)
+	}
+	// A whole drawing clears both.
+	if err := s.Replace(drawing("2.0.78", 0), pics); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ = s.Read(); len(got.LeftOut) != 0 || got.Surfaces[0].ChartTruncated {
+		t.Errorf("a whole drawing kept the old note: %+v", got)
+	}
+	// A whole map writes neither field, so its record is as before.
+	b, err := os.ReadFile(filepath.Join(dir, "factorymaps", "w1", factsFile)) //nolint:gosec // a test temp folder
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(b, []byte("left_out")) || bytes.Contains(b, []byte("chart_truncated")) {
+		t.Errorf("a whole map writes the new fields: %s", b)
+	}
+}
+
+func TestReplaceRefusesABadLeftOutList(t *testing.T) {
+	s, _ := openStore(t, "w1")
+	pics := map[string][]byte{PNGName(0, ""): pngOf(t, 4, 2, color.NRGBA{A: 255})}
+	many := make([]LeftOutSurface, MaxSurfaces+1)
+	for i := range many {
+		many[i] = LeftOutSurface{Index: i + 1, Name: "p", Kind: "platform"}
+	}
+	cases := map[string][]LeftOutSurface{
+		"too many":       many,
+		"drawn surface":  {{Index: 0, Name: "nauvis", Kind: "planet"}},
+		"twice":          {{Index: 2, Name: "a", Kind: "surface"}, {Index: 2, Name: "a", Kind: "surface"}},
+		"negative index": {{Index: -1, Name: "a", Kind: "surface"}},
+		"unknown kind":   {{Index: 2, Name: "a", Kind: "moon"}},
+		"long name":      {{Index: 2, Name: strings.Repeat("n", maxNameBytes+1), Kind: "surface"}},
+	}
+	for name, lo := range cases {
+		d := drawing("2", 0)
+		d.LeftOut = lo
+		if err := s.Replace(d, pics); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: err = %v, want ErrInvalid", name, err)
+		}
+	}
+}

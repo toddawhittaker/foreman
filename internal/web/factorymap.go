@@ -116,6 +116,26 @@ type FactoryMapPage struct {
 	MemoryBytes uint64
 }
 
+// PartlyDrawn are the drawn surfaces whose chart the helper's size limit
+// stopped partway, in the surface list's order (SPEC 5.16).
+func (p FactoryMapPage) PartlyDrawn() []factorymap.Surface {
+	var out []factorymap.Surface
+	for _, s := range p.View.Drawing.Surfaces {
+		if s.ChartTruncated {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// LeftOutFull reports whether the list of charted surfaces the limits kept
+// off the map is full. The helper lists at most MaxSurfaces of them, so a
+// full list is a floor, not a count, and the note says "at least"
+// (SPEC 5.16).
+func (p FactoryMapPage) LeftOutFull() bool {
+	return len(p.View.Drawing.LeftOut) >= factorymap.MaxSurfaces
+}
+
 func (FactoryMapPage) templateName() string { return "factorymap" }
 func (FactoryMapPage) navItem() string      { return PathWorlds }
 

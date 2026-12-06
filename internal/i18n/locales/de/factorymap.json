@@ -23,6 +23,16 @@
   "factorymap.kind.platform": "Raumplattform",
   "factorymap.kind.surface": "Oberfläche",
   "factorymap.layers.legend": "Gebäude auf der Karte zeigen",
+  "factorymap.limit.left_out": {
+    "one": "{count} weitere kartierte Oberfläche ist nicht gezeichnet:",
+    "other": "{count} weitere kartierte Oberflächen sind nicht gezeichnet:"
+  },
+  "factorymap.limit.left_out_least": {
+    "one": "Mindestens {count} weitere kartierte Oberfläche ist nicht gezeichnet:",
+    "other": "Mindestens {count} weitere kartierte Oberflächen sind nicht gezeichnet:"
+  },
+  "factorymap.limit.partly": "Von {surface} ist nur ein Teil gezeichnet.",
+  "factorymap.limit.reached": "Die Fabrikkarte hat ihre Größengrenze erreicht und ist daher nicht vollständig.",
   "factorymap.mode.automatic": "Automatisch",
   "factorymap.mode.automatic_hint": "Gezeichnet, wenn die Welt seit 2 Minuten gestoppt ist, kein Spiel läuft und sich der Speicherstand geändert hat.",
   "factorymap.mode.heading": "Wann gezeichnet wird",
@@ -52,6 +62,7 @@
   "factorymap.view.alt": "Fabrikkarte von {surface}",
   "factorymap.view.fit": "Einpassen",
   "factorymap.view.keys": "Tasten: Pfeile verschieben, + − zoomen, 0 einpassen. Ziehen zum Verschieben, Tippen zum Zentrieren.",
+  "factorymap.view.partly": "Von dieser Oberfläche ist nur ein Teil gezeichnet, weil die Fabrikkarte ihre Größengrenze erreicht hat.",
   "factorymap.view.scale": {
     "one": "Ein Pixel ist {count} Feld breit.",
     "other": "Ein Pixel ist {count} Felder breit."

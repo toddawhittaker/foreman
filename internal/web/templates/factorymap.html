@@ -76,6 +76,24 @@
 {{- if and $v.Drawing.Surfaces (not $v.Drawing.DrawnAt.IsZero)}}
   <p class="hint">{{tHTML "factorymap.state.drawn" "when" (momentUTCSeconds $v.Drawing.DrawnAt) "save" (code $v.Drawing.Basis.Save) "version" $v.Drawing.GameVersion}}</p>
 {{- end}}
+{{- /* What the helper's size limits kept off the drawing, by the names the surface list shows (SPEC 5.16). */}}
+{{- $partly := .PartlyDrawn}}
+{{- if or $partly $v.Drawing.LeftOut}}
+{{template "message-open" (message "note" nil "id" "fm-limit-note")}}
+  <p>{{template "message-word" "note"}} {{t "factorymap.limit.reached"}}</p>
+  {{- range $partly}}
+  <p>{{t "factorymap.limit.partly" "surface" .Name}}</p>
+  {{- end}}
+  {{- with $v.Drawing.LeftOut}}
+  <p>{{if $.LeftOutFull}}{{t "factorymap.limit.left_out_least" "count" (len .)}}{{else}}{{t "factorymap.limit.left_out" "count" (len .)}}{{end}}</p>
+  <ul>
+  {{- range .}}
+    <li>{{.Name}} <span class="hint">{{template "factorymap-kind" .Kind}}</span></li>
+  {{- end}}
+  </ul>
+  {{- end}}
+{{template "message-close"}}
+{{- end}}
 </div>
 {{- with $v.Drawing.Surfaces}}
 {{- $page := $}}
@@ -94,6 +112,7 @@
   <figcaption>
     <h3 id="fm-surface-name">{{.Name}}</h3>
     {{- if gt .TilesPerPixel 1}}<p class="hint">{{t "factorymap.view.scale" "count" .TilesPerPixel}}</p>{{end}}
+    {{- if .ChartTruncated}}<p class="hint" id="fm-partly">{{t "factorymap.view.partly"}}</p>{{end}}
     <p class="hint" id="fm-keys">{{t "factorymap.view.keys"}}</p>
   </figcaption>
   <div class="factorymap__stage">
@@ -140,8 +159,8 @@
 {{- end}}
 {{define "factorymap-kind" -}}
 {{if eq (print .) "planet"}}{{t "factorymap.kind.planet"}}
-{{else if eq (print .) "platform"}}{{t "factorymap.kind.platform"}}
-{{else}}{{t "factorymap.kind.surface"}}
+{{- else if eq (print .) "platform"}}{{t "factorymap.kind.platform"}}
+{{- else}}{{t "factorymap.kind.surface"}}
 {{- end}}
 {{- end}}
 {{define "factorymap-category" -}}

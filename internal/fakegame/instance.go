@@ -173,6 +173,11 @@ func (g *Game) bootPreview(c dockertest.Container) {
 			g.endPreview(c, writeResources(c, false))
 			return
 		}
+	case PreviewMapCut:
+		if envValue(c.Spec.Env, gameenv.PreviewKind) == gameenv.KindFactoryMap {
+			g.endPreview(c, fakeFactoryMapCut(c))
+			return
+		}
 	}
 	g.finishPreview(c)
 }

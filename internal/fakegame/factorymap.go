@@ -71,13 +71,31 @@ var cannedFactory = []cannedSurface{
 	},
 }
 
+// cannedLeftOut are the surfaces a PreviewMapCut run says the helper's limits
+// kept off the map. One name holds markup, so a test sees it shown as text.
+var cannedLeftOut = []factorymap.ManifestLeftOut{
+	{Index: 3, Name: "platform-3", Kind: "platform"},
+	{Index: 4, Name: "<b>Lab</b> & orbit", Kind: "surface"},
+}
+
+// cannedCutSurface is the surface a PreviewMapCut run says the chart's byte
+// cap stopped partway.
+const cannedCutSurface = 2
+
 // fakeFactoryMap is a save read for the factory map: it writes the
 // gameenv.FactoryMapDir folder to the work folder as the helper mod does (SPEC
 // 5.16, 14.6): manifest.json, and for each surface a chart file of
 // {"x","y","data"} lines and an entities file. It is a small, valid map with
 // two surfaces and buildings of several categories, the same for every
 // world.
-func fakeFactoryMap(c dockertest.Container) error {
+func fakeFactoryMap(c dockertest.Container) error { return writeFactoryMap(c, false) }
+
+// fakeFactoryMapCut is fakeFactoryMap as the helper writes it when its limits
+// are reached: the platform's chart stopped partway, and cannedLeftOut left
+// off the map.
+func fakeFactoryMapCut(c dockertest.Container) error { return writeFactoryMap(c, true) }
+
+func writeFactoryMap(c dockertest.Container, cut bool) error {
 	root := mountSource(c, gameenv.PreviewMount)
 	if root == "" {
 		return fmt.Errorf("the fake game's factory map container has no folder bound at %s", gameenv.PreviewMount)
@@ -94,12 +112,18 @@ func fakeFactoryMap(c dockertest.Container) error {
 		Format:      factorymap.ManifestFormat,
 		GameVersion: fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]),
 		Tick:        8352001,
+		// The helper always writes the list, empty when nothing is left out.
+		LeftOut: []factorymap.ManifestLeftOut{},
+	}
+	if cut {
+		m.LeftOut = cannedLeftOut
 	}
 	for _, s := range cannedFactory {
 		ms, err := writeCannedSurface(dir, s)
 		if err != nil {
 			return err
 		}
+		ms.ChartTruncated = cut && ms.Index == cannedCutSurface
 		m.Surfaces = append(m.Surfaces, ms)
 	}
 	return writeJSON(filepath.Join(dir, "manifest.json"), m)
