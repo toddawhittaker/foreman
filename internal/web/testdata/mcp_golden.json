@@ -78,17 +78,20 @@
  ],
  "TestAPIOpenAPI": [
   "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:13ae33a12e8b73878054e89be1cc4488dc3661b720828e7437171a9d4f8fd8f0 (8332 bytes)\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":200}",
-  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:573bd2bc050571b8d29b5dc0b2e240584167dcfc520a958397e216a9a5eebc36 (26362 bytes)\",\"request\":\"GET /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":200}",
-  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:5bfcd61d9301cd37e612624820f0a0a475705a40e0123e9f7ccf64fa731be328 (61556 bytes)\",\"request\":\"GET /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":200}",
-  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:699faed3628f5e3d2c5221194a9e5b36cb64dc9fba3b27957fd75f15811e6ab2 (234287 bytes)\",\"request\":\"GET /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":200}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:6b9c5fdbe9e479f98144ffdf02041305b61f65d6123eead5efa963e122863edd (61644 bytes)\",\"request\":\"GET /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":200}",
   "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:73b8ba4e18fb982161b21cab1444601549a533655ccc50835300a458468bcf29 (94861 bytes)\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":200}",
-  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:b0c20c035295cd1b9dab66ac57904a335d7926f67d248cdf135398ad6442abc9 (23227 bytes)\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":200}"
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:7d0fbc8dd39997c61fd5734e87b937729711be726cc830892ff3d43b7f6324dc (234375 bytes)\",\"request\":\"GET /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":200}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:b0c20c035295cd1b9dab66ac57904a335d7926f67d248cdf135398ad6442abc9 (23227 bytes)\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":200}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:c4f11b8be564ad472bfd5a4f2117f1c4d7d63a21ee8bd8ebe61178237dd13a20 (26450 bytes)\",\"request\":\"GET /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":200}"
  ],
  "TestAPIOpenAPIGate": [
   "{\"allow\":\"\",\"body\":\"\",\"reply\":\"REST API access is off. An admin can turn it on on Foreman's API tokens page.\\n\",\"request\":\"GET /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":403}",
   "{\"allow\":\"\",\"body\":\"\",\"reply\":\"no bearer token\\n\",\"request\":\"GET /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":401}",
-  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:573bd2bc050571b8d29b5dc0b2e240584167dcfc520a958397e216a9a5eebc36 (26362 bytes)\",\"request\":\"GET /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":200}",
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:c4f11b8be564ad472bfd5a4f2117f1c4d7d63a21ee8bd8ebe61178237dd13a20 (26450 bytes)\",\"request\":\"GET /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":200}",
   "{\"allow\":\"GET\",\"body\":\"\",\"reply\":\"Method Not Allowed\\n\",\"request\":\"POST /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":405}"
+ ],
+ "TestAPIOpenAPIServersAndLicense": [
+  "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:c4f11b8be564ad472bfd5a4f2117f1c4d7d63a21ee8bd8ebe61178237dd13a20 (26450 bytes)\",\"request\":\"GET /api/v1/openapi.json\",\"retry_after\":\"\",\"status\":200}"
  ],
  "TestAPIOutsideScopeNeverRuns": [
   "{\"allow\":\"\",\"body\":\"\",\"reply\":\"sha256:13ae33a12e8b73878054e89be1cc4488dc3661b720828e7437171a9d4f8fd8f0 (8332 bytes)\",\"request\":\"GET /api/v1/tools\",\"retry_after\":\"\",\"status\":200}",
@@ -1916,5 +1919,10 @@
  "TestSwitchToAnArchivedWorldIsRefused": [
   "{\"args\":{\"countdown_seconds\":0,\"start\":false,\"world_id\":\"bravo\"},\"error\":true,\"out\":null,\"text\":\"This world is archived, so it cannot start. Unarchive it first.\",\"tool\":\"switch_world\"}",
   "{\"args\":{\"countdown_seconds\":0,\"start\":true,\"world_id\":\"bravo\"},\"error\":true,\"out\":null,\"text\":\"This world is archived, so it cannot start. Unarchive it first.\",\"tool\":\"switch_world\"}"
+ ],
+ "TestToolCallActionFaultCountsAsError": [
+  "{\"args\":{},\"error\":false,\"out\":{\"action\":\"restore\",\"finished\":true,\"outcome\":{\"action\":\"restore\",\"ended_at\":\"\\u003ctime\\u003e\",\"ok\":false,\"untrusted_failure\":\"Foreman could not finish this. The details are in Foreman's log.\"},\"world\":{\"id\":\"base\",\"name\":\"Base\"}},\"text\":\"The restore on world base failed; see outcome.\",\"tool\":\"zq7_restore\"}",
+  "{\"args\":{},\"error\":false,\"out\":{\"action\":\"restore\",\"finished\":true,\"outcome\":{\"action\":\"restore\",\"ended_at\":\"\\u003ctime\\u003e\",\"ok\":false,\"untrusted_failure\":\"The game is already running. Stop it first.\"},\"world\":{\"id\":\"base\",\"name\":\"Base\"}},\"text\":\"The restore on world base failed; see outcome.\",\"tool\":\"zq7_restore\"}",
+  "{\"args\":{},\"error\":false,\"out\":{\"action\":\"restore\",\"finished\":true,\"outcome\":{\"action\":\"restore\",\"ended_at\":\"\\u003ctime\\u003e\",\"ok\":true,\"result\":\"The world is restored. Foreman took the snapshot \\\"Before restore\\\" first.\"},\"world\":{\"id\":\"base\",\"name\":\"Base\"}},\"text\":\"The world is restored. Foreman took the snapshot \\\"Before restore\\\" first.\",\"tool\":\"zq7_restore\"}"
  ]
 }
