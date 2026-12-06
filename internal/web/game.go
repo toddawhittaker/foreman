@@ -516,6 +516,10 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 	if v, err := s.game.SavePlayers(ctx, sum.ID); err == nil {
 		p.SavePlayers, p.HaveSavePlayers = v, true
 	}
+	// The time of drawing, after the reads above, which may take up to
+	// playersLimit: the countdown's time left is measured from it, so it
+	// is never sent too long (SPEC 7.6).
+	p.Now = s.now()
 	return p
 }
 
