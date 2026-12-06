@@ -186,21 +186,26 @@ free before starting one.
 An epic that touches server control, world switching, snapshots, mods or
 game versions is checked against a real `factoriotools/factorio`
 container before its epic pull request: the game must reach "InGame"
-with the expected save and mods. Size the check to what the epic
-touched:
+with the expected save and mods. The epic's check has two parts:
 
-- Run the full `make test-game` only when the epic changes game, world,
-  snapshot, mod or version code itself (`internal/game`,
-  `internal/world`, the mod and version code). It takes about an hour
-  and a half.
-- Otherwise run only the real-game tests for the areas it changed, for
-  example `go test -tags game -count=1 -p 1 -v -timeout 30m -run
-  'TestRealGameAPI|TestRealGameMCP' ./internal/web/`, with the image
-  variables the Makefile's `GAME_GO_TEST` sets. An epic that reaches the
-  game only through existing code (the API layer, a page) needs no more
-  than that.
-- Run the resource tests (`make test-game-resources`, about 40 minutes)
-  only when map generation or resource counting changed.
+- **The real-game tests the epic adds or changes.** New game behaviour
+  gets a new real-game test, and the epic runs those tests on the images
+  they cover, for example `go test -tags game -count=1 -p 1 -v -timeout
+  30m -run 'TestRealGameModSettingsApply' ./internal/game/`, with the
+  image variables the Makefile's `GAME_GO_TEST` sets.
+- **The smoke run, `make e2e-game`.** It drives the real 2.1 image from a
+  phone through start, players, restart, stop, and a switch to another
+  world and back. It takes a few minutes.
+
+The full `make test-game` (about an hour, with the resource tests) runs
+once before each release instead (see "Releases"). Re-running the
+existing real-game tests on every epic stopped finding product bugs after
+Epic 9: the bugs the check found came from new tests and from first
+contact with an image. A regression in older game code is therefore found
+at the release, not at the epic. Run `make test-game` on an epic as well
+only when it changes how Foreman starts, stops or reads the game
+everywhere (for example the Docker settings of the game container, or the
+save reader).
 
 ## Local development
 
@@ -627,29 +632,32 @@ release.yml`). Only the `dry-run` job runs: it builds both platforms,
 builds `linux/amd64` twice to show the digests match, and pushes
 nothing.
 
-1. **Pick the version.** `vX.Y.Z` for a final, `vX.Y.Z-rc.N` for a
+1. **Run the full real-game check.** `make test-game` on the commit to
+   be tagged must pass (about an hour; it binds UDP 34197, so stop any
+   game on the host first). A failure is fixed on `main` before the tag.
+2. **Pick the version.** `vX.Y.Z` for a final, `vX.Y.Z-rc.N` for a
    release candidate. A release candidate is optional: use one when a gate
    or a hand check should run on the published image first, as Epic 11b
    did. The version must be higher than every earlier tag and its commit
    must descend from the highest one's.
-2. **Push the tag.** `git tag vX.Y.Z <commit> && git push origin vX.Y.Z`.
+3. **Push the tag.** `git tag vX.Y.Z <commit> && git push origin vX.Y.Z`.
    The tag ruleset ("release tags", `refs/tags/v*`) then forbids moving or
    deleting it.
-3. **Approve the run.** The `publish` job waits in the `release`
+4. **Approve the run.** The `publish` job waits in the `release`
    environment for my approval. I approve only after checking that the tag
    is on `main` and is a higher version than the last one. Approve in a
    browser: the GitHub mobile app has no "Review deployments" button.
    Approve or reject promptly, because a run waiting for approval holds
    the release queue (for up to 30 days), and a third tag pushed meanwhile
    cancels the second waiting run.
-4. **Check the result.** The run's summary names the version, commit and
+5. **Check the result.** The run's summary names the version, commit and
    digest. Check that the index lists `linux/amd64` and `linux/arm64`,
    that an anonymous pull works, and that the verify command in
    docs/OPERATOR.md passes for the new tag. After the first publish of a
    new package, check on GitHub that the GHCR package is public; a package
    linked to this public repository inherits its visibility, and only the
    web page can change it.
-5. **For a final,** the `release-page` job creates the GitHub Release with
+6. **For a final,** the `release-page` job creates the GitHub Release with
    a short fixed body: the image with its digest, the verify command, a
    note that `gh` must be signed in and that `--format json` shows the
    commit in `sourceRepositoryDigest`, and a link to the upgrade steps in
