@@ -17,8 +17,8 @@ open (see its section). Epic 9c (public mods and autosave tidy), Epic
 10a (API tokens and MCP), Epic 10b (MCP admin tools) and Epic 10c
 (REST API) are done. Epic 11
 was split on 2026-11-18: Epic 11a (sign-in, audit log, archive, settings and
-users) is built, with its gate on the trial deployment still to run, and
-Epic 11b (the release and Gate C) is next. Fixes batch 13 (three issues from
+users) is done; its gate on the trial deployment was skipped, with Gate C
+standing in for it. Fixes batch 13 (three issues from
 checking Epic 11a on the trial deployment) is done, and so are fixes batches 14,
 15 and 16. Epic 12 (modded planets and guided Generate) is built, and fixes
 batch 17 (the Epic 12 test-drive findings) is done. Fixes batch 18 (mod icons
@@ -27,10 +27,14 @@ that Fixes batch 17 left for mod icons. Fixes batch 19 (spots of fluid tiles
 in the resource count) is done, and so is fixes batch 20 (UI consistency).
 Fixes batch 21, the balanced e2e slices batch, the code audit fix batch
 (defects, security fixes and refactorings from a whole-code audit) and the
-code audit follow-ups batch (the issues it left) are done too. Gate A (SPEC 19.1) passed on 2026-11-05. Gate B (SPEC 19.2) was skipped
-for now, at my choice, when the Mod settings epic started; it is still owed
-before Gate C. The CSS slim-down batch is done, and Epic 13 (results
-without a reload) is built, and fix batch 23 (the bugs it left) is done.
+code audit follow-ups batch (the issues it left) are done too. Gate A (SPEC 19.1) passed on 2026-11-05. The CSS slim-down batch is done, Epic 13
+(results without a reload) is built, and fix batch 23 (the bugs it left)
+is done. Epic 14 (telemetry) and fixes batches 24 and 25 are done.
+
+Epic 11b (the release) is done: `1.0.0` was published on 2026-12-05.
+Gate B (SPEC 19.2) passed on `1.0.0-rc.1` and Gate C (SPEC 19.3) on
+`1.0.0-rc.2`, the commit `1.0.0` was built from. The known limits of
+1.0.0 are listed in the Epic 11b section.
 
 Each section describes the game images pinned at its time. Since fixes
 batch 6 the real-game tests pin only 1.1.110, 2.0.77 and 2.1.24: older
@@ -367,7 +371,7 @@ world (6.5, 6.10). Everything below is built and tested. Coverage across
   `make e2e-game` passed against 2.1.24.
 - Code, security and accessibility reviews ran over the epic head, and
   three fix rounds closed their findings.
-- **Real-game check.** On 2026-11-03 Todd joined from a Factorio 2.1.24
+- **Real-game check.** On 2026-11-03 I joined from a Factorio 2.1.24
   client: setup, start to Running, join, the player listed with time
   online, a console command, leave and rejoin, and a stop with a 30-second
   countdown whose warnings showed in chat at 30 and 10 seconds, then the
@@ -528,7 +532,7 @@ tested. Coverage across `internal/` is about 90%.
 ### Gaps left
 
 - No game client joined in Epic 4's checks, so the in-game stop warning on
-  a switch and live updates through a real proxy are untested. Todd joins
+  a switch and live updates through a real proxy are untested. I join
   at Gate A.
 - Restart runs the pre-start check twice.
 - Pass-1 fix 10 (the dropped report of a superseded failed switch, and the
@@ -610,7 +614,7 @@ STATUS had said 10.1 was delivered; it was not until this epic.
   typed version must be an exact patch release of a supported line; its
   existence is not checked against Docker Hub. The Update page says a
   version only moves forward and the only way back is Roll back. (#113,
-  after Todd's test pass.)
+  after my test pass.)
 - **Snapshots tab and delete (SPEC 6.12, added in this epic).** A
   Snapshots item in the main menu lists every world's snapshots, deleted
   worlds included, with size, what deleting would free, and the total disk
@@ -743,7 +747,7 @@ A fix batch from the architect's Gate A review. It serves SPEC 5.1, 5.5,
 
 ## Gate A
 
-Gate A (SPEC 19.1) passed on 2026-11-05. Todd ran it on a trial stack on
+Gate A (SPEC 19.1) passed on 2026-11-05. I ran it on a trial stack on
 his development machine, built from `fe4b814`.
 
 ### What was checked
@@ -751,7 +755,7 @@ his development machine, built from `fe4b814`.
 - **Behind Caddy and Authentik with trusted-header sign-in.** Caddy
   removes any `X-Authentik-*` headers the client sends, asks an Authentik
   proxy outpost (forward auth), and Foreman trusts the headers only from
-  Caddy's fixed address. Todd signed in through Authentik. With the
+  Caddy's fixed address. I signed in through Authentik. With the
   required group set to one he is not in, Foreman refused him. Requests
   with no sign-in, and requests with forged headers, were both sent to
   Authentik.
@@ -762,9 +766,9 @@ his development machine, built from `fe4b814`.
   `dans-achievement-saves` on 2.0.76 and `saves-10-2026` on 2.1.9 (then
   updated to 2.1.24, which also worked). `saves-2026` was updated from
   2.0.66 to 2.0.77 before its first run, because the Steam client offers
-  no 2.0.66; Todd accepted this, since the limit was the client and the
+  no 2.0.66; I accepted this, since the limit was the client and the
   other three worlds showed per-version running on both 2.0 and 2.1.
-- **Switching with no save lost.** Todd switched between worlds several
+- **Switching with no save lost.** I switched between worlds several
   times, with the game running and stopped, from a desktop browser, and
   joined the worlds from a game client. Foreman opened and worked on his
   phone once the phone's browser was allowed to reach the local network
@@ -777,8 +781,8 @@ his development machine, built from `fe4b814`.
 
 ### Not done
 
-- OFSM is not retired. Todd keeps it, unused, until Foreman is deployed
-  on his real host; the development machine is not Foreman's permanent
+- OFSM is not retired. I keep it, unused, until Foreman is deployed
+  on my real host; the development machine is not Foreman's permanent
   home.
 
 ### Found during the gate
@@ -1321,7 +1325,7 @@ sections.
   a read-only world's Admins box is read-only rather than disabled. A typed
   game password that a refused form drops is explained by a Note. The new
   pages are in the 320 px language matrix in all eight languages.
-- **Last played on a phone.** Todd's ruling (2026-11-06): in the world
+- **Last played on a phone.** my ruling (2026-11-06): in the world
   list on a phone, Last played shows the age only ("10 years ago"). The
   200 px compact row stays. A wide panel and the world's own page keep the
   date, the clock with its zone and the age.
@@ -2184,7 +2188,7 @@ uses it); ←/→ change the planet from anywhere in the view (SPEC 5.6).
 ## Fixes batch 5
 
 Serves SPEC 5.6, 7.3, 7.11, 8.7, 9.3, 17, 17.7, 17.10 and 17.15, with
-DESIGN.md 8.3, 8.7, 8.8 and 8.11 and ADR 0016. Chosen by Todd on
+DESIGN.md 8.3, 8.7, 8.8 and 8.11 and ADR 0016. Chosen by me on
 2026-11-09 before Gate B. Issues closed: #441 (resource amounts on One
 planet and in downloads), #424 (Change version as a row action) and #419
 (the save that loads next on the Server page), with gaps from fixes
@@ -2194,11 +2198,11 @@ next and Saves), #453 (large view polish), #452 (mod-change wording), #455
 (comment cleanup), and three flake fixes found on the way, #449, #451 and
 #454.
 
-Rulings (Todd, 2026-11-09): lithium brine stays an amount, not a yield,
+My rulings (2026-11-09): lithium brine stays an amount, not a yield,
 because the game marks it finite (SPEC 5.6 already says so); Enter in a
 field of the large view's settings does nothing. Ruled by the orchestrator:
 flagged mod rows are not sorted first, because the flags arrive after the
-page loads and moving rows under the focus hurts more than it helps (Todd
+page loads and moving rows under the focus hurts more than it helps (I
 may revisit).
 
 ### Delivered
@@ -2302,7 +2306,7 @@ may revisit).
 
 - **Flagged mod rows are not sorted first.** Dropped by the orchestrator:
   the flags arrive after the page loads, and moving rows under the focus
-  hurts. Todd may revisit.
+  hurts. I may revisit.
 - **Mods tab rows on phones.** Disable and Remove shift once when the status
   fills Change version, as they already did for Update. In German and
   French a folder mod's Disable can sit up to about 3em off the others' on
@@ -2341,10 +2345,10 @@ per-tile scan), #468 (failed Vulcanus draw in the large view), #469
 (review fixes to the preparation) and #470 (dense counts and the real-game
 test set).
 
-Rulings (Todd, 2026-11-10): Fulgora's scrap joins within 16 tiles, other
+My rulings (2026-11-10): Fulgora's scrap joins within 16 tiles, other
 ores within 6, wells within 24; a label is hidden beside a patch of the
 same resource 4 times richer within 64 tiles; Download all counts every
-planet missing a count, with progress, Cancel and failure choices. (Todd,
+planet missing a count, with progress, Cancel and failure choices. (mine,
 2026-11-11): a count over 400,000 ore tiles joins ores within 2, chosen
 over rewording the SPEC's out-of-memory promise; real-game tests run only
 the latest patch of each line.
@@ -2445,7 +2449,7 @@ failed on the epic head passed after.
 
 - **No real-game test for the 2.1.9 map-settings layout or for updates
   within a line (SPEC 10.3)** any more, since only the latest patch of
-  each line is pinned (Todd's ruling, 2026-11-11). 2.1.24 is checked to
+  each line is pinned (my ruling, 2026-11-11). 2.1.24 is checked to
   refuse the 2.1.9 layout's file.
 - **1.1 at 600% Nauvis** fits with about 10 MiB to spare; its success is
   logged, not asserted.
@@ -2473,7 +2477,7 @@ data), #480 and #483 (fake game), #482 and #488 (codec and bounds), #481
 (world layer), #485 (definitions run), #486 (page) and #484 (real-game
 tests).
 
-Rulings (Todd, 2026-11-11): Foreman does not change map settings on a world
+My rulings (2026-11-11): Foreman does not change map settings on a world
 that has a save, and runs no Lua or RCON for them; editing is P1; the
 definitions run has a 4 GiB memory limit and a 5-minute time limit.
 
@@ -2554,7 +2558,7 @@ to 14.10, 17.10 and 22, DESIGN 8.12 to 8.19, and ADR 0018 (webhooks) and ADR
 0019 (the scheduler). Issue closed: #462. The pull requests were #503 to
 #520.
 
-Rulings (Todd, 2026-11-12), now in SPEC: VPN sidecars moved to Epic 9b (4.13,
+My rulings (2026-11-12), now in SPEC: VPN sidecars moved to Epic 9b (4.13,
 18.9b); the restart schedule waits for an empty server, then counts down 60
 seconds (7.12); the skip limit is 0 to 12 hours, default 1; one schedule for
 all of Foreman; webhook addresses are sealed (14.8); low disk warns below 4 GB
@@ -2689,7 +2693,7 @@ tab (8.5); an `http://` webhook address is allowed, with a warning (8.11).
   `TestWithTheController` runs it against the real controller on the fake
   game.
 
-### Hand checks for Todd after the epic PR
+### My hand checks after the epic PR
 
 1. A banned player, and a player who is not on the whitelist while the
    switch is on, are refused.
@@ -2762,7 +2766,7 @@ and theme choices, About) and #524 (a Settings tab). The pull requests were
 #526 (#495), #527 (#523), #528 (#496, #487), #529 (#499), #530 (#524 and
 the language and theme rows of #497) and #532 (About).
 
-Rulings (Todd, 2026-11-12): the user menu loses its settings links, since
+My rulings (2026-11-12): the user menu loses its settings links, since
 the new Settings tab is their one home; the language stays in the user menu
 as one row that expands, with a flag and the language's own name; theme is
 one row of three icon buttons; English shows the United Kingdom's flag and
@@ -2917,8 +2921,8 @@ independent cards is acceptable (WCAG 2.4.3 passes). The fold changed DESIGN
   word, since the browser has no Russian hyphenation.
 - Between 40 and 50rem in German the header wraps to a second row, as it did
   before.
-- The Generate phone map disclosure is still unbuilt. There is no issue; it
-  awaits Todd.
+- Generate on a phone has no map disclosure. That was settled: the
+  current phone behaviour stands.
 - Five translations still need a native check: French and Spanish whitelist
   enforcement, Czech Undo, Chinese Jump to section, Polish More actions.
 
@@ -2932,10 +2936,10 @@ three machines.
 
 **Not fully accepted.** The code is built and tested as listed below, but
 the live VPN and reboot checks were not run (see "Remaining acceptance").
-All automated gates below passed. Todd deferred live acceptance on
+All automated gates below passed. I deferred live acceptance on
 2026-11-14 and asked that the epic pull request remain draft.
 
-Rulings (Todd, 2026-11-14), now in SPEC 4.13, 12.6 and 14.16 and ADR 0006:
+My rulings (2026-11-14), now in SPEC 4.13, 12.6 and 14.16 and ADR 0006:
 shared sidecars are allowed, on additional Docker networks too, and an
 unrelated service there is no reason to refuse; the sidecar's lifecycle is
 the operator's, with no watcher and no automatic recovery; the game joins
@@ -2943,7 +2947,7 @@ the checked container ID and declares no port, and the sidecar publishes
 UDP 34197 so LAN and VPN players play together; RCON stays on the sidecar's
 private game-network address; Tailscale in kernel mode is the reference
 setup, while Foreman stays independent of the VPN provider; reboot recovery
-must be tested on a disposable host, and a failure goes to Todd rather than
+must be tested on a disposable host, and a failure goes to me rather than
 being waived or fixed by auto-start.
 
 ### Delivered
@@ -3080,7 +3084,8 @@ Epic head `70476fb8` has exactly the verified candidate `60206373`'s tree,
 
 ### Remaining acceptance
 
-Not done, and not to be read as passed:
+Not done, and not to be read as passed. Issue #1350 tracks the live VPN
+acceptance below:
 
 - **No live Tailscale test has run, and no client has played.** The pinned
   `tailscale/tailscale:v1.104.7` image has not been run against Foreman. pve has no
@@ -3099,7 +3104,7 @@ Not done, and not to be read as passed:
   and its artifact upload had not run on GitHub when it merged.
 
 The live acceptance, to run on a separate test stack with a disposable world
-and never on Todd's active game. Take any credential through the secret tool
+and never on my active game. Take any credential through the secret tool
 at the time; no authentication value goes into the repository, a pull
 request, command output or notes. Record the image tags and digests, the
 Docker version, the topology and each result:
@@ -3122,8 +3127,8 @@ Docker version, the topology and each result:
    service may be reachable through the sidecar.
 8. On a disposable host, restart Docker or reboot with the game and sidecar
    running; record the recovery order and when the game and RCON are ready.
-   If recovery fails, bring the failure to Todd; do not waive the vision's
-   principle 2 or add auto-start. Never restart Todd's own host for this.
+   If recovery fails, bring the failure to me; do not waive the vision's
+   principle 2 or add auto-start. Never restart my own host for this.
 
 Afterwards correct OPERATOR section 16 to the measured behavior, and
 optionally try Tailscale's userspace mode as an exploration only: it is not
@@ -3262,7 +3267,7 @@ arrow keys do nothing while a preparation is shown (SPEC 17.1).
 
 Serves SPEC 3.4, 5.12 (new), 9.1, 9.2, 9.4, 9.6, 9.14 and 17.10, with DESIGN
 8.11 and ADR 0021. Issues: #593, #595, #596, #597, #598 and #547, plus the
-removal of orphaned dependencies that Todd asked for while the batch was
+removal of orphaned dependencies that I asked for while the batch was
 planned. The pull requests were #601 (saved plan storage), #604 (release
 dates), #607 (Mods tab), #609 (review page), #611 (orphans on removal), #605
 (mod setting names), #603 (flaky focus test), #602, #606 and #610
@@ -3410,7 +3415,7 @@ other pages), #641 (review page rows), #642 (favorites export and import),
 selection), #649 (review draft and short addresses) and #651 (integration
 fixes).
 
-Rulings (Todd, 2026-11-15): all twelve issues in one batch; fork saving is
+My rulings (2026-11-15): all twelve issues in one batch; fork saving is
 in the form; Foreman writes 20 autosave slots whenever it creates
 `server-settings.json`; defaults show in every unset field; an upload
 happens in place when its result is used on that page, otherwise a button
@@ -3567,7 +3572,7 @@ optional; the review page keeps its answers in a draft in memory (ADR
   and `TestRealGameUIBAutoPause` passed on 1.1.110, 2.0.77 and 2.1.24 after
   #650: the generated file is Hidden with auto-pause on and 20 slots, and
   the game starts. `make test-game` on the final head is recorded in the
-  batch pull request. Todd checks a pasted map string in the game client at
+  batch pull request. I check a pasted map string in the game client at
   the test drive.
 - Still deferred: as listed under fixes batch 10, except the gaps about
   favorites with more than 50 mods, out-of-memory on start and the missing
@@ -3581,7 +3586,7 @@ Serves SPEC 5.12, 8.7, 14.6 and 17.16, with DESIGN 7.1, 7.8, 7.10, 7.11 and
 foldout style), #663 (favorites rows and Rename), #664 (link marks, Saves file
 names, mod default hint) and #665 (integration fixes).
 
-Rulings (Todd, 2026-11-16): a link to another tab ends in a chevron and a link
+My rulings (2026-11-16): a link to another tab ends in a chevron and a link
 that leaves Foreman ends in `↗`, both drawn in CSS so neither is read aloud;
 one foldout style, with `.plan-panel__list` taking only the orange marker;
 Emergency actions keeps its red label and only its marker is orange; a
@@ -3705,7 +3710,7 @@ Serves SPEC 9.16, 11.6 and 14.18, with the edits to 5.11, 6.2, 6.7, 11.3,
 tidy), #674 (public mods backend), #675 (public mods page and setting), #676
 (a tidy cut short) and #677 (review and translation fixes).
 
-Rulings (Todd, 2026-11-16), now in SPEC 9.16 and 11.6: the public page
+My rulings (2026-11-16), now in SPEC 9.16 and 11.6: the public page
 offers every enabled, non-built-in mod of the running world, one by one and
 as one zip, and marks the ones the portal cannot supply; turned-off mods are
 left out and folder mods are listed with no download; Foreman handles no
@@ -3770,7 +3775,7 @@ the access log.
 - `TestAutosaveTidyResumesAfterEveryStep` cuts the tidy short after every
   single rename and removal and checks that the next start gives the same
   folder as an uninterrupted tidy.
-- The public download was tried by Todd on the trial deploy on 2026-11-16.
+- The public download was tried by me on the trial deploy on 2026-11-16.
 - Real-game autosave test: `TestRealGameAutosaveTidy` passed against factoriotools/factorio 2.1.24 on 2026-11-16 (20 slots to 10, K = 17; the game loads `_autosave7.zip`, modification times kept).
 
 ### Gaps left
@@ -3801,7 +3806,7 @@ snapshots and restores audited), #688 (integration fixes) and #689 (a
 load-sensitive test). Epic 10b (admin tools, the two-step confirm, SPEC
 21.7 and 21.8) is a later epic.
 
-Rulings (Todd, 2026-11-17), now in SPEC 12.10 and 21: three nested scopes
+My rulings (2026-11-17), now in SPEC 12.10 and 21: three nested scopes
 (read, operate, admin); tokens last 30 days from creation or renewal, and
 an expired token stays renewable with the same secret; a revoked one is
 final; every admin sees every token; chat through MCP carries the token's
@@ -3892,8 +3897,8 @@ name; MCP is an admin setting, off by default.
   and the two-step confirm (SPEC 21.7, 21.8) are not built. (Closed by Epic
   10b: 37 admin tools and the two-step confirm.)
 - **Snapshots and restores taken without Docker control write no audit
-  entry.** The web paths used when Foreman has no Docker control act without
-  recording one.
+  entry.** (Corrected in Epic 11b: a running Foreman always has Docker
+  control, so the case cannot happen.)
 - **No viewer role exists yet,** so the "All tokens" list and the MCP switch
   show to every user (SPEC 12.1).
 - **The language cookie is still read on `/mcp`** by the shared locale
@@ -3919,7 +3924,7 @@ saves), #701 (T3, snapshots and live operations), #700 (T4, mods), #697 (T5,
 game settings and versions), #699 (T6, Foreman-wide settings), #702
 (integration fixes) and #703 (T7, the gate tests).
 
-Rulings (Todd, 2026-11-17), now in SPEC 12.9, 21.5 and 21.8:
+My rulings (2026-11-17), now in SPEC 12.9, 21.5 and 21.8:
 
 1. A tool is two-step exactly when SPEC 21.8 names the action or the UI shows
    a confirm page for it. Every other admin tool is one call.
@@ -4075,7 +4080,7 @@ core), #771 (D1, the operator guide), #779 (T1, the token page and switch),
 #777 (O1, the OpenAPI document), #778 (V1, the invariant tests) and #780
 (F1, integration fixes).
 
-Rulings (Todd, 2026-11-21), now in SPEC 23 and 14.19:
+My rulings (2026-11-21), now in SPEC 23 and 14.19:
 
 1. The routes are `GET /api/v1/tools` and `POST /api/v1/tools/<name>`, not
    resource-style routes.
@@ -4196,17 +4201,18 @@ the release workflow), #709 (T0, the scaffold), #710 (T2, archive), #711 (T4,
 General tab), #712 (T1, OIDC), #713 (T3, audit log), #714 (a status race fix),
 #715 (T7, users), #716 (T5, the sign-in page), #717 (T8, the operator guide),
 #718 (T6, the settings reach the pages), #719 (T10, translation review), #720
-(integration fixes) and #721 (T9, the gate tests). The epic gate (SPEC 18.11a)
-is Todd's check on the trial deployment and is not recorded here.
+(integration fixes) and #721 (T9, the gate tests). The epic gate (SPEC 18.11a),
+my check on the trial deployment, was skipped: Gate C stands in for it
+(Epic 11b).
 
-Rulings (Todd, 2026-11-18, and later in the epic), now in SPEC:
+My rulings (2026-11-18, and later in the epic), now in SPEC:
 
 1. Epic 11 splits into 11a and 11b (18.11a, 18.11b).
 2. OIDC needs a required group. Username from `preferred_username`, groups
    from `groups`, scopes `openid profile email groups`. Fixed names (12.7, 3.2).
 3. A user is matched by issuer and subject. A header-made user with no
    password and no link is linked once by name; any other name clash refuses
-   (12.7, ADR 0027). Todd accepted the risk of that link.
+   (12.7, ADR 0027). I accepted the risk of that link.
 4. The audit log keeps 365 days (7 to 3650), swept hourly. The sweep is not
    audited (12.9).
 5. The issuer must be `https`. Discovery is lazy. Calls take 10 seconds, follow
@@ -4336,7 +4342,7 @@ audited as `password-change` by `system` (12.12).
   idle by default). Delete them on the Users tab.
 - **A header user is linked to OIDC by name on first sign-in (SPEC 12.7, ADR
   0027).** Until that user signs in once through OIDC, anyone in the group who
-  can rename themselves at the provider could take the account. Todd accepted
+  can rename themselves at the provider could take the account. I accepted
   the risk. Operators must turn off self-service renaming at the provider; the
   guide says so.
 - **Two tabs that start single sign-on at once** overwrite each other's
@@ -4370,11 +4376,11 @@ audited as `password-change` by `system` (12.12).
 ## Fixes batch 13
 
 Serves SPEC 8.11, 12.9, 13.1, 14.8, 17.1, 17.10 and 21.7, with DESIGN 6, 8.15
-and 8.16. Issues: #724, #725 and #726, filed by Todd while checking Epic 11a on
+and 8.16. Issues: #724, #725 and #726, filed by me while checking Epic 11a on
 the trial deployment. The plan was #729. The pull requests were #730 (settings
 tab order), #731 (Pushover) and #732 (audit log table).
 
-Rulings (Todd, 2026-11-19, and from the plan):
+My rulings (2026-11-19, and from the plan):
 
 1. Pushover's two keys are stored in the existing sealed `url` column, with no
    migration. Pages and MCP show the host `api.pushover.net` only. Rejected:
@@ -4462,14 +4468,14 @@ Rulings (Todd, 2026-11-19, and from the plan):
 ## Fixes batch 14
 
 Serves SPEC 16.3, 17 and 22, with DESIGN 2, 6, 8.1, 8.3 and 11. Issues: #736,
-#737, #738 and #740 from the whole-app UI climb (#741), and #751, which Todd
+#737, #738 and #740 from the whole-app UI climb (#741), and #751, which I
 added on 2026-11-20. The plan was #744. The pull requests were #745, #747,
 #748 and #749 (#740, folding the climb's override blocks), #746 (#736, the live
 status strip), #752 (#737 and #738, the breadcrumb and the labels), #753 and
 #754 (#751, folding the remaining repeated selectors) and #750 (a test time
 limit).
 
-Rulings (the plan, then Todd and the orchestrator, 2026-11-20):
+Rulings (the plan, then mine and the orchestrator's, 2026-11-20):
 
 1. The live status strip reuses the existing stream: the same server-sent
    state update and out-of-band swap of `#site-state` that the Server page
@@ -4481,12 +4487,12 @@ Rulings (the plan, then Todd and the orchestrator, 2026-11-20):
    result the same or left the rule in place.
 3. Every refactor task is proved by a pixel comparison of every page before
    and after.
-4. Todd approves the breadcrumb and label screenshots before that pull request
+4. I approve the breadcrumb and label screenshots before that pull request
    (B1).
 5. The climb's "wide frame" part of `foreman.css` was also override blocks, so
    #740 covered it too. The orchestrator added two tasks for it: #748 (the
    first half) and #749 (the rest).
-6. Todd added #751 (the selectors still defined more than once in the older
+6. I added #751 (the selectors still defined more than once in the older
    parts of `foreman.css`) to this batch. It became #753 (the first half of the
    file) and #754 (the second half).
 7. The breadcrumb also goes on the Settings pages, as "Settings > page", with
@@ -4551,7 +4557,7 @@ Rulings (the plan, then Todd and the orchestrator, 2026-11-20):
   captures of the base differ only in the console's log times, the RCON port
   and the free-space figure; each refactor task and the epic head (against
   B1's final head) differ from their base only there. B1's differences are
-  the breadcrumb and the labels Todd approved from side-by-side screenshots.
+  the breadcrumb and the labels I approved from side-by-side screenshots.
 - Each task ran `make check-go fmt-check vet lint typecheck`, its Go tests and
   the end-to-end specs for the pages it touches. Each task's head also passed
   `make verify` and the full end-to-end suite. Runs that failed only under
@@ -4595,7 +4601,7 @@ screenshots for the documentation pass (#758). The plan was #763. The pull
 requests were #764 (U1), #766 (R1), #767 (M1), #770 (G1), #772 (S1), #783 (P1)
 and #782 (the epic-run skill).
 
-Rulings (the plan, then Todd, 2026-11-21):
+Rulings (the plan, then mine, 2026-11-21):
 
 1. The crash warning for #760 reuses the existing message "A mod failed to
    load." rather than a new one, so no locale file changed.
@@ -4604,7 +4610,7 @@ Rulings (the plan, then Todd, 2026-11-21):
 3. Item 6 of #761 was reproduced first against a real
    `factoriotools/factorio` 2.1.24 container; item 7 is fixed from the
    mechanism without a reproduction.
-4. Todd added task P1 during the batch: the Mods page's Plan card is capped to
+4. I added task P1 during the batch: the Mods page's Plan card is capped to
    the window on wide screens, lists picks newest first and is alone in the side
    column.
 5. From this batch the epic-run skill tests a task only on what it touched;
@@ -4697,7 +4703,7 @@ ADR task #792. The task pull requests were #793 to #808, #811 to #823 and
 #825 to #832, and the CI fix #835; #809, #810 and #824 were closed because a
 later pull request included them.
 
-Rulings (the plan, then Todd, 2026-11-21):
+Rulings (the plan, then mine, 2026-11-21):
 
 1. A save is read in a one-off benchmark run with a control-only helper mod,
    never by starting a server (ADR 0030). The same run serves #769 and #773.
@@ -4887,7 +4893,7 @@ Serves SPEC 5.6, 5.7, 5.12, 7.4, 9.6, 9.14, 11.5, 14.3, 14.6, 17.10, 17.19,
 18.12, 21.7 and 23.2, with DESIGN 8.6 and 8.8 and ADR 0033. Issue #775. The
 plan was #839. The task pull requests were #840 to #853 and #855 to #866.
 
-Rulings (Todd, 2026-11-22, then the plan's own):
+My rulings (2026-11-22, then the plan's own):
 
 1. Generate is three steps: the world, its mods, then its map settings.
    Step 1 always lands on step 2, with a way to skip to step 3, so the
@@ -5065,7 +5071,7 @@ and ADRs 0034 and 0035. Issues: the test-drive findings from Epic 12 (#873
 to #886) and three older ones (#833, #838, #854). The plan was #887. The
 task pull requests were #888 to #913.
 
-Rulings (Todd, 2026-11-22, then the plan's own):
+My rulings (2026-11-22, then the plan's own):
 
 1. Recommended ("+") dependencies stay ticked (SPEC 9.14); the Install
    button names their count.
@@ -5295,7 +5301,7 @@ pull requests were #931 to #949.
   look: rings to the edge, smooth curves and labels off the routes (#946),
   moons beside their planet at the game's own position (#948), and sizes in
   the game's proportions, measured from an in-game screenshot (#949).
-- **Rulings.** Todd's, on 2026-11-23: hidden locations are left out; moons
+- **Rulings.** Mine, on 2026-11-23: hidden locations are left out; moons
   are drawn where the game places them; a place is a theme-coloured circle
   with a picture on top; the map is one more picture in Generate's preview;
   layered mod icons show only their name. The plan's own: an accessible name
@@ -5417,7 +5423,7 @@ Age resource tests (`make test-game-resources`) on 1.1.110, 2.0.77 and
 
 Serves SPEC 5.6, 8.15, 9.3, 17.9, 17.11, 17.18 and the new 17.21 to 17.23,
 with DESIGN 6, 7, 8 and 11, ADR 0038 and docs/WORKFLOW.md "Where CSS goes".
-It covers 27 issues: #962 to #966 and #970 to #991, most from Todd's hand
+It covers 27 issues: #962 to #966 and #970 to #991, most from my hand
 test of #969 and a three-machine UI sweep. The plan was #992. The task pull
 requests were #993 to #1035; #1023 and #1025 to #1027 carried the agent
 setup, the fold, a race fix and the code leftovers, and #1028 to #1035 a re-sweep
@@ -5425,7 +5431,7 @@ setup, the fold, a race fix and the code leftovers, and #1028 to #1035 a re-swee
 
 ### Delivered
 
-- **The rulings (Todd, 2026-11-27).** Nothing moves because of a change
+- **My rulings (2026-11-27).** Nothing moves because of a change
   elsewhere on the page; one thing has one look, one place and one size;
   one page width; the light theme is light; results are toasts; phone page
   buttons go below the tab row; empty states are centred; one working bar
@@ -5546,9 +5552,6 @@ fold head are in the epic pull request.
   has no action slot: a world's game settings Done and Undo, the Mods tab's
   Done with Undo or Next, the Snapshots tick note (which takes focus, as
   SPEC asks) and the world page's "set up" box in the Generate flow.
-- **Not every toast is shown once yet.** The Settings toasts and the
-  guided Mods step's "world is made" toast are not on `Toast.Drop`, so a
-  reload shows them again.
 - **A reload after a toast's parameters are dropped loses the one-time
   in-page offers** that came with it, such as a link to the snapshot it
   named.
@@ -5790,6 +5793,8 @@ chance. It changes how the checks run, never what they check. The plan was
   days, so `make e2e-times` needs separate green full runs, not reruns of
   one.
 - Tests that wait on the real clock cost about 10 test-minutes (#1111).
+- #1109 and #1111 are closed: the code audit follow-ups batch (#1218)
+  closed #1109, and the CSS slim-down batch (#1231) closed #1111.
 
 ## Fixes batch: code audit
 
@@ -5925,6 +5930,9 @@ refusals is ADR 0039.
   first resolves, and a Docker daemon listening on another address than
   `DOCKER_HOST` is not known to Foreman and is not refused. SPEC 8.11
   records the first.
+- All the issues above are closed: the code audit follow-ups batch
+  (#1218) closed them, except #1175, #1176 and #1017, which the CSS
+  slim-down batch (#1231) closed.
 
 ## Fixes batch: code audit follow-ups
 
@@ -6589,3 +6597,193 @@ Rulings:
 ### Gaps
 
 - None known.
+
+## Epic 11b: Release and Gate C
+
+Serves SPEC 18.11b, 3.1, 14.10, the new 14.21, 19.2 and 19.3, with edits
+to 5.6, 6.5, 8.7 and 8.9. Part A (#1358) was
+#1354 (the release workflow), #1353, #1355 and #1356 (Undo after a bad mod
+update) and #1357 (a click budget and the README comparison); then #1360
+(README links and their check), the rc.2 fixes #1361 to #1363 (in #1364),
+and this fold.
+
+Rulings:
+
+1. **A restore restarts a world the guard stopped.** Restoring the active world that the crash-loop guard stopped
+   starts it again; a world stopped by hand stays stopped (SPEC 6.5, 8.9).
+2. **An admin's Stop cannot clear the crash-loop mark.** Left as is: no
+   Stop is offered for a stopped world, and a later restore of the active
+   world starting it matches ruling 1.
+3. **Gate C item 2 passed in 2 clicks.** SPEC 6.5 defines a restore as
+   one click with a confirmation, and 17.10 budgets undo at 2.
+4. **Generate's step 1 resend** uses a random token remembered for a day
+   in memory, not a lookup by name; the step 4 account reminder stays.
+
+### Delivered
+
+- **The release workflow (#1354; SPEC 14.21, ADR 0043).** A `v*` tag runs
+  `publish` in the `release` environment, which waits for my approval. It
+  refuses a commit not on `main`, a tag that is not exactly `vX.Y.Z` or
+  `vX.Y.Z-rc.N` (no leading zeros, no `rc.0`), a version that does not
+  rise or descend from the highest tag, and a version GHCR already holds
+  or any registry answer but not-found. It pushes one exact tag for amd64
+  and arm64, with BuildKit pinned by digest and `SOURCE_DATE_EPOCH`. The
+  `attest` job attests the index and verifies it by digest, signer
+  workflow and tag. `release-page` writes a Release for a final tag only.
+  A manual dry run builds amd64 twice and shows matching digests.
+- **Undo after a bad mod update ends back in game (#1355, #1356; SPEC
+  6.5, 8.9).** A restore of the active world starts the game again when
+  the crash-loop guard stopped it, as well as when it was running. A world
+  a switch left behind is never started beside the active one (5.3). The
+  restore confirm page and the MCP `restore_snapshot` preview list that
+  start (21.8).
+- **Tests.** `realgame_badupdate_game_test.go`: a real mod update that
+  crashes the game on load, the guard's stop, then Undo, back in game on
+  the old mod; it fails without the restore change.
+  `restorecrashloop_test.go` covers the rule case by case, and
+  `undo_failed_mods_test.go` (#1353) the Server page's failure box Undo.
+- **README (#1357, #1360).** The comparison names the release of each
+  project compared, as of 2026-12-04, and every ✅ row links to its guide
+  section. `internal/doclinks` fails `make test` on a dead README link
+  into `docs/`.
+- **rc.2 fixes from Gate B (#1361 to #1364).**
+  - Generate's step bar ticks Mods only when the world has a mod of its
+    own, and otherwise shows "2. Mods (none)"; step 4 says mod downloads
+    need a factorio.com account when none is set.
+  - Generate's step 1 sent again never makes a second world.
+  - The install button in the flow says what it does ("Install 3 mods,
+    then mod settings") and goes on to step 3 for the active world too.
+  - The crash box names the mod the game's error line names, as
+    untrusted text (SPEC 8.7).
+  - An empty Server page offers Generate first, then Import.
+  - `worlds-steady.spec.ts` waits for the rename's own toast.
+- **This fold.** SPEC 3.1, 14.1, 14.2, 14.21, 18.11b, 19.2 and 19.3, and
+  5.6, 6.5, 8.7, 8.9; STACK 1, 10, 14; WORKFLOW "Releases"; ADR 0043;
+  OPERATOR section 2 (rc tags, the strict verify command), a short first
+  world in 8, the distroless image in 4 and the untried live VPN in 16;
+  USER-GUIDE map exchange strings; DESIGN's step bar.
+
+### Releases
+
+| Version | Commit | Run | Image index |
+|---|---|---|---|
+| `1.0.0-rc.1` | `45fccf8b` | 47549784565 | `sha256:a23e10867288ece988857cd0177ba8e731df3756b66bd57282eb086bcc7bbc16` |
+| `1.0.0-rc.2` | `50e03f5b` | 47568496270 | `sha256:48f57aa19cf398564c617c6dd02db4d274efb37c46c826aae6c99f590ebdf409` |
+| `1.0.0` | `50e03f5b` | 47588394236 | `sha256:9862cb34d5b1e2444985efc871d17b183090274636a2ac9476186813df5d6842` |
+
+Each index holds `linux/amd64` and `linux/arm64`. `1.0.0`'s attestation
+verifies against `refs/tags/v1.0.0` and is refused for the rc.2 ref. About
+on `1.0.0` shows `1.0.0` and `50e03f5bac88`, and
+`https://api.github.com/repos/toddawhittaker/foreman/releases/latest`
+answers `v1.0.0`. The GHCR package was public from the first publish,
+because it is linked to the public repository. rc.2 holds the Gate B
+fixes (#1361, #1362, #1363, merged as #1364).
+
+### Verified
+
+- **Reviews.** S1 found nothing open in section 14 on the base. The
+  release workflow had a security review and a devops review, then a
+  recheck of each fix; both said ready to land. The real-game test had a
+  code review, whose three findings #1353 and #1355 fixed. The restore
+  change had a security review with no blocker. The rc.2 fixes had code,
+  design, accessibility and security reviews, all fixed or ruled.
+- **Part A:** `make verify`, `make test-game` and `make e2e` as in #1358.
+  **rc.2:** `make verify`, `make e2e` and `make demo-check` as in #1364.
+- **Gate B (SPEC 19.2), on `1.0.0-rc.1`, passed 2026-12-05.** On a clean
+  amd64 host, following only OPERATOR.md from an anonymous pull, to a
+  running Space Age 2.1.25 server with three portal mods (Squeak Through 2,
+  Big Bags, Even Distribution Lite) in 7 minutes 54 seconds. Host path
+  discovery worked with `FOREMAN_HOST_DATA_DIR` unset. Its five product
+  findings were fixed in rc.2.
+- **Gate C (SPEC 19.3), on `1.0.0-rc.2`, passed 2026-12-05.**
+  1. The install path: Gate B above.
+  2. A bad mod update undone: a real portal mod (Even Distribution 2.1.0)
+     crash-looped a running 2.1.25 world; the box named the mod; Restore
+     "Before mod change" with its confirmation, 2 clicks, had it running
+     again in about 2 seconds with the mod gone. Run as an install, since
+     no portal mod has a working older 2.1 release that a newer one
+     breaks; the update path is `TestRealGameBadModUpdateUndone`.
+  3. Idle memory (16.2): 62.61 MiB at 95 seconds on a fresh container.
+  4. Image size (16.1): 13.6 MB amd64 and 12.5 MB arm64, compressed.
+  5. arm64: on GitHub's arm64 runner, the OPERATOR.md compose file served
+     the sign-in page in 4 seconds, healthy, at 58.86 MiB.
+  6. Section 14: every S1 and R7 finding fixed and rechecked.
+  7. A real player, with my own client: chat both ways, the countdown
+     warning in game, Cancel stop, and a switch that warns before the old
+     game stops.
+  8. My trial deployment: recreating only Foreman on rc.2 left the game
+     running (no restart) and Foreman re-attached; a graceful stop of a
+     90 MB world took 4 seconds, against the 120-second limit. The
+     largest world, 178 MB, could not start because one of its mods left
+     the portal, so it was not timed.
+  9. Every P0 and P1 is built, deferred with an issue (#1350), or a known
+     limit below.
+  10. The latest release answers `v1.0.0`.
+- Gate C stands in for the Epic 11a trial gate.
+
+### Known limits in 1.0.0
+
+Each fails safe or is a risk the spec or a ruling already accepts.
+
+- 4.5: the RCON password is in the game's process arguments (OPERATOR
+  section 4 covers hiding them).
+- 3.6: `mod-list.json` is 0646 while the game runs; re-checked on every
+  start.
+- 6.8, 6.11: the running game can write its world's hard-linked mod zips;
+  folder mod copies reserve no disk; a 1 GB mod download can fill a nearly
+  full disk between space checks.
+- 8.7, 8.9: a crash that Docker restarts inside one stream reconnect gap
+  is never read out.
+- 8.9: the crash-loop mark lives only in memory. After a Foreman restart
+  the world shows as stopped, and a restore leaves it stopped, so Undo
+  needs a Start as well.
+- 8.9: an admin's Stop cannot clear the crash-loop mark (ruling 2).
+- 6.5: a restore whose start check refuses is headed "The restore failed",
+  although the files were restored and only the start was refused.
+- 7.4, 9.3: some pre-start edges refuse rather than offer a fix.
+- 5.6, 11: the 2.1.13 to 2.1.17 save layouts are untested.
+- 12.7: group membership is checked only at sign-in.
+- 14.6: a fault reading an upload limit uses the default.
+- 6.5, 17.5: a bulk Restore asks no typed confirmation.
+- 5.14: a staged world file is not tied to its uploader.
+- 5.1, 6.7: a `world.json` swapped by hand mid-rename, or a hand-edited
+  snapshot sequence number, is not caught.
+- 12.10: a token's scope is not checked against its owner's role; it
+  matters only once a second role exists.
+- 3.2: a non-ASCII public host is refused, not converted.
+- 16.2: after a burst of requests, idle memory settles near 85 MiB.
+- 14.10: an rc build never shows its own final as newer.
+- 17.9: the Done box after a mod change on an Unfinished active world
+  lacks "Next: Map settings".
+- 17.12: stacked tables on a phone read each label twice to a screen
+  reader.
+- DESIGN "no moving controls": the Server page buttons keep their place
+  in English only.
+- The Unraid template has not been run against a published image.
+- 4.13, 14.16: the VPN sidecar is untried against a live VPN (#1350).
+
+### Gaps
+
+- The publish and attest jobs ran for real only on `1.0.0-rc.1`,
+  `1.0.0-rc.2` and `1.0.0`. The release-page job runs only for a final
+  tag, so it ran only on `1.0.0`.
+- The fake game's crash loop in `undo_failed_mods_test.go` is armed by a
+  timing-dependent goroutine, not a deterministic hook.
+- No e2e covers the crash box's mod name, because the fake game cannot
+  crash with a mod's error; Go render tests cover it.
+- A zip-uploaded mod made for another Factorio version gets no warning in
+  the plan and is refused only at start (#1365). It fails safe.
+- On a failed mod change the crash box offers Restore "Before mod change",
+  while a successful one offers "Undo this mod change": the same action
+  in different words.
+- Generate's step 1 token is forgotten on a Foreman restart, so a resend
+  then meets "Another world already has this name".
+- At startup, an orphan stopped game container whose world folder is gone
+  logs a warning that it cannot read the world's settings.
+- Foreman starts with the compose file's placeholder `FOREMAN_SECRET_KEY`
+  instead of refusing it (#1367). The operator guide and the README say
+  to replace it first.
+- 5.6: when the resource count leaves fluid spots out to stay within its
+  limits, it records how many, but the page does not say so.
+- Hand checks still owed: NVDA and VoiceOver, and a real client for the
+  whitelist and kick and ban log lines.

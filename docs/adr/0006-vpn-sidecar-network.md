@@ -76,7 +76,7 @@ uses interactive sign-in or a file-mounted auth key.
   access rules and must not expose Docker through the sidecar. Foreman adds
   no scanner for namespace peers and no VPN firewall manager.
 - Rejected: requiring a dedicated sidecar on only the game Docker network.
-  Shared sidecars preserve self-hosters' network choices (Todd, 2026-11-14).
+  Shared sidecars preserve self-hosters' network choices (my ruling, 2026-11-14).
 - Measured on Docker 29.1.3 with a game-image container as the namespace
   holder: restarting the holder keeps its ID and address, but the running
   game sees only loopback, with no RCON listener. Replacing the holder
@@ -89,7 +89,7 @@ uses interactive sign-in or a file-mounted auth key.
   reboot, where Docker restarts the game and the sidecar in no guaranteed
   order, is not yet measured.
 - Rejected: **a VPN on the host only, with normal port publishing**. No
-  change needed and LAN play works, but Todd wants sidecars allowed.
+  change needed and LAN play works, but I want sidecars allowed.
 - Not possible: **Foreman publishing the port on the sidecar**; Docker
   lets only a network's owner publish ports.
 - Rejected: **a bind-address setting only**. Simpler, but the game could

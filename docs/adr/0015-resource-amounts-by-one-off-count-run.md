@@ -33,7 +33,7 @@ client or exec (14.3), and a 3072 tile Nauvis has very many resource tiles.
 - A dense count, with more than 400,000 ore tiles in the picture (the
   ores that would join at 6, counted with `count_entities_filtered` before
   any grouping), joins its ores within 2 tiles instead, so its patch list
-  is finer (Todd's decision, 2026-11-11). Measured at 3072 tiles, seed
+  is finer (my decision, 2026-11-11). Measured at 3072 tiles, seed
   123456, on 1.1.110, 2.0.77 and 2.1.24: the most ore tiles of a default
   map are Vulcanus's 141,912, and Nauvis with every resource at 600% has
   1,097,357 to 1,133,683; 400,000 is 2.8 times the one and 2.7 times
@@ -73,10 +73,10 @@ client or exec (14.3), and a 3072 tile Nauvis has very many resource tiles.
   resource. Rejected: "Iron 1.2M" (twice as wide).
 - A patch's label is left off the picture where a patch of the same
   resource with at least 4 times its amount lies within 32 tiles on both
-  axes, box edge to box edge (`resource.HiddenLabels`, Todd's ruling,
+  axes, box edge to box edge (`resource.HiddenLabels`, my ruling,
   2026-11-10); the text list keeps every patch, and downloads hide the
   same labels as the page. At gap 6 the crumbs left beside large fields
-  still crowded the picture. The reach was cut from 64 to 32 tiles (Todd's ruling, 2026-11-11): on a maxed-out Fulgora map (seed 1334392028) reach 64 hid labels of 7.4M and 7.5M scrap patches 42 to 60 tiles from 600M fields, and reach 32 labels 57 of 81 scrap patches instead of 47.
+  still crowded the picture. The reach was cut from 64 to 32 tiles (my ruling, 2026-11-11): on a maxed-out Fulgora map (seed 1334392028) reach 64 hid labels of 7.4M and 7.5M scrap patches 42 to 60 tiles from 600M fields, and reach 32 labels 57 of 81 scrap patches instead of 47.
 
 ## Consequences
 

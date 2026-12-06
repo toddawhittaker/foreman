@@ -1,5 +1,7 @@
 # Foreman: stack
 
+*Approved 2026-11-02, changed 2026-12-05.*
+
 docs/SPEC.md says what Foreman does. This file says what it is built with,
 why, and what was rejected. Sections are numbered so prompts, commits and
 pull requests can cite them. Changing a choice marked "hard to undo" needs
@@ -18,12 +20,12 @@ is a copy and goes stale if they change without it.
   only the language minimum, `go 1.27.0` (ADR 0001).
 - Build image: `golang:1.27.4-trixie@sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d`.
 - golangci-lint: `golangci/golangci-lint:v2.15.0@sha256:fbfcfd12a6f8d7f1b97b3362ca80fc2a244d46863148c73cb88e7793af96c481`.
-- Runtime image: `gcr.io/distroless/static-debian13@sha256:1a64f46364620465ef9e9a8f5413757dfdf22695e050bbfd7303eeaf17a59383`,
+- Runtime image: `gcr.io/distroless/static-debian13@sha256:4c2cd1dee442c9a99924a378c7c126fac8fef14771579ef567c3f2bdd7a5122a`,
   run as `USER 845:845`.
 - Playwright image: `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`.
 - npm packages in `e2e/package.json`, with `e2e/package-lock.json`:
-  `@playwright/test` 1.64.1, `@axe-core/playwright` 4.14.0, `typescript`
-  7.0.2 and `@types/node` 26.6.6 (the test fixture starts the binary with
+  `@playwright/test` 1.64.1, `@axe-core/playwright` 4.14.1, `typescript`
+  7.0.2 and `@types/node` 26.6.11 (the test fixture starts the binary with
   Node's `child_process`).
 - Node: the version inside the Playwright image. It runs only the
   end-to-end tests.
@@ -42,13 +44,13 @@ is a copy and goes stale if they change without it.
   as a dependency; nothing is fetched at build or start. The static
   handler serves `.svg` as `image/svg+xml` with a `sandbox` content
   security policy, and does not serve the licence or `SHA256SUMS`.
-- Go modules in `go.mod`: `modernc.org/sqlite` v1.62.0,
+- Go modules in `go.mod`: `modernc.org/sqlite` v1.63.0,
   `golang.org/x/crypto` v0.59.0 and `golang.org/x/sys` v0.50.0 (direct
   since Epic 2: hardlinks into a snapshot folder, which the standard
   library cannot make relative to an open folder).
 - `golang.org/x/text`, direct from Epic 6, for language matching, plural
   rules and number formats (SPEC 22), v0.44.0.
-- `github.com/modelcontextprotocol/go-sdk` v1.8.0, direct from Epic 10a,
+- `github.com/modelcontextprotocol/go-sdk` v1.9.0, direct from Epic 10a,
   for the MCP endpoint (section 8).
 - `github.com/coreos/go-oidc/v3` v3.21.0, direct from Epic 11a, for OIDC
   sign-in (SPEC 12.7, section 7). It brings in `github.com/go-jose/go-jose/v4`
@@ -71,20 +73,27 @@ is a copy and goes stale if they change without it.
 - govulncheck v1.9.0, run by `make vuln`.
 - CI: GitHub Actions on the `ubuntu-24.04` runner. Every action is
   pinned to a full commit: `actions/checkout` v7.0.1,
-  `actions/setup-go` v7.0.0, `actions/cache` v6.1.0,
+  `actions/setup-go` v7.1.0, `actions/cache` v6.1.0,
+  `actions/upload-artifact` v7.0.2
+  (`cf430e030ddbb5b0abf93d22962f4752f3646cd9`),
+  `actions/download-artifact` v8.0.2
+  (`9000827ccba6bdab643e8b6fd33ac0654aef8333`),
   `docker/setup-buildx-action` v4.4.1 and `docker/build-push-action`
   v7.4.0. CI reads `GO_VERSION` and `GO_IMAGE` from the Makefile, so the
   Go pin stays in one place. The release workflow
-  (`.github/workflows/release.yml`, from Epic 11a) uses the same pinned
-  `docker/setup-buildx-action` and `docker/build-push-action`. It runs on
-  `workflow_dispatch` and on `v*` tags, builds `linux/amd64` and
-  `linux/arm64` with `push: false`, and holds only `contents: read`: no
-  login, no attestation, nothing published. A tag whose commit is not on
-  `main` fails. Publishing is Epic 11b (SPEC 18.11b). Dependabot proposes updates weekly
-  (`.github/dependabot.yml`).
+  (`.github/workflows/release.yml`, Epic 11b, SPEC 14.21) uses the same
+  pinned `docker/setup-buildx-action` and `docker/build-push-action`,
+  plus `actions/attest-build-provenance` v4.2.2. BuildKit is pinned
+  through the buildx driver options as
+  `moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c`,
+  so a release candidate and its final, built days apart, use the same
+  BuildKit. A manual run builds both platforms and builds `linux/amd64`
+  twice to show the digests match; it pushes nothing. A `v*` tag runs
+  `publish`, `attest` and, for a final tag, `release-page` (ADR 0043).
+  Dependabot proposes updates weekly (`.github/dependabot.yml`).
 - Game test images, one per supported line (SPEC 10.8), each the line's
   latest patch release, pinned by digest. Earlier patches are not run
-  against a real game (Todd's decision, 2026-11-11).
+  against a real game (my decision, 2026-11-11).
   They are what `make test-game` and the end-to-end checks against a real
   game (`make e2e-game`) run, not what the product runs. The
   `GAME_IMAGE_1_1`, `GAME_IMAGE_2_0` and `GAME_IMAGE_2_1` variables in the
@@ -107,8 +116,8 @@ is a copy and goes stale if they change without it.
 
 Hard to undo.
 
-Go builds one static binary, gives an image of roughly 25 MB, and idles at
-roughly 30 MB of memory. Its standard library covers HTTP, SQL, JSON, zip,
+Go builds one static binary. The `1.0.0` image is 13.6 MB compressed on
+amd64, and Foreman idles under 70 MiB of memory (62.61 MiB at Gate C). Its standard library covers HTTP, SQL, JSON, zip,
 cryptography and structured logging, and handles hardlinks, file times and
 atomic renames (SPEC 6.8, 6.9) and the save reader (SPEC 9.9) with no
 extra dependencies.
@@ -322,14 +331,18 @@ Cheap to change.
 The base image is cheap to change; the default user is hard to undo.
 
 The image is built in stages from a pinned `golang` image with
-`CGO_ENABLED=0 -trimpath`, onto `gcr.io/distroless/static` (the Debian 13
-variant if available), pinned by digest. It runs as `USER 845:845` (SPEC
+`CGO_ENABLED=0 -trimpath`, onto `gcr.io/distroless/static-debian13`, pinned by digest. It runs as `USER 845:845` (SPEC
 3.6). There is no shell, so the health check is a `foreman healthcheck`
 subcommand. From Epic 11a the build stage runs on the build machine's own
 platform and cross-compiles for `linux/amd64` and `linux/arm64`
 (`TARGETOS` and `TARGETARCH`, with CGO off), so no emulation is needed,
 and the image carries OCI labels (title, description, source, licence,
-version, revision).
+version, revision). A release build sets `SOURCE_DATE_EPOCH` to the
+commit's time with `rewrite-timestamp=true`, and leaves out buildx's own
+provenance and SBOM, so the same commit builds the same image; the GitHub
+attestation stands in for provenance (ADR 0043). Published images are
+`ghcr.io/toddawhittaker/foreman:<X.Y.Z>`, exact version tags only. `1.0.0`
+is 13.6 MB compressed on amd64 and 12.5 MB on arm64 (SPEC 16.1: under 30).
 
 Rejected:
 
@@ -343,8 +356,9 @@ Rejected:
 - Under 70 MiB of memory when idle, by `docker stats` on a fresh container
   with an empty data directory after 90 seconds (SPEC 16.2).
 
-Measured at the end of Epic 14: the image is 13.3 MB compressed in CI
-(52.6 MB unpacked).
+The `1.0.0` image is 13.6 MB compressed on amd64 and 12.5 MB on arm64
+(section 10). Earlier, at the end of Epic 14, it measured 13.3 MB
+compressed in CI (52.6 MB unpacked).
 
 Memory, measured 2026-12-03 by the method above: a fresh container idles
 at 62.5 MiB (88 MB resident). Before this, every page was parsed with
@@ -398,11 +412,14 @@ template set for all pages, which needs every page's templates renamed;
 
 | Target | What it does |
 |---|---|
-| `make verify` | `check-go`, the format check, `go vet`, golangci-lint, `make test`, and a type check of the end-to-end tests. Fast. `make test` runs the slow packages' tests as batches on several processes, locally and in CI. The Stop hook and the merge gate run it. |
+| `make verify` | `check-go`, the format check, `go vet`, golangci-lint, `make test`, and a type check of the end-to-end tests. `make test` runs the slow packages' tests as batches on several processes, locally and in CI. The merge gate runs it. |
+| `make verify-fast` | Everything in `verify` but the unit tests: `check-go`, the format check, `go vet`, golangci-lint and the type check. A coding agent's Stop hook runs it. |
 | `make check-go` | Fails when the local Go, or the Go in the build image, differs from `GO_VERSION` (ADR 0001). |
 | `make test` | Unit tests with `-race`. Fails when statement coverage across `internal/` is below 70%. `TEST_TIMEOUT` (default 30m) is the time limit, because the web package takes about 11 minutes under `-race` on a loaded machine in one process. `TEST_SHARDS` is how many worker processes run tests at once. The default, `auto`, is one per CPU, limited to the memory available at 3 GiB per process, because a race-enabled `internal/web` batch peaks near 3 GB (at 1.5 GiB, 26 workers on a 62 GB machine set off the out-of-memory killer) and agents sharing a machine run under a cgroup limit past which the kernel throttles allocations. The memory available is the smallest of `MemAvailable` and each cgroup v2 level's limit (`memory.high`, or `memory.max`) minus its `memory.current`. A number sets the count outright. When `CI` is set and nothing else sets it, the default is 1, the plain `go test ./...`; the CI workflow passes `TEST_SHARDS=auto` to use the pool. `make test` prints the count it chose. With more than one, the test binaries of `internal/web`, `internal/game` and `internal/world` (`POOL_PKGS`) are built once, and their tests are cut, in listed order, into batches of `TEST_BATCH` tests (default 8; small batches balance the workers better, large ones pay the per-process start-up cost less often). The batches form one queue, interleaved package by package so the long tests start early, and the workers take them one at a time, each batch in its own process. The other packages run beside them, and every process writes coverage to its own folder, merged before the floor check. The report has one line per pooled package with its slowest batch. A failing batch's output is printed in full. |
 | `make test-shards` | Prints how many worker processes `make test` would use and why, without running any tests. |
+| `make vet` | `go vet ./...`. |
 | `make lint` | golangci-lint, in its pinned image. |
+| `make typecheck` | Type-checks the end-to-end tests with `tsc --noEmit`, in the pinned Playwright image. |
 | `make fmt-check` | Fails when a Go file is not formatted. This is the only place format is checked. |
 | `make fmt` | Rewrite formatting. |
 | `make build` | The static binary, with frontend files embedded. |
@@ -412,6 +429,8 @@ template set for all pages, which needs every page's templates renamed;
 | `make e2e` | Playwright and axe against the built binary and the fake game, at desktop width and 320 px, in dark and light. A test that needs Docker points `DOCKER_HOST` at the fake game's Unix socket, so no real Docker or game is used. `E2E_ARGS` passes specs or flags to Playwright, for example `make e2e E2E_ARGS="tests/large-view.spec.ts --repeat-each 5"`. |
 | `make test-game` | The game controller against the real Docker daemon and the game test images (`GAME_IMAGE_*`, section 1), one after another, because they share the game port. It first checks that each image's plain tag on the host is the pinned digest. It checks start to InGame with RCON, the newest-save and chosen-save rules, players, the console, graceful and forced stop, a corrupt save crash loop, no password in relayed lines, the save reader on a save the game wrote, and re-attach to a running game, update and rollback with the real game: 2.0.77 to 2.1.24, reaching InGame and rolling back to a byte-identical save, and Generate (a preset, custom settings and real exchange strings, each reaching InGame with the chosen seed; map previews; a settings save on a running game) and the first settings save; reading a copy of a save for its players and its factory map, with a hostile write to the save that must fail (a played save for the map and the player list is named in `FOREMAN_TEST_CHARTED_SAVE_2_0`, `FOREMAN_TEST_CHARTED_SAVE_2_1` and `FOREMAN_TEST_PLAYERS_SAVE`, and skipped when unset); and a world file exported, imported into a second data folder and started. `TAG=1.1`, `2.0` or `2.1` runs one line, and checks only the images that line's tests use (`2.0` and `2.1` include the update test). It runs the resource count's tests last, as `make test-game-resources` does. Containers are named `foreman-e3test-*` and removed afterwards. Nothing is downloaded: an image must already be on the host. |
 | `make test-game-resources` | The resource count's real-game tests alone (`TestRealGameD2Resources` and `TestRealGameD2ResourceInvariants`, SPEC 5.6), with their own time limit, after the same image check. `TAG` works as for `make test-game`. |
+| `make game-images` | Checks that each game test image a `make test-game` run needs (all, or the ones `TAG` uses) is on the host with its pinned digest. `make test-game` runs it first. |
+| `make e2e-times` | Refreshes `e2e/shard-times.json`, the test times that balance CI's e2e slices, from the blob reports of the green CI runs named in `RUNS` (fetched with `gh`), then checks the split. |
 | `make e2e-report` | Merges the blob reports CI's e2e slices left in `e2e/blob-reports` into one HTML report in `e2e/playwright-report` and the test times in `e2e/report.json`. CI's `report` job runs it. |
 | `make e2e-game` | The vision's phone scenario at 320 px against the real 2.1 image, and a switch from one world to another and back: Playwright in its pinned image, with the host's Docker socket, runs `bin/foreman`, which starts the game on a Docker network made for the run; the target removes the game container and the network on exit. It refuses, with a `docker pull` hint, when the image is missing or is not the pinned digest. For milestone gates and epic pull requests; run it only on a development machine (docs/WORKFLOW.md). |
 | `make demo-check` | Runs the product demo's storyboard (`e2e/demo/demo.spec.ts`) the way `make e2e-game` runs its scenario, against the pinned 2.1 and 1.1 images and the real mod portal, and saves a screenshot after each scene in `.cache/demo/shots`. Mods download with the factorio.com account in `DEMO_FACTORIO_USERNAME` and `DEMO_FACTORIO_TOKEN_FILE`, set in `local.mk`. It refuses while any container holds the game port, UDP 34197. Run it after a UI change the demo shows, before `make demo`. |
@@ -421,12 +440,15 @@ template set for all pages, which needs every page's templates renamed;
 | `make vuln` | govulncheck. It needs the network, so it stays out of `make verify`. |
 | `make ci` | `verify`, then `e2e`, then `image`: everything CI checks, in one local run. CI runs the same checks as parallel jobs. |
 | `make tidy` | `go mod tidy`. |
+| `make design-export` | Writes the component page as a static bundle, one file per group, to `dist/design` (docs/WORKFLOW.md, "Local development"). |
 | `make i18n-hash` | After every language has a new or changed key, records the short hash of the English each translation was made from, in `internal/i18n/translated/<area>.json` (SPEC 22.5, ADR 0008). |
 
 ## 14. Left out on purpose
 
 - No JSON API for the pages. The only one is the token API (SPEC 23, section 8).
 - No ORM, CSS framework or state-management library.
-- No release tooling (such as GoReleaser) until Epic 11.
+- No release tooling such as GoReleaser, no binaries, no SBOM and no
+  cosign: the image is the only artifact, and GitHub's attestation signs
+  it. No moving tags such as `latest`, `1` or `1.0` (ADR 0043).
 - Nothing for running several worlds at once, beyond the schema leaving
   room for it (SPEC 5.3).

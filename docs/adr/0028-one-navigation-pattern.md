@@ -1,6 +1,6 @@
 # 0028. One navigation pattern: the product rail and its page lists
 
-- **Status**: Accepted
+- **Status**: Superseded by 0044
 - **Date**: 2026-11-19
 - **References**: SPEC.md sections 11.1, 13.1, 17.10 and 17.18; DESIGN.md section 6
 

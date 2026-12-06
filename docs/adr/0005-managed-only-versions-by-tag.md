@@ -1,6 +1,6 @@
 # 0005. Managed mode only, and any patch release by version tag
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-04
 - **References**: STACK.md section 1; SPEC.md sections 3.2, 3.7, 4.1 to 4.13, 7.4, 10, 18.4, 18.5, 19.1. Supersedes ADR 0004; amends ADR 0003.
 

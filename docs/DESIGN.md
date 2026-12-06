@@ -840,7 +840,7 @@ one place across its states and its sibling pages.
   save (8.3), the Users list and Your password (8.15), the public mods
   page's two plates (8.20), the factorio.com account page, Generate's
   settings and preview (8.6), and the two plates of a created token (8.21).
-- **Sub-navigation: one pattern everywhere** (ADR 0028). Any area with
+- **Sub-navigation: one pattern everywhere** (ADRs 0028 and 0044). Any area with
   sub-pages lists them in one place and nowhere else: one tab row under the
   page title. No page carries an in-page list of its own sections, and a
   page too long to read whole is split into sub-pages in that row (Game
@@ -2176,11 +2176,13 @@ it a card or a plate alike; the class is `card` or `panel`.
   lists the live world's three newest snapshots between hairlines, each
   its kind and label (`heading`, weight 600) with its time at the end in
   `text-muted`, then "All snapshots" (section 6).
-- **The disk strip** (`panel disk-strip`, on the Snapshots pages) is a
-  compact card: the two figures
-  (name beside value) and the one-line explanation on a single wrapping row,
-  so the forms and the list stay near the top. A warning inside it takes a
-  row of its own.
+- **The disk use row** (`panel setting-row disk-use`, on the Snapshots
+  pages) is a setting row: its heading and one-line hint on the left, and
+  in the body an 8 px `meter disk-bar` (decorative, `aria-hidden`) whose
+  fill is a snapshot's size against the free space, over a
+  `facts facts--inline disk-key` list of the two figures,
+  "Snapshots add" and "Free space", each with a small square key in the bar's colours. A note
+  inside it takes a row of its own.
 - **The segmented control** (`.segmented`, and the links of Game settings'
   own pages) is the one drawing of an in-page view switch. Every switch
   between views of the same content uses it: the Mods tab's two views
@@ -2912,7 +2914,7 @@ Mods" on step 1, which makes the world and lands on step 2. The Mods, mod
 settings and map settings steps are optional.
 
 **The step bar** (`genflowsteps.html`) is a numbered stepper (SPEC 5.6,
-Todd's ruling of 2026-11-23): a `nav.flow-steps` holding an `ol` of four
+my ruling of 2026-11-23): a `nav.flow-steps` holding an `ol` of four
 steps, "World", "Mods", "Mod settings" and "Map settings", in four equal
 columns, each a round mark over its name, with a 2 px line between the
 marks. The number is drawn from the mark's `data-n` and is also in the
@@ -2924,7 +2926,10 @@ into a finished or current step takes the accent colour. The links are the
 way between steps when there is no script. When no mod has a startup
 setting, step 3 is plain text "Mod settings (none)", never a link, with a
 dashed mark and its name in italics (`flow-step--skipped`), and it is not
-ticked. It shows on step 1 with "World" current, where the later steps are
+ticked. A skipped step is plain text unless it can still be done: step 2,
+passed when the world has no mod of its own, reads "Mods (none)" with the
+same skipped look but stays a link, because mods can still be added
+(#1361). Step 2 is ticked only when the world has a mod of its own. It shows on step 1 with "World" current, where the later steps are
 plain text (a `span`) because the world does not exist yet. It shows as
 links on steps 3 and 4, and on the Mods tab and the review while the world
 is Unfinished.

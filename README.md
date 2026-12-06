@@ -5,7 +5,7 @@
 [![ci](https://github.com/toddawhittaker/foreman/actions/workflows/ci.yml/badge.svg)](https://github.com/toddawhittaker/foreman/actions/workflows/ci.yml)
 [![AI transparency](https://img.shields.io/badge/AI-transparency_notice-6f42c1)](AI-DISCLOSURE.md)
 
-Foreman (a working name) is a small, self-hosted web app that runs
+Foreman is a small, self-hosted web app that runs
 Factorio servers through Docker.
 
 It manages **worlds**. A world is a map together with its own mods, its
@@ -432,7 +432,7 @@ the mark says how far it goes.
       <td>❌</td>
     </tr>
     <tr>
-      <td>Imports and exports map exchange strings</td>
+      <td><a href="docs/USER-GUIDE.md#map-exchange-strings">Imports and exports map exchange strings</a></td>
       <td>✅</td>
       <td>❌</td>
       <td>✅</td>
@@ -570,7 +570,7 @@ the mark says how far it goes.
       <td>❌</td>
     </tr>
     <tr>
-      <td>Uses a distroless image</td>
+      <td><a href="docs/OPERATOR.md#a-distroless-image">Uses a distroless image</a></td>
       <td>✅</td>
       <td>❌ Ubuntu</td>
       <td>❌ Debian with Node</td>
@@ -608,9 +608,9 @@ on only the Docker requests Foreman needs), and creates the game's
 container itself.
 
 The image is published as `ghcr.io/toddawhittaker/foreman`, with exact
-version tags only. Until the first release is published, building from
-source with `make image` is the only way to get it (operator guide,
-section 2).
+version tags only, for amd64 and arm64. The newest release is on the
+[releases page](https://github.com/toddawhittaker/foreman/releases)
+(operator guide, section 2).
 
 1. Make a data directory owned by user and group 845:
 
@@ -621,7 +621,9 @@ section 2).
 2. Copy the compose file from the [operator guide](docs/OPERATOR.md),
    section 5, next to `data/`, and set its image to the newest release
    from the [releases page](https://github.com/toddawhittaker/foreman/releases),
-   for example `ghcr.io/toddawhittaker/foreman:1.0.0`.
+   for example `ghcr.io/toddawhittaker/foreman:1.0.0`. Replace its two
+   example values before you start it: `FOREMAN_SECRET_KEY` (make one
+   with `openssl rand -hex 32`) and `FOREMAN_PUBLIC_ADDRESS`.
 3. Start it with `docker compose up -d`, open `http://<your host>:8080`,
    and create the first admin account.
 
@@ -672,7 +674,11 @@ make demo     # record the product demo video against real game images
 `make demo` needs a factorio.com account and the game images; the
 Makefile says what to set.
 
-CI runs `make ci` on every pull request and on every push to `main`.
+CI runs the checks of `make ci` as parallel jobs on every pull request
+into `main` and on every push to `main` or an `epic/**` branch. It skips
+the build, tests and image when a pull request changes only files that
+nothing in the build, tests or CI reads, such as the docs, or when a
+green run already tested the same tree.
 
 ## License
 
