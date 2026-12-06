@@ -69,9 +69,9 @@ test("a password reset is shown once and signs the user out", async ({ page, for
   await page.getByRole("button", { name: "Reset password" }).click();
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("New password for bob");
-  await expect(page.locator("#reset-once")).toContainText("Foreman will not show it again.");
+  await expect(page.locator("#reset-password-once")).toContainText("Foreman will not show it again.");
   const password = (await page.locator("#reset-password").inputValue()).trim();
-  expect(password.length).toBeGreaterThanOrEqual(20);
+  expect(password).toHaveLength(26);
   await checkPage(page);
 
   // Bob was signed out, and only the new password signs him in.
@@ -112,6 +112,33 @@ test("a reload or going back after a reset does not show the password again", as
   await expect(page.locator("body")).not.toContainText(password);
 });
 
+test("the whole reset password shows at 320 px, even without field-sizing", async ({ page, foreman }) => {
+  await createAdmin(page);
+  addPasswordUser(foreman, "bob");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/settings/users");
+  await page.getByRole("link", { name: "Reset password for user bob" }).click();
+  await page.getByRole("button", { name: "Reset password" }).click();
+  // Firefox has no field-sizing, so the box keeps the size the stylesheet
+  // gives it: switch it off to see the page as Firefox does.
+  await page.addStyleTag({ content: "textarea { field-sizing: fixed !important; }" });
+  const box = page.locator("#reset-password");
+  await expect(box).toBeVisible();
+  const fit = await box.evaluate((el: HTMLTextAreaElement) => ({
+    overflowY: el.scrollHeight - el.clientHeight,
+    overflowX: el.scrollWidth - el.clientWidth,
+  }));
+  expect(fit.overflowY).toBeLessThanOrEqual(0);
+  expect(fit.overflowX).toBeLessThanOrEqual(0);
+  // The copy button, when shown, sits below the box, never beside it.
+  const copy = page.locator("#reset-password-copy");
+  if (await copy.isVisible()) {
+    const [b, c] = [await box.boundingBox(), await copy.boundingBox()];
+    expect(c!.y).toBeGreaterThanOrEqual(b!.y + b!.height);
+  }
+  await checkPage(page);
+});
+
 test("a blocked user is signed out and refused; unblocking lets them back", async ({ page, foreman, browser }) => {
   await createAdmin(page);
   addPasswordUser(foreman, "bob");
@@ -140,6 +167,7 @@ test("a blocked user is signed out and refused; unblocking lets them back", asyn
   await page.getByRole("button", { name: "Unblock user bob" }).click();
   await expect(page.locator("#toasts .toast--success", { hasText: "unblocked" })).toHaveText("Done: The user is unblocked and can sign in again.");
   await expect(page.locator("#user-list li").nth(1)).not.toContainText("Blocked");
+  await checkPage(page);
 
   await signIn(bobPage, "bob", adminPassword);
   await expect(bobPage).toHaveURL("/");

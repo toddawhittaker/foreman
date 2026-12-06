@@ -22,6 +22,7 @@
         <div class="token-card__kind"><dt>{{t "users.fact.kind"}}</dt><dd>{{msg .KindWord}}</dd></div>
         <div class="token-card__created"><dt>{{t "users.fact.created"}}</dt><dd><time datetime="{{isoTime .Created}}">{{day .Created}}</time></dd></div>
       </dl>
+      {{- if or .Renamable (not .Me)}}
       <div class="actions">
         {{- if .Renamable}}
         <a href="{{.RenamePath}}" class="button" id="act-user-rename-{{.ID}}" aria-label="{{t "users.rename.name" "name" .Username}}">{{t "users.rename"}}</a>
@@ -40,6 +41,7 @@
         <a href="{{.DeletePath}}" class="button button--remove" id="act-user-delete-{{.ID}}" aria-label="{{t "users.delete.name" "name" .Username}}">{{t "users.delete"}}</a>
         {{- end}}
       </div>
+      {{- end}}
     </li>
     {{- end}}
   </ul>

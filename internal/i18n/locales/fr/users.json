@@ -71,7 +71,6 @@
   "users.rename.label": "Nouveau nom d’utilisateur",
   "users.rename.name": "Renommer l’utilisateur {name}",
   "users.rename.proxy": "Cet utilisateur se connecte par le proxy, qui le retrouve par son nom : le nom se définit donc au niveau du proxy.",
-  "users.rename.same": "C’est déjà le nom de l’utilisateur. Saisissez-en un nouveau.",
   "users.rename.taken": "Un autre utilisateur porte ce nom. Choisissez-en un autre.",
   "users.rename.title": "Renommer l’utilisateur {name}",
   "users.reset": "Réinitialiser le mot de passe",

@@ -75,7 +75,6 @@
   "users.rename.label": "Nové uživatelské jméno",
   "users.rename.name": "Přejmenovat uživatele {name}",
   "users.rename.proxy": "Tento uživatel se přihlašuje přes proxy, které ho najde podle jména, proto se jméno nastavuje na proxy.",
-  "users.rename.same": "To už je jméno uživatele. Je třeba zadat nové.",
   "users.rename.taken": "Toto jméno už má jiný uživatel. Je třeba zvolit jiné.",
   "users.rename.title": "Přejmenovat uživatele {name}",
   "users.reset": "Resetovat heslo",

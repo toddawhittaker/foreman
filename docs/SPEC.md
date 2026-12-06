@@ -3682,10 +3682,15 @@ they were created. (P1)
   ruling, 2026-11-18.)
 - **Renaming.** Any user may rename a user, themselves included, from a
   form (`/settings/users/{id}/rename`). Usernames stay unique whatever
-  their case; the database's unique index decides, so two renames cannot
-  take the same name. A proxy user is not renamed, since the proxy finds
-  them by name. It is recorded as `user-rename` with the detail
-  `from <old> to <new>`.
+  their case, under Unicode case folding, and a new name is kept in
+  Unicode NFC; the check runs in the same transaction as the change, and
+  the database's unique index backs it, so two renames cannot take the
+  same name. A proxy user is not renamed, since the proxy finds them by
+  name. A rename to the user's current name changes nothing and is not
+  recorded. A renamed user takes the new name's proxy and single sign-on
+  identity, so an admin should not rename a user into a name another
+  person uses at the proxy. It is recorded as `user-rename` with the
+  detail `from <old> to <new>`.
 - **Resetting a password.** Any user may reset the password of another
   user who has one, from a confirm page
   (`/settings/users/{id}/password-reset`). Foreman makes a random password
@@ -3704,9 +3709,9 @@ they were created. (P1)
   trusted headers; their sessions end with the block, in the same
   transaction, and their API tokens are refused on MCP, the REST API and
   `/metrics` as an unknown token while they are blocked. Blocking yourself
-  is refused, and the block also requires that the user blocking is still
-  an unblocked admin, so Foreman always keeps one and two users cannot
-  block each other. Unblocking restores sign-in and the tokens; the
+  is refused, and the block, like a rename, reset or unblock, also
+  requires that the user acting is still an unblocked admin, so Foreman
+  always keeps one and two users cannot block each other. Unblocking restores sign-in and the tokens; the
   sessions the block ended stay ended. A blocked user who signs in with
   the right password is told the account is blocked. The list marks a
   blocked user. Both are recorded, as `user-block` and `user-unblock`,

@@ -466,7 +466,7 @@ func TestBlockedOwnersTokensRefused(t *testing.T) {
 	if err := m.Recheck(ctx, tok.ID); !errors.Is(err, ErrTokenUnknown) {
 		t.Errorf("Recheck while blocked: %v", err)
 	}
-	if _, err := s.UnblockUser(ctx, ann); err != nil {
+	if _, err := s.UnblockUser(ctx, ann, admin.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.Check(ctx, secret); err != nil {

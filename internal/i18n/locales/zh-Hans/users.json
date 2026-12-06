@@ -67,7 +67,6 @@
   "users.rename.label": "新用户名",
   "users.rename.name": "重命名用户 {name}",
   "users.rename.proxy": "该用户通过代理登录，代理按名称识别用户，因此名称需在代理处设置。",
-  "users.rename.same": "这已是该用户的名称，请输入新名称。",
   "users.rename.taken": "已有其他用户使用该名称，请换一个。",
   "users.rename.title": "重命名用户 {name}",
   "users.reset": "重置密码",

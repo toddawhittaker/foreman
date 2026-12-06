@@ -75,7 +75,6 @@
   "users.rename.label": "Nowa nazwa użytkownika",
   "users.rename.name": "Zmień nazwę użytkownika {name}",
   "users.rename.proxy": "Ten użytkownik loguje się przez proxy, które rozpoznaje go po nazwie, więc nazwę ustawia się w proxy.",
-  "users.rename.same": "To już jest nazwa użytkownika. Należy wpisać nową.",
   "users.rename.taken": "Inny użytkownik ma już tę nazwę. Należy wybrać inną.",
   "users.rename.title": "Zmień nazwę użytkownika {name}",
   "users.reset": "Zresetuj hasło",

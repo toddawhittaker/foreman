@@ -58,14 +58,55 @@ func (p UserRenamePage) Problems() []Problem {
 	return problems(Problem{"rename-name", p.NameError})
 }
 
-// UserResetPage asks before another user's password is reset.
-type UserResetPage struct{ User UserRow }
+// UserConfirmPage asks before a password reset or a block: the question,
+// what the action will do, and the button that does it.
+type UserConfirmPage struct {
+	Question i18n.Msg
+	Lines    []i18n.Msg
+	Path     string
+	Button   i18n.Msg
+	ButtonID string
+	Cancel   i18n.Msg
+}
 
-func (UserResetPage) templateName() string { return "userreset" }
-func (UserResetPage) navItem() string      { return generalPath() }
+func (UserConfirmPage) templateName() string { return "userconfirm" }
+func (UserConfirmPage) navItem() string      { return generalPath() }
 
 // BackPath is the Users tab.
-func (UserResetPage) BackPath() string { return usersPath() }
+func (UserConfirmPage) BackPath() string { return usersPath() }
+
+// resetConfirm asks before user t's password is reset.
+func resetConfirm(t UserRow) UserConfirmPage {
+	return UserConfirmPage{
+		Question: i18n.M("users.reset.question", "name", t.Username),
+		Lines:    []i18n.Msg{i18n.M("users.reset.new"), i18n.M("users.reset.signout"), i18n.M("users.reset.once")},
+		Path:     t.ResetPath(),
+		Button:   i18n.M("users.reset.button"),
+		ButtonID: "act-user-reset",
+		Cancel:   i18n.M("users.reset.cancel"),
+	}
+}
+
+// blockConfirm asks before user t is blocked.
+func blockConfirm(t UserRow) UserConfirmPage {
+	return UserConfirmPage{
+		Question: i18n.M("users.block.question", "name", t.Username),
+		Lines: []i18n.Msg{i18n.M("users.block.signout"), i18n.M("users.block.signin"),
+			i18n.M("users.block.tokens"), i18n.M("users.block.undo")},
+		Path:     t.BlockPath(),
+		Button:   i18n.M("users.block.button"),
+		ButtonID: "act-user-block",
+		Cancel:   i18n.M("users.block.cancel"),
+	}
+}
+
+// OnceSecret is a secret shown once, with its warning and copy button
+// (oncesecret.html). ID is the field's id and the base of its parts' ids.
+type OnceSecret struct {
+	ID                        string
+	Value                     string
+	Label, Once, Copy, Copied i18n.Msg
+}
 
 // UserResetDonePage shows the new password, once: it is only ever in the
 // answer to the reset's POST, which, like every signed-in page, is sent
@@ -81,14 +122,14 @@ func (UserResetDonePage) navItem() string      { return generalPath() }
 // BackPath is the Users tab.
 func (UserResetDonePage) BackPath() string { return usersPath() }
 
-// UserBlockPage asks before a user is blocked.
-type UserBlockPage struct{ User UserRow }
-
-func (UserBlockPage) templateName() string { return "userblock" }
-func (UserBlockPage) navItem() string      { return generalPath() }
-
-// BackPath is the Users tab.
-func (UserBlockPage) BackPath() string { return usersPath() }
+// Secret is the password in its one-time field.
+func (p UserResetDonePage) Secret() OnceSecret {
+	return OnceSecret{
+		ID: "reset-password", Value: p.Password,
+		Label: i18n.M("users.reset.done.label"), Once: i18n.M("users.reset.done.once"),
+		Copy: i18n.M("users.reset.done.copy"), Copied: i18n.M("users.reset.done.copied"),
+	}
+}
 
 // renameTarget is targetUser for a rename, which refuses a proxy user: the
 // proxy finds a user by name, so a new name would only make a new user at
@@ -123,12 +164,14 @@ func (s *server) handleUserRename(w http.ResponseWriter, r *http.Request, u stor
 	}
 	name, problem := checkUsername(r.PostFormValue("username"))
 	if problem.IsZero() && name == t.Username {
-		problem = i18n.M("users.rename.same")
+		// Nothing to change, so nothing to audit.
+		http.Redirect(w, r, usersPath(), http.StatusSeeOther)
+		return
 	}
 	var found bool
 	var err error
 	if problem.IsZero() {
-		found, err = s.store.RenameUser(r.Context(), t.ID, name)
+		found, err = s.store.RenameUser(r.Context(), t.ID, u.ID, name)
 		switch {
 		case errors.Is(err, store.ErrUsernameTaken):
 			problem = i18n.M("users.rename.taken")
@@ -166,7 +209,7 @@ func (s *server) handlePasswordResetAsk(w http.ResponseWriter, r *http.Request, 
 	if !ok {
 		return
 	}
-	s.page(w, r, http.StatusOK, u.Username, UserResetPage{User: userRow(t, u.ID)})
+	s.page(w, r, http.StatusOK, u.Username, resetConfirm(userRow(t, u.ID)))
 }
 
 // handlePasswordReset gives another user a new random password, ends their
@@ -205,7 +248,7 @@ func (s *server) handleUserBlockAsk(w http.ResponseWriter, r *http.Request, u st
 	if !ok {
 		return
 	}
-	s.page(w, r, http.StatusOK, u.Username, UserBlockPage{User: userRow(t, u.ID)})
+	s.page(w, r, http.StatusOK, u.Username, blockConfirm(userRow(t, u.ID)))
 }
 
 // handleUserBlock blocks another user and ends their sessions. The store
@@ -238,11 +281,13 @@ func (s *server) handleUserUnblock(w http.ResponseWriter, r *http.Request, u sto
 	if !s.readForm(w, r) {
 		return
 	}
-	t, ok := s.targetUser(w, r, u, i18n.M("users.block.self"))
+	// A blocked user cannot be signed in, so the self-refusal has no
+	// message of its own.
+	t, ok := s.targetUser(w, r, u, i18n.Msg{})
 	if !ok {
 		return
 	}
-	done, err := s.store.UnblockUser(r.Context(), t.ID)
+	done, err := s.store.UnblockUser(r.Context(), t.ID, u.ID)
 	if err != nil {
 		s.fail(w, r, "unblock user", err)
 		return

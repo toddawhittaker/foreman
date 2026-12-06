@@ -71,7 +71,6 @@
   "users.rename.label": "New username",
   "users.rename.name": "Rename user {name}",
   "users.rename.proxy": "This user signs in through the proxy, which finds them by name, so the name is set at the proxy.",
-  "users.rename.same": "That is already the user's name. Type a new one.",
   "users.rename.taken": "Another user has that name. Choose a different one.",
   "users.rename.title": "Rename user {name}",
   "users.reset": "Reset password",

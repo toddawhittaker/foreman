@@ -685,6 +685,12 @@ main > h1 + p.hint {
   outline-offset: -2px;
 }
 
+/* A one-time secret is short: two lines hold it whole at phone width,
+   with or without field-sizing. */
+.exchange .copy-field--secret > textarea.exchange__value {
+  block-size: calc(2lh + 2 * var(--space-2));
+}
+
 .copy-field__foot {
   display: flex;
   align-items: center;

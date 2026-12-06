@@ -71,7 +71,6 @@
   "users.rename.label": "Nuevo nombre de usuario",
   "users.rename.name": "Renombrar el usuario {name}",
   "users.rename.proxy": "Este usuario inicia sesión a través del proxy, que lo encuentra por su nombre, así que el nombre se define en el proxy.",
-  "users.rename.same": "Ese ya es el nombre del usuario. Escribe uno nuevo.",
   "users.rename.taken": "Otro usuario tiene ese nombre. Elige uno distinto.",
   "users.rename.title": "Renombrar el usuario {name}",
   "users.reset": "Restablecer contraseña",

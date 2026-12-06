@@ -104,8 +104,8 @@ func TestSettingsConfirmPagesDoNotRepeatTheirHeading(t *testing.T) {
 	r := newTestRenderer(t)
 	for _, p := range []Page{
 		UserDeletePage{User: UserRow{ID: 3, Username: "dave", Kind: SignInProxy}, Tokens: 2},
-		UserResetPage{User: UserRow{ID: 3, Username: "dave", Kind: SignInPassword}},
-		UserBlockPage{User: UserRow{ID: 3, Username: "dave", Kind: SignInProxy}},
+		resetConfirm(UserRow{ID: 3, Username: "dave", Kind: SignInPassword}),
+		blockConfirm(UserRow{ID: 3, Username: "dave", Kind: SignInProxy}),
 		APITokenRevokePage{Token: TokenRow{ID: 1, Owner: "bob", Name: "Claude", Scope: "read"}},
 		WebhookDeletePage{Hook: WebhookView{ID: 1, Preset: i18n.M("notify.preset.discord"), Host: "discord.com"}},
 		GeneralConfirmPage{Trim: trimCount{Snapshots: 3, Worlds: 2}, Hidden: []GeneralHidden{{Name: "snapshot_retention", Value: "2"}}},

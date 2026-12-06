@@ -642,7 +642,7 @@ func localeFuncs(loc i18n.Locale) template.FuncMap {
 // partials are template files that no route renders on their own. Each
 // defines templates that pages include; a page is parsed with only the
 // partials it calls (parseTemplates).
-var partials = []string{"mapgenform", "generatepreview", "failure", "modportal", "dropzone", "mapexchange", "saveplayers", "worldexportcard", "genflowsteps", "modsettingsform", "components", "pagehead", "toast"}
+var partials = []string{"mapgenform", "generatepreview", "failure", "modportal", "dropzone", "mapexchange", "saveplayers", "worldexportcard", "genflowsteps", "modsettingsform", "components", "pagehead", "toast", "oncesecret"}
 
 func isPartial(name string) bool { return slices.Contains(partials, name) }
 

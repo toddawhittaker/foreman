@@ -15,6 +15,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/telemetry"
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -23,9 +24,11 @@ const (
 	maxLoggedUsername = 64
 )
 
-// checkUsername trims name and returns a problem in plain words, or a zero Msg.
+// checkUsername trims name, puts it in Unicode NFC form, and returns a
+// problem in plain words, or a zero Msg. NFC keeps one spelling of a name
+// whichever form a browser, proxy or identity provider sends (SPEC 12.12).
 func checkUsername(name string) (clean string, problem i18n.Msg) {
-	clean = strings.TrimSpace(name)
+	clean = norm.NFC.String(strings.TrimSpace(name))
 	switch {
 	case clean == "":
 		return clean, i18n.M("accounts.username.missing")

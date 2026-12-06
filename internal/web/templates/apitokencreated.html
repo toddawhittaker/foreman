@@ -14,17 +14,7 @@
 <section class="panel token-created" aria-labelledby="done-message">
   <p class="token-created__done" id="done-message" tabindex="-1" autofocus><strong>{{t "common.label.done"}}</strong> {{t "apitokens.created.done" "name" .Token.Name "scope" (msg .Token.ScopeWord)}}</p>
   {{- /* The secret is shown here once and never again; the page is sent with no-store (SPEC 14.19). */}}
-  <div class="exchange">
-  <div class="field">
-    <label for="token-secret">{{t "apitokens.created.secret"}}</label>
-    {{template "message" (message "warning" (t "apitokens.created.once") "id" "secret-once")}}
-    <div class="copy-field">
-      <textarea id="token-secret" class="exchange__value" readonly rows="1" spellcheck="false" autocomplete="off" translate="no" aria-describedby="secret-once">{{.Secret}}</textarea>
-      <button type="button" class="button button--primary" id="token-secret-copy" data-copy-from="token-secret" data-done="token-secret-done" hidden>{{t "apitokens.created.copy_secret"}}</button>
-    </div>
-    <p class="copy-done" id="token-secret-done" hidden>{{t "apitokens.created.copied_secret"}}</p>
-  </div>
-  </div>
+  {{template "once-secret" .OnceSecret}}
   <dl class="facts facts--inline">
     <div><dt>{{t "apitokens.fact.scope"}}</dt><dd>{{msg .Token.ScopeWord}}</dd></div>
     <div><dt>{{t "apitokens.fact.expires"}}</dt><dd>{{if .Token.NeverExpires}}{{t "apitokens.expires.never"}}{{else}}{{template "when" .Token.Expires}}{{end}}</dd></div>

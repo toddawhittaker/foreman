@@ -188,8 +188,9 @@ func TestRandomPassword(t *testing.T) {
 	if err := CheckPassword(a); err != nil {
 		t.Errorf("%d characters: %v", len(a), err)
 	}
-	if len(a) < 20 {
-		t.Errorf("only %d characters", len(a))
+	// 128 random bits in base32 is exactly 26 characters.
+	if len(a) != 26 {
+		t.Errorf("%d characters, want 26", len(a))
 	}
 	if a == b {
 		t.Error("two passwords are the same")

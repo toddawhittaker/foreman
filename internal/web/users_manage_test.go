@@ -26,11 +26,17 @@ func TestUserRename(t *testing.T) {
 	if body := hn.get(userPath(bob, "rename"), withCookie(c)).Body.String(); !strings.Contains(body, `value="bob"`) {
 		t.Error("the form does not hold the current name")
 	}
-	for _, name := range []string{"carol", "CAROL", "Alice", "bob", "  "} {
+	for _, name := range []string{"carol", "CAROL", "Alice", "  "} {
 		rec := hn.post(userPath(bob, "rename"), url.Values{"username": {name}}, withCookie(c))
 		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `id="rename-name-error"`) {
 			t.Errorf("rename to %q: %d", name, rec.Code)
 		}
+	}
+	// The same name again changes nothing: back to the list, no error, no
+	// audit entry.
+	hn.wantRedirect(hn.post(userPath(bob, "rename"), url.Values{"username": {"bob"}}, withCookie(c)), usersPath())
+	if n := len(hn.audits(AuditUserRename)); n != 0 {
+		t.Errorf("a rename to the same name was audited %d times", n)
 	}
 	hn.wantRedirect(hn.post(userPath(bob, "rename"), url.Values{"username": {" Robert "}}, withCookie(c)), usersPath()+"?done=renamed")
 	if u, _, _ := hn.store.UserByID(context.Background(), bob.ID); u.Username != "Robert" {
@@ -45,6 +51,24 @@ func TestUserRename(t *testing.T) {
 	}
 	if !strings.Contains(hn.get(usersPath()+"?done=renamed", withCookie(c)).Body.String(), "The user was renamed.") {
 		t.Error("no done message")
+	}
+}
+
+// SPEC 12.12: names are unique under Unicode case folding, and a new name
+// is kept in NFC whichever form the browser sent.
+func TestUserRenameUnicodeFolding(t *testing.T) {
+	hn := newHarness(t, nil)
+	c := hn.signIn()
+	bob := hn.addUser("bob", testPassword)
+	hn.addUser("Émile", testPassword)
+	for _, name := range []string{"émile", "e\u0301mile"} {
+		if rec := hn.post(userPath(bob, "rename"), url.Values{"username": {name}}, withCookie(c)); rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("rename to %q: %d", name, rec.Code)
+		}
+	}
+	hn.wantRedirect(hn.post(userPath(bob, "rename"), url.Values{"username": {"Zo\u0065\u0308"}}, withCookie(c)), usersPath()+"?done=renamed")
+	if u, _, _ := hn.store.UserByID(context.Background(), bob.ID); u.Username != "Zo\u00eb" {
+		t.Errorf("name %q, want the NFC form", u.Username)
 	}
 }
 
@@ -225,6 +249,18 @@ func TestUserBlockSelfRefused(t *testing.T) {
 	}
 }
 
+// SPEC 12.12: unblocking yourself does nothing and says nothing, since a
+// blocked user cannot be signed in.
+func TestUserUnblockSelfDoesNothing(t *testing.T) {
+	hn := newHarness(t, nil)
+	c := hn.signIn()
+	alice, _, _ := hn.store.UserByUsername(context.Background(), "alice")
+	hn.wantRedirect(hn.post(userPath(alice, "unblock"), url.Values{}, withCookie(c)), usersPath()+"?done=unblocked")
+	if len(hn.audits(AuditUserUnblock)) != 0 {
+		t.Error("an unblock that changed nothing was audited")
+	}
+}
+
 // SPEC 12.12: a user the trusted proxy names is refused while blocked.
 func TestBlockedProxyUserRefused(t *testing.T) {
 	hn := headerHarness(t, "headers", "")
@@ -318,5 +354,14 @@ func TestUserManageUnknownIsNotFound(t *testing.T) {
 		if rec := hn.post(userActionPath(999, a), url.Values{"username": {"x"}}, withCookie(c)); rec.Code != http.StatusNotFound {
 			t.Errorf("POST %s: %d", a, rec.Code)
 		}
+	}
+}
+
+// A proxy user's own row has no button, so it has no empty actions bar.
+func TestUsersListOwnProxyRowHasNoActions(t *testing.T) {
+	hn := headerHarness(t, "headers", "")
+	body := hn.get(usersPath(), asUser("bob")...).Body.String()
+	if list := between(body, `id="user-list"`, "</ul>"); list == "" || strings.Contains(list, `class="actions"`) {
+		t.Errorf("the list has an actions bar on the proxy user's own row: %q", list)
 	}
 }
