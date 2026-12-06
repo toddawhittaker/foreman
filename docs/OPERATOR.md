@@ -260,7 +260,9 @@ networks:
 
 Before you start it, replace both example values: set
 `FOREMAN_SECRET_KEY` to the output of `openssl rand -hex 32`, and
-`FOREMAN_PUBLIC_ADDRESS` to your host's name or IP address.
+`FOREMAN_PUBLIC_ADDRESS` to your host's name or IP address. Foreman
+refuses to start while the secret key is still the example value above,
+and the error says how to make a new one.
 
 Notes:
 
@@ -272,7 +274,8 @@ Notes:
   Leave it out and the Server page shows no join address.
 - The secret key encrypts the factorio.com token that Foreman stores. Keep
   it apart from the data directory, and do not lose it: with a new key you
-  must enter the account again. For Docker secrets, use
+  must enter the factorio.com account and the webhook addresses again,
+  since they were sealed with the old key. For Docker secrets, use
   `FOREMAN_SECRET_KEY_FILE`, which names a file holding the key.
 - Instead of the key, you can give the account directly as
   `FOREMAN_FACTORIO_USERNAME` and `FOREMAN_FACTORIO_TOKEN` (or

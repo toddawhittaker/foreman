@@ -580,6 +580,12 @@ picture. Content that grows does so below the control that caused it, in
 room the page already holds where it can. The same thing has one look and
 one place across its states and its sibling pages.
 
+A button that is not offered in one state keeps its place with a hidden
+stand-in, the shared `button button-slot` (`visibility: hidden`,
+`aria-hidden`, not focusable), so the buttons after it do not move. The
+Saves page's Load next and Delete, the offline player rows (8.12) and the
+audit log use it. A page draws no stand-in of its own.
+
 ### Shell
 
 ```html
@@ -701,8 +707,8 @@ one place across its states and its sibling pages.
     its state, and the menu; the four areas share the row under it, each at
     least 46 px tall, `--text-sm`, weight 600, with a 1 px `line` rule
     above. The name of the world is written over its state, wraps and is
-    never cut. Below 22rem the name and the state share one line, the name
-    giving way first.
+    never cut. Below 22rem the name sits over its state, the menu shows a
+    person badge in place of the user's name, and the gaps tighten.
   - **At large text** the bar reflows rather than scroll sideways (WCAG
     1.4.10). The live world takes only the room that is left and never
     forces a wrap by itself; when the row is too narrow the menu and then
@@ -1249,7 +1255,13 @@ still there after the swap keeps its place in the window (when none is, the
 first thing after the list that shows does), so nothing in view moves for a
 change elsewhere: a row that comes in below the window moves nothing, and
 one that comes in within the view slides only the rows under it. This holds
-with motion and under reduced motion alike. When the swap moved focus
+with motion and under reduced motion alike. In two columns, a live list
+whose top is above the window does not hold the window while the column
+beside it shows; the rows above move instead, so the column beside stays
+still. When a live update keeps focus in the list and the focused row
+showed before it, the page scrolls by no more than that row moved, and
+only in its direction, to keep it in view; a focused row already out of
+view is left alone. When the swap moved focus
 (live.js sends it to a list's heading), the scroll that shows it stands; those
 lists opt out of scroll anchoring (`overflow-anchor: none`), which would
 hold an old row while htmx has both in and then jump the window. Each part that moves
@@ -2705,8 +2717,11 @@ the list's heading (7.7), so the column's name stays the one word "Saved";
 without script it shows under the table. The
 Load next column's empty header cell is drawn, so the header's rule spans
 every column.
-The saves table's Load next buttons sit in its own last column, under a
-visually hidden header, so they line up whatever the names' lengths; the
+The saves table's Load next and Delete buttons sit at the end of its own
+last column, under a visually hidden header, so they line up whatever the
+names' lengths; a row without one of them (the running game's save has no
+Delete, and no row has one while the running game's save is unknown)
+holds its place with the shared stand-in (6, "Controls stay put"); the
 newest save's button is named "Load next: the newest save". Below 40rem
 each save is one record rather than a stacked table row: its name (an
 autosave's world and time, with the file name under it), then one muted
@@ -3026,9 +3041,10 @@ and Switch is the page's one primary button.
 **Step 3**, `/worlds/{id}/new-map/mod-settings`, is the step bar, a line
 of intro, a "Skip to map settings" link, then the mod settings page's form
 part (7.2, SPEC 9.6) with the startup settings only, one fieldset per mod.
-The form loads after the page, as on the mod settings page; without script
-the loading text is hidden and a link has the server read the form first
-(`?wait=1`), and the page does not refresh itself. Its foot bar is the
+The form loads after the page by a post from the page's script, as on the
+mod settings page; without script the loading text is hidden and a button
+posts to the same `/form` address, and the page does not refresh itself.
+No GET reads the form (SPEC 14.7). Its foot bar is the
 footer: "Back to the mods", then "Next: Map settings" (primary), which
 saves the settings and goes on to step 4. Saving disables the button and fills in a status line; it lands on
 step 4, and a save that takes longer than 30 seconds shows its progress on
@@ -3043,9 +3059,10 @@ and 8.8. Its form id is still `generate-form`. In this order:
 
 1. The step bar and a line of intro. With script the page shows at once
    and the form part loads after it, with a progress bar and one
-   sentence in the live region; without script the page refreshes itself
-   to the same address with `?wait=1`, and the server waits for the
-   planet run.
+   sentence in the live region, by a post from the page's script; without
+   script a button makes the same post, and the server waits for the
+   planet run. No GET, `?wait=1` or `/form` address reads the form
+   (SPEC 14.7).
 2. Notes: the built-in planets are used (with the reason, and a link to
    the Mods tab when the planets could not be read), and the controls
    that are saved but no longer in the mods, as a list.
@@ -3111,7 +3128,14 @@ setting differs from the preset; the seed is not a setting of the
 preset. "Reset to defaults" is the one reset for the whole world (SPEC
 5.6): it shows while a setting differs or a preset other than the
 default is chosen, and puts the default preset and its values back,
-keeping the seed. Their room is kept while they are not shown (the
+keeping the seed. Choosing another preset over changed settings
+replaces them with no question and shows "The preset replaced your
+changes." with an Undo button that posts the changes back (SPEC 5.6); the
+note describes Undo (`aria-describedby`) while it shows. The line under
+the select holds two states laid over each other in one grid cell, the
+"[modified]" mark with Reset and the note with Undo, so it keeps one
+height in every state and language. The preset select, Reset and Undo share one htmx sync queue,
+so a preset picked during a redraw is kept. Their room is kept while they are not shown (the
 word and the button are there but invisible, and out of the
 accessibility tree), and their line under the select is one target tall
 whether or not they show, so nothing below it, such as the slider being
@@ -4359,11 +4383,13 @@ take on the page is told under the confirm button:
   tick grows only the changes, which come after every control, so no box,
   step or button moves, at any frame of the redraw: a time in a step ("Keep
   the snapshot from …") is put in local words as the redraw is swapped in,
-  before the page is drawn, not once it settles. On a box at least 64rem wide the choices hold the
-  first column (2fr) and the second (3fr), after a 1 px `line`, stacks the
-  rest in the same order: "This will:", the countdown and the buttons, then
-  the changes. A plan with nothing to choose keeps the changes in the first
-  column (3fr) with the steps and buttons beside them (2fr). In Generate's
+  before the page is drawn, not once it settles. On a box at least 64rem wide the controls (the
+  choices, "This will:", the countdown and the buttons, in that order)
+  always hold the first column (2fr) and the changes the second (3fr),
+  after a 1 px `line`, with or without choices, so a version list never
+  changes column. Cancel and the button keep one row there; Cancel wraps
+  its own words first (7.1). Tab order follows the markup, so on a wide
+  screen the button comes before the version lists; that is accepted. In Generate's
   step 2 the buttons are the step's sticky footer bar, at the form's end.
   Every mod the plan installs is under Install: a ticked optional or
   recommended one is marked "(offered by *mod*)" or "(recommended by
@@ -4386,10 +4412,10 @@ take on the page is told under the confirm button:
   out where it was and those after it slide into its place. The chosen list keeps
   focus. When what comes in or goes shows in the window, it moves with its
   row, which slides with the rest, and the window stays where it is; when
-  that is all out of the window, it keeps its place (6, Motion). On a wide screen, the first or last offer
-  brings in or takes out the choices column, and the changes swap columns
-  with it (the layout above); the row with the list then lands in its new
-  column at once rather than slide there. Under `prefers-reduced-motion:
+  that is all out of the window, it keeps its place (6, Motion). On a wide screen the first or last offer
+  brings in or takes out the choices at the top of the first column; the
+  changes keep their column, so the row with the list only slides up or
+  down. Under `prefers-reduced-motion:
   reduce` the new plan lands at once. A tick moves no box, step or
   button; when it brings an offer in or takes one out, or grows the
   changes, the same 330 ms motion eases the offers and rows after it, and
@@ -4516,9 +4542,24 @@ player's actions is one click on the thing the admin is looking at:
   and button has an id built from the player's name, and the script that
   swaps the region copies `open` from the old `details` to the new one with
   the same id before swapping (htmx already returns focus by id). A player
-  who left takes their row, open or not, with them; focus then goes to the
-  players heading (`#players-heading`, given `tabindex="-1"`).
-- Rows show actions only while the game runs and the list is known. A name
+  who leaves keeps a row: it becomes their offline row in place and stays
+  open. Focus stays on the same control when the offline row still has it,
+  such as Ban, and otherwise goes to the row's summary; when the focused
+  row showed before the update, it stays in view (6, Motion). Focus goes
+  to the players heading (`#players-heading`, given `tabindex="-1"`) only
+  when the row goes or keeps no actions, as when both the admin list and
+  the ban list cannot be read.
+- A row of a player who is online offers Make or Remove admin, the
+  whitelist change, Kick and Ban. A row of a player who is not online
+  offers Make or Remove admin and Ban or Unban, while the game runs or
+  while no game runs (the world's lists are written after the settings
+  snapshot, SPEC 8.14). It keeps the places of the whitelist button and
+  Kick with hidden stand-ins (6, "Controls stay put"), so Ban and Unban
+  keep the x position and width of an online row's Ban. The player cell's
+  disclosure fills the cell, and the time column is only as wide as its
+  words. A list that cannot be read drops its buttons, and a note under
+  the panel says why.
+- Rows show actions only while the list is known. A name
   the game reports that fails the name check (SPEC 14.9: a space, a control
   or invisible character, over 64 bytes) is shown as plain text with no
   summary: Foreman never escapes a name to act on it.

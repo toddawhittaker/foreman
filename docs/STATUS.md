@@ -8,7 +8,9 @@ image `ghcr.io/toddawhittaker/foreman:1.0.0`, index digest
 
 This file is the current state: what is released, the known limits, the
 accepted open gaps and the hand checks still owed. Wanted work lives in
-GitHub issues; the wanted work from the old gap lists is #1370 to #1411.
+GitHub issues. The spec-leftovers batch (2026-12-06) fixed most of the
+old gap lists' issues (#1365, #1367 and #1370 to #1411); #1393, #1394,
+#1396, #1404, #1405, #1409, #1410 and #1421 remain.
 Each epic's fold keeps it current: it adds the gaps and
 limits the epic leaves, removes the ones it fixed, and updates the header
 and the gates (docs/WORKFLOW.md, "Epic plans"). The history of what each epic delivered lives in git, the
@@ -67,8 +69,6 @@ Each fails safe or is a risk the spec already accepts.
   lacks "Next: Map settings".
 - 17.12: stacked tables on a phone read each label twice to a screen
   reader.
-- DESIGN "no moving controls": the Server page buttons keep their place
-  in English only.
 - The Unraid template has not been run against a published image.
 - 4.13, 14.16: the VPN sidecar is untried against a live VPN, and I don't
   plan that check.
@@ -111,6 +111,10 @@ work is in GitHub issues, not here.
   same moment; the snapshot comes first (11.3).
 - The delete page's "action in flight" refusal is not atomic with
   starting an action (5.10).
+- Without script, a snapshot selection is still posted by name, so it
+  stops at about 1,500 snapshots (6.12).
+- A save delete is refused while Docker cannot be reached, because
+  Foreman cannot tell which save the game loaded (5.11).
 
 ### Game versions
 
@@ -175,6 +179,8 @@ work is in GitHub issues, not here.
   (24.7).
 - New worlds are Hidden from their first start, because Generate and
   Import write a full `server-settings.json` (11.1).
+- A row of a player who is not online offers no Kick or whitelist change
+  (8.14).
 
 ### Generate and the map preview
 
@@ -204,6 +210,9 @@ work is in GitHub issues, not here.
   Previous and Next end a preparation (5.6).
 - Modded resources have no map colour, and real-game pictures need
   script and are lost on a restart (5.6).
+- A world whose step 4 was saved before the `saved` mark existed is
+  Ready only through its audit log entry, so audit pruning can send its
+  Continue back to step 3 (5.6).
 - Generate's step 1 token is forgotten on a Foreman restart, so a resend
   then meets "Another world already has this name" (5.6).
 - Star map: moons and modded places show the mod's label in English or
@@ -267,7 +276,13 @@ work is in GitHub issues, not here.
   (14.19). Confirm codes are lost on a restart (21.8).
 - Some tools are web only: the raw settings editor, "update anyway" and
   "start anyway", mod zip upload, the plan's picks panel, favorite import
-  and export, and map preview pictures (21.7).
+  and export, map preview pictures, and deleting a save (21.7, 23).
+- `get_new_map` does not report the `settings` values `set_new_map` takes,
+  or list the map types (21.7).
+- In `foreman_api_calls_total`, a bulk snapshot delete whose single
+  deletes fault still counts as `ok` (its answer lists the failures), and
+  an action that faults after `mcpWait` has run out counts as `ok`, since
+  the call ended first (24.6).
 
 ### The VPN sidecar
 
@@ -333,7 +348,9 @@ work is in GitHub issues, not here.
   is kicked or banned; a client's `[CHAT]` line; joins and leaves each
   sending one webhook; `/players` with players listed; in-game `/promote`
   and `/ban` persisting; a scheduled restart waiting while a player is
-  online; a pasted map string in the game client.
+  online; a pasted map string in the game client; ban, unban and admin
+  on a player who is in the save but not online.
+- A valid factorio.com token against the real updater check (9.11).
 - The Unraid template against a published image.
 - A native-speaker check of the translations, starting with the five
   named in the record: French and Spanish whitelist enforcement, Czech

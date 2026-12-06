@@ -40,7 +40,12 @@ about the same measured time, from each file's median time over a few
 green runs in `e2e/shard-times.json`. The slices stay at twelve with
 three workers each. A file is packed whole, so a file that outgrows a
 slice's share is split into several files, as `i18n.spec.ts` was. A new
-spec file counts as the median file and still runs. In CI, slice 1 also fails unless every spec
+spec file counts as the median file and still runs. `e2e/sliceargs.mjs`
+prints each slice file as an exact, anchored `/pattern/` argument
+(`/\/e2e\/tests\/<escaped path>$/`), so a name never matches another
+file or breaks as a regular expression; `make e2e-slice-test` tests it,
+and `make typecheck` runs that test, so `make verify`, `make verify-fast`
+and CI's e2e job all do. In CI, slice 1 also fails unless every spec
 file is in exactly one slice and the files packed are those that
 `playwright test --list` finds over all of `tests/`, so a `testMatch` or
 `testIgnore` that hides a file shows. If the timings file cannot be
