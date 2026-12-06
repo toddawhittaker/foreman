@@ -5005,11 +5005,16 @@ Done message repeats the count when it is above zero.
 **The Users tab** (`GET /settings/users`, `users.html`). The list leads, in
 `.token-list` like the API tokens (8.21): each user holds the name (with a
 "you" badge on your own), how the user signs in (password, proxy or single
-sign-on) and the day they were created, and Delete (a red ghost, 7.1) on
-every user but you. On a narrow card each user is a card of its own; once
-the list's card is 34rem wide the same markup is laid out as table rows
-under one row of column names (Username, Sign-in, Created; `aria-hidden`,
-since each row keeps its own fact names for screen readers). "Your
+sign-on) and the day they were created, a "Blocked" badge on a blocked
+user, and one row of actions: Rename (on a password or single sign-on
+user), Reset password (on another password user), Block or Unblock and
+Delete (a red ghost, 7.1), the last three on every user but you. Each
+action names its user for screen readers. On a narrow card each user is a
+card of its own; once the list's card is 34rem wide the same markup is
+laid out as table rows under one row of column names (Username, Sign-in,
+Created; `aria-hidden`, since each row keeps its own fact names for screen
+readers), with the actions on a second line of the row, ending at its end
+edge, so every row's buttons sit in the same place. "Your
 password" sits beside the list in a rail on a wide screen (a `.split`),
 under it on a narrow one: a form of the current password, the new one and
 its confirmation, for a user with a password only. A proxy or single sign-on user sees a sentence
@@ -5018,6 +5023,10 @@ saying their sign-in is managed there, and no form. Delete leads to a
 out, tokens deleted with a count, audit entries kept), shows a warning
 message for a proxy or single sign-on user (they come back unless removed
 at the proxy or provider), and has one danger button and no typed name.
+Rename is a one-field form page. Reset password and Block share one
+confirm page that names the user and lists what will happen; a reset then
+shows the new password once, in the same once-only secret box as a new API
+token (8.21), with Copy below it.
 
 **The Audit log tab** (`GET /settings/audit-log`, `auditlog.html`). The
 filters and the entries are one card, like the other settings pages. The

@@ -187,8 +187,17 @@ func newRig(t *testing.T, now time.Time, r *store.RestartSchedule) *rig {
 		}
 	}
 	x := &rig{t: t, g: newFakeGame(), emits: &emits{}, clock: &clock{t: now}, st: st, ctx: context.Background()}
+	x.reload()
+	return x
+}
+
+// reload makes the rig's scheduler afresh from its store, as Foreman does
+// when it starts.
+func (x *rig) reload() {
+	x.t.Helper()
+	var err error
 	x.s, err = New(x.ctx, Config{
-		Game: x.g, Store: st, Notifier: x.emits, Now: x.clock.Now,
+		Game: x.g, Store: x.st, Notifier: x.emits, Now: x.clock.Now,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Active: func(context.Context) (string, string, bool, error) {
 			if x.onActive != nil {
@@ -198,19 +207,18 @@ func newRig(t *testing.T, now time.Time, r *store.RestartSchedule) *rig {
 		},
 	})
 	if err != nil {
-		t.Fatal(err)
+		x.t.Fatal(err)
 	}
-	return x
 }
 
 // nightly is 04:00 UTC with a one-hour limit.
 func nightly(limit int) *store.RestartSchedule {
-	return &store.RestartSchedule{Enabled: true, Minute: 4 * 60, Zone: UTC, LimitHours: limit, UpdatedBy: "todd"}
+	return &store.RestartSchedule{Enabled: true, Minute: 4 * 60, Zone: UTC, Days: store.AllDays, LimitHours: limit, UpdatedBy: "todd"}
 }
 
 // nightlyAt is a schedule at minute in zone with a one-hour limit.
 func nightlyAt(minute int, zone string) *store.RestartSchedule {
-	return &store.RestartSchedule{Enabled: true, Minute: minute, Zone: zone, LimitHours: 1, UpdatedBy: "todd"}
+	return &store.RestartSchedule{Enabled: true, Minute: minute, Zone: zone, Days: store.AllDays, LimitHours: 1, UpdatedBy: "todd"}
 }
 
 // stepAt runs one step of the loop at t.
@@ -638,12 +646,14 @@ func TestSetSavesAndRefuses(t *testing.T) {
 		{store.RestartSchedule{Zone: "../etc/passwd"}, ErrZone},
 		{store.RestartSchedule{Zone: UTC, LimitHours: 13}, ErrLimit},
 		{store.RestartSchedule{Zone: UTC, LimitHours: -1}, ErrLimit},
+		{store.RestartSchedule{Zone: UTC, LimitHours: 1, Days: 0}, ErrDays},
+		{store.RestartSchedule{Zone: UTC, LimitHours: 1, Days: store.AllDays + 1}, ErrDays},
 	} {
 		if err := x.s.Set(x.ctx, c.r); !errors.Is(err, c.want) {
 			t.Errorf("Set(%+v) = %v, want %v", c.r, err, c.want)
 		}
 	}
-	want := store.RestartSchedule{Enabled: true, Minute: 2*60 + 30, Zone: "Europe/London", LimitHours: 12, UpdatedBy: "todd"}
+	want := store.RestartSchedule{Enabled: true, Minute: 2*60 + 30, Zone: "Europe/London", Days: store.AllDays, LimitHours: 12, UpdatedBy: "todd"}
 	if err := x.s.Set(x.ctx, want); err != nil {
 		t.Fatal(err)
 	}

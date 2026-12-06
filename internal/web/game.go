@@ -568,6 +568,7 @@ func (s *server) handleServer(w http.ResponseWriter, r *http.Request, u store.Us
 	p.PlayerResult = s.playerResults.take(u.ID, sum.ID, PathServer)
 	p.RecentSnapshots, p.RecentFailed = s.recentSnapshots(sum.ID)
 	p.Restored = s.restoredToast(r)
+	p.ScheduleDone = s.scheduleSkipDone(r)
 	// The load after the admin's own action shows its toasts even when the
 	// asking page's stream had them first: Cancel stop answers only once its
 	// action ends, while that page's stream is still open. A page that swaps

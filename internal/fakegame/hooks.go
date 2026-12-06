@@ -40,6 +40,50 @@ func (g *Game) Crash(name string, exitCode int, oom bool) error {
 	return nil
 }
 
+// ModCrash makes a mod's script fail in the running game in the named
+// container, as a control-stage error does: the game logs the error the
+// way the 2.1.24 capture run-mod-runtime-error-ingame.log does, naming the
+// mod by title and its event by name, and exits 1. title is the mod's
+// title, its name when "". Docker's restart policy then applies.
+func (g *Game) ModCrash(name, mod, title string) error {
+	if mod == "" || strings.ContainsAny(mod+title, "\r\n\x00()") {
+		return errors.New("a mod crash needs a mod name, and a name and title on one line without brackets")
+	}
+	if title == "" {
+		title = mod
+	}
+	in, err := g.running(name)
+	if err != nil {
+		return err
+	}
+	in.mu.Lock()
+	at := fmt.Sprintf("%8.3f", in.elapsedLocked())
+	in.mu.Unlock()
+	fatal := "The mod " + title + " (1.0.0) caused a non-recoverable error."
+	trace := []string{
+		"Please report this error to the mod author.",
+		"",
+		"Error while running event " + mod + "::on_nth_tick(60)",
+		"__" + mod + "__/control.lua:1: the fake mod was told to fail",
+		"stack traceback:",
+		"\t[C]: in function 'error'",
+		"\t__" + mod + "__/control.lua:1: in function <__" + mod + "__/control.lua:1>",
+	}
+	lines := append([]string{at + " Error MainLoop.cpp:1505: Exception at tick 0: " + fatal}, trace...)
+	lines = append(lines, at+` Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "`+fatal)
+	lines = append(lines, trace...)
+	lines[len(lines)-1] += `"`
+	lines = append(lines,
+		at+" Info ServerMultiplayerManager.cpp:809: updateTick(0) changing state from(InGame) to(Failed)",
+		at+" Quitting: multiplayer error.",
+		at+" Goodbye")
+	for _, l := range lines {
+		in.emitText(l)
+	}
+	g.died(in, 1, false)
+	return nil
+}
+
 // SetCrashLoop makes every start of the named container fail to load its
 // save (the failure in the 1d transcripts), so Docker's restart policy
 // restarts it again and again. Turning it on also crashes a running game.
@@ -437,6 +481,8 @@ type hookRequest struct {
 	Text   string `json:"text"`   // chat; pull-fail: the daemon's message
 	Count  int    `json:"count"`  // chat-many: how many lines, text0 and up
 	Port   string `json:"port"`   // port-in-use: the host port that is taken; sidecar-port: the one published, "" for none
+	Mod    string `json:"mod"`    // mod-crash: the mod's name
+	Title  string `json:"title"`  // mod-crash: the mod's title, its name when left out
 }
 
 // HookHandler serves the test hooks over HTTP. Every hook is a POST with a
@@ -444,6 +490,7 @@ type hookRequest struct {
 // GET /state answers with State.
 //
 //	POST /crash         name, code, oom
+//	POST /mod-crash     name, mod, title (a mod's script fails in the running game)
 //	POST /crash-loop    name, on
 //	POST /hold-restarts name, on (a crashed game stays down until turned off)
 //	POST /join          name, player
@@ -492,6 +539,7 @@ func (g *Game) HookHandler() http.Handler {
 		}
 		return g.Crash(q.Name, q.Code, q.OOM)
 	})
+	hook("/mod-crash", func(q hookRequest) error { return g.ModCrash(q.Name, q.Mod, q.Title) })
 	hook("/crash-loop", func(q hookRequest) error { g.SetCrashLoop(q.Name, q.On); return nil })
 	hook("/hold-restarts", func(q hookRequest) error { g.HoldRestarts(q.Name, q.On); return nil })
 	hook("/join", func(q hookRequest) error { return g.Join(q.Name, q.Player) })

@@ -304,8 +304,11 @@ typecheck: e2e-deps e2e-slice-test
 e2e-slice-test:
 	$(DOCKER_RUN) -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) node --test sliceargs.test.mjs
 
+# BUILD_TAGS is empty but for `make e2e`, which builds in the test hooks
+# (internal/web/testhook.go). The image's own build never sets them.
+BUILD_TAGS :=
 build:
-	CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o bin/foreman ./cmd/foreman
+	CGO_ENABLED=0 go build -trimpath -tags '$(BUILD_TAGS)' -ldflags '$(LDFLAGS)' -o bin/foreman ./cmd/foreman
 
 # The fake game for the end-to-end tests. It is never copied into the image.
 build-fakegame:
@@ -353,6 +356,7 @@ E2E_ARGS ?=
 # In CI, slice 1 fails unless the timings read and the slices hold exactly the spec files Playwright itself lists
 # (playwright test --list runs no test), so a broken split or a config that hides files shows.
 e2e: LDFLAGS := -X $(VERSION_PKG).Version=v0.0.0-e2e -X $(VERSION_PKG).Commit=$(FOREMAN_COMMIT)
+e2e: BUILD_TAGS := e2ehooks
 e2e: build build-fakegame build-fakeportal build-fakeidp e2e-deps
 	$(if $(and $(CI),$(filter 1/%,$(SHARD))),$(DOCKER_RUN) -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) sh -c 'npx --no-install playwright test --list --reporter=json > /tmp/list.json && node shards.mjs --check $(lastword $(subst /, ,$(SHARD))) --playwright /tmp/list.json' && )\
 	$(if $(SHARD),slice=$$($(DOCKER_RUN) -w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) node shards.mjs '$(SHARD)') || exit 1; \

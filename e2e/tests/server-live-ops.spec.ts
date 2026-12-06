@@ -6,9 +6,8 @@ import type { Page } from "@playwright/test";
 // players card (SPEC 8.2, DESIGN 8.12), the crash reason in plain words
 // (SPEC 8.7), and the restart schedule's next time, wait and skip (SPEC
 // 7.12, DESIGN 8.15). Every project runs these, at 320 px and at desktop
-// width, in both themes. The low-disk warning (SPEC 8.13, DESIGN 8.17)
-// needs a full disk, so its wording and region are covered by the Go
-// render tests instead.
+// width, in both themes. The low-disk warning (SPEC 8.13, DESIGN 8.17) is
+// in server-crash-disk.spec.ts.
 
 test.use({ fakeGameOn: true });
 

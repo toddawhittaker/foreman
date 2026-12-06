@@ -11,16 +11,19 @@ import (
 // APIToken is one API token row (SPEC 12.10). The secret's hash is never
 // read back out: lookups take it, and nothing returns it.
 type APIToken struct {
-	ID          int64
-	UserID      int64
-	Owner       string // the owner's username
-	OwnerRole   string // the owner's role now
-	Name        string
-	Scope       string // "read", "operate" or "admin"
-	CreatedAt   time.Time
-	PeriodStart time.Time // creation or the last renewal
-	RevokedAt   time.Time // zero when not revoked
-	LastUsedAt  time.Time // zero when never used
+	ID        int64
+	UserID    int64
+	Owner     string // the owner's username
+	OwnerRole string // the owner's role now
+	// OwnerBlocked: the owner is blocked now, so the token is refused
+	// (SPEC 12.12).
+	OwnerBlocked bool
+	Name         string
+	Scope        string // "read", "operate" or "admin"
+	CreatedAt    time.Time
+	PeriodStart  time.Time // creation or the last renewal
+	RevokedAt    time.Time // zero when not revoked
+	LastUsedAt   time.Time // zero when never used
 	// Reminded is how many of this period's reminders were sent: 0, 1 (the
 	// 5-day one) or 2 (the 1-day one).
 	Reminded int
@@ -40,7 +43,7 @@ var (
 // apiTokenSelect never reads secret_hash, so nothing returns it.
 //
 //nolint:gosec // a column list, not a credential
-const apiTokenSelect = `t.id, t.user_id, u.username, u.role, t.name, t.scope, t.created_at,
+const apiTokenSelect = `t.id, t.user_id, u.username, u.role, u.blocked, t.name, t.scope, t.created_at,
 	t.period_start, t.revoked_at, t.last_used_at, t.reminded
 	FROM api_tokens t JOIN users u ON u.id = t.user_id`
 
@@ -50,7 +53,7 @@ func scanToken(r rowScanner) (APIToken, error) {
 	var t APIToken
 	var created, start int64
 	var revoked, used *int64
-	if err := r.Scan(&t.ID, &t.UserID, &t.Owner, &t.OwnerRole, &t.Name, &t.Scope, &created, &start, &revoked, &used, &t.Reminded); err != nil {
+	if err := r.Scan(&t.ID, &t.UserID, &t.Owner, &t.OwnerRole, &t.OwnerBlocked, &t.Name, &t.Scope, &created, &start, &revoked, &used, &t.Reminded); err != nil {
 		return APIToken{}, err
 	}
 	t.CreatedAt = time.Unix(created, 0).UTC()

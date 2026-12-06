@@ -18,6 +18,7 @@
   "audit.action.mods-refused": "Modification des mods refusée",
   "audit.action.new-map": "Paramètres de la carte enregistrés",
   "audit.action.password-change": "Mot de passe modifié",
+  "audit.action.password-reset": "Mot de passe réinitialisé",
   "audit.action.player": "Action sur un joueur",
   "audit.action.public-mods-set": "Page publique des mods activée ou désactivée",
   "audit.action.restart": "Serveur redémarré",
@@ -44,6 +45,9 @@
   "audit.action.update-check-set": "Recherche de mises à jour activée ou désactivée",
   "audit.action.user-create": "Utilisateur créé",
   "audit.action.user-delete": "Utilisateur supprimé",
+  "audit.action.user-block": "Utilisateur bloqué",
+  "audit.action.user-rename": "Utilisateur renommé",
+  "audit.action.user-unblock": "Utilisateur débloqué",
   "audit.action.webhook-add": "Webhook ajouté",
   "audit.action.webhook-change": "Webhook modifié",
   "audit.action.webhook-delete": "Webhook supprimé",
@@ -83,5 +87,7 @@
   "audit.older": "Entrées plus anciennes",
   "audit.pager": "Pages du journal",
   "audit.title": "Journal d’audit",
-  "audit.world.deleted": "{world} (supprimé)"
+  "audit.world.deleted": "{world} (supprimé)",
+  "audit.action.restart-schedule-skip": "Prochain redémarrage planifié sauté",
+  "audit.action.restart-schedule-undo-skip": "Redémarrage sauté rétabli"
 }

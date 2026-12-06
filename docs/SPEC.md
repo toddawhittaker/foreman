@@ -1444,21 +1444,25 @@ a game version, Space Age, a map, server settings, mods and mod settings.
   favorite", a plain form that works without script. Choosing one fills in
   the game version (still changeable) and Space Age. When the world is
   made, the favorite's map settings files, server settings and
-  `mod-settings.dat` are written, the favorite's mod names become the
-  world's saved picks (9.14, up to 500), and the person lands on step 2,
+  `mod-settings.dat` are written, the favorite's mod names and their pinned
+  versions become the world's saved picks (9.14, up to 500), and the person lands on step 2,
   the world's review page, with a note that the world was made, the
   favorite's mods, and their pinned versions. Step 4 then starts from the
   favorite's map settings, and the person can change any of them there. Generate passes the
-  favorite's id, never its mod names, and the review reads the names and
-  versions from the favorite by that id (17.17). One
+  favorite's id, never its mod names (17.17). The review reads the names
+  and versions from the world's saved picks, not from the favorite, so a
+  version chosen there stays chosen when the same address opens again; the
+  favorite adds only the note on an unsupported game version below. A
+  favorite mod that is not a pick, such as one taken out of an earlier
+  review, is not listed. One
   install, step 2's "Next: Mod settings" (5.6), then goes through the
   checks, checksums and snapshot of 9.13; there is no second download path. A favorite with no mods leads to
   step 2 on the world's Mods tab, as Generate does. A favorite deleted in the meantime is
   an error on the form and no world is made. Generate's audit entry (12.9)
   names the favorite.
-- **Other game lines.** The pinned versions are passed to the review page
-  only when the new world is on the favorite's game line. On another line
-  only the names go, and the review page takes the newest release that fits,
+- **Other game lines.** The pinned versions are saved with the picks only
+  when the new world is on the favorite's game line. On another line only
+  the names are saved, and the review page takes the newest release that fits,
   or shows a conflict for a mod with none. A favorite saved on a game version
   this Foreman does not support pins no versions: each mod gets the newest
   release that fits, and the review page says why. A mod taken out of the
@@ -2065,11 +2069,27 @@ chosen time zone). It runs only when nobody is online. (P1)
 
 - **One schedule for all of Foreman.** It is on a Foreman settings page
   (`/settings/restart-schedule`), beside the factorio.com account, and
-  applies to whichever world is active. It holds on or off, a daily time,
-  an IANA time zone (UTC for a new schedule) and a wait limit of 0 to 12
-  whole hours (default 1). Each save is recorded in the audit log. The
-  Server page shows the next restart, and while one is under way, its wait,
-  its countdown or its skip.
+  applies to whichever world is active. It holds on or off, a time of day,
+  the days of the week it runs on (all seven for a new schedule, and for
+  one saved before days could be chosen), an IANA time zone (UTC for a new
+  schedule) and a wait limit of 0 to 12 whole hours (default 1). The days
+  are read in the schedule's own zone, so a restart at 00:30 on Mondays in
+  Auckland is Sunday in UTC, and a day left out is never restarted. A save
+  that would leave no day ticked is refused, and saves nothing. Each save
+  is recorded in the audit log. The Server page shows the next restart,
+  and while one is under way, its wait, its countdown or its skip.
+- **Skip next restart.** The Server page, beside the next restart, and the
+  schedule page each offer "Skip next restart". It skips only the next set
+  time, and either page can undo it until that time is due; a skip or an
+  undo that arrives once the time is due changes nothing and says so. A
+  skip is offered only between restarts: while a restart waits or counts
+  down, neither page offers one. While
+  a skip is set, both pages name the skipped time and the restart after it,
+  and that later one is the "next restart" everywhere, the AI tools
+  included. The skip is stored, so it outlives a restart of Foreman; it
+  clears itself once its time passes, and saving the schedule clears it.
+  A skipped time does nothing at all: no wait, no countdown and no event.
+  Each skip and each undo is recorded in the audit log.
 - **It never starts a game.** At the set time the schedule does nothing
   unless the active world's game is running. A stopped, starting,
   stopping, crashed or crash-looping game is left alone, and the schedule
@@ -2977,7 +2997,10 @@ the names of the mods picked with "+", at most 500, and for each the
 release pinned for it, if any (3.4, ADR 0046, which supersedes ADR 0021).
 Generate from a favorite saves the favorite's pins with its picks when the
 world is on the favorite's game line (5.12), and a version chosen on the
-review page is saved with its pick; choosing "newest" clears it. A pick with
+review page is saved with its pick; choosing "newest" clears it. A change
+that sets a mod's release outside the install review, such as an upload or
+a version chosen by hand on the Mods tab, clears that mod's pin and keeps
+the pick, so a later review never goes back to the old pin. A pick with
 no pin, which is every pick saved before pins were kept, gets the newest
 release that fits. A pin that no longer fits, such as after the world moves
 to another game line, shows on the review as a conflict. Each
@@ -3668,17 +3691,56 @@ they were created. (P1)
   tokens will go with them, and has one danger button and no typed name,
   since nothing on disk is lost. Deleting yourself is refused, so the last
   user can never be deleted and nobody locks everyone out through the UI.
-  The delete also requires that the deleting user still exists, so two
-  users cannot delete each other. `user-delete` is recorded before the
+  The delete also requires that the deleting user still exists and is
+  not blocked, so two users cannot delete each other. `user-delete` is recorded before the
   delete, and the delete is refused if the record cannot be written. The
   user's sessions and API tokens go with them (12.10): their next request
   is signed out, their live streams end at the next heartbeat, and
   `/mcp` answers 401 for their tokens. Old audit entries keep the name
   (12.9). The result message is the same whoever was deleted.
 - **A deleted proxy or single sign-on user** is created again at their next
-  request while the proxy or the provider still vouches for them. There is
-  no block list. The confirm page says to remove them at the proxy or the
-  provider to keep them out. (my ruling, 2026-11-18.)
+  request while the proxy or the provider still vouches for them. The
+  confirm page says to remove them at the proxy or the provider to keep
+  them out; blocking them (below) keeps them out of Foreman alone. (my
+  ruling, 2026-11-18.)
+- **Renaming.** Any user may rename a user, themselves included, from a
+  form (`/settings/users/{id}/rename`). Usernames stay unique whatever
+  their case, under Unicode case folding, and a new name is kept in
+  Unicode NFC; the check runs in the same transaction as the change, and
+  the database's unique index backs it, so two renames cannot take the
+  same name. A proxy user is not renamed, since the proxy finds them by
+  name. A rename to the user's current name changes nothing and is not
+  recorded. A renamed user takes the new name's proxy and single sign-on
+  identity, so an admin should not rename a user into a name another
+  person uses at the proxy. It is recorded as `user-rename` with the
+  detail `from <old> to <new>`.
+- **Resetting a password.** Any user may reset the password of another
+  user who has one, from a confirm page
+  (`/settings/users/{id}/password-reset`). Foreman makes a random password
+  of 26 characters (128 bits), stores only its hash, ends that user's
+  sessions in the same transaction, and shows the password once, in the
+  answer to the reset's POST only, sent with no-store and a note that it
+  will not be shown again. It is never logged, never in the audit log and
+  never shown again; a reload or going back does not show it. A proxy or
+  single sign-on user has no password and gets none, and your own
+  password is changed with the form below. It is recorded as
+  `password-reset` with the user's name as the detail. There is no "must
+  change at next sign-in".
+- **Blocking.** Any user may block another user, from a confirm page
+  (`/settings/users/{id}/block`), and unblock them with one button on the
+  list. A blocked user cannot sign in by password, single sign-on or
+  trusted headers; their sessions end with the block, in the same
+  transaction, and their API tokens are refused on MCP, the REST API and
+  `/metrics` as an unknown token while they are blocked. Blocking yourself
+  is refused, and the block, like a rename, reset or unblock, also
+  requires that the user acting is still an unblocked admin, so Foreman
+  always keeps one and two users cannot block each other. Unblocking restores sign-in and the tokens; the
+  sessions the block ended stay ended. A blocked user who signs in with
+  the right password is told the account is blocked. The list marks a
+  blocked user. Both are recorded, as `user-block` and `user-unblock`,
+  with the user's name as the detail. A rename, reset, block or unblock is
+  recorded after it is made, and a failure to record it is only logged,
+  as with `password-change`.
 - **Changing a password.** Only a user with a password may change it, and
   only their own: the current password, the new one twice, at least 12
   characters (12.4), hashed as 12.4 says. A wrong current password counts in
@@ -3691,8 +3753,8 @@ they were created. (P1)
   one, only a line saying their sign-in is managed by the proxy or the
   provider. A posted form from them is refused, because a password would let
   them past the proxy.
-- **No reset in the UI.** A forgotten password is reset on the host with
-  `foreman reset-password <username>`. Run with `docker exec -it`, it asks
+- **Reset on the host.** A forgotten password, the last admin's too, can
+  also be reset on the host with `foreman reset-password <username>`. Run with `docker exec -it`, it asks
   for the password and does not echo what is typed; run with `docker exec
   -i` and a pipe or file, it reads the first line of standard input without
   asking. Either way the password has at least 12 characters, and input

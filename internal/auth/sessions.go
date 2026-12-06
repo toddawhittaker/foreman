@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -23,7 +24,7 @@ const (
 // Sessions is the storage the session manager needs. Token hashes are
 // lowercase hex SHA-256 strings; the token itself is never stored.
 type Sessions interface {
-	CreateSession(ctx context.Context, tokenHash string, userID int64, now time.Time) error
+	CreateSessionIfUnblocked(ctx context.Context, tokenHash string, userID int64, now time.Time) (created bool, err error)
 	SessionUser(ctx context.Context, tokenHash string) (userID int64, lastSeen time.Time, found bool, err error)
 	TouchSession(ctx context.Context, tokenHash string, now time.Time) error
 	DeleteSession(ctx context.Context, tokenHash string) error
@@ -62,12 +63,21 @@ func (m *SessionManager) cookie(value string, maxAge int) *http.Cookie {
 	}
 }
 
+// ErrNoSession is returned by Start when the user is blocked or gone, so
+// no session was created (SPEC 12.12).
+var ErrNoSession = errors.New("auth: user is blocked or gone")
+
 // Start creates a session for the user and sets the cookie on w. The
-// cookie has no Expires, so the browser drops it when it closes.
+// cookie has no Expires, so the browser drops it when it closes. The
+// insert checks the user is not blocked, so no caller can start a session
+// for a blocked user (SPEC 12.12).
 func (m *SessionManager) Start(ctx context.Context, w http.ResponseWriter, userID int64) error {
-	_, err := m.StartIf(ctx, w, func(ctx context.Context, tokenHash string, now time.Time) (bool, error) {
-		return true, m.store.CreateSession(ctx, tokenHash, userID, now)
+	started, err := m.StartIf(ctx, w, func(ctx context.Context, tokenHash string, now time.Time) (bool, error) {
+		return m.store.CreateSessionIfUnblocked(ctx, tokenHash, userID, now)
 	})
+	if err == nil && !started {
+		return ErrNoSession
+	}
 	return err
 }
 

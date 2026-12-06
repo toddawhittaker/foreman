@@ -45,8 +45,11 @@ func generalPath() string  { return "/settings/general" }
 func usersPath() string    { return "/settings/users" }
 func auditLogPath() string { return "/settings/audit-log" }
 
-func userDeletePath(id int64) string {
-	return usersPath() + "/" + strconv.FormatInt(id, 10) + "/delete"
+func userDeletePath(id int64) string { return userActionPath(id, "delete") }
+
+// userActionPath is the path of an action on one user, such as "rename".
+func userActionPath(id int64, action string) string {
+	return usersPath() + "/" + strconv.FormatInt(id, 10) + "/" + action
 }
 
 // faviconFile is the static file answered at PathFavicon.
@@ -512,34 +515,36 @@ type pageKey struct {
 // sharedFuncs are the template functions that do not depend on the language.
 func (r *Renderer) sharedFuncs() template.FuncMap {
 	return template.FuncMap{
-		"static":            r.staticURL,
-		"publicStatic":      r.publicStaticURL,
-		"publicFlag":        r.publicFlagURL,
-		"publicLangPath":    func() string { return PathPublicLanguage },
-		"publicModsSetPath": func() string { return PathPublicModsSettings },
-		"serverPath":        func() string { return PathServer },
-		"consolePath":       func() string { return PathConsole },
-		"worldsPath":        func() string { return PathWorlds },
-		"snapshotsTabPath":  func() string { return PathSnapshots },
-		"accountPath":       func() string { return PathAccount },
-		"apiTokensPath":     func() string { return PathAPITokens },
-		"generalPath":       generalPath,
-		"usersPath":         usersPath,
-		"auditLogPath":      auditLogPath,
-		"aboutPath":         func() string { return PathAbout },
-		"about":             aboutOf,
-		"notificationsPath": func() string { return PathNotifications },
-		"schedulePath":      func() string { return PathSchedule },
-		"flag":              r.flagURL,
-		"figure":            figure,
-		"share":             share,
-		"crumbs":            crumbs,
-		"liveCrumbs":        liveCrumbs,
-		"liveCrumbID":       func() string { return liveCrumbID },
-		"tip":               tip,
-		"chatPath":          func() string { return PathChat },
-		"utc":               func(t time.Time) string { return t.UTC().Format(notify.TimeLayout) },
-		"isoTime":           func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
+		"static":               r.staticURL,
+		"publicStatic":         r.publicStaticURL,
+		"publicFlag":           r.publicFlagURL,
+		"publicLangPath":       func() string { return PathPublicLanguage },
+		"publicModsSetPath":    func() string { return PathPublicModsSettings },
+		"serverPath":           func() string { return PathServer },
+		"consolePath":          func() string { return PathConsole },
+		"worldsPath":           func() string { return PathWorlds },
+		"snapshotsTabPath":     func() string { return PathSnapshots },
+		"accountPath":          func() string { return PathAccount },
+		"apiTokensPath":        func() string { return PathAPITokens },
+		"generalPath":          generalPath,
+		"usersPath":            usersPath,
+		"auditLogPath":         auditLogPath,
+		"aboutPath":            func() string { return PathAbout },
+		"about":                aboutOf,
+		"notificationsPath":    func() string { return PathNotifications },
+		"schedulePath":         func() string { return PathSchedule },
+		"scheduleSkipPath":     func() string { return PathScheduleSkip },
+		"scheduleUndoSkipPath": func() string { return PathScheduleUndoSkip },
+		"flag":                 r.flagURL,
+		"figure":               figure,
+		"share":                share,
+		"crumbs":               crumbs,
+		"liveCrumbs":           liveCrumbs,
+		"liveCrumbID":          func() string { return liveCrumbID },
+		"tip":                  tip,
+		"chatPath":             func() string { return PathChat },
+		"utc":                  func(t time.Time) string { return t.UTC().Format(notify.TimeLayout) },
+		"isoTime":              func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
 		// day and clock are a table's timestamp in two parts that each
 		// never wrap (DESIGN 8.3).
 		"day":   func(t time.Time) string { return t.UTC().Format("2006-01-02") },
@@ -639,7 +644,7 @@ func localeFuncs(loc i18n.Locale) template.FuncMap {
 // partials are template files that no route renders on their own. Each
 // defines templates that pages include; a page is parsed with only the
 // partials it calls (parseTemplates).
-var partials = []string{"mapgenform", "generatepreview", "failure", "modportal", "dropzone", "mapexchange", "saveplayers", "worldexportcard", "genflowsteps", "modsettingsform", "components", "pagehead", "toast"}
+var partials = []string{"mapgenform", "generatepreview", "failure", "modportal", "dropzone", "mapexchange", "saveplayers", "worldexportcard", "genflowsteps", "modsettingsform", "components", "pagehead", "toast", "oncesecret"}
 
 func isPartial(name string) bool { return slices.Contains(partials, name) }
 

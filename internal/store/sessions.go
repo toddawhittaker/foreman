@@ -20,12 +20,28 @@ func (s *Store) CreateSession(ctx context.Context, tokenHash string, userID int6
 	return nil
 }
 
+// CreateSessionIfUnblocked is CreateSession for a user who may have been
+// blocked since they were looked up: the check is part of the insert, so a
+// sign-in that raced a block gets no session (SPEC 12.12). created is
+// false when the user is blocked or gone.
+func (s *Store) CreateSessionIfUnblocked(ctx context.Context, tokenHash string, userID int64, now time.Time) (created bool, err error) {
+	res, err := s.db.ExecContext(ctx,
+		"INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at) "+
+			"SELECT ?, id, ?, ? FROM users WHERE id = ? AND blocked = 0",
+		tokenHash, now.Unix(), now.Unix(), userID)
+	if err != nil {
+		return false, fmt.Errorf("create session: %w", err)
+	}
+	return affected(res, "create session")
+}
+
 // CreateSessionIfPassword records a session for a password sign-in only
 // while the user's hash is still verified, the one the sign-in checked, so
 // a sign-in that raced a password change gets no session (SPEC 12.12).
 // With rehash set it first replaces verified with rehash under the same
 // condition, in the same transaction, so a stale rehash cannot put an old
-// password back. created is false when the hash had changed.
+// password back. created is false when the hash had changed or the user is
+// blocked (SPEC 12.12).
 func (s *Store) CreateSessionIfPassword(ctx context.Context, tokenHash string, userID int64, verified, rehash string, now time.Time) (created bool, err error) {
 	err = s.inTx(ctx, "create session", func(tx *sql.Tx) error {
 		current := verified
@@ -38,7 +54,7 @@ func (s *Store) CreateSessionIfPassword(ctx context.Context, tokenHash string, u
 		}
 		res, err := tx.ExecContext(ctx,
 			"INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at) "+
-				"SELECT ?, id, ?, ? FROM users WHERE id = ? AND password_hash = ?",
+				"SELECT ?, id, ?, ? FROM users WHERE id = ? AND password_hash = ? AND blocked = 0",
 			tokenHash, now.Unix(), now.Unix(), userID, current)
 		if err != nil {
 			return fmt.Errorf("create session: %w", err)

@@ -46,6 +46,16 @@ var (
 	ErrMinute = errors.New("the time must be between 00:00 and 23:59")
 	ErrZone   = errors.New("the time zone is not one Foreman knows")
 	ErrLimit  = fmt.Errorf("the wait limit must be a whole number of hours from 0 to %d", MaxLimitHours)
+	ErrDays   = errors.New("the schedule must run on at least one day of the week")
+)
+
+// Errors SkipNext and UndoSkip return.
+var (
+	// ErrNoRestart: the schedule is off, so there is no restart to skip.
+	ErrNoRestart = errors.New("no restart is scheduled")
+	// ErrTooLate: the restart is already due, so its skip can no longer be
+	// set or undone.
+	ErrTooLate = errors.New("the restart is already due")
 )
 
 // Game is the part of the game controller the schedule uses.
@@ -60,6 +70,8 @@ type Game interface {
 type Store interface {
 	RestartSchedule(ctx context.Context) (store.RestartSchedule, bool, error)
 	SetRestartSchedule(ctx context.Context, r store.RestartSchedule, now time.Time) error
+	SetRestartSkip(ctx context.Context, at time.Time) error
+	ClearRestartSkip(ctx context.Context, at time.Time) error
 }
 
 // Emitter sends events. A nil *notify.Notifier is a valid one.
@@ -109,9 +121,13 @@ const (
 
 // State is what the Server page shows about the schedule (DESIGN 8.15).
 type State struct {
-	// Next is the next scheduled restart; zero when the schedule is off.
-	Next  time.Time
-	Phase Phase
+	// Next is the next scheduled restart that will run; zero when the
+	// schedule is off.
+	Next time.Time
+	// SkipNext is the set time before Next that an admin chose to skip,
+	// zero when none is skipped.
+	SkipNext time.Time
+	Phase    Phase
 	// WorldID is the world the wait, countdown or skip is about.
 	WorldID string
 	// Since is the set time the wait began at; Until is when it is skipped
@@ -132,6 +148,11 @@ type State struct {
 	RestartedAt time.Time
 }
 
+// UnderWay reports whether a scheduled restart is waiting or counting down,
+// when a skip would reach the restart after it, so none is offered
+// (SPEC 7.12).
+func (st State) UnderWay() bool { return st.Phase == PhaseWaiting || st.Phase == PhaseCountdown }
+
 // Scheduler runs the restart schedule.
 type Scheduler struct {
 	cfg  Config
@@ -145,8 +166,10 @@ type Scheduler struct {
 	found    bool
 	loc      *time.Location
 	next     time.Time
-	st       State
-	changed  chan struct{}
+	// skip is the set time an admin chose to skip: next, or zero.
+	skip    time.Time
+	st      State
+	changed chan struct{}
 	// The world under way, its name for events, and when its current run
 	// began, so a restart by hand ends the wait.
 	worldName string
@@ -175,11 +198,22 @@ func New(ctx context.Context, cfg Config) (*Scheduler, error) {
 		return nil, err
 	}
 	if !found {
-		r = store.RestartSchedule{Minute: DefaultMinute, Zone: UTC, LimitHours: DefaultLimitHours}
+		r = store.RestartSchedule{Minute: DefaultMinute, Zone: UTC, Days: store.AllDays, LimitHours: DefaultLimitHours}
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.applyLocked(r, found, cfg.Now())
+	// A skip outlives a restart of Foreman while its time is still the next
+	// one; a skip whose time passed meanwhile is cleared.
+	stale := !r.SkipAt.IsZero() && !r.SkipAt.Equal(s.next)
+	if !stale {
+		s.skip = r.SkipAt
+	}
+	s.mu.Unlock()
+	if stale {
+		if err := cfg.Store.ClearRestartSkip(ctx, r.SkipAt); err != nil {
+			return nil, err
+		}
+	}
 	return s, nil
 }
 
@@ -195,7 +229,13 @@ func (s *Scheduler) Settings() (r store.RestartSchedule, found bool) {
 func (s *Scheduler) State() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.st
+	st := s.st
+	st.Next = s.next
+	if !s.skip.IsZero() {
+		st.SkipNext = s.skip
+		st.Next = nextAfter(s.skip, s.settings.Minute, s.settings.Days, s.loc)
+	}
+	return st
 }
 
 // Changed returns a channel closed at the next change of State.
@@ -205,9 +245,9 @@ func (s *Scheduler) Changed() <-chan struct{} {
 	return s.changed
 }
 
-// Set checks and saves the schedule. A wait under way ends when the
-// schedule is turned off; a countdown already running carries on, and if
-// it is cancelled the wait does not begin again.
+// Set checks and saves the schedule, and clears a skipped restart. A wait
+// under way ends when the schedule is turned off; a countdown already
+// running carries on, and if it is cancelled the wait does not begin again.
 func (s *Scheduler) Set(ctx context.Context, r store.RestartSchedule) error {
 	if r.Minute < 0 || r.Minute >= 24*60 {
 		return ErrMinute
@@ -218,13 +258,16 @@ func (s *Scheduler) Set(ctx context.Context, r store.RestartSchedule) error {
 	if r.LimitHours < 0 || r.LimitHours > MaxLimitHours {
 		return ErrLimit
 	}
+	if r.Days <= 0 || r.Days > store.AllDays {
+		return ErrDays
+	}
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	now := s.cfg.Now()
 	if err := s.cfg.Store.SetRestartSchedule(ctx, r, now); err != nil {
 		return err
 	}
-	r.UpdatedAt = now.UTC().Truncate(time.Second)
+	r.UpdatedAt, r.SkipAt = now.UTC().Truncate(time.Second), time.Time{}
 	s.mu.Lock()
 	s.applyLocked(r, true, now)
 	if !r.Enabled {
@@ -245,7 +288,7 @@ func (s *Scheduler) Set(ctx context.Context, r store.RestartSchedule) error {
 
 func (s *Scheduler) applyLocked(r store.RestartSchedule, found bool, now time.Time) {
 	s.settings, s.found = r, found
-	s.next = time.Time{}
+	s.next, s.skip = time.Time{}, time.Time{}
 	loc, err := time.LoadLocation(r.Zone)
 	if err != nil {
 		// A zone that went away from the system's list: nothing runs
@@ -256,9 +299,70 @@ func (s *Scheduler) applyLocked(r store.RestartSchedule, found bool, now time.Ti
 		s.loc = loc
 	}
 	if r.Enabled && s.loc != nil {
-		s.next = nextAfter(now, r.Minute, s.loc)
+		s.next = nextAfter(now, r.Minute, r.Days, s.loc)
 	}
 	s.st.Next = s.next
+}
+
+// SkipNext skips the next scheduled restart, and only that one. It returns
+// its set time, and changed is false when it was skipped already.
+func (s *Scheduler) SkipNext(ctx context.Context) (at time.Time, changed bool, err error) {
+	s.saveMu.Lock()
+	defer s.saveMu.Unlock()
+	s.mu.Lock()
+	at, already := s.next, !s.skip.IsZero()
+	s.mu.Unlock()
+	switch {
+	case at.IsZero():
+		return time.Time{}, false, ErrNoRestart
+	case already:
+		return at, false, nil
+	case !s.cfg.Now().Before(at):
+		return time.Time{}, false, ErrTooLate
+	}
+	// Stored first, so a skip shown is one that outlives a restart of Foreman.
+	if err := s.cfg.Store.SetRestartSkip(ctx, at); err != nil {
+		return time.Time{}, false, err
+	}
+	s.mu.Lock()
+	if !s.next.Equal(at) {
+		// The set time came while the skip was saved, and the restart began.
+		s.mu.Unlock()
+		return time.Time{}, false, errors.Join(ErrTooLate, s.cfg.Store.ClearRestartSkip(ctx, at))
+	}
+	s.skip = at
+	s.changedLocked()
+	s.mu.Unlock()
+	return at, true, nil
+}
+
+// UndoSkip runs the skipped restart after all, until its set time. It
+// returns that time, and changed is false when nothing was skipped.
+func (s *Scheduler) UndoSkip(ctx context.Context) (at time.Time, changed bool, err error) {
+	s.saveMu.Lock()
+	defer s.saveMu.Unlock()
+	s.mu.Lock()
+	at = s.skip
+	s.mu.Unlock()
+	if at.IsZero() {
+		return time.Time{}, false, nil
+	}
+	if !s.cfg.Now().Before(at) {
+		return time.Time{}, false, ErrTooLate
+	}
+	// Stored first, so an undo shown is one that outlives a restart of Foreman.
+	if err := s.cfg.Store.ClearRestartSkip(ctx, at); err != nil {
+		return time.Time{}, false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.skip.Equal(at) {
+		// The set time came while the undo was saved, and the skip did its work.
+		return time.Time{}, false, ErrTooLate
+	}
+	s.skip = time.Time{}
+	s.changedLocked()
+	return at, true, nil
 }
 
 // changedLocked wakes everyone watching State.
@@ -307,11 +411,13 @@ func (s *Scheduler) step(ctx context.Context) time.Duration {
 	}
 	due := s.next
 	missed := now.Sub(due) > missedAfter
-	s.next = nextAfter(due, s.settings.Minute, s.loc)
+	s.next = nextAfter(due, s.settings.Minute, s.settings.Days, s.loc)
 	if missed {
 		// After a long sleep the next is the next after now, never a past one.
-		s.next = nextAfter(now, s.settings.Minute, s.loc)
+		s.next = nextAfter(now, s.settings.Minute, s.settings.Days, s.loc)
 	}
+	skipped := s.skip.Equal(due) && !due.IsZero()
+	s.skip = time.Time{}
 	limit := time.Duration(s.settings.LimitHours) * time.Hour
 	// A new set time ends yesterday's skipped note.
 	s.st = State{Next: s.next}
@@ -319,6 +425,14 @@ func (s *Scheduler) step(ctx context.Context) time.Duration {
 	occ := s.occurrence
 	s.changedLocked()
 	s.mu.Unlock()
+	if skipped {
+		// An admin skipped this one; the skip has done its work and goes.
+		s.cfg.Log.Info("a scheduled restart was skipped, as an admin asked", "time", due)
+		if err := s.cfg.Store.ClearRestartSkip(ctx, due); err != nil && ctx.Err() == nil {
+			s.cfg.Log.Error("the skipped restart could not be cleared", "error", err)
+		}
+		return pollIdle
+	}
 	if missed {
 		// The loop ran, but was paused or stalled past the set time, as on a
 		// suspended host; a time that passed while Foreman was down is never

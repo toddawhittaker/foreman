@@ -166,11 +166,14 @@ export const sidecarSecret = "canary-sidecar-credential-0000";
 // so Foreman can check the game network as it does in a real install (SPEC 14.4).
 const fakeGameNetwork = "foreman-games";
 
-async function startFakeGame(sidecar?: SidecarSeed, loadDelay?: string): Promise<FakeGame & { stop: () => Promise<void> }> {
+async function startFakeGame(sidecar?: SidecarSeed, loadDelay?: string, selfAddress?: string): Promise<FakeGame & { stop: () => Promise<void> }> {
   const dir = mkdtempSync(join(tmpdir(), "fakegame-e2e-"));
   const sidecarArgs = sidecar ? ["-sidecar", sidecar.name, ...(sidecar.port ? ["-sidecar-port", sidecar.port] : [])] : [];
   const delayArgs = loadDelay ? ["-load-delay", loadDelay] : [];
-  const proc = spawn(fakeGameBinary, ["-dir", dir, "-self-network", fakeGameNetwork, ...sidecarArgs, ...delayArgs], { stdio: ["ignore", "pipe", "pipe"] });
+  const selfArgs = selfAddress ? ["-self-address", selfAddress] : [];
+  const proc = spawn(fakeGameBinary, ["-dir", dir, "-self-network", fakeGameNetwork, ...sidecarArgs, ...delayArgs, ...selfArgs], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   let err = "";
   proc.stderr.on("data", (d) => (err += d));
   const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
@@ -400,6 +403,9 @@ export const test = base.extend<{
   // Opt in with test.use({ fakeGameOn: true, fakeGameLoadDelay: "10s" }): each start then loads the map for that long, so
   // a test can act while a start runs.
   fakeGameLoadDelay: string | undefined;
+  // Opt in with test.use({ fakeGameOn: true, fakeGameSelfAddress: "127.0.0.2/8" }): Foreman's own address on the game
+  // network is then that one, so a range that holds 127.0.0.1 puts the browser inside the game network (SPEC 12.6).
+  fakeGameSelfAddress: string | undefined;
   // Opt in with test.use({ fakePortalOn: true }): Foreman then reaches the fake mod portal through its proxy.
   fakePortalOn: boolean;
   fakePortal: FakePortal | undefined;
@@ -428,6 +434,7 @@ export const test = base.extend<{
   fakeGameOn: [false, { option: true }],
   sidecar: [undefined, { option: true }],
   fakeGameLoadDelay: [undefined, { option: true }],
+  fakeGameSelfAddress: [undefined, { option: true }],
   fakePortalOn: [false, { option: true }],
   portalAccountOn: [false, { option: true }],
   fakeIdPOn: [false, { option: true }],
@@ -449,12 +456,12 @@ export const test = base.extend<{
     await use(p);
     await p.stop();
   },
-  fakeGame: async ({ fakeGameOn, sidecar, fakeGameLoadDelay }, use) => {
+  fakeGame: async ({ fakeGameOn, sidecar, fakeGameLoadDelay, fakeGameSelfAddress }, use) => {
     if (!fakeGameOn) {
       await use(undefined);
       return;
     }
-    const g = await startFakeGame(sidecar, fakeGameLoadDelay);
+    const g = await startFakeGame(sidecar, fakeGameLoadDelay, fakeGameSelfAddress);
     await use(g);
     await g.stop();
   },

@@ -51,8 +51,8 @@ test("the tab lists users and deletes another one, signing them out", { tag: "@l
   await expect(list.getByRole("heading", { level: 3 })).toHaveText([/admin\s+You/, "bob", "carol"]);
   await expect(list.locator("li").nth(1)).toContainText("Password");
   await expect(list.locator("li").nth(2)).toContainText("Proxy");
-  // No Delete for yourself.
-  await expect(list.locator("li").first().getByRole("link")).toHaveCount(0);
+  // No Delete, Block or Reset for yourself; only Rename.
+  await expect(list.locator("li").first().getByRole("link")).toHaveText(["Rename"]);
   await checkPage(page);
 
   await page.getByRole("link", { name: "Delete user bob" }).click();

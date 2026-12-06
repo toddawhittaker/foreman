@@ -18,6 +18,7 @@
   "audit.action.mods-refused": "Změna modů odmítnuta",
   "audit.action.new-map": "Nastavení mapy uloženo",
   "audit.action.password-change": "Heslo změněno",
+  "audit.action.password-reset": "Heslo resetováno",
   "audit.action.player": "Akce s hráčem",
   "audit.action.public-mods-set": "Veřejná stránka modů zapnuta nebo vypnuta",
   "audit.action.restart": "Server restartován",
@@ -44,6 +45,9 @@
   "audit.action.update-check-set": "Kontrola aktualizací zapnuta nebo vypnuta",
   "audit.action.user-create": "Uživatel vytvořen",
   "audit.action.user-delete": "Uživatel smazán",
+  "audit.action.user-block": "Uživatel zablokován",
+  "audit.action.user-rename": "Uživatel přejmenován",
+  "audit.action.user-unblock": "Uživatel odblokován",
   "audit.action.webhook-add": "Webhook přidán",
   "audit.action.webhook-change": "Webhook změněn",
   "audit.action.webhook-delete": "Webhook smazán",
@@ -83,5 +87,7 @@
   "audit.older": "Starší záznamy",
   "audit.pager": "Stránky protokolu",
   "audit.title": "Protokol auditu",
-  "audit.world.deleted": "{world} (smazán)"
+  "audit.world.deleted": "{world} (smazán)",
+  "audit.action.restart-schedule-skip": "Příští plánovaný restart vynechán",
+  "audit.action.restart-schedule-undo-skip": "Vynechaný restart obnoven"
 }

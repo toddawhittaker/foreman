@@ -1,6 +1,10 @@
 package web
 
-import "github.com/toddawhittaker/foreman/internal/i18n"
+import (
+	"time"
+
+	"github.com/toddawhittaker/foreman/internal/i18n"
+)
 
 // The Settings area's result messages are toasts, so a page that comes back
 // after a save shows its plates and fields where they were (DESIGN 6,
@@ -14,8 +18,27 @@ func (p GeneralPage) toasts() []Toast {
 	return doneToast(i18n.M("general.done"))
 }
 
+// scheduleSkipToasts is the toast a skip or its undo leaves, on the schedule
+// page or the Server page, from its done parameter and where the schedule
+// stands now (SPEC 7.12, 17.9).
+func scheduleSkipToasts(done string, skipped, next time.Time) []Toast {
+	switch {
+	case done == scheduleDoneTooLate:
+		return []Toast{{Error: true, Text: i18n.M("schedule.skip.late"), Drop: doneParams}}
+	case done == scheduleDoneNone:
+		return []Toast{{Error: true, Text: i18n.M("schedule.skip.none"), Drop: doneParams}}
+	case done == scheduleDoneSkipped && !skipped.IsZero():
+		return doneToast(i18n.M("schedule.skip.done", "skipped", momentUTC(skipped), "next", momentUTC(next)))
+	case done == scheduleDoneUndone && skipped.IsZero() && !next.IsZero():
+		return doneToast(i18n.M("schedule.done.next", "next", momentUTC(next)))
+	}
+	return nil
+}
+
 func (p SchedulePage) toasts() []Toast {
 	switch {
+	case p.Done != "":
+		return scheduleSkipToasts(p.Done, p.SkipNext, p.Next)
 	case !p.Saved:
 		return nil
 	case p.On:
@@ -60,6 +83,12 @@ func (p UsersPage) toasts() []Toast {
 	switch p.Done {
 	case "deleted":
 		out = doneToast(i18n.M("users.done.deleted"))
+	case userDoneRenamed:
+		out = doneToast(i18n.M("users.done.renamed"))
+	case userDoneBlocked:
+		out = doneToast(i18n.M("users.done.blocked"))
+	case userDoneUnblocked:
+		out = doneToast(i18n.M("users.done.unblocked"))
 	case "":
 	default:
 		out = doneToast(i18n.M("users.done.password"))

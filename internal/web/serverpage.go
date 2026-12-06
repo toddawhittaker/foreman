@@ -25,8 +25,11 @@ import (
 type ServerPage struct {
 	// Restored says a restore begun here was done (restoredToast).
 	Restored []Toast
-	World    world.Summary
-	HasWorld bool
+	// ScheduleDone says what a skip of the next restart, or its undo, did
+	// (SPEC 7.12, 17.9).
+	ScheduleDone []Toast
+	World        world.Summary
+	HasWorld     bool
 	// Admin says the viewer may change Foreman's settings, so a failure can
 	// link to one.
 	Admin bool

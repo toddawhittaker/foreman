@@ -215,7 +215,8 @@ func parseSecret(s string) bool {
 // Check returns the token for a secret, with its owner's name in Owner and
 // its scope capped at what the owner's current role allows (SPEC 12.10). A
 // malformed or unknown secret, or a token whose owner is gone or whose
-// role allows nothing, is ErrTokenUnknown; an expired or revoked token is
+// role allows nothing, or whose owner is blocked (SPEC 12.12), is
+// ErrTokenUnknown; an expired or revoked token is
 // ErrTokenExpired or ErrTokenRevoked. A working token's last use is
 // recorded, at most once a minute. Any other error means the store failed.
 func (m *APITokens) Check(ctx context.Context, secret string) (store.APIToken, error) {
@@ -226,7 +227,7 @@ func (m *APITokens) Check(ctx context.Context, secret string) (store.APIToken, e
 	if err != nil {
 		return store.APIToken{}, fmt.Errorf("auth: look up API token: %w", err)
 	}
-	if !found {
+	if !found || t.OwnerBlocked {
 		return store.APIToken{}, ErrTokenUnknown
 	}
 	now := m.now()
@@ -251,8 +252,9 @@ func (m *APITokens) Check(ctx context.Context, secret string) (store.APIToken, e
 
 // Recheck reads a token again by its id and says whether it still works:
 // nil, ErrTokenExpired or ErrTokenRevoked, and ErrTokenUnknown when it is
-// gone. It records no use. A request calls it once its body is in, so a
-// revoke made while the body was on its way still counts (SPEC 12.10).
+// gone or its owner is blocked. It records no use. A request calls it once
+// its body is in, so a revoke or a block made while the body was on its
+// way still counts (SPEC 12.10, 12.12).
 func (m *APITokens) Recheck(ctx context.Context, id int64) error {
 	t, err := m.store.APIToken(ctx, id)
 	if errors.Is(err, store.ErrTokenNotFound) {
@@ -260,6 +262,9 @@ func (m *APITokens) Recheck(ctx context.Context, id int64) error {
 	}
 	if err != nil {
 		return fmt.Errorf("auth: look up API token: %w", err)
+	}
+	if t.OwnerBlocked {
+		return ErrTokenUnknown
 	}
 	switch State(t, m.now()) {
 	case TokenRevoked:

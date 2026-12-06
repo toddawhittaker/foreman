@@ -18,6 +18,7 @@
   "audit.action.mods-refused": "Zmiana modyfikacji odrzucona",
   "audit.action.new-map": "Ustawienia mapy zapisane",
   "audit.action.password-change": "Hasło zmienione",
+  "audit.action.password-reset": "Hasło zresetowane",
   "audit.action.player": "Działanie wobec gracza",
   "audit.action.public-mods-set": "Publiczna strona modyfikacji włączona lub wyłączona",
   "audit.action.restart": "Serwer zrestartowany",
@@ -44,6 +45,9 @@
   "audit.action.update-check-set": "Sprawdzanie aktualizacji włączone lub wyłączone",
   "audit.action.user-create": "Użytkownik utworzony",
   "audit.action.user-delete": "Użytkownik usunięty",
+  "audit.action.user-block": "Użytkownik zablokowany",
+  "audit.action.user-rename": "Zmieniono nazwę użytkownika",
+  "audit.action.user-unblock": "Użytkownik odblokowany",
   "audit.action.webhook-add": "Webhook dodany",
   "audit.action.webhook-change": "Webhook zmieniony",
   "audit.action.webhook-delete": "Webhook usunięty",
@@ -83,5 +87,7 @@
   "audit.older": "Starsze wpisy",
   "audit.pager": "Strony dziennika",
   "audit.title": "Dziennik audytu",
-  "audit.world.deleted": "{world} (usunięty)"
+  "audit.world.deleted": "{world} (usunięty)",
+  "audit.action.restart-schedule-skip": "Następny zaplanowany restart pominięty",
+  "audit.action.restart-schedule-undo-skip": "Pominięty restart przywrócony"
 }
