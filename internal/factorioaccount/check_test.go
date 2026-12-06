@@ -92,7 +92,7 @@ func TestCheckerLimits(t *testing.T) {
 	if c.hc.Timeout != checkTimeout || checkTimeout != 10*time.Second {
 		t.Errorf("timeout %v", c.hc.Timeout)
 	}
-	if c.hc.CheckRedirect(nil, nil) != http.ErrUseLastResponse {
+	if err := c.hc.CheckRedirect(nil, nil); !errors.Is(err, http.ErrUseLastResponse) {
 		t.Error("a redirect would be followed")
 	}
 	// It goes through the proxy the environment names, as the release check does.

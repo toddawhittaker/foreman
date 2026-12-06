@@ -65,10 +65,10 @@ func (c *Checker) Check(ctx context.Context, acct Account) error {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
-	switch {
-	case resp.StatusCode == http.StatusUnauthorized:
+	switch resp.StatusCode {
+	case http.StatusUnauthorized:
 		return ErrRejected
-	case resp.StatusCode == http.StatusOK:
+	case http.StatusOK:
 		return nil
 	}
 	return ErrUnchecked

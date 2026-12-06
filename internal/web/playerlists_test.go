@@ -168,9 +168,7 @@ func TestOfflinePlayerRows(t *testing.T) {
 	wantNone(t, "rows with no way to change them", playersHTML(t, p), `pa-promote-`, `pa-ban-`, `pd-`)
 
 	p.OfflineActions = true
-	p.Lists = PlayerLists{Admins: map[string]bool{}, AdminsKnown: true}
-	html = playersHTML(t, p)
-	p.Lists.BansUnreadable = true
+	p.Lists = PlayerLists{Admins: map[string]bool{}, AdminsKnown: true, BansUnreadable: true}
 	html = playersHTML(t, p)
 	wantAll(t, "an unreadable ban list", html, `id="pa-promote-bob"`, `id="server-players-banlist"`,
 		`aria-describedby="server-players-banlist"`, "Foreman cannot read the ban list")
