@@ -598,6 +598,53 @@ records its exact game version and runs the game image by that version tag
 (ADR 0005), per the vision's "Pinned, never drifting" principle. The game
 test images are pinned by digest (STACK.md, section 1).
 
+## Releases
+
+A release is a `v*` tag on a commit on `main`. The workflow
+`.github/workflows/release.yml` builds, pushes and attests the image
+(SPEC 14.21, ADR 0043). Only I push a release tag.
+
+1. **Pick the version.** `vX.Y.Z` for a final, `vX.Y.Z-rc.N` for a
+   release candidate. A release candidate is optional: use one when a gate
+   or a hand check should run on the published image first, as Epic 11b
+   did. The version must be higher than every earlier tag and its commit
+   must descend from the highest one's.
+2. **Push the tag.** `git tag vX.Y.Z <commit> && git push origin vX.Y.Z`.
+   The tag ruleset ("release tags", `refs/tags/v*`) then forbids moving or
+   deleting it.
+3. **Approve the run.** The `publish` job waits in the `release`
+   environment for my approval. I approve only after checking that the tag
+   is on `main` and is a higher version than the last one. Approve in a
+   browser: the GitHub mobile app has no "Review deployments" button.
+   Approve or reject promptly, because a run waiting for approval holds
+   the release queue (for up to 30 days), and a third tag pushed meanwhile
+   cancels the second waiting run.
+4. **Check the result.** The run's summary names the version, commit and
+   digest. Check that the index lists `linux/amd64` and `linux/arm64`,
+   that an anonymous pull works, and that the verify command in
+   docs/OPERATOR.md passes for the new tag. After the first publish of a
+   new package, check on GitHub that the GHCR package is public; a package
+   linked to this public repository inherits its visibility, and only the
+   web page can change it.
+5. **For a final,** the `release-page` job creates the GitHub Release with
+   a short fixed body (the image, its digest, the verify command and
+   links). I edit the real upgrade notes in by hand afterwards. Check that
+   `https://api.github.com/repos/toddawhittaker/foreman/releases/latest`
+   answers the new tag, since the update check (SPEC 14.10) reads it.
+
+When something goes wrong:
+
+- **The workflow refused the tag.** The refused tag stays the highest and
+  would refuse every later tag. Delete it before the next release: lift
+  the ruleset briefly, delete the tag locally and on GitHub, and put the
+  ruleset back.
+- **`attest` failed after the image was pushed.** Use "Re-run failed jobs"
+  only. "Re-run all jobs" stops at the already-published check and leaves
+  the image unattested.
+- **A fix is needed after a release candidate.** It goes to `main` as its
+  own pull request, and the next tag is the next rc number. A tag is never
+  moved or reused.
+
 ## Updating the shared team
 
 The agents, skills, hooks, output style and process rules under `.claude/`

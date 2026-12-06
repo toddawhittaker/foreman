@@ -432,7 +432,7 @@ the mark says how far it goes.
       <td>❌</td>
     </tr>
     <tr>
-      <td>Imports and exports map exchange strings</td>
+      <td><a href="docs/USER-GUIDE.md#map-exchange-strings">Imports and exports map exchange strings</a></td>
       <td>✅</td>
       <td>❌</td>
       <td>✅</td>
@@ -570,7 +570,7 @@ the mark says how far it goes.
       <td>❌</td>
     </tr>
     <tr>
-      <td>Uses a distroless image</td>
+      <td><a href="docs/OPERATOR.md#a-distroless-image">Uses a distroless image</a></td>
       <td>✅</td>
       <td>❌ Ubuntu</td>
       <td>❌ Debian with Node</td>
@@ -608,9 +608,9 @@ on only the Docker requests Foreman needs), and creates the game's
 container itself.
 
 The image is published as `ghcr.io/toddawhittaker/foreman`, with exact
-version tags only. Until the first release is published, building from
-source with `make image` is the only way to get it (operator guide,
-section 2).
+version tags only, for amd64 and arm64. The newest release is on the
+[releases page](https://github.com/toddawhittaker/foreman/releases)
+(operator guide, section 2).
 
 1. Make a data directory owned by user and group 845:
 

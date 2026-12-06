@@ -61,9 +61,10 @@ with an exact version tag. It needs no other service to run. The
 image is published to GHCR (GitHub's container registry) as
 `ghcr.io/toddawhittaker/foreman`. The image is built for `linux/amd64` and
 `linux/arm64`, on the build machine's own architecture and cross-compiled,
-so no emulation is needed. A release workflow builds both and, until Epic
-11b (18.11b), publishes nothing. The game image for arm64 is experimental
-upstream, so real-game tests run on amd64 only. (P0)
+so no emulation is needed. The release workflow builds both and publishes
+them under one exact version tag (14.21); `1.0.0` was the first release, on
+2026-12-05. The game image for arm64 is experimental upstream, so
+real-game tests run on amd64 only. (P0)
 
 3.2. **Configuration.** Everything an operator sets at install comes
 from environment variables. Any secret value can instead come from a file
@@ -582,7 +583,12 @@ not) or a map exchange string, with Space Age on or off. (P0)
   "Next: Map settings" (it saves the settings first), and step 4 "Finish",
   which saves the map settings and opens the world's page, where the Ready
   note (below) is the Done box. Skip links and Preview map stay as
-  secondary actions.
+  secondary actions. Step 2 is ticked only when the world has a mod of its
+  own (not one built into the game); an unreadable mod list counts as
+  none. Passed with none, it reads "2. Mods (none)", drawn like a skipped
+  step, and stays a link, since mods can still be added. With no mods and
+  no factorio.com account set, step 4 says mod downloads need one, with a
+  link to the account form (#1361).
   **Step 2 with a plan** (Todd's ruling, 2026-11-23). While the world's
   plan (9.14) has mods in it, step 2's primary button is "Next: Review N
   mods" ("Next: Review the plan" when the portal cannot be reached or the
@@ -591,8 +597,12 @@ not) or a map exchange string, with Space Age on or off. (P0)
   outside Generate keeps that button. It opens the review page of the plan
   (9.2), which is part of step 2: the same step bar with step 2 current and
   the same footer, "Back to the mods" on the left, "Skip to mod settings"
-  as the secondary action, and "Next: Mod settings" as the primary button.
-  That button is the review's install, with the same checks, confirmations
+  as the secondary action, and the install as the primary button: "Install
+  N mods, then mod settings", "Install N mods and M recommended, then mod
+  settings", or "Change N mods, then mod settings" for a plan that removes,
+  enables, disables or changes the version of a mod, counted as the Mods
+  tab's review counts them. With nothing to install it reads "Next: Mod
+  settings". That button is the review's install, with the same checks, confirmations
   (such as the drops box), snapshot and refusal while a conflict remains;
   with a conflict there is no Next. Its words always name step 3, because
   whether step 3 has anything to set depends on the mods the install
@@ -601,14 +611,23 @@ not) or a map exchange string, with Space Age on or off. (P0)
   wizard goes on to step 3; a failure stays on the Mods tab with its
   result. Because the wizard moves on, the review does not promise an
   Undo beside the result. A review of another kind during step 2 (an
-  update, a removal) keeps its own actions and comes back to the Mods tab,
-  and so does an install on a world that is the active one, whose result
-  is on the Server page. A skip, Back or leaving the page keeps the plan
+  update, a removal) keeps its own actions and comes back to the Mods tab.
+  An install inside the flow goes on to step 3 for the active world too,
+  and a failed one shows its result on the Mods tab. A skip, Back or leaving the page keeps the plan
   saved, so Continue opens step 2 again (below).
   1. **Make the world**: name, game version, Space Age, optionally a
      favorite (5.12), and the image download. This writes the world folder
      and `world.json` with `new_map`, and the world counts as generated.
-     It always lands on step 2.
+     It always lands on step 2. The same step 1 form sent again, as after
+     the browser's Back, never makes a second world: each form carries a
+     random token that Foreman remembers for a day, in memory, with the
+     world it made. While that world is Unfinished, a resend with the same
+     name, game version and Space Age goes on as the first send did, even
+     when the preset or favorite differs, since step 4 owns the map. A
+     resend with other values makes nothing and offers "Next: Mods of
+     {name}" and "Open {name}". After a Foreman restart the token is
+     forgotten, and a resend meets the usual "Another world already has
+     this name".
   2. **Mods**: the world's Mods tab and the review of its plan, or the
      review filled from the favorite's mods when it has some (5.12, 9.14).
      "Skip to mod settings" goes on without installing the plan, which stays
@@ -1596,7 +1615,12 @@ just taken shows without a reload. (P0)
 6.5. **Restore** puts a world back exactly as the snapshot recorded it,
 in one click with a confirmation. Restoring the active world stops it
 gracefully first (section 7.6; the confirmation asks for the countdown),
-snapshots its current state, restores, and starts it again. Restore is itself undoable: the snapshot taken before it
+snapshots its current state, restores, and starts it again. A restore
+starts the game again when it was running, or when the world is the
+active one and the crash-loop guard stopped it (8.9), so undoing the mod
+change that broke a world ends back in game; the confirmation lists that
+start. A world an admin stopped stays stopped, and a crash-looped world a
+switch left behind is not started beside the active one (5.3). Restore is itself undoable: the snapshot taken before it
 is the undo. Foreman restores by building the restored world in a
 staging folder, renaming the live folder aside, and renaming the staged
 folder into place, so the path `worlds/<world-id>` never holds a half
@@ -2226,7 +2250,13 @@ no refusal tells the user to stop it. A crash in the instant between this
 look and the plan still takes the plain-stop path. The Server page shows only that
 summary, masked like every log line, and links to the full log on the
 Console page (8.6); it
-never guesses a reason. (P0 to detect a crash; P1 to name the reason)
+never guesses a reason. When the reason is `mod-error` and the game's
+error line names the mod, the summary names it too: "The mod {name}
+stopped the game." The name is the mod's name from a data-stage error or
+its title from a control-stage one. It is untrusted text: control and
+format characters are dropped, more than two combining marks in a row are
+dropped, secrets are masked, and only then is it cut to 100 characters and
+escaped. (P0 to detect a crash; P1 to name the reason)
 
 8.8. **The reason catalogue** is a data file of log patterns, each
 naming a reason. Patterns match message text, never source file and
@@ -2250,8 +2280,12 @@ or refused), the game shows as crashed, counts as one that may be up
 (Restore stops it first, Force stop is offered, Settings refuses file
 edits), and its crash events still name the crash loop. Once Foreman's
 stop holds, it shows as crash-looping and no longer counts as may-be-up.
-An admin must start it again by hand. After Foreman itself restarts, a
-stopped game shows as stopped; the crash-loop mark is not remembered. (P0)
+Restoring a snapshot of the active world clears the crash loop and starts
+the game again (6.5), so undoing the change that broke it takes one click
+with a confirmation. Otherwise an admin starts it again by hand. Foreman
+keeps the crash-loop mark in memory, so after Foreman itself restarts the
+world shows as stopped, and a restore leaves it stopped, as after an
+admin's stop. (P0)
 
 ### Notifications
 
@@ -3614,6 +3648,7 @@ reviews against.
 | VPN sidecar | An optional container the operator runs, whose network the game shares (4.13) | Nothing; Foreman did not create it (14.16) |
 | Data directory on the host | Worlds, snapshots, database | Files Foreman wrote itself |
 | Identity provider | The OIDC provider an operator configured (12.7) | Only the ID tokens it signs for this client; nothing else it sends |
+| Release pipeline | The repository's release workflow on GitHub and the image it pushes to GHCR (14.21) | Only an image built from an approved tag on `main`, checked by its attestation |
 | Internet | Mod portal, image registry and its tag list, release list, GitHub's latest Foreman release, webhook targets; the Factorio wiki, which only a viewer's browser contacts, and only when an admin turns on its icons (14.10) | Nothing |
 | AI client | A program, usually an AI assistant, calling the MCP endpoint with an API token (section 21) | Only its token's scope; steerable by text it reads (14.12) |
 | Metrics reader | A program such as Prometheus reading `/metrics` with a metrics token | Only reading `/metrics` |
@@ -3625,7 +3660,9 @@ Foreman can call, but common proxies allow by path prefix and cannot
 inspect a container-create request, so they cannot stop a privileged
 container being created. The operator guide says this plainly, and shows
 a socket proxy configuration that permits the smallest set the proxy can
-express. Foreman's own guarantee is 14.4. (P0)
+express. The one documented exception is the Unraid template, which mounts
+the socket directly because Unraid has no proxy container by default; the
+guide says so beside it. Foreman's own guarantee is 14.4. (P0)
 
 14.3. **Docker API surface.** Foreman calls only these Docker Engine API
 endpoints:
@@ -4209,6 +4246,49 @@ from players, mods, files or the game is cleaned before it is logged
 a log message. Foreman's own pages never rely on another tool to escape
 these values. (P0)
 
+14.21. **The release.** The image an operator pulls is the image built
+from a reviewed commit. (P0)
+
+1. Only I publish. Write access to the repository is the publishing
+   boundary: anyone holding a write token could push an image, whatever
+   the workflow says, and I am the only collaborator. A tag publishes only
+   after I approve the `release` environment, which has me as its required
+   reviewer and allows only `v*` tags. I approve in a browser.
+2. A tag ruleset on `refs/tags/v*` blocks updating and deleting tags, with
+   no bypass. A published version never moves and is never reused. A tag
+   the workflow refused must be deleted, by lifting the ruleset briefly,
+   before the next release, because it would stay the highest tag and
+   refuse every later one. This fails closed.
+3. The workflow refuses, and fails closed, when:
+   - the tagged commit is not on `main`;
+   - the tag is not exactly `vX.Y.Z` or `vX.Y.Z-rc.N`, with no leading
+     zeros and no `rc.0`;
+   - the version already exists in GHCR, or the registry gives any answer
+     other than not-found;
+   - the version is not higher than the highest existing tag, or its
+     commit does not descend from that tag's commit.
+4. Permissions are `{}` at the top level. `publish` gets `contents: read`
+   and `packages: write`. `attest` gets `id-token: write`,
+   `attestations: write` and `packages: read`. `release-page` gets only
+   `contents: write`, checks out no code and runs no third-party action.
+   A manual run gets `contents: read` and pushes nothing.
+5. Every action is pinned by commit SHA. BuildKit and every base image
+   are pinned by digest. The workflow uses no build cache shared with pull
+   requests.
+6. Each pushed image index gets a GitHub build-provenance attestation, and
+   the `attest` job verifies it by digest. Both the job's check and the
+   published verify command name the signer workflow `release.yml` and the
+   source ref `refs/tags/vX.Y.Z`.
+7. Only exact version tags are pushed, never moving ones. Only a final
+   release gets a Release page, so the latest Release is never an rc and
+   is never lower than an earlier release.
+8. Tag names and refs reach the shell only through environment variables,
+   after the full-match check. No secret or value derived from one is
+   ever printed.
+9. Release runs share one queue and never cancel each other. A run
+   waiting for approval holds the queue, and a third tag pushed meanwhile
+   cancels the second waiting run, which fails closed.
+
 ## 15. Logging
 
 15.1. Foreman writes structured logs to standard output, one line per
@@ -4693,8 +4773,12 @@ working; the release workflow's dry run builds both architectures.
 18.11b. **Epic 11b: Release and Gate C.** Publishing: on a `v*` tag whose
 commit is on `main`, build amd64 and arm64, push
 `ghcr.io/toddawhittaker/foreman:<X.Y.Z>` with an exact version tag and no
-`latest`, and attach a GitHub artifact attestation. Gate C (19.3), on
-`1.0.0-rc.1`, then `1.0.0` on the same image digest. Not built yet.
+`latest`, attach a GitHub artifact attestation, and create a GitHub Release
+page for a final tag only (14.21). Gate C (19.3) runs on a release
+candidate; the final is a fresh build of the same commit, so About and the
+image label name the final version and the two digests differ. Gate C
+vouches for the commit. Built; `1.0.0-rc.1`, `1.0.0-rc.2` and `1.0.0` are
+published. See STATUS.md, Epic 11b.
 
 18.12. **Epic 12: Modded planets and guided Generate** (#775). Generate's
 three steps (four since fixes batch 17, which put Mod settings between Mods
@@ -4750,13 +4834,14 @@ gate passes.
 
 19.2. **Gate B, after Epic 8: the new-user path works.** From `docker run`
 to a running Space Age server with three portal mods in under ten
-minutes, following only Foreman's own operator guide.
-Until Epic 11b publishes the image, the ten minutes start after `make
-image` (Todd's ruling, 2026-11-11).
+minutes, following only Foreman's own operator guide, starting from an
+anonymous pull of the published image. Passed on 2026-12-05 on
+`1.0.0-rc.1`, in 7 minutes 54 seconds.
 
 19.3. **Gate C, after Epic 11b: v1.** Every P0 and P1 requirement is met; a
 bad mod update is undone in one click; security-reviewer finds nothing
-open in section 14; the image is published.
+open in section 14; the image is published. Passed on 2026-12-05 on
+`1.0.0-rc.2`, whose commit `1.0.0` was built from (STATUS.md, Epic 11b).
 
 ## 20. Decisions needed
 

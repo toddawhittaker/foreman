@@ -253,8 +253,9 @@ page; choose **Continue** to pick up where you left off.
 5. Choose **Next: Mods**. Pick mods as in
    [Install mods](#install-mods-from-the-mod-portal), then choose **Next:
    Review 3 mods** (the count is your plan's), read the plan, and choose
-   **Next: Mod settings**, which installs them. Or choose **Skip to mod
-   settings**.
+   **Install 3 mods, then mod settings**. Or choose **Skip to mod
+   settings**. Passed with no mods, the step bar shows **Mods (none)**,
+   and you can still go back to add some.
 6. On **Mod settings**, change any startup setting a mod has, or choose
    **Skip to map settings**. With no such setting, Foreman skips this step.
 7. On **Map settings**, keep the preset or change it, and choose
@@ -324,6 +325,25 @@ included.
 
 If you remove a planet mod after saving step 4, the world will not start
 until you save step 4 again; the Server page links you there.
+
+### Map exchange strings
+
+A map exchange string is Factorio's own text form of a map's settings. It
+starts with `>>>` and ends with `<<<`. It carries the map settings only,
+not mods.
+
+- **Use one.** On step 4, **Map settings**, open **Fill from a map
+  exchange string**, paste the string, and choose **Fill the settings**.
+  Its settings replace the ones on the page, and you can still change
+  them before **Finish**. The string must come from the same line of game
+  versions as the world (1.1, 2.0 or 2.1) and no newer version than the
+  world's; when it does not fit, Foreman says which versions would.
+- **Get one.** A world's page shows its **Map exchange string** with a
+  **Copy map exchange string** button. Paste it into Factorio's map
+  generator to make the same map. Foreman makes it from the map settings
+  Generate saved, or, for an imported world or a seed left to chance,
+  from the world's newest save. Each favorite with map settings shows its
+  string on the Favorites page too.
 
 ## Import a world
 

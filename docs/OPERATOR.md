@@ -47,18 +47,26 @@ This guide writes it as `1.0.0`.
 docker pull ghcr.io/toddawhittaker/foreman:1.0.0
 ```
 
-Until the first release is published, building from source (below) is
-the only way to get the image.
+Release candidates, such as `1.0.0-rc.2`, are published too. They are
+pre-releases for testing before a final, have no entry on the releases
+page, and are never offered by the update check. Run a final version on a
+server that matters.
 
 **Optional: check where the image came from.** Each published image has
 a GitHub artifact attestation, a signed record that it was built by this
-repository's release workflow. With the GitHub command-line tool, `gh`:
+repository's release workflow from that version's tag. With the GitHub
+command-line tool, `gh`:
 
 ```sh
-gh attestation verify oci://ghcr.io/toddawhittaker/foreman:1.0.0 --owner toddawhittaker
+gh attestation verify oci://ghcr.io/toddawhittaker/foreman:1.0.0 \
+  --repo toddawhittaker/foreman \
+  --signer-workflow toddawhittaker/foreman/.github/workflows/release.yml \
+  --source-ref refs/tags/v1.0.0
 ```
 
-It succeeds only for an image the release workflow built.
+It succeeds only for an image the release workflow built from the tag
+`v1.0.0`; change both version numbers together. The output names the
+commit it was built from, which is on the `main` branch.
 
 **Alternative: build from source.** You need git and make as well as
 Docker:
@@ -104,6 +112,19 @@ Leave them alone unless you have a reason. Neither may be 0, because the
 game would then run as root; Foreman refuses to start if you try.
 
 ## 4. Security you should know about
+
+### A distroless image
+
+Foreman's image is built on Google's distroless static base
+(`gcr.io/distroless/static-debian13`, pinned by digest). It holds the one
+`foreman` program, CA certificates, time zone data and the user file, and
+nothing else: no shell, no package manager and no other tools. That leaves
+less to patch and less for an attacker to use. It also means
+`docker exec -it foreman sh` does not work. Foreman's own subcommands do,
+such as `foreman reset-password` (section 18, Users), and the health check
+is the `foreman healthcheck` subcommand. The image runs as user 845, never
+root, and is about 14 MB compressed. To look inside a running Foreman, use
+its log (section 15) and Docker's own commands, such as `docker inspect`.
 
 ### Docker access is root on the host
 
@@ -689,6 +710,13 @@ Generating a world, installing mods, starting the server and joining it,
 importing and moving worlds, and archiving them are in the
 [user guide](USER-GUIDE.md).
 
+For a first world, the Server page offers **Generate a world**. Its four
+steps are the world's name and game version, its mods, their settings and
+the map; **Finish** opens the world's page. Then start it from the Server
+page.
+Mods from the portal need a factorio.com account, which the Mods step
+asks for. Players then join as section 9 says.
+
 ## 9. Let players reach the game
 
 Foreman publishes the game's port, UDP 34197, on every address of the
@@ -1027,7 +1055,11 @@ the host. Both can play at the same time.
 
 Foreman never installs, signs in, configures, restarts or removes the
 sidecar, and it never holds a VPN credential. The setup below uses
-Tailscale; any VPN that runs in a container works the same way.
+Tailscale; any VPN that runs in a container should work the same way.
+
+As of 1.0.0 the sidecar has not been tried against a live VPN with
+players joining through it. If you try it,
+issue #1350 tracks that check, and a report there helps.
 
 ### How it fits together
 

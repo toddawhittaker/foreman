@@ -18,7 +18,7 @@ is a copy and goes stale if they change without it.
   only the language minimum, `go 1.27.0` (ADR 0001).
 - Build image: `golang:1.27.4-trixie@sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d`.
 - golangci-lint: `golangci/golangci-lint:v2.15.0@sha256:fbfcfd12a6f8d7f1b97b3362ca80fc2a244d46863148c73cb88e7793af96c481`.
-- Runtime image: `gcr.io/distroless/static-debian13@sha256:1a64f46364620465ef9e9a8f5413757dfdf22695e050bbfd7303eeaf17a59383`,
+- Runtime image: `gcr.io/distroless/static-debian13@sha256:4c2cd1dee442c9a99924a378c7c126fac8fef14771579ef567c3f2bdd7a5122a`,
   run as `USER 845:845`.
 - Playwright image: `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f`.
 - npm packages in `e2e/package.json`, with `e2e/package-lock.json`:
@@ -71,17 +71,20 @@ is a copy and goes stale if they change without it.
 - govulncheck v1.9.0, run by `make vuln`.
 - CI: GitHub Actions on the `ubuntu-24.04` runner. Every action is
   pinned to a full commit: `actions/checkout` v7.0.1,
-  `actions/setup-go` v7.0.0, `actions/cache` v6.1.0,
+  `actions/setup-go` v7.1.0, `actions/cache` v6.1.0,
   `docker/setup-buildx-action` v4.4.1 and `docker/build-push-action`
   v7.4.0. CI reads `GO_VERSION` and `GO_IMAGE` from the Makefile, so the
   Go pin stays in one place. The release workflow
-  (`.github/workflows/release.yml`, from Epic 11a) uses the same pinned
-  `docker/setup-buildx-action` and `docker/build-push-action`. It runs on
-  `workflow_dispatch` and on `v*` tags, builds `linux/amd64` and
-  `linux/arm64` with `push: false`, and holds only `contents: read`: no
-  login, no attestation, nothing published. A tag whose commit is not on
-  `main` fails. Publishing is Epic 11b (SPEC 18.11b). Dependabot proposes updates weekly
-  (`.github/dependabot.yml`).
+  (`.github/workflows/release.yml`, Epic 11b, SPEC 14.21) uses the same
+  pinned `docker/setup-buildx-action` and `docker/build-push-action`,
+  plus `actions/attest-build-provenance` v4.2.2. BuildKit is pinned
+  through the buildx driver options as
+  `moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c`,
+  so a release candidate and its final, built days apart, use the same
+  BuildKit. A manual run builds both platforms and builds `linux/amd64`
+  twice to show the digests match; it pushes nothing. A `v*` tag runs
+  `publish`, `attest` and, for a final tag, `release-page` (ADR 0043).
+  Dependabot proposes updates weekly (`.github/dependabot.yml`).
 - Game test images, one per supported line (SPEC 10.8), each the line's
   latest patch release, pinned by digest. Earlier patches are not run
   against a real game (Todd's decision, 2026-11-11).
@@ -329,7 +332,12 @@ subcommand. From Epic 11a the build stage runs on the build machine's own
 platform and cross-compiles for `linux/amd64` and `linux/arm64`
 (`TARGETOS` and `TARGETARCH`, with CGO off), so no emulation is needed,
 and the image carries OCI labels (title, description, source, licence,
-version, revision).
+version, revision). A release build sets `SOURCE_DATE_EPOCH` to the
+commit's time with `rewrite-timestamp=true`, and leaves out buildx's own
+provenance and SBOM, so the same commit builds the same image; the GitHub
+attestation stands in for provenance (ADR 0043). Published images are
+`ghcr.io/toddawhittaker/foreman:<X.Y.Z>`, exact version tags only. `1.0.0`
+is 13.6 MB compressed on amd64 and 12.5 MB on arm64 (SPEC 16.1: under 30).
 
 Rejected:
 
@@ -427,6 +435,8 @@ template set for all pages, which needs every page's templates renamed;
 
 - No JSON API for the pages. The only one is the token API (SPEC 23, section 8).
 - No ORM, CSS framework or state-management library.
-- No release tooling (such as GoReleaser) until Epic 11.
+- No release tooling such as GoReleaser, no binaries, no SBOM and no
+  cosign: the image is the only artifact, and GitHub's attestation signs
+  it. No moving tags such as `latest`, `1` or `1.0` (ADR 0043).
 - Nothing for running several worlds at once, beyond the schema leaving
   room for it (SPEC 5.3).

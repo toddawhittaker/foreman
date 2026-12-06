@@ -17,8 +17,8 @@ open (see its section). Epic 9c (public mods and autosave tidy), Epic
 10a (API tokens and MCP), Epic 10b (MCP admin tools) and Epic 10c
 (REST API) are done. Epic 11
 was split on 2026-11-18: Epic 11a (sign-in, audit log, archive, settings and
-users) is built, with its gate on the trial deployment still to run, and
-Epic 11b (the release and Gate C) is next. Fixes batch 13 (three issues from
+users) is done; its gate on the trial deployment was skipped, with Gate C
+standing in for it. Fixes batch 13 (three issues from
 checking Epic 11a on the trial deployment) is done, and so are fixes batches 14,
 15 and 16. Epic 12 (modded planets and guided Generate) is built, and fixes
 batch 17 (the Epic 12 test-drive findings) is done. Fixes batch 18 (mod icons
@@ -27,10 +27,14 @@ that Fixes batch 17 left for mod icons. Fixes batch 19 (spots of fluid tiles
 in the resource count) is done, and so is fixes batch 20 (UI consistency).
 Fixes batch 21, the balanced e2e slices batch, the code audit fix batch
 (defects, security fixes and refactorings from a whole-code audit) and the
-code audit follow-ups batch (the issues it left) are done too. Gate A (SPEC 19.1) passed on 2026-11-05. Gate B (SPEC 19.2) was skipped
-for now, at my choice, when the Mod settings epic started; it is still owed
-before Gate C. The CSS slim-down batch is done, and Epic 13 (results
-without a reload) is built, and fix batch 23 (the bugs it left) is done.
+code audit follow-ups batch (the issues it left) are done too. Gate A (SPEC 19.1) passed on 2026-11-05. The CSS slim-down batch is done, Epic 13
+(results without a reload) is built, and fix batch 23 (the bugs it left)
+is done. Epic 14 (telemetry) and fixes batches 24 and 25 are done.
+
+Epic 11b (the release) is done: `1.0.0` was published on 2026-12-05.
+Gate B (SPEC 19.2) passed on `1.0.0-rc.1` and Gate C (SPEC 19.3) on
+`1.0.0-rc.2`, the commit `1.0.0` was built from. The known limits of
+1.0.0 are listed in the Epic 11b section.
 
 Each section describes the game images pinned at its time. Since fixes
 batch 6 the real-game tests pin only 1.1.110, 2.0.77 and 2.1.24: older
@@ -3892,8 +3896,8 @@ name; MCP is an admin setting, off by default.
   and the two-step confirm (SPEC 21.7, 21.8) are not built. (Closed by Epic
   10b: 37 admin tools and the two-step confirm.)
 - **Snapshots and restores taken without Docker control write no audit
-  entry.** The web paths used when Foreman has no Docker control act without
-  recording one.
+  entry.** (Corrected in Epic 11b: a running Foreman always has Docker
+  control, so the case cannot happen.)
 - **No viewer role exists yet,** so the "All tokens" list and the MCP switch
   show to every user (SPEC 12.1).
 - **The language cookie is still read on `/mcp`** by the shared locale
@@ -4196,8 +4200,9 @@ the release workflow), #709 (T0, the scaffold), #710 (T2, archive), #711 (T4,
 General tab), #712 (T1, OIDC), #713 (T3, audit log), #714 (a status race fix),
 #715 (T7, users), #716 (T5, the sign-in page), #717 (T8, the operator guide),
 #718 (T6, the settings reach the pages), #719 (T10, translation review), #720
-(integration fixes) and #721 (T9, the gate tests). The epic gate (SPEC 18.11a)
-is Todd's check on the trial deployment and is not recorded here.
+(integration fixes) and #721 (T9, the gate tests). The epic gate (SPEC 18.11a),
+my check on the trial deployment, was skipped: Gate C stands in for it
+(Epic 11b, ruling 11).
 
 Rulings (Todd, 2026-11-18, and later in the epic), now in SPEC:
 
@@ -5546,9 +5551,6 @@ fold head are in the epic pull request.
   has no action slot: a world's game settings Done and Undo, the Mods tab's
   Done with Undo or Next, the Snapshots tick note (which takes focus, as
   SPEC asks) and the world page's "set up" box in the Generate flow.
-- **Not every toast is shown once yet.** The Settings toasts and the
-  guided Mods step's "world is made" toast are not on `Toast.Drop`, so a
-  reload shows them again.
 - **A reload after a toast's parameters are dropped loses the one-time
   in-page offers** that came with it, such as a link to the snapshot it
   named.
@@ -6589,3 +6591,189 @@ Rulings:
 ### Gaps
 
 - None known.
+
+## Epic 11b: Release and Gate C
+
+Serves SPEC 18.11b, 3.1, 14.10, the new 14.21, 19.2 and 19.3, with edits
+to 5.6, 6.5, 8.7 and 8.9. Plan: `docs/EPIC-11b.md`. Part A (#1358) was
+#1354 (the release workflow), #1353, #1355 and #1356 (Undo after a bad mod
+update) and #1357 (a click budget and the README comparison); then #1360
+(README links and their check), the rc.2 fixes #1361 to #1363 (in #1364),
+and this fold.
+
+Rulings beyond the plan:
+
+1. **R13.** Restoring the active world that the crash-loop guard stopped
+   starts it again; a world stopped by hand stays stopped (SPEC 6.5, 8.9).
+2. **An admin's Stop cannot clear the crash-loop mark.** Left as is: no
+   Stop is offered for a stopped world, and a later restore of the active
+   world starting it matches R13.
+3. **Gate C item 2 passed in 2 clicks.** SPEC 6.5 defines a restore as
+   one click with a confirmation, and 17.10 budgets undo at 2.
+4. **Generate's step 1 resend** uses a random token remembered for a day
+   in memory, not a lookup by name; the step 4 account reminder stays.
+
+### Delivered
+
+- **The release workflow (#1354; SPEC 14.21, ADR 0043).** A `v*` tag runs
+  `publish` in the `release` environment, which waits for my approval. It
+  refuses a commit not on `main`, a tag that is not exactly `vX.Y.Z` or
+  `vX.Y.Z-rc.N` (no leading zeros, no `rc.0`), a version that does not
+  rise or descend from the highest tag, and a version GHCR already holds
+  or any registry answer but not-found. It pushes one exact tag for amd64
+  and arm64, with BuildKit pinned by digest and `SOURCE_DATE_EPOCH`. The
+  `attest` job attests the index and verifies it by digest, signer
+  workflow and tag. `release-page` writes a Release for a final tag only.
+  A manual dry run builds amd64 twice and shows matching digests.
+- **Undo after a bad mod update ends back in game (#1355, #1356; SPEC
+  6.5, 8.9).** A restore of the active world starts the game again when
+  the crash-loop guard stopped it, as well as when it was running. A world
+  a switch left behind is never started beside the active one (5.3). The
+  restore confirm page and the MCP `restore_snapshot` preview list that
+  start (21.8).
+- **Tests.** `realgame_badupdate_game_test.go`: a real mod update that
+  crashes the game on load, the guard's stop, then Undo, back in game on
+  the old mod; it fails without the restore change.
+  `restorecrashloop_test.go` covers the rule case by case, and
+  `undo_failed_mods_test.go` (#1353) the Server page's failure box Undo.
+- **README (#1357, #1360).** The comparison names the release of each
+  project compared, as of 2026-12-04, and every ✅ row links to its guide
+  section. `internal/doclinks` fails `make test` on a dead README link
+  into `docs/`.
+- **rc.2 fixes from Gate B (#1361 to #1364).**
+  - Generate's step bar ticks Mods only when the world has a mod of its
+    own, and otherwise shows "2. Mods (none)"; step 4 says mod downloads
+    need a factorio.com account when none is set.
+  - Generate's step 1 sent again never makes a second world.
+  - The install button in the flow says what it does ("Install 3 mods,
+    then mod settings") and goes on to step 3 for the active world too.
+  - The crash box names the mod the game's error line names, as
+    untrusted text (SPEC 8.7).
+  - An empty Server page offers Generate first, then Import.
+  - `worlds-steady.spec.ts` waits for the rename's own toast.
+- **This fold.** SPEC 3.1, 14.1, 14.2, 14.21, 18.11b, 19.2 and 19.3, and
+  5.6, 6.5, 8.7, 8.9; STACK 1, 10, 14; WORKFLOW "Releases"; ADR 0043;
+  OPERATOR section 2 (rc tags, the strict verify command), a short first
+  world in 8, the distroless image in 4 and the untried live VPN in 16;
+  USER-GUIDE map exchange strings; DESIGN's step bar.
+
+### Releases
+
+| Version | Commit | Run | Image index |
+|---|---|---|---|
+| `1.0.0-rc.1` | `45fccf8b` | 47549784565 | `sha256:a23e10867288ece988857cd0177ba8e731df3756b66bd57282eb086bcc7bbc16` |
+| `1.0.0-rc.2` | `50e03f5b` | 47568496270 | `sha256:48f57aa19cf398564c617c6dd02db4d274efb37c46c826aae6c99f590ebdf409` |
+| `1.0.0` | `50e03f5b` | 47588394236 | `sha256:9862cb34d5b1e2444985efc871d17b183090274636a2ac9476186813df5d6842` |
+
+Each index holds `linux/amd64` and `linux/arm64`. `1.0.0`'s attestation
+verifies against `refs/tags/v1.0.0` and is refused for the rc.2 ref. About
+on `1.0.0` shows `1.0.0` and `50e03f5bac88`, and
+`https://api.github.com/repos/toddawhittaker/foreman/releases/latest`
+answers `v1.0.0`. The GHCR package was public from the first publish,
+because it is linked to the public repository. rc.2 holds the Gate B
+fixes (#1361, #1362, #1363, merged as #1364).
+
+### Verified
+
+- **Reviews.** S1 found nothing open in section 14 on the base. The
+  release workflow had a security review and a devops review, then a
+  recheck of each fix; both said ready to land. The real-game test had a
+  code review, whose three findings #1353 and #1355 fixed. The restore
+  change had a security review with no blocker. The rc.2 fixes had code,
+  design, accessibility and security reviews, all fixed or ruled.
+- **Part A:** `make verify`, `make test-game` and `make e2e` as in #1358.
+  **rc.2:** `make verify`, `make e2e` and `make demo-check` as in #1364.
+- **Gate B (SPEC 19.2), on `1.0.0-rc.1`, passed 2026-12-05.** On a clean
+  amd64 host, following only OPERATOR.md from an anonymous pull, to a
+  running Space Age 2.1.25 server with three portal mods (Squeak Through 2,
+  Big Bags, Even Distribution Lite) in 7 minutes 54 seconds. Host path
+  discovery worked with `FOREMAN_HOST_DATA_DIR` unset. Its five product
+  findings were fixed in rc.2.
+- **Gate C (SPEC 19.3), on `1.0.0-rc.2`, passed 2026-12-05.**
+  1. The install path: Gate B above.
+  2. A bad mod update undone: a real portal mod (Even Distribution 2.1.0)
+     crash-looped a running 2.1.25 world; the box named the mod; Restore
+     "Before mod change" with its confirmation, 2 clicks, had it running
+     again in about 2 seconds with the mod gone. Run as an install, since
+     no portal mod has a working older 2.1 release that a newer one
+     breaks; the update path is `TestRealGameBadModUpdateUndone`.
+  3. Idle memory (16.2): 62.61 MiB at 95 seconds on a fresh container.
+  4. Image size (16.1): 13.6 MB amd64 and 12.5 MB arm64, compressed.
+  5. arm64: on GitHub's arm64 runner, the OPERATOR.md compose file served
+     the sign-in page in 4 seconds, healthy, at 58.86 MiB.
+  6. Section 14: every S1 and R7 finding fixed and rechecked.
+  7. A real player, with my own client: chat both ways, the countdown
+     warning in game, Cancel stop, and a switch that warns before the old
+     game stops.
+  8. My trial deployment: recreating only Foreman on rc.2 left the game
+     running (no restart) and Foreman re-attached; a graceful stop of a
+     90 MB world took 4 seconds, against the 120-second limit. The
+     largest world, 178 MB, could not start because one of its mods left
+     the portal, so it was not timed.
+  9. Every P0 and P1 is built, deferred with an issue (#1350), or a known
+     limit below.
+  10. The latest release answers `v1.0.0`.
+- Gate C stands in for the Epic 11a trial gate (ruling 11).
+
+### Known limits in 1.0.0
+
+Each fails safe or is a risk the spec or a ruling already accepts.
+
+- 4.5: the RCON password is in the game's process arguments (OPERATOR
+  section 4 covers hiding them).
+- 3.6: `mod-list.json` is 0646 while the game runs; re-checked on every
+  start.
+- 6.8, 6.11: the running game can write its world's hard-linked mod zips;
+  folder mod copies reserve no disk; a 1 GB mod download can fill a nearly
+  full disk between space checks.
+- 8.7, 8.9: a crash that Docker restarts inside one stream reconnect gap
+  is never read out.
+- 8.9: the crash-loop mark lives only in memory. After a Foreman restart
+  the world shows as stopped, and a restore leaves it stopped, so Undo
+  needs a Start as well.
+- 8.9: an admin's Stop cannot clear the crash-loop mark (ruling 2).
+- 6.5: a restore whose start check refuses is headed "The restore failed",
+  although the files were restored and only the start was refused.
+- 7.4, 9.3: some pre-start edges refuse rather than offer a fix.
+- 5.6, 11: the 2.1.13 to 2.1.17 save layouts are untested.
+- 12.7: group membership is checked only at sign-in.
+- 14.6: a fault reading an upload limit uses the default.
+- 6.5, 17.5: a bulk Restore asks no typed confirmation.
+- 5.14: a staged world file is not tied to its uploader.
+- 5.1, 6.7: a `world.json` swapped by hand mid-rename, or a hand-edited
+  snapshot sequence number, is not caught.
+- 12.10: a token's scope is not checked against its owner's role; it
+  matters only once a second role exists.
+- 3.2: a non-ASCII public host is refused, not converted.
+- 16.2: after a burst of requests, idle memory settles near 85 MiB.
+- 14.10: an rc build never shows its own final as newer.
+- 17.9: the Done box after a mod change on an Unfinished active world
+  lacks "Next: Map settings".
+- 17.12: stacked tables on a phone read each label twice to a screen
+  reader.
+- DESIGN "no moving controls": the Server page buttons keep their place
+  in English only.
+- The Unraid template has not been run against a published image.
+- 4.13, 14.16: the VPN sidecar is untried against a live VPN (#1350).
+
+### Gaps
+
+- The publish, attest and release-page jobs ran for real only on
+  `1.0.0-rc.1`, `1.0.0-rc.2` and `1.0.0`.
+- The fake game's crash loop in `undo_failed_mods_test.go` is armed by a
+  timing-dependent goroutine, not a deterministic hook.
+- No e2e covers the crash box's mod name, because the fake game cannot
+  crash with a mod's error; Go render tests cover it.
+- A zip-uploaded mod made for another Factorio version gets no warning in
+  the plan and is refused only at start (#1365). It fails safe.
+- On a failed mod change the crash box offers Restore "Before mod change",
+  while a successful one offers "Undo this mod change": the same action
+  in different words.
+- Generate's step 1 token is forgotten on a Foreman restart, so a resend
+  then meets "Another world already has this name".
+- At startup, an orphan stopped game container whose world folder is gone
+  logs a warning that it cannot read the world's settings.
+- 3.9: the Generate map disclosure on a phone is an open decision of mine,
+  not a settled limit.
+- Hand checks still owed: NVDA and VoiceOver, and a real client for the
+  whitelist and kick and ban log lines.

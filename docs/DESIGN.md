@@ -2924,7 +2924,10 @@ into a finished or current step takes the accent colour. The links are the
 way between steps when there is no script. When no mod has a startup
 setting, step 3 is plain text "Mod settings (none)", never a link, with a
 dashed mark and its name in italics (`flow-step--skipped`), and it is not
-ticked. It shows on step 1 with "World" current, where the later steps are
+ticked. A skipped step is plain text unless it can still be done: step 2,
+passed when the world has no mod of its own, reads "Mods (none)" with the
+same skipped look but stays a link, because mods can still be added
+(#1361). Step 2 is ticked only when the world has a mod of its own. It shows on step 1 with "World" current, where the later steps are
 plain text (a `span`) because the world does not exist yet. It shows as
 links on steps 3 and 4, and on the Mods tab and the review while the world
 is Unfinished.
