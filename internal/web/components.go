@@ -134,11 +134,14 @@ func workingWords(words any) (any, error) {
 }
 
 // FormFoot is the form-foot partial's input. Submit is the primary button's
-// words; Cancel, when set, is where Cancel leads. Note leads the bar; with
+// words; Cancel, when set, is where Cancel leads. Back, when it has a path,
+// leads the bar as a guided step's Back (SPEC 5.6). Note comes next; with
 // Status it is a live region a script fills, so it may start empty.
 // DraftDrop marks Cancel as the link that drops the form's kept draft
-// (settingsdraft.js).
+// (settingsdraft.js). Second, when set, is a plain submit button just before
+// the primary, posting to SecondAction when that is set.
 type FormFoot struct {
+	Back       FlowLink
 	Note       any
 	NoteID     string
 	Status     bool
@@ -161,6 +164,8 @@ func formFoot(pairs ...any) (FormFoot, error) {
 		value := pairs[i+1]
 		var ok bool
 		switch name {
+		case "back":
+			f.Back, ok = value.(FlowLink)
 		case "note":
 			f.Note, ok = value, true
 		case "noteID":

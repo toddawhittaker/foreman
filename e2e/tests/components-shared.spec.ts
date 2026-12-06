@@ -103,7 +103,7 @@ test("every plate's title is the band", async ({ page, foreman, fakeGame }) => {
       return [...document.querySelectorAll("main .panel, main .card")]
         .filter((p) => getComputedStyle(p).borderTopStyle === "solid" && p.getBoundingClientRect().height > 0)
         .map((p) => [...p.children].find(shown))
-        .filter((t): t is Element => !!t && t.matches("h2:not(.visually-hidden), .section-head, .group__head"))
+        .filter((t): t is Element => !!t && t.matches("h2:not(.visually-hidden), .section-head"))
         .map((t) => {
           const cs = getComputedStyle(t);
           const plate = t.parentElement!.getBoundingClientRect();

@@ -108,13 +108,9 @@
   </div>
 </section>
 {{- /* The save bar stays at the window's foot while the form is in view, so the action is always in reach. */}}
-{{- /* In the guided Generate it is the step's footer, Back first (SPEC 5.6); the form-foot partial
-     has no Back, so that bar is written out as the partial draws it. */}}
+{{- /* In the guided Generate it is the step's footer, Back first (SPEC 5.6). */}}
 {{- if .InFlow}}
-<div class="actions form-foot">
-  {{- template "genflow-back" .Back}}
-  <button type="submit" class="button button--primary">{{t "newmap.next.map"}}</button>
-</div>
+{{template "form-foot" (formFoot "back" .Back "submit" (t "newmap.next.map"))}}
 {{- else}}
 {{- $save := t "mods.settings.edit.save"}}{{if .Running}}{{$save = t "mods.settings.edit.save_restart"}}{{end}}
 {{template "form-foot" (formFoot "cancel" .ModsPath "cancelText" (t "settings.cancel") "submit" $save)}}

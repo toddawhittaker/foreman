@@ -622,15 +622,15 @@ td > .badge {
   }
 }
 
-.state--mcp-on {
+.state--on {
   color: var(--color-ok);
 }
 
-.state--mcp-on::before {
+.state--on::before {
   background-image: linear-gradient(currentColor, currentColor);
 }
 
-.state--mcp-off {
+.state--off {
   color: var(--color-text-muted);
 }
 

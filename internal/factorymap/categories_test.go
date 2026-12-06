@@ -1,6 +1,9 @@
 package factorymap
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 func TestCategoryOf(t *testing.T) {
 	cases := map[string]Category{
@@ -104,5 +107,20 @@ func TestCategoryColorsAreDistinctAndOpaque(t *testing.T) {
 			t.Errorf("%s and %s share a colour", prev, c)
 		}
 		seen[k] = c
+	}
+}
+
+// The legend's swatch is written from Hex, so it is the colour the layer is
+// drawn in (DESIGN 8.22).
+func TestCategoryHexIsTheLayerColour(t *testing.T) {
+	if got := CategoryBelts.Hex(); got != "#ffd11a" {
+		t.Errorf("belts: %s, want #ffd11a", got)
+	}
+	for _, c := range Categories {
+		col := CategoryColor(c)
+		var r, g, b uint8
+		if n, err := fmt.Sscanf(c.Hex(), "#%02x%02x%02x", &r, &g, &b); n != 3 || err != nil || [3]uint8{r, g, b} != [3]uint8{col.R, col.G, col.B} {
+			t.Errorf("%s: Hex %s is not its layer colour %v", c, c.Hex(), col)
+		}
 	}
 }

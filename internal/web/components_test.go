@@ -122,6 +122,25 @@ func TestFormFootMarkup(t *testing.T) {
 		t.Errorf("Cancel does not drop the draft: %s", got)
 	}
 
+	// A guided step's footer: Back leads the bar (SPEC 5.6, DESIGN 7.1).
+	step, err := formFoot("back", FlowLink{Path: "/w/mods", Label: i18n.M("newmap.back.mods")}, "submit", "Finish")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ = renderComponent(t, "form-foot", step)
+	want = `<div class="actions form-foot">
+  <a href="/w/mods" class="flow-back" id="flow-back">Back to the mods</a>
+  <button type="submit" class="button button--primary">Finish</button>
+</div>`
+	if got != want {
+		t.Errorf("step foot:\n got %s\nwant %s", got, want)
+	}
+	// A Back with no path is no Back, as the genflow-back partial has it.
+	noBack, _ := formFoot("back", FlowLink{}, "submit", "Next")
+	if got, _ = renderComponent(t, "form-foot", noBack); strings.Contains(got, "flow-back") {
+		t.Errorf("an empty Back is drawn: %s", got)
+	}
+
 	for name, pairs := range map[string][]any{
 		"no submit":                {"cancel", "/x", "cancelText", "Cancel"},
 		"unknown field":            {"submit", "Save", "colour", "red"},

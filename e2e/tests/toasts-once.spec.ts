@@ -170,7 +170,7 @@ test.describe("with the fake game", () => {
     await expect(toast(page, 'Done: Foreman took the snapshot "Only a manual one".')).toBeVisible();
 
     await page.goto("/snapshots");
-    const parts = ["main h1", "#list-heading", ".group__head button[name=select]", "main table", ".disk-use"];
+    const parts = ["main h1", "#list-heading", ".section-head button[name=select]", "main table", ".disk-use"];
     const before = await boxes(page, parts);
     await page.getByRole("button", { name: "Select all automatic", exact: true }).click();
     await expect(toast(page, "There are no automatic snapshots to tick.")).toBeVisible();

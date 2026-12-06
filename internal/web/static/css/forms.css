@@ -518,7 +518,7 @@ form.setting-rows > .form-foot {
   }
 }
 
-.group > .group__head > .hint {
+.group > .section-head > .hint {
   margin-inline-end: auto;
 }
 
@@ -696,7 +696,7 @@ main > h1 + p.hint {
   border-radius: 0 0 var(--radius) var(--radius);
 }
 
-#main .setting-row > :is(h2, .section-head, .group__head) {
+#main .setting-row > :is(h2, .section-head) {
   min-block-size: 0;
   margin: 0;
   padding: 0;

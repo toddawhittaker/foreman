@@ -221,12 +221,13 @@
   padding-inline-start: 2rem;
 }
 
-/* Keep equal to categoryColors in internal/factorymap/categories.go; the black
-   edge gives light fills 3:1 (WCAG 1.4.11). */
 .factorymap__checks .check {
   align-items: center;
 }
 
+/* The fill is the layer's colour, set on the swatch from categoryColors in
+   internal/factorymap/categories.go; the black edge gives light fills 3:1
+   (WCAG 1.4.11). */
 .factorymap__swatch {
   flex: none;
   inline-size: 1rem;
@@ -234,15 +235,6 @@
   border: 2px solid var(--color-pin-edge);
   border-radius: 2px;
 }
-
-.factorymap__swatch[data-layer="belts"] { background: #ffd11a; }
-.factorymap__swatch[data-layer="production"] { background: #3da5ff; }
-.factorymap__swatch[data-layer="power"] { background: #ff6b35; }
-.factorymap__swatch[data-layer="fluids"] { background: #2ee6d6; }
-.factorymap__swatch[data-layer="rail"] { background: #ff5ca8; }
-.factorymap__swatch[data-layer="defence"] { background: #ff3b3b; }
-.factorymap__swatch[data-layer="logistics"] { background: #8ce84a; }
-.factorymap__swatch[data-layer="other"] { background: #c8b4ff; }
 
 .factorymap__map img[hidden] {
   display: none;

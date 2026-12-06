@@ -746,98 +746,98 @@ func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 // moves it into its shared part or a page-only class. Remove an entry when
 // its rule goes; add none.
 var pageRestylesToFix = map[string]string{
-	"pages/design.css .design-menu-open .row-menu__panel":                                                     "#1017",
-	"pages/design.css .design-pane .server-grid > .panel:has(.section-head)":                                  "#1017",
-	"pages/generate.css #preset-box + .field > .error":                                                        "#1017",
-	"pages/generate.css #preset-box + .field > .hint":                                                         "#1017",
-	"pages/generate.css #preset-box + .field > .inline-row":                                                   "#1017",
-	"pages/generate.css #preset-box > .field":                                                                 "#1017",
-	"pages/generate.css #preset-box > .field > .error":                                                        "#1017",
-	"pages/generate.css #preset-box > .message":                                                               "#1017",
-	"pages/generate.css .autoplace > legend .check":                                                           "#1017",
-	"pages/generate.css .autoplace--all > .hint":                                                              "#1017",
-	"pages/generate.css .gen-settings > .field:has(#generate-download)":                                       "#1017",
-	"pages/generate.css .gen-settings > .field:has(#generate-name)":                                           "#1017",
-	"pages/generate.css .gen-settings > .field:has(#generate-name) > .error":                                  "#1017",
-	"pages/generate.css .gen-start > #favorite-chooser > .actions":                                            "#1017",
-	"pages/generate.css .generate > .form-foot":                                                               "#1017",
-	"pages/generate.css .hint.mod-origin":                                                                     "#1017",
-	"pages/generate.css .icon-button.large-view__to-starmap":                                                  "#1017",
-	"pages/generate.css .js-on .mode-panel details > .field":                                                  "#1017",
-	"pages/generate.css .js-on .step > .field__head":                                                          "#1017",
-	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head":           "#1017",
-	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > .tip":    "#1017",
-	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace > :is(.autoplace__also, .hint)": "#1017",
-	"pages/generate.css .large-view__head > .hint.large-view__keys":                                           "#1017",
-	"pages/generate.css .large-view__toast .message":                                                          "#1017",
-	"pages/generate.css .large-view__toast .message::before":                                                  "#1017",
-	"pages/generate.css .large-view__toast > .icon-button":                                                    "#1017",
-	"pages/generate.css .large-view__wait .working__text":                                                     "#1017",
-	"pages/generate.css .large-view__wait > .working":                                                         "#1017",
-	"pages/generate.css .large-view__zoom > .icon-button":                                                     "#1017",
-	"pages/generate.css .large-view__zoom > .icon-button + .icon-button":                                      "#1017",
-	"pages/generate.css .mod-settings-group > .setting-row__body":                                             "#1017",
-	"pages/generate.css .mod-settings-group.setting-row":                                                      "#1017",
-	"pages/generate.css .mod-settings-values.setting-row__body":                                               "#1017",
-	"pages/generate.css .mod-settings.htmx-request .wait":                                                     "#1017",
-	"pages/generate.css .mode-panel details > .field":                                                         "#1017",
-	"pages/generate.css .mode-panel input.mono":                                                               "#1017",
-	"pages/generate.css .mode-panel textarea.mono":                                                            "#1017",
-	"pages/generate.css .ms-group .inline-row:not(.field__head)":                                              "#1017",
-	"pages/generate.css .picture-actions #preview-chart-offer > .button":                                      "#1017",
-	"pages/generate.css .picture-actions #preview-chart-offer > .tip":                                         "#1017",
-	"pages/generate.css .preview-status .working__text":                                                       "#1017",
-	"pages/generate.css .version-fields > .disclosure":                                                        "#1017",
-	"pages/generate.css .version-fields > .field:has(#generate-space-age)":                                    "#1017",
-	"pages/generate.css .version-fields > .field:has(#generate-version-select)":                               "#1017",
-	"pages/generate.css .work-slot.htmx-request":                                                              "#1017",
-	"pages/generate.css :has(> #preset-box + .field) > :is(#preset-box, #preset-box + .field)":                "#1017",
-	"pages/generate.css :is(.generate, .mod-settings-group) .field > :is(.hint, label, legend)":               "#1017",
-	"pages/generate.css :is(.generate, .mod-settings-group) .field > label.check + .hint":                     "#1017",
-	"pages/generate.css :is(.preview-status, .large-view__wait) .working__bar":                                "#1017",
-	"pages/generate.css :is(.preview-status, .large-view__wait) > .working":                                   "#1017",
-	"pages/mods.css #main .mods-bar .mods-find .inline-row":                                                   "#1017",
-	"pages/mods.css #main section[data-view=\"installed\"].panel > .group__head":                              "#1017",
-	"pages/mods.css #main section[data-view=\"installed\"].panel > .group__head > .group__action:not(:empty)": "#1017",
-	"pages/mods.css #main section[data-view=\"installed\"].panel > :is(.group__head, #mod-status)":            "#1017",
-	"pages/mods.css .button--icon.plan-panel__remove":                                                         "#1017",
-	"pages/mods.css .button--icon.plan-panel__remove::after":                                                  "#1017",
-	"pages/mods.css .button--icon.plan-panel__remove::before":                                                 "#1017",
-	"pages/mods.css .button--icon.plan-panel__remove:hover":                                                   "#1017",
-	"pages/mods.css .button--icon.plan-panel__remove:hover::after":                                            "#1017",
-	"pages/mods.css .group__head:has(> #mod-update-all)":                                                      "#1017",
-	"pages/mods.css .mod-actions .button:not(.row-menu__toggle)":                                              "#1017",
-	"pages/mods.css .mod-list .mod-actions .button:not(.row-menu__toggle)":                                    "#1017",
-	"pages/mods.css .mod-list .mod-actions > .row-menu":                                                       "#1017",
-	"pages/mods.css .mod-list td .mod-actions .button":                                                        "#1017",
-	"pages/mods.css .mod-list td .mod-actions .row-menu__panel":                                               "#1017",
-	"pages/mods.css .mod-list td .mod-actions > .row-menu":                                                    "#1017",
-	"pages/mods.css .mod-rail .split__rail .actions > .button":                                                "#1017",
-	"pages/mods.css .mod-rail[open]:not([data-wide]) > .split__rail":                                          "#1017",
-	"pages/mods.css .mods-bar .mods-find form .field":                                                         "#1017",
-	"pages/mods.css .mods-main > section:has(> #sync-heading) > .actions":                                     "#1017",
-	"pages/mods.css .mods-main > section:has(> #sync-heading) > :is(.sync-reason, #sync-state, .empty)":       "#1017",
-	"pages/mods.css .plan-panel__clear .button--quiet":                                                        "#1017",
-	"pages/mods.css .plan-panel__clear .button--quiet:hover":                                                  "#1017",
-	"pages/mods.css .plan-panel__go .button":                                                                  "#1017",
-	"pages/mods.css .result-pager .button":                                                                    "#1017",
-	"pages/mods.css .split--mods > .panel":                                                                    "#1017",
-	"pages/mods.css .split.split--mods":                                                                       "#1017",
-	"pages/server.css #act-update-all > .count":                                                               "#1017",
-	"pages/server.css #main > .status-card.plate.card":                                                        "#1017",
-	"pages/server.css #server-title .state":                                                                   "#1017",
-	"pages/server.css .console-form > .required-note":                                                         "#1017",
-	"pages/server.css .console-past > summary .count":                                                         "#1017",
-	"pages/server.css .console-row .button":                                                                   "#1017",
-	"pages/server.css .danger-row > .hint":                                                                    "#1017",
-	"pages/server.css .facts.stat-grid":                                                                       "#1017",
-	"pages/server.css .facts.stat-grid dd .unit":                                                              "#1017",
-	"pages/server.css .join .button--quiet":                                                                   "#1017",
-	"pages/server.css .log-frame > .button":                                                                   "#1017",
-	"pages/server.css .log-frame > .button[hidden]":                                                           "#1017",
-	"pages/server.css .player-actions .badge":                                                                 "#1017",
-	"pages/server.css .player-actions > .actions":                                                             "#1017",
-	"pages/server.css .player-actions:not([open]) > .actions":                                                 "#1017",
+	"pages/design.css .design-menu-open .row-menu__panel":                                                             "#1017",
+	"pages/design.css .design-pane .server-grid > .panel:has(.section-head)":                                          "#1017",
+	"pages/generate.css #preset-box + .field > .error":                                                                "#1017",
+	"pages/generate.css #preset-box + .field > .hint":                                                                 "#1017",
+	"pages/generate.css #preset-box + .field > .inline-row":                                                           "#1017",
+	"pages/generate.css #preset-box > .field":                                                                         "#1017",
+	"pages/generate.css #preset-box > .field > .error":                                                                "#1017",
+	"pages/generate.css #preset-box > .message":                                                                       "#1017",
+	"pages/generate.css .autoplace > legend .check":                                                                   "#1017",
+	"pages/generate.css .autoplace--all > .hint":                                                                      "#1017",
+	"pages/generate.css .gen-settings > .field:has(#generate-download)":                                               "#1017",
+	"pages/generate.css .gen-settings > .field:has(#generate-name)":                                                   "#1017",
+	"pages/generate.css .gen-settings > .field:has(#generate-name) > .error":                                          "#1017",
+	"pages/generate.css .gen-start > #favorite-chooser > .actions":                                                    "#1017",
+	"pages/generate.css .generate > .form-foot":                                                                       "#1017",
+	"pages/generate.css .hint.mod-origin":                                                                             "#1017",
+	"pages/generate.css .icon-button.large-view__to-starmap":                                                          "#1017",
+	"pages/generate.css .js-on .mode-panel details > .field":                                                          "#1017",
+	"pages/generate.css .js-on .step > .field__head":                                                                  "#1017",
+	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head":                   "#1017",
+	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > .tip":            "#1017",
+	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace > :is(.autoplace__also, .hint)":         "#1017",
+	"pages/generate.css .large-view__head > .hint.large-view__keys":                                                   "#1017",
+	"pages/generate.css .large-view__toast .message":                                                                  "#1017",
+	"pages/generate.css .large-view__toast .message::before":                                                          "#1017",
+	"pages/generate.css .large-view__toast > .icon-button":                                                            "#1017",
+	"pages/generate.css .large-view__wait .working__text":                                                             "#1017",
+	"pages/generate.css .large-view__wait > .working":                                                                 "#1017",
+	"pages/generate.css .large-view__zoom > .icon-button":                                                             "#1017",
+	"pages/generate.css .large-view__zoom > .icon-button + .icon-button":                                              "#1017",
+	"pages/generate.css .mod-settings-group > .setting-row__body":                                                     "#1017",
+	"pages/generate.css .mod-settings-group.setting-row":                                                              "#1017",
+	"pages/generate.css .mod-settings-values.setting-row__body":                                                       "#1017",
+	"pages/generate.css .mod-settings.htmx-request .wait":                                                             "#1017",
+	"pages/generate.css .mode-panel details > .field":                                                                 "#1017",
+	"pages/generate.css .mode-panel input.mono":                                                                       "#1017",
+	"pages/generate.css .mode-panel textarea.mono":                                                                    "#1017",
+	"pages/generate.css .ms-group .inline-row:not(.field__head)":                                                      "#1017",
+	"pages/generate.css .picture-actions #preview-chart-offer > .button":                                              "#1017",
+	"pages/generate.css .picture-actions #preview-chart-offer > .tip":                                                 "#1017",
+	"pages/generate.css .preview-status .working__text":                                                               "#1017",
+	"pages/generate.css .version-fields > .disclosure":                                                                "#1017",
+	"pages/generate.css .version-fields > .field:has(#generate-space-age)":                                            "#1017",
+	"pages/generate.css .version-fields > .field:has(#generate-version-select)":                                       "#1017",
+	"pages/generate.css .work-slot.htmx-request":                                                                      "#1017",
+	"pages/generate.css :has(> #preset-box + .field) > :is(#preset-box, #preset-box + .field)":                        "#1017",
+	"pages/generate.css :is(.generate, .mod-settings-group) .field > :is(.hint, label, legend)":                       "#1017",
+	"pages/generate.css :is(.generate, .mod-settings-group) .field > label.check + .hint":                             "#1017",
+	"pages/generate.css :is(.preview-status, .large-view__wait) .working__bar":                                        "#1017",
+	"pages/generate.css :is(.preview-status, .large-view__wait) > .working":                                           "#1017",
+	"pages/mods.css #main .mods-bar .mods-find .inline-row":                                                           "#1017",
+	"pages/mods.css #main section[data-view=\"installed\"].panel > .section-head":                                     "#1017",
+	"pages/mods.css #main section[data-view=\"installed\"].panel > .section-head > .section-head__action:not(:empty)": "#1017",
+	"pages/mods.css #main section[data-view=\"installed\"].panel > :is(.section-head, #mod-status)":                   "#1017",
+	"pages/mods.css .button--icon.plan-panel__remove":                                                                 "#1017",
+	"pages/mods.css .button--icon.plan-panel__remove::after":                                                          "#1017",
+	"pages/mods.css .button--icon.plan-panel__remove::before":                                                         "#1017",
+	"pages/mods.css .button--icon.plan-panel__remove:hover":                                                           "#1017",
+	"pages/mods.css .button--icon.plan-panel__remove:hover::after":                                                    "#1017",
+	"pages/mods.css .section-head:has(> #mod-update-all)":                                                             "#1017",
+	"pages/mods.css .mod-actions .button:not(.row-menu__toggle)":                                                      "#1017",
+	"pages/mods.css .mod-list .mod-actions .button:not(.row-menu__toggle)":                                            "#1017",
+	"pages/mods.css .mod-list .mod-actions > .row-menu":                                                               "#1017",
+	"pages/mods.css .mod-list td .mod-actions .button":                                                                "#1017",
+	"pages/mods.css .mod-list td .mod-actions .row-menu__panel":                                                       "#1017",
+	"pages/mods.css .mod-list td .mod-actions > .row-menu":                                                            "#1017",
+	"pages/mods.css .mod-rail .split__rail .actions > .button":                                                        "#1017",
+	"pages/mods.css .mod-rail[open]:not([data-wide]) > .split__rail":                                                  "#1017",
+	"pages/mods.css .mods-bar .mods-find form .field":                                                                 "#1017",
+	"pages/mods.css .mods-main > section:has(> #sync-heading) > .actions":                                             "#1017",
+	"pages/mods.css .mods-main > section:has(> #sync-heading) > :is(.sync-reason, #sync-state, .empty)":               "#1017",
+	"pages/mods.css .plan-panel__clear .button--quiet":                                                                "#1017",
+	"pages/mods.css .plan-panel__clear .button--quiet:hover":                                                          "#1017",
+	"pages/mods.css .plan-panel__go .button":                                                                          "#1017",
+	"pages/mods.css .result-pager .button":                                                                            "#1017",
+	"pages/mods.css .split--mods > .panel":                                                                            "#1017",
+	"pages/mods.css .split.split--mods":                                                                               "#1017",
+	"pages/server.css #act-update-all > .count":                                                                       "#1017",
+	"pages/server.css #main > .status-card.plate.card":                                                                "#1017",
+	"pages/server.css #server-title .state":                                                                           "#1017",
+	"pages/server.css .console-form > .required-note":                                                                 "#1017",
+	"pages/server.css .console-past > summary .count":                                                                 "#1017",
+	"pages/server.css .console-row .button":                                                                           "#1017",
+	"pages/server.css .danger-row > .hint":                                                                            "#1017",
+	"pages/server.css .facts.stat-grid":                                                                               "#1017",
+	"pages/server.css .facts.stat-grid dd .unit":                                                                      "#1017",
+	"pages/server.css .join .button--quiet":                                                                           "#1017",
+	"pages/server.css .log-frame > .button":                                                                           "#1017",
+	"pages/server.css .log-frame > .button[hidden]":                                                                   "#1017",
+	"pages/server.css .player-actions .badge":                                                                         "#1017",
+	"pages/server.css .player-actions > .actions":                                                                     "#1017",
+	"pages/server.css .player-actions:not([open]) > .actions":                                                         "#1017",
 	"pages/server.css .server-actions:has(> :is(.server-act--restart, [data-design-icon=\"restart\"])):has(> :is(.server-act--stop, [data-design-icon=\"stop\"])) :is(.button, :is(.server-force-stop, .design-force-stop))": "#1017",
 	"pages/server.css .server-grid > .panel":                                                     "#1017",
 	"pages/server.css .server-players tbody td.num":                                              "#1017",
@@ -991,6 +991,39 @@ func deadSelectorNames(rules []cssRule, src string, built map[string]string) []s
 	return slices.Compact(out)
 }
 
+// deadCustomProperties lists each custom property a rule sets that nothing
+// reads, as "file:line --name". A read is a var() in any rule or in src (an
+// inline style), or a script that names the property (getPropertyValue).
+func deadCustomProperties(rules []cssRule, src string) []string {
+	read := map[string]bool{}
+	for _, r := range rules {
+		for _, d := range r.decls {
+			for _, m := range cssVarUse.FindAllStringSubmatch(d.Value, -1) {
+				read[m[1]] = true
+			}
+		}
+	}
+	for _, m := range cssVarUse.FindAllStringSubmatch(src, -1) {
+		read[m[1]] = true
+	}
+	var out []string
+	for _, r := range rules {
+		for _, d := range r.decls {
+			if strings.HasPrefix(d.Name, "--") && !read[d.Name] && !nameRead(src, d.Name) {
+				out = append(out, fmt.Sprintf("%s:%d %s", r.file, r.line, d.Name))
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// nameRead reports whether a script asks the browser for the custom
+// property name by its whole name.
+func nameRead(src, name string) bool {
+	return strings.Contains(src, `getPropertyValue("`+name+`")`) || strings.Contains(src, `getPropertyValue('`+name+`')`)
+}
+
 // webSources joins every template and script of this package, but the
 // vendored ones, and the string literals of every Go file under internal/,
 // which is where markup is written (the mod settings' rich text comes from
@@ -1070,14 +1103,21 @@ var builtNames = map[string]string{
 // the Go code (#1017): a rule for a name nothing uses styles nothing.
 func TestStylesheetHasNoDeadSelectors(t *testing.T) {
 	rules := stylesheetRules(t)
-	body, err := staticFS.ReadFile("static/factorymap.css")
-	if err != nil {
-		t.Fatal(err)
+	// The factory map's sheet and the log lines' sheet (linked inside the log
+	// box's shadow root) are held to the same rule (DESIGN 11).
+	for _, f := range []string{"factorymap.css", "log.css"} {
+		body, err := staticFS.ReadFile("static/" + f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rules = append(rules, parseCSS(f, string(body))...)
 	}
-	rules = append(rules, parseCSS("factorymap.css", string(body))...)
 	src := webSources(t)
 	for _, d := range deadSelectorNames(rules, src, builtNames) {
 		t.Errorf("%s: no template, script or Go file uses this name; delete the rule, or list its prefix in builtNames if it is made at run time", d)
+	}
+	for _, d := range deadCustomProperties(rules, src) {
+		t.Errorf("%s: nothing reads this custom property with var(); delete it", d)
 	}
 	for p, where := range builtNames {
 		if !nameUsed(src, p) {
@@ -1106,6 +1146,19 @@ func TestDeadSelectorGuardCatchesPlantedMistakes(t *testing.T) {
 	}
 }
 
+// The guard catches a custom property nothing reads, and lets one a rule, an
+// inline style or a script reads pass.
+func TestDeadCustomPropertyGuardCatchesPlantedMistakes(t *testing.T) {
+	rules := parseCSS("a.css", `:root { --used: 1px; --gone: 2px; --inline: red; --scripted: 0; }
+.x { margin: var(--used); --also-gone: var(--used); }`)
+	src := `<p style="color: var(--inline)"></p><script>s.getPropertyValue("--scripted")</script>`
+	got := deadCustomProperties(rules, src)
+	want := []string{"a.css:1 --gone", "a.css:2 --also-gone"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got dead properties %q, want %q", got, want)
+	}
+}
+
 // Only a Go file's string literals count as markup, not its comments or
 // identifiers.
 func TestGoStringsKeepsOnlyStringLiterals(t *testing.T) {
@@ -1113,5 +1166,90 @@ func TestGoStringsKeepsOnlyStringLiterals(t *testing.T) {
 	want := "`<p class=\"raw\">`\n\"<b class='quoted'>\"\n"
 	if got != want {
 		t.Errorf("goStrings = %q, want %q", got, want)
+	}
+}
+
+// rtlFree is a selector without its right-to-left condition, spaces squashed.
+func rtlFree(sel string) string {
+	for _, c := range []string{":dir(rtl)", `[dir="rtl"]`, "[dir=rtl]"} {
+		sel = strings.ReplaceAll(sel, c, "")
+	}
+	return strings.Join(strings.Fields(sel), " ")
+}
+
+// cssDecl is the value rule r gives property name, or "".
+func cssDecl(r cssRule, name string) string {
+	for _, d := range r.decls {
+		if d.Name == name {
+			return d.Value
+		}
+	}
+	return ""
+}
+
+// The chevron is drawn pointing to the right. Where it points the way the
+// text runs (a breadcrumb, a link on), right-to-left text needs it mirrored,
+// so each such rule has a right-to-left twin that mirrors it. A foldout's
+// chevron points down and turns to point up, and it passes the line's end
+// on the way, under either direction (DESIGN 7.1; no right-to-left language ships,
+// so this unit check stands in for an end-to-end one).
+func TestChevronsFollowTheTextDirection(t *testing.T) {
+	rules := stylesheetRules(t)
+	mirrored := map[string]bool{}
+	for _, r := range rules {
+		if !strings.Contains(cssDecl(r, "transform"), "scaleX(-1)") {
+			continue
+		}
+		for _, sel := range r.selectors {
+			if rtlFree(sel) != strings.Join(strings.Fields(sel), " ") {
+				mirrored[rtlFree(sel)] = true
+			}
+		}
+	}
+	rtlOpen := 0
+	for _, r := range rules {
+		transform := cssDecl(r, "transform")
+		turned := strings.HasPrefix(transform, "rotate(")
+		for _, sel := range r.selectors {
+			if chevron := strings.Contains(cssDecl(r, "mask"), "--i-chevron"); chevron && !turned && !mirrored[rtlFree(sel)] {
+				t.Errorf("%s:%d %s: the chevron points right under right-to-left text too; mirror it under :dir(rtl)", r.file, r.line, sel)
+			}
+			// Closed it points down (90 degrees). Open, it turns to -90 left to
+			// right, and to 270 right to left, so it passes the line's end both ways.
+			if strings.Contains(sel, ".plan-panel__list") && strings.Contains(sel, "[open]") && strings.Contains(sel, ":dir(rtl)") && strings.HasSuffix(sel, "> summary::after") {
+				rtlOpen++
+				if transform != "rotate(270deg)" {
+					t.Errorf("%s:%d %s: right to left, the open foldout chevron is %q, want rotate(270deg)", r.file, r.line, sel, transform)
+				}
+			}
+		}
+	}
+	if rtlOpen == 0 {
+		t.Error("found no rule for the open foldout chevron under right-to-left text")
+	}
+}
+
+// The factory map's layer colours have one home, categoryColors in
+// internal/factorymap: the legend's swatch takes its fill from Category.Hex
+// and the factory map's sheet writes no colour of its own (DESIGN 8.22).
+func TestFactoryMapLayerColoursHaveOneHome(t *testing.T) {
+	body, err := staticFS.ReadFile("static/factorymap.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hex := regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b`)
+	for _, r := range parseCSS("factorymap.css", string(body)) {
+		for _, d := range r.decls {
+			if hex.MatchString(d.Value) {
+				t.Errorf("factorymap.css:%d %s: %s writes a colour; a layer's colour comes from categories.go, any other from a token", r.line, strings.Join(r.selectors, ", "), d.Value)
+			}
+		}
+	}
+	page, err := templateFS.ReadFile("templates/factorymap.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(page), `class="factorymap__swatch" style="background: {{.Hex}}"`) {
+		t.Error("the legend's swatch does not take its fill from Category.Hex")
 	}
 }
