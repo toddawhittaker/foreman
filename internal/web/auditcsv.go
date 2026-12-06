@@ -3,7 +3,6 @@ package web
 import (
 	"encoding/csv"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -16,21 +15,6 @@ func auditCSVPath() string { return auditLogPath() + ".csv" }
 // auditCSVBatch is how many entries one read of the log takes while the
 // export streams, so a long log is never held in memory.
 const auditCSVBatch = 500
-
-// auditExportPath is the export's address for the filters in force; the
-// page size and the cursors do not apply to an export.
-func auditExportPath(f store.AuditFilter) string {
-	q := url.Values{}
-	for k, v := range map[string]string{"user": f.Username, "action": f.Action, "world": f.WorldID} {
-		if v != "" {
-			q.Set(k, v)
-		}
-	}
-	if len(q) == 0 {
-		return auditCSVPath()
-	}
-	return auditCSVPath() + "?" + q.Encode()
-}
 
 // csvCell keeps a spreadsheet from reading a cell as a formula: a detail or
 // a name the log holds can start with any character (SPEC 12.9, 14).

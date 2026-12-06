@@ -448,12 +448,12 @@ test("exports the filtered view as CSV, with formula cells made text", async ({ 
     { time: now + 500, username: "bob", action: "console", world: null, detail: "=HYPERLINK(\"http://x\")", token: "" },
   ]);
   await openAuditLog(page);
+  // The menus as shown, even before Filter is pressed.
   await page.getByLabel("User", { exact: true }).selectOption("bob");
   await page.getByLabel("Action", { exact: true }).selectOption("console");
-  await page.getByRole("button", { name: "Filter", exact: true }).click();
 
   const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Export CSV" }).click();
+  await page.getByRole("button", { name: "Export CSV" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe("foreman-audit-log.csv");
   const text = (await (await file.createReadStream()).toArray()).join("").replace(/^\uFEFF/, "");

@@ -137,8 +137,6 @@ type AuditLogPage struct {
 	Newer, Older string
 	// ClearPath is the address with no filters, keeping the page size.
 	ClearPath string
-	// ExportPath downloads every entry the filters match as CSV.
-	ExportPath string
 }
 
 // AuditSize is one choice of the page-size menu.
@@ -152,6 +150,9 @@ func (AuditLogPage) navItem() string      { return generalPath() }
 
 // Path is where the filter form sends its query.
 func (AuditLogPage) Path() string { return auditLogPath() }
+
+// CSVPath is where the form's Export CSV sends the same query.
+func (AuditLogPage) CSVPath() string { return auditCSVPath() }
 
 func (s *server) auditRoutes() {
 	s.mux.HandleFunc("GET "+auditLogPath(), s.requireUser(s.handleAuditLog))
@@ -279,10 +280,9 @@ func (s *server) handleAuditLog(w http.ResponseWriter, r *http.Request, u store.
 	}
 
 	p := AuditLogPage{
-		Filtered:   f.Username != "" || f.Action != "" || f.WorldID != "",
-		Size:       size,
-		ClearPath:  auditQuery(url.Values{}, size, "", ""),
-		ExportPath: auditExportPath(f),
+		Filtered:  f.Username != "" || f.Action != "" || f.WorldID != "",
+		Size:      size,
+		ClearPath: auditQuery(url.Values{}, size, "", ""),
 	}
 	for _, n := range auditPageSizes {
 		p.Sizes = append(p.Sizes, AuditSize{Value: n, Selected: n == size})

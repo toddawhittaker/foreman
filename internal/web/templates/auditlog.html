@@ -56,7 +56,8 @@
     {{- else}}
     <span class="button audit-slot" aria-hidden="true">{{t "audit.filter.clear"}}</span>
     {{- end}}
-    <a href="{{.ExportPath}}" class="button" id="act-audit-export" download>{{t "audit.export"}}</a>
+    {{- /* A submit of the same form, so the export uses the menus as shown, not only the filters already applied. */}}
+    <button type="submit" class="button" id="act-audit-export" formaction="{{.CSVPath}}" formmethod="get">{{t "audit.export"}}</button>
   </div>
 </form>
 

@@ -70,9 +70,9 @@ func TestAuditCSVExportsTheFilteredView(t *testing.T) {
 	}
 
 	body := hn.auditPage(c, "user=bob&action=stop").Body.String()
-	link := regexp.MustCompile(`<a href="([^"]+)"[^>]*id="act-audit-export"`).FindStringSubmatch(body)
-	if link == nil || !strings.HasPrefix(link[1], auditCSVPath()+"?") || !strings.Contains(link[1], "user=bob") || !strings.Contains(link[1], "action=stop") {
-		t.Errorf("export link %v does not carry the filters", link)
+	form := between(body, `<form method="get"`, "</form>")
+	if !strings.Contains(form, `id="act-audit-export" formaction="`+auditCSVPath()+`" formmethod="get"`) {
+		t.Errorf("Export CSV is not a submit of the filter form:\n%s", form)
 	}
 }
 
