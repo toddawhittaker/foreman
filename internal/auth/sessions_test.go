@@ -368,3 +368,35 @@ func TestStartIfSetsACookieOnlyForAStoredSession(t *testing.T) {
 		t.Error("the stored hash is not the cookie token's")
 	}
 }
+
+// SPEC 12.8: a session unused for longer than the idle limit is gone after
+// DeleteIdle, which says how many went; one used within it stays.
+func TestDeleteIdleRemovesIdleSessions(t *testing.T) {
+	m, st, clk := setup(false)
+	now := clk.Now()
+	st.rows["old"] = fakeSession{7, now.Add(-idle - time.Minute)}
+	st.rows["edge"] = fakeSession{7, now.Add(-idle)}
+	st.rows["fresh"] = fakeSession{7, now}
+	n, err := m.DeleteIdle(context.Background())
+	if err != nil || n != 1 {
+		t.Fatalf("DeleteIdle = %d, %v; want 1, nil", n, err)
+	}
+	if _, ok := st.rows["old"]; ok {
+		t.Error("the idle session survived")
+	}
+	for _, h := range []string{"edge", "fresh"} {
+		if _, ok := st.rows[h]; !ok {
+			t.Errorf("DeleteIdle removed the live session %q", h)
+		}
+	}
+}
+
+// A failed delete is returned, wrapping the store's error.
+func TestDeleteIdleReturnsAFailure(t *testing.T) {
+	m, st, _ := setup(false)
+	st.err = errors.New("disk on fire")
+	n, err := m.DeleteIdle(context.Background())
+	if n != 0 || err == nil || !strings.Contains(err.Error(), "disk on fire") {
+		t.Errorf("DeleteIdle = %d, %v", n, err)
+	}
+}

@@ -161,3 +161,14 @@ func (m *SessionManager) End(ctx context.Context, w http.ResponseWriter, r *http
 	}
 	return nil
 }
+
+// DeleteIdle deletes the sessions unused for longer than the idle limit and
+// returns how many went. Lookup and Check already refuse them; this only
+// keeps the table small (SPEC 12.8).
+func (m *SessionManager) DeleteIdle(ctx context.Context) (int64, error) {
+	n, err := m.store.DeleteSessionsIdleSince(ctx, m.now().Add(-m.idle))
+	if err != nil {
+		return 0, fmt.Errorf("auth: delete idle sessions: %w", err)
+	}
+	return n, nil
+}

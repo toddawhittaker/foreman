@@ -246,7 +246,6 @@ window.foremanGenerate.whenForm(() => {
     return url.pathname + url.search;
   }
 
-
   // What the server holds, as it marked it on the section and as counts made since add to it.
   const zipLink = () => document.querySelector('#preview a.download[href*="/all.zip"]');
   const listOf = (text) => (text || "").split(" ").filter(Boolean);
@@ -380,6 +379,7 @@ window.foremanGenerate.whenForm(() => {
     endPrep(tr("js.preview.prepare_canceled"));
     swap(fresh);
     keepPageAmounts();
+    territoryDownloads();
     large.offerStarMap();
     const after = terrBox();
     if (ticked !== null && after && after.checked !== ticked) {
@@ -417,7 +417,6 @@ window.foremanGenerate.whenForm(() => {
     if (say) announce(error ? words(error) : tr("js.generate.preview_ready"));
   }
 
-
   // The newest previewed seed, for a seed box that had focus when it came.
   let seedToFill = "";
   function fillSeed(seed, value) {
@@ -432,7 +431,6 @@ window.foremanGenerate.whenForm(() => {
     seedToFill = "";
     if (value && seed.value.trim() === "") fillSeed(seed, value);
   });
-
 
   const words = (node) => node.textContent.replace(/\s+/g, " ").trim();
   const pictureLink = (planet) => document.querySelector(`#preview a.picture[data-planet="${CSS.escape(planet)}"]`);
@@ -613,6 +611,7 @@ window.foremanGenerate.whenForm(() => {
     const all = el("preview-view-all");
     if (all) showAll = all.checked;
     keepPageAmounts();
+    territoryDownloads();
     territories(false);
     amounts();
     // As a draw's reply does: the open view shows the new picture, never the old section's.
@@ -627,9 +626,6 @@ window.foremanGenerate.whenForm(() => {
     // A redraw that ends while Preview map runs leaves that preview to finish.
     if (state.refreshing === 0 && !isBusy(button())) soon();
   });
-
-
-
 
   // The list from the last section that had one: a section holding only an
   // error has none, and Previous and Next must still move then.
@@ -660,7 +656,7 @@ window.foremanGenerate.whenForm(() => {
   } = window.foremanPreviewAmounts({
     state, voice, el, words, formEl, dialog, announce, working, inTurn, newest,
     waiting: () => waiting, large: () => large,
-    pictureLink, firstPlanet, zipLink, nameDownload, askFor, markCounted, amountsPath, territoryDownloads,
+    pictureLink, firstPlanet, zipLink, nameDownload, askFor, markCounted, amountsPath,
   });
   // A count asked for now would be of the form's settings, newer than the
   // pictures shown, so a preparation waits until they are drawn.

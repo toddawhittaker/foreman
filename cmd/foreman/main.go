@@ -111,9 +111,10 @@ func resetPasswordCommand(username string) error {
 }
 
 // resetPassword reads one line from in as username's new password, asking
-// on prompt when in is a terminal (readPassword), stores its hash, ends the user's sessions and records password-change by
-// system. A user without a password is refused: a password would let a
-// proxy or single sign-on user past the proxy or identity provider.
+// on prompt when in is a terminal (readPassword), stores its hash, ends the
+// user's sessions and records password-change by system. A user without a
+// password is refused: a password would let a proxy or single sign-on user
+// past the proxy or identity provider.
 func resetPassword(ctx context.Context, st *store.Store, username string, in io.Reader, prompt io.Writer, now time.Time) error {
 	u, found, err := st.UserByUsername(ctx, username)
 	if err != nil {

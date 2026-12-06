@@ -1616,22 +1616,32 @@ single sign-on) and the date they were created. Every user is an admin.
 
 #### Reset a forgotten password
 
-Run this on the host. It reads the new password from standard input, so put
-the password in a file and feed the file in:
+Run this on the host. At a terminal it asks for the new password and does
+not show what you type:
+
+```sh
+docker exec -it <container> foreman reset-password <username>
+```
+
+`<container>` is Foreman's container name from `docker ps`. Use `-it`, so
+the command has a terminal to ask on. If the password is longer than
+1,024 bytes, the command refuses it, and what you typed past that is
+discarded, never left for your shell.
+
+To script it, or when there is no terminal, give the password on standard
+input instead. The command then reads it without asking, so put the
+password in a file and feed the file in:
 
 ```sh
 docker exec -i <container> foreman reset-password <username> < new-password.txt
 ```
 
-`<container>` is Foreman's container name from `docker ps`.
-
 - Create `new-password.txt` with your editor, with the password alone on one
   line, and make it readable only by you (`chmod 600 new-password.txt`).
   Delete the file afterwards.
-- Why standard input from a file: a password written on the command line
-  shows in the host's process list and in your shell history, and one typed
-  at the terminal appears on the screen as you type it. A file shows
-  neither. Foreman never prints the password.
+- Why not the command line: a password written there shows in the host's
+  process list and in your shell history. Typed at the prompt, or read from
+  a file, it shows in neither, and Foreman never prints it.
 - The password needs at least 12 characters. The command reads the first
   line only.
 - The command ends all of that user's sessions, so they sign in again with

@@ -39,7 +39,7 @@ func (h *Handler) Sweep(ctx context.Context) {
 }
 
 func (s *server) sweepOnce(ctx context.Context) {
-	s.sessions.Sweep(ctx, s.log)
+	s.sweepSessions(ctx)
 	s.sweepAudit(ctx)
 	s.sweepPurges(ctx)
 }
@@ -53,13 +53,26 @@ func (s *server) sweepAudit(ctx context.Context) {
 		return
 	}
 	n, err := s.store.DeleteAuditBefore(ctx, s.now().AddDate(0, 0, -days))
+	s.logSwept(ctx, "old audit entries", n, err)
+}
+
+// sweepSessions deletes the sessions unused for longer than the idle limit
+// (SPEC 12.8).
+func (s *server) sweepSessions(ctx context.Context) {
+	n, err := s.sessions.DeleteIdle(ctx)
+	s.logSwept(ctx, "idle sessions", n, err)
+}
+
+// logSwept logs how many of what a sweep deleted, or why it could not.
+// Foreman stopping cancels ctx mid-query; that is not a fault.
+func (s *server) logSwept(ctx context.Context, what string, n int64, err error) {
 	if err != nil {
 		if ctx.Err() == nil {
-			s.log.Error("sweep old audit entries", "error", err)
+			s.log.Error("sweep "+what, "error", err)
 		}
 		return
 	}
-	s.log.Debug("swept old audit entries", "count", n)
+	s.log.Debug("swept "+what, "count", n)
 }
 
 // RemindTokens sends the token-expiring event for each reminder that is

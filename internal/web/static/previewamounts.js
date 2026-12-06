@@ -10,7 +10,7 @@
 window.foremanPreviewAmounts = (shared) => {
   const {
     state, voice, el, words, formEl, dialog, announce, working, inTurn, newest, waiting, large,
-    pictureLink, firstPlanet, zipLink, nameDownload, askFor, markCounted, amountsPath, territoryDownloads,
+    pictureLink, firstPlanet, zipLink, nameDownload, askFor, markCounted, amountsPath,
   } = shared;
   // The page's language, for the labels' numbers.
   const lang = document.documentElement.lang || undefined;
@@ -184,7 +184,6 @@ window.foremanPreviewAmounts = (shared) => {
     const box = el("preview-amounts");
     if (box) box.checked = pageAmounts;
     amountDownloads();
-    territoryDownloads();
   }
 
   // The page's box ticked or unticked.
