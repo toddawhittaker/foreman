@@ -138,8 +138,7 @@ func workingWords(words any) (any, error) {
 // leads the bar as a guided step's Back (SPEC 5.6). Note comes next; with
 // Status it is a live region a script fills, so it may start empty.
 // DraftDrop marks Cancel as the link that drops the form's kept draft
-// (settingsdraft.js). Second, when set, is a plain submit button just before
-// the primary, posting to SecondAction when that is set.
+// (settingsdraft.js). SubmitID, when set, is the primary button's id.
 type FormFoot struct {
 	Back       FlowLink
 	Note       any
