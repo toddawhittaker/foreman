@@ -413,6 +413,7 @@
       y: window.scrollY,
       hold: holds(target, zones[target.id]) ? anchors(target, zones[target.id]) : null,
       active: document.activeElement,
+      activeShown: inWindow(document.activeElement),
     };
   });
   window.addEventListener("htmx:sseMessage", (e) => {
@@ -420,6 +421,22 @@
     coming = null;
     if (was && e.target === was.el) land(was);
   });
+
+  // The part of the window not under the pinned top bar or a bar stuck to
+  // the foot (the page's scroll padding).
+  function viewBand() {
+    const cs = getComputedStyle(document.documentElement);
+    return { top: parseFloat(cs.scrollPaddingTop) || 0, bottom: innerHeight - (parseFloat(cs.scrollPaddingBottom) || 0) };
+  }
+  // The row that holds a focused element, or the element itself.
+  const focusRow = (el) => el.closest("tr, li") || el;
+  // Whether a focused element's row shows in that part of the window.
+  function inWindow(el) {
+    if (!(el instanceof Element) || el === document.body) return false;
+    const { top, bottom } = viewBand();
+    const r = focusRow(el).getBoundingClientRect();
+    return r.bottom > top && r.top < bottom;
+  }
 
   // The new list is in: each part eases from where it showed to its place.
   function land(was) {
@@ -489,6 +506,14 @@
         [...was.m.parts].some(([k, v]) => !fresh.has(k) && shows(v.r));
       const r = use.getBoundingClientRect();
       const dy = !seen ? r.top - was.top : r.top < top ? r.top - top : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : 0;
+      if (Math.abs(dy) >= 0.5) window.scrollTo({ top: window.scrollY + dy, behavior: "instant" });
+    } else if (was.live && was.activeShown && !refocused && root.contains(act)) {
+      // Focus a live update kept in the list, such as a player's row that
+      // moves to the offline players when they leave, stays in view if it
+      // showed: the page scrolls by just enough to show its row (DESIGN 8.12).
+      const { top, bottom } = viewBand();
+      const r = focusRow(act).getBoundingClientRect();
+      const dy = r.top < top ? r.top - top : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : 0;
       if (Math.abs(dy) >= 0.5) window.scrollTo({ top: window.scrollY + dy, behavior: "instant" });
     }
     // What will hold focus: the control in use, else the one the reply
