@@ -8,7 +8,8 @@ image `ghcr.io/toddawhittaker/foreman:1.0.0`, index digest
 
 This file is the current state: what is released, the known limits, the
 accepted open gaps and the hand checks still owed. Wanted work lives in
-GitHub issues. Each epic's fold keeps it current: it adds the gaps and
+GitHub issues; the wanted work from the old gap lists is #1370 to #1411.
+Each epic's fold keeps it current: it adds the gaps and
 limits the epic leaves, removes the ones it fixed, and updates the header
 and the gates (docs/WORKFLOW.md, "Epic plans"). The history of what each epic delivered lives in git, the
 merged pull requests and the release notes, not here.
