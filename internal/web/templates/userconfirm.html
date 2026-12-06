@@ -1,0 +1,25 @@
+{{define "title"}}{{msg .Page.Question}}{{end}}
+
+{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") usersPath (t "common.menu.users") "" (t "common.crumb.confirm"))}}{{end}}
+{{define "head-title"}}{{msg .Page.Question}}{{end}}
+{{define "head-nav"}}{{template "settings-tabs" "user"}}{{end}}
+
+{{define "content" -}}
+{{template "pagehead" $}}
+{{with .Page}}
+<section class="confirm">
+  <p>{{t "common.confirm.will"}}</p>
+  <ul>
+    {{- range .Lines}}
+    <li>{{msg .}}</li>
+    {{- end}}
+  </ul>
+  <form method="post" action="{{.Path}}" novalidate>
+    <div class="actions">
+      <a href="{{.BackPath}}">{{msg .Cancel}}</a>
+      <button type="submit" class="button button--danger" id="{{.ButtonID}}">{{msg .Button}}</button>
+    </div>
+  </form>
+</section>
+{{- end}}
+{{- end}}

@@ -195,3 +195,8 @@ func HashLimited(pw string) (string, error) {
 	}
 	return Hash(pw)
 }
+
+// RandomPassword makes a password for an admin's reset of another user's
+// password (SPEC 12.12): 26 characters of base32, 128 random bits, well
+// past MinPasswordChars.
+func RandomPassword() string { return rand.Text() }

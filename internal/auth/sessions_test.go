@@ -20,18 +20,24 @@ type fakeSession struct {
 
 type fakeSessions struct {
 	rows    map[string]fakeSession
+	blocked map[int64]bool
 	touches int
 	err     error // returned by every method when set
 }
 
-func newFakeSessions() *fakeSessions { return &fakeSessions{rows: map[string]fakeSession{}} }
+func newFakeSessions() *fakeSessions {
+	return &fakeSessions{rows: map[string]fakeSession{}, blocked: map[int64]bool{}}
+}
 
-func (f *fakeSessions) CreateSession(_ context.Context, h string, id int64, now time.Time) error {
+func (f *fakeSessions) CreateSessionIfUnblocked(_ context.Context, h string, id int64, now time.Time) (bool, error) {
 	if f.err != nil {
-		return f.err
+		return false, f.err
+	}
+	if f.blocked[id] {
+		return false, nil
 	}
 	f.rows[h] = fakeSession{id, now}
-	return nil
+	return true, nil
 }
 
 func (f *fakeSessions) SessionUser(_ context.Context, h string) (int64, time.Time, bool, error) {
@@ -398,5 +404,19 @@ func TestDeleteIdleReturnsAFailure(t *testing.T) {
 	n, err := m.DeleteIdle(context.Background())
 	if n != 0 || err == nil || !strings.Contains(err.Error(), "disk on fire") {
 		t.Errorf("DeleteIdle = %d, %v", n, err)
+	}
+}
+
+// A blocked user gets no session and no cookie from Start, whoever calls it
+// (SPEC 12.12).
+func TestStartRefusesBlockedUser(t *testing.T) {
+	m, st, _ := setup(false)
+	st.blocked[7] = true
+	rec := httptest.NewRecorder()
+	if err := m.Start(context.Background(), rec, 7); !errors.Is(err, ErrNoSession) {
+		t.Fatalf("Start = %v, want ErrNoSession", err)
+	}
+	if len(rec.Result().Cookies()) != 0 || len(st.rows) != 0 {
+		t.Errorf("blocked user got a cookie or a session row")
 	}
 }

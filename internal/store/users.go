@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
+	"golang.org/x/text/unicode/norm"
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 )
@@ -21,6 +23,9 @@ type User struct {
 	// OIDCIssuer and OIDCSubject name the user at their identity provider;
 	// both are "" for a user with no OIDC link (SPEC 12.7).
 	OIDCIssuer, OIDCSubject string
+	// Blocked users cannot sign in by any method, and their API tokens are
+	// refused (SPEC 12.12).
+	Blocked bool
 }
 
 // ErrAdminExists is returned by CreateFirstAdmin when any user already exists.
@@ -33,13 +38,13 @@ var ErrUsernameTaken = errors.New("store: username taken")
 // is already linked (SPEC 12.7).
 var ErrNotLinkable = errors.New("store: user cannot be linked to an OIDC subject")
 
-const userColumns = "id, username, password_hash, role, created_at, oidc_issuer, oidc_subject"
+const userColumns = "id, username, password_hash, role, created_at, oidc_issuer, oidc_subject, blocked"
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
 	var created int64
 	var issuer, subject sql.NullString
-	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &created, &issuer, &subject); err != nil {
+	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &created, &issuer, &subject, &u.Blocked); err != nil {
 		return User{}, err
 	}
 	u.CreatedAt = time.Unix(created, 0).UTC()
@@ -76,20 +81,12 @@ func (s *Store) CreateFirstAdmin(ctx context.Context, username, passwordHash str
 }
 
 // CreateUser adds an admin user. It returns ErrUsernameTaken when the name
-// is in use, whatever its case.
+// is in use, whatever its case, under Unicode case folding.
 func (s *Store) CreateUser(ctx context.Context, username, passwordHash string, now time.Time) (User, error) {
-	row := s.db.QueryRowContext(ctx,
+	return s.insertUser(ctx, "create user", username,
 		`INSERT INTO users (username, password_hash, role, created_at)
 		 VALUES (?, ?, 'admin', ?) RETURNING `+userColumns,
 		username, passwordHash, now.Unix())
-	u, err := scanUser(row)
-	if isUniqueViolation(err) {
-		return User{}, ErrUsernameTaken
-	}
-	if err != nil {
-		return User{}, fmt.Errorf("create user: %w", err)
-	}
-	return u, nil
 }
 
 // CreateOIDCUser adds an admin user with no password, linked to an identity
@@ -97,18 +94,61 @@ func (s *Store) CreateUser(ctx context.Context, username, passwordHash string, n
 // user unlinked (SPEC 12.7). It returns ErrUsernameTaken when the name, or
 // the subject, is already in use.
 func (s *Store) CreateOIDCUser(ctx context.Context, username, issuer, subject string, now time.Time) (User, error) {
-	row := s.db.QueryRowContext(ctx,
+	return s.insertUser(ctx, "create oidc user", username,
 		`INSERT INTO users (username, password_hash, role, created_at, oidc_issuer, oidc_subject)
 		 VALUES (?, '', 'admin', ?, ?, ?) RETURNING `+userColumns,
 		username, now.Unix(), issuer, subject)
-	u, err := scanUser(row)
-	if isUniqueViolation(err) {
-		return User{}, ErrUsernameTaken
-	}
+}
+
+// insertUser runs an insert of a user named username, returning the new
+// row, after checking in the same transaction that no user has the name
+// under Unicode case folding (SPEC 12.12).
+func (s *Store) insertUser(ctx context.Context, what, username, query string, args ...any) (u User, err error) {
+	err = s.inTx(ctx, what, func(tx *sql.Tx) error {
+		if err := nameFree(ctx, tx, username, 0); err != nil {
+			return err
+		}
+		u, err = scanUser(tx.QueryRowContext(ctx, query, args...))
+		if isUniqueViolation(err) {
+			return ErrUsernameTaken
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", what, err)
+		}
+		return nil
+	})
+	return u, err
+}
+
+// nameFree returns ErrUsernameTaken when a user other than except has a
+// name equal to name under Unicode case folding of the NFC forms. The
+// unique index folds only ASCII (COLLATE NOCASE), so without this "Émile"
+// and "émile" could be two users (SPEC 12.12). The users table is small,
+// so reading every name is cheap.
+func nameFree(ctx context.Context, tx *sql.Tx, name string, except int64) (err error) {
+	rows, err := tx.QueryContext(ctx, "SELECT username FROM users WHERE id <> ?", except)
 	if err != nil {
-		return User{}, fmt.Errorf("create oidc user: %w", err)
+		return fmt.Errorf("check username: %w", err)
 	}
-	return u, nil
+	defer func() {
+		if cerr := rows.Close(); err == nil && cerr != nil {
+			err = fmt.Errorf("check username: %w", cerr)
+		}
+	}()
+	want := norm.NFC.String(name)
+	for rows.Next() {
+		var have string
+		if err := rows.Scan(&have); err != nil {
+			return fmt.Errorf("check username: %w", err)
+		}
+		if strings.EqualFold(norm.NFC.String(have), want) {
+			return ErrUsernameTaken
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("check username: %w", err)
+	}
+	return nil
 }
 
 // UserByUsername finds a user by name, ignoring case.
@@ -181,18 +221,116 @@ func (s *Store) ListUsers(ctx context.Context) (_ []User, err error) {
 // DeleteUser removes user id on behalf of user by. Their sessions and API
 // tokens go with them by the tables' foreign key cascades, and their audit
 // entries keep the name (SPEC 12.9). One statement also requires by to
-// still exist and differ from id, so two users deleting each other at once
-// can never leave the table empty (SPEC 12.12). found is false when
-// nothing was deleted.
+// still exist, be unblocked and differ from id, so two users deleting
+// each other at once can never leave the table without an unblocked user
+// (SPEC 12.12). found is false when nothing was deleted.
 func (s *Store) DeleteUser(ctx context.Context, id, by int64) (found bool, err error) {
 	res, err := s.db.ExecContext(ctx,
-		"DELETE FROM users WHERE id = ? AND id <> ? AND EXISTS (SELECT 1 FROM users WHERE id = ?)", id, by, by)
+		"DELETE FROM users WHERE id = ? AND id <> ? AND "+byActiveAdmin, id, by, by)
 	if err != nil {
 		return false, fmt.Errorf("delete user: %w", err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
 		return false, fmt.Errorf("delete user: %w", err)
+	}
+	return n > 0, nil
+}
+
+// byActiveAdmin is the condition, with by's id as its one argument, that
+// the user acting still exists, is an admin and is not blocked. An action
+// that ends another user's access requires it, so the acting admin is
+// always left as an unblocked admin (SPEC 12.12).
+const byActiveAdmin = "EXISTS (SELECT 1 FROM users WHERE id = ? AND role = 'admin' AND blocked = 0)"
+
+// RenameUser gives user id a new name on behalf of user by, who must be an
+// unblocked admin (SPEC 12.12). It returns ErrUsernameTaken when another
+// user has the name, whatever its case, under Unicode case folding. found
+// is false when nothing was renamed: no such user, or by may not act.
+func (s *Store) RenameUser(ctx context.Context, id, by int64, name string) (found bool, err error) {
+	err = s.inTx(ctx, "rename user", func(tx *sql.Tx) error {
+		if err := nameFree(ctx, tx, name, id); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, "UPDATE users SET username = ? WHERE id = ? AND "+byActiveAdmin, name, id, by)
+		if isUniqueViolation(err) {
+			return ErrUsernameTaken
+		}
+		if err != nil {
+			return fmt.Errorf("rename user: %w", err)
+		}
+		found, err = affected(res, "rename user")
+		return err
+	})
+	return found, err
+}
+
+// ResetPasswordEndSessions replaces the password hash of user id, on
+// behalf of another user by, and ends every session of user id, in one
+// transaction. Only a user who already has a password gets one, so a reset
+// can never let a proxy or single sign-on user past the proxy or the
+// identity provider (SPEC 12.12). found is false when nothing was done.
+func (s *Store) ResetPasswordEndSessions(ctx context.Context, id, by int64, hash string) (found bool, err error) {
+	err = s.inTx(ctx, "reset password", func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			"UPDATE users SET password_hash = ? WHERE id = ? AND id <> ? AND password_hash <> '' AND "+byActiveAdmin,
+			hash, id, by, by)
+		if err != nil {
+			return fmt.Errorf("reset password: %w", err)
+		}
+		if found, err = affected(res, "reset password"); err != nil || !found {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ?", id); err != nil {
+			return fmt.Errorf("reset password: end sessions: %w", err)
+		}
+		return nil
+	})
+	return found, err
+}
+
+// BlockUser blocks user id on behalf of user by and ends every session of
+// user id, in one transaction. Blocking yourself is refused, and by must be
+// an unblocked admin, so the acting admin always remains unblocked and
+// Foreman always keeps one (SPEC 12.12). done is false when nothing was
+// done: no such user, already blocked, or one of those refusals.
+func (s *Store) BlockUser(ctx context.Context, id, by int64) (done bool, err error) {
+	err = s.inTx(ctx, "block user", func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			"UPDATE users SET blocked = 1 WHERE id = ? AND id <> ? AND blocked = 0 AND "+byActiveAdmin,
+			id, by, by)
+		if err != nil {
+			return fmt.Errorf("block user: %w", err)
+		}
+		if done, err = affected(res, "block user"); err != nil || !done {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ?", id); err != nil {
+			return fmt.Errorf("block user: end sessions: %w", err)
+		}
+		return nil
+	})
+	return done, err
+}
+
+// UnblockUser lets user id sign in again, on behalf of user by, who must
+// be an unblocked admin (SPEC 12.12). Sessions ended by the block stay
+// ended. done is false when the user was not blocked, does not exist, or
+// by may not act.
+func (s *Store) UnblockUser(ctx context.Context, id, by int64) (done bool, err error) {
+	res, err := s.db.ExecContext(ctx,
+		"UPDATE users SET blocked = 0 WHERE id = ? AND blocked = 1 AND "+byActiveAdmin, id, by)
+	if err != nil {
+		return false, fmt.Errorf("unblock user: %w", err)
+	}
+	return affected(res, "unblock user")
+}
+
+// affected reports whether res changed any row.
+func affected(res sql.Result, what string) (bool, error) {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", what, err)
 	}
 	return n > 0, nil
 }

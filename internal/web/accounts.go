@@ -15,6 +15,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/telemetry"
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -23,9 +24,11 @@ const (
 	maxLoggedUsername = 64
 )
 
-// checkUsername trims name and returns a problem in plain words, or a zero Msg.
+// checkUsername trims name, puts it in Unicode NFC form, and returns a
+// problem in plain words, or a zero Msg. NFC keeps one spelling of a name
+// whichever form a browser, proxy or identity provider sends (SPEC 12.12).
 func checkUsername(name string) (clean string, problem i18n.Msg) {
-	clean = strings.TrimSpace(name)
+	clean = norm.NFC.String(strings.TrimSpace(name))
 	switch {
 	case clean == "":
 		return clean, i18n.M("accounts.username.missing")
@@ -240,6 +243,15 @@ func (s *server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 	}
 
 	passwordChecked()
+	// Only the right password learns that the account is blocked; the
+	// attempt still counts in the limit (SPEC 12.4, 12.12).
+	if u.Blocked {
+		s.log.Info("sign-in refused: the user is blocked", "client", client)
+		telemetry.SigninRefused(telemetry.SigninPassword)
+		pg.PasswordError = i18n.M("users.blocked.signin")
+		s.page(w, r, http.StatusForbidden, "", pg)
+		return
+	}
 	rehash := ""
 	if needsRehash {
 		rehash = s.rehash(u.ID, password)

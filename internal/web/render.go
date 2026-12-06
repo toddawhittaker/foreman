@@ -45,8 +45,11 @@ func generalPath() string  { return "/settings/general" }
 func usersPath() string    { return "/settings/users" }
 func auditLogPath() string { return "/settings/audit-log" }
 
-func userDeletePath(id int64) string {
-	return usersPath() + "/" + strconv.FormatInt(id, 10) + "/delete"
+func userDeletePath(id int64) string { return userActionPath(id, "delete") }
+
+// userActionPath is the path of an action on one user, such as "rename".
+func userActionPath(id int64, action string) string {
+	return usersPath() + "/" + strconv.FormatInt(id, 10) + "/" + action
 }
 
 // faviconFile is the static file answered at PathFavicon.
@@ -639,7 +642,7 @@ func localeFuncs(loc i18n.Locale) template.FuncMap {
 // partials are template files that no route renders on their own. Each
 // defines templates that pages include; a page is parsed with only the
 // partials it calls (parseTemplates).
-var partials = []string{"mapgenform", "generatepreview", "failure", "modportal", "dropzone", "mapexchange", "saveplayers", "worldexportcard", "genflowsteps", "modsettingsform", "components", "pagehead", "toast"}
+var partials = []string{"mapgenform", "generatepreview", "failure", "modportal", "dropzone", "mapexchange", "saveplayers", "worldexportcard", "genflowsteps", "modsettingsform", "components", "pagehead", "toast", "oncesecret"}
 
 func isPartial(name string) bool { return slices.Contains(partials, name) }
 

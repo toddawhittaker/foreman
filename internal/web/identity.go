@@ -32,7 +32,7 @@ const proxyStreamLimit = 5 * time.Minute
 // identify works out who made the request (SPEC 12.5, 12.8). Trusted
 // headers come first and need no cookie, since the proxy vouches for every
 // request. Otherwise the session cookie counts, when local or OIDC sign-in
-// is on.
+// is on. A blocked user is never signed in (SPEC 12.12).
 func (s *server) identify(r *http.Request) (store.User, signedIn, error) {
 	u, state, _, err := s.whoIs(r, s.sessions.Lookup)
 	return u, state, err
@@ -61,6 +61,9 @@ func (s *server) whoIs(r *http.Request, session func(context.Context, *http.Requ
 			if err != nil {
 				return store.User{}, nobody, false, err
 			}
+			if u.Blocked {
+				return store.User{}, refused, false, nil
+			}
 			return u, isSignedIn, true, nil
 		}
 	}
@@ -74,6 +77,11 @@ func (s *server) whoIs(r *http.Request, session func(context.Context, *http.Requ
 	u, found, err := s.store.UserByID(ctx, id)
 	if err != nil || !found {
 		return store.User{}, none, false, err
+	}
+	// A block ends the user's sessions; this refuses one that a request
+	// already in flight read before the block (SPEC 12.12).
+	if u.Blocked {
+		return store.User{}, none, false, nil
 	}
 	return u, isSignedIn, false, nil
 }

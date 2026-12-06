@@ -60,6 +60,12 @@ func (p UsersPage) toasts() []Toast {
 	switch p.Done {
 	case "deleted":
 		out = doneToast(i18n.M("users.done.deleted"))
+	case userDoneRenamed:
+		out = doneToast(i18n.M("users.done.renamed"))
+	case userDoneBlocked:
+		out = doneToast(i18n.M("users.done.blocked"))
+	case userDoneUnblocked:
+		out = doneToast(i18n.M("users.done.unblocked"))
 	case "":
 	default:
 		out = doneToast(i18n.M("users.done.password"))

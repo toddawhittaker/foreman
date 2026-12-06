@@ -235,6 +235,15 @@ func (APITokenCreatedPage) navItem() string      { return generalPath() }
 // BackPath is the tokens page.
 func (APITokenCreatedPage) BackPath() string { return PathAPITokens }
 
+// OnceSecret is the token's secret in its one-time field.
+func (p APITokenCreatedPage) OnceSecret() OnceSecret {
+	return OnceSecret{
+		ID: "token-secret", Value: p.Secret,
+		Label: i18n.M("apitokens.created.secret"), Once: i18n.M("apitokens.created.once"),
+		Copy: i18n.M("apitokens.created.copy_secret"), Copied: i18n.M("apitokens.created.copied_secret"),
+	}
+}
+
 // APITokenRevokePage asks before a revoke, which is final.
 type APITokenRevokePage struct {
 	Token TokenRow

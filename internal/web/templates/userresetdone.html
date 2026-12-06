@@ -1,0 +1,21 @@
+{{define "title"}}{{t "users.reset.done.title" "name" .Page.User.Username}}{{end}}
+
+{{define "scripts"}}<script src="{{static "copy.js"}}" defer></script>{{end}}
+
+{{define "head-crumb"}}{{template "crumb" (crumbs generalPath (t "common.nav.settings") usersPath (t "common.menu.users") "" .Page.User.Username)}}{{end}}
+{{define "head-title"}}{{t "users.reset.done.title" "name" .Page.User.Username}}{{end}}
+{{define "head-nav"}}{{template "settings-tabs" "user"}}{{end}}
+
+{{define "content" -}}
+{{template "pagehead" $}}
+{{with .Page}}
+<section class="panel">
+  <p id="done-message" tabindex="-1" autofocus><strong>{{t "common.label.done"}}</strong> {{t "users.reset.done" "name" .User.Username}}</p>
+  {{- /* The password is in this POST answer only, sent with no-store, and never shown again (SPEC 12.12). */}}
+  {{template "once-secret" .Secret}}
+  <div class="actions">
+    <a href="{{.BackPath}}" class="button" id="act-reset-back">{{t "users.reset.done.back"}}</a>
+  </div>
+</section>
+{{- end}}
+{{- end}}

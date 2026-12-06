@@ -3675,17 +3675,56 @@ they were created. (P1)
   tokens will go with them, and has one danger button and no typed name,
   since nothing on disk is lost. Deleting yourself is refused, so the last
   user can never be deleted and nobody locks everyone out through the UI.
-  The delete also requires that the deleting user still exists, so two
-  users cannot delete each other. `user-delete` is recorded before the
+  The delete also requires that the deleting user still exists and is
+  not blocked, so two users cannot delete each other. `user-delete` is recorded before the
   delete, and the delete is refused if the record cannot be written. The
   user's sessions and API tokens go with them (12.10): their next request
   is signed out, their live streams end at the next heartbeat, and
   `/mcp` answers 401 for their tokens. Old audit entries keep the name
   (12.9). The result message is the same whoever was deleted.
 - **A deleted proxy or single sign-on user** is created again at their next
-  request while the proxy or the provider still vouches for them. There is
-  no block list. The confirm page says to remove them at the proxy or the
-  provider to keep them out. (my ruling, 2026-11-18.)
+  request while the proxy or the provider still vouches for them. The
+  confirm page says to remove them at the proxy or the provider to keep
+  them out; blocking them (below) keeps them out of Foreman alone. (my
+  ruling, 2026-11-18.)
+- **Renaming.** Any user may rename a user, themselves included, from a
+  form (`/settings/users/{id}/rename`). Usernames stay unique whatever
+  their case, under Unicode case folding, and a new name is kept in
+  Unicode NFC; the check runs in the same transaction as the change, and
+  the database's unique index backs it, so two renames cannot take the
+  same name. A proxy user is not renamed, since the proxy finds them by
+  name. A rename to the user's current name changes nothing and is not
+  recorded. A renamed user takes the new name's proxy and single sign-on
+  identity, so an admin should not rename a user into a name another
+  person uses at the proxy. It is recorded as `user-rename` with the
+  detail `from <old> to <new>`.
+- **Resetting a password.** Any user may reset the password of another
+  user who has one, from a confirm page
+  (`/settings/users/{id}/password-reset`). Foreman makes a random password
+  of 26 characters (128 bits), stores only its hash, ends that user's
+  sessions in the same transaction, and shows the password once, in the
+  answer to the reset's POST only, sent with no-store and a note that it
+  will not be shown again. It is never logged, never in the audit log and
+  never shown again; a reload or going back does not show it. A proxy or
+  single sign-on user has no password and gets none, and your own
+  password is changed with the form below. It is recorded as
+  `password-reset` with the user's name as the detail. There is no "must
+  change at next sign-in".
+- **Blocking.** Any user may block another user, from a confirm page
+  (`/settings/users/{id}/block`), and unblock them with one button on the
+  list. A blocked user cannot sign in by password, single sign-on or
+  trusted headers; their sessions end with the block, in the same
+  transaction, and their API tokens are refused on MCP, the REST API and
+  `/metrics` as an unknown token while they are blocked. Blocking yourself
+  is refused, and the block, like a rename, reset or unblock, also
+  requires that the user acting is still an unblocked admin, so Foreman
+  always keeps one and two users cannot block each other. Unblocking restores sign-in and the tokens; the
+  sessions the block ended stay ended. A blocked user who signs in with
+  the right password is told the account is blocked. The list marks a
+  blocked user. Both are recorded, as `user-block` and `user-unblock`,
+  with the user's name as the detail. A rename, reset, block or unblock is
+  recorded after it is made, and a failure to record it is only logged,
+  as with `password-change`.
 - **Changing a password.** Only a user with a password may change it, and
   only their own: the current password, the new one twice, at least 12
   characters (12.4), hashed as 12.4 says. A wrong current password counts in
@@ -3698,8 +3737,8 @@ they were created. (P1)
   one, only a line saying their sign-in is managed by the proxy or the
   provider. A posted form from them is refused, because a password would let
   them past the proxy.
-- **No reset in the UI.** A forgotten password is reset on the host with
-  `foreman reset-password <username>`. Run with `docker exec -it`, it asks
+- **Reset on the host.** A forgotten password, the last admin's too, can
+  also be reset on the host with `foreman reset-password <username>`. Run with `docker exec -it`, it asks
   for the password and does not echo what is typed; run with `docker exec
   -i` and a pipe or file, it reads the first line of standard input without
   asking. Either way the password has at least 12 characters, and input
