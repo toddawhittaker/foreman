@@ -2,7 +2,9 @@ package web
 
 import (
 	"encoding/csv"
+	"errors"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strconv"
 	"strings"
@@ -127,4 +129,41 @@ func TestAuditActionMenuSortedByWords(t *testing.T) {
 			t.Errorf("%s: menu %q, want %q", tc.lang, got, tc.want)
 		}
 	}
+}
+
+// closingWriter runs close at its nth write, to fail the store partway.
+type closingWriter struct {
+	*httptest.ResponseRecorder
+	n     int
+	close func()
+}
+
+func (w *closingWriter) Write(b []byte) (int, error) {
+	w.n--
+	if w.n == 0 {
+		w.close()
+	}
+	return w.ResponseRecorder.Write(b)
+}
+
+// A read that fails after the first batch breaks the download, never a short
+// file that looks whole (SPEC 12.9).
+func TestAuditCSVFailurePartwayBreaksTheDownload(t *testing.T) {
+	hn := newHarness(t, nil)
+	alice := hn.addUser("alice", testPassword)
+	var entries []store.AuditEntry
+	for i := 0; i < auditCSVBatch+5; i++ {
+		entries = append(entries, store.AuditEntry{Action: "start"})
+	}
+	hn.addAudit(entries...)
+	s := exportServer(t, hn)
+	// The second write is the first batch; the next read then fails.
+	w := &closingWriter{ResponseRecorder: httptest.NewRecorder(), n: 2, close: func() { _ = hn.store.Close() }}
+	defer func() {
+		if v, _ := recover().(error); !errors.Is(v, http.ErrAbortHandler) {
+			t.Errorf("recovered %v, want http.ErrAbortHandler", v)
+		}
+	}()
+	s.handleAuditCSV(w, httptest.NewRequest(http.MethodGet, auditCSVPath(), nil), alice)
+	t.Error("a failure partway did not abort the download")
 }

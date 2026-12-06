@@ -88,9 +88,10 @@ func (s *server) handleAuditCSV(w http.ResponseWriter, r *http.Request, _ store.
 		}
 		f.Before = auditCursorOf(entries[len(entries)-1])
 		if entries, err = s.store.ListAudit(ctx, f); err != nil {
-			// The header is gone, so the cut-off file is all the reader gets.
+			// The headers are gone, so only a broken connection tells the
+			// browser the file is cut short.
 			s.log.Warn("list the audit log for the export", "error", err)
-			return
+			panic(http.ErrAbortHandler)
 		}
 	}
 }
