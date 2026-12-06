@@ -63,12 +63,12 @@ test("saves page lists a world's saves, newest first", async ({ page, foreman })
   await expect(page.getByRole("navigation", { name: "World pages" }).getByRole("link", { name: "Saves" })).toHaveAttribute("aria-current", "page");
   const rows = page.locator("tbody tr");
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0).getByRole("link")).toHaveText("new.zip");
+  await expect(rows.nth(0).locator("td").first().getByRole("link")).toHaveText("new.zip");
   await expect(rows.nth(0)).toContainText("Loads next");
   await expect(rows.nth(0).locator("time")).toHaveAttribute("datetime", "2026-11-03T14:25:00Z");
   await expect(rows.nth(0).locator("time")).toHaveText(/Nov 3.*\((.+ ago|last (week|month|year))\)$/);
   await expect(rows.nth(0)).toContainText(`${newSave.length} B`);
-  await expect(rows.nth(1).getByRole("link")).toHaveText("old.zip");
+  await expect(rows.nth(1).locator("td").first().getByRole("link")).toHaveText("old.zip");
   await expect(rows.nth(1)).not.toContainText("Loads next");
   await expect(page.getByRole("navigation", { name: "World pages" }).getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/worlds/family-base");
   await checkPage(page);
@@ -117,7 +117,7 @@ test("an uploaded save appears, is kept byte for byte, and loads as the newest",
   // The result is a toast, which never takes focus (DESIGN 6, "Toasts").
   expect(await page.evaluate(() => document.activeElement?.closest("#toasts") ?? null)).toBeNull();
   await expect(page.locator("tbody tr")).toHaveCount(3);
-  await expect(page.locator("tbody tr").first().getByRole("link")).toHaveText("from elsewhere.zip");
+  await expect(page.locator("tbody tr").first().locator("td").first().getByRole("link")).toHaveText("from elsewhere.zip");
   expect(readFileSync(join(dir, "saves", "from elsewhere.zip")).equals(upload)).toBe(true);
   expect(readdirSync(join(dir, "saves")).sort()).toEqual(["from elsewhere.zip", "new.zip", "old.zip"]);
   await checkPage(page);
@@ -629,7 +629,7 @@ test("autosaves show the world's name and time, newest first, and keep the file 
   await expect(newest).toContainText("Loads next");
   await expect(rows.nth(1).locator(".save-file")).toHaveText("_autosave1.zip");
   // A save with a name of its own is not renamed, and the Load next button still names its file.
-  await expect(rows.nth(2).getByRole("link")).toHaveText("named.zip");
+  await expect(rows.nth(2).locator("td").first().getByRole("link")).toHaveText("named.zip");
   await expect(rows.nth(2).locator(".save-file")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Load next: _autosave1.zip" })).toBeVisible();
   await expect(page.locator("#saves-time-hint")).toContainText("last changed on disk");
@@ -710,45 +710,51 @@ test.describe("autosave rows at phone width", () => {
   });
 });
 
-// SPEC 5.11, 6.2: a save is deleted from a confirmation that names it,
-// after a snapshot that holds it, and the page then links to that snapshot.
-test("a save is deleted after a confirmation and a snapshot", { tag: "@looks" }, async ({ page, foreman }) => {
-  await createAdmin(page);
-  const dir = seedTwoSaves(foreman);
-  await page.goto("/worlds/family-base/saves");
-  await page.getByRole("link", { name: "Delete old.zip" }).click();
+// A save delete asks Docker whether a game runs; with no answer it refuses,
+// since the running game's save might be the one (SPEC 5.11).
+test.describe("deleting a save", () => {
+  test.use({ fakeGameOn: true });
 
-  await expect(page).toHaveURL("/worlds/family-base/saves/old.zip/delete");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete the save old.zip of Family base?");
-  await expect(page.locator("main")).toContainText("Take a snapshot of Family base first.");
-  await checkPage(page);
-  // Cancelling keeps the save.
-  await page.getByRole("link", { name: "Cancel, keep the save" }).click();
-  await expect(page).toHaveURL("/worlds/family-base/saves");
-  expect(readdirSync(join(dir, "saves")).sort()).toEqual(["new.zip", "old.zip"]);
+  // SPEC 5.11, 6.2: a save is deleted from a confirmation that names it,
+  // after a snapshot that holds it, and the page then links to that snapshot.
+  test("a save is deleted after a confirmation and a snapshot", { tag: "@looks" }, async ({ page, foreman }) => {
+    await createAdmin(page);
+    const dir = seedTwoSaves(foreman);
+    await page.goto("/worlds/family-base/saves");
+    await page.getByRole("link", { name: "Delete old.zip" }).click();
 
-  await page.getByRole("link", { name: "Delete old.zip" }).click();
-  await page.getByRole("button", { name: "Delete save" }).click();
-  await expect(page).toHaveURL(/\/worlds\/family-base\/saves/);
-  await expect(page.locator("#toasts")).toContainText("Done: Deleted old.zip.");
-  await expect(page.locator("tbody tr")).toHaveCount(1);
-  expect(readdirSync(join(dir, "saves"))).toEqual(["new.zip"]);
-  await checkPage(page);
+    await expect(page).toHaveURL("/worlds/family-base/saves/old.zip/delete");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete the save old.zip of Family base?");
+    await expect(page.locator("main")).toContainText("Take a snapshot of Family base first.");
+    await checkPage(page);
+    // Cancelling keeps the save.
+    await page.getByRole("link", { name: "Cancel, keep the save" }).click();
+    await expect(page).toHaveURL("/worlds/family-base/saves");
+    expect(readdirSync(join(dir, "saves")).sort()).toEqual(["new.zip", "old.zip"]);
 
-  // The snapshot holds the deleted save, and its link opens the world's snapshots.
-  await page.getByRole("link", { name: "Open the snapshot that holds it" }).click();
-  await expect(page).toHaveURL(/\/worlds\/family-base\/snapshots/);
-  await expect(page.getByText("Before save delete").first()).toBeVisible();
-  const snaps = readdirSync(join(foreman.dataDir, "snapshots", "family-base"));
-  expect(snaps).toHaveLength(1);
-  expect(readFileSync(join(foreman.dataDir, "snapshots", "family-base", snaps[0], "saves", "old.zip"))).toEqual(oldSave);
-});
+    await page.getByRole("link", { name: "Delete old.zip" }).click();
+    await page.getByRole("button", { name: "Delete save" }).click();
+    await expect(page).toHaveURL(/\/worlds\/family-base\/saves/);
+    await expect(page.locator("#toasts")).toContainText("Done: Deleted old.zip.");
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    expect(readdirSync(join(dir, "saves"))).toEqual(["new.zip"]);
+    await checkPage(page);
 
-// SPEC 5.11: the save chosen to load next says so before it is deleted.
-test("deleting the save chosen to load next warns first", async ({ page, foreman }) => {
-  await createAdmin(page);
-  seedTwoSaves(foreman, { load_save: "old.zip" });
-  await page.goto("/worlds/family-base/saves/old.zip/delete");
-  await expect(page.locator("main")).toContainText("This is the save chosen to load next.");
-  await checkPage(page);
+    // The snapshot holds the deleted save, and its link opens the world's snapshots.
+    await page.getByRole("link", { name: "Open the snapshot that holds it" }).click();
+    await expect(page).toHaveURL(/\/worlds\/family-base\/snapshots/);
+    await expect(page.getByText("Before save delete").first()).toBeVisible();
+    const snaps = readdirSync(join(foreman.dataDir, "snapshots", "family-base"));
+    expect(snaps).toHaveLength(1);
+    expect(readFileSync(join(foreman.dataDir, "snapshots", "family-base", snaps[0], "saves", "old.zip"))).toEqual(oldSave);
+  });
+
+  // SPEC 5.11: the save chosen to load next says so before it is deleted.
+  test("deleting the save chosen to load next warns first", async ({ page, foreman }) => {
+    await createAdmin(page);
+    seedTwoSaves(foreman, { load_save: "old.zip" });
+    await page.goto("/worlds/family-base/saves/old.zip/delete");
+    await expect(page.locator("main")).toContainText("This is the save chosen to load next.");
+    await checkPage(page);
+  });
 });
