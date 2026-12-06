@@ -32,6 +32,11 @@ var modes = map[string]modportaltest.Mode{
 //	POST /down   {"down":true} makes the proxy refuse every tunnel with 503
 //	POST /github {"tag":"v1.2.3"} sets Foreman's latest release on the fake
 //	             GitHub; "" makes it answer 404
+//	POST /releases {"stable":"2.1.25","experimental":"2.1.26"} sets the headless
+//	             versions the fake factorio.com names as current; both "" makes
+//	             it answer 404
+//	POST /tags   {"tags":["2.1.25",...]} sets the tags the fake Docker Hub lists
+//	             for factoriotools/factorio, newest first
 func (f *Fake) controlHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /state", func(w http.ResponseWriter, _ *http.Request) {
@@ -109,6 +114,26 @@ func (f *Fake) controlHandler() http.Handler {
 		}
 		f.mu.Lock()
 		f.tag = in.Tag
+		f.mu.Unlock()
+		reply(w, map[string]bool{"ok": true})
+	})
+	mux.HandleFunc("POST /releases", func(w http.ResponseWriter, r *http.Request) {
+		var in latestReleases
+		if !decode(w, r, &in) {
+			return
+		}
+		f.mu.Lock()
+		f.latestReleases = in
+		f.mu.Unlock()
+		reply(w, map[string]bool{"ok": true})
+	})
+	mux.HandleFunc("POST /tags", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Tags []string }
+		if !decode(w, r, &in) {
+			return
+		}
+		f.mu.Lock()
+		f.hubTags = in.Tags
 		f.mu.Unlock()
 		reply(w, map[string]bool{"ok": true})
 	})

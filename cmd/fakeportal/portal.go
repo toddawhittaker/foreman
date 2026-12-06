@@ -32,6 +32,12 @@ import (
 const (
 	portalHost   = "mods.factorio.com"
 	downloadHost = "dl-mod.factorio.com"
+
+	// The release sources the releases client reads (SPEC 10.2, 10.7).
+	siteHost   = "factorio.com"
+	dockerHost = "hub.docker.com"
+	latestPath = "/api/latest-releases"
+	tagsPath   = "/v2/repositories/factoriotools/factorio/tags"
 )
 
 // githubHost and githubPath are where Foreman asks for its latest release
@@ -58,14 +64,16 @@ type Fake struct {
 	front  *httputil.ReverseProxy
 	srvs   []*http.Server
 
-	mu      sync.Mutex
-	down    bool
-	connect int
-	refused []string
-	reqs    []request
-	served  map[string]modportaltest.Served // by name_version
-	added   []string                        // mod names added, in order
-	tag     string                          // the latest Foreman release on the fake GitHub, "" for none
+	mu             sync.Mutex
+	down           bool
+	connect        int
+	refused        []string
+	reqs           []request
+	served         map[string]modportaltest.Served // by name_version
+	added          []string                        // mod names added, in order
+	tag            string                          // the latest Foreman release on the fake GitHub, "" for none
+	latestReleases latestReleases                  // the headless versions factorio.com names as current
+	hubTags        []string                        // the tags Docker Hub lists, newest first
 }
 
 type request struct {
@@ -125,15 +133,15 @@ func (f *Fake) listen(h http.Handler) (string, error) {
 	return "http://" + ln.Addr().String(), nil
 }
 
-// hostAllowed is the only door out of the proxy: the portal and the download
-// hosts, on port 443. Everything else is refused, so a test can never reach
+// hostAllowed is the only door out of the proxy: the portal, the download
+// hosts, the release sources and the fake GitHub, on port 443. Everything else is refused, so a test can never reach
 // the internet through it.
 func hostAllowed(hostport string) bool {
 	host, port, err := net.SplitHostPort(hostport)
 	if err != nil || port != "443" {
 		return false
 	}
-	return host == portalHost || host == githubHost || (strings.HasSuffix(host, ".factorio.com") && len(host) > len(".factorio.com"))
+	return host == portalHost || host == githubHost || host == siteHost || host == dockerHost || (strings.HasSuffix(host, ".factorio.com") && len(host) > len(".factorio.com"))
 }
 
 func (f *Fake) serveProxy(w http.ResponseWriter, r *http.Request) {
@@ -220,6 +228,11 @@ func (f *Fake) servePortal(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reply(w, map[string]string{"tag_name": tag})
+		return
+	}
+	switch host {
+	case siteHost, dockerHost:
+		f.serveReleases(w, r, host)
 		return
 	}
 	if host != portalHost {
@@ -338,7 +351,7 @@ func makeCerts() (caPEM []byte, leaf tls.Certificate, err error) {
 	leafTmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(2),
 		Subject:      pkix.Name{CommonName: portalHost},
-		DNSNames:     []string{portalHost, "*.factorio.com", githubHost},
+		DNSNames:     []string{portalHost, "*.factorio.com", siteHost, dockerHost, githubHost},
 		NotBefore:    now.Add(-time.Hour),
 		NotAfter:     now.Add(24 * time.Hour),
 		KeyUsage:     x509.KeyUsageDigitalSignature,
