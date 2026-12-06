@@ -187,6 +187,7 @@
   "server.step.apply_mods": "Change the mods",
   "server.done.box": "{message} Finished at {time}.",
   "server.done.stop": "The server is stopped.",
+  "server.done.restart_scheduled": "Restarted on schedule.",
   "server.cancel_stop": "Cancel stop",
   "server.op.start_refused": "Start refused",
   "server.op.start_failed": "The start failed",

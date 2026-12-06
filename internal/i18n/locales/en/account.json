@@ -28,5 +28,9 @@
   "account.remove.heading": "Remove the account",
   "account.remove.hint": "Mod downloads stop until an account is entered again.",
   "account.remove": "Remove account",
-  "account.back": "Go back"
+  "account.back": "Go back",
+  "account.remove.question": "Remove the stored factorio.com account?",
+  "account.remove.will.delete": "Delete the stored username and token. They cannot be shown again, so keep a copy if you need them.",
+  "account.remove.will.downloads": "Stop mod downloads until an account is entered again. Search still works.",
+  "account.remove.cancel": "Cancel, keep the account"
 }

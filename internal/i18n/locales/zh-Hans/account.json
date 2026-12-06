@@ -28,5 +28,9 @@
   "account.remove.heading": "移除账户",
   "account.remove.hint": "在重新输入账户之前，模组下载将停止。",
   "account.remove": "移除账户",
-  "account.back": "返回"
+  "account.back": "返回",
+  "account.remove.question": "移除已保存的 factorio.com 账户？",
+  "account.remove.will.delete": "删除已保存的用户名和令牌。它们无法再次显示，如需要请自行保留副本。",
+  "account.remove.will.downloads": "在重新输入账户之前停止模组下载。搜索仍可使用。",
+  "account.remove.cancel": "取消，保留账户"
 }

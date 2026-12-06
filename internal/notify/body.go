@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/url"
 	"strconv"
@@ -41,8 +42,15 @@ func Text(loc i18n.Locale, m Message, esc func(string) string) string {
 	case PlayerLeave:
 		return loc.T("notify.msg.player_leave", "world", world, "player", player)
 	case ScheduledRestart:
-		if m.Skipped {
+		switch m.Outcome {
+		case RestartSkipped:
 			return loc.T("notify.msg.restart_skipped", "world", world)
+		case RestartFailed:
+			return loc.T("notify.msg.restart_failed", "world", world)
+		case RestartCancelled:
+			return loc.T("notify.msg.restart_cancelled", "world", world)
+		case RestartMissed:
+			return loc.T("notify.msg.restart_missed", "world", world)
 		}
 		return loc.T("notify.msg.restart_ran", "world", world)
 	case LowDisk:
@@ -89,14 +97,18 @@ func truncate(s string, n int) string {
 	return s
 }
 
-// highPriority is the events ntfy and Pushover mark urgent (SPEC 8.11).
-func highPriority(e Event) bool { return e == Crash || e == CrashLoop || e == LowDisk }
+// highPriority is the messages ntfy and Pushover mark urgent (SPEC 8.11): a
+// failed scheduled restart is one, as the game may be down.
+func highPriority(m Message) bool {
+	return m.Event == Crash || m.Event == CrashLoop || m.Event == LowDisk ||
+		m.Event == ScheduledRestart && m.Outcome == RestartFailed
+}
 
 // pushoverBody is the form Pushover takes. Priority is 1 or 0, never 2,
 // which keeps alerting until someone acknowledges it.
 func pushoverBody(loc i18n.Locale, m Message, token, user string) []byte {
 	priority := 0
-	if highPriority(m.Event) {
+	if highPriority(m) {
 		priority = 1
 	}
 	return pushoverForm(token, user, Text(loc, m, plain), "Foreman", priority)
@@ -132,6 +144,7 @@ type genericBody struct {
 	Player    string        `json:"player,omitempty"`
 	Reason    string        `json:"reason,omitempty"`
 	Skipped   *bool         `json:"skipped,omitempty"`
+	Outcome   string        `json:"outcome,omitempty"`
 	FreeBytes *uint64       `json:"free_bytes,omitempty"`
 	Token     *genericToken `json:"token,omitempty"`
 }
@@ -168,7 +181,7 @@ func build(p Preset, raw string, loc i18n.Locale, m Message) (request, error) {
 		return request{url: raw, contentType: "application/json", body: b}, err
 	case Ntfy:
 		h := map[string]string{"Title": "Foreman"}
-		if highPriority(m.Event) {
+		if highPriority(m) {
 			h["Priority"] = "high"
 		}
 		return request{url: raw, contentType: "text/plain; charset=utf-8", headers: h, body: []byte(Text(loc, m, plain))}, nil
@@ -194,7 +207,10 @@ func generic(loc i18n.Locale, m Message) genericBody {
 	case PlayerJoin, PlayerLeave:
 		g.Player = m.Player
 	case ScheduledRestart:
-		g.Skipped = &m.Skipped
+		// skipped predates outcome and keeps its meaning: the restart did not run.
+		outcome := cmp.Or(m.Outcome, RestartRan)
+		skipped := outcome != RestartRan
+		g.Skipped, g.Outcome = &skipped, string(outcome)
 	case LowDisk:
 		g.FreeBytes = &m.FreeBytes
 	case TokenExpiring:

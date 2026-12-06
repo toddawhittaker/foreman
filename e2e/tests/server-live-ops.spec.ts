@@ -302,6 +302,21 @@ test("a scheduled restart with no wait is skipped while players are online, and 
   await checkPage(page);
 });
 
+// @slow: the schedule fires on Foreman's real clock at the next whole minute, then warns players for its fixed 60 seconds.
+test("a scheduled restart that runs says so in a Done message", { tag: "@slow" }, async ({ page, foreman, fakeGame }) => {
+  test.setTimeout(240_000);
+  await running(page, foreman, fakeGame!);
+  await schedule(page, minuteAhead(), 1);
+  await page.goto("/");
+  await expect(page.locator("#toasts .toast--success")).toContainText("Restarted on schedule.", { timeout: 200_000 });
+  await expect(page.locator("#toasts .toast--success")).toContainText("Finished at");
+  await checkPage(page);
+  // Shown once: a reload does not bring it back.
+  await page.reload();
+  await expect(page.locator("main h1")).toBeVisible();
+  await expect(page.locator("#toasts")).not.toContainText("Restarted on schedule.");
+});
+
 test("the Chat tab's not-running note follows the game without a reload", async ({ page, foreman, fakeGame }) => {
   await running(page, foreman, fakeGame!);
   await page.goto("/chat");

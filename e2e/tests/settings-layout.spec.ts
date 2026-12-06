@@ -192,7 +192,8 @@ test.describe("with a secret key", () => {
     await createAdmin(page);
     await each(page, async (label, phone) => {
       await page.goto("/settings/factorio-account");
-      if (await page.getByRole("button", { name: "Remove account" }).count()) {
+      if (await page.getByRole("link", { name: "Remove account" }).count()) {
+        await page.getByRole("link", { name: "Remove account" }).click();
         await page.getByRole("button", { name: "Remove account" }).click();
         await expect(page.locator("#account-none")).toBeVisible();
       }
@@ -200,7 +201,7 @@ test.describe("with a secret key", () => {
       await page.getByLabel("factorio.com username").fill("portal-user");
       await page.getByLabel("factorio.com token").fill("portal-token");
       await page.getByRole("button", { name: "Save account" }).click();
-      await expect(page.getByRole("button", { name: "Remove account" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Remove account" })).toBeVisible();
       await expect(page.locator("#toasts")).toContainText("The account is saved.");
       const after = await boxes(page, [tabRow, ".setting-rows"]);
       // The plate's content changes from the form to the stored state; its

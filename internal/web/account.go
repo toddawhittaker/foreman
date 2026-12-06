@@ -78,8 +78,46 @@ func (p AccountPage) Problems() []Problem {
 // so the person types both again (SPEC 11.4).
 func (p AccountPage) Retype() bool { return !p.UsernameError.IsZero() || !p.TokenError.IsZero() }
 
+// RemovePath is the confirmation step of Remove (DESIGN 7.4), keeping the
+// page to go back to.
+func (p AccountPage) RemovePath() string {
+	if p.Return == "" {
+		return pathAccountRemove
+	}
+	return pathAccountRemove + "?" + url.Values{"return": {p.Return}}.Encode()
+}
+
+// pathAccountRemove asks before the stored account is removed (SPEC 9.11).
+const pathAccountRemove = PathAccount + "/remove"
+
+// AccountRemovePage confirms removing the stored account (DESIGN 7.4). The
+// form posts to the account page, which removes it.
+type AccountRemovePage struct {
+	Return string
+}
+
+func (AccountRemovePage) templateName() string { return "accountremove" }
+func (AccountRemovePage) navItem() string      { return generalPath() }
+
+// Path is where the confirming form posts.
+func (AccountRemovePage) Path() string { return PathAccount }
+
+// BackPath is Cancel: the account page, keeping the page beyond it.
+func (p AccountRemovePage) BackPath() string {
+	if p.Return == "" {
+		return PathAccount
+	}
+	return PathAccount + "?" + url.Values{"return": {p.Return}}.Encode()
+}
+
+// Will lists what removing does.
+func (AccountRemovePage) Will() []i18n.Msg {
+	return []i18n.Msg{i18n.M("account.remove.will.delete"), i18n.M("account.remove.will.downloads")}
+}
+
 func (s *server) accountRoutes() {
 	s.mux.HandleFunc("GET "+PathAccount, s.requireUser(s.handleAccountForm))
+	s.mux.HandleFunc("GET "+pathAccountRemove, s.requireUser(s.handleAccountRemoveForm))
 	s.mux.HandleFunc("POST "+PathAccount, s.requireUser(s.handleAccount))
 }
 
@@ -107,6 +145,22 @@ func (s *server) handleAccountForm(w http.ResponseWriter, r *http.Request, u sto
 		p.Done = i18n.M("account.done.removed")
 	}
 	s.page(w, r, http.StatusOK, u.Username, p)
+}
+
+// handleAccountRemoveForm asks before removing. With nothing stored there
+// is nothing to ask about, so it goes back to the account page.
+func (s *server) handleAccountRemoveForm(w http.ResponseWriter, r *http.Request, u store.User) {
+	p, err := s.accountState(r.Context())
+	if err != nil {
+		s.fail(w, r, "read the factorio.com account", err)
+		return
+	}
+	confirm := AccountRemovePage{Return: returnPath(r.URL.Query().Get("return"))}
+	if !p.Stored() && !p.Unreadable() {
+		http.Redirect(w, r, confirm.BackPath(), http.StatusSeeOther)
+		return
+	}
+	s.page(w, r, http.StatusOK, u.Username, confirm)
 }
 
 // checkAccountField trims v and returns a problem in plain words, or a zero

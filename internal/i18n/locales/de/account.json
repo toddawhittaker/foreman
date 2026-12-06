@@ -28,5 +28,9 @@
   "account.remove.heading": "Konto entfernen",
   "account.remove.hint": "Mod-Downloads sind aus, bis wieder ein Konto eingegeben wird.",
   "account.remove": "Konto entfernen",
-  "account.back": "Zurück"
+  "account.back": "Zurück",
+  "account.remove.question": "Das gespeicherte factorio.com-Konto entfernen?",
+  "account.remove.will.delete": "Den gespeicherten Benutzernamen und Token löschen. Sie werden nie wieder angezeigt, behalte also eine Kopie, wenn du sie brauchst.",
+  "account.remove.will.downloads": "Mod-Downloads ausschalten, bis wieder ein Konto eingegeben wird. Die Suche geht weiter.",
+  "account.remove.cancel": "Abbrechen, Konto behalten"
 }

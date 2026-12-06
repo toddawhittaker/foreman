@@ -104,9 +104,9 @@ func TestAccountSaveSwapsInPlaceOnlyWithoutReturn(t *testing.T) {
 	}
 }
 
-// With an account stored, Replace and Remove both come back to this page, so
-// both swap in place. With a page to go back to, Replace lands there and is a
-// plain post, while Remove stays here and still swaps (SPEC 14.17).
+// With an account stored, Replace comes back to this page, so it swaps in
+// place; with a page to go back to, it lands there and is a plain post
+// (SPEC 14.17). Remove is a link to its confirmation, never a form here.
 func TestAccountStoredFormsSwapInPlaceAsTheirAnswerLands(t *testing.T) {
 	ah := newAccountHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
 	c := ah.signIn()
@@ -119,7 +119,7 @@ func TestAccountStoredFormsSwapInPlaceAsTheirAnswerLands(t *testing.T) {
 		{PathAccount + "?return=%2Fworlds", false},
 	} {
 		body := ah.get(tc.path, withCookie(c)).Body.String()
-		want := map[string]bool{"act-account-replace": tc.replace, "act-account-remove": true}
+		want := map[string]bool{"act-account-replace": tc.replace}
 		count := 0
 		for button, inPlace := range want {
 			if got := formOfButtonInPlace(t, body, button); got != inPlace {
@@ -412,4 +412,52 @@ func TestAccountReturnPath(t *testing.T) {
 	// Removing keeps the path for the page it lands on.
 	rm := url.Values{"action": {"remove"}, "return": {back}}
 	ah.wantRedirect(ah.post(PathAccount, rm, withCookie(c)), PathAccount+"?done=removed&return="+url.QueryEscape(back))
+}
+
+// Remove asks first on a page of its own, and only its confirming post
+// removes the account; Cancel and the confirmation keep the way back
+// (SPEC 9.11, DESIGN 7.4).
+func TestAccountRemoveAsksFirst(t *testing.T) {
+	ah := newAccountHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	c := ah.signIn()
+
+	// Nothing stored: nothing to ask about.
+	ah.wantRedirect(ah.get(pathAccountRemove, withCookie(c)), PathAccount)
+
+	ah.wantRedirect(ah.post(PathAccount, accountForm(acctUser, acctToken), withCookie(c)), PathAccount+"?done=saved")
+	body := ah.get(PathAccount+"?return=%2Fworlds", withCookie(c)).Body.String()
+	link := regexp.MustCompile(`<a href="([^"]+)"[^>]*id="act-account-remove"`).FindStringSubmatch(body)
+	if link == nil || strings.ReplaceAll(link[1], "&amp;", "&") != pathAccountRemove+"?return=%2Fworlds" {
+		t.Fatalf("Remove is not a link to its confirmation keeping the way back: %v", link)
+	}
+	if strings.Contains(body, `name="action" value="remove"`) {
+		t.Error("the account page still removes in one click")
+	}
+	if _, src, _, _ := ah.svc.Get(context.Background()); src != factorioaccount.Stored {
+		t.Fatalf("opening the page removed the account: %v", src)
+	}
+
+	rec := ah.get(pathAccountRemove+"?return=%2Fworlds", withCookie(c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("confirm page: %d", rec.Code)
+	}
+	body = rec.Body.String()
+	for _, want := range []string{
+		"Remove the stored factorio.com account?", `id="act-account-remove-confirm"`,
+		`name="action" value="remove"`, `name="return" value="/worlds"`,
+		`href="` + PathAccount + `?return=%2Fworlds"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the confirmation lacks %s", want)
+		}
+	}
+	if _, src, _, _ := ah.svc.Get(context.Background()); src != factorioaccount.Stored {
+		t.Fatalf("the confirmation page removed the account: %v", src)
+	}
+	ah.wantNoSecrets("the confirmation", body, acctUser, acctToken)
+
+	ah.wantRedirect(ah.post(PathAccount, url.Values{"action": {"remove"}, "return": {"/worlds"}}, withCookie(c)), PathAccount+"?done=removed&return=%2Fworlds")
+	if _, src, _, _ := ah.svc.Get(context.Background()); src != factorioaccount.None {
+		t.Errorf("the confirming post left the account: %v", src)
+	}
 }

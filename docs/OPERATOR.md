@@ -842,7 +842,7 @@ body uses:
 | `crash-loop` | the server kept crashing, so Foreman stopped restarting it |
 | `player-join` | a player joined |
 | `player-leave` | a player left |
-| `scheduled-restart` | a scheduled restart ran, or was skipped |
+| `scheduled-restart` | a scheduled restart ran, was skipped, failed, was canceled or was missed |
 | `low-disk` | free disk space fell too low (section 13) |
 | `token-expiring` | an API token will expire in 5 days or in 1 day (section 6, "Connect an AI assistant") |
 
@@ -904,6 +904,10 @@ Fields that appear only for some events:
   as "unknown".
 - `skipped`: `true` or `false`, for `scheduled-restart`. `true` means the
   restart did not run.
+- `outcome`: how a `scheduled-restart` ended. One of `ran`, `skipped`
+  (players stayed online), `failed`, `cancelled` (an admin pressed
+  **Cancel stop**) or `missed` (Foreman or its host was not running at the
+  time). `skipped` is `false` only for `ran`.
 - `free_bytes`: free disk space in bytes, for `low-disk`.
 - `token`: for `token-expiring`, an object with `name` (the token's name),
   `owner` (the user who made it) and `expires` (when it expires, UTC, in
@@ -961,9 +965,10 @@ hours from 0 to 12, and starts at 1.
    players still online, that day's restart is skipped, and the
    `scheduled-restart` webhook is sent with `skipped` set to `true`
    (section 12). A limit of 0 skips at once if anyone is online. A restart
-   that runs sends the same event with `skipped` set to `false`.
+   that runs sends the same event with `skipped` set to `false`, and the
+   Server page shows "Restarted on schedule."
 5. An admin who presses **Cancel stop** during the countdown skips that
-   day's restart. No webhook is sent for that.
+   day's restart. The webhook is sent with `outcome` set to `cancelled`.
 
 The Server page shows where today's restart stands.
 
@@ -977,11 +982,13 @@ The Server page shows where today's restart stands.
   to 10 minutes late still runs. Later than that it is counted as missed,
   and the next one is the next set time after now. A wait that Foreman
   wakes into more than 10 minutes past its limit is skipped the same way,
-  and shown as missed. No webhook is sent for a missed restart.
+  and shown as missed. Either sends the webhook with `outcome` set to
+  `missed`, if the game was running when Foreman looked.
 - It never starts a game. The restart refuses if the game stopped or
   crashed after the schedule looked, and does nothing.
-- A scheduled restart that fails sends no webhook. The Server page shows
-  the failure.
+- A scheduled restart that fails sends the webhook with `outcome` set to
+  `failed`, marked urgent for ntfy and Pushover. The Server page shows the
+  failure.
 
 **Daylight saving time.** If the clocks skip the set time, the restart
 runs at the next valid minute. If the clocks pass the set time twice, it

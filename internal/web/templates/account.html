@@ -97,21 +97,18 @@
     </details>
   </div>
 </section>
-<form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="setting-row" aria-labelledby="account-remove-heading">
+{{- /* Removing stops mod downloads, so it asks first on a page of its own (DESIGN 7.4). */}}
+<section class="setting-row" aria-labelledby="account-remove-heading">
   <div class="setting-row__head">
     <h2 id="account-remove-heading">{{t "account.remove.heading"}}</h2>
     <p class="hint">{{t "account.remove.hint"}}</p>
   </div>
   <div class="setting-row__body">
-    <input type="hidden" name="action" value="remove">
-    {{- with .Return}}
-    <input type="hidden" name="return" value="{{.}}">
-    {{- end}}
     <div class="actions">
-      <button type="submit" class="button" id="act-account-remove">{{t "account.remove"}}</button>
+      <a href="{{.RemovePath}}" class="button button--risky" id="act-account-remove">{{t "account.remove"}}</a>
     </div>
   </div>
-</form>
+</section>
 </div>
 {{- else}}
 <div class="panel setting-rows">

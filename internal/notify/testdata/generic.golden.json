@@ -70,7 +70,8 @@
     "name": "Main base"
   },
   "text": "Main base: the scheduled restart ran.",
-  "skipped": false
+  "skipped": false,
+  "outcome": "ran"
 }
 {
   "version": 1,
@@ -81,7 +82,44 @@
     "name": "Main base"
   },
   "text": "Main base: the scheduled restart was skipped because players stayed online.",
-  "skipped": true
+  "skipped": true,
+  "outcome": "skipped"
+}
+{
+  "version": 1,
+  "event": "scheduled-restart",
+  "time": "2026-11-12T23:30:05Z",
+  "world": {
+    "id": "main-base",
+    "name": "Main base"
+  },
+  "text": "Main base: the scheduled restart failed. Check the Server page.",
+  "skipped": true,
+  "outcome": "failed"
+}
+{
+  "version": 1,
+  "event": "scheduled-restart",
+  "time": "2026-11-12T23:30:05Z",
+  "world": {
+    "id": "main-base",
+    "name": "Main base"
+  },
+  "text": "Main base: the scheduled restart was canceled by an admin.",
+  "skipped": true,
+  "outcome": "cancelled"
+}
+{
+  "version": 1,
+  "event": "scheduled-restart",
+  "time": "2026-11-12T23:30:05Z",
+  "world": {
+    "id": "main-base",
+    "name": "Main base"
+  },
+  "text": "Main base: the scheduled restart was missed because Foreman was not running at the time.",
+  "skipped": true,
+  "outcome": "missed"
 }
 {
   "version": 1,

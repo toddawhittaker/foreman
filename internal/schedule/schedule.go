@@ -91,6 +91,9 @@ const (
 	PhaseCountdown Phase = "countdown"
 	// PhaseSkipped: today's restart was skipped.
 	PhaseSkipped Phase = "skipped"
+	// PhaseRestarted: today's restart ran, for the Server page's Done
+	// message.
+	PhaseRestarted Phase = "restarted"
 )
 
 // SkipReason says why a restart was skipped.
@@ -125,6 +128,8 @@ type State struct {
 	// SkippedAt and Reason are set in PhaseSkipped.
 	SkippedAt time.Time
 	Reason    SkipReason
+	// RestartedAt is when the restart ended, in PhaseRestarted.
+	RestartedAt time.Time
 }
 
 // Scheduler runs the restart schedule.
@@ -317,6 +322,7 @@ func (s *Scheduler) step(ctx context.Context) time.Duration {
 	if missed {
 		telemetry.ScheduledRestart(telemetry.RestartMissed)
 		s.cfg.Log.Info("a scheduled restart was missed while Foreman was not running, and is not made up", "time", due)
+		s.emitMissed(ctx)
 		return pollIdle
 	}
 	return s.begin(ctx, occ, due, limit)
@@ -486,8 +492,8 @@ func (s *Scheduler) restartEnded(ctx context.Context, err error) {
 	switch {
 	case err == nil:
 		telemetry.ScheduledRestart(telemetry.RestartDone)
-		s.emitLocked(false)
-		s.st = State{Next: s.next}
+		s.emitLocked(notify.RestartRan)
+		s.st = State{Next: s.next, Phase: PhaseRestarted, WorldID: s.st.WorldID, RestartedAt: s.cfg.Now()}
 	case !s.settings.Enabled && errors.Is(err, game.ErrStopCancelled):
 		// Turned off during the countdown: the wait does not begin again.
 		s.st = State{Next: s.next}
@@ -501,11 +507,17 @@ func (s *Scheduler) restartEnded(ctx context.Context, err error) {
 		// An admin pressed Cancel stop, which skips today's restart (DESIGN 8.15).
 		s.skipLocked(SkipAdmin, s.cfg.Now())
 		return
+	case errors.Is(err, game.ErrNotRunning):
+		// The game stopped or crashed after the last look, so the restart
+		// refused and did nothing; a stop or a crash ends the day (SPEC 7.12).
+		s.st = State{Next: s.next}
 	default:
 		// The restart's own result shows on the Server page. A restart cut
 		// short because Foreman is stopping is not a fault.
 		if ctx.Err() == nil {
 			s.cfg.Log.Error("the scheduled restart failed", "world", s.st.WorldID, "error", err)
+			telemetry.ScheduledRestart(telemetry.RestartFailed)
+			s.emitLocked(notify.RestartFailed)
 		}
 		s.st = State{Next: s.next}
 	}
@@ -519,15 +531,18 @@ var skipOutcomes = map[SkipReason]telemetry.RestartOutcome{
 	SkipMissed:  telemetry.RestartMissed,
 }
 
-// skipLocked ends today's restart without running it, and says so. Only a
-// skip for players sends an event: its message names that reason, and an
-// admin who cancelled knows already.
+// skipEvents names each skip in the scheduled-restart event (SPEC 8.10).
+var skipEvents = map[SkipReason]notify.RestartOutcome{
+	SkipPlayers: notify.RestartSkipped,
+	SkipAdmin:   notify.RestartCancelled,
+	SkipMissed:  notify.RestartMissed,
+}
+
+// skipLocked ends today's restart without running it, and says so.
 func (s *Scheduler) skipLocked(why SkipReason, now time.Time) {
 	s.cfg.Log.Info("today's scheduled restart was skipped", "world", s.st.WorldID, "reason", string(why))
 	telemetry.ScheduledRestart(skipOutcomes[why])
-	if why == SkipPlayers {
-		s.emitLocked(true)
-	}
+	s.emitLocked(skipEvents[why])
 	s.st = State{Next: s.next, Phase: PhaseSkipped, WorldID: s.st.WorldID, SkippedAt: now, Reason: why}
 	s.changedLocked()
 }
@@ -542,9 +557,24 @@ func (s *Scheduler) endToday() {
 
 // emitLocked sends the scheduled-restart event for the world under way.
 // Emit never blocks (SPEC 8.12), so it is safe under the lock.
-func (s *Scheduler) emitLocked(skipped bool) {
+func (s *Scheduler) emitLocked(o notify.RestartOutcome) {
+	s.emit(notify.World{ID: s.st.WorldID, Name: s.worldName}, o)
+}
+
+func (s *Scheduler) emit(w notify.World, o notify.RestartOutcome) {
 	if s.cfg.Notifier == nil {
 		return
 	}
-	s.cfg.Notifier.Emit(notify.Message{Event: notify.ScheduledRestart, World: notify.World{ID: s.st.WorldID, Name: s.worldName}, Skipped: skipped})
+	s.cfg.Notifier.Emit(notify.Message{Event: notify.ScheduledRestart, World: w, Outcome: o})
+}
+
+// emitMissed sends the missed event for a set time reached too late, when
+// the active world's game runs: a game that is not running would not have
+// been restarted, so nothing was missed (SPEC 7.12).
+func (s *Scheduler) emitMissed(ctx context.Context) {
+	id, name, ok, err := s.cfg.Active(ctx)
+	if err != nil || !ok || s.cfg.Game.Status(id).State != game.StateRunning {
+		return
+	}
+	s.emit(notify.World{ID: id, Name: name}, notify.RestartMissed)
 }

@@ -28,5 +28,9 @@
   "account.remove.heading": "Supprimer le compte",
   "account.remove.hint": "Le téléchargement des mods s’arrête jusqu’à ce qu’un compte soit saisi à nouveau.",
   "account.remove": "Supprimer le compte",
-  "account.back": "Retour"
+  "account.back": "Retour",
+  "account.remove.question": "Supprimer le compte factorio.com enregistré ?",
+  "account.remove.will.delete": "Effacer le nom d’utilisateur et le jeton enregistrés. Ils ne peuvent plus être affichés : gardez-en une copie si vous en avez besoin.",
+  "account.remove.will.downloads": "Arrêter le téléchargement des mods jusqu’à ce qu’un compte soit saisi à nouveau. La recherche fonctionne toujours.",
+  "account.remove.cancel": "Annuler, garder le compte"
 }

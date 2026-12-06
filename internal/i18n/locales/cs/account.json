@@ -28,5 +28,9 @@
   "account.remove.heading": "Odstranění účtu",
   "account.remove.hint": "Stahování modů se zastaví, dokud se účet nezadá znovu.",
   "account.remove": "Odstranit účet",
-  "account.back": "Zpět"
+  "account.back": "Zpět",
+  "account.remove.question": "Odstranit uložený účet factorio.com?",
+  "account.remove.will.delete": "Uložené uživatelské jméno a token se smažou. Znovu je zobrazit nelze, proto je vhodné ponechat si jejich kopii.",
+  "account.remove.will.downloads": "Stahování modů se zastaví, dokud se účet nezadá znovu. Hledání funguje dál.",
+  "account.remove.cancel": "Zrušit, ponechat účet"
 }
