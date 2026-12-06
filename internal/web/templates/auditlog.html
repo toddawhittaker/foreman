@@ -54,7 +54,7 @@
     {{- if .Filtered}}
     <a href="{{.ClearPath}}" class="button" id="act-audit-clear">{{t "audit.filter.clear"}}</a>
     {{- else}}
-    <span class="button audit-slot" aria-hidden="true">{{t "audit.filter.clear"}}</span>
+    <span class="button button-slot" aria-hidden="true">{{t "audit.filter.clear"}}</span>
     {{- end}}
     {{- /* A submit of the same form, so the export uses the menus as shown, not only the filters already applied. */}}
     <button type="submit" class="button" id="act-audit-export" formaction="{{.CSVPath}}" formmethod="get">{{t "audit.export"}}</button>
@@ -101,12 +101,12 @@
     {{- if .Newer}}
     <a href="{{.Newer}}" class="button" id="act-audit-newer" rel="prev">{{t "audit.newer"}}</a>
     {{- else}}
-    <span class="button audit-slot" aria-hidden="true">{{t "audit.newer"}}</span>
+    <span class="button button-slot" aria-hidden="true">{{t "audit.newer"}}</span>
     {{- end}}
     {{- if .Older}}
     <a href="{{.Older}}" class="button" id="act-audit-older" rel="next">{{t "audit.older"}}</a>
     {{- else}}
-    <span class="button audit-slot" aria-hidden="true">{{t "audit.older"}}</span>
+    <span class="button button-slot" aria-hidden="true">{{t "audit.older"}}</span>
     {{- end}}
   </nav>
   {{- end}}

@@ -37,5 +37,6 @@
   "players.ban.snapshot_first": "Tomar primero una instantánea de la configuración del mundo. El juego no está en marcha, así que Foreman escribe la lista de baneados.",
   "players.error.list_broken": "No se ha cambiado a {name} en {world}: el archivo de la lista del mundo no se puede leer. Corrígelo en la pestaña Configuración del juego del mundo.",
   "players.row.unban": "Desbanear",
-  "players.row.banned": "Baneado"
+  "players.row.banned": "Baneado",
+  "players.row.banlist_unreadable": "Foreman no puede leer la lista de baneados, server-banlist.json, así que no se ofrecen «Banear» ni «Desbanear» para los jugadores que no están conectados. Los detalles están en el registro de Foreman."
 }

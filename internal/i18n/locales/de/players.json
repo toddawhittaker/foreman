@@ -37,5 +37,6 @@
   "players.ban.snapshot_first": "Zuerst einen Snapshot der Einstellungen der Welt erstellen. Das Spiel läuft nicht, daher schreibt Foreman die Bannliste selbst.",
   "players.error.list_broken": "{name} wurde in {world} nicht geändert: Die Listendatei der Welt ist nicht lesbar. Korrigiere sie im Tab „Spieleinstellungen“ der Welt.",
   "players.row.unban": "Entbannen",
-  "players.row.banned": "Gebannt"
+  "players.row.banned": "Gebannt",
+  "players.row.banlist_unreadable": "Foreman kann die Bannliste server-banlist.json nicht lesen, daher werden „Bannen“ und „Entbannen“ für Spieler, die nicht online sind, nicht angeboten. Die Einzelheiten stehen im Protokoll von Foreman."
 }

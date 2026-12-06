@@ -45,7 +45,11 @@ const (
 // playerMode says how a player action reaches the world now, as the
 // Settings tab decides it (SPEC 8.3).
 func (s *server) playerMode(sum world.Summary) playerListMode {
-	state := s.game.Status(sum.ID).State
+	return s.playerModeIn(sum, s.game.Status(sum.ID).State)
+}
+
+// playerModeIn is playerMode for a game in state, as a page already read it.
+func (s *server) playerModeIn(sum world.Summary, state game.State) playerListMode {
 	switch {
 	case game.EditsGoLive(state):
 		return playerModeLive

@@ -37,5 +37,6 @@
   "players.ban.snapshot_first": "Najpierw zostanie wykonana migawka ustawień świata. Gra nie działa, więc Foreman sam zapisze listę banów.",
   "players.error.list_broken": "Nie zmieniono gracza {name} w świecie {world}: nie można odczytać pliku listy świata. Można go poprawić na karcie Ustawienia gry tego świata.",
   "players.row.unban": "Odbanuj",
-  "players.row.banned": "Zbanowany"
+  "players.row.banned": "Zbanowany",
+  "players.row.banlist_unreadable": "Foreman nie może odczytać listy banów server-banlist.json, więc opcje „Zbanuj” i „Odbanuj” są niedostępne dla graczy offline. Szczegóły są w dzienniku Foremana."
 }

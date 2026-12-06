@@ -152,14 +152,35 @@ func TestOfflinePlayerRows(t *testing.T) {
 		`action="/worlds/base/players/unban"`)
 	wantNone(t, "the offline rows", html, `id="pa-unban-alice"`, `id="pa-ban-bob"`, `pa-kick-`, `pd-Mary Ann`, `pd-`+game.Mask)
 
+	// Kick's place is kept before Ban and Unban, so they sit where an online
+	// row's Ban does (DESIGN 6, "Controls stay put").
+	bob := between(html, `id="pd-bob"`, "</details>")
+	slot := `<span class="button button--risky button-slot" aria-hidden="true">Kick</span>`
+	if i, j := strings.Index(bob, slot), strings.Index(bob, `id="pa-unban-bob"`); i < 0 || j < i {
+		t.Errorf("bob's row keeps no place for Kick before Unban:\n%s", bob)
+	}
+	p.Lists.WhitelistKept = true
+	wantAll(t, "a running game that keeps the whitelist", playersHTML(t, p),
+		`<span class="button button--risky button-slot" aria-hidden="true">Add to whitelist</span>`)
+	p.Lists.WhitelistKept = false
+
 	p.OfflineActions = false
 	wantNone(t, "rows with no way to change them", playersHTML(t, p), `pa-promote-`, `pa-ban-`, `pd-`)
 
 	p.OfflineActions = true
 	p.Lists = PlayerLists{Admins: map[string]bool{}, AdminsKnown: true}
 	html = playersHTML(t, p)
-	wantAll(t, "an unreadable ban list", html, `id="pa-promote-bob"`)
+	p.Lists.BansUnreadable = true
+	html = playersHTML(t, p)
+	wantAll(t, "an unreadable ban list", html, `id="pa-promote-bob"`, `id="server-players-banlist"`,
+		`aria-describedby="server-players-banlist"`, "Foreman cannot read the ban list")
 	wantNone(t, "an unreadable ban list", html, `pa-ban-`, `pa-unban-`)
+
+	p.Lists = PlayerLists{AdminsUnreadable: true, Banned: map[string]bool{}, BansKnown: true}
+	html = playersHTML(t, p)
+	wantAll(t, "an unreadable admin list", html, `id="pa-ban-bob"`, `id="server-players-adminlist"`,
+		`aria-describedby="server-players-adminlist"`)
+	wantNone(t, "an unreadable admin list", html, `pa-promote-`, `pa-demote-`)
 	if gamesettings.ValidateAdminName("Mary Ann") == nil {
 		t.Fatal("the test's refused name is accepted")
 	}

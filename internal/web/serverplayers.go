@@ -280,41 +280,126 @@ func playersChanged(before, after []string) i18n.Msg {
 }
 
 // offlinePlayerLists readies the rows of players who are not online for
-// their actions: whether the world takes them now, and the lists that say
-// which to offer (SPEC 8.2, 8.3).
+// their actions: whether the world takes them now, and the admin and ban
+// lists that say which to offer (SPEC 8.2, 8.3). The whitelist switch is
+// asked only while the game runs, where an online row would show its
+// buttons, so an offline row keeps their places.
 func (s *server) offlinePlayerLists(ctx context.Context, sum world.Summary, p *ServerPage) {
-	p.OfflineActions = s.playerMode(sum) != playerModeNone
-	if !p.OfflineActions || len(p.savePlayersListed()) == 0 || p.Lists.BansKnown {
+	p.OfflineActions = s.playerModeIn(sum, p.Status.State) != playerModeNone
+	l := &p.Lists
+	if !p.OfflineActions || len(p.savePlayersListed()) == 0 || l.BansKnown || l.BansUnreadable {
 		return
 	}
-	p.Lists = s.readPlayerLists(ctx, sum.ID)
+	if !l.AdminsKnown {
+		l.Admins, l.AdminsKnown = s.readNameList(sum.ID, world.ServerAdminListFile, gamesettings.ParseAdminList)
+		l.AdminsUnreadable = !l.AdminsKnown
+	}
+	l.Banned, l.BansKnown = s.readBanNames(sum.ID)
+	l.BansUnreadable = !l.BansKnown
+	if game.EditsGoLive(p.Status.State) && !l.WhitelistKept {
+		kept, err := s.game.WhitelistKept(ctx, sum.ID)
+		if err != nil {
+			s.log.Warn("read whitelist switch of the running game", "world", sum.ID, "error", err)
+		}
+		if kept {
+			l.Whitelisted, l.WhitelistKept = s.readNameList(sum.ID, world.ServerWhiteListFile, gamesettings.ParseWhitelist)
+		}
+	}
+}
+
+// readBanNames reads the ban list's names, lower-cased, as readNameList.
+func (s *server) readBanNames(id string) (map[string]bool, bool) {
+	return s.readNameList(id, world.ServerBanListFile, func(b []byte) ([]string, error) {
+		bans, err := gamesettings.ParseBanList(b)
+		return gamesettings.BanNames(bans), err
+	})
 }
 
 // offlineRow fills in what the row of a player who is not online offers.
-// Kick needs the player in the game, and the whitelist has its own place on
-// the Settings tab, so neither is here.
+// Kick needs the player in the game and the whitelist has its own place on
+// the Settings tab, so their places are kept empty (OfflineSlots).
 func (p ServerPage) offlineRow(r *ServerPlayer) {
 	key := strings.ToLower(r.Name)
 	r.World = p.World.ID
-	r.Admin, r.AdminKnown = p.Lists.Admins[key], p.Lists.AdminsKnown
+	r.Admin, r.AdminKnown, r.AdminListUnreadable = p.Lists.Admins[key], p.Lists.AdminsKnown, p.Lists.AdminsUnreadable
 	r.Banned, r.BansKnown = p.Lists.Banned[key], p.Lists.BansKnown
-	r.Acts = p.OfflineActions && p.FactsKnown() && r.Name != game.Mask && gamesettings.ValidateAdminName(r.Name) == nil &&
-		(r.AdminKnown || r.BansKnown)
+	r.Whitelist, r.Whitelisted = p.Lists.WhitelistKept, p.Lists.Whitelisted[key]
+	r.Acts = p.offlineMayAct(r.Name) && (r.AdminKnown || r.BansKnown)
 }
 
-// OfflineAtOnce are the actions of a row of a player who is not online that
-// act at once: the admin change, then Unban when they are banned.
+// offlineMayAct reports whether a row for name could offer actions, the
+// lists aside.
+func (p ServerPage) offlineMayAct(name string) bool {
+	return p.OfflineActions && p.FactsKnown() && name != game.Mask && gamesettings.ValidateAdminName(name) == nil
+}
+
+// offlineActs reports whether any shown row of a player who is not online
+// could act, so the panel says why a list's buttons are missing.
+func (p ServerPage) offlineActs() bool {
+	for _, r := range p.mergedPlayers() {
+		if !r.Online && p.offlineMayAct(r.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+// BanListUnreadable says the rows offer no Ban or Unban because the ban
+// list could not be read (SPEC 8.2, 8.3).
+func (p ServerPage) BanListUnreadable() bool {
+	return p.Lists.BansUnreadable && p.offlineActs()
+}
+
+// OfflineAtOnce is the admin change of a row of a player who is not online.
 func (r ServerPlayer) OfflineAtOnce() []PlayerPost {
-	out := r.AtOnce()
-	if r.BansKnown && r.Banned {
-		out = append(out, PlayerPost{Path: playerPath(r.World, string(game.PlayerUnban)), Name: r.Name, Return: PathServer,
-			ID: idPlayerUnban + r.Name, Word: i18n.M("players.row.unban")})
+	var out []PlayerPost
+	for _, a := range r.AtOnce() {
+		if !strings.HasPrefix(a.ID, idPlayerWLAdd) && !strings.HasPrefix(a.ID, idPlayerWLRemove) {
+			out = append(out, a)
+		}
 	}
 	return out
 }
 
-// OfflineBan is true when the row offers Ban, which confirms first.
-func (r ServerPlayer) OfflineBan() bool { return r.BansKnown && !r.Banned }
+// OfflineSlots are the words of the buttons an online row would show that
+// this row cannot: the whitelist change and Kick. They are kept as empty
+// places, so Ban and Unban sit where an online row's Ban does (DESIGN 6,
+// "Controls stay put").
+func (r ServerPlayer) OfflineSlots() []i18n.Msg {
+	var out []i18n.Msg
+	switch {
+	case !r.Whitelist:
+	case r.Whitelisted:
+		out = append(out, i18n.M("server.players.whitelist_remove"))
+	default:
+		out = append(out, i18n.M("server.players.whitelist_add"))
+	}
+	return append(out, i18n.M("server.players.kick"))
+}
+
+// OfflineBan is true when the row offers Ban, which confirms first;
+// OfflineUnban when it offers Unban in Ban's place.
+func (r ServerPlayer) OfflineBan() bool   { return r.BansKnown && !r.Banned }
+func (r ServerPlayer) OfflineUnban() bool { return r.BansKnown && r.Banned }
+
+// UnbanPost is the row's Unban, which acts at once.
+func (r ServerPlayer) UnbanPost() PlayerPost {
+	return PlayerPost{Path: playerPath(r.World, string(game.PlayerUnban)), Name: r.Name, Return: PathServer,
+		ID: idPlayerUnban + r.Name, Word: i18n.M("players.row.unban")}
+}
+
+// NoteIDs are the ids of the panel's notes that say why a list's buttons
+// are missing from this row, for aria-describedby; "" when none is.
+func (r ServerPlayer) NoteIDs() string {
+	var ids []string
+	if r.AdminListUnreadable {
+		ids = append(ids, "server-players-adminlist")
+	}
+	if !r.BansKnown {
+		ids = append(ids, "server-players-banlist")
+	}
+	return strings.Join(ids, " ")
+}
 
 // idPlayerUnban starts the id of an Unban button in a player's row.
 const idPlayerUnban = "pa-unban-"

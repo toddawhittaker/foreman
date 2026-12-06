@@ -37,5 +37,6 @@
   "players.ban.snapshot_first": "先为该世界的设置创建快照。游戏未运行，因此由 Foreman 自行写入封禁列表。",
   "players.error.list_broken": "未在 {world} 中更改 {name}：该世界的列表文件无法读取。请在该世界的“游戏设置”标签页中修复。",
   "players.row.unban": "解封",
-  "players.row.banned": "已封禁"
+  "players.row.banned": "已封禁",
+  "players.row.banlist_unreadable": "Foreman 无法读取封禁列表 server-banlist.json，因此不为不在线的玩家提供“封禁”和“解封”。详情见 Foreman 的日志。"
 }

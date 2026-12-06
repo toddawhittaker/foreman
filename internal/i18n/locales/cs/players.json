@@ -37,5 +37,6 @@
   "players.ban.snapshot_first": "Nejprve se pořídí snímek nastavení světa. Hra neběží, takže seznam zabanovaných zapíše Foreman sám.",
   "players.error.list_broken": "Hráč {name} nebyl ve světě {world} změněn: soubor seznamu světa nelze přečíst. Opravit ho lze na kartě Nastavení hry daného světa.",
   "players.row.unban": "Odbanovat",
-  "players.row.banned": "Zabanován"
+  "players.row.banned": "Zabanován",
+  "players.row.banlist_unreadable": "Foreman nemůže přečíst seznam zabanovaných server-banlist.json, proto nejsou pro hráče offline nabídnuty možnosti „Zabanovat“ a „Odbanovat“. Podrobnosti jsou v protokolu Foremanu."
 }

@@ -37,5 +37,6 @@
   "players.ban.snapshot_first": "Prendre d’abord un instantané des paramètres du monde. Le jeu ne tourne pas, donc Foreman écrit lui-même la liste des bannis.",
   "players.error.list_broken": "{name} n’a pas été modifié sur {world} : le fichier de liste du monde est illisible. Corrigez-le dans l’onglet Paramètres du jeu du monde.",
   "players.row.unban": "Débannir",
-  "players.row.banned": "Banni"
+  "players.row.banned": "Banni",
+  "players.row.banlist_unreadable": "Foreman ne peut pas lire la liste des bannis, server-banlist.json, donc « Bannir » et « Débannir » ne sont pas proposés pour les joueurs hors ligne. Les détails figurent dans le journal de Foreman."
 }

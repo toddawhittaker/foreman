@@ -1083,9 +1083,10 @@ type PlayerLists struct {
 	Whitelisted   map[string]bool
 	// Banned holds the ban list's names, lower-cased, for the rows of
 	// players who are not online; BansKnown is false when it was not read
-	// or could not be.
-	Banned    map[string]bool
-	BansKnown bool
+	// or could not be, and BansUnreadable says it could not be.
+	Banned         map[string]bool
+	BansKnown      bool
+	BansUnreadable bool
 }
 
 // PlayerRow is one row of the players table.
@@ -1129,7 +1130,7 @@ func (t PlayerTable) rows(p ServerPage) []PlayerRow {
 // AdminListUnreadable says the players panel's rows offer no Make admin or
 // Remove admin because the admin list could not be read (SPEC 8.2, 8.3).
 func (p ServerPage) AdminListUnreadable() bool {
-	return p.Lists.AdminsUnreadable && slices.ContainsFunc(p.PlayerRows(), func(r PlayerRow) bool { return r.Actions })
+	return p.Lists.AdminsUnreadable && (slices.ContainsFunc(p.PlayerRows(), func(r PlayerRow) bool { return r.Actions }) || p.offlineActs())
 }
 
 // PlayerRows are the rows of the table the page shows.
@@ -1209,10 +1210,8 @@ func (s *server) readPlayerLists(ctx context.Context, id string) PlayerLists {
 	var l PlayerLists
 	l.Admins, l.AdminsKnown = s.readNameList(id, world.ServerAdminListFile, gamesettings.ParseAdminList)
 	l.AdminsUnreadable = !l.AdminsKnown
-	l.Banned, l.BansKnown = s.readNameList(id, world.ServerBanListFile, func(b []byte) ([]string, error) {
-		bans, err := gamesettings.ParseBanList(b)
-		return gamesettings.BanNames(bans), err
-	})
+	l.Banned, l.BansKnown = s.readBanNames(id)
+	l.BansUnreadable = !l.BansKnown
 	kept, err := s.game.WhitelistKept(ctx, id)
 	if err != nil {
 		s.log.Warn("read whitelist switch of the running game", "world", id, "error", err)

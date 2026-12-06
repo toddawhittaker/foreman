@@ -195,6 +195,45 @@ test("a player who is not online is made admin, banned and unbanned from their r
   await checkPage(page);
 });
 
+// DESIGN 6, "Controls stay put": when its player leaves, Ban does not slide into Kick's place.
+// The offline row keeps Kick's place, at the same spot and size, with Ban right after it. (The
+// name column's width follows the summary's words, which can wrap the row's buttons either way.)
+test("Ban stays after Kick's place when its player leaves", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
+  await createAdmin(page);
+  seedWorld(foreman, {});
+  writeRecord(foreman, [{ name: "carol", hours: 2 }]);
+  await fakeGame!.call("/image", { ref: image21, on: true });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start server" }).click();
+  await expect(page.locator("main h1 .state")).toHaveText("Running", live);
+  await fakeGame!.call("/join", { name: container, player: "carol" });
+  await expect(rows(page).nth(0).locator(".badge--online")).toHaveText("Online", live);
+  await page.locator("#ps-carol").click();
+  // Each action's place, left offset and width from the row, in order.
+  const places = () =>
+    page.locator("#pd-carol > .actions > a, #pd-carol > .actions > span, #pd-carol > .actions > form > button").evaluateAll((els) => {
+      const row = document.getElementById("pd-carol")!.getBoundingClientRect();
+      return els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { text: e.textContent!.trim(), x: Math.round(r.x - row.x), width: Math.round(r.width) };
+      });
+    });
+  const online = await places();
+  expect(online.map((p) => p.text)).toEqual(["Make admin carol", "Kick carol", "Ban carol"]);
+
+  await fakeGame!.call("/leave", { name: container, player: "carol" });
+  await expect(panel(page).locator(".badge--online")).toHaveCount(0, live);
+  if ((await page.locator("#pd-carol").getAttribute("open")) === null) await page.locator("#ps-carol").click();
+  await expect(page.locator("#pa-ban-carol")).toBeVisible();
+  const offline = await places();
+  expect(offline.map((p) => p.text)).toEqual(["Make admin carol", "Kick", "Ban carol"]);
+  // Make admin and Kick's place keep their spots and sizes; Ban keeps its size, after them.
+  expect(offline.slice(0, 2).map(({ x, width }) => ({ x, width }))).toEqual(online.slice(0, 2).map(({ x, width }) => ({ x, width })));
+  expect(offline[2].width).toBe(online[2].width);
+  await expect(page.locator("#pd-carol .button-slot")).toHaveAttribute("aria-hidden", "true");
+  await checkPage(page);
+});
+
 // Decision 2026-11-29: a list made for an older save still shows on the Server page, with a short
 // note of the moment it is true for; while a read of the newer save runs, the list stays and says so.
 test.describe("a list from an older save", () => {

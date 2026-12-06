@@ -29,6 +29,7 @@
   "players.kick.will_disconnect": "5ac04c9c",
   "players.reason.hint": "d4280d28",
   "players.reason.label": "f81ab834",
+  "players.row.banlist_unreadable": "1e04131b",
   "players.row.banned": "05eb2107",
   "players.row.unban": "25fb5989",
   "players.undo.ban": "20b74201",

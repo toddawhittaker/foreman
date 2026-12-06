@@ -37,5 +37,6 @@
   "players.ban.snapshot_first": "Take a snapshot of the world's settings first. The game is not running, so Foreman writes the ban list itself.",
   "players.error.list_broken": "{name} was not changed on {world}: the world's list file cannot be read. Fix it on the world's Game settings tab.",
   "players.row.unban": "Unban",
-  "players.row.banned": "Banned"
+  "players.row.banned": "Banned",
+  "players.row.banlist_unreadable": "Foreman cannot read the ban list, server-banlist.json, so Ban and Unban are not offered for players who are not online. The details are in Foreman's log."
 }

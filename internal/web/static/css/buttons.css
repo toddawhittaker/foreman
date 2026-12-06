@@ -495,3 +495,9 @@ td > a:not(.button) {
   }
 }
 }
+
+/* An empty place kept for a button that is not offered now, so the buttons
+   after it do not move (DESIGN 6, "Controls stay put"). */
+.button-slot {
+  visibility: hidden;
+}
