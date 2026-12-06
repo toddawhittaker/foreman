@@ -597,18 +597,17 @@ func (s *server) handlePlan(w http.ResponseWriter, r *http.Request, u store.User
 		s.fail(w, r, "turn the plan into a change", err)
 		return
 	}
-	// The installed picks leave the saved ones and other changes clear the
-	// pins they make stale; a refused request keeps them all, and so do
-	// picks this plan did not install (SPEC 9.14).
-	dropPicks := func(ctx context.Context) { s.settlePicks(ctx, sum.ID, f, p.Plan.Changes) }
+	// The installed picks leave the saved ones and every change clears the
+	// pins it makes stale; a refused request keeps them all (SPEC 9.14).
+	settle := func(ctx context.Context) { s.settlePicks(ctx, sum.ID, f, p.Plan.Changes) }
 	if p.StepFoot() {
 		// Step 2's install: the Mods tab shows its progress, then goes on
 		// to step 3 (SPEC 5.6). The active world too, as a first world is:
 		// the wizard lands where its button says, not on the Server page.
-		s.beginTo(w, r, modsPath(sum.ID)+flowResultQuery, []string{sum.ID}, true, s.modActionThen(sum.ID, actor(u), op, stop, unused, p.shownResult(), dropPicks))
+		s.beginTo(w, r, modsPath(sum.ID)+flowResultQuery, []string{sum.ID}, true, s.modActionThen(sum.ID, actor(u), op, stop, unused, p.shownResult(), settle))
 		return
 	}
-	s.applyModsThen(w, r, u, sum, op, stop, unused, p.shownResult(), dropPicks)
+	s.applyModsThen(w, r, u, sum, op, stop, unused, p.shownResult(), settle)
 }
 
 // confirmProblems marks the boxes the plan needs that f leaves unticked:
@@ -668,24 +667,23 @@ func (p ModPlanPage) shownResult() modResult {
 	return shown
 }
 
-// settlePicks updates the saved picks once a change has gone through. An
-// install's mods leave the picks, and so do the mods its review took out,
-// which the admin turned down (SPEC 5.12, 9.14). Any other change, such as
-// an upload or a version chosen by hand, clears the pin of each mod whose
-// release it set and keeps the pick, so a later review does not go back to
-// the old pin (SPEC 9.14).
+// settlePicks updates the saved picks once a change has gone through. Every
+// change, an install's dependencies included, clears the pin of each mod
+// whose release it set, so a later review does not go back to the old pin.
+// An install's named mods then leave the picks, and so do the mods its
+// review took out, which the admin turned down (SPEC 5.12, 9.14).
 func (s *server) settlePicks(ctx context.Context, id string, f planForm, changes []mods.Change) {
+	pins := map[string]string{}
+	for _, c := range changes {
+		switch c.Action {
+		case mods.ActInstall, mods.ActUpgrade, mods.ActDowngrade:
+			pins[c.Name] = ""
+		}
+	}
+	if err := s.store.SetModPlanVersions(ctx, id, pins); err != nil {
+		s.log.Warn("clear the pins of changed mods", "world", id, "error", err)
+	}
 	if f.Kind != mods.KindInstall {
-		pins := map[string]string{}
-		for _, c := range changes {
-			switch c.Action {
-			case mods.ActInstall, mods.ActUpgrade, mods.ActDowngrade:
-				pins[c.Name] = ""
-			}
-		}
-		if err := s.store.SetModPlanVersions(ctx, id, pins); err != nil {
-			s.log.Warn("clear the pins of changed mods", "world", id, "error", err)
-		}
 		return
 	}
 	for _, name := range slices.Concat(f.Names, f.Dropped) {

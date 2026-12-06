@@ -96,6 +96,32 @@ func TestUploadClearsThePin(t *testing.T) {
 	}
 }
 
+// An install that brings in a pinned pick as a dependency clears that pick's
+// pin too, so the next review does not go back to the old pin (SPEC 9.14).
+func TestInstalledDependencyClearsThePin(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("flib", "0.12.9")
+	g.portal.AddZip("flib", "0.12.10")
+	g.portal.AddZip("krastorio", "1.0.0", "flib")
+	id := g.world20("Base")
+	g.pick(id, "flib")
+	if err := g.store.SetModPlanVersions(context.Background(), id, map[string]string{"flib": "0.12.9"}); err != nil {
+		t.Fatal(err)
+	}
+	plan := modsPath(id) + "/plan"
+	_, body := g.getStatus(plan + "?kind=install&name=krastorio")
+	g.wantRedirectTo(PathServerResult, g.post(plan, planValues(t, body)))
+	if err := g.waitResult(id, game.AuditMods); err != nil {
+		t.Fatal(err)
+	}
+	if !g.hasFile(id, "flib_0.12.10.zip") {
+		t.Fatal("the install did not bring in flib 0.12.10")
+	}
+	if got := g.pinOf(id, "flib"); got != "" {
+		t.Errorf("flib still pinned to %q after the install brought it in", got)
+	}
+}
+
 // A version changed by hand on the Mods tab clears that mod's saved pin too
 // (SPEC 9.14).
 func TestChangeVersionClearsThePin(t *testing.T) {
