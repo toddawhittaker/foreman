@@ -76,14 +76,19 @@ func TestOfflinePlayerActionsWriteTheListsWhileStopped(t *testing.T) {
 	if sent := g.playerCommands(id); len(sent) != 0 {
 		t.Errorf("sent %q to a game that is not running", sent)
 	}
-	saves := 0
+	var details []string
 	for _, e := range g.audit() {
 		if e.Action == game.AuditSettingsSave {
-			saves++
+			details = append(details, e.Detail)
 		}
 	}
-	if saves != 4 {
-		t.Errorf("%d settings saves audited, want 4", saves)
+	// Each entry names the player action, as a live one records it (SPEC 12.9).
+	want := []string{
+		"server-banlist.json: unban bob", "server-banlist.json: ban bob: griefing",
+		"server-adminlist.json: demote carol", "server-adminlist.json: promote bob",
+	}
+	if strings.Join(details, "|") != strings.Join(want, "|") {
+		t.Errorf("settings saves audited %q, want %q", details, want)
 	}
 	// The last result shows as Done with Undo (DESIGN 8.12).
 	if body := g.get(PathServer); !strings.Contains(body, "bob is unbanned from Base.") {

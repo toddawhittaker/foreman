@@ -31,6 +31,11 @@ type SettingsChange struct {
 	// SeenHash is the Hash of world.ConfigRead when the page showed the diff,
 	// empty for a file that did not exist then.
 	SeenHash string
+	// Detail is the player action this change makes, such as "ban bob:
+	// griefing", for the audit entry, as a live player action records it
+	// (SPEC 12.9); empty for a settings form save. The world's secrets are
+	// masked in it.
+	Detail string
 }
 
 // SettingsResult says what a saved change needs next.
@@ -96,6 +101,7 @@ func (c *Controller) SaveSettings(ctx context.Context, id string, by Actor, chan
 	}
 	var files, saved, live, commands []string
 	var cfg []world.ConfigChange
+	auditText := func() string { return strings.Join(files, ", ") }
 	for _, ch := range changes {
 		wc := world.ConfigChange{File: ch.File, Data: ch.Data, SeenHash: ch.SeenHash}
 		files = append(files, ch.File)
@@ -118,8 +124,17 @@ func (c *Controller) SaveSettings(ctx context.Context, id string, by Actor, chan
 		}
 		cfg = append(cfg, wc)
 	}
+	if details := settingsDetails(changes); details != "" {
+		// A player chooses their own name, and a reason is free text, so the
+		// world's secrets are masked; when they cannot be read, only the
+		// files are named.
+		if secrets, err := c.settingsSecrets(id); err == nil {
+			text := auditText() + ": " + Redact(details, secrets...)
+			auditText = func() string { return text }
+		}
+	}
 	snap, err := c.worlds.SaveSettingsHeld(id, cfg, by.Username, func() error {
-		return c.audit(ctx, by, AuditSettingsSave, id, strings.Join(files, ", "))
+		return c.audit(ctx, by, AuditSettingsSave, id, auditText())
 	})
 	if err != nil {
 		return SettingsResult{}, err
@@ -135,6 +150,17 @@ func (c *Controller) SaveSettings(ctx context.Context, id string, by Actor, chan
 		Live:          len(live) > 0,
 		Snapshot:      snap,
 	}, nil
+}
+
+// settingsDetails joins the changes' player actions for the audit entry.
+func settingsDetails(changes []SettingsChange) string {
+	var out []string
+	for _, ch := range changes {
+		if ch.Detail != "" {
+			out = append(out, ch.Detail)
+		}
+	}
+	return strings.Join(out, "; ")
 }
 
 // checkSettings refuses a new file that fails the checks of SPEC 11.2, before

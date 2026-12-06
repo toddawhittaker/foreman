@@ -460,3 +460,21 @@ func TestSaveAdminListWithNoChangeSendsNothing(t *testing.T) {
 		}
 	}
 }
+
+// A player action saved as a list file is named in the audit entry, as a
+// live one is, with the world's secrets masked (SPEC 12.9, 14.8).
+func TestSaveSettingsDetailNamesThePlayerAction(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.settingsWorld("Stopped")
+	_, err := r.c.SaveSettings(context.Background(), id, admin, []SettingsChange{{
+		File: world.ServerBanListFile, Data: []byte(`[{"username": "bob", "reason": "said old-secret"}]`),
+		SeenHash: r.seen(id, world.ServerBanListFile), Detail: "ban bob: said old-secret",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := r.audit.list()
+	if len(entries) != 1 || entries[0].Detail != world.ServerBanListFile+": ban bob: said ••••" {
+		t.Fatalf("audit %+v", entries)
+	}
+}

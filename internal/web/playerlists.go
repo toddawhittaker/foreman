@@ -75,7 +75,11 @@ func (s *server) editPlayerList(ctx context.Context, sum world.Summary, by game.
 	if err != nil || !changed {
 		return err
 	}
-	_, err = s.game.SaveSettings(ctx, sum.ID, by, []game.SettingsChange{{File: file, Data: next, SeenHash: read.Hash}})
+	detail := string(action) + " " + name
+	if reason != "" {
+		detail += ": " + reason
+	}
+	_, err = s.game.SaveSettings(ctx, sum.ID, by, []game.SettingsChange{{File: file, Data: next, SeenHash: read.Hash, Detail: detail}})
 	return err
 }
 
