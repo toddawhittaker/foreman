@@ -29,6 +29,7 @@
   "audit.action.settings-save": "已保存游戏设置",
   "audit.action.snapshot": "已创建快照",
   "audit.action.snapshot-delete": "已删除快照",
+  "audit.action.save-delete": "已删除存档",
   "audit.action.snapshot-retention-set": "已更改快照保留设置",
   "audit.action.start": "服务器已启动",
   "audit.action.start-refused": "启动被拒绝",

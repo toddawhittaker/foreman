@@ -471,36 +471,39 @@ func TestLoadsNext(t *testing.T) {
 	}
 }
 
-// DESIGN 8.3: the Load next buttons share one column, after Saved, so they
-// line up whatever the names' lengths, and the column has a header.
+// DESIGN 8.3: the Load next and Delete buttons share one column, after
+// Saved, so they line up whatever the names' lengths, and the column has a
+// header.
 func TestSavesButtonsHaveTheirOwnColumn(t *testing.T) {
 	hn := newHarness(t, nil)
 	c := hn.signIn()
 	id, _ := savesWorld(t, hn)
 	body := hn.get("/worlds/"+id+"/saves", withCookie(c)).Body.String()
-	wantIn(t, "header", body, `<th scope="col" class="visually-hidden" role="columnheader">Load next</th></tr>`)
+	wantIn(t, "header", body, `<th scope="col" class="visually-hidden" role="columnheader">Actions</th></tr>`)
 	row := saveRow(t, body, "old.zip")
 	nameCell := row[:strings.Index(row, "</td>")]
 	if strings.Contains(nameCell, "<button") {
 		t.Errorf("the button is still in the name cell:\n%s", nameCell)
 	}
-	if !strings.HasSuffix(strings.TrimSpace(row[:strings.LastIndex(row, "</td>")]), "</button>") {
-		t.Errorf("the button is not in the row's last cell:\n%s", row)
+	last := row[strings.LastIndex(row, "<td"):]
+	if !strings.Contains(last, "<button") || !strings.Contains(last, `/delete"`) {
+		t.Errorf("the buttons are not in the row's last cell:\n%s", row)
 	}
 }
 
-// DESIGN 8.3: the button cell has its own class, and a row with no button has
-// a truly empty cell, so the phone layout can collapse it; a world a newer
+// DESIGN 8.3: the button cell has its own class; the newest row, which
+// already loads next, has only Delete (SPEC 5.11). A row with no button has a
+// truly empty cell, so the phone layout can collapse it; a world a newer
 // Foreman wrote has no button cells at all.
 func TestSavesButtonCell(t *testing.T) {
 	hn := newHarness(t, nil)
 	c := hn.signIn()
 	id, dir := savesWorld(t, hn)
 	body := hn.get("/worlds/"+id+"/saves", withCookie(c)).Body.String()
-	if row := saveRow(t, body, "new.zip"); !strings.Contains(row, `<td role="cell" class="save-load" data-label=""></td>`) {
-		t.Errorf("the newest row's button cell is not empty:\n%s", row)
+	if row := saveRow(t, body, "new.zip"); !strings.Contains(row, `<td role="cell" class="save-load" data-label=""><div class="row-actions"><a class="button button--remove"`) || strings.Contains(row, "<button") {
+		t.Errorf("the newest row's button cell:\n%s", row)
 	}
-	if row := saveRow(t, body, "old.zip"); !strings.Contains(row, `<td role="cell" class="save-load" data-label=""><button `) {
+	if row := saveRow(t, body, "old.zip"); !strings.Contains(row, `<td role="cell" class="save-load" data-label=""><div class="row-actions"><button `) {
 		t.Errorf("the older row's button cell:\n%s", row)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "world.json"), []byte(`{"format_version": 9, "name": "Future"}`), 0o600); err != nil {

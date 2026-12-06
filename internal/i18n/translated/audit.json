@@ -25,6 +25,7 @@
   "audit.action.restart-schedule-set": "5868cfb9",
   "audit.action.restore": "4fb24ea3",
   "audit.action.rollback": "8a81c4ef",
+  "audit.action.save-delete": "432d0613",
   "audit.action.save-upload-limit-set": "c51048e8",
   "audit.action.settings-save": "727472ab",
   "audit.action.snapshot": "9a2de8b2",

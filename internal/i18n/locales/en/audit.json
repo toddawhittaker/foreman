@@ -29,6 +29,7 @@
   "audit.action.settings-save": "Game settings saved",
   "audit.action.snapshot": "Snapshot taken",
   "audit.action.snapshot-delete": "Snapshot deleted",
+  "audit.action.save-delete": "Save deleted",
   "audit.action.snapshot-retention-set": "Snapshot retention changed",
   "audit.action.start": "Server started",
   "audit.action.start-refused": "Start refused",

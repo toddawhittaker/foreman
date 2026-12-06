@@ -29,6 +29,7 @@
   "audit.action.settings-save": "Paramètres du jeu enregistrés",
   "audit.action.snapshot": "Instantané pris",
   "audit.action.snapshot-delete": "Instantané supprimé",
+  "audit.action.save-delete": "Sauvegarde supprimée",
   "audit.action.snapshot-retention-set": "Conservation des instantanés modifiée",
   "audit.action.start": "Serveur démarré",
   "audit.action.start-refused": "Démarrage refusé",

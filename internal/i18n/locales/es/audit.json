@@ -29,6 +29,7 @@
   "audit.action.settings-save": "Configuración del juego guardada",
   "audit.action.snapshot": "Instantánea tomada",
   "audit.action.snapshot-delete": "Instantánea borrada",
+  "audit.action.save-delete": "Partida guardada borrada",
   "audit.action.snapshot-retention-set": "Retención de instantáneas cambiada",
   "audit.action.start": "Servidor iniciado",
   "audit.action.start-refused": "Inicio rechazado",

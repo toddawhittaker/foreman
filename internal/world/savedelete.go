@@ -1,0 +1,91 @@
+package world
+
+import (
+	"errors"
+	"io/fs"
+	"path"
+	"strings"
+)
+
+// ReasonSaveDelete is the reason of the snapshot taken before a save is
+// deleted (SPEC 5.11, 6.2).
+const ReasonSaveDelete Reason = "save-delete"
+
+// LabelBeforeSaveDelete labels that snapshot.
+const LabelBeforeSaveDelete = "Before save delete"
+
+// Refusals of a save delete (SPEC 5.11).
+var (
+	// ErrSaveInUse is the save the running game loaded.
+	ErrSaveInUse = errors.New("the running game loaded this save, so it cannot be deleted. Stop the game first")
+	// ErrSaveLoadUnknown is a running game whose loaded save Foreman cannot
+	// tell, so any save may be the one.
+	ErrSaveLoadUnknown = errors.New("Foreman cannot tell which save the running game loaded. Stop the game first") //nolint:staticcheck // starts with the product's name
+	// ErrSaveWriting is a save the game is still writing.
+	ErrSaveWriting = errors.New("the game is still writing this save, so it cannot be deleted")
+)
+
+// RunningSave says whether the world's game is running and, if so, which
+// save it loaded; loaded is "" when that is not known.
+type RunningSave func() (loaded string, running bool)
+
+// DeleteSave removes one save from a world's saves folder (SPEC 5.11). It
+// holds the world, refuses a save still being written and the save the
+// running game loaded, takes the automatic snapshot SPEC 6.2 requires,
+// calls audit, and only then removes the file. A failure before the
+// removal leaves the save where it was. name is only ever a file name in
+// the world's saves folder.
+func (m *Manager) DeleteSave(id, name, by string, running RunningSave, audit func() error) (Snapshot, error) {
+	if strings.HasSuffix(name, tempSaveSuffix) && plainSaveName(name) {
+		return Snapshot{}, ErrSaveWriting
+	}
+	if !ValidSaveName(name) {
+		return Snapshot{}, ErrSaveNotFound
+	}
+	unlock, err := m.Lock(id)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	defer unlock()
+	root, err := m.OpenWorld(id)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	defer func() { _ = root.Close() }()
+	if _, err := readChangeable(root); err != nil {
+		return Snapshot{}, err
+	}
+	file := path.Join(SavesDir, name)
+	info, err := root.Lstat(file)
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && !info.Mode().IsRegular()) {
+		return Snapshot{}, ErrSaveNotFound
+	}
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if loaded, on := running(); on {
+		switch loaded {
+		case "":
+			return Snapshot{}, ErrSaveLoadUnknown
+		case name:
+			return Snapshot{}, ErrSaveInUse
+		}
+	}
+	snap, err := m.AutoSnapshot(id, ReasonSaveDelete, LabelBeforeSaveDelete, by)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if err := audit(); err != nil {
+		return Snapshot{}, err
+	}
+	if err := m.checkSnapshotFirst(id, snap); err != nil {
+		return Snapshot{}, err
+	}
+	if err := m.changeableNow(root); err != nil {
+		return Snapshot{}, err
+	}
+	if err := root.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return Snapshot{}, err
+	}
+	return snap, nil
+}

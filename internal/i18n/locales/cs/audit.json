@@ -29,6 +29,7 @@
   "audit.action.settings-save": "Nastavení hry uloženo",
   "audit.action.snapshot": "Snímek pořízen",
   "audit.action.snapshot-delete": "Snímek smazán",
+  "audit.action.save-delete": "Uložená hra smazána",
   "audit.action.snapshot-retention-set": "Uchovávání snímků změněno",
   "audit.action.start": "Server spuštěn",
   "audit.action.start-refused": "Spuštění odmítnuto",
