@@ -315,9 +315,10 @@ Cheap to change.
 - **Real game**: Go integration tests behind the `game` build tag run
   against a real `factoriotools/factorio` container (`make test-game`),
   and a Playwright scenario runs against the real 2.1 image (`make
-  e2e-game`). They run on demand and before every epic pull request that
-  touches server control, world switching, snapshots, mods or game versions
-  (docs/WORKFLOW.md, "Real-game check"), not on every task, because the images are
+  e2e-game`). An epic that touches server control, world switching,
+  snapshots, mods or game versions runs its new real-game tests and `make
+  e2e-game`; the full `make test-game` runs before each release
+  (docs/WORKFLOW.md, "Real-game check"). None run on every task, because the images are
   large and each start takes tens of seconds.
 - **In CI**: parallel jobs that together are `make ci`, with `make
   verify` split into `vet`, `lint` and `test` so its slow parts do not
