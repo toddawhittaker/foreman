@@ -233,6 +233,7 @@
   "worlds.snapshots.bulk.item_failed": "{world}: \"{label}\", taken {when}. The last try failed: {failure}",
   "worlds.snapshots.bulk.leaves": "Leave the worlds and every snapshot you did not tick as they are.",
   "worlds.snapshots.bulk.none_deleted": "Nothing was deleted. Each snapshot below says why.",
+  "worlds.snapshots.bulk.changed": "The automatic snapshots changed since you saw this page, so nothing was deleted. This is the new selection; check it, then confirm again.",
   "worlds.snapshots.bulk.nothing_deleted_unticked": "Nothing was deleted: nothing is ticked.",
   "worlds.snapshots.bulk.nothing_ticked": "Nothing is ticked. Go back, tick the snapshots to delete, then choose Delete selected.",
   "worlds.snapshots.bulk.question": {

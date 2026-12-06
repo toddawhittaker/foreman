@@ -233,6 +233,7 @@
   "worlds.snapshots.bulk.item_failed": "{world}: „{label}“, erstellt am {when}. Der letzte Versuch ist fehlgeschlagen: {failure}",
   "worlds.snapshots.bulk.leaves": "Die Welten und alle nicht angehakten Snapshots bleiben unverändert.",
   "worlds.snapshots.bulk.none_deleted": "Es wurde nichts gelöscht. Unten steht bei jedem Snapshot der Grund.",
+  "worlds.snapshots.bulk.changed": "Die automatischen Snapshots haben sich geändert, seit du diese Seite gesehen hast, daher wurde nichts gelöscht. Das ist die neue Auswahl; prüfe sie und bestätige dann erneut.",
   "worlds.snapshots.bulk.nothing_deleted_unticked": "Es wurde nichts gelöscht: Nichts ist angehakt.",
   "worlds.snapshots.bulk.nothing_ticked": "Nichts ist angehakt. Geh zurück, hake die zu löschenden Snapshots an und wähle dann „Ausgewählte löschen“.",
   "worlds.snapshots.bulk.question": {

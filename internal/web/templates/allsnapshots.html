@@ -1,6 +1,6 @@
 {{define "title"}}{{t "worlds.allsnapshots.title"}}{{end}}
 
-{{define "scripts"}}<script src="{{static "ticks.js"}}" defer></script>{{end}}
+{{define "scripts"}}<script src="{{static "ticks.js"}}" defer></script><script src="{{static "snapshotrule.js"}}" defer></script>{{end}}
 
 {{define "head-crumb"}}<p class="eyebrow">{{t "common.nav.snapshots"}}</p>{{end}}
 {{define "head-title"}}{{t "worlds.allsnapshots.title"}}{{end}}
@@ -11,6 +11,10 @@
 
 {{- if .Groups}}
 <form method="post" action="{{.BulkPath}}" class="panel" aria-labelledby="list-heading">
+  {{- /* With script, the rule is posted in place of the names it covers (snapshotrule.js); without, every ticked box is posted by name. */}}
+  {{- with .Rule}}
+  <input type="hidden" name="rule" value="{{.}}" disabled data-rule>
+  {{- end}}
   {{- /* One shortcut ticks every world's automatic snapshots; the world headings carry only the world and its size, so the page has one such button. */}}
   <div class="group__head">
     <h2 id="list-heading">{{t "worlds.allsnapshots.list"}}</h2>
@@ -45,7 +49,7 @@
         {{- range .Rows}}
         <tr role="row">
           <td role="cell">
-            <label class="check"><input type="checkbox" name="snap" value="{{$.Page.BulkValue .WorldID .Name}}"{{if .Ticked}} checked{{end}}><span class="snap-name">{{with snapReason .Snapshot}}<span class="snap-kind">{{.}}</span><br>{{end}}{{snapLabel .Snapshot}}<span class="visually-hidden"> {{tHTML "worlds.snapshots.taken_note" "when" (momentUTCSeconds .TakenAt)}}</span></span></label>
+            <label class="check"><input type="checkbox" name="snap" value="{{$.Page.BulkValue .WorldID .Name}}"{{if .Ticked}} checked{{end}}{{if .Ruled}} data-ruled{{end}}><span class="snap-name">{{with snapReason .Snapshot}}<span class="snap-kind">{{.}}</span><br>{{end}}{{snapLabel .Snapshot}}<span class="visually-hidden"> {{tHTML "worlds.snapshots.taken_note" "when" (momentUTCSeconds .TakenAt)}}</span></span></label>
             <p class="hint">{{tHTML "worlds.allsnapshots.frees" "size" (nowrap (bytes .Frees))}}</p>
             {{- /* On a phone: the age and size on one line, the rest folded under Details (DESIGN 8.3). */}}
             <p class="snap-meta"><time datetime="{{isoTime .TakenAt}}" data-age-only>{{utc .TakenAt}}</time><span>{{bytes .DiskSize}}</span></p>

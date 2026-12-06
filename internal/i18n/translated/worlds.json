@@ -393,6 +393,7 @@
   "worlds.snapshots.adds": "ff9a6fd3",
   "worlds.snapshots.adds_hint": "60482068",
   "worlds.snapshots.bulk.cancel": "52c754ab",
+  "worlds.snapshots.bulk.changed": "39d65d7c",
   "worlds.snapshots.bulk.delete_failed": "0f04b611",
   "worlds.snapshots.bulk.folders": "4ac0148d",
   "worlds.snapshots.bulk.frees": "8ec251da",

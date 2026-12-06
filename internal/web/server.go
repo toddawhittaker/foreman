@@ -98,6 +98,8 @@ type server struct {
 	previews  *previewStore
 	// drafts are the mods review page's answers (SPEC 9.14).
 	drafts *draftStore
+	// selections are the snapshot lists' posted selections (SPEC 6.12).
+	selections *selectionStore
 	// stepOne remembers which world each step 1 form made (SPEC 5.6).
 	stepOne stepOneTokens
 	account *factorioaccount.Service
@@ -183,25 +185,26 @@ func NewHandler(d Deps) (*Handler, error) {
 		}
 	}
 	s := &server{
-		cfg:       d.Config,
-		store:     d.Store,
-		favorites: d.Favorites,
-		worlds:    d.Worlds,
-		game:      d.Game,
-		releases:  d.Releases,
-		updates:   d.Updates,
-		previewer: d.Previewer,
-		previews:  newPreviewStore(now),
-		drafts:    newDraftStore(now),
-		account:   account,
-		hostData:  d.HostDataDir,
-		hostInbox: d.HostImportDir,
-		notifier:  d.Notifier,
-		scheduler: d.Scheduler,
-		runs:      newGameRuns(),
-		confirms:  newConfirmStore(now),
-		gameNets:  d.GameNets,
-		console:   newConsoleHistory(),
+		cfg:        d.Config,
+		store:      d.Store,
+		favorites:  d.Favorites,
+		worlds:     d.Worlds,
+		game:       d.Game,
+		releases:   d.Releases,
+		updates:    d.Updates,
+		previewer:  d.Previewer,
+		previews:   newPreviewStore(now),
+		drafts:     newDraftStore(now),
+		selections: newSelectionStore(now),
+		account:    account,
+		hostData:   d.HostDataDir,
+		hostInbox:  d.HostImportDir,
+		notifier:   d.Notifier,
+		scheduler:  d.Scheduler,
+		runs:       newGameRuns(),
+		confirms:   newConfirmStore(now),
+		gameNets:   d.GameNets,
+		console:    newConsoleHistory(),
 		// The player results and the settings handlers are read outside
 		// their own routes, so they exist before any route does.
 		playerResults: &playerResults{byUser: map[int64]PlayerResult{}, now: now},

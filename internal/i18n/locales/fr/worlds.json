@@ -233,6 +233,7 @@
   "worlds.snapshots.bulk.item_failed": "{world} : « {label} », créé le {when}. La dernière tentative a échoué : {failure}",
   "worlds.snapshots.bulk.leaves": "Laisser les mondes et tous les instantanés non cochés tels quels.",
   "worlds.snapshots.bulk.none_deleted": "Rien n’a été supprimé. Chaque instantané indique ci-dessous pourquoi.",
+  "worlds.snapshots.bulk.changed": "Les instantanés automatiques ont changé depuis que vous avez vu cette page, donc rien n’a été supprimé. Voici la nouvelle sélection ; vérifiez-la, puis confirmez à nouveau.",
   "worlds.snapshots.bulk.nothing_deleted_unticked": "Rien n’a été supprimé : rien n’est coché.",
   "worlds.snapshots.bulk.nothing_ticked": "Rien n’est coché. Revenez en arrière, cochez les instantanés à supprimer, puis choisissez « Supprimer la sélection ».",
   "worlds.snapshots.bulk.question": {
