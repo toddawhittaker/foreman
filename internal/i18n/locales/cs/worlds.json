@@ -313,7 +313,7 @@
   "worlds.world.delete.button": "Smazat svět",
   "worlds.world.delete.text": "Smazáním se odstraní složka světa a všechny snímky kromě posledního, který zůstane 30 dní v části „Smazané světy“, aby šlo svět obnovit.",
   "worlds.world.download_failed": "Obraz hry pro Factorio {version} se nepodařilo stáhnout. Podrobnosti jsou v protokolu Foremanu. Přepnutí na tento svět stažení zopakuje.",
-  "worlds.world.download_running": "Probíhá stahování obrazu hry pro Factorio {version} z Docker Hubu. Po opětovném načtení stránky bude vidět, kdy stahování skončí.",
+  "worlds.world.download_running": "Probíhá stahování obrazu hry pro Factorio {version} z Docker Hubu. Stránka se obnoví, až stahování skončí.",
   "worlds.world.folder": "Složka",
   "worlds.world.imported": "Svět {name} byl importován.",
   "worlds.world.imported_from": "Importováno z",

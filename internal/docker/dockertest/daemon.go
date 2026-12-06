@@ -81,6 +81,7 @@ type Daemon struct {
 	pullFail   map[string]string
 	pullGone   map[string]bool
 	pulls      []string
+	pullsHeld  bool // HoldPulls: a pull waits before it ends
 	containers []*Container
 	serial     int
 	calls      []Call
@@ -193,6 +194,15 @@ func (d *Daemon) HoldFollowers(on bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.holdFollow = on
+	d.broadcast()
+}
+
+// HoldPulls makes every pull wait before it ends, as a large download
+// does, until it is called again with false.
+func (d *Daemon) HoldPulls(on bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.pullsHeld = on
 	d.broadcast()
 }
 

@@ -301,7 +301,7 @@
   "worlds.world.delete.button": "Supprimer le monde",
   "worlds.world.delete.text": "La suppression retire le dossier du monde et tous ses instantanés sauf un dernier, qui reste 30 jours sous « Mondes supprimés » pour que le monde puisse être restauré.",
   "worlds.world.download_failed": "L’image du jeu pour Factorio {version} n’a pas pu être téléchargée. Les détails se trouvent dans le journal de Foreman. Un basculement vers ce monde relance le téléchargement.",
-  "worlds.world.download_running": "L’image du jeu pour Factorio {version} est en cours de téléchargement depuis Docker Hub. Rechargez cette page pour voir quand c’est terminé.",
+  "worlds.world.download_running": "L’image du jeu pour Factorio {version} est en cours de téléchargement depuis Docker Hub. Cette page se met à jour quand c’est terminé.",
   "worlds.world.folder": "Dossier",
   "worlds.world.imported": "{name} a été importé.",
   "worlds.world.imported_from": "Importé depuis",

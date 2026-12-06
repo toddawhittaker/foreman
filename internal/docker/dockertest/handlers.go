@@ -290,6 +290,16 @@ func (d *Daemon) pull(w http.ResponseWriter, r *http.Request) {
 	}
 	d.mu.Lock()
 	d.pulls = append(d.pulls, ref)
+	for d.pullsHeld {
+		changed := d.changed
+		d.mu.Unlock()
+		select {
+		case <-changed:
+		case <-r.Context().Done():
+			return
+		}
+		d.mu.Lock()
+	}
 	msg, fail := d.pullFail[ref]
 	gone := d.pullGone[ref]
 	if !fail && !gone {

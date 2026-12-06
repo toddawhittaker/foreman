@@ -512,12 +512,6 @@ func (s *server) handleWorld(w http.ResponseWriter, r *http.Request, u store.Use
 	if !activityPoll(r) { // the activity block's reload needs no list
 		s.fillSavePlayers(r.Context(), &p)
 	}
-	// The page reloads its activity block while an action runs; when the
-	// action has ended, it reloads whole, so the version and the rollback
-	// offer are current.
-	if activityPoll(r) && !p.Working {
-		w.Header().Set("HX-Refresh", "true")
-	}
 	p.SetupDone = p.Ready && r.URL.Query().Get(setupDoneQuery) != ""
 	p.Done = renameDone(r.URL.Query().Get("renamed"), sum.Name)
 	if p.Done.IsZero() {
@@ -527,6 +521,14 @@ func (s *server) handleWorld(w http.ResponseWriter, r *http.Request, u store.Use
 	s.clonedFacts(&p, r)
 	s.favoriteFacts(&p, r)
 	p.Restored = s.restoredToast(r)
+	// The page reloads its activity block while an action or the world's
+	// image download runs; when it has ended, it reloads whole, so the
+	// version, the rollback offer and the download note are current
+	// (SPEC 16.3).
+	p.Working = p.Working || p.Download == "running"
+	if activityPoll(r) && !p.Working {
+		w.Header().Set("HX-Refresh", "true")
+	}
 	s.page(w, r, http.StatusOK, u.Username, p)
 }
 

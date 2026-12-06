@@ -301,7 +301,7 @@
   "worlds.world.delete.button": "Borrar mundo",
   "worlds.world.delete.text": "Al borrar se eliminan la carpeta del mundo y todas sus instantáneas menos una última, que se queda 30 días en «Mundos borrados» para poder restaurar el mundo.",
   "worlds.world.download_failed": "No se pudo descargar la imagen del juego para Factorio {version}. Los detalles están en el registro de Foreman. Al cambiar a este mundo se vuelve a intentar la descarga.",
-  "worlds.world.download_running": "Se está descargando de Docker Hub la imagen del juego para Factorio {version}. Recarga esta página para ver cuándo termina.",
+  "worlds.world.download_running": "Se está descargando de Docker Hub la imagen del juego para Factorio {version}. Esta página se actualiza cuando termina.",
   "worlds.world.folder": "Carpeta",
   "worlds.world.imported": "Se importó {name}.",
   "worlds.world.imported_from": "Importado desde",

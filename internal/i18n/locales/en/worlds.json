@@ -301,7 +301,7 @@
   "worlds.world.delete.button": "Delete world",
   "worlds.world.delete.text": "Deleting removes the world's folder and every snapshot but a final one, which stays under Deleted worlds for 30 days so the world can be restored.",
   "worlds.world.download_failed": "The game image for Factorio {version} could not be downloaded. The details are in Foreman's log. A switch to this world tries the download again.",
-  "worlds.world.download_running": "Downloading the game image for Factorio {version} from Docker Hub. Reload this page to see when it ends.",
+  "worlds.world.download_running": "Downloading the game image for Factorio {version} from Docker Hub. This page updates when it ends.",
   "worlds.world.folder": "Folder",
   "worlds.world.imported": "Imported {name}.",
   "worlds.world.imported_from": "Imported from",
