@@ -188,15 +188,21 @@
       <option value="{{.}}"{{if eq . $.Preset}} selected{{end}}>{{msg ($.PresetMsg .)}}</option>
       {{- end}}
     </select>
-    <div class="inline-row preset-row">
+    {{- /* Two states share the line, laid over each other, so it is as tall as the taller in every language and
+         nothing below moves as they change (DESIGN 8.6): "[modified]" and Reset, then the note and Undo. */}}
+    <div class="preset-row">
+    <div class="inline-row preset-row__state">
       <span class="modified" id="preset-modified" data-word="{{t "mapgen.preset.modified"}}">{{if .Modified}}{{t "mapgen.preset.modified"}}{{end}}</span>
-      {{- /* Said when a preset replaced changed settings, which Undo brings back (SPEC 5.6). */}}
-      <span class="hint" id="preset-replaced" hidden>{{t "mapgen.preset.replaced"}}</span>
       {{- /* The preset, Reset and Undo share one queue, so a later choice replaces a redraw on its way and is kept (SPEC 5.6). */}}
       <button type="submit" class="button button--quiet" id="preset-reset" name="reset" value="1" formaction="{{.RefreshPath}}"
         hx-post="{{.RefreshPath}}" hx-target="#map-settings" hx-select="#map-settings" hx-select-oob="#ach-summary,#need-summary,#generate-preset" hx-swap="outerHTML" hx-sync="#preset-box:replace"{{if .AtDefaults}} hidden{{end}}>{{t "mapgen.preset.reset"}}</button>
+    </div>
+    <div class="inline-row preset-row__state">
+      {{- /* Said when a preset replaced changed settings, which Undo brings back (SPEC 5.6). */}}
+      <span class="hint" id="preset-replaced" hidden>{{t "mapgen.preset.replaced"}}</span>
       <button type="button" class="button button--quiet" id="preset-undo" hx-post="{{.RefreshPath}}" hx-target="#map-settings" hx-select="#map-settings" hx-select-oob="#ach-summary,#need-summary,#generate-preset" hx-swap="outerHTML" hx-sync="#preset-box:replace"
         data-reset-label="{{t "mapgen.preset.undo"}}" data-preset-label="{{t "mapgen.preset.undo_preset"}}" hidden>{{t "mapgen.preset.undo"}}</button>
+    </div>
     </div>
     {{- if not .PresetError.IsZero}}
     <p class="error" id="generate-preset-error"><strong>{{t "common.error.label"}}</strong> {{msg .PresetError}}</p>

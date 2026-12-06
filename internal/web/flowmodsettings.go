@@ -154,18 +154,6 @@ func (s *server) handleFlowModSettingsRead(w http.ResponseWriter, r *http.Reques
 	s.page(w, s.withWorldIcons(r, np.World.ID), http.StatusOK, u.Username, p)
 }
 
-// goOn sends the browser to another page: the script's request through
-// HX-Redirect, which loads the whole page, and a form's post through a
-// redirect.
-func goOn(w http.ResponseWriter, r *http.Request, to string) {
-	if isHTMX(r) {
-		w.Header().Set("HX-Redirect", to)
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-	http.Redirect(w, r, to, http.StatusSeeOther) //nolint:gosec // a world Foreman found, a local path segment
-}
-
 // handleFlowModSettingsFormNav sends a navigation to where the form is
 // read, such as the language menu's way back from the page a post
 // answered, to the page. It starts nothing (SPEC 14.7).

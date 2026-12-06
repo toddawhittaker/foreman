@@ -131,7 +131,7 @@
   "mapgen.preset.rail_world": "Świat kolejowy",
   "mapgen.preset.reset": "Przywróć domyślne",
   "mapgen.preset.undo": "Cofnij przywrócenie",
-  "mapgen.preset.replaced": "Zestaw ustawień zastąpił wcześniejsze zmiany.",
+  "mapgen.preset.replaced": "Zastąpiono wcześniejsze zmiany.",
   "mapgen.preset.undo_preset": "Cofnij",
   "mapgen.preview.no_image": "Foreman nie może utworzyć podglądu, ponieważ obraz gry dla Factorio {version} nie został tu pobrany. Po pobraniu obrazu można ponownie utworzyć podgląd.",
   "mapgen.resources.spots_cut": {

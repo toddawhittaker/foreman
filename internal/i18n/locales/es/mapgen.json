@@ -131,7 +131,7 @@
   "mapgen.preset.rail_world": "Mundo ferroviario",
   "mapgen.preset.reset": "Restablecer los valores por defecto",
   "mapgen.preset.undo": "Deshacer el restablecimiento",
-  "mapgen.preset.replaced": "El ajuste predefinido ha sustituido tus cambios.",
+  "mapgen.preset.replaced": "Tus cambios se han sustituido.",
   "mapgen.preset.undo_preset": "Deshacer",
   "mapgen.preview.no_image": "Foreman no puede crear una vista previa porque la imagen del juego de Factorio {version} no está descargada aquí. Descárgala y vuelve a crear la vista previa.",
   "mapgen.resources.spots_cut": {

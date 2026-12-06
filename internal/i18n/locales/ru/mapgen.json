@@ -131,7 +131,7 @@
   "mapgen.preset.rail_world": "Железнодорожный мир",
   "mapgen.preset.reset": "Сбросить к значениям по умолчанию",
   "mapgen.preset.undo": "Отменить сброс",
-  "mapgen.preset.replaced": "Шаблон заменил ваши изменения.",
+  "mapgen.preset.replaced": "Ваши изменения заменены.",
   "mapgen.preset.undo_preset": "Отменить",
   "mapgen.preview.no_image": "Foreman не может создать предпросмотр: образ игры для Factorio {version} здесь не скачан. Скачайте его, а затем создайте предпросмотр снова.",
   "mapgen.resources.spots_cut": {

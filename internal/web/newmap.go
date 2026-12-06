@@ -399,10 +399,10 @@ func (s *server) handleNewMap(w http.ResponseWriter, r *http.Request, u store.Us
 	s.page(w, r, http.StatusOK, u.Username, p)
 }
 
-// handleNewMapRead is step 4 with the form read first, for a browser
-// without script or a page that asked first. It is a post, so the
-// cross-origin check keeps another site's page from starting the run
-// (SPEC 5.6, 14.7).
+// handleNewMapRead is step 4 with its form read, for the page's own script
+// as the page loads and for the button a browser without script, or a page
+// that asked first, posts. It is a post, so the cross-origin check keeps
+// another site's page from starting the run (SPEC 5.6, 14.7).
 func (s *server) handleNewMapRead(w http.ResponseWriter, r *http.Request, u store.User) {
 	p, ok := s.newMapWorld(w, r, u)
 	if !ok {

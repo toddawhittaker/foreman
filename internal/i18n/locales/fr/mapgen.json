@@ -131,7 +131,7 @@
   "mapgen.preset.rail_world": "Monde du rail",
   "mapgen.preset.reset": "Réinitialiser",
   "mapgen.preset.undo": "Annuler la réinitialisation",
-  "mapgen.preset.replaced": "Le préréglage a remplacé vos modifications.",
+  "mapgen.preset.replaced": "Modifications remplacées.",
   "mapgen.preset.undo_preset": "Annuler",
   "mapgen.preview.no_image": "Foreman ne peut pas créer d’aperçu : l’image du jeu pour Factorio {version} n’est pas téléchargée ici. Téléchargez-la, puis créez de nouveau l’aperçu.",
   "mapgen.resources.spots_cut": {

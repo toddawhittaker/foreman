@@ -630,6 +630,7 @@ window.foremanGenerate.whenForm(() => {
     if (!undo) return;
     const had = document.activeElement === undo;
     undo.hidden = true;
+    undo.removeAttribute("aria-describedby");
     // Focus never falls to the page: Reset takes it back, or the preset while there is nothing to reset.
     const reset = document.getElementById("preset-reset");
     const next = reset && !reset.hidden ? reset : document.getElementById("generate-preset");
@@ -649,8 +650,10 @@ window.foremanGenerate.whenForm(() => {
   // throws nothing away, so an Undo already offered stays.
   document.body.addEventListener("htmx:beforeRequest", (e) => {
     if (!e.detail.elt || e.detail.elt.id !== "generate-preset") return;
-    // The preset's request has replaced a reset still on its way (they share one queue).
-    resetting = false;
+    // The reply replaces the fields anyway, so, as for Reset, an edit made
+    // while it is on its way leaves the Undo be. It has also replaced a
+    // Reset still on its way, since they share one queue.
+    resetting = true;
     const mark = document.getElementById("preset-modified");
     const from = formEl().querySelector("input[name='filled_from']");
     if (!mark || !mark.textContent || !from) return;
@@ -659,7 +662,7 @@ window.foremanGenerate.whenForm(() => {
     undoKind = "preset";
   });
   document.body.addEventListener("htmx:afterRequest", (e) => {
-    if (e.detail.elt && e.detail.elt.id === "preset-reset") resetting = false;
+    if (e.detail.elt && ["preset-reset", "generate-preset"].includes(e.detail.elt.id)) resetting = false;
   });
   document.body.addEventListener("htmx:configRequest", (e) => {
     if (!e.detail.elt || e.detail.elt.id !== "preset-undo" || !undoValues) return;
@@ -796,6 +799,7 @@ window.foremanGenerate.whenForm(() => {
         if (undo && undoValues) {
           const at = document.activeElement;
           undo.textContent = undo.dataset.resetLabel;
+          undo.removeAttribute("aria-describedby");
           undo.hidden = false;
           if (at === document.getElementById("preset-reset") || at === document.body) undo.focus();
         }
@@ -805,6 +809,8 @@ window.foremanGenerate.whenForm(() => {
         const note = document.getElementById("preset-replaced");
         if (undo && note && undoValues && undoKind === "preset") {
           undo.textContent = undo.dataset.presetLabel;
+          // Its short name is read with the note, which says what it undoes.
+          undo.setAttribute("aria-describedby", "preset-replaced");
           undo.hidden = false;
           if (note.hidden) {
             note.hidden = false;
@@ -818,8 +824,10 @@ window.foremanGenerate.whenForm(() => {
         announce(window.foremanText("js.generate.undone"));
       } else announce(window.foremanText("js.generate.options"));
     } else if (path.endsWith("/generate/preview")) {
+      // The message's words only, not a button inside it, such as the image download.
       const failedMsg = document.querySelector("#preview .message");
-      announce(failedMsg ? failedMsg.textContent.replace(/\s+/g, " ").trim() : window.foremanText("js.generate.preview_ready"));
+      const words = failedMsg && (failedMsg.querySelector(":scope > p") || failedMsg);
+      announce(words ? words.textContent.replace(/\s+/g, " ").trim() : window.foremanText("js.generate.preview_ready"));
     }
   });
 }, {

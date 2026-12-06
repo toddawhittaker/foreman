@@ -12,6 +12,19 @@ import (
 // request that says it is htmx is never treated as a full page load.
 func isHTMX(r *http.Request) bool { return r.Header.Get("HX-Request") != "" }
 
+// goOn sends the browser to another page of Foreman's own. The browser
+// follows a 303 inside an htmx request and hands htmx the page to swap into
+// a fragment, so an htmx request gets HX-Redirect, which makes htmx leave
+// the page instead; any other request gets the 303.
+func goOn(w http.ResponseWriter, r *http.Request, to string) {
+	if isHTMX(r) {
+		w.Header().Set("HX-Redirect", to)
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther) //nolint:gosec // a local path Foreman built
+}
+
 // worldActivityID is the id of the activity block on the World page
 // (world.html) and the Mods page (mods.html), which reloads itself while an
 // action runs.
