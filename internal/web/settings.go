@@ -604,8 +604,13 @@ func (h *settingsHandlers) saveFailed(w http.ResponseWriter, r *http.Request, u 
 	var saved, failed []string
 	if pe, ok := errors.AsType[*game.PartialSaveError](err); ok {
 		saved, failed = pe.Saved, pe.Failed
-	} else if !errors.Is(err, world.ErrSettingsChanged) {
-		saved, failed = writtenBefore(sw, c.Files)
+	} else if pw, ok := errors.AsType[*world.PartialWriteError](err); ok {
+		saved = pw.Written
+		for _, f := range c.Files {
+			if !slices.Contains(saved, f.File) {
+				failed = append(failed, f.File)
+			}
+		}
 	}
 	rest := &pendingChange{UserID: c.UserID, WorldID: c.WorldID, Raw: c.Raw, Form: c.Form, Section: c.Section}
 	for _, f := range c.Files {
@@ -637,25 +642,6 @@ func (h *settingsHandlers) saveFailed(w http.ResponseWriter, r *http.Request, u 
 		p.Error = i18n.M("settings.error.partial", "saved", strings.Join(saved, ", "), "failed", strings.Join(failed, ", "), "reason", msg)
 	}
 	s.page(w, r, status, u.Username, p)
-}
-
-// writtenBefore sorts a failed confirmation's files by whether each now
-// holds what the confirmation wrote: the files are written one by one after
-// the snapshot, so a fault part way leaves the first ones saved (SPEC
-// 11.3). It returns nothing when no file was written.
-func writtenBefore(sw settingsWorld, files []pendingFile) (saved, failed []string) {
-	for _, f := range files {
-		now := sw.config(f.File)
-		if now.Hash != f.Hash && now.Found && bytes.Equal(now.Data, f.New) {
-			saved = append(saved, f.File)
-		} else {
-			failed = append(failed, f.File)
-		}
-	}
-	if len(saved) == 0 {
-		return nil, nil
-	}
-	return saved, failed
 }
 
 // settingsError words a refusal of a settings save.

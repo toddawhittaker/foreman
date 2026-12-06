@@ -135,3 +135,51 @@ func TestSaveSettingsHeldLeavesANoWriteFileAlone(t *testing.T) {
 		t.Errorf("a NoWrite file's hash was not checked: %v", err)
 	}
 }
+
+// blockConfig puts a folder holding a file where a config file goes, so
+// writing the file fails.
+func blockConfig(t *testing.T, m *Manager, id, file string) {
+	t.Helper()
+	p := filepath.Join(m.Dirs().Worlds, id, ConfigDir, file)
+	if err := os.RemoveAll(p); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(p, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p, "keep"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// SPEC 11.3: a write that fails after another was written says which file
+// was written; one that fails first says none was.
+func TestSaveSettingsHeldNamesTheFilesItWrote(t *testing.T) {
+	for _, tc := range []struct {
+		block string
+		want  []string
+	}{{ServerAdminListFile, []string{ServerSettingsFile}}, {ServerSettingsFile, nil}} {
+		m, id := settingsTestWorld(t)
+		changes := []ConfigChange{
+			{File: ServerSettingsFile, Data: []byte(`{"name": "new"}`), SeenHash: seenHash(t, m, id, ServerSettingsFile)},
+			{File: ServerAdminListFile, Data: []byte(`["a","b"]`), SeenHash: seenHash(t, m, id, ServerAdminListFile)},
+		}
+		heldFor(t, m, id)
+		_, err := m.SaveSettingsHeld(id, changes, "todd", func() error {
+			blockConfig(t, m, id, tc.block)
+			return nil
+		})
+		pe, partial := errors.AsType[*PartialWriteError](err)
+		switch {
+		case err == nil:
+			t.Errorf("%s blocked: no error", tc.block)
+		case tc.want == nil && partial:
+			t.Errorf("%s blocked: %v names %q, though nothing was written", tc.block, err, pe.Written)
+		case tc.want != nil && (!partial || len(pe.Written) != 1 || pe.Written[0] != tc.want[0]):
+			t.Errorf("%s blocked: %#v, want %q written", tc.block, err, tc.want)
+		}
+		if settingsSnapshotCount(t, m, id) != 1 {
+			t.Errorf("%s blocked: the snapshot taken first is gone", tc.block)
+		}
+	}
+}

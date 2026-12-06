@@ -60,8 +60,10 @@ func TestNewMapSaveSaysWhichFileWasSaved(t *testing.T) {
 
 // SPEC 11.3: when a settings confirmation on a stopped world has written
 // its first file and the second write fails, the page says which file was
-// saved rather than that nothing was. The snapshot was taken before either
-// write, and nothing here removes it.
+// saved rather than that nothing was, taking the writer's word for it. A
+// failure the writer does not call partial names no file, even when a
+// file already holds what the confirmation meant to write. The snapshot
+// was taken before either write, and nothing here removes it.
 func TestSettingsConfirmSaysWhichFileWasSaved(t *testing.T) {
 	r := newSettingsRig(t)
 	next := strings.Replace(settingsFile, `"name": "Family base"`, `"name": "Renamed"`, 1)
@@ -76,25 +78,44 @@ func TestSettingsConfirmSaysWhichFileWasSaved(t *testing.T) {
 		{File: world.ServerSettingsFile, Hash: seen.Hash, New: []byte(next)},
 		{File: world.ServerAdminListFile, New: []byte(`["alice"]`)},
 	}}
-	// The first file is written, as the confirmation writes it, and the
-	// second write fails.
+	// The first file holds what the confirmation writes.
 	r.write(world.ServerSettingsFile, next)
 	u, _, err := r.store.UserByUsername(context.Background(), "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, r.path("/confirm"), nil)
-	req.SetPathValue("id", r.id)
-	r.srv().settings.saveFailed(rec, req, u, r.id, c, errors.New("disk full"))
-	body := html.UnescapeString(rec.Body.String())
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("status %d:\n%s", rec.Code, body)
+	failed := func(err error) (int, string) {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, r.path("/confirm"), nil)
+		req.SetPathValue("id", r.id)
+		r.srv().settings.saveFailed(rec, req, u, r.id, c, err)
+		return rec.Code, html.UnescapeString(rec.Body.String())
 	}
-	if !strings.Contains(body, "Foreman saved server-settings.json, but could not save server-adminlist.json") {
+	const said = "Foreman saved server-settings.json, but could not save server-adminlist.json"
+	code, body := failed(&world.PartialWriteError{Written: []string{world.ServerSettingsFile}, Err: errors.New("disk full")})
+	if code != http.StatusInternalServerError {
+		t.Fatalf("status %d:\n%s", code, body)
+	}
+	if !strings.Contains(body, said) {
 		t.Errorf("the page does not say which file was saved:\n%s", body)
 	}
 	if strings.Contains(body, "Nothing was written") {
 		t.Errorf("the page says nothing was written:\n%s", body)
+	}
+	if _, body := failed(errors.New("disk full")); strings.Contains(body, "Foreman saved") {
+		t.Errorf("a failure that wrote nothing names a saved file:\n%s", body)
+	}
+}
+
+// SPEC 5.6, 11.3: the map files named as saved are the ones the writer
+// says it wrote, never a file that merely already held the same bytes.
+func TestNewMapPartialTakesTheWritersWord(t *testing.T) {
+	files := world.NewMapFiles{MapGenSettings: []byte(`{"width":1}`), MapSettings: []byte(`{"pollution":{}}`)}
+	if saved, failed := newMapPartial(errors.New("docker down"), files); saved != nil || failed != nil {
+		t.Errorf("a failure that wrote nothing: saved %q, failed %q", saved, failed)
+	}
+	saved, failed := newMapPartial(&world.PartialWriteError{Written: []string{world.MapGenSettingsFile}, Err: errors.New("disk full")}, files)
+	if strings.Join(saved, ",") != world.MapGenSettingsFile || strings.Join(failed, ",") != world.MapSettingsFile {
+		t.Errorf("saved %q, failed %q", saved, failed)
 	}
 }

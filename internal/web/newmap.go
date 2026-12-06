@@ -1,7 +1,6 @@
 package web
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -623,7 +622,7 @@ func (s *server) handleNewMapSave(w http.ResponseWriter, r *http.Request, u stor
 	}
 	msg, err := s.saveNewMap(r.Context(), actor(u), p.World, files, p.Form.MapForm)
 	if err != nil {
-		saved, failed := s.newMapWritten(p.World.ID, files)
+		saved, failed := newMapPartial(err, files)
 		if len(saved) == 0 || len(failed) == 0 {
 			s.fail(w, r, "save the world's map settings", err)
 			return
@@ -680,21 +679,23 @@ func (s *server) saveNewMap(ctx context.Context, by game.Actor, sum world.Summar
 	return i18n.Msg{}, nil
 }
 
-// newMapWritten sorts the files a failed save of the map settings meant to
-// write by whether each now holds what it wrote: they are written one at a
-// time, so a fault part way leaves the first one saved (SPEC 5.6, 11.3).
-func (s *server) newMapWritten(id string, files world.NewMapFiles) (saved, failed []string) {
+// newMapPartial names, from the writer's own account, the files a failed
+// save of the map settings wrote and those it did not: they are written one
+// at a time, so a fault part way leaves the first one saved (SPEC 5.6,
+// 11.3). Both are empty unless the writer wrote one.
+func newMapPartial(err error, files world.NewMapFiles) (saved, failed []string) {
+	pw, ok := errors.AsType[*world.PartialWriteError](err)
+	if !ok {
+		return nil, nil
+	}
 	for _, f := range []struct {
 		name string
 		data []byte
 	}{{world.MapGenSettingsFile, files.MapGenSettings}, {world.MapSettingsFile, files.MapSettings}} {
-		if len(f.data) == 0 {
-			continue
-		}
-		now, err := s.worlds.ReadConfig(id, f.name)
-		if err == nil && now.Found && bytes.Equal(now.Data, f.data) {
+		switch {
+		case slices.Contains(pw.Written, f.name):
 			saved = append(saved, f.name)
-		} else {
+		case len(f.data) > 0:
 			failed = append(failed, f.name)
 		}
 	}
