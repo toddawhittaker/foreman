@@ -320,8 +320,11 @@ func (s *Scheduler) step(ctx context.Context) time.Duration {
 	s.changedLocked()
 	s.mu.Unlock()
 	if missed {
+		// The loop ran, but was paused or stalled past the set time, as on a
+		// suspended host; a time that passed while Foreman was down is never
+		// reached, since New starts from the next time after now (SPEC 7.12).
 		telemetry.ScheduledRestart(telemetry.RestartMissed)
-		s.cfg.Log.Info("a scheduled restart was missed while Foreman was not running, and is not made up", "time", due)
+		s.cfg.Log.Info("a scheduled restart was missed while Foreman was paused, and is not made up", "time", due)
 		s.emitMissed(ctx)
 		return pollIdle
 	}
@@ -511,6 +514,15 @@ func (s *Scheduler) restartEnded(ctx context.Context, err error) {
 		// The game stopped or crashed after the last look, so the restart
 		// refused and did nothing; a stop or a crash ends the day (SPEC 7.12).
 		s.st = State{Next: s.next}
+	case game.IsRefusal(err):
+		// A check refused the restart before it touched the game, which
+		// kept running: no fault, so no urgent message (SPEC 7.12, 8.11).
+		if ctx.Err() == nil {
+			s.cfg.Log.Info("the scheduled restart was refused, and the game kept running", "world", s.st.WorldID, "error", err)
+			telemetry.ScheduledRestart(telemetry.RestartRefused)
+			s.emitRefused(refusalReason(err))
+		}
+		s.st = State{Next: s.next}
 	default:
 		// The restart's own result shows on the Server page. A restart cut
 		// short because Foreman is stopping is not a fault.
@@ -524,25 +536,22 @@ func (s *Scheduler) restartEnded(ctx context.Context, err error) {
 	s.changedLocked()
 }
 
-// skipOutcomes names each skip in foreman_scheduled_restarts_total (SPEC 24.6).
-var skipOutcomes = map[SkipReason]telemetry.RestartOutcome{
-	SkipPlayers: telemetry.RestartSkipped,
-	SkipAdmin:   telemetry.RestartCancelled,
-	SkipMissed:  telemetry.RestartMissed,
-}
-
-// skipEvents names each skip in the scheduled-restart event (SPEC 8.10).
-var skipEvents = map[SkipReason]notify.RestartOutcome{
-	SkipPlayers: notify.RestartSkipped,
-	SkipAdmin:   notify.RestartCancelled,
-	SkipMissed:  notify.RestartMissed,
+// skipOutcomes names each skip in foreman_scheduled_restarts_total
+// (SPEC 24.6) and in the scheduled-restart event (SPEC 8.10).
+var skipOutcomes = map[SkipReason]struct {
+	count telemetry.RestartOutcome
+	event notify.RestartOutcome
+}{
+	SkipPlayers: {telemetry.RestartSkipped, notify.RestartSkipped},
+	SkipAdmin:   {telemetry.RestartCancelled, notify.RestartCancelled},
+	SkipMissed:  {telemetry.RestartMissed, notify.RestartMissed},
 }
 
 // skipLocked ends today's restart without running it, and says so.
 func (s *Scheduler) skipLocked(why SkipReason, now time.Time) {
 	s.cfg.Log.Info("today's scheduled restart was skipped", "world", s.st.WorldID, "reason", string(why))
-	telemetry.ScheduledRestart(skipOutcomes[why])
-	s.emitLocked(skipEvents[why])
+	telemetry.ScheduledRestart(skipOutcomes[why].count)
+	s.emitLocked(skipOutcomes[why].event)
 	s.st = State{Next: s.next, Phase: PhaseSkipped, WorldID: s.st.WorldID, SkippedAt: now, Reason: why}
 	s.changedLocked()
 }
@@ -568,12 +577,31 @@ func (s *Scheduler) emit(w notify.World, o notify.RestartOutcome) {
 	s.cfg.Notifier.Emit(notify.Message{Event: notify.ScheduledRestart, World: w, Outcome: o})
 }
 
-// emitMissed sends the missed event for a set time reached too late, when
-// the active world's game runs: a game that is not running would not have
-// been restarted, so nothing was missed (SPEC 7.12).
+// emitRefused sends the refused event with the refusal's stable reason id,
+// never its text.
+func (s *Scheduler) emitRefused(reason string) {
+	if s.cfg.Notifier == nil {
+		return
+	}
+	s.cfg.Notifier.Emit(notify.Message{Event: notify.ScheduledRestart, World: notify.World{ID: s.st.WorldID, Name: s.worldName},
+		Outcome: notify.RestartRefused, Reason: reason})
+}
+
+// refusalReason is the stable id of why a check refused the restart: the
+// pre-start check's first problem, or "" when there is no id.
+func refusalReason(err error) string {
+	if pe, ok := errors.AsType[*game.PrecheckError](err); ok && len(pe.Check.Problems) > 0 {
+		return string(pe.Check.Problems[0].Kind)
+	}
+	return ""
+}
+
+// emitMissed sends the missed event once, on waking, for the active world
+// whatever its game's state now, as the wait's own missed skip does. With
+// no active world there was nothing to restart.
 func (s *Scheduler) emitMissed(ctx context.Context) {
 	id, name, ok, err := s.cfg.Active(ctx)
-	if err != nil || !ok || s.cfg.Game.Status(id).State != game.StateRunning {
+	if err != nil || !ok {
 		return
 	}
 	s.emit(notify.World{ID: id, Name: name}, notify.RestartMissed)

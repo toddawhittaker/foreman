@@ -51,6 +51,8 @@ func Text(loc i18n.Locale, m Message, esc func(string) string) string {
 			return loc.T("notify.msg.restart_cancelled", "world", world)
 		case RestartMissed:
 			return loc.T("notify.msg.restart_missed", "world", world)
+		case RestartRefused:
+			return loc.T("notify.msg.restart_refused", "world", world)
 		}
 		return loc.T("notify.msg.restart_ran", "world", world)
 	case LowDisk:

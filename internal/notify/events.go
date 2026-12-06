@@ -49,17 +49,18 @@ const (
 	RestartRan RestartOutcome = "ran"
 	// RestartSkipped: players stayed online past the wait limit.
 	RestartSkipped RestartOutcome = "skipped"
-	// RestartFailed: the restart began and did not end with the game running.
+	// RestartFailed: the restart stopped the game and did not end with it
+	// running again.
 	RestartFailed RestartOutcome = "failed"
+	// RestartRefused: a check refused the restart before it touched the
+	// game, which kept running. Reason holds the check's id when it has one.
+	RestartRefused RestartOutcome = "refused"
 	// RestartCancelled: an admin pressed Cancel stop during its countdown.
 	RestartCancelled RestartOutcome = "cancelled"
-	// RestartMissed: Foreman or its host was not running at the time, so it
-	// was not made up.
+	// RestartMissed: Foreman was paused or stalled at the set time, as on a
+	// suspended host, and woke too late to act; it is not made up.
 	RestartMissed RestartOutcome = "missed"
 )
-
-// RestartOutcomes lists every outcome.
-var RestartOutcomes = []RestartOutcome{RestartRan, RestartSkipped, RestartFailed, RestartCancelled, RestartMissed}
 
 // World names the world an event happened in.
 type World struct {

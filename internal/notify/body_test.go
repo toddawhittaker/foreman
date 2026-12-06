@@ -32,6 +32,7 @@ func sample() []Message {
 		{Event: ScheduledRestart, Time: at, World: w, Outcome: RestartFailed},
 		{Event: ScheduledRestart, Time: at, World: w, Outcome: RestartCancelled},
 		{Event: ScheduledRestart, Time: at, World: w, Outcome: RestartMissed},
+		{Event: ScheduledRestart, Time: at, World: w, Outcome: RestartRefused, Reason: "mod-missing"},
 		{Event: LowDisk, Time: at, World: w, FreeBytes: 3_500_000_000},
 		{Event: TokenExpiring, Time: at, Token: Token{Name: "Claude", Owner: "ann", Expires: at.Add(24 * time.Hour)}},
 	}
@@ -222,6 +223,9 @@ func TestTokenExpiringOffByDefault(t *testing.T) {
 	}
 }
 
+// RestartOutcomes lists every outcome of a scheduled restart.
+var RestartOutcomes = []RestartOutcome{RestartRan, RestartSkipped, RestartFailed, RestartCancelled, RestartMissed, RestartRefused}
+
 // Each outcome of a scheduled restart is one event with its own words in
 // every preset and every language, and the generic body names it; skipped
 // keeps its meaning, that the restart did not run (SPEC 7.12, 8.10, 8.11).
@@ -276,8 +280,10 @@ func TestScheduledRestartOutcomes(t *testing.T) {
 	if r.headers["Priority"] != "high" {
 		t.Errorf("a failed scheduled restart is not high priority: %v", r.headers)
 	}
-	r, _ = build(Ntfy, "", i18n.English, Message{Event: ScheduledRestart, World: world, Outcome: RestartMissed})
-	if r.headers["Priority"] != "" {
-		t.Errorf("a missed scheduled restart is high priority: %v", r.headers)
+	for _, o := range []RestartOutcome{RestartMissed, RestartRefused} {
+		r, _ = build(Ntfy, "", i18n.English, Message{Event: ScheduledRestart, World: world, Outcome: o})
+		if r.headers["Priority"] != "" {
+			t.Errorf("a %s scheduled restart is high priority: %v", o, r.headers)
+		}
 	}
 }

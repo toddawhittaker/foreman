@@ -117,9 +117,22 @@
     "id": "main-base",
     "name": "Main base"
   },
-  "text": "Main base: the scheduled restart was missed because Foreman was not running at the time.",
+  "text": "Main base: the scheduled restart was missed because Foreman was paused at the time, for example on a suspended host.",
   "skipped": true,
   "outcome": "missed"
+}
+{
+  "version": 1,
+  "event": "scheduled-restart",
+  "time": "2026-11-12T23:30:05Z",
+  "world": {
+    "id": "main-base",
+    "name": "Main base"
+  },
+  "text": "Main base: the scheduled restart did not restart the server; a check refused it and the game kept running.",
+  "reason": "mod-missing",
+  "skipped": true,
+  "outcome": "refused"
 }
 {
   "version": 1,

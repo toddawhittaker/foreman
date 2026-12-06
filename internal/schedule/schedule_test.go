@@ -14,6 +14,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/notify"
 	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/telemetry"
+	"github.com/toddawhittaker/foreman/internal/world"
 )
 
 // fakeGame is the controller as the schedule sees it. A restart runs until
@@ -484,6 +485,25 @@ func TestAFailedRestartEndsTheDay(t *testing.T) {
 	failed(1)
 }
 
+// A check that refuses the restart before it touches the game is no failure:
+// the game kept running, so the message is not urgent, names the check's
+// id and never its text (SPEC 7.12, 8.11).
+func TestARefusedRestartIsNoFailure(t *testing.T) {
+	failed := countOutcome(t, telemetry.RestartFailed)
+	refused := countOutcome(t, telemetry.RestartRefused)
+	x := newRig(t, at(3, 0), nightly(1))
+	x.stepAt(at(4, 0))
+	x.g.waitEntered(t)
+	x.g.finish(game.Refusal(&game.PrecheckError{Check: world.PreCheck{Problems: []world.Problem{{Kind: world.ProblemModMissing, Text: "secret detail"}}}}))
+	x.waitPhase(PhaseNone)
+	got := x.emits.all()
+	if len(got) != 1 || got[0].Outcome != notify.RestartRefused || got[0].Reason != string(world.ProblemModMissing) || got[0].World.ID != "w1" {
+		t.Errorf("events = %+v, want one refused scheduled restart with the check's id", got)
+	}
+	failed(0)
+	refused(1)
+}
+
 // A game that stopped or crashed after the last look makes the restart
 // refuse and do nothing: that ends the day, and is no failure (SPEC 7.12).
 func TestARestartRefusedForAStoppedGameIsNoFailure(t *testing.T) {
@@ -567,16 +587,16 @@ func TestAMissedRestartIsNotMadeUp(t *testing.T) {
 	if got := y.emits.all(); len(got) != 1 || got[0].Outcome != notify.RestartMissed || got[0].World != (notify.World{ID: "w1", Name: "Family base"}) {
 		t.Errorf("events = %+v, want one missed scheduled restart", got)
 	}
-	counted(1)
 
-	// A game that is not running would not have been restarted, so nothing
-	// was missed.
+	// Missed means Foreman did not act at the time, whatever the game's state
+	// on waking: it is sent and counted the same way.
 	z := newRig(t, at(3, 0), nightly(1))
 	z.g.set(func(f *fakeGame) { f.status.State = game.StateStopped })
 	z.stepAt(at(4, 0).Add(missedAfter + time.Minute))
-	if got := z.emits.all(); len(got) != 0 {
-		t.Errorf("events = %+v, want none for a stopped game", got)
+	if got := z.emits.all(); len(got) != 1 || got[0].Outcome != notify.RestartMissed {
+		t.Errorf("events = %+v, want one missed scheduled restart for a game stopped since", got)
 	}
+	counted(2)
 }
 
 func TestTurningOffEndsAWait(t *testing.T) {

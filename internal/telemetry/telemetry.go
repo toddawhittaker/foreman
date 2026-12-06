@@ -68,6 +68,7 @@ const (
 	RestartCancelled RestartOutcome = "cancelled"
 	RestartMissed    RestartOutcome = "missed"
 	RestartFailed    RestartOutcome = "failed"
+	RestartRefused   RestartOutcome = "refused"
 )
 
 // SigninReason is why a sign-in was refused.
@@ -178,7 +179,7 @@ func init() {
 	)
 	// Series without a world label start at 0, so a rate over them works
 	// from the first scrape.
-	for _, o := range []RestartOutcome{RestartDone, RestartSkipped, RestartCancelled, RestartMissed, RestartFailed} {
+	for _, o := range []RestartOutcome{RestartDone, RestartSkipped, RestartCancelled, RestartMissed, RestartFailed, RestartRefused} {
 		scheduledRestarts.WithLabelValues(string(o))
 	}
 	for _, r := range []SigninReason{SigninPassword, SigninRateLimited, SigninBusy, SigninOIDC, SigninHeaderNetwork} {
