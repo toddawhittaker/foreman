@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"strings"
@@ -460,4 +461,55 @@ func TestAccountRemoveAsksFirst(t *testing.T) {
 	if _, src, _, _ := ah.svc.Get(context.Background()); src != factorioaccount.None {
 		t.Errorf("the confirming post left the account: %v", src)
 	}
+}
+
+// fakeUpdater answers as factorio.com's updater list: 200 for acctUser and
+// acctToken, 401 for any other pair, or status for every request when set.
+func fakeUpdater(t *testing.T, status int) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case status != 0:
+			w.WriteHeader(status)
+		case q.Get("username") == acctUser && q.Get("token") == acctToken:
+			_, _ = w.Write([]byte(`{}`))
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+// A token factorio.com refuses is not saved and the field says why; one it
+// could not be asked about is saved, with a note; neither value is shown or
+// logged (SPEC 9.11, 14.8).
+func TestAccountSaveChecksTheToken(t *testing.T) {
+	ah := newAccountHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	c := ah.signIn()
+	ah.svc.UseChecker(factorioaccount.NewCheckerFor(fakeUpdater(t, 0)))
+
+	rec := ah.post(PathAccount, accountForm(acctUser, "typo-token-1234"), withCookie(c))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "factorio.com says this username and token don&#39;t match.") ||
+		!strings.Contains(rec.Body.String(), `id="account-token-error"`) {
+		t.Fatalf("a refused token: %d\n%s", rec.Code, rec.Body.String())
+	}
+	if _, src, _, _ := ah.svc.Get(context.Background()); src != factorioaccount.None {
+		t.Fatalf("a refused token was stored: %v", src)
+	}
+	ah.wantNoSecrets("the refusal", rec.Body.String(), "typo-token-1234")
+
+	ah.wantRedirect(ah.post(PathAccount, accountForm(acctUser, acctToken), withCookie(c)), PathAccount+"?done=saved")
+
+	ah.svc.UseChecker(factorioaccount.NewCheckerFor(fakeUpdater(t, http.StatusBadGateway)))
+	ah.wantRedirect(ah.post(PathAccount, accountForm("other-user-1", "other-token-1"), withCookie(c)), PathAccount+"?done=saved-unchecked")
+	if _, src, _, _ := ah.svc.Get(context.Background()); src != factorioaccount.Stored {
+		t.Fatalf("an unchecked account was not stored: %v", src)
+	}
+	body := ah.get(PathAccount+"?done=saved-unchecked", withCookie(c)).Body.String()
+	if !strings.Contains(body, "factorio.com could not be asked whether it works") {
+		t.Errorf("the page does not say the account was not checked:\n%s", body)
+	}
+	ah.wantNoSecrets("the unchecked save", body, "other-user-1", "other-token-1", acctToken)
 }

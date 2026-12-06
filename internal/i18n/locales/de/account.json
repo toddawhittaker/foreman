@@ -32,5 +32,7 @@
   "account.remove.question": "Das gespeicherte factorio.com-Konto entfernen?",
   "account.remove.will.delete": "Den gespeicherten Benutzernamen und Token löschen. Sie werden nie wieder angezeigt, behalte also eine Kopie, wenn du sie brauchst.",
   "account.remove.will.downloads": "Mod-Downloads ausschalten, bis wieder ein Konto eingegeben wird. Die Suche geht weiter.",
-  "account.remove.cancel": "Abbrechen, Konto behalten"
+  "account.remove.cancel": "Abbrechen, Konto behalten",
+  "account.token.rejected": "Laut factorio.com passen dieser Benutzername und dieser Token nicht zusammen. Prüfe beide und gib sie erneut ein.",
+  "account.done.saved_unchecked": "Das Konto ist gespeichert. factorio.com konnte nicht gefragt werden, ob es funktioniert; der nächste Mod-Download zeigt es."
 }

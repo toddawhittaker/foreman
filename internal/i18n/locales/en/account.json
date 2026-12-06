@@ -32,5 +32,7 @@
   "account.remove.question": "Remove the stored factorio.com account?",
   "account.remove.will.delete": "Delete the stored username and token. They cannot be shown again, so keep a copy if you need them.",
   "account.remove.will.downloads": "Stop mod downloads until an account is entered again. Search still works.",
-  "account.remove.cancel": "Cancel, keep the account"
+  "account.remove.cancel": "Cancel, keep the account",
+  "account.token.rejected": "factorio.com says this username and token don't match. Check both and enter them again.",
+  "account.done.saved_unchecked": "The account is saved. factorio.com could not be asked whether it works, so the next mod download will tell."
 }

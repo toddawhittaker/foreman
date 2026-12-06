@@ -9,6 +9,9 @@ import { test, expect, checkPage, createAdmin, mainNav, seedWorld, tabTo, redraw
 const key = "keykeykeykeykeykeykeykeykeykeykey";
 const username = "portal-user-7731";
 const token = "portal-token-5509";
+// Foreman reaches no internet here, so factorio.com cannot be asked whether an
+// account works: it is saved, and the Done message says it was not checked (SPEC 9.11).
+const saved = "Done: The account is saved. factorio.com could not be asked whether it works, so the next mod download will tell.";
 
 // Reaches the page the way a person does: the Settings tab, then the link.
 async function openAccountPage(page: import("@playwright/test").Page) {
@@ -58,7 +61,7 @@ test.describe("with a secret key", () => {
     // The toast came from the address, which drops its parameter (SPEC 17.21).
     await expect(page.locator("#toasts .toast--success")).toBeVisible();
     await expect(page).toHaveURL("/settings/factorio-account");
-    await expect(page.locator("#toasts .toast--success")).toHaveText("Done: The account is saved.");
+    await expect(page.locator("#toasts .toast--success")).toHaveText(saved);
     await expect(page.locator("#account-stored")).toContainText(/^Mod downloads are on\. The account was stored on .+ by admin\.$/);
     await expect(page.locator("#account-stored time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
     await expectNoValues(page, username, token);
@@ -75,7 +78,7 @@ test.describe("with a secret key", () => {
     await page.getByLabel("factorio.com username").fill("second-user");
     await page.getByLabel("factorio.com token").fill("second-token");
     await page.getByRole("button", { name: "Replace account" }).click();
-    await expect(page.locator("#toasts .toast--success")).toHaveText("Done: The account is saved.");
+    await expect(page.locator("#toasts .toast--success")).toHaveText(saved);
     await expectNoValues(page, username, token, "second-user", "second-token");
 
     // Remove asks first, and Cancel keeps the account.
@@ -133,7 +136,7 @@ test.describe("with a secret key", () => {
     await page.keyboard.type(token);
     // Enter in a field submits the form.
     await page.keyboard.press("Enter");
-    await expect(page.locator("#toasts .toast--success")).toHaveText("Done: The account is saved.");
+    await expect(page.locator("#toasts .toast--success")).toHaveText(saved);
 
     // Replace by keyboard: the summary opens the form, and Enter in a field submits it.
     await tabTo(page, page.getByText("Replace the account"));
@@ -145,7 +148,7 @@ test.describe("with a secret key", () => {
     await page.keyboard.type("second-token");
     // The first save's toast, the same words, may still show: wait for the swap.
     await redrawn(page, "main", () => page.keyboard.press("Enter"));
-    await expect(page.locator("#toasts .toast--success").first()).toHaveText("Done: The account is saved.");
+    await expect(page.locator("#toasts .toast--success").first()).toHaveText(saved);
 
     await tabTo(page, page.getByRole("link", { name: "Remove account" }));
     await page.keyboard.press("Enter");
@@ -214,7 +217,7 @@ test.describe("with a secret key", () => {
     await page.getByLabel("factorio.com token").fill(token);
     await inPlace(page, () => page.getByRole("button", { name: "Save account" }).click());
     await expect(page.locator("#account-stored")).toBeVisible();
-    await expect(toasts).toHaveText(["Done: The account is saved."]);
+    await expect(toasts).toHaveText([saved]);
     await expectNoValues(page, username, token);
 
     await page.locator("details#account-replace").getByText("Replace the account").click();

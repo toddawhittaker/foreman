@@ -32,5 +32,7 @@
   "account.remove.question": "¿Quitar la cuenta de factorio.com guardada?",
   "account.remove.will.delete": "Borrar el nombre de usuario y el token guardados. No se pueden volver a mostrar, así que guarda una copia si los necesitas.",
   "account.remove.will.downloads": "Detener las descargas de mods hasta que se introduzca una cuenta de nuevo. La búsqueda sigue funcionando.",
-  "account.remove.cancel": "Cancelar, conservar la cuenta"
+  "account.remove.cancel": "Cancelar, conservar la cuenta",
+  "account.token.rejected": "Según factorio.com, este nombre de usuario y este token no coinciden. Revisa ambos e introdúcelos de nuevo.",
+  "account.done.saved_unchecked": "La cuenta está guardada. No se pudo preguntar a factorio.com si funciona; la próxima descarga de un mod lo dirá."
 }

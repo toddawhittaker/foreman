@@ -32,5 +32,7 @@
   "account.remove.question": "Usunąć zapisane konto factorio.com?",
   "account.remove.will.delete": "Zapisana nazwa użytkownika i token zostaną usunięte. Nie można ich ponownie wyświetlić, dlatego warto zachować ich kopię.",
   "account.remove.will.downloads": "Pobieranie modyfikacji zostanie zatrzymane, dopóki konto nie zostanie wpisane ponownie. Wyszukiwanie nadal działa.",
-  "account.remove.cancel": "Anuluj, zachowaj konto"
+  "account.remove.cancel": "Anuluj, zachowaj konto",
+  "account.token.rejected": "Według factorio.com ta nazwa użytkownika i token nie pasują do siebie. Należy sprawdzić oba pola i wpisać je ponownie.",
+  "account.done.saved_unchecked": "Konto zostało zapisane. Nie udało się zapytać factorio.com, czy działa; okaże się to przy następnym pobieraniu modyfikacji."
 }

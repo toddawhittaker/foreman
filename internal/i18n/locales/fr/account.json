@@ -32,5 +32,7 @@
   "account.remove.question": "Supprimer le compte factorio.com enregistré ?",
   "account.remove.will.delete": "Effacer le nom d’utilisateur et le jeton enregistrés. Ils ne peuvent plus être affichés : gardez-en une copie si vous en avez besoin.",
   "account.remove.will.downloads": "Arrêter le téléchargement des mods jusqu’à ce qu’un compte soit saisi à nouveau. La recherche fonctionne toujours.",
-  "account.remove.cancel": "Annuler, garder le compte"
+  "account.remove.cancel": "Annuler, garder le compte",
+  "account.token.rejected": "Selon factorio.com, ce nom d’utilisateur et ce jeton ne correspondent pas. Vérifiez les deux et saisissez-les à nouveau.",
+  "account.done.saved_unchecked": "Le compte est enregistré. factorio.com n’a pas pu être interrogé pour savoir s’il fonctionne ; le prochain téléchargement de mod le dira."
 }

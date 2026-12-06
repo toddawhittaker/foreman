@@ -32,5 +32,7 @@
   "account.remove.question": "Odstranit uložený účet factorio.com?",
   "account.remove.will.delete": "Uložené uživatelské jméno a token se smažou. Znovu je zobrazit nelze, proto je vhodné ponechat si jejich kopii.",
   "account.remove.will.downloads": "Stahování modů se zastaví, dokud se účet nezadá znovu. Hledání funguje dál.",
-  "account.remove.cancel": "Zrušit, ponechat účet"
+  "account.remove.cancel": "Zrušit, ponechat účet",
+  "account.token.rejected": "Podle factorio.com toto uživatelské jméno a token nesouhlasí. Obojí je třeba zkontrolovat a zadat znovu.",
+  "account.done.saved_unchecked": "Účet je uložen. Na factorio.com se nepodařilo ověřit, zda funguje; ukáže to příští stažení modu."
 }
