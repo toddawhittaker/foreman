@@ -325,3 +325,23 @@ func TestBlockedMigrationKeepsUsersAndTokens(t *testing.T) {
 		}
 	}
 }
+
+// SPEC 12.12: a lookup by name uses the rule uniqueness uses, so every
+// name that would be refused as taken finds the user who has it.
+func TestUserByUsernameFoldsLikeUniqueness(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	emile, err := s.CreateUser(ctx, "Émile", "h", t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Émile", "émile", "ÉMILE", "émile", "Émile"} {
+		u, found, err := s.UserByUsername(ctx, name)
+		if err != nil || !found || u.ID != emile.ID {
+			t.Errorf("UserByUsername(%q) = %+v, %v, %v; want Émile", name, u, found, err)
+		}
+	}
+	if _, found, err := s.UserByUsername(ctx, "emile"); err != nil || found {
+		t.Errorf("UserByUsername(emile) found %v, err %v; want none", found, err)
+	}
+}

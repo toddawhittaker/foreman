@@ -121,39 +121,71 @@ func (s *Store) insertUser(ctx context.Context, what, username, query string, ar
 }
 
 // nameFree returns ErrUsernameTaken when a user other than except has a
-// name equal to name under Unicode case folding of the NFC forms. The
-// unique index folds only ASCII (COLLATE NOCASE), so without this "Émile"
-// and "émile" could be two users (SPEC 12.12). The users table is small,
-// so reading every name is cheap.
-func nameFree(ctx context.Context, tx *sql.Tx, name string, except int64) (err error) {
-	rows, err := tx.QueryContext(ctx, "SELECT username FROM users WHERE id <> ?", except)
+// name that is the same as name under sameName. The unique index folds
+// only ASCII (COLLATE NOCASE), so without this "Émile" and "émile" could
+// be two users (SPEC 12.12).
+func nameFree(ctx context.Context, tx *sql.Tx, name string, except int64) error {
+	_, found, err := userIDByName(ctx, tx, "check username", name, except)
 	if err != nil {
-		return fmt.Errorf("check username: %w", err)
+		return err
 	}
-	defer func() {
-		if cerr := rows.Close(); err == nil && cerr != nil {
-			err = fmt.Errorf("check username: %w", cerr)
-		}
-	}()
-	want := norm.NFC.String(name)
-	for rows.Next() {
-		var have string
-		if err := rows.Scan(&have); err != nil {
-			return fmt.Errorf("check username: %w", err)
-		}
-		if strings.EqualFold(norm.NFC.String(have), want) {
-			return ErrUsernameTaken
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("check username: %w", err)
+	if found {
+		return ErrUsernameTaken
 	}
 	return nil
 }
 
-// UserByUsername finds a user by name, ignoring case.
+// sameName reports whether two usernames name one user: equal under
+// Unicode case folding of their NFC forms (SPEC 12.12). Uniqueness and
+// lookup by name both use it, so a name refused as taken always finds the
+// user who has it.
+func sameName(a, b string) bool {
+	return strings.EqualFold(norm.NFC.String(a), norm.NFC.String(b))
+}
+
+// userIDByName finds the id of a user other than except whose name is the
+// same as name under sameName. The users table is small, so reading every
+// name is cheap.
+func userIDByName(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, what, name string, except int64) (id int64, found bool, err error) {
+	rows, err := q.QueryContext(ctx, "SELECT id, username FROM users WHERE id <> ?", except)
+	if err != nil {
+		return 0, false, fmt.Errorf("%s: %w", what, err)
+	}
+	defer func() {
+		if cerr := rows.Close(); err == nil && cerr != nil {
+			err = fmt.Errorf("%s: %w", what, cerr)
+		}
+	}()
+	for rows.Next() {
+		var have string
+		if err := rows.Scan(&id, &have); err != nil {
+			return 0, false, fmt.Errorf("%s: %w", what, err)
+		}
+		if sameName(have, name) {
+			return id, true, nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return 0, false, fmt.Errorf("%s: %w", what, err)
+	}
+	return 0, false, nil
+}
+
+// UserByUsername finds a user by name under sameName, the rule uniqueness
+// uses (SPEC 12.12). An exact match, ignoring ASCII case, wins first, as it
+// always has.
 func (s *Store) UserByUsername(ctx context.Context, username string) (User, bool, error) {
-	return s.queryUser(ctx, "SELECT "+userColumns+" FROM users WHERE username = ?", username)
+	u, found, err := s.queryUser(ctx, "SELECT "+userColumns+" FROM users WHERE username = ?", username)
+	if err != nil || found {
+		return u, found, err
+	}
+	id, found, err := userIDByName(ctx, s.db, "look up user", username, 0)
+	if err != nil || !found {
+		return User{}, false, err
+	}
+	return s.UserByID(ctx, id)
 }
 
 // UserByID finds a user by id.
