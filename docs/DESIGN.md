@@ -1384,7 +1384,15 @@ the block padding is `--space-2` so a two-line label is not cramped.
   the same way, through one helper, `window.foremanBusy` in
   `static/swap.js`, which every page loads: it gets `aria-busy="true"` and
   `aria-disabled="true"`, never `disabled`, so it keeps focus, and a second
-  press on it, by pointer, key or a field's Enter, sends nothing. The
+  press on it, by pointer, key or a field's Enter, sends nothing and shows
+  the "another change is still running" toast once (6, "Toasts"). A form
+  swapped in place is busy through swap.js; a form that redraws one part of
+  its page asks for the same with `data-busy` (the Plan panel's); a plain
+  post, which loads the page its answer is, is busy from just after its
+  submit until that page comes, and idle again if the browser brings the
+  page back from its back-forward cache or the load is stopped. A post
+  whose answer is a file leaves the page as it was, so it is marked
+  `data-download` and is not made busy. The
   busy look is a turning ring (`css/buttons.css`) in the button's own
   colours, not the faded unavailable look. It keeps its own words; the
   ring comes before them.
@@ -1397,11 +1405,12 @@ the block padding is `--space-2` so a two-line label is not cramped.
   `#announcer`, for a screen reader that cannot see the ring; an upload
   never does, as its drop zone reads its own progress (7.10). Where one
   request holds a form's other actions too (Preview map, the real-game
-  picture, 8.8), they are `aria-disabled` without the ring, and a press on
-  them does nothing. The mod search's plan forms still let htmx set
-  `disabled` (`hx-disabled-elt`) while a change is added; they are the
-  only buttons left disabled while they wait. Otherwise a button is
-  disabled only for a reason that is not a request, such as "Delete
+  picture, 8.8), they are `aria-disabled` without the ring, described by
+  the run's status line while held, and a press on them does nothing; so
+  is a drop zone's Clear while its file uploads (7.10). No button is
+  disabled while it waits, and no form asks htmx to disable its buttons
+  (`hx-disabled-elt`). A button is disabled only for a reason that is not
+  a request, such as "Delete
   selected" on the Snapshots pages: with script (`ticks.js`) it is disabled until a snapshot is
   ticked; without script it stays enabled and the server says nothing was
   ticked. A disabled button is drawn at half opacity with a not-allowed
@@ -2340,8 +2349,9 @@ a page loads in its `scripts` block. The page builds a `DropZone`
   hidden from screen readers. The upload's own progress events feed it,
   not htmx's, which also count the answer coming down. A screen reader
   hears the start, then each quarter (25, 50 and 75 percent), not every
-  step. While the file is sent the zone is locked: the input and Clear
-  are disabled, and a drop does nothing. Once every byte is sent the bar
+  step. While the file is sent the zone is locked: the input is disabled,
+  Clear is held (`aria-disabled`, without the busy ring, so it keeps focus
+  and a press does nothing, 7.1), and a drop does nothing. Once every byte is sent the bar
   is full and the words become "Checking *name*", said once, while the
   server checks the file before it answers. Under forced colours the bar
   is a `Canvas` track with a `CanvasText` edge and a `Highlight` value.

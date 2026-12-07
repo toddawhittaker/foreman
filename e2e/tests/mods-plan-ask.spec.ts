@@ -31,4 +31,10 @@ test("the review page opened from another site waits for its button", { tag: "@l
   await expect(page.getByRole("heading", { level: 1, name: "Install fp-lamp in Base?" })).toBeVisible();
   await expect(planRow(page, "fp-lamp")).toBeVisible();
   await expect(page.locator("#plan-error")).toHaveCount(0);
+  // The bar holds the plan's own address, not the post's, so a reload asks
+  // for the plan again, never posting and never a 405.
+  await expect(page).toHaveURL(/\/worlds\/base\/mods\/plan\?draft=[^&]+$/);
+  const reload = await page.reload();
+  expect(reload?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1, name: "Install fp-lamp in Base?" })).toBeVisible();
 });

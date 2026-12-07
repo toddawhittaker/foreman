@@ -3,7 +3,10 @@
 {{define "scripts"}}<script src="{{static "live.js"}}" defer></script>
 <script src="{{static "countdown.js"}}" defer></script>
 <script src="{{static "copy.js"}}" defer></script>
-<script src="{{static "listmotion.js"}}" defer></script>{{end}}
+{{- /* The mods plan's own scripts too: a link here into the plan swaps that page in without loading one (htmx), so its scripts must already be here. */}}
+<script src="{{static "listmotion.js"}}" defer></script>
+<script src="{{static "dropzone.js"}}" defer></script>
+<script src="{{static "modsearch.js"}}" defer></script>{{end}}
 
 {{- /* The page header (DESIGN 6): the crumb, or the area's name while no
      world exists; the world's name and state; where players join; the
@@ -599,13 +602,13 @@
 {{- if eq .Errors 1}}
 {{template "message-open" (message "warning" (tHTML "mods.notice.one" "mod" (ident (or .Title .Mod)) "version" .Version))}}
   {{- if .Fix.Path}}
-  <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</a>{{end}}</div>
+  <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"{{if .Fix.Plan}} hx-post="{{.Fix.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place{{end}}><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix"{{if .Fix.Plan}} hx-get="{{.Fix.Path}}" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top" hx-push-url="true"{{end}}>{{msgHTML .Fix.Label}}</a>{{end}}</div>
   {{- end}}
 {{template "message-close"}}
 {{- else if .Errors}}
 {{template "message-open" (message "warning" (t "mods.notice" "count" .Errors "world" .World.Name))}}
   {{- if .Fix.Path}}
-  <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</a>{{end}}</div>
+  <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"{{if .Fix.Plan}} hx-post="{{.Fix.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place{{end}}><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix"{{if .Fix.Plan}} hx-get="{{.Fix.Path}}" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top" hx-push-url="true"{{end}}>{{msgHTML .Fix.Label}}</a>{{end}}</div>
   {{- end}}
 {{template "message-close"}}
 {{- end}}

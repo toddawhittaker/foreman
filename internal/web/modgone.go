@@ -65,7 +65,7 @@ func (s *server) handlePlanGone(w http.ResponseWriter, r *http.Request, u store.
 		return
 	}
 	token := s.drafts.keep("", u.ID, sum.ID, f)
-	http.Redirect(w, r, draftPath(sum.ID, token), http.StatusSeeOther) //nolint:gosec // a local path under this world's mods pages
+	goToPlan(w, r, draftPath(sum.ID, token))
 }
 
 // goneTitle is how a gone mod is named in a label: its title, or its name.

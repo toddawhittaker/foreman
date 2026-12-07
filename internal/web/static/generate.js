@@ -684,7 +684,7 @@ window.foremanGenerate.whenForm(() => {
 
   // Preview map is busy (swap.js drops a second press) and the other actions
   // held.
-  const setBusy = (on) => markBusy(actions, on, document.getElementById("preview-button"));
+  const setBusy = (on) => markBusy(actions, on, document.getElementById("preview-button"), "preview-status");
 
   // A held button does nothing either, and that also stops the Enter key's
   // implicit submit. The real-game picture holds the same buttons.

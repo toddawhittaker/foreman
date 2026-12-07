@@ -1,6 +1,6 @@
-{{/* The world file export card, in the world page's side column (SPEC 5.13). Dot is the WorldPage. It posts, because it does work and writes an audit entry; the response is the file. */}}
+{{/* The world file export card, in the world page's side column (SPEC 5.13). Dot is the WorldPage. It posts, because it does work and writes an audit entry; the response is the file, so the page stays and its button is not left busy (data-download, swap.js). */}}
 {{define "world-export"}}
-<form method="post" action="{{.ExportPath}}" class="panel card world-share__item world-export" novalidate aria-labelledby="export-heading" data-tips>
+<form method="post" action="{{.ExportPath}}" class="panel card world-share__item world-export" novalidate aria-labelledby="export-heading" data-tips data-download>
   <div class="world-share__head">
     <div class="setting-row__title">
       <h2 id="export-heading">{{t "worldfile.export.heading"}}</h2>

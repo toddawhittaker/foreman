@@ -5,8 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="{{if eq .Theme "auto"}}dark light{{else}}{{.Theme}}{{end}}">
-{{- /* htmx may not eval attribute code (hx-on, js: values), so injected markup has no way around the page's script-src (#1335). */}}
-<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false}'>
+{{- /* htmx may not eval attribute code (hx-on, js: values), so injected markup has no way around the page's script-src (#1335). It settles a swap at once: htmx binds a swapped-in control's hx- attributes only when the swap settles, so with its 20 ms default a change made in that time, such as a version chosen in a plan a link just drew, sent nothing. No page eases a swap with htmx's settle classes (listmotion.js moves lists itself). */}}
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"defaultSettleDelay":0}'>
 <title>{{if .Failed}}{{t "common.error.label"}} {{end}}{{template "title" .}} – Foreman</title>
 <link rel="icon" href="{{static "icons/icon-16.png"}}" sizes="16x16" type="image/png">
 <link rel="icon" href="{{static "icons/icon-32.png"}}" sizes="32x32" type="image/png">
