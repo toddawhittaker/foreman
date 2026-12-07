@@ -44,11 +44,17 @@ async function setUp(page: Page, tag: string, image = image21): Promise<Rig> {
   const dataDir = dataDirOf(base);
   const foreman = await startForeman(dataDir);
   const rig = { url: foreman.url, dataDir, foreman, base, ids: [base] };
-  await page.addInitScript(noteSteps);
-  await createAdmin(page, rig.url);
-  seedWorld(dataDir, base, "Start", "start.zip", true);
-  await page.goto(rig.url + "/");
-  await expect(stateBadge(page)).toHaveText("Stopped", { timeout: 20_000 });
+  try {
+    await page.addInitScript(noteSteps);
+    await createAdmin(page, rig.url);
+    seedWorld(dataDir, base, "Start", "start.zip", true);
+    await page.goto(rig.url + "/");
+    await expect(stateBadge(page)).toHaveText("Stopped", { timeout: 20_000 });
+  } catch (err) {
+    // afterEach sees no rig yet, so stop Foreman and remove its folder here.
+    await tearDown(rig);
+    throw err;
+  }
   return rig;
 }
 
@@ -169,6 +175,12 @@ test("Clone a world keeping its save, then start the clone: it loads that save",
   await expect(facts(page)).toContainText("start.zip");
   const got = await inGame(page, rig);
   expect(got.spaceAge).toBe(false);
+  // The fixture save was made with seed 1 on a 64 by 64 map
+  // (internal/savefile/testdata/README); a fresh map would have neither.
+  expect(got.seed).toBe(1);
+  const sizeLua = '/silent-command local s = game.surfaces.nauvis.map_gen_settings; rcon.print("size " .. s.width .. "x" .. s.height)';
+  const size = await consoleUntil(page, rig.url, sizeLua, /size (\d+)x(\d+)/);
+  expect([size[1], size[2]]).toEqual(["64", "64"]);
   // The source is as it was.
   expect(readdirSync(join(rig.dataDir, "worlds", rig.base, "saves"))).toEqual(["start.zip"]);
   expect(rig.foreman.logs()).not.toMatch(/"level":"ERROR"/);

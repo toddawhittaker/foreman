@@ -456,7 +456,8 @@ test-catalogue:
 # container that Foreman leaves running, so this target removes it, even on failure.
 DOCKER_SOCK ?= /var/run/docker.sock
 
-# E2E_GAME_ARGS passes Playwright arguments, such as one spec file.
+# E2E_GAME_ARGS passes Playwright arguments, such as one spec file. It is
+# expanded inside sh -c '...', so a value must not contain a single quote.
 E2E_GAME_ARGS ?=
 
 e2e-game: build e2e-deps

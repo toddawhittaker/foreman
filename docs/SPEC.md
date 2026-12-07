@@ -3901,7 +3901,7 @@ The 2 GiB is 1.5 times the highest resource count measured with a heavy
 mod set (5.6, Cost). The real-game picture (5.6) always loads a world's
 mods, so it has the same 2 GiB, and 120 seconds for its one planet.
 Measured on 2.1.24 at 3072 tiles and default settings with a heavier set
-of 71 mods, 18 of which add planets (25 planets in all): per planet, the
+of 70 mods, 18 of which add planets (25 planets in all): per planet, the
 preview took 8.5 to 29 s and peaked at 1,024 to 1,189 MiB, the real-game
 picture 16.5 to 46 s and 1,024 to 1,178 MiB, and the resource count 15 to
 34 s and 1,137 to 1,365 MiB, all within the 2 GiB and 120 seconds.
@@ -3938,7 +3938,7 @@ its defaults `mod-settings.dat` beside it. Its work folder holds the world's mod
 to copies (at most 100,000 files and 4 GiB), and never the world's own
 folder or its `mod-settings.dat`. A world mod named `foreman-modsettings`
 refuses the run. Foreman reads the output through the work folder and checks
-it under the limits in 14.6. Measured on 2.1.24 with the same 71 mods as
+it under the limits in 14.6. Measured on 2.1.24 with the same 70 mods as
 above, two runs took 8.6 and 12.6 s and peaked at 1,061 and 1,164 MiB;
 with the five planet mods on 2.0.77, 4 to 5 s and at most 570 MiB.
 
