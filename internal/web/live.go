@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -82,6 +83,7 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	out.toastSeq, _ = strconv.ParseUint(r.URL.Query().Get(toastSeqParam), 10, 64)
 	out.shown = shownState(r)
 	out.shownFail, out.failKnown = shownFailure(r)
+	out.shownOnline, out.onlineKnown = shownOnline(r)
 	out.toasted = func(keys []string) { s.runs.streamToasts(sum.ID, keys, out.toastSeq) }
 
 	scheduled := s.scheduleChanged()
@@ -441,6 +443,11 @@ type liveStream struct {
 	fix string
 	// online is who the players panel last marked online.
 	online []string
+	// shownOnline is who the page's players panel listed online when the
+	// stream opens, when onlineKnown; a page that does not say leaves
+	// onlineKnown false.
+	shownOnline []string
+	onlineKnown bool
 }
 
 // modsRecheckEvent tells the Server page to load its mods notice again.
@@ -461,6 +468,54 @@ const shownStateParam = "shown"
 // page was drawn with, empty for none, so a failure before the stream opens
 // is read out with its reason (DESIGN 7.5).
 const shownFailureParam = "failed"
+
+// shownOnlineParam on the stream's address is who the page's players panel
+// was drawn listing online, one name per line, so a join or leave before
+// the stream opens is read out (SPEC 8.1, 16.3).
+const shownOnlineParam = "online"
+
+// The bounds of shownOnlineParam, which is client input. A page that lists
+// more, or longer names, leaves it out and its stream says what it did
+// before; the bytes keep the address well inside what a proxy takes.
+const (
+	maxShownOnline      = 100
+	maxShownOnlineBytes = 2048
+)
+
+// shownOnlineValue is names as shownOnlineParam carries them, and false
+// when they are past its bounds.
+func shownOnlineValue(names []string) (string, bool) {
+	v := strings.Join(names, "\n")
+	return v, len(names) <= maxShownOnline && len(v) <= maxShownOnlineBytes
+}
+
+// shownOnline is who the page lists online as its stream opens: the names
+// it was drawn with. known is false for a page that does not name them, for
+// a value past its bounds or with an empty name or a control character in
+// one, and after a reconnect, where the page shows what its stream last
+// sent rather than what it was drawn with.
+func shownOnline(r *http.Request) (names []string, known bool) {
+	vs, ok := r.URL.Query()[shownOnlineParam]
+	if !ok || len(vs) != 1 || len(vs[0]) > maxShownOnlineBytes {
+		return nil, false
+	}
+	if _, _, ok := lastEventID(r); ok {
+		return nil, false
+	}
+	if vs[0] == "" {
+		return nil, true
+	}
+	names = strings.Split(vs[0], "\n")
+	if len(names) > maxShownOnline {
+		return nil, false
+	}
+	for _, n := range names {
+		if n == "" || strings.ContainsFunc(n, unicode.IsControl) {
+			return nil, false
+		}
+	}
+	return names, true
+}
 
 // gameEventsURL is the address of world id's stream for a page drawn in
 // state shown, with the page's other values in q.
@@ -622,9 +677,16 @@ func (l *liveStream) next(p ServerPage) liveUpdate {
 	}
 	// Joins and leaves while the game runs are one sentence per update, not
 	// one per row the panel moves (SPEC 8.1, 16.3).
+	// The first send compares with who the page listed, when it says, so
+	// a join or leave between the page's drawing and the stream's opening is
+	// read out too; a page drawn before a start listed nobody.
 	online := p.onlineNames()
-	if l.started && l.state == game.StateRunning && p.Status.State == game.StateRunning {
-		if m := playersChanged(l.online, online); !m.IsZero() {
+	was, compare := l.online, l.started && l.state == game.StateRunning
+	if !l.started {
+		was, compare = l.shownOnline, l.onlineKnown
+	}
+	if compare && p.Status.State == game.StateRunning {
+		if m := playersChanged(was, online); !m.IsZero() {
 			if say.IsZero() {
 				say = m
 			} else {

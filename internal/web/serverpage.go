@@ -138,6 +138,10 @@ func (p ServerPage) liveURL() string {
 	// It reads out a failure the page does not show, with its reason
 	// (DESIGN 7.5).
 	q.Set(shownFailureParam, p.failureKey())
+	// It reads out who joined or left before it opened (SPEC 8.1, 16.3).
+	if v, ok := shownOnlineValue(p.onlineNames()); ok {
+		q.Set(shownOnlineParam, v)
+	}
 	return gameEventsURL(p.World.ID, p.Status.State, q)
 }
 
