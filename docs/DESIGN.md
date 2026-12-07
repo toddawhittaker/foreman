@@ -2614,7 +2614,10 @@ text (15 px) in `text-muted`, one line at a wide measure (110ch).
 **Sign-in.** When both ways to sign in are offered, single sign-on and
 the Foreman account form are two whole cards 16 px apart, each with its
 own edge and corners, over a drafting grid that fades evenly from the
-middle. Joined into one panel they looked like two boxes touching. The account form's
+middle. Joined into one panel they looked like two boxes touching. Each
+card (the set-up and signed-out pages' too) floats with `--shadow-pop`
+and has `--space-5` (24 px) of padding at every width, and its heading
+band runs to the card's edges. The account form's
 button is the one filled button; "Sign in with single sign-on" is
 secondary, and primary only when there is no account form.
 
@@ -5645,7 +5648,7 @@ stylesheet.
 | `controls.css` | components | The segmented control, step bar, tabs, checkboxes and radios, disclosures, row menus, and the focus ring's gap |
 | `flowsteps.css` | components | The guided flow's step bar (8.6), on every step of Generate and Mods |
 | `shell.css` | components | The top bar, account menu, page header, breadcrumb, sub-navigation, the page frame and the sign-in gate, the link hover, and the chevron link (`.link-tab`, 7.1) |
-| `modportal.css` | components | The mod portal partials in `modportal.html`, wherever a page shows them: a mod's name and its box, the search results with their pager and each hit's actions, and the plan panel with its tree, its sticky bar and its phone form. The mod rail's sticky plan panel rules (`.mod-side > #plan-panel`) live here too, because the restyle guard forbids them in `mods.css` |
+| `modportal.css` | components | The mod portal partials in `modportal.html`, wherever a page shows them: a mod's name and its box, the search results with their pager and each hit's actions, and the plan panel with its tree, its sticky bar and its phone form. The mod rail's sticky plan panel rules (`.mod-side > .plan-panel`) live here too, because the restyle guard forbids them in `mods.css` |
 | `modsettings.css` | components | The mod settings partials in `modsettingsform.html`, on a world's mod settings and Generate's mod settings step, and the list of what a settings upload will change, which Mods shares |
 | `pages/server.css` | pages | The Server page, Console and Chat |
 | `pages/settings.css` | pages | Foreman's own settings: general, users, API tokens, the audit log, notifications, public mods, the Factorio account and About |

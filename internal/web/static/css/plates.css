@@ -19,8 +19,9 @@
 
 /* This one list names the plates, for the frame, the band and the flat narrow
    look. The status card (.plate) and a card of links (.card--links) draw
-   their own frame. */
-:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card:not(.plate, .card--links)) {
+   their own frame. The list weighs nothing and the two :is() weigh two
+   classes, so one id in the list never outweighs a plate's own rules. */
+:where(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card:not(.plate, .card--links)):is(.panel, .card):is(.panel, .card) {
   position: relative;
   padding: var(--card-pad);
   background: var(--color-surface);
@@ -30,7 +31,7 @@
 
 /* Below 360 px sections lie flat, a rule above each (DESIGN 4). */
 @media (max-width: 22.4rem) {
-  :is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card:not(.plate, .card--links)) {
+  :where(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card:not(.plate, .card--links)):is(.panel, .card):is(.panel, .card) {
     padding: var(--space-4) 0 0;
     background: none;
     border: 0;
@@ -680,7 +681,7 @@ main > .panel.danger-zone.danger-zone--blocked {
   display: none;
 }
 
-:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) {
+:where(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card):is(.panel, .card):is(.panel, .card) {
   border-radius: var(--radius-lg);
   box-shadow: 0 1px 0 light-dark(rgb(60 45 25 / 10%), transparent);
 }

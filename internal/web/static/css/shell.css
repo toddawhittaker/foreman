@@ -1134,8 +1134,11 @@ main:has(> .gate)::before {
   pointer-events: none;
 }
 
+/* The gate's padding is its --card-pad, so its heading band bleeds to its
+   edges at every width. */
 main:has(> .gate) > .gate {
-  padding: var(--space-5);
+  --card-pad: var(--space-5);
+  padding: var(--card-pad);
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-line);
   border-radius: var(--radius-lg);
