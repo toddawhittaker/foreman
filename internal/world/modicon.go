@@ -19,8 +19,10 @@ import (
 // Limits for reading one icon out of a mod zip (SPEC 14.6).
 const (
 	// maxModIconBytes is the most bytes read of one icon entry, compressed
-	// and declared and actually read.
-	maxModIconBytes = 2 << 20
+	// and declared and actually read. Planet mods ship star map art of
+	// several MiB, so the file cap is loose; maxModIconSide is what bounds
+	// the memory a decode takes.
+	maxModIconBytes = 8 << 20
 	// maxModIconSide is the largest width or height of a PNG that is decoded:
 	// at 4096 by 4096 a 16-bit picture decodes to 128 MiB at worst. Planet
 	// starmap art can be 2048 wide, so the side stays; the icon endpoint

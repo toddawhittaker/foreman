@@ -92,6 +92,8 @@ const (
 	shownField         = "shown"
 	versionPrefix      = "version-"
 	draftField         = "draft"
+	// askQueryField carries the address's query in the button's post.
+	askQueryField = "q"
 )
 
 var planKinds = []mods.Kind{mods.KindInstall, mods.KindUpdate, mods.KindSync, mods.KindEnable, mods.KindDisable, mods.KindRemove, mods.KindUpload}
@@ -207,9 +209,12 @@ type ModPlanPage struct {
 	// again from the saved picks.
 	Draft     string
 	DraftLost bool
-	// RetryTo is where Try again goes when it is not the draft, as on a
-	// refused cross-site request, which makes no draft.
-	RetryTo string
+	// AskFirst says the request may have been another site's, so no plan
+	// was worked out and the page offers a button that posts for it;
+	// AskQuery is the address's query the button posts, empty when it is
+	// too long to have come from Foreman's own link (SPEC 14.7).
+	AskFirst bool
+	AskQuery string
 	// ConfirmErrors are unticked "continue without" boxes, by mod name.
 	ConfirmErrors map[string]i18n.Msg
 	Busy          i18n.Msg
@@ -283,12 +288,10 @@ func (p ModPlanPage) RemovePath(name string) string {
 func (p ModPlanPage) DraftPath() string { return draftPath(p.World.ID, p.Draft) }
 
 // RetryPath is where Try again goes.
-func (p ModPlanPage) RetryPath() string {
-	if p.RetryTo != "" {
-		return p.RetryTo
-	}
-	return p.DraftPath()
-}
+func (p ModPlanPage) RetryPath() string { return p.DraftPath() }
+
+// AskPath is where the button of a page that asked first posts.
+func (p ModPlanPage) AskPath() string { return worldURL(PathModPlanOpen, p.World.ID) }
 
 // maxAddress is the longest address Foreman builds (SPEC 17).
 const maxAddress = 512

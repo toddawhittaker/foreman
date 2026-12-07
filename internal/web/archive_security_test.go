@@ -227,7 +227,7 @@ func TestRunningArchivedWorldIsNotRelaunched(t *testing.T) {
 			mcpTwoStep(t, r.cs, "restore_snapshot", map[string]any{"world_id": r.id, "snapshot": r.snap, "countdown_seconds": 0})
 		}, game.AuditRestore},
 		{"mods page", modRig, func(t *testing.T, r relaunchRig) {
-			v := planValues(t, r.g.get(kindPlanPath(r.id, mods.KindDisable, "alpha")))
+			v := planValues(t, r.g.harness.get(kindPlanPath(r.id, mods.KindDisable, "alpha"), withCookie(r.g.cookie), withHeader("Sec-Fetch-Site", "same-origin")).Body.String())
 			v.Set("countdown", "0")
 			v.Set("confirm-drops", "1")
 			r.g.wantRedirectTo(PathServerResult, r.g.post(modsPath(r.id)+"/plan", v))

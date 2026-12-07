@@ -25,19 +25,44 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 	if !ok {
 		return
 	}
-	q := r.URL.Query()
 	// A plan asks the portal about every mod it names, so another site's
 	// page may not make a signed-in browser ask for one; nor may it make
-	// drafts, which would push out the admin's own. The admin's click on
-	// Try again is same-origin and opens the same short address.
-	if !fromThisSite(r) {
-		p := ModPlanPage{World: sum, Ready: s.ready(r.Context(), sum), Error: i18n.M("mods.error.cross_site"), Retry: true, RetryTo: modsPath(sum.ID)}
-		if to := r.URL.RequestURI(); len(to) <= maxAddress {
-			p.RetryTo = to
+	// drafts, which would push out the admin's own. A request that may be
+	// another site's gets the page with a button that posts for the plan,
+	// which only this site's page can do (SPEC 14.7, 14.10).
+	if !mayStartRun(r) {
+		p := ModPlanPage{World: sum, Ready: s.ready(r.Context(), sum), Error: i18n.M("mods.plan.ask_first"), AskFirst: true}
+		if len(r.URL.RawQuery) <= maxAddress {
+			p.AskQuery = r.URL.RawQuery
 		}
-		s.page(w, r, http.StatusForbidden, u.Username, p)
+		s.page(w, r, http.StatusOK, u.Username, p)
 		return
 	}
+	s.drawPlan(w, r, u, sum, r.URL.Query())
+}
+
+// handlePlanOpen is the button of a review page that may have been opened
+// by another site: it posts the address the page was opened at, and a post
+// passes the cross-origin check only from Foreman's own pages (SPEC 14.7).
+func (s *server) handlePlanOpen(w http.ResponseWriter, r *http.Request, u store.User) {
+	sum, ok := s.modsWorld(w, r, u)
+	if !ok {
+		return
+	}
+	if !s.readForm(w, r) {
+		return
+	}
+	raw := r.PostForm.Get(askQueryField)
+	q, err := url.ParseQuery(raw)
+	if raw == "" || len(raw) > maxAddress || err != nil {
+		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
+		return
+	}
+	s.drawPlan(w, r, u, sum, q)
+}
+
+// drawPlan works out and shows the plan a link asks for in q.
+func (s *server) drawPlan(w http.ResponseWriter, r *http.Request, u store.User, sum world.Summary, q url.Values) {
 	f, lost, ok := s.entryForm(r.Context(), u, sum, q)
 	if !ok {
 		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
@@ -287,17 +312,6 @@ func (s *server) postedForm(u store.User, sum world.Summary, v url.Values) (plan
 		f.FavoriteVersion, f.Dropped = d.FavoriteVersion, d.Dropped
 	}
 	return f, true
-}
-
-// fromThisSite reports whether a request came from Foreman's own pages or
-// the browser itself (an address typed or a bookmark). Browsers that send
-// no Sec-Fetch-Site are let through, as the cross-origin check does.
-func fromThisSite(r *http.Request) bool {
-	switch r.Header.Get("Sec-Fetch-Site") {
-	case "", "same-origin", "none":
-		return true
-	}
-	return false
 }
 
 func planStatus(p ModPlanPage) int {

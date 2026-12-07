@@ -464,3 +464,11 @@ func (e *StartError) Error() string {
 }
 
 func (e *StartError) Is(target error) bool { return target == ErrStartFailed }
+
+// StopEndedStart reports whether err is a start, or an operation's start
+// step, that a graceful stop asked while it ran ended (SPEC 7.6). The
+// stop is what the admin chose, so it is no failure of the start.
+func StopEndedStart(err error) bool {
+	se, ok := errors.AsType[*StartError](err)
+	return ok && se.Kind == StartStopAsked
+}

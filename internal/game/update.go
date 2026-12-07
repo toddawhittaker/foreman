@@ -35,6 +35,8 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 		return err
 	}
 	c.warmNewMapCatalogue(ctx, id)
+	var step startStep
+	defer step.release()
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
 		return err
@@ -78,7 +80,7 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 	op.Version = version
 	pre.began = true
 	ctx, o := c.beginOpOn(ctx, []*worldRun{c.world(id)}, op)
-	return o.end(c.updateLocked(ctx, o, by, version, ref, countdown, opts))
+	return o.end(c.updateLocked(ctx, o, &step, by, version, ref, countdown, opts))
 }
 
 func updateDetail(from, to string, opts StartOptions) string {
@@ -89,8 +91,9 @@ func updateDetail(from, to string, opts StartOptions) string {
 	return d
 }
 
-// updateLocked runs the update steps. The caller holds the world's lock.
-func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, version, ref string, countdown time.Duration, opts StartOptions) error {
+// updateLocked runs the update steps. The caller holds the world's lock;
+// step is the start step (see startStepLocked).
+func (c *Controller) updateLocked(ctx context.Context, o *opRun, step *startStep, by Actor, version, ref string, countdown time.Duration, opts StartOptions) error {
 	id := o.w.id
 	if err := c.downloadStep(ctx, o, ref); err != nil {
 		return err
@@ -121,12 +124,18 @@ func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, versi
 		o.skip(launchSteps...)
 		return nil
 	}
-	o.begin(StepCheck)
-	if _, err := c.precheck(ctx, id, opts); err != nil {
+	// The start step is asked as a start, so a stop asked during it wins
+	// (SPEC 7.6).
+	sctx, err := c.askStartStep(ctx, step, id)
+	if err != nil {
 		return err
 	}
+	o.begin(StepCheck)
+	if _, err := c.precheck(sctx, id, opts); err != nil {
+		return stopAsked(sctx, err)
+	}
 	o.done(StepCheck)
-	return c.launchLocked(ctx, o, by)
+	return stopAsked(sctx, c.launchLocked(sctx, o, by))
 }
 
 // Rollback restores the newest "Before update" snapshot from an older game
@@ -141,6 +150,8 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 	if err != nil {
 		return world.Snapshot{}, err
 	}
+	var step startStep
+	defer step.release()
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
 		return world.Snapshot{}, err
@@ -161,5 +172,5 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 	if err != nil {
 		return world.Snapshot{}, err
 	}
-	return c.restoreOp(ctx, &pre, by, AuditRollback, id, snap.Name, "to "+version+" from snapshot "+snap.Name, countdown)
+	return c.restoreOp(ctx, &pre, &step, by, AuditRollback, id, snap.Name, "to "+version+" from snapshot "+snap.Name, countdown)
 }

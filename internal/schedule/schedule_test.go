@@ -3,6 +3,7 @@ package schedule
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -534,23 +535,6 @@ func TestARestartRefusedBeforeItBeganIsNoFailure(t *testing.T) {
 	}
 }
 
-// A forced stop that interrupts the restart once it began is a failure: the
-// game was touched (SPEC 7.12).
-func TestARestartAForcedStopInterruptedFails(t *testing.T) {
-	failed := countOutcome(t, telemetry.RestartFailed)
-	refused := countOutcome(t, telemetry.RestartRefused)
-	x := newRig(t, at(3, 0), nightly(1))
-	x.stepAt(at(4, 0))
-	x.g.waitEntered(t)
-	x.g.finish(game.ErrCancelled)
-	x.waitPhase(PhaseNone)
-	if got := x.emits.all(); len(got) != 1 || got[0].Outcome != notify.RestartFailed {
-		t.Errorf("events = %+v, want one failed scheduled restart", got)
-	}
-	failed(1)
-	refused(0)
-}
-
 // A game that stopped or crashed after the last look makes the restart
 // refuse and do nothing: that ends the day, and is no failure (SPEC 7.12).
 func TestARestartRefusedForAStoppedGameIsNoFailure(t *testing.T) {
@@ -564,6 +548,42 @@ func TestARestartRefusedForAStoppedGameIsNoFailure(t *testing.T) {
 		t.Errorf("events = %+v, want none", got)
 	}
 	failed(0)
+}
+
+// An admin's stop during the restart's start step ends the start (SPEC
+// 7.6), and an admin's forced stop ends the restart in its countdown or
+// its start step (SPEC 7.7): either way the day ends as a stop ends it,
+// with no failure counted and no urgent message, for the admin chose it
+// (SPEC 7.12).
+func TestARestartAStopEndedIsNoFailure(t *testing.T) {
+	for _, err := range []error{
+		&game.StartError{Kind: game.StartStopAsked},
+		fmt.Errorf("restart: %w", &game.StartError{Kind: game.StartStopAsked}),
+		game.ErrCancelled,
+		&game.ForcedStopError{World: "w1", Stopped: true},
+	} {
+		t.Run(err.Error(), func(t *testing.T) {
+			failed := countOutcome(t, telemetry.RestartFailed)
+			refused := countOutcome(t, telemetry.RestartRefused)
+			x := newRig(t, at(3, 0), nightly(1))
+			x.stepAt(at(4, 0))
+			x.g.waitEntered(t)
+			x.g.finish(err)
+			x.waitPhase(PhaseNone)
+			if got := x.emits.all(); len(got) != 0 {
+				t.Errorf("events = %+v, want none", got)
+			}
+			if st := x.s.State(); st.Phase != PhaseNone || st.WorldID != "" {
+				t.Errorf("state = %+v, want the day ended", st)
+			}
+			x.stepAt(at(4, 30))
+			if r, _ := x.g.count(); r != 1 {
+				t.Error("tried again the same day")
+			}
+			failed(0)
+			refused(0)
+		})
+	}
 }
 
 func TestARestartByHandEndsTheWait(t *testing.T) {

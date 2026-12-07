@@ -114,7 +114,7 @@ func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartO
 	// A start cancels any save read of the world, and keeps new ones from
 	// beginning, before it takes the lock a read may be holding (SPEC 8.16).
 	defer c.beginStartSaveCopies(id)()
-	ctx, asked, err := c.askStart(ctx, id)
+	ctx, s, asked, err := c.askStart(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -123,9 +123,11 @@ func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartO
 		c.afterStartAsked(ctx)
 	}
 	c.warmNewMapCatalogue(ctx, id)
-	unlock, err := c.worlds.Lock(id)
+	unlock, err := c.lockAsked(id, s)
 	if err != nil {
-		return err
+		// A stop, or an operation's start step, may have ended the start
+		// as it found the lock held: that is what it reports.
+		return stopAsked(ctx, err)
 	}
 	defer unlock()
 	if ctx.Err() != nil {
@@ -162,10 +164,18 @@ func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartO
 	return end(c.launchLocked(ctx, o, by))
 }
 
-// startAsk is a Start in progress, from when it is asked until it returns.
+// startAsk is a start in progress, from when it is asked until it
+// returns: a Start, or the start step of an operation (see askStartStep).
 type startAsk struct {
 	cancel context.CancelCauseFunc
 	done   chan struct{} // closed once the start has returned and let go of the world's lock
+	// game is the world whose game the start starts. A switch's start step
+	// is asked of both its worlds, and starts the new world's game.
+	game string
+	// locked says the start holds the lock of each world it is asked of.
+	// A start step holds it from the moment it is asked; a Start once
+	// lockAsked has taken it. It is set under the worldRun's mu.
+	locked bool
 }
 
 // askStart records a start of world id as asked, so a stop asked from now
@@ -175,24 +185,95 @@ type startAsk struct {
 // result as its cause (see stopAsked). Call the returned function once the
 // start has let go of the world's lock. A second start asked meanwhile is
 // refused as busy.
-func (c *Controller) askStart(ctx context.Context, id string) (context.Context, func(), error) {
+func (c *Controller) askStart(ctx context.Context, id string) (context.Context, *startAsk, func(), error) {
 	w := c.world(id)
 	ctx, cancel := context.WithCancelCause(ctx)
-	s := &startAsk{cancel: cancel, done: make(chan struct{})}
+	s := &startAsk{cancel: cancel, done: make(chan struct{}), game: id}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.start != nil {
 		cancel(nil)
-		return nil, nil, world.ErrBusy
+		return nil, nil, nil, world.ErrBusy
 	}
 	w.start = s
-	return ctx, func() {
+	return ctx, s, func() { c.releaseStart(s, w) }, nil
+}
+
+// releaseStart drops start s from each world it was asked of, unless
+// another has taken its place, and says it has returned.
+func (c *Controller) releaseStart(s *startAsk, ws ...*worldRun) {
+	for _, w := range ws {
 		w.mu.Lock()
-		w.start = nil
+		if w.start == s {
+			w.start = nil
+		}
 		w.mu.Unlock()
-		cancel(nil)
-		close(s.done)
-	}, nil
+	}
+	s.cancel(nil)
+	close(s.done)
+}
+
+// lockAsked takes world id's lock for start s, and marks s as holding it
+// in the same step, so a stop that finds the lock held knows whether the
+// start holds it (see lockForStop). The caller has begun its start, so no
+// save read holds the world (SPEC 8.16), and the lock is taken without
+// waiting on one.
+func (c *Controller) lockAsked(id string, s *startAsk) (func(), error) {
+	w := c.world(id)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	unlock, err := c.worlds.LockBackground(id)
+	if err == nil {
+		s.locked = true
+	}
+	return unlock, err
+}
+
+// startStep is the start step of an operation other than Start, asked as a
+// start (see askStartStep). Its release runs once the operation has let go
+// of the world's lock, so its caller defers it before taking the lock.
+type startStep struct{ asked func() }
+
+func (s *startStep) release() {
+	if s.asked != nil {
+		s.asked()
+	}
+}
+
+// askStartStep records the start step of a restart, update, mod change,
+// restore or switch, whose caller holds the lock of each world in ids, as
+// a start asked of each: a graceful stop asked during it, naming any of
+// them, wins, as it does over Start, whatever start was asked (SPEC 7.6).
+// The step starts the game of ids[0]. The returned context ends when a
+// stop asks, with the stop's result as its cause (see stopAsked); when
+// that has already happened, the error says so.
+//
+// A Start asked meanwhile has not taken the lock the caller holds, so it
+// would be refused as busy: the step takes its place at once and ends it
+// as busy, rather than wait for it, so a stop asked from here on finds the
+// step.
+func (c *Controller) askStartStep(ctx context.Context, step *startStep, ids ...string) (context.Context, error) {
+	sctx, cancel := context.WithCancelCause(ctx)
+	s := &startAsk{cancel: cancel, done: make(chan struct{}), game: ids[0], locked: true}
+	ws := make([]*worldRun, len(ids))
+	for i, id := range ids {
+		w := c.world(id)
+		ws[i] = w
+		w.mu.Lock()
+		if other := w.start; other != nil {
+			other.cancel(world.ErrBusy)
+		}
+		w.start = s
+		w.mu.Unlock()
+	}
+	step.asked = func() { c.releaseStart(s, ws...) }
+	if c.afterStartStepAsked != nil {
+		c.afterStartStepAsked(sctx)
+	}
+	if err := sctx.Err(); err != nil {
+		return sctx, stopAsked(sctx, err)
+	}
+	return sctx, nil
 }
 
 // endStart ends the start of world id in progress, if there is one, with
@@ -205,12 +286,18 @@ func (c *Controller) endStart(ctx context.Context, w *worldRun, cause error) (bo
 	if s == nil {
 		return false, nil
 	}
+	return true, s.end(ctx, cause)
+}
+
+// end ends start s with cause as what it reports, and waits until it has
+// let go of the world's lock.
+func (s *startAsk) end(ctx context.Context, cause error) error {
 	s.cancel(cause)
 	select {
 	case <-s.done:
-		return true, nil
+		return nil
 	case <-ctx.Done():
-		return true, ctx.Err()
+		return ctx.Err()
 	}
 }
 
@@ -301,6 +388,18 @@ func (c *Controller) startLocked(ctx context.Context, o *opRun, by Actor, opts S
 		return err
 	}
 	return c.launchLocked(ctx, o, by)
+}
+
+// startStepLocked is startLocked as the start step of an operation that
+// stopped the game first: asked as a start, so a graceful stop asked
+// during it ends it (SPEC 7.6). The caller holds the world's lock and
+// defers step's release before it took it.
+func (c *Controller) startStepLocked(ctx context.Context, o *opRun, by Actor, opts StartOptions, step *startStep) error {
+	sctx, err := c.askStartStep(ctx, step, o.w.id)
+	if err != nil {
+		return err
+	}
+	return stopAsked(sctx, c.startLocked(sctx, o, by, opts))
 }
 
 // checkLocked runs the check step: the pre-start check, then afterCheck
@@ -459,6 +558,8 @@ func (c *Controller) Restart(ctx context.Context, id string, by Actor, stop Stop
 		return err
 	}
 	c.warmNewMapCatalogue(ctx, id)
+	var step startStep
+	defer step.release()
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
 		return err
@@ -504,7 +605,7 @@ func (c *Controller) Restart(ctx context.Context, id string, by Actor, stop Stop
 		err = nil
 	}
 	if err == nil {
-		err = c.startLocked(ctx, o, by, opts)
+		err = c.startStepLocked(ctx, o, by, opts, &step)
 	}
 	return o.end(err)
 }

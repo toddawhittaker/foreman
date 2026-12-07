@@ -3539,7 +3539,14 @@ restart schedule or to a webhook (7.12, 8.10), never with the webhook's
 address, a world file export and import as `world-export` and
 `world-import` (5.13, 5.14), the autosave tidy (11.6), and turning the public mods page on
 or off (9.16). A manual snapshot and a restore are recorded as `snapshot`
-and `restore`, with the token's name when they come through MCP. Saving a
+and `restore`, with the token's name when they come through MCP. A start,
+restart, switch, game update, mod change, restore or rollback that a check
+refused before anything was done is recorded under its own action, with
+the reason: `start-refused`, `restart-refused`, `switch-refused`,
+`game-update-refused`, `mods-refused`, `restore-refused` or
+`rollback-refused` (7.13). A restore or rollback records its refusal when
+the stop it needs would be refused; its earlier checks (a missing
+snapshot, a newer Foreman's world) refuse it unrecorded. Saving a
 new world's map settings (5.6) records `new-map`, whose detail names the
 preset (or a map exchange string), whether it was modified, and ends with
 the world's game version. API
@@ -4060,7 +4067,8 @@ so following parents always ends. A number that is not finite refuses the
 whole file. An error names counts, never text from the file. One icon is
 read from a mod's installed zip under these limits: the zip is at most 2 GiB
 and 10,000 entries, checked before its directory is built;
-the icon's entry is at most 2 MiB packed and as declared, and the read stops
+the icon's entry is at most 8 MiB packed and as declared (a planet mod's
+star map picture can be several MiB; the pixel cap below bounds memory), and the read stops
 one byte past the declared size, so a lying header is refused; the
 picture's header is read first, and one over 4096 by 4096 pixels, or
 smaller than its listed size, is refused before anything is decoded. Only
@@ -4071,7 +4079,12 @@ is scaled to 64 pixels, or 128 for a star map icon, and written as a new
 PNG, so no byte of the zip's file reaches the browser; the new pictures are
 kept in memory, at most 8 MiB in all. A folder (unzipped) mod is not read.
 A refused or missing icon is a plain 404 and the page shows the object's
-name. Planet, control and resource names must match `^[a-z0-9_-]{1,64}$`; one
+name. The 404 is remembered for one minute, at most 1,024 of them, by the
+world's run, the mod and its version, the file's path in the zip and the
+sizes read and made, so another site's page that asks again and again for
+a failing icon gets the 404 at once and Foreman does not read up to 8 MiB
+of the zip each time. A failure of Foreman's own (a 500) is not
+remembered. Planet, control and resource names must match `^[a-z0-9_-]{1,64}$`; one
 that does not is left out, and the page gives how many were. A control
 with an unknown category or an over-long order is left out. A planet's
 own default for a control is kept only when it is a finite number from 0
@@ -4139,7 +4152,21 @@ forged cross-site request carries no identity. It still refuses a
 request whose `Origin` header is present and is not one of the origins
 above (14.19). No GET starts a game run: a form that can start one is
 read only by a post, from the page's script as it loads or from the
-no-script button (5.6, 9.6). (P0)
+no-script button (5.6, 9.6). The page posts as it loads only when its
+GET has a `Sec-Fetch-Site` of `same-origin` or `none`, or has none and
+carries `HX-Request`; otherwise it waits for the button. The mods review
+page follows the same rule before it asks the mod portal (14.10).
+These GET routes are gated against cross-site requests, and no others:
+the mod settings editor (`/worlds/{id}/mods/settings`) and Generate's mod
+settings step (`/worlds/{id}/new-map/mod-settings`) answer 403, with a
+link to the same address, unless `Sec-Fetch-Site` is `same-origin`,
+`none` or absent; the check is an allow-list, so a value a future browser
+adds is refused too. Those two pages, Generate's map step
+(`/worlds/{id}/new-map`) and the mods review page
+(`/worlds/{id}/mods/plan`) start their costly work only under the rule
+above. Every other GET, `/worlds/{id}/mods`, `/worlds/{id}/mods/status`
+and `/worlds/{id}/mods/search` included, is not gated; 14.10 says what
+another site can make those three do. (P0)
 
 14.8. **Secrets** (the RCON password, the portal token, the OIDC client
 secret, the game password, the factorio.com `username`, `password` and
@@ -4263,9 +4290,25 @@ whose host ends in `.factorio.com`. The real portal redirects to
 HTTP client would copy the token-bearing address into it. An error message never holds
 the request's query string, because the token rides in it (14.8).
 A mod plan request names at most 500 mods and ticks at most 500 optional
-ones, so one request cannot start unbounded portal calls. A plan page
-opened by a request marked cross-site or same-site in `Sec-Fetch-Site` is
-refused with a page that offers "Try again", and asks the portal nothing.
+ones, so one request cannot start unbounded portal calls. The review page
+(`GET /worlds/{id}/mods/plan`) works a plan out, asking the portal and
+keeping a draft, only for a request whose `Sec-Fetch-Site` is
+`same-origin` or `none`, or that has no `Sec-Fetch-Site` and carries
+`HX-Request`, the rule a form that can start a game run follows (14.7).
+Any other request, including a plain-HTTP link click, which carries
+neither header, gets the page with a "Show the plan" button and asks the
+portal nothing and keeps no draft until the button is pressed. The button
+posts the address's query (at most 512 bytes) to
+`/worlds/{id}/mods/plan/open`, a post that the cross-origin check lets
+through only from Foreman's own pages.
+I leave `GET /worlds/{id}/mods/search`, `GET /worlds/{id}/mods/status`
+and `GET /worlds/{id}/mods` ungated, as an accepted bound. Another site's
+page can make a signed-in browser send them, so it can make Foreman run
+one portal search, or work out the Mods panel's plan for the admin's
+saved picks, per request. They store nothing and keep no draft, and the
+portal limits above still hold. Gating them would put a button on the
+Mods tab for anyone on plain HTTP, where a browser sends no
+`Sec-Fetch-Site`.
 The OIDC provider (12.7) is the one other address Foreman calls, and only
 when someone signs in. Its calls take at most 10 seconds, follow no
 redirects, and read at most 64 KiB (the discovery document) or 1 MiB (the
