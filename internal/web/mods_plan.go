@@ -292,9 +292,6 @@ func (p ModPlanPage) RemovePath(name string) string {
 // try again.
 func (p ModPlanPage) DraftPath() string { return draftPath(p.World.ID, p.Draft) }
 
-// RetryPath is where Try again goes.
-func (p ModPlanPage) RetryPath() string { return p.DraftPath() }
-
 // HeadFocus says the heading takes focus: the page was brought in by
 // another page's link and no message of it takes focus first.
 func (p ModPlanPage) HeadFocus() bool {

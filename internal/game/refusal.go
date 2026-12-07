@@ -13,6 +13,7 @@ import (
 var refusedActions = map[string]string{
 	AuditStart: AuditStartRefused, AuditRestart: AuditRestartRefused, AuditSwitch: AuditSwitchRefused,
 	AuditUpdate: AuditUpdateRefused, AuditMods: AuditModsRefused,
+	AuditRestore: AuditRestoreRefused, AuditRollback: AuditRollbackRefused,
 }
 
 // refusals are errors only a check makes before anything is done: the world
@@ -64,9 +65,9 @@ func stopRefusal(err error) error {
 // network. It returns nil when the operation may go ahead. A game the stop
 // would refuse is a refusal (stopRefusal); no game to stop is none. A fault,
 // such as Docker failing, is audited as the action, which then failed
-// (checkFailed). A restore and a rollback have no refused entry (SPEC
-// 12.9), so their refusal is returned unaudited, for the caller to count,
-// as their other refusals are.
+// (checkFailed). A restore and a rollback record theirs as
+// restore-refused and rollback-refused (SPEC 12.9); their other refusals,
+// made before this check, stay unaudited.
 func (c *Controller) refuseIfStopWould(ctx context.Context, by Actor, action, id, detail string) error {
 	err := c.stopWouldRefuse(ctx, id)
 	if err == nil {

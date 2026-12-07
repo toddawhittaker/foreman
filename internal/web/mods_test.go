@@ -636,8 +636,8 @@ func TestSyncUnresolvedChoices(t *testing.T) {
 		t.Fatalf("got %d\n%s", rep.StatusCode, rep.body)
 	}
 	// The uploaded zip answers the upload choice and the plan can apply.
-	_, syncPage := g.getStatus(syncPath(id))
-	rep = g.postMultipart(uploadAction(t, syncPage, "foreman-test"), nil, "mod", "foreman-test_0.1.0.zip", modZip(t, "foreman-test", "0.1.0"))
+	_, body = g.getStatus(syncPath(id))
+	rep = g.postMultipart(uploadAction(t, body, "foreman-test"), nil, "mod", "foreman-test_0.1.0.zip", modZip(t, "foreman-test", "0.1.0"))
 	if rep.StatusCode != http.StatusOK || !strings.Contains(rep.body, `id="act-apply"`) || !strings.Contains(rep.body, "from the uploaded zip") {
 		t.Fatalf("upload answer: %d\n%s", rep.StatusCode, rep.body)
 	}

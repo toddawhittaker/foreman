@@ -39,3 +39,7 @@ as the pre-start check after a restart's stop, now reports as a failure
 even though the same check before a plain start reports as a refusal.
 Each new operation has to put its checks before its first change, or
 accept that their errors are failures.
+
+A restore and a rollback refused because the stop they need would refuse
+record `restore-refused` and `rollback-refused`, as a restart records
+`restart-refused` for the same check (SPEC 12.9).

@@ -132,6 +132,9 @@ func (s *server) modRoutes() {
 	s.mux.HandleFunc("POST "+PathModPlan, s.requireUser(s.handlePlan))
 	s.mux.HandleFunc("POST "+PathModPlanRedraw, s.requireUser(s.handlePlanRedraw))
 	s.mux.HandleFunc("POST "+PathModPlanOpen, s.requireUser(s.handlePlanOpen))
+	// Without script the plan the button draws stays at the button's
+	// address, so a bookmark of it goes to the Mods tab, never a 405.
+	s.mux.HandleFunc("GET "+PathModPlanOpen, s.requireUser(s.handlePlanOpenGet))
 	s.mux.HandleFunc("POST "+PathModPlanGone, s.requireUser(s.handlePlanGone))
 	s.modPlanRoutes()
 	s.modFileRoutes()
