@@ -309,6 +309,8 @@ func (c *Controller) restore(ctx context.Context, id string, by Actor, name stri
 	if err != nil {
 		return world.Snapshot{}, err
 	}
+	var step startStep
+	defer step.release()
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
 		return world.Snapshot{}, err
@@ -342,15 +344,16 @@ func (c *Controller) restore(ctx context.Context, id string, by Actor, name stri
 	if snap.Label != "" {
 		detail += " (" + snap.Label + ")"
 	}
-	return c.restoreOp(ctx, &pre, by, AuditRestore, id, name, detail, countdown)
+	return c.restoreOp(ctx, &pre, &step, by, AuditRestore, id, name, detail, countdown)
 }
 
 // restoreOp is the tail a restore and a rollback share once their own
 // checks pass: it puts snapshot name back as action, audited with detail.
 // The snapshot's format and the stop are checked before the audit entry
 // and any stop, so their refusals are refusals, not failures (ADR 0039).
-// It sets pre.began as the operation begins.
-func (c *Controller) restoreOp(ctx context.Context, pre *preOp, by Actor, action, id, name, detail string, countdown time.Duration) (world.Snapshot, error) {
+// It sets pre.began as the operation begins; step is its start step (see
+// startStepLocked).
+func (c *Controller) restoreOp(ctx context.Context, pre *preOp, step *startStep, by Actor, action, id, name, detail string, countdown time.Duration) (world.Snapshot, error) {
 	if err := c.worlds.CheckSnapshotFormat(id, name); err != nil {
 		return world.Snapshot{}, Refusal(err)
 	}
@@ -362,7 +365,7 @@ func (c *Controller) restoreOp(ctx context.Context, pre *preOp, by Actor, action
 	}
 	pre.began = true
 	ctx, o := c.beginOp(ctx, c.world(id), action, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
-	before, err := c.restoreLocked(ctx, o, by, name, countdown)
+	before, err := c.restoreLocked(ctx, o, step, by, name, countdown)
 	return before, o.end(err)
 }
 
@@ -397,7 +400,7 @@ func (c *Controller) restoreRefusal(id string) error {
 	return nil
 }
 
-func (c *Controller) restoreLocked(ctx context.Context, o *opRun, by Actor, name string, countdown time.Duration) (world.Snapshot, error) {
+func (c *Controller) restoreLocked(ctx context.Context, o *opRun, step *startStep, by Actor, name string, countdown time.Duration) (world.Snapshot, error) {
 	// The active world the crash-loop guard stopped was not stopped by
 	// anyone's choice, so the restore that undoes the change that broke it
 	// starts it again, as it would a running world: Undo of a bad mod
@@ -429,5 +432,5 @@ func (c *Controller) restoreLocked(ctx context.Context, o *opRun, by Actor, name
 		o.skip(startSteps(StartOptions{})...)
 		return before, nil
 	}
-	return before, c.startLocked(ctx, o, by, StartOptions{})
+	return before, c.startStepLocked(ctx, o, by, StartOptions{}, step)
 }

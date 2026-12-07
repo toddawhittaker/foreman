@@ -46,11 +46,13 @@ var auditActionWords = withServerActions(map[string]i18n.Msg{
 	game.AuditStopCancel: i18n.M("audit.action.stop-cancel"),
 	game.AuditConsole:    i18n.M("audit.action.console"),
 
-	game.AuditStartRefused:   i18n.M("audit.action.start-refused"),
-	game.AuditRestartRefused: i18n.M("audit.action.restart-refused"),
-	game.AuditSwitchRefused:  i18n.M("audit.action.switch-refused"),
-	game.AuditUpdateRefused:  i18n.M("audit.action.game-update-refused"),
-	game.AuditModsRefused:    i18n.M("audit.action.mods-refused"),
+	game.AuditStartRefused:    i18n.M("audit.action.start-refused"),
+	game.AuditRestartRefused:  i18n.M("audit.action.restart-refused"),
+	game.AuditSwitchRefused:   i18n.M("audit.action.switch-refused"),
+	game.AuditUpdateRefused:   i18n.M("audit.action.game-update-refused"),
+	game.AuditModsRefused:     i18n.M("audit.action.mods-refused"),
+	game.AuditRestoreRefused:  i18n.M("audit.action.restore-refused"),
+	game.AuditRollbackRefused: i18n.M("audit.action.rollback-refused"),
 
 	game.AuditSettingsSave:    i18n.M("audit.action.settings-save"),
 	game.AuditPlayer:          i18n.M("audit.action.player"),
