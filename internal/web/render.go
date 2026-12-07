@@ -2,9 +2,7 @@ package web
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"embed"
-	"encoding/hex"
 	"fmt"
 	"html/template"
 	"io"
@@ -18,13 +16,10 @@ import (
 	"sync"
 	"text/template/parse"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/modsettings"
 	"github.com/toddawhittaker/foreman/internal/notify"
-	"github.com/toddawhittaker/foreman/internal/world"
 )
 
 // Paths the templates link to or post to. The router serves these.
@@ -52,16 +47,8 @@ func userActionPath(id int64, action string) string {
 	return usersPath() + "/" + strconv.FormatInt(id, 10) + "/" + action
 }
 
-// faviconFile is the static file answered at PathFavicon.
-const faviconFile = "icons/favicon.ico"
-
 //go:embed templates/*.html
 var templateFS embed.FS
-
-// Everything the pages load ships inside the binary (SPEC 3.7).
-//
-//go:embed static
-var staticFS embed.FS
 
 // jsKeys lists the catalogue keys the page scripts use; layout.html puts
 // their text in the #i18n JSON block. jsstrings.go fills it in an init
@@ -84,102 +71,6 @@ type Problem struct {
 // maxListRows is how many rows a saves or snapshots table shows before
 // "Show older".
 const maxListRows = 50
-
-// SignInMethods is which sign-in methods a page offers (SPEC 12.7). The
-// zero value is the local-only page.
-type SignInMethods struct {
-	// OIDC offers single sign-on.
-	OIDC bool
-	// NoLocal is set when oidc is on and local is not, so password sign-in
-	// is not offered.
-	NoLocal bool
-}
-
-// OIDCPath is where the single sign-on button goes.
-func (SignInMethods) OIDCPath() string { return PathOIDCStart }
-
-// SignedOutPage confirms that sign-out ended the session (SPEC 12.8). It
-// offers the sign-in methods that are on, as the sign-in page does.
-type SignedOutPage struct {
-	SignInMethods
-}
-
-// SignInPage is the local-account sign-in form (SPEC 12.3, 12.4).
-type SignInPage struct {
-	// Username refills the field after a failed attempt. The password is
-	// never sent back.
-	Username      string
-	UsernameError i18n.Msg
-	PasswordError i18n.Msg
-	// Next is the page to return to after signing in; empty means home
-	// (SPEC 14.17). It has already passed returnPath.
-	Next string
-	// RateLimited replaces the field errors with a message to wait
-	// (SPEC 12.4). RetryAfter is how long; zero means unknown.
-	RateLimited bool
-	RetryAfter  time.Duration
-	// Busy replaces the field errors with a message to try again shortly:
-	// too many password checks were already running.
-	Busy bool
-	// The page then has no password form when NoLocal is set.
-	SignInMethods
-}
-
-// SetupPage creates the first admin account on first run (SPEC 12.3).
-type SetupPage struct {
-	Username      string
-	UsernameError i18n.Msg
-	PasswordError i18n.Msg
-	ConfirmError  i18n.Msg
-	// MinPasswordLength, when above zero, is shown as a hint on the
-	// password field.
-	MinPasswordLength int
-}
-
-// ErrorPage is a whole-page error for 403, 404, 500 and any other status.
-// Detail, when set, replaces the default explanation for the status; it
-// must never contain a secret or an internal error string.
-type ErrorPage struct {
-	Status int
-	Detail i18n.Msg
-	// Title, when set, replaces the status's heading.
-	Title i18n.Msg
-	// ActionPath, when set, adds a primary button with ActionLabel before
-	// the link home: the likely next step.
-	ActionLabel i18n.Msg
-	ActionPath  string
-	// Area is the top bar's link for the area the address falls under, and
-	// AreaTabs that area's tabs ("settings" or "worlds"), with SettingsTab
-	// the settings tab marked current. Render fills them from the address,
-	// so an error keeps its area (DESIGN 6, "Sub-navigation").
-	Area        string
-	AreaTabs    string
-	SettingsTab string
-}
-
-func (p ErrorPage) navItem() string { return p.Area }
-
-// errorArea is the area an address falls under, for its error page.
-func errorArea(path string, p ErrorPage) ErrorPage {
-	under := func(prefix string) bool { return path == prefix || strings.HasPrefix(path, prefix+"/") }
-	switch {
-	case strings.HasPrefix(path, "/settings/"):
-		p.Area, p.AreaTabs = generalPath(), "settings"
-		// The tabs that have a page under them mark it as current but not the page.
-		for prefix, tab := range map[string]string{generalPath(): "general-confirm", PathNotifications: "notification", usersPath(): "user", PathAPITokens: "api-token"} {
-			if under(prefix) {
-				p.SettingsTab = tab
-			}
-		}
-	case under("/worlds"), under(PathFavorites), under(PathDeleted), under(PathGenerate), under(PathImport):
-		p.Area, p.AreaTabs = PathWorlds, "worlds"
-	case under(PathSnapshots):
-		p.Area = PathSnapshots
-	case under(PathConsole), under(PathChat):
-		p.Area = PathServer
-	}
-	return p
-}
 
 // publicPage is a page anyone may see without signing in (SPEC 9.16). It is
 // drawn in the public layout, which loads only from /public/static/ and
@@ -205,70 +96,6 @@ type publicAnswer interface {
 
 func (PublicErrorPage) publicAnswer() {}
 
-func (SignedOutPage) templateName() string { return "signedout" }
-func (SignInPage) templateName() string    { return "signin" }
-func (SetupPage) templateName() string     { return "setup" }
-func (ErrorPage) templateName() string     { return "error" }
-
-// signInMethods says which sign-in methods are on.
-func (s *server) signInMethods() SignInMethods {
-	return SignInMethods{OIDC: s.cfg.AuthOIDC, NoLocal: s.cfg.AuthOIDC && !s.cfg.AuthLocal}
-}
-
-func (s *server) signInPage(p SignInPage) SignInPage {
-	p.SignInMethods = s.signInMethods()
-	return p
-}
-
-func (s *server) signedOutPage() SignedOutPage {
-	return SignedOutPage{s.signInMethods()}
-}
-
-func (p SignInPage) hasErrors() bool { return p.RateLimited || p.Busy || len(p.Problems()) > 0 }
-func (p SetupPage) hasErrors() bool  { return len(p.Problems()) > 0 }
-
-// Problems lists the field errors in the order the fields appear.
-func (p SignInPage) Problems() []Problem {
-	if p.RateLimited || p.Busy {
-		return nil
-	}
-	return problems(
-		Problem{"username", p.UsernameError},
-		Problem{"password", p.PasswordError},
-	)
-}
-
-// RateLimitMessage says how long to wait before trying to sign in again.
-func (p SignInPage) RateLimitMessage() i18n.Msg {
-	if p.RetryAfter <= 0 {
-		return i18n.M("accounts.signin.ratelimited.unknown")
-	}
-	m := int((p.RetryAfter + time.Minute - 1) / time.Minute)
-	return i18n.M("accounts.signin.ratelimited.minutes", "count", m)
-}
-
-// Problems lists the field errors in the order the fields appear.
-func (p SetupPage) Problems() []Problem {
-	return problems(
-		Problem{"username", p.UsernameError},
-		Problem{"password", p.PasswordError},
-		Problem{"confirm", p.ConfirmError},
-	)
-}
-
-// PasswordDescribedBy lists the ids of the password field's hint and
-// error, whichever are shown.
-func (p SetupPage) PasswordDescribedBy() string {
-	var ids []string
-	if p.MinPasswordLength > 0 {
-		ids = append(ids, "password-hint")
-	}
-	if !p.PasswordError.IsZero() {
-		ids = append(ids, "password-error")
-	}
-	return strings.Join(ids, " ")
-}
-
 func problems(all ...Problem) []Problem {
 	var out []Problem
 	for _, pr := range all {
@@ -277,40 +104,6 @@ func problems(all ...Problem) []Problem {
 		}
 	}
 	return out
-}
-
-// Heading is the page's h1 and title for its status.
-func (p ErrorPage) Heading() i18n.Msg {
-	if !p.Title.IsZero() {
-		return p.Title
-	}
-	switch p.Status {
-	case http.StatusForbidden:
-		return i18n.M("common.error.forbidden.heading")
-	case http.StatusNotFound:
-		return i18n.M("common.error.notfound.heading")
-	case http.StatusInternalServerError:
-		return i18n.M("common.error.internal.heading")
-	default:
-		return i18n.M("common.error.other.heading")
-	}
-}
-
-// Explanation says what happened and what to do next (DESIGN 9).
-func (p ErrorPage) Explanation() i18n.Msg {
-	if !p.Detail.IsZero() {
-		return p.Detail
-	}
-	switch p.Status {
-	case http.StatusForbidden:
-		return i18n.M("common.error.forbidden.text")
-	case http.StatusNotFound:
-		return i18n.M("common.error.notfound.text")
-	case http.StatusInternalServerError:
-		return i18n.M("common.error.internal.text")
-	default:
-		return i18n.M("common.error.other.text")
-	}
 }
 
 // view is what every template receives: the signed-in user for the layout
@@ -370,128 +163,6 @@ func (v view) Failed() bool {
 	return ok && f.hasErrors()
 }
 
-type staticFile struct {
-	body        []byte
-	contentType string
-	hash        string
-}
-
-// Only these types are served, so SHA256SUMS and anything else stays private.
-var staticTypes = map[string]string{
-	".css":   "text/css; charset=utf-8",
-	".js":    "text/javascript; charset=utf-8",
-	".png":   "image/png",
-	".ico":   "image/x-icon",
-	".woff2": "font/woff2",
-	".svg":   "image/svg+xml",
-	".webp":  "image/webp",
-}
-
-// flags are the languages' flag pictures under static/flags, by language
-// (DESIGN 6, "User menu"). They stand beside the language's own name, so
-// they are decorative.
-var flags = map[string]string{
-	"en":      "flags/gb.svg",
-	"de":      "flags/de.svg",
-	"ru":      "flags/ru.svg",
-	"zh-Hans": "flags/cn.svg",
-	"fr":      "flags/fr.svg",
-	"es":      "flags/es.svg",
-	"pl":      "flags/pl.svg",
-	"cs":      "flags/cz.svg",
-}
-
-// flagURL is the static URL of a language's flag, by its tag.
-func (r *Renderer) flagURL(tag string) (string, error) {
-	f, ok := flags[tag]
-	if !ok {
-		return "", fmt.Errorf("no flag for language %q", tag)
-	}
-	return r.staticURL(f)
-}
-
-// figure sets a formatted value such as "40.0%" or "1.5 MB" as a figure and
-// its unit, so the unit can be drawn quieter. The split is at the last
-// space, else where the trailing non-digits begin; a value with neither is
-// all figure.
-func figure(v string) template.HTML {
-	num, unit, sep := v, "", ""
-	if i := strings.LastIndexAny(v, " \u00a0\u202f"); i > 0 {
-		_, size := utf8.DecodeRuneInString(v[i:])
-		num, sep, unit = v[:i], v[i:i+size], v[i+size:]
-	} else if i := strings.LastIndexFunc(v, unicode.IsDigit); i >= 0 && i < len(v)-1 {
-		num, unit = v[:i+1], v[i+1:]
-	}
-	out := `<span class="fig">` + template.HTMLEscapeString(num) + `</span>`
-	if unit != "" {
-		out += template.HTMLEscapeString(sep) + `<span class="unit">` + template.HTMLEscapeString(unit) + `</span>`
-	}
-	return template.HTML(out) //nolint:gosec // every part of v is escaped above
-}
-
-// share is part as a whole percent of part and rest together, for a bar's
-// width. A part that is not zero is at least 1, so it still shows.
-func share(part, rest uint64) int {
-	if part == 0 {
-		return 0
-	}
-	// Floats, so two sizes near the top of uint64 cannot overflow.
-	return max(1, int(float64(part)/(float64(part)+float64(rest))*100))
-}
-
-// crumbStep is one step of a breadcrumb (DESIGN 6). A step with no Href is
-// plain text; the last such step is the page shown, marked Current.
-type crumbStep struct {
-	Href, Label string
-	Current     bool
-	// ID names the step for a live update to replace; most have none.
-	ID string
-}
-
-// tipIcon is an (i) toggletip button: the id of the text it opens, and the
-// name of what that text explains, for the tip-icon partial.
-type tipIcon struct {
-	Controls string
-	About    string
-}
-
-// tip makes a tipIcon: {{template "tip-icon" (tip "favorite-hint" (t "favorites.make.heading"))}}.
-func tip(controls, about string) tipIcon { return tipIcon{controls, about} }
-
-// crumbs makes a breadcrumb's steps from href and label pairs, for the crumb
-// partial: {{template "crumb" (crumbs worldsPath (t "common.nav.worlds") "" .Name)}}.
-// liveCrumbID is the id of the world's name in the crumb of the pages the
-// Server page's live stream serves, which a rename replaces (SPEC 16.3).
-const liveCrumbID = "crumb-current"
-
-// liveCrumbs is crumbs whose page shown is the active world, which the live
-// stream renames in place (SPEC 16.3).
-func liveCrumbs(pairs ...string) ([]crumbStep, error) {
-	steps, err := crumbs(pairs...)
-	if err == nil && len(steps) > 0 {
-		steps[len(steps)-1].ID = liveCrumbID
-	}
-	return steps, err
-}
-
-func crumbs(pairs ...string) ([]crumbStep, error) {
-	if len(pairs)%2 != 0 {
-		return nil, fmt.Errorf("crumbs: %d arguments, want href and label pairs", len(pairs))
-	}
-	steps := make([]crumbStep, 0, len(pairs)/2)
-	for i := 1; i < len(pairs); i += 2 {
-		steps = append(steps, crumbStep{Href: pairs[i-1], Label: pairs[i]})
-	}
-	// The trail ends on the page shown, never on a link (SPEC 17.18).
-	if last := len(steps) - 1; last >= 0 {
-		if steps[last].Href != "" {
-			return nil, fmt.Errorf("crumbs: the last step links to %s, want the page shown", steps[last].Href)
-		}
-		steps[last].Current = true
-	}
-	return steps, nil
-}
-
 // Renderer holds the parsed templates, once per language, and the
 // embedded static files.
 type Renderer struct {
@@ -510,135 +181,6 @@ type Renderer struct {
 type pageKey struct {
 	loc  i18n.Locale
 	name string
-}
-
-// sharedFuncs are the template functions that do not depend on the language.
-func (r *Renderer) sharedFuncs() template.FuncMap {
-	return template.FuncMap{
-		"static":               r.staticURL,
-		"publicStatic":         r.publicStaticURL,
-		"publicFlag":           r.publicFlagURL,
-		"publicLangPath":       func() string { return PathPublicLanguage },
-		"publicModsSetPath":    func() string { return PathPublicModsSettings },
-		"serverPath":           func() string { return PathServer },
-		"consolePath":          func() string { return PathConsole },
-		"worldsPath":           func() string { return PathWorlds },
-		"snapshotsTabPath":     func() string { return PathSnapshots },
-		"accountPath":          func() string { return PathAccount },
-		"apiTokensPath":        func() string { return PathAPITokens },
-		"generalPath":          generalPath,
-		"usersPath":            usersPath,
-		"auditLogPath":         auditLogPath,
-		"aboutPath":            func() string { return PathAbout },
-		"about":                aboutOf,
-		"notificationsPath":    func() string { return PathNotifications },
-		"schedulePath":         func() string { return PathSchedule },
-		"scheduleSkipPath":     func() string { return PathScheduleSkip },
-		"scheduleUndoSkipPath": func() string { return PathScheduleUndoSkip },
-		"flag":                 r.flagURL,
-		"figure":               figure,
-		"share":                share,
-		"crumbs":               crumbs,
-		"liveCrumbs":           liveCrumbs,
-		"liveCrumbID":          func() string { return liveCrumbID },
-		"tip":                  tip,
-		"chatPath":             func() string { return PathChat },
-		"utc":                  func(t time.Time) string { return t.UTC().Format(notify.TimeLayout) },
-		"isoTime":              func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
-		// day and clock are a table's timestamp in two parts that each
-		// never wrap (DESIGN 8.3).
-		"day":   func(t time.Time) string { return t.UTC().Format("2006-01-02") },
-		"clock": func(t time.Time) string { return t.UTC().Format("15:04 UTC") },
-		// momentUTC and momentUTCSeconds are a <time> element for a sentence
-		// that holds a time, for tHTML.
-		"momentUTC":        momentUTC,
-		"momentUTCSeconds": momentUTCSeconds,
-		"momentDay":        momentDay,
-		"deletedPath":      func() string { return PathDeleted },
-		"favoritesPath":    func() string { return PathFavorites },
-		"signInPath":       func() string { return PathSignIn },
-		"setupPath":        func() string { return PathSetup },
-		"signOutPath":      func() string { return PathSignOut },
-		"signedOutPath":    func() string { return PathSignedOut },
-		"languagePath":     func() string { return PathLanguage },
-		"themePath":        func() string { return PathTheme },
-		"languages":        func() []i18n.Language { return i18n.Languages },
-		// english is a key's English, for a word shown in English beside
-		// the page's language, as the language menu's label is.
-		"english": func(key string) string { return i18n.English.T(key) },
-		// empty, formFoot and message make the input of the empty,
-		// form-foot and message partials, workingWords checks the working
-		// partial's words, and messageWord is a message kind's word
-		// (components.html).
-		"empty":        emptyState,
-		"formFoot":     formFoot,
-		"message":      message,
-		"messageWord":  messageWord,
-		"workingWords": workingWords,
-	}
-}
-
-// richTextIcons is the screen-reader text of rich text's icons in loc.
-func richTextIcons(loc i18n.Locale) modsettings.RichTextIcons {
-	return modsettings.RichTextIcons{Warning: loc.T("mods.richtext.warning"), Info: loc.T("mods.richtext.info")}
-}
-
-// localeFuncs are the template functions that speak loc's language
-// (SPEC 22.3, 22.4).
-func localeFuncs(loc i18n.Locale) template.FuncMap {
-	return template.FuncMap{
-		// t translates a key: {{t "common.signout"}}, or with arguments
-		// {{t "common.signedin" "user" .User}}.
-		"t": loc.T,
-		// tHTML is one sentence with markup at its placeholders, from link
-		// and code: {{tHTML "key" "link" (link "/href" "linkKey") "file" (code .Path)}}.
-		"tHTML":  loc.HTML,
-		"link":   loc.Link,
-		"code":   i18n.Code,
-		"codes":  loc.Codes,
-		"nowrap": i18n.NoWrap,
-		"strong": i18n.Strong,
-		// ident wraps a name a program reads, such as a mod's, so it never
-		// hyphenates; idents is a list of them.
-		"ident":  i18n.Ident,
-		"idents": loc.Idents,
-		// extLink links to an https address off this site, in a new tab.
-		"extLink": loc.ExternalLink,
-		// portalPath is a mod's page on the mod portal.
-		"portalPath": portalPath,
-		// modName is the mod-name partial's input: {{template "mod-name" (modName .Name .Title true)}}.
-		"modName": modName,
-		// richText and richLine render a mod's own text with the safe
-		// subset of the game's rich text (SPEC 14.6); richLine keeps it to
-		// one line, for names and labels.
-		"richText": func(s string) template.HTML { return modsettings.RichTextHTML(s, true, richTextIcons(loc)) },
-		"richLine": func(s string) template.HTML { return modsettings.RichTextHTML(s, false, richTextIcons(loc)) },
-		// game marks Factorio's own words, for tHTML.
-		"game": i18n.Game,
-		// m makes a Msg to fill a placeholder, such as a snapshot label:
-		// {{t "key" "label" (m "worlds.snapshot.label.before_restore")}}.
-		"m": i18n.M,
-		// msg renders an i18n.Msg from a view model; msgHTML one whose
-		// arguments hold fragments.
-		"msg":      loc.Format,
-		"msgHTML":  loc.FormatHTML,
-		"bytes":    loc.Bytes,
-		"num":      loc.Num,
-		"decimal1": loc.OneDecimal,
-		"duration": loc.Duration,
-		// snapLabel and snapReason show a snapshot's label and why it was
-		// taken (see snapshotlabel.go).
-		"snapLabel":  func(s world.Snapshot) string { return snapshotLabel(loc, s) },
-		"snapReason": func(s world.Snapshot) string { return snapshotReason(loc, s) },
-		"lang":       loc.String,
-		"jsStrings": func() map[string]any {
-			out := make(map[string]any, len(jsKeys))
-			for _, k := range jsKeys {
-				out[k] = loc.Entry(k)
-			}
-			return out
-		},
-	}
 }
 
 // partials are template files that no route renders on their own. Each
@@ -680,15 +222,6 @@ func NewRenderer() (*Renderer, error) {
 	}
 	r.base = base
 	return r, nil
-}
-
-// funcs are the template functions for loc's language.
-func (r *Renderer) funcs(loc i18n.Locale) template.FuncMap {
-	funcs := r.sharedFuncs()
-	for k, f := range localeFuncs(loc) {
-		funcs[k] = f
-	}
-	return funcs
 }
 
 // parseTemplates parses each page under templates in fsys with the layout
@@ -827,78 +360,6 @@ func (r *Renderer) page(loc i18n.Locale, name string) (*template.Template, error
 	return t, nil
 }
 
-// loadStatic reads every file under static. The stylesheet's parts under
-// static/css are served only joined, as foreman.css.
-func (r *Renderer) loadStatic() error {
-	add := func(name string, body []byte, ct string) {
-		sum := sha256.Sum256(body)
-		r.static[name] = staticFile{body: body, contentType: ct, hash: hex.EncodeToString(sum[:])[:16]}
-	}
-	err := fs.WalkDir(staticFS, "static", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if p == "static/css" {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		ct, ok := staticTypes[path.Ext(p)]
-		if !ok {
-			return nil
-		}
-		body, err := staticFS.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		add(strings.TrimPrefix(p, "static/"), body, ct)
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	css, err := stylesheet()
-	if err != nil {
-		return err
-	}
-	add(stylesheetName, css, staticTypes[".css"])
-	return nil
-}
-
-// staticURL adds the file's content hash, so a new binary with a changed
-// file gets a new URL while unchanged files stay cached.
-func (r *Renderer) staticURL(name string) (string, error) {
-	f, ok := r.static[name]
-	if !ok {
-		return "", fmt.Errorf("no static file %q", name)
-	}
-	return PathStatic + name + "?v=" + f.hash, nil
-}
-
-// publicStaticURL is staticURL under PathPublicStatic, for the public page
-// (SPEC 9.16).
-func (r *Renderer) publicStaticURL(name string) (string, error) {
-	u, err := r.staticURL(name)
-	return PathPublicStatic + strings.TrimPrefix(u, PathStatic), err
-}
-
-// publicFlagURL is flagURL under PathPublicStatic.
-func (r *Renderer) publicFlagURL(tag string) (string, error) {
-	f, ok := flags[tag]
-	if !ok {
-		return "", fmt.Errorf("no flag for language %q", tag)
-	}
-	return r.publicStaticURL(f)
-}
-
-// PublicStatic serves the files of Static under PathPublicStatic.
-func (r *Renderer) PublicStatic() http.HandlerFunc {
-	return func(w http.ResponseWriter, req *http.Request) {
-		r.serveStatic(w, req, strings.TrimPrefix(req.URL.Path, PathPublicStatic), true)
-	}
-}
-
 // menuReturn is the address the user menu's forms go back to. A GET page is
 // its own address. Any other request came from a form, whose address answers
 // only POST, so it is the page the form was on, from a same-site Referer.
@@ -1013,52 +474,6 @@ func (r *Renderer) Fragment(w io.Writer, loc i18n.Locale, p Page, name string) e
 		return err
 	}
 	return t.ExecuteTemplate(w, name, p)
-}
-
-// Static serves the embedded CSS, JavaScript and icons under PathStatic. A
-// request carrying the current content hash is cached for a year; any other
-// is revalidated.
-func (r *Renderer) Static() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		r.serveStatic(w, req, strings.TrimPrefix(req.URL.Path, PathStatic), false)
-	})
-}
-
-// Favicon answers the request browsers make at the site root, whatever the
-// page's own icon links say.
-func (r *Renderer) Favicon() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		r.serveStatic(w, req, faviconFile, false)
-	})
-}
-
-// serveStatic answers with one embedded file. public is for the public
-// page's copy: it is always revalidated, and an SVG's policy keeps the frame
-// refusal of every public answer (SPEC 14.18).
-func (r *Renderer) serveStatic(w http.ResponseWriter, req *http.Request, name string, public bool) {
-	f, ok := r.static[name]
-	if !ok {
-		http.NotFound(w, req)
-		return
-	}
-	h := w.Header()
-	h.Set("Content-Type", f.contentType)
-	h.Set("X-Content-Type-Options", "nosniff")
-	if f.contentType == staticTypes[".svg"] {
-		// A picture opened on its own runs nothing (the flags hold no script).
-		csp := "default-src 'none'; style-src 'unsafe-inline'; sandbox"
-		if public {
-			csp += "; frame-ancestors 'none'"
-		}
-		h.Set("Content-Security-Policy", csp)
-	}
-	h.Set("ETag", `"`+f.hash+`"`)
-	if req.URL.Query().Get("v") == f.hash && !public {
-		h.Set("Cache-Control", "public, max-age=31536000, immutable")
-	} else {
-		h.Set("Cache-Control", "no-cache")
-	}
-	http.ServeContent(w, req, name, time.Time{}, bytes.NewReader(f.body))
 }
 
 // momentUTC is a <time> element for t in UTC, for a sentence that holds a

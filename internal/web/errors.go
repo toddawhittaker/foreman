@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"strings"
 
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -149,4 +150,85 @@ func (s *server) notFoundOrFail(w http.ResponseWriter, r *http.Request, u store.
 		return
 	}
 	s.fail(w, r, what, err)
+}
+
+// ErrorPage is a whole-page error for 403, 404, 500 and any other status.
+// Detail, when set, replaces the default explanation for the status; it
+// must never contain a secret or an internal error string.
+type ErrorPage struct {
+	Status int
+	Detail i18n.Msg
+	// Title, when set, replaces the status's heading.
+	Title i18n.Msg
+	// ActionPath, when set, adds a primary button with ActionLabel before
+	// the link home: the likely next step.
+	ActionLabel i18n.Msg
+	ActionPath  string
+	// Area is the top bar's link for the area the address falls under, and
+	// AreaTabs that area's tabs ("settings" or "worlds"), with SettingsTab
+	// the settings tab marked current. Render fills them from the address,
+	// so an error keeps its area (DESIGN 6, "Sub-navigation").
+	Area        string
+	AreaTabs    string
+	SettingsTab string
+}
+
+func (p ErrorPage) navItem() string { return p.Area }
+
+// errorArea is the area an address falls under, for its error page.
+func errorArea(path string, p ErrorPage) ErrorPage {
+	under := func(prefix string) bool { return path == prefix || strings.HasPrefix(path, prefix+"/") }
+	switch {
+	case strings.HasPrefix(path, "/settings/"):
+		p.Area, p.AreaTabs = generalPath(), "settings"
+		// The tabs that have a page under them mark it as current but not the page.
+		for prefix, tab := range map[string]string{generalPath(): "general-confirm", PathNotifications: "notification", usersPath(): "user", PathAPITokens: "api-token"} {
+			if under(prefix) {
+				p.SettingsTab = tab
+			}
+		}
+	case under("/worlds"), under(PathFavorites), under(PathDeleted), under(PathGenerate), under(PathImport):
+		p.Area, p.AreaTabs = PathWorlds, "worlds"
+	case under(PathSnapshots):
+		p.Area = PathSnapshots
+	case under(PathConsole), under(PathChat):
+		p.Area = PathServer
+	}
+	return p
+}
+
+func (ErrorPage) templateName() string { return "error" }
+
+// Heading is the page's h1 and title for its status.
+func (p ErrorPage) Heading() i18n.Msg {
+	if !p.Title.IsZero() {
+		return p.Title
+	}
+	switch p.Status {
+	case http.StatusForbidden:
+		return i18n.M("common.error.forbidden.heading")
+	case http.StatusNotFound:
+		return i18n.M("common.error.notfound.heading")
+	case http.StatusInternalServerError:
+		return i18n.M("common.error.internal.heading")
+	default:
+		return i18n.M("common.error.other.heading")
+	}
+}
+
+// Explanation says what happened and what to do next (DESIGN 9).
+func (p ErrorPage) Explanation() i18n.Msg {
+	if !p.Detail.IsZero() {
+		return p.Detail
+	}
+	switch p.Status {
+	case http.StatusForbidden:
+		return i18n.M("common.error.forbidden.text")
+	case http.StatusNotFound:
+		return i18n.M("common.error.notfound.text")
+	case http.StatusInternalServerError:
+		return i18n.M("common.error.internal.text")
+	default:
+		return i18n.M("common.error.other.text")
+	}
 }
