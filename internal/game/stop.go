@@ -79,7 +79,9 @@ var ErrPaused = errors.New("the game container is paused in Docker. Foreman neve
 // A start in progress, from the moment it was asked, is ended first: the
 // stop wins whichever reaches the world first (SPEC 7.6). Ending it was
 // what the admin asked for, so a stop that finds no game left to stop then
-// succeeds.
+// succeeds. A stop naming either world of a switch ends the switch's start
+// step, and goes on as a stop of the new world, whose game that step
+// starts (SPEC 7.6, 7.9).
 func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOptions) (err error) {
 	pre := preOp{action: AuditStop}
 	defer pre.count(&err)
@@ -87,7 +89,7 @@ func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOpt
 	if err != nil {
 		return err
 	}
-	unlock, ended, err := c.lockForStop(ctx, id, by)
+	unlock, id, ended, err := c.lockForStop(ctx, id, by)
 	if err != nil {
 		return err
 	}
@@ -106,40 +108,55 @@ func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOpt
 	return o.end(err)
 }
 
-// lockForStop takes world id's lock for a graceful stop, ending a start in
-// progress first. A start asked just as the stop takes the lock may win
-// the lock; it is then ended too, and the lock taken again. ended reports
-// whether a start was ended; the stop was audited before it was, so
-// nothing is done that the audit log does not show (SPEC 12.9).
-func (c *Controller) lockForStop(ctx context.Context, id string, by Actor) (unlock func(), ended bool, err error) {
-	w := c.world(id)
-	var busy error
+// lockForStop takes the lock for a graceful stop of world id, ending a
+// start in progress first, and returns the world the stop goes on with:
+// the one whose game the start it ended starts, else id. The stop is
+// audited before it ends anything, so nothing is done that the audit log
+// does not show (SPEC 12.9); ended reports that it was.
+//
+// The stop wins over a start that holds the lock, or that has not taken it
+// while the stop holds it. A Start waiting on a lock some other operation
+// holds is not ended: that operation, not a start, keeps the stop out, so
+// the stop is refused as busy having done nothing, and audits nothing.
+func (c *Controller) lockForStop(ctx context.Context, id string, by Actor) (unlock func(), target string, ended bool, err error) {
+	endStart := func(s *startAsk) error {
+		if !ended {
+			if err := c.audit(ctx, by, AuditStop, s.game, ""); err != nil {
+				return err
+			}
+		}
+		ended = true
+		return s.end(ctx, &StartError{Kind: StartStopAsked})
+	}
 	for {
-		w.mu.Lock()
-		asked := w.start != nil
-		w.mu.Unlock()
-		if !asked && busy != nil {
-			// Something other than a start holds the lock.
-			return nil, ended, busy
-		}
-		if asked {
-			if !ended {
-				if err := c.audit(ctx, by, AuditStop, id, ""); err != nil {
-					return nil, false, err
-				}
-			}
-			ended = true
-			if _, err := c.endStart(ctx, w, &StartError{Kind: StartStopAsked}); err != nil {
-				return nil, ended, err
-			}
-		}
+		w := c.world(id)
 		unlock, err := c.worlds.Lock(id)
-		if errors.Is(err, world.ErrBusy) {
-			// A start asked just now may hold it: the next turn ends it.
-			busy = err
-			continue
+		// A start marks that it holds the lock under w.mu as it takes it,
+		// so what is read here is true of the lock just tried.
+		w.mu.Lock()
+		s := w.start
+		holds := s != nil && s.locked
+		w.mu.Unlock()
+		switch {
+		case err == nil && s != nil:
+			// A Start asked that has not taken the lock, and now cannot.
+			if err := endStart(s); err != nil {
+				unlock()
+				return nil, id, ended, err
+			}
+			return unlock, id, ended, nil
+		case err == nil:
+			return unlock, id, ended, nil
+		case !errors.Is(err, world.ErrBusy) || !holds:
+			// Something other than a start holds the lock.
+			return nil, id, ended, err
 		}
-		return unlock, ended, err
+		// A start holds the lock: end it, then take the lock it lets go of,
+		// of the world whose game it starts.
+		if err := endStart(s); err != nil {
+			return nil, id, ended, err
+		}
+		id = s.game
 	}
 }
 

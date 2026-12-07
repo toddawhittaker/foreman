@@ -628,11 +628,14 @@ func (s *Scheduler) restartEnded(ctx context.Context, err error) {
 		// The game stopped or crashed after the last look, so the restart
 		// refused and did nothing; a stop or a crash ends the day (SPEC 7.12).
 		s.st = State{Next: s.next}
-	case game.StopEndedStart(err):
-		// An admin's stop ended the restart's start step (SPEC 7.6): the
-		// stop ends the day, as any stop does, and is no failure (SPEC
-		// 7.12). No outcome of foreman_scheduled_restarts_total names it,
-		// so nothing is counted, as for a game that stopped first.
+	case game.StopEndedStart(err), errors.Is(err, game.ErrCancelled):
+		// An admin's stop ended the restart's start step (SPEC 7.6), or an
+		// admin's forced stop ended its countdown or start step (SPEC
+		// 7.7): the stop ends the day, as any stop does, and is no failure
+		// (SPEC 7.12). No outcome of foreman_scheduled_restarts_total names
+		// it, so nothing is counted, as for a game that stopped first.
+		// Foreman stopping cuts the restart short with ErrCancelled too;
+		// ctx has ended then, so nothing is logged, as in the default case.
 		if ctx.Err() == nil {
 			s.cfg.Log.Info("a stop ended the scheduled restart", "world", s.st.WorldID)
 		}

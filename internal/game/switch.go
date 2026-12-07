@@ -362,10 +362,15 @@ func (c *Controller) switchLocked(ctx context.Context, o *opRun, step *startStep
 
 	o.w = c.world(to)
 	if start {
-		// The new world's start step is asked as a start, so a stop of it
-		// asked from here on wins (SPEC 7.6). One asked before the new world
-		// is presented ends the switch with the old world still active.
-		sctx, err := c.askStartStep(ctx, to, step)
+		// The new world's start step is asked as a start of both worlds, so
+		// a stop asked from here on wins, whichever it names: until the new
+		// world is presented the old one is still the active world (SPEC
+		// 7.6). One asked before then ends the switch with the old world
+		// still active.
+		// err is the named result, not a new one, so the deferred stopAsked
+		// sees what the switch returns.
+		var sctx context.Context
+		sctx, err = c.askStartStep(ctx, step, to, from)
 		if err != nil {
 			return err
 		}
