@@ -5644,12 +5644,13 @@ stylesheet.
 | `messages.css` | components | Messages, notes, empty states, the working bar, toggletips, badges and the server-state badge, and the steps of going ahead anyway in a failure message |
 | `controls.css` | components | The segmented control, step bar, tabs, checkboxes and radios, disclosures, row menus, and the focus ring's gap |
 | `flowsteps.css` | components | The guided flow's step bar (8.6), on every step of Generate and Mods |
-| `shell.css` | components | The top bar, account menu, page header, breadcrumb, sub-navigation, the page frame and the sign-in gate, and the link hover |
-| `modportal.css` | components | The mod portal partials in `modportal.html`, wherever a page shows them: a mod's name and its box, the search results with their pager and each hit's actions, and the plan panel with its tree, its sticky bar and its phone form |
+| `shell.css` | components | The top bar, account menu, page header, breadcrumb, sub-navigation, the page frame and the sign-in gate, the link hover, and the chevron link (`.link-tab`, 7.1) |
+| `modportal.css` | components | The mod portal partials in `modportal.html`, wherever a page shows them: a mod's name and its box, the search results with their pager and each hit's actions, and the plan panel with its tree, its sticky bar and its phone form. The mod rail's sticky plan panel rules (`.mod-side > #plan-panel`) live here too, because the restyle guard forbids them in `mods.css` |
+| `modsettings.css` | components | The mod settings partials in `modsettingsform.html`, on a world's mod settings and Generate's mod settings step, and the list of what a settings upload will change, which Mods shares |
 | `pages/server.css` | pages | The Server page, Console and Chat |
 | `pages/settings.css` | pages | Foreman's own settings: general, users, API tokens, the audit log, notifications, public mods, the Factorio account and About |
 | `pages/worlds.css` | pages | Worlds, saves, snapshots, import, favorites and a world's own page |
-| `pages/generate.css` | pages | Generate, the map settings and preview, the large view, and a world's game settings and mod settings |
+| `pages/generate.css` | pages | Generate, the map settings and preview, the large view, and a world's game settings |
 | `pages/mods.css` | pages | Mods, the mod plan and the portal search: the installed list, the view switch, the split that places the results and the plan, and the plan review's rows |
 | `pages/design.css` | pages | The component page's own frame |
 
@@ -5661,8 +5662,8 @@ change to how a component looks goes in its shared part (docs/WORKFLOW.md,
 "Where CSS goes"; ADR 0038). Inside a layer the usual order holds: the heavier
 selector wins, then the later rule, so the order of the component files
 matters. The shell comes last among the general components, and only the mod
-portal's part follows it, so its rules still win the ties they won as page
-rules; the focus ring's gap closes `controls.css` so it shows over a
+portal's and mod settings' parts follow it, so their rules still win the ties
+they won as page rules; the focus ring's gap closes `controls.css` so it shows over a
 control's own shadow, and the link hover sits in `shell.css` rather than in
 base so it still wins over a component link's resting colour. The factory map page's own `factorymap.css`, linked
 only from that page, is unlayered, so its rules beat any layered rule

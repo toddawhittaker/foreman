@@ -29,6 +29,7 @@ var stylesheetParts = []stylesheetPart{
 	{"flowsteps.css", "components"},
 	{"shell.css", "components"},
 	{"modportal.css", "components"},
+	{"modsettings.css", "components"},
 	{"pages/server.css", "pages"},
 	{"pages/settings.css", "pages"},
 	{"pages/worlds.css", "pages"},
