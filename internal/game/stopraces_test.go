@@ -335,3 +335,81 @@ func TestStartRefusedTheLockByTheStopEndingItReportsTheStop(t *testing.T) {
 		t.Errorf("stop audit entries %+v, want one, of %s", stops, id)
 	}
 }
+
+// holdLaunched holds the next start, or start step, once its game is in
+// game and answers over RCON and before it returns or lets go of the
+// world's lock, until unpark is called. unpark may be called more than
+// once, and is called at cleanup.
+func holdLaunched(t *testing.T, r *rig) (parked <-chan struct{}, unpark func()) {
+	p, proceed := make(chan struct{}), make(chan struct{})
+	var held, freed sync.Once
+	r.c.afterStartLaunched = func() {
+		held.Do(func() {
+			close(p)
+			<-proceed
+		})
+	}
+	unpark = func() { freed.Do(func() { close(proceed) }) }
+	t.Cleanup(unpark)
+	return p, unpark
+}
+
+// A start, or an operation's start step, has seen its game in game and
+// answer over RCON, but has not yet returned or let go of the world's
+// lock, and RCON then stops answering. A stop asked then finds a running
+// game, not a starting one: it waits for the start, ends nothing, and is
+// refused with ErrRCONUnreachable, so the admin is offered a forced stop.
+// It never stops the game without a save (SPEC 7.6, 8.7).
+func TestStopAfterAStartsGameAnswersTreatsItAsRunning(t *testing.T) {
+	type launchCase struct {
+		name string
+		// prepare returns the world to stop, the world whose game the
+		// start starts, and the start to run.
+		prepare func(r *rig) (stopID, gameID string, act func() error)
+	}
+	cases := []launchCase{
+		{"start", func(r *rig) (string, string, func() error) {
+			id := r.newWorld("Launched then deaf")
+			return id, id, func() error { return r.c.Start(context.Background(), id, admin, StartOptions{}) }
+		}},
+		{"switch naming the old world", func(r *rig) (string, string, func() error) {
+			a, b := r.twoWorlds()
+			r.start(a)
+			return a, b, func() error {
+				return r.c.Switch(context.Background(), a, b, admin, StopOptions{}, StartOptions{}, true)
+			}
+		}},
+	}
+	for _, op := range startStepOps {
+		cases = append(cases, launchCase{op.name, func(r *rig) (string, string, func() error) {
+			id, act := op.prepare(r)
+			return id, id, act
+		}})
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t, rigOptions{})
+			stopID, gameID, act := tc.prepare(r)
+			parked, unpark := holdLaunched(t, r)
+			result := make(chan error, 1)
+			go func() { result <- act() }()
+			select {
+			case <-parked:
+			case err := <-result:
+				t.Fatalf("%s returned %v before its game answered", tc.name, err)
+			case <-time.After(10 * time.Second):
+				t.Fatal("the start's game never answered over RCON")
+			}
+			r.game.SetRCONRefuse(ContainerName(gameID), true)
+			if err := stopOnceParked(t, r, stopID, unpark); !errors.Is(err, ErrRCONUnreachable) {
+				t.Errorf("Stop = %v, want ErrRCONUnreachable: the game was running", err)
+			}
+			if s := r.containerStatus(gameID); s != "running" {
+				t.Errorf("container %s after the stop, want running: it was stopped without a save", s)
+			}
+			if err := <-result; err != nil {
+				t.Errorf("%s = %v, want nil: its game was running before the stop", tc.name, err)
+			}
+		})
+	}
+}

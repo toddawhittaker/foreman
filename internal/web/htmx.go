@@ -2,8 +2,6 @@ package web
 
 import (
 	"encoding/json"
-	"html"
-	"html/template"
 	"net/http"
 	"net/url"
 	"strings"
@@ -52,28 +50,15 @@ func goToPlan(w http.ResponseWriter, r *http.Request, to string) {
 // planSwap is how htmx draws the plan page from another page: the whole of
 // its <body> for this one's, from the top of the window, as a page load
 // does, so the top bar, the status strip and its stream, the menus' return
-// addresses and the title are the plan's own (SPEC 16.3). planLink
-// writes the same for a link.
-const planSwap = "innerHTML show:window:top"
-
-// planLink is the htmx attributes of a link into the mods plan, whose
-// href is href: it asks for the plan with htmx, as over plain HTTP the
+// addresses and the title are the plan's own (SPEC 16.3). A link into the
+// plan writes the same: components.html's "plan-link-attrs", inside the
+// link's tag, gives it hx-get equal to its href, as over plain HTTP the
 // review page works a plan out at once only for an htmx request (SPEC
-// 14.7, 14.10), draws it as goToPlan does and puts its address in the
-// bar. Its select is unset, so no hx-select of a block around the link
-// applies. data-plan-link has swap.js keep the link busy while the plan
-// loads (DESIGN 7.1). Templates write {{planLink .Path}} in the tag.
-func planLink(href string) template.HTMLAttr { return planAttrs(href, "hx-push-url") }
-
-// planRedo is planLink for the review page's own Try again, which draws
-// the address it is on again, so it replaces its history entry.
-func planRedo(href string) template.HTMLAttr { return planAttrs(href, "hx-replace-url") }
-
-// planAttrs escapes href as html/template escapes an attribute's value.
-func planAttrs(href, history string) template.HTMLAttr {
-	attrs := ` hx-get="` + html.EscapeString(href) + `" ` + history + `="true" hx-target="body" hx-select="unset" hx-swap="` + planSwap + `" data-plan-link`
-	return template.HTMLAttr(attrs) //nolint:gosec // href is escaped above; the rest is constant
-}
+// 14.7, 14.10), with this swap through the planSwap template function,
+// and data-plan-link, which has swap.js keep the link busy while the plan
+// loads (DESIGN 7.1). html/template escapes the address in the tag's
+// context. A post whose answer is goToPlan's writes "plan-post-attrs".
+const planSwap = "innerHTML show:window:top"
 
 // planRetryID is the id of the review page's Try again, which draws the
 // page again in place of itself.

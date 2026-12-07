@@ -194,6 +194,20 @@
   margin-inline-end: calc(var(--space-1) - var(--busy-gap));
 }
 
+/* A plain link, such as a failure's "Try again" in its sentence, has no
+   padding to give, and a ring beside it would widen it and could wrap its
+   line, moving the buttons under it (DESIGN 7.1). swap.js marks it
+   data-busy-bare, and it draws no ring: its underline turns dotted, which
+   takes no room, the pointer shows progress, and a wait past a second says
+   "Working". */
+:is(.button, button, a[data-plan-link])[aria-busy="true"][data-busy-bare]::before {
+  content: none;
+}
+
+a[aria-busy="true"][data-busy-bare] {
+  text-decoration-style: dotted;
+}
+
 [aria-busy="true"] .button:disabled {
   cursor: progress;
 }

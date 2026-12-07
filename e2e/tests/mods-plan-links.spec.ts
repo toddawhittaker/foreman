@@ -135,10 +135,10 @@ test.describe("links into the plan over plain HTTP", () => {
     await expect(page.locator("#about-dialog")).toBeHidden();
     await expect(menu.locator("> summary")).toBeFocused();
 
-    // Back: the Mods tab as a load draws it, focus on its heading, and its search still sends.
+    // Back: the Mods tab as a load draws it, focus on the link that left it, and its search still sends.
     await page.goBack();
     await expect(page).toHaveURL(/\/worlds\/base\/mods$/);
-    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(page.getByRole("link", { name: "Update all" })).toBeFocused();
     await expectAsLoaded(page);
     await page.getByLabel("Mod name").fill("fp-lamp");
     await expect(hit(page, "fp-lamp")).toBeVisible();
@@ -292,5 +292,34 @@ test.describe("an offer on the Server page while the game starts", () => {
     await expect(page.locator("header.site #site-state")).toContainText("Running", live);
     await expect(page.locator("#nav-lamp")).toContainText("Running");
     await expectAsLoaded(page);
+  });
+});
+
+// WCAG 2.4.3: Back from the plan gives focus to what was pressed to leave,
+// so a keyboard user far down a long Mods list keeps their place: for a
+// link in a row's menu, that menu's button. The menu comes back closed, so
+// it neither reads as expanded nor covers the next row.
+test.describe("Back from the plan on a long Mods list", () => {
+  test("focus goes back to the row's menu, closed, where the page was", async ({ page, foreman, fakeGame }) => {
+    const mods: Record<string, string> = {};
+    for (let i = 1; i <= 30; i++) mods[`fp-m${String(i).padStart(2, "0")}`] = "2.0";
+    await setUpModsWorld(page, foreman, fakeGame!, { ...world, mods });
+    await asPlainHTTP(page);
+    await page.goto("/worlds/base/mods");
+    const row = page.locator("details.mod-menu").filter({ has: page.locator('a[href$="name=fp-m30"]') });
+    const summary = row.locator("> summary");
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await expect(row).toHaveAttribute("open", "");
+    await row.getByRole("link", { name: /^Disable/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(page).toHaveURL(/kind=disable&name=fp-m30$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/worlds\/base\/mods$/);
+    await expect(summary).toBeFocused();
+    await expect(page.locator("details.row-menu[open]")).toHaveCount(0);
+    expect(await page.evaluate(() => window.scrollY), "the page is where it was").toBeGreaterThan(0);
+    await expect(summary).toBeInViewport();
   });
 });

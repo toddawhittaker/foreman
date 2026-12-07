@@ -14,15 +14,16 @@
 (() => {
   "use strict";
   const marked = "form[data-in-place], button[data-in-place]";
-  // htmx fires most events on the swap's target, so the element is the request's.
-  const markedOf = (d) => {
+  const planLink = "a[data-plan-link]";
+  // The element of the request htmx fires an event for, when it matches
+  // sel. htmx fires most events on the swap's target, so the element is the
+  // request's.
+  const eltOf = (d, sel) => {
     const el = (d.requestConfig && d.requestConfig.elt) || d.elt;
-    return el && el.matches && el.matches(marked) ? el : null;
+    return el && el.matches && el.matches(sel) ? el : null;
   };
-  const planLinkOf = (d) => {
-    const el = (d.requestConfig && d.requestConfig.elt) || d.elt;
-    return el && el.matches && el.matches("a[data-plan-link]") ? el : null;
-  };
+  const markedOf = (d) => eltOf(d, marked);
+  const planLinkOf = (d) => eltOf(d, planLink);
   // The button pressed: a marked button itself, or the form's submitter,
   // which may sit outside the form and name it with form=.
   const pressedOf = (el, d) => {
@@ -51,14 +52,20 @@
   // nothing now. It is never disabled, so it keeps focus, and a press on it
   // while busy is dropped below. A button with an icon shows the ring in the
   // icon's place; one without takes the ring's room from its own padding,
-  // which only the page knows, so its size never changes. Other scripts call
-  // window.foremanBusy(button, on).
+  // which only the page knows, so its size never changes. A plain link, in
+  // a line of text or a row of actions, has no padding to give, so it draws
+  // no ring (data-busy-bare): its underline turns dotted and the pointer
+  // shows progress, and nothing beside it moves (DESIGN 7.1). Other
+  // scripts call window.foremanBusy(button, on).
   const busyProps = ["--busy-pad-start", "--busy-pad-end", "--busy-gap"];
   function busy(button) {
     if (button.getAttribute("aria-busy") === "true") return;
     const icon = getComputedStyle(button, "::before").content;
-    if (icon === "none" || icon === "normal") {
-      const s = getComputedStyle(button);
+    const s = getComputedStyle(button);
+    const noIcon = icon === "none" || icon === "normal";
+    if (noIcon && !parseFloat(s.paddingInlineStart) && !parseFloat(s.paddingInlineEnd)) {
+      button.setAttribute("data-busy-bare", "");
+    } else if (noIcon) {
       button.style.setProperty("--busy-pad-start", s.paddingInlineStart);
       button.style.setProperty("--busy-pad-end", s.paddingInlineEnd);
       button.style.setProperty("--busy-gap", `${parseFloat(s.columnGap) || 0}px`);
@@ -73,6 +80,7 @@
     button.removeAttribute("aria-busy");
     button.removeAttribute("aria-disabled");
     button.removeAttribute("data-busy-room");
+    button.removeAttribute("data-busy-bare");
     for (const p of busyProps) button.style.removeProperty(p);
     if (!button.style.length) button.removeAttribute("style");
   }
@@ -112,13 +120,20 @@
   // still sends, and only when no script stopped the submit. A page the
   // browser brings back from its back-forward cache is idle again, and so
   // is one whose load was stopped (Esc, the Stop button), which the
-  // Navigation API reports as a navigateerror; without that API the wait
-  // ends after plainMs all the same, so a stopped load never leaves a
-  // button that cannot be pressed. A get, such as a search, a form htmx
+  // Navigation API reports as a navigateerror; with that API nothing else
+  // ends the wait, however long the answer takes, so a slow post such as
+  // Generate step 3's save, which runs the game (SPEC 17.19), is never
+  // sent twice. Without it a stopped load cannot be told from a slow
+  // answer, so the wait ends after plainMs, longer than any plain post
+  // takes, and says that a change may still be running (the busy toast),
+  // so the button can be pressed again but not unknowingly. plainMs is
+  // four times the 30 seconds step 3's save, the slowest, waits on its
+  // change, which leaves its upload and the next page's load room too
+  // (DESIGN 7.1). A get, such as a search, a form htmx
   // sends, a post whose answer is a file (data-download), which leaves the
   // page as it is, and sign-out (data-never-busy), which must always work,
   // as on a shared machine, are left alone.
-  const plainMs = 15000;
+  const plainMs = 120000;
   const plainBusy = new Set();
   let plainQuiet = null;
   let plainTimer = 0;
@@ -136,8 +151,12 @@
       busy(button);
       plainBusy.add(button);
       if (!plainQuiet) plainQuiet = working();
+      if (window.navigation) return;
       clearTimeout(plainTimer);
-      plainTimer = setTimeout(plainIdle, plainMs);
+      plainTimer = setTimeout(() => {
+        plainIdle();
+        toast("busy");
+      }, plainMs);
     });
   });
   function plainIdle() {
@@ -226,6 +245,14 @@
   // request that fails leaves this page as it was, idle again, with the
   // error toast.
   let handOver = null;
+  // What was pressed to leave each page for the plan, by the page's
+  // address: its id, or a link's href, as a row's links have no id. Back
+  // gives it focus again (htmx:historyRestore below).
+  const leftFrom = new Map();
+  const here = () => location.pathname + location.search;
+  function leaveFrom(el) {
+    if (el) leftFrom.set(here(), { id: el.id, href: el.matches("a") ? el.getAttribute("href") : "" });
+  }
   function waitOn(xhr, button, quiet) {
     running = true;
     if (button) busy(button);
@@ -246,6 +273,7 @@
     if (!xhr) return;
     const link = planLinkOf(e.detail);
     if (link) {
+      leaveFrom(link);
       waitOn(xhr, link, working());
       return;
     }
@@ -289,6 +317,7 @@
       // it, which htmx makes as soon as this answer is read; one it never
       // makes ends the wait then.
       if (xhr.status < 300 && xhr.getResponseHeader("HX-Location")) {
+        leaveFrom(button);
         const h = { button, quiet };
         handOver = h;
         setTimeout(() => {
@@ -444,13 +473,38 @@
 
   // Back or Forward to a page htmx drew, or left for the plan: htmx brings
   // the whole page back from its history, where it was scrolled, and focus
-  // would be lost with the page it replaced. It starts at the page's
+  // would be lost with the page it replaced. A row's menu left open comes
+  // back closed, so the page neither reads out an expanded menu nor has it
+  // cover the next row. Focus goes back to what was pressed to leave, so a
+  // keyboard user far down a long list keeps their place: the link or
+  // button itself, or, for one in a row's menu, that menu's button. If it
+  // is not on the page, or cannot take focus, focus starts at the page's
   // heading, so its name is read, as after a swap, or else at <main>.
-  document.addEventListener("htmx:historyRestore", () => {
+  document.addEventListener("htmx:historyRestore", (e) => {
+    for (const menu of document.querySelectorAll("details.row-menu[open]")) menu.open = false;
+    let to = pressedBefore((e.detail && e.detail.path) || here());
+    if (to) {
+      to.focus({ preventScroll: true });
+      if (document.activeElement === to) {
+        to.scrollIntoView({ block: "nearest" });
+        return;
+      }
+    }
     const main = document.getElementById("main");
     const heading = document.getElementById("control-heading") || (main && main.querySelector("h1"));
     if (heading && heading.matches("h1") && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
-    const to = heading || main;
+    to = heading || main;
     if (to) to.focus({ preventScroll: true });
   });
+  // The element pressed to leave the page at path, as it is drawn now, or
+  // null.
+  function pressedBefore(path) {
+    const was = leftFrom.get(path);
+    if (!was) return null;
+    let el = was.id ? document.getElementById(was.id) : null;
+    if (!el && was.href) el = Array.from(document.querySelectorAll("a[href]")).find((a) => a.getAttribute("href") === was.href) || null;
+    if (!el) return null;
+    const menu = el.closest("details.row-menu");
+    return menu ? menu.querySelector(":scope > summary") : el;
+  }
 })();

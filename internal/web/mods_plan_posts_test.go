@@ -1,10 +1,16 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/world"
 )
 
 // loadPlain follows a post's 303 as a browser does over plain HTTP to a
@@ -102,19 +108,120 @@ func TestPlanAddressPassesOnlyWithTheUsersOwnDraft(t *testing.T) {
 			}
 		})
 	}
-	// The user's own draft for this world, with no Sec-Fetch-Site, opens.
-	rep := g.do(http.MethodGet, draftPath(a, own(a)), nil, http.Header{"Cookie": {g.cookie.String()}})
+	// The user's own draft for this world, kept by a post that sends the
+	// person on to the plan, opens with no Sec-Fetch-Site.
+	pressed := own(a)
+	me := store.User{ID: g.draftOf(t, pressed).user}
+	rep := g.do(http.MethodGet, srv.keptPlanPath(context.Background(), me, a, url.Values{"kind": {"install"}, "name": {"alpha"}}), nil, http.Header{"Cookie": {g.cookie.String()}})
 	wantPlan(t, "own draft", rep.StatusCode, rep.body)
+	// A draft the plan's own page kept, as its button's post did, was never
+	// handed on by a 303, so its address alone opens nothing.
+	rep = g.do(http.MethodGet, draftPath(a, pressed), nil, http.Header{"Cookie": {g.cookie.String()}})
+	if !strings.Contains(rep.body, `id="plan-ask">Show the plan</button>`) {
+		t.Errorf("a draft no post handed on opened the plan\n%.3000s", rep.body)
+	}
 }
 
-// SPEC 9.3, 14.10: the update of mods the portal no longer offers, posted
-// without script, lands on its plan over plain HTTP too.
-func TestGoneUpdateLandsOnThePlanOverPlainHTTP(t *testing.T) {
+// SPEC 14.10: the review's own redraw, posted without script, lands on
+// the plan over plain HTTP, and each redraw hands the draft on afresh.
+func TestRedrawWithoutScriptLandsOnThePlanOverPlainHTTP(t *testing.T) {
 	g := newModsRig(t, true)
 	g.portal.AddZip("gone-one", "2.0.0")
 	id := g.world20("Base", "gone-one_1.0.0")
 	rec := g.harness.post(goneUpdatePath(id), url.Values{}, withCookie(g.cookie))
-	code, body := g.loadPlain(t, rec.Code, rec.Header().Get("Location"))
-	wantPlan(t, "gone", code, body)
-	wantIn(t, "gone", body, "gone-one")
+	_, body := g.loadPlain(t, rec.Code, rec.Header().Get("Location"))
+	for _, send := range []string{"first", "again"} {
+		rec = g.harness.post(ModPlanPage{World: world.Summary{ID: id}}.RedrawPath(), planValues(t, body), withCookie(g.cookie))
+		var code int
+		code, body = g.loadPlain(t, rec.Code, rec.Header().Get("Location"))
+		wantPlan(t, send, code, body)
+	}
+}
+
+// SPEC 14.10: a draft's token lets a load past the button only once, on
+// the load that follows Foreman's own 303. The same address loaded again
+// without the headers, as from history, a pasted link or another site,
+// gets the button and asks the portal nothing.
+func TestDraftAddressOpensThePlanOnlyOnce(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("gone-one", "2.0.0")
+	id := g.world20("Base", "gone-one_1.0.0")
+	rec := g.harness.post(goneUpdatePath(id), url.Values{}, withCookie(g.cookie))
+	loc := rec.Header().Get("Location")
+	code, body := g.loadPlain(t, rec.Code, loc)
+	wantPlan(t, "first load", code, body)
+	calls, drafts := g.portal.FullCalls("gone-one"), g.draftCount()
+	again := g.harness.get(loc, withCookie(g.cookie))
+	if again.Code != http.StatusOK || !strings.Contains(again.Body.String(), `id="plan-ask">Show the plan</button>`) {
+		t.Errorf("second load: %d, want the page with the button\n%.3000s", again.Code, again.Body.String())
+	}
+	if n, d := g.portal.FullCalls("gone-one")-calls, g.draftCount()-drafts; n != 0 || d != 0 {
+		t.Errorf("second load asked the portal %d times and kept %d new drafts, want none", n, d)
+	}
+}
+
+// SPEC 14.10: a first load that passes by its headers, as htmx's does,
+// spends the draft's pass too, so a later plain load of the address that
+// htmx put in the bar gets the button.
+func TestDraftPassIsSpentByAProvenLoad(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("gone-one", "2.0.0")
+	id := g.world20("Base", "gone-one_1.0.0")
+	rec := g.harness.post(goneUpdatePath(id), url.Values{}, withCookie(g.cookie))
+	loc := rec.Header().Get("Location")
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("post answered %d, want 303", rec.Code)
+	}
+	first := g.do(http.MethodGet, loc, nil, http.Header{"Cookie": {g.cookie.String()}, "Hx-Request": {"true"}})
+	wantPlan(t, "htmx load", first.StatusCode, first.body)
+	again := g.harness.get(loc, withCookie(g.cookie))
+	if !strings.Contains(again.Body.String(), `id="plan-ask">Show the plan</button>`) {
+		t.Errorf("plain load after an htmx one opened the plan\n%.3000s", again.Body.String())
+	}
+}
+
+// draftOf is a copy of the draft kept under token.
+func (g *modsRig) draftOf(t *testing.T, token string) planDraft {
+	t.Helper()
+	d := g.h.(*Handler).srv.drafts
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	e, ok := d.byKey[token]
+	if !ok {
+		t.Fatalf("no draft %q", token)
+	}
+	c := *e
+	c.form = e.form.clone()
+	return c
+}
+
+// SPEC 14.10: the load the token lets through reads the draft and changes
+// nothing: a change asked for in its address is not made, and the draft
+// keeps its expiry, so a leaked address can neither alter a draft nor keep
+// it alive. The plan still shows.
+func TestDraftPassChangesNothing(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("gone-one", "2.0.0")
+	id := g.world20("Base", "gone-one_1.0.0")
+	rec := g.harness.post(goneUpdatePath(id), url.Values{}, withCookie(g.cookie))
+	loc := rec.Header().Get("Location")
+	u, err := url.Parse(loc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := u.Query().Get(draftField)
+	before, drafts := g.draftOf(t, token), g.draftCount()
+	g.clock.Advance(time.Hour)
+	code, body := g.loadPlain(t, rec.Code, loc+"&removed=gone-one")
+	wantPlan(t, "first load", code, body)
+	after := g.draftOf(t, token)
+	if !slices.Equal(after.form.Names, []string{"gone-one"}) || len(after.form.Dropped) != 0 {
+		t.Errorf("draft names %v, dropped %v; want it unchanged", after.form.Names, after.form.Dropped)
+	}
+	if !after.expires.Equal(before.expires) {
+		t.Errorf("expiry moved from %v to %v", before.expires, after.expires)
+	}
+	if d := g.draftCount() - drafts; d != 0 {
+		t.Errorf("kept %d new drafts, want none", d)
+	}
 }

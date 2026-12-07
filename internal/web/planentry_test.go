@@ -268,3 +268,20 @@ func TestPlanDrawnByHTMXAnswers200WithAConflictOrAPortalFailure(t *testing.T) {
 		t.Errorf("htmx's request for a plan the portal fails: %d, want 200 and the page with its error\n%s", res.Code, body)
 	}
 }
+
+// SPEC 14: a link into the plan writes its address into hx-get through
+// html/template, in the tag's own context, so an address with markup in it
+// stays one attribute's value.
+func TestPlanLinkAttrsEscapeTheAddress(t *testing.T) {
+	r := newTestRenderer(t)
+	w := world.Summary{ID: "w1", Name: "Base", GameVersion: v20}
+	evil := `/worlds/w1/mods/plan?x="><script>alert(1)</script>&y='`
+	_, body := renderIn(t, r, pageCase{"evil", "todd", 200, WorldPage{World: w, ImportSync: evil}}, "en")
+	if strings.Contains(body, "<script>alert(1)") {
+		t.Fatal("the address broke out of its attribute")
+	}
+	links, _ := planEntries(body)
+	if len(links) != 1 || links[0]["hx-get"] != evil || links[0]["data-plan-link"] != "" {
+		t.Errorf("links %v, want one with hx-get %q", links, evil)
+	}
+}

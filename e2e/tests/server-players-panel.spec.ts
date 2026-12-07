@@ -52,22 +52,12 @@ async function watchAnnouncer(page: Page) {
 }
 const said = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
 
-// Starts the server and waits until the page follows the game on its new stream. Start swaps
-// <main> in place, and its reply can show the state from before the start, after the old stream
-// has already shown Running; the new <main> opens a stream of its own, whose first send takes who
-// is online as the page's starting point without a sentence (SPEC 16.3). So a join made before
-// that stream is open is never said, and a test of the sentence joins only after it.
-async function startFollowed(page: Page) {
-  await page.evaluate(() => {
-    document.addEventListener("htmx:sseOpen", (e) => {
-      (window as unknown as { opened?: EventTarget | null }).opened = e.target;
-    });
-  });
+// Starts the server in place and waits until the page shows it running. A join made before the
+// new <main>'s stream opens is still read out, as its first send compares with who the page listed
+// (SPEC 8.1, 16.3).
+async function start(page: Page) {
   await inPlace(page, () => page.getByRole("button", { name: "Start server" }).click(), "Start server");
   await expect(page.locator("main h1 .state")).toHaveText("Running", live);
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { opened?: EventTarget | null }).opened === document.getElementById("main")), live)
-    .toBe(true);
 }
 
 test("online first with a chip, then by play time; a leave sorts again, live", async ({ page, foreman, fakeGame }) => {
@@ -90,7 +80,7 @@ test("online first with a chip, then by play time; a leave sorts again, live", a
   await expect(panel(page).locator("caption")).toHaveText("Players: 2 in this save");
   await checkPage(page);
 
-  await startFollowed(page);
+  await start(page);
   await watchAnnouncer(page);
 
   await fakeGame!.call("/join", { name: container, player: "carol" });
@@ -117,6 +107,46 @@ test("online first with a chip, then by play time; a leave sorts again, live", a
   await expect.poll(() => said(page), live).toContain("carol left.");
   // One sentence per change, not one per row that moved.
   expect((await said(page)).filter((s) => s.includes("carol"))).toEqual(["carol joined.", "carol left."]);
+  await checkPage(page);
+});
+
+// SPEC 8.1, 16.3: a player who joins between the Start reply and the opening of the stream the
+// new <main> opens is read out by that stream's first send, which compares with who the page
+// listed, not with nothing.
+test("a join before the new stream opens after an in-place Start is read out", async ({ page, foreman, fakeGame }) => {
+  await createAdmin(page);
+  seedWorld(foreman, {});
+  writeRecord(foreman, [
+    { name: "carol", hours: 2 },
+    { name: "bob", hours: 5 },
+  ]);
+  await fakeGame!.call("/image", { ref: image21, on: true });
+  await page.goto("/");
+  await expect(rows(page)).toHaveCount(2, live);
+  await watchAnnouncer(page);
+
+  // The stream the Start reply opens waits until carol has joined.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/worlds\/base\/events(\?.*)?$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await inPlace(page, () => page.getByRole("button", { name: "Start server" }).click(), "Start server");
+  await expect(panel(page).locator(".badge--online")).toHaveCount(0);
+  await fakeGame!.call("/join", { name: container, player: "carol" });
+  // Foreman sees her online before the held stream opens.
+  await expect
+    .poll(async () => {
+      const body = await (await page.request.get("/")).text();
+      return body.includes("badge--online");
+    }, live)
+    .toBe(true);
+  release();
+
+  await expect(rows(page).nth(0).locator(".badge--online")).toHaveText("Online", live);
+  await expect.poll(async () => (await said(page)).some((s) => s.includes("carol joined.")), live).toBe(true);
+  expect((await said(page)).filter((s) => s.includes("carol"))).toHaveLength(1);
   await checkPage(page);
 });
 
