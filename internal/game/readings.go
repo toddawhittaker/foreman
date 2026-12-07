@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/gamesettings"
 	"github.com/toddawhittaker/foreman/internal/rcon"
 	"github.com/toddawhittaker/foreman/internal/saveplayers"
@@ -115,7 +116,7 @@ func (c *Controller) sampleGames() {
 		run := runKey{container: w.containerID, started: w.startedAt}
 		known := w.readings.run == run
 		// A new run is read at once, so its first UPS is not held back.
-		due := w.containerID != "" && w.dockerStatus == "running" && w.run.inGame && w.rc != nil &&
+		due := w.containerID != "" && w.dockerStatus == docker.StatusRunning && w.run.inGame && w.rc != nil &&
 			w.opDone == nil && !w.stopping && !w.sampling && (!known || c.now().Sub(w.sampledAt) >= sampleEvery)
 		autoPause, pauseKnown := w.autoPause, w.autoPauseKnown
 		if known {

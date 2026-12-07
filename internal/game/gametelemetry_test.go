@@ -352,6 +352,9 @@ func TestEarlyRefusalsCountedOnce(t *testing.T) {
 		{"update busy", telemetry.OpUpdate, false, busy, update},
 		{"mod change busy", telemetry.OpMods, false, busy, mods},
 		{"stop busy", telemetry.OpStop, false, busy, stop},
+		{"switch busy", telemetry.OpSwitch, false, busy, func(r *rig, id, _ string) error {
+			return r.c.Switch(ctx, id, r.newWorld("Switched to"), admin, StopOptions{}, StartOptions{}, false)
+		}},
 		{"restore of a newer world", telemetry.OpRestore, false, newerWorld, restore},
 		{"rollback of a newer world", telemetry.OpRollback, false, newerWorld, rollback},
 		{"restore of a newer snapshot", telemetry.OpRestore, false, func(*rig, string) func() { return func() {} },
@@ -508,5 +511,88 @@ func TestStateSince(t *testing.T) {
 	}
 	if running.HaveUsage && running.CPUSeconds <= 0 {
 		t.Errorf("CPU seconds %v with usage known", running.CPUSeconds)
+	}
+}
+
+// SPEC 24.6, 7.13: a switch that returns before its operation began is
+// counted once, with a duration of 0: refused when a check refused it (the
+// same world, a countdown out of range, a busy world), failed for a fault
+// (no switch service, an audit entry that could not be written). A switch
+// that would start its new world counts that start too.
+func TestSwitchEarlyExitsCounted(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name   string
+		start  bool
+		result telemetry.Result
+		act    func(r *rig, a, b string) error
+	}{
+		{"no switch service", true, telemetry.ResultFailed, func(r *rig, a, b string) error {
+			r.c.switches = nil
+			return r.c.Switch(ctx, a, b, admin, StopOptions{}, StartOptions{}, true)
+		}},
+		{"same world", true, telemetry.ResultRefused, func(r *rig, a, _ string) error {
+			return r.c.Switch(ctx, a, a, admin, StopOptions{}, StartOptions{}, true)
+		}},
+		{"bad countdown", true, telemetry.ResultRefused, func(r *rig, a, b string) error {
+			return r.c.Switch(ctx, a, b, admin, StopOptions{Countdown: -1}, StartOptions{}, true)
+		}},
+		{"busy", true, telemetry.ResultRefused, func(r *rig, a, b string) error {
+			unlock, err := r.worlds.Lock(a)
+			if err != nil {
+				r.t.Fatal(err)
+			}
+			defer unlock()
+			return r.c.Switch(ctx, a, b, admin, StopOptions{}, StartOptions{}, true)
+		}},
+		{"busy new world", false, telemetry.ResultRefused, func(r *rig, a, b string) error {
+			unlock, err := r.worlds.Lock(b)
+			if err != nil {
+				r.t.Fatal(err)
+			}
+			defer unlock()
+			return r.c.Switch(ctx, a, b, admin, StopOptions{}, StartOptions{}, false)
+		}},
+		{"audit fails", false, telemetry.ResultFailed, func(r *rig, a, b string) error {
+			r.waitState(a, StateStopped)
+			r.audit.mu.Lock()
+			r.audit.fail = true
+			r.audit.mu.Unlock()
+			return r.c.Switch(ctx, a, b, admin, StopOptions{}, StartOptions{}, false)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t, rigOptions{})
+			a, b := r.twoWorlds()
+			to := b
+			if tc.name == "same world" {
+				to = a
+			}
+			before := map[telemetry.Result]float64{}
+			starts := map[telemetry.Result]float64{}
+			for _, res := range []telemetry.Result{telemetry.ResultOK, telemetry.ResultRefused, telemetry.ResultFailed} {
+				before[res], starts[res] = opsOf(telemetry.OpSwitch, res), startsOf(to, res)
+			}
+			if err := tc.act(r, a, b); err == nil {
+				t.Fatal("the switch ran, want it ended before it began")
+			}
+			for _, res := range []telemetry.Result{telemetry.ResultOK, telemetry.ResultRefused, telemetry.ResultFailed} {
+				want := 0.0
+				if res == tc.result {
+					want = 1
+				}
+				if d := opsOf(telemetry.OpSwitch, res) - before[res]; d != want {
+					t.Errorf("switch %s operations rose by %v, want %v", res, d, want)
+				}
+				wantStarts := 0.0
+				if tc.start {
+					wantStarts = want
+				}
+				if d := startsOf(to, res) - starts[res]; d != wantStarts {
+					t.Errorf("%s starts of the new world rose by %v, want %v", res, d, wantStarts)
+				}
+			}
+		})
 	}
 }

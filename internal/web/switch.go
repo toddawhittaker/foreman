@@ -130,7 +130,7 @@ func (s *server) fillSwitchPage(ctx context.Context, p *SwitchPage) {
 // switch from it would be refused.
 func (s *server) activeBusy(ctx context.Context) bool {
 	active, found, err := s.store.ActiveWorld(ctx)
-	return err == nil && found && opRuns(s.game.Status(active).Operation)
+	return err == nil && found && s.game.Status(active).Operation.Running()
 }
 
 // switchPage builds the confirmation for a switch to to from the

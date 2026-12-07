@@ -386,7 +386,7 @@ func (s *server) mcpStatus(ctx context.Context, req *mcp.CallToolRequest, in mcp
 		GameVersion: ServerPage{World: sum, Status: st}.GameVersion(),
 		StartedAt:   mcpTime(st.StartedAt), UntrustedCrashReason: st.CrashReason}
 	lines := []string{s.stateSentence(sum)}
-	if op := st.Operation; op != nil && !op.Done {
+	if op := st.Operation; op.Running() {
 		out.Running = &mcpRunning{Action: op.Action}
 		for _, step := range op.Steps {
 			out.Running.Steps = append(out.Running.Steps, mcpStep{Name: step.Name, State: fmt.Sprint(step.State)})

@@ -174,9 +174,21 @@ type Network struct {
 	GlobalIPv6PrefixLen int
 }
 
+// The container states Docker reports, in State.Status and in a listed
+// container's State.
+const (
+	StatusCreated    = "created"
+	StatusRunning    = "running"
+	StatusPaused     = "paused"
+	StatusRestarting = "restarting"
+	StatusRemoving   = "removing"
+	StatusExited     = "exited"
+	StatusDead       = "dead"
+)
+
 // State is a container's run state.
 type State struct {
-	Status     string // created, running, restarting, exited, ...
+	Status     string // one of the Status constants
 	Running    bool
 	ExitCode   int
 	OOMKilled  bool

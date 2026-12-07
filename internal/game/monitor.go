@@ -146,7 +146,7 @@ func (c *Controller) observeInspect(ctx context.Context, w *worldRun, cont docke
 		if !c.observe(w, &cont, ops, c.readCrashLog(ctx, w, cont, ops)) {
 			return
 		}
-		if cont.State.Status == "running" {
+		if cont.State.Status == docker.StatusRunning {
 			c.readUsage(ctx, w, cont.ID)
 			c.checkDisk(w, cont.ID)
 		}
@@ -242,7 +242,7 @@ func (c *Controller) observe(w *worldRun, cont *docker.Container, ops uint64, re
 	}
 	stale, end = c.takeRunLocked(w, cont, read)
 	c.crashLoopLocked(w, cont.ID)
-	if w.dockerStatus == "running" && !w.following && !w.stopping && !w.noSecrets {
+	if w.dockerStatus == docker.StatusRunning && !w.following && !w.stopping && !w.noSecrets {
 		since := w.startedAt
 		if w.followedRun.Equal(w.startedAt) && !w.lastLineAt.IsZero() {
 			// The stream broke while the same run went on: resume after the
@@ -300,7 +300,7 @@ func (c *Controller) takeRunLocked(w *worldRun, cont *docker.Container, read *cr
 			// Restarted from outside, which leaves the restart count alone.
 			end = runEnd{at: cont.State.FinishedAt, started: w.startedAt}
 		}
-		if w.stopping && w.dockerStatus == "running" {
+		if w.stopping && w.dockerStatus == docker.StatusRunning {
 			// The same container runs a new run, so a stop asked for
 			// earlier did not happen; its exit would be a crash again.
 			w.stopping, w.expectRunning = false, !w.crashLoop
@@ -322,7 +322,7 @@ func (c *Controller) takeRunLocked(w *worldRun, cont *docker.Container, read *cr
 // the window, and asks again while a crash-loop stop has not held (SPEC
 // 8.9). cid is the world's container. w.mu is held.
 func (c *Controller) crashLoopLocked(w *worldRun, cid string) {
-	active := w.dockerStatus == "running" || w.dockerStatus == "restarting"
+	active := containerUp(w.dockerStatus)
 	switch {
 	case len(w.crashes) >= CrashLoopCount && !w.crashLoop && !w.stopping:
 		w.crashLoop, w.stopping, w.expectRunning = true, true, false
@@ -341,7 +341,7 @@ func (c *Controller) crashLoopLocked(w *worldRun, cid string) {
 // A running or paused game's flag was cleared when Docker started it, and
 // its FinishedAt is an older exit's.
 func exited(status string) bool {
-	return status == "exited" || status == "restarting" || status == "dead"
+	return status == docker.StatusExited || status == docker.StatusRestarting || status == docker.StatusDead
 }
 
 // exitSeenLocked takes in Docker's out-of-memory flag from a look at the
@@ -426,10 +426,16 @@ func (c *Controller) needsAttach(w *worldRun, cont docker.Container, ops uint64)
 	return w.containerID != cont.ID || (w.noSecrets && gameLive(cont.State.Status))
 }
 
+// containerUp reports whether a container in this Docker state is up:
+// running, or being restarted by Docker's restart policy.
+func containerUp(status string) bool {
+	return status == docker.StatusRunning || status == docker.StatusRestarting
+}
+
 // gameLive reports whether a container in this Docker state has a game
 // process that may print secrets or answer over RCON.
 func gameLive(status string) bool {
-	return status == "running" || status == "restarting" || status == "paused"
+	return status == docker.StatusRunning || status == docker.StatusRestarting || status == docker.StatusPaused
 }
 
 // passwords checks that the world has an RCON password and returns it with
@@ -509,7 +515,7 @@ func (c *Controller) attach(w *worldRun, cont docker.Container, ops uint64) {
 		secrets: secrets, noSecrets: !live,
 		gameVersion: meta.GameVersion, image: cont.Image, lanUnpublished: ep.lanUnpublished,
 	}
-	w.expectRunning = cont.State.Status == "running" || cont.State.Status == "restarting"
+	w.expectRunning = containerUp(cont.State.Status)
 	w.stopping = false
 	// As a start does, the last crash's time goes too: it was another
 	// container's, and the page would date a crash of this one by it.
@@ -522,7 +528,7 @@ func (c *Controller) attach(w *worldRun, cont docker.Container, ops uint64) {
 	w.evState = ""
 	if live && ep.rcon != "" {
 		w.rc = c.rconClient(cont, ep.rcon, rconPW)
-		if cont.State.Status == "running" {
+		if cont.State.Status == docker.StatusRunning {
 			rc := w.rc
 			c.spawn(func() { c.probeInGame(w, cont.ID, rc) })
 		}

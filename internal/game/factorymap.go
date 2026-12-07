@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/factorymap"
 	factorymapmod "github.com/toddawhittaker/foreman/internal/game/factorymap"
 	"github.com/toddawhittaker/foreman/internal/gameenv"
@@ -259,7 +260,7 @@ func (c *Controller) factoryMapStore(id string) (factoryMapStore, error) {
 func (c *Controller) playersSeenOnline(id string) bool {
 	w := c.world(id)
 	w.mu.Lock()
-	running := w.dockerStatus == "running"
+	running := w.dockerStatus == docker.StatusRunning
 	w.mu.Unlock()
 	if !running {
 		return false

@@ -257,7 +257,7 @@ func goneErr(err error) bool {
 // web started there has not ended. Only a stream that watches the world
 // asks the controller, which keeps a record of every world asked about.
 func (s *server) opRunning(id string) bool {
-	if o := s.game.Status(id).Operation; o != nil && !o.Done {
+	if o := s.game.Status(id).Operation; o.Running() {
 		return true
 	}
 	return s.runs.state(id).Running

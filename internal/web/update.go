@@ -148,7 +148,7 @@ func (s *server) updatePage(sum world.Summary, target string, form CountdownForm
 	p := UpdatePage{World: sum, Target: target, CountdownForm: form}
 	st := s.game.Status(sum.ID)
 	p.Running = game.IsRunning(st.State)
-	if st.Operation != nil && !st.Operation.Done {
+	if st.Operation.Running() {
 		p.Refusal = i18n.M("worlds.error.busy")
 	}
 	return p
