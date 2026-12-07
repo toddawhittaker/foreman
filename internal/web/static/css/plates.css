@@ -884,6 +884,10 @@ main > .panel.danger-zone.danger-zone--blocked {
     grid-template-rows: auto auto;
     gap: var(--space-2);
   }
+
+  .facts.facts--tiles dt {
+    line-height: 1.23;
+  }
 }
 
 /* Facts as a row of a list under column heads (the worlds, the webhooks):
@@ -911,12 +915,24 @@ main > .panel.danger-zone.danger-zone--blocked {
 }
 
 /* Facts laid as cells in their card's first row under column heads (API
-   tokens, users): from a 52rem container each term is for screen readers
-   only and the values read small at normal weight. The card's grid places
-   the cells. */
+   tokens; .facts--cells-narrow, users): from a 52rem container (34rem for
+   the narrow cells) each term is for screen readers only and the values
+   read at normal weight; the card's grid places the cells. At 52rem the
+   values read small. How long ago is on its own line, on a card as in a
+   row: its words change width as time passes ("1 second ago", then "2
+   seconds ago"), and beside the date they would wrap the facts onto a new
+   line and move the list. */
+.facts:is(.facts--cells, .facts--cells-narrow) time > span:last-child:not(.nowrap) {
+  display: block;
+  color: var(--color-text-muted);
+}
+
 @container (min-width: 52rem) {
   .facts.facts--cells > div {
     grid-row: 1;
+  }
+
+  .facts:is(.facts--cells, .facts--cells-narrow) > div {
     font-size: var(--text-sm);
   }
 
@@ -934,8 +950,6 @@ main > .panel.danger-zone.danger-zone--blocked {
   }
 }
 
-/* The same cells from a 34rem container, at the card's own text size
-   (users). */
 @container (min-width: 34rem) {
   .facts.facts--cells-narrow > div {
     grid-row: 1;

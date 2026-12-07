@@ -5679,11 +5679,11 @@ rule stays in the page part.
 | `.exchange-host--short` | forms | A world's side column | Set on the parent: the map string shows three lines and grows to its content on focus |
 | `.inline-row--one-line` | forms | A world's favorite name | One line from 40rem; wraps on a phone; its field takes the rest of the line, at no measure of its own |
 | `.inline-row--send` | forms | The Console, chat, bans and whitelist | The send button keeps its size beside the field |
-| `.facts--tiles` | plates | The server's status card | Facts as tiles that fill the row, two to a row in a 24rem container; large values, a machine's words in mono, small units; from 64rem the term over its value |
+| `.facts--tiles` | plates | The server's status card | Facts as tiles that fill the row, two to a row in a 24rem container; large values, a step smaller on a phone, a machine's words in mono, small units; from 64rem the term over its value |
 | `.facts--stats` | plates | The server's status card | Large figures two to a row, four in a 40rem facts block; a version or save reads as a value, not code |
 | `.facts--row` | plates | The worlds list, the webhooks | Values in the sans face at body size and normal weight; from 64rem the terms are for screen readers only and the values centre in the row |
-| `.facts--cells` | plates | API tokens, users | From a 52rem container the facts are cells in the card's first row: terms for screen readers only, values small at normal weight |
-| `.facts--cells-narrow` | plates | Users | The same cells from a 34rem container, at the card's own text size |
+| `.facts--cells` | plates | API tokens | From a 52rem container the facts are cells in the card's first row: terms for screen readers only, values small at normal weight; how long ago a time was reads muted on a line of its own |
+| `.facts--cells-narrow` | plates | Users | The same cells from a 34rem container, at the card's own text size until 52rem, small from there |
 | `.disclosure--cell` | controls | A player's actions | A full-cell target with no face, the chevron at the cell's end |
 | `.disclosure--emergency` | controls | The Server page's Emergency actions | A small bordered button that turns the danger colour while open |
 | `.panel--inset` | plates | The Console's terminal | A panel set edge to edge into a card, with a slimmer block padding |
@@ -5711,7 +5711,6 @@ rule stays in the page part.
 | `.setting-row__body--values` | forms | A save's map settings | A tight list of values; three 18rem columns with `--columns` from 80rem |
 | `.field-host--dims` | forms | An autoplace control | Set on a fieldset: disabled, its fields' labels read muted |
 | `.field-host--short` | forms | A map settings group | Set on the parent: its fields' inputs are sized to 12 characters and never grow to the row |
-| `.field-host--invalid-select` | forms | A mod's settings | Set on the parent: an invalid select gets the invalid border an input gets |
 | `.field-host--tight` | forms | Generate, a mod's settings | Set on the parent: on a phone a field's label, legend and hints keep only the field's gap; a hint under a checkbox sits closer |
 
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it

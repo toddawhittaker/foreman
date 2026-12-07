@@ -657,10 +657,15 @@ func subjectClasses(sel string) []string {
 	return out
 }
 
-// reachedClasses lists the classes of the compound directly before sel's
-// subject, when the subject carries no class or id of its own: in
-// ".card > p" or ".card [hidden]" the rule styles a part of .card without
-// naming it. An :is() or :where() in such a subject counts each argument.
+// reachedClasses lists the classes of the nearest compound before sel's
+// subject that carries a class, when the subject carries no class or id of
+// its own: in ".card > p", ".card [hidden]" or ".card div > p" the rule
+// styles a part of .card without naming it. The walk passes compounds with
+// no class or id and stops at an id, a page's own element. Only a child or
+// descendant combinator reaches into a part: in ".note + p" the p is
+// .note's sibling, and a classed compound reached through a sibling
+// combinator ends the walk with nothing. An :is() or :where() in such a
+// subject counts each argument.
 func reachedClasses(sel string) []string {
 	sel = strings.TrimSpace(sel)
 	s := cssSubject(sel)
@@ -680,10 +685,29 @@ func reachedClasses(sel string) []string {
 		}
 		i = end
 	}
-	if before := strings.TrimRight(sel[:len(sel)-len(s)], " >+~"); before != "" {
-		out = append(out, subjectClasses(before)...)
+	rest := sel[:len(sel)-len(s)]
+	for {
+		trimmed := strings.TrimRight(rest, " ")
+		if trimmed == "" {
+			return out
+		}
+		sibling := strings.HasSuffix(trimmed, "+") || strings.HasSuffix(trimmed, "~")
+		rest = strings.TrimRight(trimmed, " >+~")
+		if rest == "" {
+			return out
+		}
+		c := cssSubject(rest)
+		if cssSubjectID.MatchString(c) {
+			return out
+		}
+		if classes := subjectClasses(c); len(classes) > 0 {
+			if sibling {
+				return out
+			}
+			return append(out, classes...)
+		}
+		rest = rest[:len(rest)-len(c)]
 	}
-	return out
 }
 
 // cssSubjectID matches an id in a compound outside any brackets: "#x" but
@@ -749,8 +773,9 @@ func TestPagePartsDoNotRestyleSharedComponents(t *testing.T) {
 }
 
 // The restyle guard catches a page rule on a shared class or on an unnamed
-// child of one, and lets a page's own class or id, a :not() or :has() of a
-// shared class, an htmx state class, and an unread custom property pass.
+// child or descendant of one, however deep, and lets a sibling of one, a
+// page's own class or id, a :not() or :has() of a shared class, an htmx
+// state class, and an unread custom property pass.
 func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 	rules := append(parseCSS("shared.css", `@layer components {
 .button { color: var(--button-ink); }
@@ -767,9 +792,11 @@ func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 .z .button:not(:hover) {}
 .button > p, .button [hidden] { color: red; }
 .x > p, .button > #own, .button > p.mine { color: red; }
+.button dd code, .button div > p, .button > p + p, .button #own p { color: red; }
+.button + p, .button ~ p, .x > .button + p { color: red; }
 }`)...)
 	got := pageRestyles(rules, func(f string) bool { return f == "page.css" })
-	want := []string{"page.css .button > p", "page.css .button [hidden]", "page.css .x .button", "page.css .y .button", "page.css :is(.a, .x .note)::after"}
+	want := []string{"page.css .button > p", "page.css .button > p + p", "page.css .button [hidden]", "page.css .button dd code", "page.css .button div > p", "page.css .x .button", "page.css .y .button", "page.css :is(.a, .x .note)::after"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got restyles %q, want %q", got, want)
 	}

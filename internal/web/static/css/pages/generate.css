@@ -373,11 +373,6 @@
   overflow: auto;
 }
 
-.mode-panel select[aria-invalid="true"],
-.mode-panel textarea[aria-invalid="true"] {
-  border: 2px solid var(--color-danger-text);
-}
-
 .mapgen-body,
 .mode-panel details > .raw-field {
   padding-block: var(--space-3);
