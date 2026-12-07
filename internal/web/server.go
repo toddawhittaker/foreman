@@ -64,8 +64,8 @@ type Deps struct {
 	// Portal is the Factorio mod portal (SPEC 9); nil means the mods pages
 	// are off.
 	Portal ModPortal
-	// Notifier and Scheduler are the webhook sender and the restart schedule;
-	// both do nothing yet.
+	// Notifier and Scheduler are the webhook sender (SPEC 8.10 to 8.12) and
+	// the restart schedule.
 	Notifier  *notify.Notifier
 	Scheduler *schedule.Scheduler
 	// HostDataDir is the data directory's path on the Docker host (SPEC
