@@ -399,7 +399,7 @@ func (p ServerPage) switchRefused() bool {
 	}
 	// A refusal shows in the step list too, with the check it ran.
 	f := p.Failure()
-	return f != nil && (f.In != "operation" || p.refusedBeforeOp())
+	return f != nil && (f.In != inOperation || p.refusedBeforeOp())
 }
 
 // StartLabel is the Start button's words. After a refused switch the
@@ -554,7 +554,7 @@ func (p ServerPage) opSuperseded() bool {
 		return false
 	}
 	f := p.Failure()
-	return f == nil || f.In != "operation"
+	return f == nil || f.In != inOperation
 }
 
 func (p ServerPage) CanStop() bool {
@@ -701,8 +701,8 @@ func (p ServerPage) OperationHeading() i18n.Msg {
 	o := p.shownOp()
 	failed := o.Done && o.Error != ""
 	f := p.Failure()
-	refused := failed && f != nil && f.Refused && f.In == "operation"
-	if failed && f != nil && f.Stopped && f.In == "operation" {
+	refused := failed && f != nil && f.Refused && f.In == inOperation
+	if failed && f != nil && f.Stopped && f.In == inOperation {
 		return i18n.M("server.op.start_stopped")
 	}
 	if o.Action == game.AuditRestart && p.ScheduleCountdown() {
@@ -733,16 +733,16 @@ type stepList struct {
 	Page    ServerPage
 	Op      *game.Operation
 	Failure *Failure
-	In      string // the Failure.In value that puts the failure here
+	In      failureIn // the Failure.In value that puts the failure here
 }
 
 // OperationList and DownloadList are the two step lists the page shows.
 func (p ServerPage) OperationList() stepList {
-	return stepList{Page: p, Op: p.shownOp(), Failure: p.Failure(), In: "operation"}
+	return stepList{Page: p, Op: p.shownOp(), Failure: p.Failure(), In: inOperation}
 }
 
 func (p ServerPage) DownloadList() stepList {
-	return stepList{Page: p, Op: p.Status.Download, Failure: p.Failure(), In: "download"}
+	return stepList{Page: p, Op: p.Status.Download, Failure: p.Failure(), In: inDownload}
 }
 
 // Steps are the steps the list shows. After a refusal by the pre-start
@@ -890,13 +890,20 @@ type Failure struct {
 	Fix *Offer
 	// Next is a link that follows the message, or nil.
 	Next *Offer
-	// In says which step list holds the message: "operation", "download",
-	// or "" for on its own.
-	In string
+	// In says which step list holds the message, or "" for on its own.
+	In failureIn
 	// Earlier is when the action ended, set when a crash after it leads
 	// the page.
 	Earlier time.Time
 }
+
+// failureIn names the step list a failure is shown in.
+type failureIn string
+
+const (
+	inOperation failureIn = "operation" // the action's own steps
+	inDownload  failureIn = "download"  // the game image download's steps
+)
 
 // Word is the message's leading word. A refusal that offers a choice is a
 // warning, not an error: going ahead is the admin's call (DESIGN 7.3).
@@ -1013,9 +1020,9 @@ func (p ServerPage) Failure() *Failure {
 	}
 	switch {
 	case p.refusedBeforeOp(), p.Status.Operation != nil && p.Status.Operation.Done && p.Status.Operation.Error == text:
-		f.In = "operation"
+		f.In = inOperation
 	case p.Status.Download != nil && p.Status.Download.Done && p.Status.Download.Error == text:
-		f.In = "download"
+		f.In = inDownload
 	}
 	return f
 }
