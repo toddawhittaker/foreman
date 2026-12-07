@@ -27,6 +27,7 @@ var stylesheetParts = []stylesheetPart{
 	{"messages.css", "components"},
 	{"controls.css", "components"},
 	{"shell.css", "components"},
+	{"modportal.css", "components"},
 	{"pages/server.css", "pages"},
 	{"pages/settings.css", "pages"},
 	{"pages/worlds.css", "pages"},
