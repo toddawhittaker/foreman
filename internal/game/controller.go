@@ -596,6 +596,9 @@ type runState struct {
 	loadFailed bool
 	loadError  string // the game's reason for the failed load
 	save       string // the save it loaded
+	// rconTried is set once a look has tried to make this run's missing
+	// RCON client (see connectRun), so it is tried once a run.
+	rconTried bool
 }
 
 type usage struct {

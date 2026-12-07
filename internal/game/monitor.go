@@ -209,11 +209,19 @@ func (c *Controller) observe(w *worldRun, cont *docker.Container, ops uint64, re
 	}
 	var old, stale *rcon.Client
 	var end runEnd
+	connect := false
 	// old belonged to a container that is gone, so it is retired. stale
 	// belongs to a run that ended in the same container: a Docker restart
 	// keeps the container and its RCON address, and takeRunLocked keeps
 	// w.rc for the next run to dial, so it is closed, not retired.
-	defer func() { retireRCON(old); closeRCON(stale); c.trackRunEnd(w.id, end) }() // runs after the unlock below
+	defer func() { // runs after the unlock below
+		retireRCON(old)
+		closeRCON(stale)
+		c.trackRunEnd(w.id, end)
+		if connect {
+			c.connectRun(w, *cont)
+		}
+	}()
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.opDone != nil || w.ops != ops {
@@ -242,6 +250,7 @@ func (c *Controller) observe(w *worldRun, cont *docker.Container, ops uint64, re
 	}
 	stale, end = c.takeRunLocked(w, cont, read)
 	c.crashLoopLocked(w, cont.ID)
+	connect = c.needsRCONLocked(w, cont.State.Status)
 	if w.dockerStatus == docker.StatusRunning && !w.following && !w.stopping && !w.noSecrets {
 		since := w.startedAt
 		if w.followedRun.Equal(w.startedAt) && !w.lastLineAt.IsZero() {
@@ -520,7 +529,8 @@ func (c *Controller) attach(w *worldRun, cont docker.Container, ops uint64) {
 	// As a start does, the last crash's time goes too: it was another
 	// container's, and the page would date a crash of this one by it.
 	w.crashFacts = crashFacts{}
-	w.run = runState{}
+	// Taking on a live game tries its RCON already, and warns when it fails.
+	w.run = runState{rconTried: live}
 	w.save.runEnded()
 	w.joins.Reset()
 	// A container taken on is looked at afresh: what it did before was
@@ -545,6 +555,47 @@ func (c *Controller) attachEndpoint(w *worldRun, cont docker.Container) endpoint
 		c.log.Warn("cannot reach the game over RCON", "world", w.id, "error", err)
 	}
 	return ep
+}
+
+// needsRCONLocked reports whether the world's own container, seen with
+// this Docker status, runs a game Foreman holds no RCON client for and no
+// look has yet tried to make one for. A start whose first look found the
+// game restarting had no address to make one with, and Docker's restart
+// policy may bring that game up by itself (SPEC 7.6, 8.7). w.mu is held.
+func (c *Controller) needsRCONLocked(w *worldRun, status string) bool {
+	if status != docker.StatusRunning || w.rc != nil || w.stopping || w.noSecrets || w.run.rconTried {
+		return false
+	}
+	w.run.rconTried = true
+	return true
+}
+
+// connectRun makes the RCON client for the run of the world's container
+// cont, which needsRCONLocked found has none. It goes the way taking on a
+// game does: the same endpoint and password checks, no world file made,
+// and a game whose RCON cannot be found safely is left without a client,
+// so its stop needs Force stop (SPEC 4.13, 7.6, 14.8).
+func (c *Controller) connectRun(w *worldRun, cont docker.Container) {
+	ep, err := c.gameEndpoint(c.ctx, cont)
+	if err == nil && ep.rcon == "" {
+		return
+	}
+	var pw secret.Secret
+	if err == nil {
+		if err = c.hasRCONPassword(w.id); err == nil {
+			pw, err = c.worlds.RCONPassword(w.id)
+		}
+	}
+	if err != nil {
+		c.log.Warn("cannot reach the game over RCON", "world", w.id, "error", err)
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	// Only the run this was asked for, while no other client was made.
+	if w.containerID == cont.ID && w.startedAt.Equal(cont.State.StartedAt) && w.rc == nil && !w.stopping {
+		w.rc = c.rconClient(cont, ep.rcon, pw)
+	}
 }
 
 // probeInGame marks a re-attached game in game when it answers over RCON.
