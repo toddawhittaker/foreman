@@ -25,6 +25,10 @@ type planDraft struct {
 	world   string
 	form    planForm
 	expires time.Time
+	// pass lets one plain load of the draft's address past the plan's
+	// button: the load that follows the post which handed the draft on
+	// (SPEC 14.10).
+	pass bool
 }
 
 type draftStore struct {
@@ -74,6 +78,34 @@ func (d *draftStore) keep(token string, user int64, world string, f planForm) st
 	d.byKey[token] = &planDraft{user: user, world: world, form: f, expires: d.now().Add(draftTTL)}
 	d.order = append(d.order, token)
 	return token
+}
+
+// keepPass keeps f as keep does, for a post that sends the person on to
+// the draft's address, and lets the first load of that address that uses
+// the token past the plan's button (SPEC 14.10).
+func (d *draftStore) keepPass(token string, user int64, world string, f planForm) string {
+	token = d.keep(token, user, world, f)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if e, ok := d.byKey[token]; ok {
+		e.pass = true
+	}
+	return token
+}
+
+// takePass reports whether the draft under token is the user's, for this
+// world, and still holds its one pass, and spends the pass, so the same
+// address loaded again proves nothing (SPEC 14.10).
+func (d *draftStore) takePass(token string, user int64, world string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.sweepLocked()
+	e, ok := d.byKey[token]
+	if !ok || e.user != user || e.world != world || !e.pass {
+		return false
+	}
+	e.pass = false
+	return true
 }
 
 func (d *draftStore) sweepLocked() {
