@@ -578,6 +578,7 @@ func (c *Controller) needsRCONLocked(w *worldRun, status string) bool {
 func (c *Controller) connectRun(w *worldRun, cont docker.Container) {
 	ep, err := c.gameEndpoint(c.ctx, cont)
 	if err == nil && ep.rcon == "" {
+		c.log.Warn("cannot reach the game over RCON: its container has no address", "world", w.id)
 		return
 	}
 	var pw secret.Secret
@@ -593,9 +594,16 @@ func (c *Controller) connectRun(w *worldRun, cont docker.Container) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	// Only the run this was asked for, while no other client was made.
-	if w.containerID == cont.ID && w.startedAt.Equal(cont.State.StartedAt) && w.rc == nil && !w.stopping {
-		w.rc = c.rconClient(cont, ep.rcon, pw)
+	if w.containerID != cont.ID || !w.startedAt.Equal(cont.State.StartedAt) || w.rc != nil || w.stopping {
+		return
 	}
+	// An operation that began meanwhile planned without a client; leave it
+	// so, and let the next look after it make one.
+	if w.opDone != nil {
+		w.run.rconTried = false
+		return
+	}
+	w.rc = c.rconClient(cont, ep.rcon, pw)
 }
 
 // probeInGame marks a re-attached game in game when it answers over RCON.
