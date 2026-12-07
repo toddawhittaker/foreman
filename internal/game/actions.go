@@ -152,17 +152,14 @@ func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartO
 	if err := c.checkNetwork(ctx); err != nil {
 		return end(c.checkFailed(ctx, by, AuditStart, id, opts.auditDetail(), err))
 	}
-	check, err := c.precheck(ctx, id, opts)
-	o.notePortal(check)
+	check, err := c.runCheck(ctx, o, opts)
 	if err != nil {
 		return end(c.checkFailed(ctx, by, AuditStart, id, opts.auditDetail(), err))
 	}
 	if err := c.audit(ctx, by, AuditStart, id, opts.auditDetail()); err != nil {
 		return end(err)
 	}
-	c.readPlayersBeforeStart(ctx, id)
-	o.done(StepCheck)
-	if err := c.anywaySnapshot(o, by, check); err != nil {
+	if err := c.afterCheck(ctx, o, by, check); err != nil {
 		return end(err)
 	}
 	return end(c.launchLocked(ctx, o, by))
@@ -309,20 +306,33 @@ func (c *Controller) startLocked(ctx context.Context, o *opRun, by Actor, opts S
 	return c.launchLocked(ctx, o, by)
 }
 
-// checkLocked runs the pre-start check, reads the save's players when they
-// are due, and takes the snapshot a start anyway needs (SPEC 7.4, 8.14).
-// The caller holds the world's lock.
+// checkLocked runs the check step: the pre-start check, then afterCheck
+// (SPEC 7.4, 8.14). A restart and a restore run it once their stop is
+// done, and a switch for the world it starts. Start runs the same two
+// parts with its network check and audit entry inside the step. The caller
+// holds the world's lock.
 func (c *Controller) checkLocked(ctx context.Context, o *opRun, by Actor, opts StartOptions) error {
-	id := o.w.id
 	o.begin(StepCheck)
-	check, err := c.precheck(ctx, id, opts)
-	o.notePortal(check)
+	check, err := c.runCheck(ctx, o, opts)
 	if err != nil {
 		return err
 	}
-	// A restart and a restore read here, once their stop is done, and a
-	// switch for the world it starts (SPEC 8.14).
-	c.readPlayersBeforeStart(ctx, id)
+	return c.afterCheck(ctx, o, by, check)
+}
+
+// runCheck runs the pre-start check in the check step, which the caller
+// has begun, and notes whether it could ask the mod portal (SPEC 7.4).
+func (c *Controller) runCheck(ctx context.Context, o *opRun, opts StartOptions) (world.PreCheck, error) {
+	check, err := c.precheck(ctx, o.w.id, opts)
+	o.notePortal(check)
+	return check, err
+}
+
+// afterCheck ends the check step once the check passed: it reads the
+// save's players when they are due (SPEC 8.14), then takes the snapshot a
+// start anyway needs (SPEC 7.4).
+func (c *Controller) afterCheck(ctx context.Context, o *opRun, by Actor, check world.PreCheck) error {
+	c.readPlayersBeforeStart(ctx, o.w.id)
 	o.done(StepCheck)
 	return c.anywaySnapshot(o, by, check)
 }
