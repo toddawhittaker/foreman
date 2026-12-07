@@ -160,11 +160,8 @@ func (c *Controller) planSwitch(ctx context.Context, from, to string, portal boo
 	if err != nil {
 		return SwitchPlan{}, err
 	}
-	if found {
-		switch cont.State.Status {
-		case "running", "restarting", "paused":
-			return SwitchPlan{}, ErrSwitchTargetRunning
-		}
+	if found && gameLive(cont.State.Status) {
+		return SwitchPlan{}, ErrSwitchTargetRunning
 	}
 	return plan, nil
 }

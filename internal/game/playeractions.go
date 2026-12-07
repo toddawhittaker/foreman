@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/gamesettings"
 )
 
@@ -168,5 +169,5 @@ func (c *Controller) WhitelistKept(ctx context.Context, id string) (bool, error)
 	if err != nil || !found {
 		return false, err
 	}
-	return cont.State.Status == "running" && cont.Labels[LabelWhitelist] == "1", nil
+	return cont.State.Status == docker.StatusRunning && cont.Labels[LabelWhitelist] == "1", nil
 }

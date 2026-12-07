@@ -1002,12 +1002,12 @@ func (c *Controller) statusLocked(w *worldRun) Status {
 	st.StateSince = c.noteStateLocked(w, st.State)
 	st.Reason = st.Unknown.Text()
 	if st.State == StateRunning || st.State == StateStarting || st.State == StateStopping || st.State == StateCrashed {
-		if w.dockerStatus == "running" && !w.startedAt.IsZero() {
+		if w.dockerStatus == docker.StatusRunning && !w.startedAt.IsZero() {
 			st.StartedAt = w.startedAt
 			st.Uptime = max(c.now().Sub(w.startedAt), 0)
 		}
 	}
-	if w.dockerStatus == "running" && w.usage.ok {
+	if w.dockerStatus == docker.StatusRunning && w.usage.ok {
 		st.HaveUsage, st.CPUPercent, st.MemoryBytes, st.MemoryLimit = true, w.usage.cpu, w.usage.memory, w.usage.limit
 		st.CPUSeconds = w.usage.cpuSeconds
 	}
@@ -1016,7 +1016,7 @@ func (c *Controller) statusLocked(w *worldRun) Status {
 		st.UPS, st.UPSKnown = r.ups, r.upsKnown
 		st.Paused, st.Online = r.paused, slices.Clone(r.online)
 	}
-	if w.dockerStatus == "running" {
+	if w.dockerStatus == docker.StatusRunning {
 		st.LowDisk, st.FreeBytes = c.diskLow()
 		st.LANUnpublished = w.lanUnpublished
 	}
@@ -1030,7 +1030,7 @@ func (c *Controller) statusLocked(w *worldRun) Status {
 // shownStateLocked is the state a page shows. w.mu is held.
 func (c *Controller) shownStateLocked(w *worldRun) (State, UnknownReason) {
 	st, why := c.stateLocked(w)
-	if st == StateCrashLooping && (w.dockerStatus == "running" || w.dockerStatus == "restarting") {
+	if st == StateCrashLooping && containerUp(w.dockerStatus) {
 		// The crash-loop stop has not held yet, or Docker refused it, so
 		// Docker may run the game again at any moment: until the stop holds
 		// it shows as crashed, a game that may be up (SPEC 6.5, 7.7, 8.9).
@@ -1088,7 +1088,7 @@ func (c *Controller) gameStateLocked(w *worldRun, askDocker bool) (State, Unknow
 	switch w.dockerStatus {
 	case "":
 		return StateStopped, UnknownReason{}
-	case "running":
+	case docker.StatusRunning:
 		switch {
 		case w.stopping:
 			return StateStopping, UnknownReason{}
@@ -1098,14 +1098,14 @@ func (c *Controller) gameStateLocked(w *worldRun, askDocker bool) (State, Unknow
 			return StateRunning, UnknownReason{}
 		}
 		return StateStarting, UnknownReason{}
-	case "restarting":
+	case docker.StatusRestarting:
 		if w.stopping {
 			return StateStopping, UnknownReason{}
 		}
 		return StateCrashed, UnknownReason{}
-	case "paused":
+	case docker.StatusPaused:
 		return StateUnknown, UnknownReason{Kind: UnknownPaused}
-	case "created":
+	case docker.StatusCreated:
 		// Docker never ran it, so it cannot have crashed.
 		return StateStopped, UnknownReason{}
 	}

@@ -66,7 +66,7 @@ func (c *Controller) prepareContainer(ctx context.Context, o *opRun, by Actor) (
 		return launch{}, err
 	}
 	if found {
-		if s := old.State.Status; s == "running" || s == "restarting" {
+		if containerUp(old.State.Status) {
 			return launch{}, ErrAlreadyRunning
 		}
 		// A fresh container for every start, so its settings never drift (ADR 0003).
@@ -112,7 +112,7 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 	stale := c.dropContainerLocked(w)
 	// The container is fresh: Docker reports it created, with no restarts.
 	w.containerFacts = containerFacts{
-		containerID: cid, dockerStatus: "created", logMark: w.logs.Mark(),
+		containerID: cid, dockerStatus: docker.StatusCreated, logMark: w.logs.Mark(),
 		secrets: p.secrets, gameVersion: p.meta.GameVersion, image: p.image,
 		autoPause: p.autoPause, autoPauseKnown: true,
 	}
@@ -282,7 +282,7 @@ func (c *Controller) stopAfterFailedStart(ctx context.Context, cid string) error
 			return nil
 		case ierr != nil:
 			err = ierr
-		case cont.State.Status == "exited" || cont.State.Status == "created" || cont.State.Status == "dead":
+		case cont.State.Status == docker.StatusExited || cont.State.Status == docker.StatusCreated || cont.State.Status == docker.StatusDead:
 			return nil
 		default:
 			err = c.stopStarted(ctx, cid)
@@ -320,7 +320,7 @@ func (c *Controller) waitInGame(ctx context.Context, w *worldRun, cid string, re
 		case <-changed:
 		case <-poll.C:
 			cont, err := c.docker.InspectContainer(ctx, cid)
-			if err == nil && (cont.State.Status != "running" || cont.RestartCount > restarts) {
+			if err == nil && (cont.State.Status != docker.StatusRunning || cont.RestartCount > restarts) {
 				return c.stoppedWhileLoading(ctx, w, cid)
 			}
 		case <-deadline:

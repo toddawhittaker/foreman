@@ -80,7 +80,7 @@ func (c *Controller) inspectSidecar(ctx context.Context) (docker.Container, erro
 		return docker.Container{}, &NetworkError{Kind: kind, Container: c.sidecar, Network: c.network}
 	}
 	switch {
-	case sc.State.Status != "running":
+	case sc.State.Status != docker.StatusRunning:
 		return refuse(NetworkSidecarStopped)
 	case sc.NetworkMode == "host":
 		return refuse(NetworkSidecarHost)
@@ -129,7 +129,7 @@ func (c *Controller) checkSidecarRanges(ctx context.Context, sc docker.Container
 // whether they are complete: ns runs and every range could be read
 // (SPEC 12.6). Docker cannot show a VPN interface's ranges.
 func sidecarSubnets(ns docker.Container) (subnets []netip.Prefix, complete bool) {
-	complete = ns.State.Status == "running" && len(ns.Networks) > 0
+	complete = ns.State.Status == docker.StatusRunning && len(ns.Networks) > 0
 	for _, n := range ns.Networks {
 		if _, err := networkSubnets(n); err != nil {
 			complete = false
@@ -214,7 +214,7 @@ func (c *Controller) rconClient(cont docker.Container, addr string, pw secret.Se
 		if err != nil {
 			return err
 		}
-		if now.ID != cont.ID || now.State.Status != "running" {
+		if now.ID != cont.ID || now.State.Status != docker.StatusRunning {
 			return errGameEnded
 		}
 		if !strings.HasPrefix(now.NetworkMode, "container:") {

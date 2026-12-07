@@ -1,6 +1,7 @@
 package game
 
 import (
+	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/factorymap"
 	"os"
 	"strings"
@@ -149,7 +150,7 @@ func (c *Controller) anyGameRunning() bool {
 	}
 	for _, w := range c.allRuns() {
 		w.mu.Lock()
-		busy := w.dockerStatus == "running" || w.opDone != nil
+		busy := w.dockerStatus == docker.StatusRunning || w.opDone != nil
 		w.mu.Unlock()
 		if busy {
 			return true

@@ -9,5 +9,5 @@ func (c *Controller) ContainerUp(id string) bool {
 	w := c.world(id)
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.dockerStatus == "running" || w.dockerStatus == "restarting"
+	return containerUp(w.dockerStatus)
 }

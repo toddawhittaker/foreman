@@ -592,13 +592,13 @@ func (c *Controller) planStop(ctx context.Context, w *worldRun) (stopPlan, error
 		return stopPlan{}, err
 	}
 	status := cont.State.Status
-	if found && status == "paused" {
+	if found && status == docker.StatusPaused {
 		return stopPlan{}, ErrPaused
 	}
-	if !found || (status != "running" && status != "restarting") {
+	if !found || !containerUp(status) {
 		return stopPlan{}, ErrNotRunning
 	}
-	if status == "running" && c.catchUp(ctx, w, cont) {
+	if status == docker.StatusRunning && c.catchUp(ctx, w, cont) {
 		// Docker restarted the game since the monitor's last look; that look
 		// is taken now, so the plan below sees the new run.
 		return c.planStop(ctx, w)
@@ -613,7 +613,7 @@ func (c *Controller) planStop(ctx context.Context, w *worldRun) (stopPlan, error
 	crashed := ours && w.crashedRun
 	w.mu.Unlock()
 	switch {
-	case status == "restarting" || unseen || loadFailed:
+	case status == docker.StatusRestarting || unseen || loadFailed:
 		// Docker is restarting the game after a crash, or it crashed and
 		// cannot be in game: there is no game to warn or save.
 		return stopPlan{cont: cont}, nil
@@ -655,7 +655,7 @@ func (c *Controller) catchUp(ctx context.Context, w *worldRun, cont docker.Conta
 // beginOpOn), whose stop would otherwise plan on a look taken before Docker
 // restarted the game. The caller holds the world's lock and no w.mu.
 func (c *Controller) catchUpWorld(ctx context.Context, id string) {
-	if cont, found, err := c.ourContainer(ctx, id); err == nil && found && cont.State.Status == "running" {
+	if cont, found, err := c.ourContainer(ctx, id); err == nil && found && cont.State.Status == docker.StatusRunning {
 		c.catchUp(ctx, c.world(id), cont)
 	}
 }
@@ -990,7 +990,7 @@ func (c *Controller) ForceStop(ctx context.Context, id string, by Actor) error {
 		return err
 	}
 	status := cont.State.Status
-	if !found || (status != "running" && status != "restarting") {
+	if !found || !containerUp(status) {
 		if run != nil {
 			run.noteForceStop(&ForcedStopError{World: c.worldName(w.id)})
 		}
@@ -1001,7 +1001,7 @@ func (c *Controller) ForceStop(ctx context.Context, id string, by Actor) error {
 		return ErrNotRunning
 	}
 	restore := c.markStopping(w)
-	if status == "running" {
+	if status == docker.StatusRunning {
 		err = c.docker.KillContainer(ctx, cont.ID, "")
 		if errors.Is(err, docker.ErrConflict) {
 			// It exited meanwhile; make sure Docker does not restart it.

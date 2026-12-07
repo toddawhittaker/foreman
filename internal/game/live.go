@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/rcon"
 	"github.com/toddawhittaker/foreman/internal/secret"
 	"github.com/toddawhittaker/foreman/internal/world"
@@ -61,7 +62,7 @@ func (c *Controller) online(ctx context.Context, rc *rcon.Client) ([]string, err
 func (c *Controller) liveRCON(w *worldRun) (*rcon.Client, []secret.Secret, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.dockerStatus != "running" || !w.run.inGame {
+	if w.dockerStatus != docker.StatusRunning || !w.run.inGame {
 		return nil, nil, ErrNotRunning
 	}
 	if w.rc == nil {
@@ -250,7 +251,7 @@ func (c *Controller) saveRunning(ctx context.Context, id string) (running bool, 
 		return false, err
 	}
 	switch cont.State.Status {
-	case "running":
+	case docker.StatusRunning:
 		w := c.world(id)
 		w.mu.Lock()
 		ready := w.containerID == cont.ID && w.run.inGame
@@ -259,7 +260,7 @@ func (c *Controller) saveRunning(ctx context.Context, id string) (running bool, 
 			return false, ErrNotReady
 		}
 		return true, c.saveGame(ctx, w)
-	case "restarting":
+	case docker.StatusRestarting:
 		return false, ErrNotReady
 	}
 	return false, nil

@@ -421,7 +421,7 @@ func (c *Controller) checkNetworkMembers(ctx context.Context, self docker.Contai
 			name = strings.TrimPrefix(s.Names[0], "/")
 		}
 		state := s.State
-		if slices.Contains([]string{"exited", "created", "dead"}, s.State) {
+		if slices.Contains([]string{docker.StatusExited, docker.StatusCreated, docker.StatusDead}, s.State) {
 			state = "stopped"
 		}
 		// isGame refused it, so a world label means another install's game.

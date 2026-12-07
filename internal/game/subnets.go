@@ -96,7 +96,7 @@ func (c *Controller) noteGameSubnets(ctx context.Context, cont docker.Container)
 		}
 		subnets, complete := sidecarSubnets(ns)
 		c.addSubnets(subnets, false)
-		return complete || ns.State.Status != "running"
+		return complete || ns.State.Status != docker.StatusRunning
 	}
 	var add []netip.Prefix
 	for _, n := range cont.Networks {
