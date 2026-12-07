@@ -174,7 +174,9 @@ type startAsk struct {
 	game string
 	// locked says the start holds the lock of each world it is asked of.
 	// A start step holds it from the moment it is asked; a Start once
-	// lockAsked has taken it. It is set under the worldRun's mu.
+	// lockAsked has taken it. It is set, and cleared as the start lets go
+	// of the lock, under the mu of each worldRun it is asked of, in the
+	// same step as the lock is taken or let go of.
 	locked bool
 }
 
@@ -202,6 +204,9 @@ func (c *Controller) askStart(ctx context.Context, id string) (context.Context, 
 // releaseStart drops start s from each world it was asked of, unless
 // another has taken its place, and says it has returned.
 func (c *Controller) releaseStart(s *startAsk, ws ...*worldRun) {
+	if c.beforeStartReleased != nil {
+		c.beforeStartReleased()
+	}
 	for _, w := range ws {
 		w.mu.Lock()
 		if w.start == s {
@@ -214,29 +219,59 @@ func (c *Controller) releaseStart(s *startAsk, ws ...*worldRun) {
 }
 
 // lockAsked takes world id's lock for start s, and marks s as holding it
-// in the same step, so a stop that finds the lock held knows whether the
-// start holds it (see lockForStop). The caller has begun its start, so no
-// save read holds the world (SPEC 8.16), and the lock is taken without
-// waiting on one.
+// in the same step; the returned function lets go of the lock and clears
+// the mark in the same step too. So a stop that finds the lock held knows
+// whether the start holds it, and never ends a start that has let go of
+// it (see lockForStop). The caller has begun its start, so no save read
+// holds the world (SPEC 8.16), and the lock is taken without waiting on
+// one.
 func (c *Controller) lockAsked(id string, s *startAsk) (func(), error) {
 	w := c.world(id)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	unlock, err := c.worlds.LockBackground(id)
-	if err == nil {
-		s.locked = true
+	if err != nil {
+		return nil, err
 	}
-	return unlock, err
+	s.locked = true
+	return func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		s.locked = false
+		unlock()
+	}, nil
 }
 
 // startStep is the start step of an operation other than Start, asked as a
-// start (see askStartStep). Its release runs once the operation has let go
-// of the world's lock, so its caller defers it before taking the lock.
-type startStep struct{ asked func() }
+// start (see askStartStep). The operation lets go of its world locks with
+// letGo, and defers release before it takes them, so release runs once
+// they are let go of.
+type startStep struct {
+	ask *startAsk
+	ws  []*worldRun // the worlds it is asked of, in id order
+}
 
-func (s *startStep) release() {
-	if s.asked != nil {
-		s.asked()
+// letGo lets go of the world locks unlock holds. Once the step is asked,
+// it marks the step as no longer holding them in the same step, under the
+// mu of each of its worlds, as lockAsked's function does for a Start.
+func (s *startStep) letGo(unlock func()) {
+	if s.ask == nil {
+		unlock()
+		return
+	}
+	for _, w := range s.ws {
+		w.mu.Lock()
+	}
+	s.ask.locked = false
+	unlock()
+	for i := len(s.ws) - 1; i >= 0; i-- {
+		s.ws[i].mu.Unlock()
+	}
+}
+
+func (s *startStep) release(c *Controller) {
+	if s.ask != nil {
+		c.releaseStart(s.ask, s.ws...)
 	}
 }
 
@@ -266,7 +301,10 @@ func (c *Controller) askStartStep(ctx context.Context, step *startStep, ids ...s
 		w.start = s
 		w.mu.Unlock()
 	}
-	step.asked = func() { c.releaseStart(s, ws...) }
+	// letGo takes the worlds' mu in id order, as every holder of more
+	// than one does.
+	slices.SortFunc(ws, func(a, b *worldRun) int { return strings.Compare(a.id, b.id) })
+	step.ask, step.ws = s, ws
 	if c.afterStartStepAsked != nil {
 		c.afterStartStepAsked(sctx)
 	}
@@ -392,8 +430,8 @@ func (c *Controller) startLocked(ctx context.Context, o *opRun, by Actor, opts S
 
 // startStepLocked is startLocked as the start step of an operation that
 // stopped the game first: asked as a start, so a graceful stop asked
-// during it ends it (SPEC 7.6). The caller holds the world's lock and
-// defers step's release before it took it.
+// during it ends it (SPEC 7.6). The caller holds the world's lock, lets go
+// of it with step.letGo, and defers step's release before it took it.
 func (c *Controller) startStepLocked(ctx context.Context, o *opRun, by Actor, opts StartOptions, step *startStep) error {
 	sctx, err := c.askStartStep(ctx, step, o.w.id)
 	if err != nil {
@@ -559,12 +597,12 @@ func (c *Controller) Restart(ctx context.Context, id string, by Actor, stop Stop
 	}
 	c.warmNewMapCatalogue(ctx, id)
 	var step startStep
-	defer step.release()
+	defer step.release(c)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
 		return err
 	}
-	defer unlock()
+	defer step.letGo(unlock)
 	if err := c.checkActive(ctx, id); err != nil {
 		return err
 	}

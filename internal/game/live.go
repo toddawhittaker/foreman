@@ -310,12 +310,12 @@ func (c *Controller) restore(ctx context.Context, id string, by Actor, name stri
 		return world.Snapshot{}, err
 	}
 	var step startStep
-	defer step.release()
+	defer step.release(c)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
 		return world.Snapshot{}, err
 	}
-	defer unlock()
+	defer step.letGo(unlock)
 	// A world confirmed as deleted is checked again under the lock: another
 	// request may have restored it since.
 	if deletedOnly {

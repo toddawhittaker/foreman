@@ -287,14 +287,21 @@ func TestStopRefusedAsBusyBesideAWaitingStartAuditsNothing(t *testing.T) {
 	}
 	result := startInBackground(r, id)
 	<-asked
-	if err := r.c.Stop(context.Background(), id, admin, StopOptions{}); !errors.Is(err, world.ErrBusy) {
-		t.Errorf("Stop = %v, want busy: another operation holds the world", err)
+	var once sync.Once
+	free := func() {
+		once.Do(func() {
+			unlock()
+			close(release)
+		})
+	}
+	t.Cleanup(free)
+	if err := stopWithin(r, id); !errors.Is(err, world.ErrBusy) {
+		t.Fatalf("Stop = %v, want busy at once: another operation holds the world", err)
 	}
 	if n := countOf(r.actions(), AuditStop); n != 0 {
 		t.Errorf("%d stop audit entries for a stop that did nothing", n)
 	}
-	unlock()
-	close(release)
+	free()
 	if err := <-result; err != nil {
 		t.Errorf("start = %v, want it to run: the stop was refused", err)
 	}
