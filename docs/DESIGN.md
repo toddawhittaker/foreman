@@ -463,6 +463,7 @@ Other fixed values, also tokens:
 | `--focus-width` | 3px | Focus outline |
 | `--target-min` | 2.75rem (44 px) | Minimum block size of buttons and fields |
 | `--target-inline` | 1.5rem (24 px) | Minimum block size of a link inside an error or an empty state's sentence (WCAG 2.5.8) |
+| `--check-size` | 1.25rem (20 px) | A checkbox's and a radio's box, and the indent that lines a hint up with the box's label (`.hint--check`) |
 | `--measure` | 68ch | Maximum line length of prose |
 | `--page-max` | 114rem | Maximum width of `main`'s content, centred, with `--space-6` of padding each side from 64rem. Every page uses the whole of it (6, "Shell") |
 | `--card-pad` | `var(--space-4)`; `min(var(--space-4), 4vw)` below 48rem, `var(--space-5)` from 48rem, `0px` below 22.4rem | A plate's padding (7.8) |
@@ -5618,6 +5619,62 @@ wide-screen, forced-colours and reduced-motion rules sit with it. A group of
 selectors that share a look may list a member that also has a rule of its
 own, as long as the two set different properties.
 
+Where one place shows a component differently, the difference is a named
+variant: a modifier class defined in the component's shared part and set
+in the template, never a page rule on the component's class. Each variant
+keeps a look one page had; some could later fold into the base look. Where
+a page only places a component in its own grid (its row, column or the
+room around it), the page gives the element a class of its own and the
+rule stays in the page part.
+
+| Variant | Part | Where | What it changes |
+| --- | --- | --- | --- |
+| `.row-actions--compact` | buttons | A mod's row on the Mods tab | Snug buttons, smaller words in an 18 to 36rem container, labels that may wrap under 36rem |
+| `.button--dismiss` | buttons | Taking a mod out of the plan | A quiet cross in a small inner frame, inside a 44 px target |
+| `.button--quiet-danger` | buttons | The plan's Clear | A quiet button in the danger colour, lined up with the text edge |
+| `.actions--block` | buttons | The plan's Review | Its buttons are as wide as the row |
+| `.field--inline` | forms | The Mods tab's search | The label beside its control; the row keeps one line, and goes under the label on a phone |
+| `.split--wide-rail` | plates | The Mods tab and the mod search page | One column below 64rem; from there a 24rem rail (28rem in a 90rem container) beside the panels |
+| `.section-head--bare` | plates | The Mods tab's installed list | A title row with no band, the band's type kept; tighter on a phone |
+| `.split--halves` | plates | A new API token and how to use it | Two equal halves from a 60rem container |
+| `.setting-rows--flat` | forms | Foreman's general settings | No plates, a hairline between rows, two to a row from 52rem, head beside body from 84rem |
+| `.setting-row--halves` | forms | Public mods | Head and body at equal width from 60rem |
+| `.hint--check` | forms | A checkbox's hints in the game settings | No block margin, indented to the box's label |
+| `.setting-row-host--measure` | forms | A world's game settings | Set on the parent: each row's body keeps a 60rem measure |
+| `.exchange--spaced` | forms | A new token's addresses | A space-4 gap between fields |
+| `.copy-field--stack` | forms | A new token's addresses | On a phone the copy button goes under the field, full width |
+| `.select-bar` | buttons | Snapshots, all snapshots, deleted worlds | The floating selection bar: sticky at the foot, drawn after the list it acts on, its room kept when hidden (8.3) |
+| `.actions--even` | buttons | A world card, a webhook | From 64rem its buttons keep one line at a 5.5rem minimum |
+| `.actions-host--nowrap` | buttons | A favorite | Set on the parent: the actions keep one row, each button at its own width |
+| `.row-actions--card` | buttons | A snapshot row | Full-width buttons on a 30rem card; one row at the end from 30rem, at the start from 48rem |
+| `.table--snug` | tables | Snapshots, saves, deleted worlds | Narrower buttons in a 24rem cell |
+| `.table--full-rule` | tables | Saves | The screen-reader-only actions header is drawn from 40rem, so the header rule runs under every column |
+| `.table--top-nums` | tables | A save's players, the Server page's players | Number cells line up with the first line of a row of 44 px targets |
+| `.badge--wrap` | messages | The save that loads next | The badge may wrap to the cell's width |
+| `.live-chip` | messages | The live world, in the page head | The active mark and the server's state as one bordered chip |
+| `.exchange-host--short` | forms | A world's side column | Set on the parent: the map string shows three lines and grows to its content on focus |
+| `.inline-row--one-line` | forms | A world's favorite name | One line from 40rem; wraps on a phone |
+| `.inline-row--send` | forms | The Console, chat, bans and whitelist | The send button keeps its size beside the field |
+| `.facts--tiles` | plates | The server's status card | Facts as tiles that fill the row, two to a row in a 24rem container; small units |
+| `.facts--stats` | plates | The server's status card | Large figures two to a row, four in a 40rem facts block |
+| `.panel--inset` | plates | The Console's terminal | A panel set edge to edge into a card, with a slimmer block padding |
+| `.button--flush` | buttons | Copying the join address | A quiet button with no inline padding |
+| `.button--keep-room` | buttons | The chat's Jump to newest | Hidden, it keeps its room |
+| `.button--float` | buttons | The Console's Jump to newest | Lifted by the pop shadow while not pressed |
+| `.actions--tray` | buttons | A player's actions | Tighter, with block padding, never widening the row |
+| `.count--chip` | buttons | The Mods tab's Update all | The count as a small bordered chip |
+| `.icon-buttons--joined` | buttons | The large view's zoom | Set on the parent: its icon buttons join into one bordered group |
+| `.icon-button--pill` | buttons | The large view's Starmap | An icon button carrying a word, as a pill as wide as its text |
+| `.message-host--compact` | messages | The large view's toast | Set on the parent: a message in a narrow large view drops its icon |
+| `.working-host--bar` | messages | The preview's and the large view's redraw | Set on the parent: the working line keeps one line, the bar giving way first |
+| `.working-host--wrap` | messages | The preview's redraw | Set on the parent: the working words wrap |
+| `.working-host--clip` | messages | The large view's redraw | Set on the parent: the working words end in an ellipsis |
+| `.check--strong` | forms | An autoplace control's on/off box | A check label as strong as a heading |
+| `.inline-row--nowrap` | forms | A map setting's value and unit | One line at every width |
+| `.fields--mono` | forms | The map settings | Set on the parent: its fields of class `mono` read in the mono face |
+| `.stack-foot` | forms | Generate | Set on the form: under 30rem its foot's actions stack full width, and stop sticking on a short window |
+| `.title--quiet-ident` | messages | A webhook's title | Set on the title: its identifier reads muted, at normal weight |
+
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
 so:
 
@@ -5637,9 +5694,12 @@ so:
   one block in its layer.
 - No rule in a page part restyles a shared component: a selector that ends
   on a class a shared part defines, and sets a property, fails
-  (`TestPagePartsDoNotRestyleSharedComponents`). The 236 restyles that
-  predate the rule are listed in `pageRestylesToFix` for #1017; a stale
-  entry fails, so the list only shrinks.
+  (`TestPagePartsDoNotRestyleSharedComponents`). htmx's state classes
+  (`htmx-request` and the like) name a state, not a component, so they do
+  not count. The 12 restyles that
+  predate the rule and are still there are listed in `pageRestylesToFix`
+  for #1017 (#1410 says what holds each); a stale entry fails,
+  so the list only shrinks.
 
 ## 12. Deliberately deferred
 

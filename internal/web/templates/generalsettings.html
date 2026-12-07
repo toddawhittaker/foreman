@@ -19,7 +19,7 @@
 {{template "pagehead" $}}
 {{with .Page}}
 {{template "summary" .Problems}}
-<form method="post" action="{{.Path}}" class="panel setting-rows general-grid" novalidate data-tips>
+<form method="post" action="{{.Path}}" class="panel setting-rows setting-rows--flat general-grid" novalidate data-tips>
   {{template "required-note"}}
   {{- /* Six tiles, three to a row on a wide screen: retention first, then stopping and uploads, then what Foreman may reach out to. */}}
   <section class="setting-row" aria-labelledby="general-snapshots-heading">

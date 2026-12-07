@@ -69,7 +69,7 @@
 {{- if .Running}}
 {{template "message" (message "note" (t "settings.note.running") "class" "settings-note")}}
 {{- end}}
-<div class="settings-main">
+<div class="settings-main setting-row-host--measure">
 {{- /* A hidden form's autofocus never takes effect, so where the form is hidden (the live Bans and Whitelist sections) its summary is drawn before it (DESIGN 7.2). */}}
 {{- if not .FormShown}}
 {{template "summary" .Problems}}
@@ -165,11 +165,11 @@
     </div>
     <div class="setting-check">
       <label class="check"><input type="checkbox" id="ignore-limit" name="ignore_player_limit_for_returning_players"{{if .IgnoreLimit}} checked{{end}} aria-describedby="ignore-limit-hint"> {{t "settings.ignore_limit.label"}}</label>
-      <p class="hint" id="ignore-limit-hint">{{template "default-flag" (.DefaultOn "ignore_player_limit_for_returning_players")}}</p>
+      <p class="hint hint--check" id="ignore-limit-hint">{{template "default-flag" (.DefaultOn "ignore_player_limit_for_returning_players")}}</p>
     </div>
     <div class="setting-check">
       <label class="check"><input type="checkbox" id="require-verification" name="require_user_verification"{{if .Verify}} checked{{end}} aria-describedby="require-verification-hint"> {{t "settings.verify.label"}}</label>
-      <p class="hint" id="require-verification-hint">{{template "default-flag" (.DefaultOn "require_user_verification")}}</p>
+      <p class="hint hint--check" id="require-verification-hint">{{template "default-flag" (.DefaultOn "require_user_verification")}}</p>
     </div>
     </div>
   </fieldset>
@@ -179,17 +179,17 @@
     <div class="setting-row__body">
     <div class="setting-check">
       <label class="check"><input type="checkbox" id="auto-pause" name="auto_pause"{{if .AutoPause}} checked{{end}} aria-describedby="auto-pause-hint"> {{t "settings.auto_pause.label"}}</label>
-      <p class="hint" id="auto-pause-hint">{{template "default-flag" (.DefaultOn "auto_pause")}}</p>
+      <p class="hint hint--check" id="auto-pause-hint">{{template "default-flag" (.DefaultOn "auto_pause")}}</p>
     </div>
     {{- if .HasPauseOnJoin}}
     <div class="setting-check">
       <label class="check"><input type="checkbox" id="pause-on-join" name="auto_pause_when_players_connect"{{if .PauseOnJoin}} checked{{end}} aria-describedby="pause-on-join-hint"> {{t "settings.pause_on_join.label"}}</label>
-      <p class="hint" id="pause-on-join-hint">{{template "default-flag" (.DefaultOn "auto_pause_when_players_connect")}}</p>
+      <p class="hint hint--check" id="pause-on-join-hint">{{template "default-flag" (.DefaultOn "auto_pause_when_players_connect")}}</p>
     </div>
     {{- end}}
     <div class="setting-check">
       <label class="check"><input type="checkbox" id="only-admins-pause" name="only_admins_can_pause_the_game"{{if .OnlyAdminsPause}} checked{{end}} aria-describedby="only-admins-pause-hint"> {{t "settings.only_admins_pause.label"}}</label>
-      <p class="hint" id="only-admins-pause-hint">{{template "default-flag" (.DefaultOn "only_admins_can_pause_the_game")}}</p>
+      <p class="hint hint--check" id="only-admins-pause-hint">{{template "default-flag" (.DefaultOn "only_admins_can_pause_the_game")}}</p>
     </div>
     <div class="field">
       <label for="allow-commands">{{t "settings.commands.label"}}</label>
@@ -231,10 +231,10 @@
     <div class="setting-check">
       <label class="check"><input type="checkbox" id="non-blocking-saving" name="non_blocking_saving"{{if .NonBlocking}} checked{{end}}{{if .ForkOff}} disabled{{end}}
         aria-describedby="non-blocking-saving-hint non-blocking-saving-note{{if .ForkOff}} non-blocking-saving-off{{end}}"> {{t "settings.fork.label"}}</label>
-      <p class="hint" id="non-blocking-saving-hint">{{template "default-flag" (.DefaultOn "non_blocking_saving")}}</p>
-      <p class="hint" id="non-blocking-saving-note"><strong>{{t "common.label.note"}}</strong> {{t "settings.fork.note"}}</p>
+      <p class="hint hint--check" id="non-blocking-saving-hint">{{template "default-flag" (.DefaultOn "non_blocking_saving")}}</p>
+      <p class="hint hint--check" id="non-blocking-saving-note"><strong>{{t "common.label.note"}}</strong> {{t "settings.fork.note"}}</p>
       {{- if .ForkOff}}
-      <p class="hint" id="non-blocking-saving-off"><strong>{{t "common.label.note"}}</strong> {{t "settings.fork.not_linux" "os" .HostOS}}</p>
+      <p class="hint hint--check" id="non-blocking-saving-off"><strong>{{t "common.label.note"}}</strong> {{t "settings.fork.not_linux" "os" .HostOS}}</p>
       {{- end}}
     </div>
     </div>
@@ -393,7 +393,7 @@
     <label for="ban-name">{{t "settings.bans.add_label"}}</label>
     <p class="hint" id="ban-name-hint">{{t "settings.bans.add_hint"}}</p>
     <input type="hidden" name="return" value="{{.Path}}">
-    <div class="console-row inline-row">
+    <div class="console-row inline-row inline-row--send">
       <input id="ban-name" name="name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="{{.BanNameTyped}}"
         aria-describedby="ban-name-hint{{if not .BanNameError.IsZero}} ban-name-error{{end}}"
         {{- if not .BanNameError.IsZero}} aria-invalid="true"{{end}}>
@@ -434,7 +434,7 @@
   <form method="post" action="{{.PlayerPath "whitelist-add"}}" hx-post="{{.PlayerPath "whitelist-add"}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="field" novalidate>
     <label for="whitelist-name">{{t "settings.whitelist.add_label"}}</label>
     <input type="hidden" name="return" value="{{.Path}}">
-    <div class="console-row inline-row">
+    <div class="console-row inline-row inline-row--send">
       <input id="whitelist-name" name="name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="{{.WhitelistNameTyped}}"
         {{- if not .WhitelistNameError.IsZero}} aria-invalid="true" aria-describedby="whitelist-name-error"{{end}}>
       <button type="submit" class="button" id="act-whitelist-add">{{t "settings.whitelist.add_button"}}</button>

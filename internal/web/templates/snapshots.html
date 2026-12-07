@@ -60,7 +60,7 @@
     <span class="select-bar__count" data-tick-count data-tick-text="js.ticks.snapshots" aria-hidden="true"></span>
     <button type="submit" class="button button--risky" data-needs-tick>{{t "worlds.snapshots.delete_selected"}}</button>
   </div>
-  <table class="snapshot-list" role="table">
+  <table class="snapshot-list table--snug" role="table">
     <caption>{{t "worlds.snapshots.caption" "world" .WorldName}}</caption>
     <thead role="rowgroup">
       <tr role="row"><th scope="col" role="columnheader">{{t "worlds.col.snapshot"}}</th><th scope="col" role="columnheader">{{t "worlds.col.taken"}}</th><th scope="col" class="num" role="columnheader">{{t "worlds.col.size"}}</th></tr>
@@ -69,7 +69,7 @@
       {{- range .Snapshots}}
       <tr role="row">
         <td role="cell">
-          <label class="check"><input type="checkbox" name="snap" value="{{$.Page.BulkValue .Name}}"{{if index $.Page.Ticked .Name}} checked{{end}}{{if index $.Page.Ruled .Name}} data-ruled{{end}}><span class="snap-name">{{with snapReason .}}<span class="snap-kind">{{.}}</span><br>{{end}}{{snapLabel .}}<span class="visually-hidden"> {{tHTML "worlds.snapshots.taken_note" "when" (momentUTCSeconds .TakenAt)}}</span></span></label>
+          <label class="check snap-pick"><input type="checkbox" name="snap" value="{{$.Page.BulkValue .Name}}"{{if index $.Page.Ticked .Name}} checked{{end}}{{if index $.Page.Ruled .Name}} data-ruled{{end}}><span class="snap-name">{{with snapReason .}}<span class="snap-kind">{{.}}</span><br>{{end}}{{snapLabel .}}<span class="visually-hidden"> {{tHTML "worlds.snapshots.taken_note" "when" (momentUTCSeconds .TakenAt)}}</span></span></label>
           {{- /* On a phone: the age and size on one line, the rest folded under Details (DESIGN 8.3). */}}
           <p class="snap-meta"><time datetime="{{isoTime .TakenAt}}" data-age-only>{{utc .TakenAt}}</time><span>{{bytes .DiskSize}}</span></p>
           <details class="disclosure snap-details">
@@ -77,7 +77,7 @@
             <p>{{template "when" .TakenAt}}</p>
             <p>{{if .TakenBy}}{{t "worlds.allsnapshots.by" "user" .TakenBy}}{{else}}{{t "worlds.allsnapshots.by_unknown"}}{{end}}</p>
           </details>
-          <div class="row-actions"><a class="button" id="restore-{{.Name}}" href="{{$.Page.RestorePath .Name}}"><span aria-hidden="true">{{t "worlds.snapshots.restore"}}</span><span class="visually-hidden">{{tHTML "worlds.snapshots.restore_named" "label" (snapLabel .) "when" (momentUTCSeconds .TakenAt)}}</span></a> <a class="button button--remove" href="{{$.Page.DeletePath .Name}}"><span aria-hidden="true">{{t "worlds.snapshots.delete"}}</span><span class="visually-hidden">{{tHTML "worlds.snapshots.delete_named" "label" (snapLabel .) "when" (momentUTCSeconds .TakenAt)}}</span></a></div>
+          <div class="row-actions row-actions--card snap-actions"><a class="button" id="restore-{{.Name}}" href="{{$.Page.RestorePath .Name}}"><span aria-hidden="true">{{t "worlds.snapshots.restore"}}</span><span class="visually-hidden">{{tHTML "worlds.snapshots.restore_named" "label" (snapLabel .) "when" (momentUTCSeconds .TakenAt)}}</span></a> <a class="button button--remove" href="{{$.Page.DeletePath .Name}}"><span aria-hidden="true">{{t "worlds.snapshots.delete"}}</span><span class="visually-hidden">{{tHTML "worlds.snapshots.delete_named" "label" (snapLabel .) "when" (momentUTCSeconds .TakenAt)}}</span></a></div>
         </td>
         <td role="cell" data-label="{{t "worlds.snapshots.taken_label"}}">{{template "when" .TakenAt}}</td>
         <td class="num" role="cell" data-label="{{t "worlds.snapshots.size_label"}}">{{bytes .DiskSize}}</td>
@@ -86,7 +86,7 @@
     </tbody>
   </table>
   {{- if .More}}
-  <div class="actions"><a href="{{.AllPath}}">{{t "worlds.snapshots.older"}}</a></div>
+  <div class="actions list-more"><a href="{{.AllPath}}">{{t "worlds.snapshots.older"}}</a></div>
   {{- end}}
 </form>
 {{- else}}

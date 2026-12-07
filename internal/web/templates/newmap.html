@@ -63,7 +63,7 @@
 {{template "message-close"}}
 {{- end}}
 {{- /* autocomplete="off", as on Generate: Back would refill some fields and not the hidden ones (SPEC 5.6). */}}
-<form method="post" action="{{.Path}}" class="panel generate" id="generate-form" novalidate autocomplete="off" data-tab="{{.Form.Tab}}" data-ach-word="{{t "mapgen.achievement.warning"}}"{{if .Unsaved}} data-unsaved="1"{{end}}>
+<form method="post" action="{{.Path}}" class="panel generate stack-foot" id="generate-form" novalidate autocomplete="off" data-tab="{{.Form.Tab}}" data-ach-word="{{t "mapgen.achievement.warning"}}"{{if .Unsaved}} data-unsaved="1"{{end}}>
   <button type="submit" id="generate-default" hidden></button>
   {{template "summary" .Problems}}
   <div class="gen-grid">
@@ -79,7 +79,7 @@
     {{- if not .FormError.IsZero}}
     <p class="error" id="map-form-error" tabindex="-1"><strong>{{t "common.error.label"}}</strong> {{msg .FormError}}</p>
     {{- end}}
-    <details class="disclosure mode-panel" id="exchange-fill"{{if not .ExchangeError.IsZero}} open{{end}}>
+    <details class="disclosure mode-panel fields--mono" id="exchange-fill"{{if not .ExchangeError.IsZero}} open{{end}}>
       <summary>{{t "newmap.exchange.summary"}}</summary>
       <div class="field">
         <label for="exchange-string">{{t "worlds.generate.exchange.label"}}</label>
@@ -117,7 +117,7 @@
     {{- if .CanPreview}}
     {{- /* While a redraw runs, Preview map's too: the working bar and its words, in a spot held whether
          or not it runs, so starting one moves nothing (DESIGN 8.8). data-wait is what Preview map says as it starts. */}}
-    <div class="work-slot preview-status" id="preview-status" data-idle data-text="{{t "worlds.generate.preview.updating"}}" data-wait="{{t "worlds.generate.preview.wait"}}">{{template "working" (t "worlds.generate.preview.updating")}}</div>
+    <div class="work-slot working-host--bar working-host--wrap preview-status" id="preview-status" data-idle data-text="{{t "worlds.generate.preview.updating"}}" data-wait="{{t "worlds.generate.preview.wait"}}">{{template "working" (t "worlds.generate.preview.updating")}}</div>
     {{- with .Form}}
     <div class="field step" id="preview-size-field">
       <label for="generate-preview-size" id="generate-preview-size-label">{{t "worlds.generate.preview.size_label"}}</label>
@@ -176,9 +176,9 @@
 
 {{/* Step 4's preset, seed and tabs, as Generate's "map-settings" with step 4's refresh path. Takes NewMapForm. */}}
 {{define "newmap-settings" -}}
-<div class="mode-panel mode-panel--settings">
+<div class="mode-panel mode-panel--settings fields--mono">
 <div id="preset-box" class="mode-panel">
-  <div class="field">
+  <div class="field preset-field">
     <label for="generate-preset">{{t "worlds.generate.preset.label"}}</label>
     {{- /* The select fills its column like every field; "[modified]" and Reset or Undo take the line
          under it, which keeps its height whether or not they show, so nothing below moves (DESIGN 6, 8.6). */}}
@@ -205,26 +205,26 @@
     </div>
     </div>
     {{- if not .PresetError.IsZero}}
-    <p class="error" id="generate-preset-error"><strong>{{t "common.error.label"}}</strong> {{msg .PresetError}}</p>
+    <p class="error preset-error" id="generate-preset-error"><strong>{{t "common.error.label"}}</strong> {{msg .PresetError}}</p>
     {{- end}}
   </div>
 </div>
   {{- with .MapGen.Seed}}
-  <div class="field">
+  <div class="field seed-field">
     <label for="{{.ID}}">{{t "mapgen.seed.label"}}</label>
-    <p class="hint" id="{{.ID}}-hint">{{t "mapgen.seed.hint"}}</p>
-    <div class="inline-row">
+    <p class="hint seed-hint" id="{{.ID}}-hint">{{t "mapgen.seed.hint"}}</p>
+    <div class="inline-row seed-row">
       <input id="{{.ID}}" name="{{.Name}}" type="text" value="{{.Value}}" class="mono" inputmode="numeric" autocomplete="off" spellcheck="false"
         {{- if not .Error.IsZero}} aria-invalid="true" aria-describedby="{{.ID}}-hint {{.ID}}-error"{{else}} aria-describedby="{{.ID}}-hint"{{end}}>
       <button type="button" class="button seed-random" id="seed-random">{{t "mapgen.seed.random"}}</button>
     </div>
     {{- if not .Error.IsZero}}
-    <p class="error" id="{{.ID}}-error"><strong>{{t "common.error.label"}}</strong> {{msg .Error}}</p>
+    <p class="error seed-error" id="{{.ID}}-error"><strong>{{t "common.error.label"}}</strong> {{msg .Error}}</p>
     {{- end}}
   </div>
   {{- end}}
 </div>
-<div id="map-settings" class="mode-panel mode-panel--settings">
+<div id="map-settings" class="mode-panel mode-panel--settings fields--mono">
   <input type="hidden" name="filled_from" value="{{.FilledFrom}}">
   <input type="hidden" name="settings_shown" value="1">
   <input type="hidden" name="open_planet" id="open-planet" value="{{.MapGen.OpenPlanet}}">

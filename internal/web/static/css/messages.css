@@ -283,6 +283,17 @@
   grid-column: 1 / -1;
 }
 
+/* The working line sits under the step's name (DESIGN 7.6). */
+.steps > li > .working {
+  grid-column: 2;
+}
+
+@container (max-width: 14rem) {
+  .steps > li > .working {
+    grid-column: 1;
+  }
+}
+
 /* One line: a long name stays a pill, never a two-line lozenge. */
 .badge {
   display: inline-flex;
@@ -654,5 +665,86 @@ td > .badge {
   font-size: var(--text-xs);
   font-weight: 400;
   line-height: 1.5;
+}
+
+/* The live world's mark and the server's state as one chip. */
+.live-chip {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+  overflow: hidden;
+  background: var(--color-raised);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 2px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.live-chip > .badge {
+  padding: 0.125rem 0.625rem;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+.live-chip > .state {
+  padding: 0.125rem var(--space-3) 0.125rem var(--space-2);
+  border: 0;
+  border-inline-start: var(--border-width) solid var(--color-border);
+  border-radius: 0;
+  font-size: inherit;
+}
+
+/* A badge that may wrap to its cell's width (the save that loads next). */
+.badge.badge--wrap {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+/* A message in a narrow host drops its icon (the large view's toast). */
+@container large-view (max-width: 47.99rem) {
+  .message-host--compact .message {
+    padding-inline-start: var(--space-3);
+  }
+
+  .message-host--compact .message::before {
+    display: none;
+  }
+}
+
+/* Where the working line sits in a row: one line, the bar giving way first
+   (the preview's and the large view's redraw). */
+.working-host--bar > .working {
+  flex-wrap: nowrap;
+}
+
+.working-host--bar .working__bar {
+  flex: 0 1 12rem;
+  min-inline-size: 3rem;
+}
+
+.working-host--wrap .working__text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.working-host--clip > .working {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.working-host--clip .working__text {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A title whose identifier reads quieter than its name (a webhook's host). */
+.title--quiet-ident .ident {
+  color: var(--color-text-muted);
+  font-weight: 400;
 }
 }

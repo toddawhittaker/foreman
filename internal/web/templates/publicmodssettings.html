@@ -14,7 +14,7 @@
 <p class="page-intro" id="public-mods-state">{{t "publicmods.settings.state.off"}}</p>
 {{- end}}
 {{- /* One button flips the setting, so turning it on or off is one click. */}}
-<form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="panel setting-row">
+<form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place class="panel setting-row setting-row--halves">
   <section class="setting-row__head" aria-labelledby="public-mods-shares-heading">
     <h2 id="public-mods-shares-heading">{{t "publicmods.settings.shares.heading"}}</h2>
     <ul>

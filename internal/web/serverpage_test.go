@@ -73,7 +73,7 @@ func TestControlActionsHaveStableIDs(t *testing.T) {
 	}
 	body := pageHTML(t, serverCase(game.StateRunning, func(*ServerPage) {}))
 	// After an operation, focus goes to the heading, which names the world and its state (DESIGN 5).
-	if !strings.Contains(body, `<h1><span id="control-heading" tabindex="-1"><span id="server-title">`) || !strings.Contains(body, ` <span class="state state--running">Running</span></span></span></h1>`) {
+	if !strings.Contains(body, `<h1><span id="control-heading" tabindex="-1"><span id="server-title">`) || !strings.Contains(body, ` <span class="state state--running visually-hidden">Running</span></span></span></h1>`) {
 		t.Errorf("the heading does not name the world and state, or cannot take focus:\n%s", body)
 	}
 	if !strings.Contains(body, "live.js") {

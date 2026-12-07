@@ -334,7 +334,7 @@ func TestConsoleNotRunning(t *testing.T) {
 	if len(g.audit()) != 0 {
 		t.Errorf("audited: %+v", g.audit())
 	}
-	if !strings.Contains(g.get(PathConsole), `<span id="server-title">Base <span class="state state--stopped">Stopped</span></span>`) {
+	if !strings.Contains(g.get(PathConsole), `<span id="server-title">Base <span class="state state--stopped visually-hidden">Stopped</span></span>`) {
 		t.Error("the console page does not open while the game is stopped")
 	}
 }
