@@ -29,4 +29,5 @@ export async function expectIdle(button: Locator) {
   await expect(button).not.toHaveAttribute("aria-busy", /.*/);
   await expect(button).not.toHaveAttribute("aria-disabled", /.*/);
   await expect(button).not.toHaveAttribute("data-busy-room", /.*/);
+  await expect(button).not.toHaveAttribute("data-busy-bare", /.*/);
 }

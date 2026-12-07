@@ -6,7 +6,9 @@ import type { Page } from "@playwright/test";
 // is busy the same way, a plain post's too, from its submit until the next
 // page comes, and one that runs past a second says "Working". A second
 // press sends nothing and says so in the busy toast. A stopped load leaves
-// the page idle again, at once or after 15 seconds. A post whose answer is
+// the page idle again: at once with the Navigation API, and only then, as
+// a slow answer must not be sent twice; without it after two minutes, with
+// the busy toast. A post whose answer is
 // a file, a get, a post into another tab and sign-out are never held. A
 // drop zone's Clear is held, not disabled, while its file uploads (DESIGN
 // 7.10).
@@ -199,8 +201,9 @@ test("sign-out is never held busy", async ({ page }) => {
 });
 
 // Without the Navigation API nothing reports a stopped load, so the wait
-// ends after 15 seconds, and the button can be pressed again.
-test("a stopped plain post is idle again after 15 seconds without the Navigation API", async ({ page, foreman }) => {
+// ends after two minutes, longer than any plain post takes, and says a
+// change may still be running, so the button can be pressed again.
+test("a stopped plain post is idle again after two minutes without the Navigation API, and says so", async ({ page, foreman }) => {
   await page.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined, configurable: true }));
   await page.clock.install();
   await createAdmin(page);
@@ -227,10 +230,49 @@ test("a stopped plain post is idle again after 15 seconds without the Navigation
   await expect.poll(() => seen).toContain("busy Delete world");
   await page.clock.fastForward(1000);
   await expect.poll(() => seen).toContain("said Working");
-  // The load is stopped; this page is live again, and still busy.
+  // The load is stopped; this page is live again, and still busy, past
+  // the 15 seconds a slow answer can take.
+  await page.clock.fastForward(30_000);
   await expect(button).toHaveAttribute("aria-busy", "true");
-  await page.clock.fastForward(15_000);
+  await page.clock.fastForward(90_000);
   await expectIdle(button);
   await expect(page.locator("#announcer")).toHaveText("");
+  await expect(page.locator('#toasts [data-toast-key="swap-busy"]')).toContainText("Another change is still running.");
   release();
+});
+
+// DESIGN 7.1, SPEC 17.19: with the Navigation API only a stopped load or a
+// page brought back ends the wait, so a slow plain post, such as Generate
+// step 3's save, which runs the game, keeps its button busy however long it
+// takes, and a second press is never sent.
+// The page is on its way out while its post is held, so the test cannot
+// drive a fake clock in it; the post is held past 15 seconds of real time,
+// which makes it slow.
+test("a slow plain post stays busy past 15 seconds with the Navigation API", { tag: "@slow" }, async ({ page, foreman }) => {
+  test.setTimeout(60_000);
+  await createAdmin(page);
+  seedWorld(foreman);
+  seedSecond(foreman);
+  await page.goto("/worlds/second/delete");
+  const seen = await reporting(page);
+  await observe(page);
+  let posts = 0;
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/worlds/second/delete", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts++;
+    await held;
+    await route.continue();
+  });
+  // A click would wait for the held navigation; a key press does not.
+  await page.getByRole("button", { name: "Delete world" }).focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => seen).toContain("busy Delete world");
+  await expect.poll(() => seen).toContain("said Working");
+  await new Promise((r) => setTimeout(r, 16_000));
+  expect(seen.filter((s) => s.startsWith("idle")), "the button stays busy").toEqual([]);
+  release();
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Delete Second?");
+  expect(posts).toBe(1);
 });
