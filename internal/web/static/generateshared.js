@@ -29,11 +29,25 @@ window.foremanGenerate = (() => {
   // While a run is on its way the actions in selector are held with
   // aria-disabled rather than disabled, so they stay in the tab order, and
   // the one that sent it is busy (window.foremanBusy, swap.js), so it keeps
-  // focus and shows the ring. Off clears both.
-  function setBusy(selector, on, pressed) {
+  // focus and shows the ring. A held one is described by the run's status
+  // line, the element whose id is why, so a screen reader hears why it does
+  // nothing now; its own description comes back after. Off clears all.
+  function setBusy(selector, on, pressed, why) {
     document.querySelectorAll(selector).forEach((b) => {
-      if (on) b.setAttribute("aria-disabled", "true");
-      else window.foremanBusy(b, false);
+      if (!on) {
+        window.foremanBusy(b, false);
+        if (!b.hasAttribute("data-held-for")) return;
+        const was = b.getAttribute("data-held-for");
+        if (was) b.setAttribute("aria-describedby", was);
+        else b.removeAttribute("aria-describedby");
+        b.removeAttribute("data-held-for");
+        return;
+      }
+      b.setAttribute("aria-disabled", "true");
+      if (b === pressed || !why || !document.getElementById(why) || b.hasAttribute("data-held-for")) return;
+      const was = b.getAttribute("aria-describedby") || "";
+      b.setAttribute("data-held-for", was);
+      b.setAttribute("aria-describedby", was ? `${was} ${why}` : why);
     });
     if (on) window.foremanBusy(pressed, true);
   }
