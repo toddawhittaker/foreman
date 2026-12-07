@@ -72,6 +72,17 @@ test.describe("links into the plan over plain HTTP", () => {
     await expect(planRow(page, "fp-lamp")).toBeVisible();
   });
 
+  // A plan drawn into the page by a link answers its controls at once: the
+  // version is chosen the moment the select shows, before htmx's settle
+  // delay would have passed (SPEC 9.14).
+  test("a version chosen right after Change version redraws the plan", async ({ page }) => {
+    await page.goto("/worlds/base/mods");
+    await page.getByRole("row", { name: /fp-up1/ }).locator("details.row-menu > summary").click();
+    await page.getByRole("link", { name: "Change version fp-up1", exact: true }).click();
+    await page.getByLabel("Version of fp-up1").selectOption("1.1.0");
+    await expect(planRow(page, "fp-up1")).toContainText("1.0.0 to 1.1.0");
+  });
+
   // DESIGN 7.1: the Plan panel's buttons wait in the one busy shape, never
   // disabled, so focus stays on them.
   test("a Plan panel button is busy, not disabled, while its change runs", async ({ page }) => {
