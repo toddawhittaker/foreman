@@ -59,12 +59,8 @@ func (s *Store) CreateSessionIfPassword(ctx context.Context, tokenHash string, u
 		if err != nil {
 			return fmt.Errorf("create session: %w", err)
 		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("create session: %w", err)
-		}
-		created = n > 0
-		return nil
+		created, err = affected(res, "create session")
+		return err
 	})
 	return created, err
 }

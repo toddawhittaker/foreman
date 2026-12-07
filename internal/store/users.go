@@ -215,11 +215,9 @@ func (s *Store) LinkOIDC(ctx context.Context, id int64, issuer, subject string) 
 	if err != nil {
 		return fmt.Errorf("link oidc subject: %w", err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("link oidc subject: %w", err)
-	}
-	if n == 0 {
+	if linked, err := affected(res, "link oidc subject"); err != nil {
+		return err
+	} else if !linked {
 		return ErrNotLinkable
 	}
 	return nil
@@ -262,11 +260,7 @@ func (s *Store) DeleteUser(ctx context.Context, id, by int64) (found bool, err e
 	if err != nil {
 		return false, fmt.Errorf("delete user: %w", err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("delete user: %w", err)
-	}
-	return n > 0, nil
+	return affected(res, "delete user")
 }
 
 // byActiveAdmin is the condition, with by's id as its one argument, that
@@ -387,11 +381,9 @@ func (s *Store) SetPasswordEndSessions(ctx context.Context, id int64, hash strin
 		if err != nil {
 			return fmt.Errorf("set password: %w", err)
 		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("set password: %w", err)
-		}
-		if n == 0 {
+		if found, err := affected(res, "set password"); err != nil {
+			return err
+		} else if !found {
 			return fmt.Errorf("set password: no user with id %d", id)
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ?", id); err != nil {
@@ -428,11 +420,7 @@ func swapPasswordHash(ctx context.Context, tx *sql.Tx, id int64, old, hash strin
 	if err != nil {
 		return false, fmt.Errorf("swap password hash: %w", err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("swap password hash: %w", err)
-	}
-	return n > 0, nil
+	return affected(res, "swap password hash")
 }
 
 func isUniqueViolation(err error) bool {
