@@ -89,7 +89,7 @@
   {{- /* Said in words with a tick; the row's tint only repeats it. */}}
   <span class="badge badge--chosen">{{t "mods.badge.in_plan"}}</span>
   {{- end}}
-  <form method="post" action="{{.Path}}" class="hit__form" hx-post="{{.Path}}" hx-target="#plan-panel" hx-swap="outerHTML" hx-include="[data-row]" hx-disabled-elt="find button">
+  <form method="post" action="{{.Path}}" class="hit__form" hx-post="{{.Path}}" hx-target="#plan-panel" hx-swap="outerHTML" hx-include="[data-row]" data-busy>
     <input type="hidden" name="name" value="{{.Name}}">
     <input type="hidden" name="return" value="{{.Return}}">
     {{- if eq .State "in_plan"}}
@@ -166,7 +166,7 @@
         <div class="plan-tree__row">
           <span class="plan-tree__name">{{template "mod-name" (modName .Name .Title .Linked)}}</span>
           {{- with .Version}} <span class="mod-ver" translate="no">{{.}}</span>{{end}}
-          <form method="post" action="{{$.ChangePath}}" hx-post="{{$.ChangePath}}" hx-target="#plan-panel" hx-swap="outerHTML" hx-include="[data-row]" hx-disabled-elt="find button">
+          <form method="post" action="{{$.ChangePath}}" hx-post="{{$.ChangePath}}" hx-target="#plan-panel" hx-swap="outerHTML" hx-include="[data-row]" data-busy>
             <input type="hidden" name="name" value="{{.Name}}">
             <input type="hidden" name="op" value="remove">
             <input type="hidden" name="from" value="panel">
@@ -181,7 +181,7 @@
       {{- end}}
     </ul>
     <p class="hint" data-flip="plan-started">{{tHTML "mods.plan_panel.started" "when" (momentUTC .Started)}} {{t "mods.plan_panel.review_hint"}}</p>
-    <form method="post" action="{{.ClearPath}}" class="plan-panel__clear" data-flip="plan-clear" hx-post="{{.ClearPath}}" hx-target="#plan-panel" hx-swap="outerHTML" hx-include="[data-row]" hx-disabled-elt="find button">
+    <form method="post" action="{{.ClearPath}}" class="plan-panel__clear" data-flip="plan-clear" hx-post="{{.ClearPath}}" hx-target="#plan-panel" hx-swap="outerHTML" hx-include="[data-row]" data-busy>
       <input type="hidden" name="return" value="{{.Return}}">
       <button type="submit" class="button button--quiet button--quiet-danger">{{t "mods.plan_panel.clear"}}</button>
     </form>
@@ -189,7 +189,7 @@
   <div class="actions actions--block plan-panel__go" data-flip="plan-go">
     {{- /* In the guided Generate the step's footer reviews the plan (SPEC 5.6). */}}
     {{- if not .Step}}
-    <a href="{{.ReviewPath}}" class="button button--primary" id="act-review-plan">{{if or .Unreachable (not .Count)}}{{t "mods.plan_panel.review_plain"}}{{else}}{{t "mods.plan_panel.review" "count" .Count}}{{end}}</a>
+    <a href="{{.ReviewPath}}" class="button button--primary" id="act-review-plan" hx-get="{{.ReviewPath}}" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top" hx-push-url="true">{{if or .Unreachable (not .Count)}}{{t "mods.plan_panel.review_plain"}}{{else}}{{t "mods.plan_panel.review" "count" .Count}}{{end}}</a>
     {{- end}}
     {{- /* While a change to the plan is still being worked out, modsearch.js holds Review back and shows this, so Review never opens without the last change. */}}
     <p class="hint plan-panel__wait" id="plan-wait" hidden>{{t "mods.plan_panel.wait"}}</p>

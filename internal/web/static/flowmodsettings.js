@@ -2,7 +2,8 @@
 // a game run, so once the form is sent its save button is busy, never
 // disabled, so it keeps focus and a second press sends nothing
 // (window.foremanBusy, swap.js), and a status line says the save is under way
-// (SPEC 17.19). A page brought back from the back-forward cache is ready again.
+// (SPEC 17.19). A page brought back from the back-forward cache, or one whose
+// load was stopped, is ready again.
 (() => {
   "use strict";
   const status = document.getElementById("flow-modsettings-saving");
@@ -18,9 +19,14 @@
       status.textContent = status.dataset.text;
     }, 0);
   });
-  window.addEventListener("pageshow", (e) => {
-    if (!e.persisted) return;
+  const ready = () => {
     buttons().forEach((b) => window.foremanBusy(b, false));
     status.textContent = "";
+  };
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) ready();
   });
+  // A stopped load (Esc, the Stop button) leaves this page live, so it is
+  // ready again too; without the Navigation API it stays busy.
+  if (window.navigation) window.navigation.addEventListener("navigateerror", ready);
 })();

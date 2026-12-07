@@ -73,6 +73,7 @@ func (s *server) drawPlan(w http.ResponseWriter, r *http.Request, u store.User, 
 	p.Draft, p.DraftLost = s.drafts.keep(token, u.ID, sum.ID, p.Form), lost
 	p.Generated = q.Get(generatedQuery) != ""
 	p.Imported = q.Get(importedQuery) != ""
+	p.Arrived = arrived(r)
 	// A redraw of the plan from its own fix or remove link answers 200 even
 	// when it finds a conflict or a portal failure, as htmx swaps only a 2xx
 	// reply, and shows none of the page's one-time toasts.

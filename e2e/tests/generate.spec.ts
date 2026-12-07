@@ -544,9 +544,16 @@ test.describe("the preview keeps focus and says what happened", () => {
     });
     await page.getByRole("button", { name: "Preview map" }).click();
     await expect(page.getByRole("button", { name: "Preview map" })).toHaveAttribute("aria-disabled", "true");
+    // A held action says why it does nothing now: the preview's status
+    // describes it, and its own description comes back after (DESIGN 7.1).
+    const finish = page.getByRole("button", { name: "Finish" });
+    await expect(finish).toHaveAttribute("aria-disabled", "true");
+    await expect(finish).toHaveAccessibleDescription(/Drawing the map preview for the current settings/);
     await page.locator("#generate-seed").press("Enter");
     await page.getByRole("button", { name: "Finish" }).click({ force: true });
     await expect(planetPictures(page)).toHaveCount(5);
+    await expect(finish).not.toHaveAttribute("aria-disabled", /.*/);
+    await expect(finish).not.toHaveAttribute("aria-describedby", /preview-status/);
     // Neither attempt saved: the page is still the form.
     await expect(page).toHaveURL(newMapPath(id));
     await expect(page.locator("#world-ready")).toHaveCount(0);

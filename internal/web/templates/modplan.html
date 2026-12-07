@@ -8,7 +8,16 @@
 {{define "head-nav"}}{{if .Page.InFlow}}{{template "genflow-steps" .Page.Steps}}{{else}}{{template "world-tabs" .Page.Tabs}}{{end}}{{end}}
 
 {{define "content" -}}
+{{- /* Brought in from another page's link with htmx, the page's heading takes focus, as a screen reader starts at a page that loads, unless a message of the page takes it first. */}}
+{{- if .Page.HeadFocus}}
+<header class="pagehead">
+  {{template "pagehead-crumb" .}}
+  <h1 tabindex="-1" autofocus>{{template "head-title" .}}</h1>
+  {{template "pagehead-rest" .}}
+</header>
+{{- else}}
 {{template "pagehead" .}}
+{{- end}}
 {{with .Page}}
 {{- /* A redraw says the new plan through #announcer; focus stays where it was, except after a conflict fix, which moves it to the conflicts or changes and so gets a short sentence (WCAG 4.1.3). */}}
 {{- if .Redraw}}
@@ -31,7 +40,7 @@
 {{template "message-open" (message (or (and .AskFirst "note") "error") (msg .Error) "id" "plan-error" "focus" true "autofocus" (not (or .Changed .Problems .Redraw)))}}
   <div class="actions">
     {{- if and .AskFirst .AskQuery}}<form method="post" action="{{.AskPath}}"><input type="hidden" name="q" value="{{.AskQuery}}"><button type="submit" class="button" id="plan-ask">{{t "mods.plan.show"}}</button></form>{{end}}
-    {{- if .Retry}}<a href="{{.RetryPath}}" class="button">{{t "mods.plan.retry"}}</a>{{end}}
+    {{- if .Retry}}<a href="{{.RetryPath}}" class="button" id="plan-retry" hx-get="{{.RetryPath}}" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top" hx-push-url="true">{{t "mods.plan.retry"}}</a>{{end}}
     <a href="{{.ModsPath}}">{{t "mods.plan.back"}}</a>
   </div>
 {{template "message-close"}}
