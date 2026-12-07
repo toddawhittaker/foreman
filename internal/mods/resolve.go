@@ -608,15 +608,11 @@ func (r *resolver) pick(name string, t *target) error {
 	t.notOnPortal = mod == nil
 	t.version, t.release = "", nil
 	if mod != nil {
-		for i := len(mod.Releases) - 1; i >= 0; i-- {
-			rel := mod.Releases[i]
-			if rel.FactorioVersion == r.line && ok(rel.Version) {
-				if !t.installed || rel.Version != t.from {
-					t.release = &rel
-				}
-				t.version = rel.Version
-				break
+		if rel := mod.Newest(r.line, ok); rel != nil {
+			if !t.installed || rel.Version != t.from {
+				t.release = rel
 			}
+			t.version = rel.Version
 		}
 	}
 	if t.version == "" && t.installed && ok(t.from) {
@@ -897,13 +893,7 @@ func (r *resolver) fits(name string) (bool, error) {
 	if err != nil || mod == nil {
 		return false, err
 	}
-	var rel *modportal.Release
-	for i, c := range mod.Releases {
-		if c.FactorioVersion == r.line && allows(limits, c.Version) &&
-			(rel == nil || world.CompareVersions(c.Version, rel.Version) > 0) {
-			rel = &mod.Releases[i]
-		}
-	}
+	rel := mod.Newest(r.line, func(v string) bool { return allows(limits, v) })
 	if rel == nil {
 		return false, nil
 	}

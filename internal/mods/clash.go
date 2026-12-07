@@ -72,7 +72,7 @@ func Clashes(w World, planned map[string][]string, name string, deps []string) [
 // NewestDeps are the dependency strings of a mod's newest release on line,
 // or nil when it has none there.
 func NewestDeps(m modportal.Mod, line string) []string {
-	if rel := findRelease(&m, newestOnLine(m, line), line); rel != nil {
+	if rel := m.Newest(line, nil); rel != nil {
 		return rel.Dependencies
 	}
 	return nil
