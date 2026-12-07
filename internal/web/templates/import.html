@@ -164,7 +164,7 @@
   </select>
 </div>
 {{- /* One version control: the list, and a version not in it behind a disclosure, as on Generate. */}}
-<details class="disclosure"{{if or .GameVersion .AskVersion (not .VersionError.IsZero)}} open{{end}}>
+<details class="disclosure import-version"{{if or .GameVersion .AskVersion (not .VersionError.IsZero)}} open{{end}}>
   <summary>{{t "worlds.generate.version.other"}}</summary>
   <div class="field">
     <label for="{{.IDPrefix}}-version">{{t "worlds.import.version.typed"}}</label>

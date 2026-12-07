@@ -36,7 +36,7 @@
       <a class="button button--danger deleted-world__forget" href="{{$.Page.DeleteForGoodPath .ID}}">{{t "worlds.deleted.forgood.button"}}<span class="visually-hidden" translate="no"> {{.Name}}</span></a>
     </div>
     <p class="deleted-world__purge">{{with .PurgeAt}}{{if .IsZero}}{{t "worlds.deleted.purge_unknown"}}{{else}}{{tHTML "worlds.deleted.purge_at" "date" (momentDay .)}}{{end}}{{end}}</p>
-    <table class="snapshot-list" role="table">
+    <table class="snapshot-list table--snug" role="table">
       <caption>{{t "worlds.deleted.caption" "world" .Name}}</caption>
       <thead role="rowgroup">
         <tr role="row"><th scope="col" role="columnheader">{{t "worlds.col.snapshot"}}</th><th scope="col" role="columnheader">{{t "worlds.col.taken"}}</th><th scope="col" class="num" role="columnheader">{{t "worlds.col.size"}}</th></tr>
@@ -55,7 +55,7 @@
   </section>
   {{- end}}
   {{- if .More}}
-  <div class="actions"><a href="{{.AllPath}}">{{t "worlds.deleted.older"}}</a></div>
+  <div class="actions list-more"><a href="{{.AllPath}}">{{t "worlds.deleted.older"}}</a></div>
   {{- end}}
 </form>
 {{- else}}

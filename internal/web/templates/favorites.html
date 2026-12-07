@@ -25,7 +25,7 @@
       <details class="disclosure favorite__details"{{if $rename.Open}} open{{end}}>
         <summary><span id="favorite-{{.ID}}-name" class="favorite__name">{{.Name}}</span>
           <span class="favorite__facts"><span translate="no">{{.GameVersion}}</span> · {{if .SpaceAge}}{{t "worlds.fact.space_age"}}{{else}}{{t "favorites.no_space_age"}}{{end}} · {{t "favorites.mods.count" "count" (len .Mods)}}</span></summary>
-        <div class="favorite__body">
+        <div class="favorite__body actions-host--nowrap">
           <dl class="facts facts--inline">
             {{- with .SourceWorld}}
             <div><dt>{{t "favorites.fact.source"}}</dt><dd>{{.}}</dd></div>

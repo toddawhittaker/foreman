@@ -5641,6 +5641,17 @@ rule stays in the page part.
 | `.hint--check` | forms | A checkbox's hints in the game settings | No block margin, indented to the box's label |
 | `.exchange--spaced` | forms | A new token's addresses | A space-4 gap between fields |
 | `.copy-field--stack` | forms | A new token's addresses | On a phone the copy button goes under the field, full width |
+| `.select-bar` | buttons | Snapshots, all snapshots, deleted worlds | The floating selection bar: sticky at the foot, drawn after the list it acts on, its room kept when hidden (8.3) |
+| `.actions--even` | buttons | A world card, a webhook | From 64rem its buttons keep one line at a 5.5rem minimum |
+| `.actions-host--nowrap` | buttons | A favorite | Set on the parent: the actions keep one row, each button at its own width |
+| `.row-actions--card` | buttons | A snapshot row | Full-width buttons on a 30rem card; one row at the end from 30rem, at the start from 48rem |
+| `.table--snug` | tables | Snapshots, saves, deleted worlds | Narrower buttons in a 24rem cell |
+| `.table--full-rule` | tables | Saves | The screen-reader-only actions header is drawn from 40rem, so the header rule runs under every column |
+| `.table--top-nums` | tables | A save's players | Number cells line up with the first line of a row of 44 px targets |
+| `.badge--wrap` | messages | The save that loads next | The badge may wrap to the cell's width |
+| `.live-chip` | messages | The live world, in the page head | The active mark and the server's state as one bordered chip |
+| `.exchange-host--short` | forms | A world's side column | Set on the parent: the map string shows three lines and grows to its content on focus |
+| `.inline-row--one-line` | forms | A world's favorite name | One line from 40rem; wraps on a phone |
 
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
 so:

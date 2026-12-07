@@ -655,4 +655,41 @@ td > .badge {
   font-weight: 400;
   line-height: 1.5;
 }
+
+/* The live world's mark and the server's state as one chip. */
+.live-chip {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+  overflow: hidden;
+  background: var(--color-raised);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 2px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.live-chip > .badge {
+  padding: 0.125rem 0.625rem;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+.live-chip > .state {
+  padding: 0.125rem var(--space-3) 0.125rem var(--space-2);
+  border: 0;
+  border-inline-start: var(--border-width) solid var(--color-border);
+  border-radius: 0;
+  font-size: inherit;
+}
+
+/* A badge that may wrap to its cell's width (the save that loads next). */
+.badge.badge--wrap {
+  max-inline-size: 100%;
+  white-space: normal;
+}
 }

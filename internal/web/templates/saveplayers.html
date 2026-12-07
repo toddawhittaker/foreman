@@ -46,7 +46,7 @@
 <p data-flip="total">{{t "saveplayers.total" "time" (msg .Total)}}</p>
 {{- end}}
 {{- if .ShowTable}}
-<table role="table" id="save-players-table">
+<table class="table--top-nums" role="table" id="save-players-table">
   <caption class="visually-hidden">{{t "saveplayers.caption" "count" .Count}}</caption>
   <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{t "saveplayers.col.player"}}</th><th scope="col" role="columnheader">{{t "saveplayers.col.time"}}</th></tr></thead>
   <tbody role="rowgroup">

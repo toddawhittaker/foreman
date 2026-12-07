@@ -583,4 +583,99 @@ td > a:not(.button) {
 .actions--block .button {
   inline-size: 100%;
 }
+
+/* Before the list in code, so the keyboard reaches it first; order draws it
+   last, where it sticks. */
+.select-bar {
+  order: 1;
+  position: sticky;
+  inset-block-end: var(--space-4);
+  z-index: 2;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: 0;
+  margin-inline-start: auto;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  background: var(--color-raised);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+
+/* It floats, so it does not take the column's width. */
+.select-bar > .button {
+  flex: 0 1 auto;
+}
+
+/* It keeps its room, so ticking moves nothing below (DESIGN 8.3). */
+.select-bar[hidden] {
+  visibility: hidden;
+}
+
+.select-bar__count {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: 1.75rem;
+  block-size: 1.75rem;
+  padding-inline: var(--space-2);
+  background: var(--color-heading);
+  color: var(--color-surface);
+  border-radius: 2px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.select-bar__count:empty {
+  display: none;
+}
+
+/* Its buttons keep one row at their own width (a favorite's Export and
+   Delete). Set on the parent, as the actions' class is the list's contract. */
+.actions-host--nowrap > .actions {
+  flex-wrap: nowrap;
+}
+
+.actions-host--nowrap > .actions > .button {
+  flex: none;
+}
+
+/* Its buttons share the row evenly at a wide window (a world card). */
+@media (min-width: 64rem) {
+  .actions--even .button {
+    inline-size: auto;
+    min-inline-size: 5.5rem;
+    white-space: nowrap;
+  }
+}
+
+/* A table row's actions (snapshots): full-width buttons on a narrow card, one
+   row at the end from 30rem, then at the start from 48rem. */
+@container (max-width: 30rem) {
+  .row-actions--card {
+    gap: var(--space-3);
+  }
+
+  .row-actions--card .button {
+    flex: 1 1 auto;
+  }
+
+  .row-actions--card .button--icon {
+    flex: none;
+  }
+}
+
+@container (min-width: 30.0625rem) {
+  .row-actions--card {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+}
+
+@container (min-width: 48rem) {
+  .row-actions--card {
+    justify-content: flex-start;
+  }
+}
 }

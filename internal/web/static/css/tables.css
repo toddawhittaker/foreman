@@ -82,4 +82,30 @@ main tbody th[scope="row"] {
   font-size: var(--text-lg);
   font-weight: 600;
 }
+
+/* Narrower buttons in a tight cell (the snapshot and save lists). */
+@container (max-width: 24rem) {
+  .table--snug .button {
+    padding-inline: var(--space-3);
+  }
+}
+
+/* A header kept for screen readers is drawn, so the header's rule runs under
+   every column. */
+@media (min-width: 40rem) {
+  .table--full-rule th.visually-hidden {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    clip-path: none;
+    color: transparent;
+    white-space: nowrap;
+  }
+}
+
+/* A number cell lines up with the first line of a row of 44 px targets. */
+.table--top-nums td.num {
+  vertical-align: top;
+  padding-block-start: calc(var(--space-2) + (var(--target-min) - 1lh) / 2);
+}
 }

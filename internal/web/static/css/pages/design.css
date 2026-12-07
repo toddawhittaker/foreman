@@ -87,7 +87,7 @@
   background: var(--color-selected);
 }
 
-.design-pane .select-bar {
+.design-pane .design-select-bar {
   order: 0;
   position: static;
 }
