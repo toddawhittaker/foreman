@@ -1017,13 +1017,15 @@ audit log use it. A page draws no stand-in of its own.
     An answer that lands on another page (`swap.js` then loads it) carries
     its own toasts there through the same session-storage carry, unread, so
     they slide in and are read out on that page; this page's toasts stay
-    behind. Two toasts belong to the swap itself, each built from a
+    behind. Three toasts belong to the swap itself, each built from a
     `<template>` in `layout.html` with its own key: the swap-failed error
     toast, for an answer that is not a page or no answer at all, which
-    replaces an earlier one so it is read out again; and the wait toast, for
-    a press on another control while an in-place post runs ("Wait for the
-    current change to finish"). A second press of the busy button itself
-    adds no toast (7.1).
+    replaces an earlier one so it is read out again; the wait toast, for
+    a press on another control while an in-place post runs ("Another
+    change is still running"); and the waited toast, for a plain post
+    released after two minutes in a browser without the Navigation API
+    ("Your change may still be running", 7.1). A second press of the busy
+    button itself adds no toast (7.1).
   - **Errors stay.** An error toast has no timer: it stays until it is
     closed, or until the page changes, so a failure is not missed.
   - **Words.** The text is printed with `msgHTML`, which escapes the
@@ -2247,11 +2249,19 @@ it a card or a plate alike; the class is `card` or `panel`.
   facts, "Loads next" and the mods notice. The rule is drawn as a border,
   so forced colours keeps it. A live part with nothing in it takes no row.
   Below 22.4rem it lies flat like every plate, under the one rule above
-  it and with no other edge; the band's state rule stays.
-- **The pages card** (`card shortcuts`) lists the live world's pages
+  it and with no other edge; the band's state rule stays. Its parts are
+  the band (`plate__band`) and the control region (`plate__control`),
+  which holds the actions (`plate__actions`), Emergency actions
+  (`plate__emergency`) and any message or steps. From 64rem the region
+  lends its children to the plate's grid: the band takes a fixed share of
+  the first row, up to 40%, never one sized by the actions, so the actions
+  start at the same place in every state and language (6, "Controls stay
+  put").
+- **The pages card** (`card card--links shortcuts`) lists the live world's pages
   (World page, Mods, Game settings, Switch world). On a wide screen it is
   one card of four 56 px rows divided by hairlines: icon, name and a
-  chevron. On a phone it is a two-column grid of 48 px bordered tiles with
+  chevron; from 100rem the rows go two to a row, with a rule between the
+  columns. On a phone it is a two-column grid of 48 px bordered tiles with
   8 px gaps and no chevrons, without a card frame (section 6).
 - **The recent snapshots card** (`card recent-snaps`) on the Server page
   lists the live world's three newest snapshots between hairlines, each
@@ -2369,7 +2379,7 @@ a page loads in its `scripts` block. The page builds a `DropZone`
 - **Without script** it is a plain form field (7.2): a label with the
   required asterisk, a hint naming the type and size limit, and the
   native file input. The form posts as it always did.
-- **With script** the zone is a dashed box at least 6rem tall that says
+- **With script** the zone is a dashed box at least 10rem tall that says
   "Drop the file here, or choose a file". The native input is stretched,
   transparent, over the whole box, so it stays the control: a click
   anywhere, or Enter or Space when it has focus, opens the picker, and a
@@ -2555,8 +2565,8 @@ CSS.
 
 ## 8. Patterns for later screens
 
-These are not built in Epic 1. They are here so Epics 2 and 3 start from
-the same rules.
+The patterns of the screens past the shell and the shared components, each
+with its page.
 
 ### 8.1 Headings and sections
 
@@ -2815,9 +2825,9 @@ clock. Each language keeps its own order (Chinese puts the zone first), and
 
 ### 8.4 Long lists
 
-A world's saves can number 30 or more. Lists and tables show everything
-up to 50 rows; past that, Epic 2 decides between paging and "Show older".
-No infinite scroll.
+A world's saves can number 30 or more. Lists and tables show every row.
+The audit log is the one list in pages, with "Newer entries" and "Older
+entries" links (8.15). No infinite scroll.
 
 ### 8.5 Log and console (SPEC 8.4, 8.6)
 
@@ -2964,7 +2974,8 @@ Classes and their contract:
   screen reader announcing each would make the page unusable. Crashes
   and state changes are announced through the badge (7.5) instead.
 - New lines are appended, not re-rendered, and the DOM keeps a fixed
-  maximum (Epic 3 sets the number; 1,000 lines is a reasonable start).
+  maximum (`data-max-lines`: 1,000 log lines, `game.LogBufferLines`;
+  200 chat lines, `game.ChatHistoryLines`).
   Older lines are dropped from the top. A batch costs what it adds, not
   what the log holds: its day marks touch only its own lines, and the
   first line when older ones were dropped.
@@ -5339,29 +5350,8 @@ its clicks.
 
 ### 8.19 New CSS for Epic 9
 
-The rules the Epic 9 pages add to the stylesheet.
-
-- `.player-actions`: the `details` in a player cell. Summary is a full-cell
-  target (`--target-min`), with the disclosure chevron (7.8) but no
-  raised face or border, so the table still reads as a table; open, the
-  `.actions` row sits under the name with `gap: var(--space-2)`.
-  `.player-actions .badge` sits on the name's line and never wraps.
-- `.chat-lines`: in the `log` box's shadow root, styled by `static/log.css`
-  (8.5); in `--font-body` at `--text-md`, not
-  mono; `li` a block with a hanging indent of `2ch`; `time` in
-  `text-muted` with `font-variant-numeric: tabular-nums`; `.chat-name`
-  weight 600 in `heading`; `.chat-line--server .chat-name` in `link`
-  colour, so a server line reads as one, with the word "Server" carrying
-  it. Block size `min(50vh, 24rem)`.
-- `.schedule-next`: as `.loads-next` (the selector is added to that rule).
-- `.disk-notice`: as `.mods-notice` (takes no room when empty).
-- `.webhook-list`: the world list's row rules (8.2) without the active
-  edge: rows separated by a 1 px `line`, `.webhook-list__title` in
-  `heading` at `--text-md` with the host in `text-muted`.
-- Two icons for 7.9: `--i-bell` (Lucide `bell`) for `empty--notify` and
-  `--i-chat` (Lucide `message-square`) for `empty--chat`, added to the set,
-  the licence's list and the empty-state rule.
-- The Foreman settings sub-navigation reuses `.subnav`; no new rule.
+Folded into the sections of the pages it served: players (8.12), chat
+(8.14), the restart schedule (8.15) and notifications (8.16).
 
 ### 8.20 The public mods page (SPEC 9.16)
 
@@ -5733,7 +5723,7 @@ rule stays in the page part.
 | `.facts--tiles` | plates | The server's status card | Facts as tiles that fill the row, two to a row in a 24rem container; large values, a step smaller on a phone, a machine's words in mono, small units; from 64rem the term over its value |
 | `.facts--stats` | plates | The server's status card | Large figures two to a row, four in a 40rem facts block; a version or save reads as a value, not code |
 | `.facts--row` | plates | The worlds list, the webhooks | Values in the sans face at body size and normal weight; from 64rem the terms are for screen readers only and the values centre in the row |
-| `.facts--cells` | plates | API tokens | From a 52rem container the facts are cells in the card's first row: terms for screen readers only, values small at normal weight; how long ago a time was reads muted on a line of its own |
+| `.facts--cells` | plates | API tokens, users | From a 52rem container the facts are cells in the card's first row: terms for screen readers only, values small at normal weight; how long ago a time was reads muted on a line of its own |
 | `.facts--cells-narrow` | plates | Users | The same cells from a 34rem container, at the card's own text size until 52rem, small from there |
 | `.disclosure--cell` | controls | A player's actions | A full-cell target with no face, the chevron at the cell's end |
 | `.disclosure--emergency` | controls | The Server page's Emergency actions | A small bordered button that turns the danger colour while open |
@@ -5763,6 +5753,12 @@ rule stays in the page part.
 | `.field-host--dims` | forms | An autoplace control | Set on a fieldset: disabled, its fields' labels read muted |
 | `.field-host--short` | forms | A map settings group | Set on the parent: its fields' inputs are sized to 12 characters and never grow to the row |
 | `.field-host--tight` | forms | Generate, a mod's settings | Set on the parent: on a phone a field's label, legend and hints keep only the field's gap; a hint under a checkbox sits closer |
+| `.copy-field--block` | forms | A map exchange string, a one-time secret | The text in a framed box five lines tall, with Copy in a raised foot under it, never over the text |
+| `.copy-field--secret` | forms | A new API token, a reset password | Two lines tall, which hold the secret whole at phone width |
+| `.danger-zone--blocked` | plates | A world's Danger zone while Delete is refused | No hazard stripe; a danger-coloured edge and heading |
+| `.section-head--tip` | plates | The Saves heading | The title and its toggletip sit together at the row's start |
+| `.subnav--settings` | shell | Foreman's settings tabs | On a phone the tabs wrap and share each line, with wider side padding |
+| `.tip--warn` | messages | A mod search result's clash | The toggletip's mark in the warning colour |
 
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
 so:
@@ -5783,10 +5779,20 @@ so:
   one block in its layer.
 - No rule in a page part restyles a shared component: a selector that ends
   on a class a shared part defines, or whose subject has no class or id of
-  its own and sits right after such a class (`.card > p`), and sets a
-  property, fails (`TestPagePartsDoNotRestyleSharedComponents`). htmx's state classes
-  (`htmx-request` and the like) name a state, not a component, so they do
-  not count. No page part has an exception.
+  its own and is reached from such a class through child or descendant
+  combinators (`.card > p`, `.card div > p`), and sets a property, fails
+  (`TestPagePartsDoNotRestyleSharedComponents`). A sibling (`.card + p`) is
+  not a part of the component. htmx's state classes (`htmx-request` and the
+  like) name a state, not a component, so they do not count. No page part
+  has an exception.
+- Every class and id a selector names is used by a template, a script or a
+  Go string literal, and every custom property is read
+  (`TestStylesheetHasNoDeadSelectors`). A class built at run time is listed
+  in `builtNames` with where it is built.
+- `static/log.css` is held to the same conflict and token rules
+  (`TestLogStylesheetFollowsTheGuard`).
+- A chevron that points the way the text runs has a right-to-left twin
+  that mirrors it (`TestChevronsFollowTheTextDirection`).
 - A partial that pages of more than one page part reach is styled in a
   shared part: a class it writes that only page parts name fails
   (`TestSharedPartialsAreStyledInSharedParts`). A page belongs to each
@@ -5796,14 +5802,13 @@ so:
 
 ## 12. Deliberately deferred
 
-Left out because no Epic 1 to 3 screen needs it. Add each when a real
-screen does, in this document first.
+Left out because no screen needs it yet. Add each when a real screen
+does, in this document first.
 
 - Icons beyond the set in 7.9, the map preview's pin, the large view's
   controls (8.8) and the toggletip's (i) (7.7). No icon font, and no icon
   that stands without a name.
 - Charts for CPU and memory. Numbers in the status `dl` are enough for
   SPEC 7.2.
-- Pagination. See 8.4.
-- The world-switch progress screen beyond the step list in 7.6 (Epic 4).
+- The world-switch progress screen beyond the step list in 7.6.
 - A print stylesheet.

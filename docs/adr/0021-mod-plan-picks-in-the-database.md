@@ -1,6 +1,6 @@
 # 0021. The mod plan's picks are saved in the database, not the world folder
 
-- **Status**: Superseded by ADR 0046
+- **Status**: Superseded by 0046
 - **Date**: 2026-11-15
 - **References**: SPEC.md sections 3.4, 6 and 9.14
 

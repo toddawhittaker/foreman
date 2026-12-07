@@ -26,8 +26,8 @@
   "general.switch.on": "activado",
   "general.trim.final": "Las instantáneas eliminadas no se pueden restaurar. Para conservarlas, vuelve a subir el número antes de la siguiente instantánea automática.",
   "general.trim.snapshots": {
-    "one": "Se eliminará {count} instantánea automática, en la siguiente instantánea automática de su mundo.",
-    "other": "Se eliminarán {count} instantáneas automáticas, cada una en la siguiente instantánea automática de su mundo."
+    "one": "Se borrará {count} instantánea automática, en la siguiente instantánea automática de su mundo.",
+    "other": "Se borrarán {count} instantáneas automáticas, cada una en la siguiente instantánea automática de su mundo."
   },
   "general.trim.worlds": "Mundos afectados: {count}.",
   "general.updates.heading": "Nuevas versiones de Foreman",
