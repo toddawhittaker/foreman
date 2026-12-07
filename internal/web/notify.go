@@ -335,7 +335,7 @@ func (s *server) handleNotifications(w http.ResponseWriter, r *http.Request, u s
 		for _, h := range hooks {
 			p.Hooks = append(p.Hooks, webhookView(loc, h))
 		}
-		p.Done = webhookDone(r.URL.Query())
+		p.Done = s.realWebhookDone(r.Context(), u, hooks, r.URL.Query())
 	}
 	s.page(w, r, http.StatusOK, u.Username, p)
 }
@@ -358,6 +358,31 @@ func webhookDone(q url.Values) i18n.Msg {
 		return i18n.M("notify.done.saved", "preset", name, "host", host)
 	case webhookDoneDeleted:
 		return i18n.M("notify.done.deleted", "preset", name, "host", host)
+	}
+	return i18n.Msg{}
+}
+
+// realWebhookDone is webhookDone only when the change it names happened, so
+// a crafted link cannot show a made-up Done message: "added" and "saved"
+// need a listed webhook with that preset and host, and "deleted" needs the
+// signed-in user's last webhook deletion to have been one with them.
+func (s *server) realWebhookDone(ctx context.Context, u store.User, hooks []notify.Webhook, q url.Values) i18n.Msg {
+	m := webhookDone(q)
+	if m.IsZero() {
+		return m
+	}
+	preset, host := notify.Preset(q.Get("preset")), q.Get("host")
+	if q.Get("done") == webhookDoneDeleted {
+		last, err := s.store.ListAudit(ctx, store.AuditFilter{Username: u.Username, Action: AuditWebhookDelete, Limit: 1})
+		if err != nil || len(last) == 0 || !strings.HasSuffix(last[0].Detail, fmt.Sprintf(": %s, %s", preset, host)) {
+			return i18n.Msg{}
+		}
+		return m
+	}
+	for _, h := range hooks {
+		if h.Preset == preset && h.Host == host {
+			return m
+		}
 	}
 	return i18n.Msg{}
 }
