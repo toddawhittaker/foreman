@@ -173,3 +173,37 @@ test("an error page under an area keeps the area's highlight and tabs", async ({
   await expect(page.locator("main nav.subnav--settings")).toBeVisible();
   await expect(page.locator('main nav.subnav--settings a[href="/settings/users"]')).toHaveAttribute("aria-current", "true");
 });
+
+// Below 360 px every plate lies flat under one rule (DESIGN 4, "Depth"; 7,
+// "The look"): the status card draws the same edges as the other plates on
+// the Server page, in both themes and in forced colours.
+test("below 360 px the Server plate lies flat with the same edges as every plate", { tag: "@looks" }, async ({ page, foreman, fakeGame, browserName }) => {
+  await setUp(page, foreman, fakeGame!);
+  await start(page);
+  const looks: { colorScheme: "light" | "dark"; forcedColors: "none" | "active" }[] = [
+    { colorScheme: "light", forcedColors: "none" },
+    { colorScheme: "dark", forcedColors: "none" },
+    // Playwright emulates forced colours in Chromium only.
+    ...(browserName === "chromium" ? [{ colorScheme: "light" as const, forcedColors: "active" as const }] : []),
+  ];
+  for (const width of [320, 359]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const look of looks) {
+      await page.emulateMedia(look);
+      await page.goto("/");
+      await expect(page.locator(".status-card")).toBeVisible();
+      const edges = await page.locator("main").evaluate((main) => {
+        const sides = ["Top", "Right", "Bottom", "Left"] as const;
+        const edge = (el: Element) => {
+          const cs = getComputedStyle(el) as unknown as Record<string, string>;
+          return sides.map((s) => `${s} ${cs[`border${s}Width`]} ${cs[`border${s}Style`]} ${cs[`border${s}Color`]}`).join(", ");
+        };
+        const plates = [...main.querySelectorAll(".card:not(.card--links), main > .panel, .split > .panel, .split__rail > .panel")].filter((p) => p.getBoundingClientRect().height > 0);
+        return { status: edge(main.querySelector(".status-card")!), others: [...new Set(plates.filter((p) => !p.matches(".status-card")).map(edge))] };
+      });
+      const label = `${width} px, ${look.colorScheme}, forced colours ${look.forcedColors}`;
+      expect(edges.others, label).toHaveLength(1);
+      expect(edges.status, label).toBe(edges.others[0]);
+    }
+  }
+});

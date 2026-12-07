@@ -2194,6 +2194,8 @@ it a card or a plate alike; the class is `card` or `panel`.
   of a running operation and the Emergency actions (section 6); then the
   facts, "Loads next" and the mods notice. The rule is drawn as a border,
   so forced colours keeps it. A live part with nothing in it takes no row.
+  Below 22.4rem it lies flat like every plate, under the one rule above
+  it and with no other edge; the band's state rule stays.
 - **The pages card** (`card shortcuts`) lists the live world's pages
   (World page, Mods, Game settings, Switch world). On a wide screen it is
   one card of four 56 px rows divided by hairlines: icon, name and a
