@@ -159,18 +159,11 @@ func (p ServerPage) OtherErrors() []i18n.Msg {
 	return out
 }
 
-// stopAsked reports whether err is a start a stop the admin asked for ended
-// (SPEC 7.6).
-func stopAsked(err error) bool {
-	se, ok := errors.AsType[*game.StartError](err)
-	return ok && se.Kind == game.StartStopAsked
-}
-
 // stopWon is the stop that ended the last result's start and then worked:
 // the stop wins, so its success is the page's Done (SPEC 7.6). It was asked
 // for while the start ran, so it is among the Others.
 func (p ServerPage) stopWon() (actionResult, bool) {
-	if !p.HaveResult || !stopAsked(p.Result.Err) {
+	if !p.HaveResult || !game.StopEndedStart(p.Result.Err) {
 		return actionResult{}, false
 	}
 	for _, res := range p.Others {

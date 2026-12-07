@@ -1008,7 +1008,7 @@ func (p ServerPage) Failure() *Failure {
 		f.Message = failureText(err)
 	}
 	f.Refused = game.IsRefusal(err)
-	f.Stopped = stopAsked(err)
+	f.Stopped = game.StopEndedStart(err)
 	text := err.Error()
 	// A forced stop that interrupted a switch says in the operation's own
 	// error which world it stopped.

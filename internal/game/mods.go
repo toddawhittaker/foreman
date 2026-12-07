@@ -223,7 +223,7 @@ func (c *Controller) modsLocked(ctx context.Context, o *opRun, step *startStep, 
 	}
 	// The start step is asked as a start, so a stop asked during it wins
 	// (SPEC 7.6).
-	sctx, err := c.askStartStep(ctx, id, step)
+	sctx, err := c.askStartStep(ctx, step, id)
 	if err != nil {
 		return staged, err
 	}

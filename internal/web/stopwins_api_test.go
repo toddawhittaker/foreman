@@ -81,6 +81,78 @@ func TestStopOverAPIDuringARestartsStartWins(t *testing.T) {
 	}
 }
 
+// SPEC 7.6, 7.9, 21, 23: a stop asked over REST or MCP while a switch is
+// in its start step wins when it names the old world, as it does when it
+// names the new one: either world may be the one a caller takes to be
+// active. The new world's game the switch was starting ends stopped.
+func TestStopOverAPINamingTheOldWorldDuringASwitchsStartWins(t *testing.T) {
+	for _, via := range []string{"REST", "MCP"} {
+		t.Run(via, func(t *testing.T) {
+			fake := fakegame.New(t, fakegame.Config{Images: []string{image21}, LoadDelay: 2 * time.Second})
+			g := newGameRigOn(t, fake.Host(), fake)
+			apiOnFor(t, g.harness)
+			u, _, _ := g.store.UserByUsername(context.Background(), "alice")
+			secret, _ := apiToken(t, g.harness, u, "Script", auth.ScopeOperate)
+			from := g.newWorld("Alpha", "2.1.24-no-space-age.zip", false)
+			to := g.newWorld("Beta", "2.1.24-no-space-age.zip", false)
+			by := game.Actor{UserID: u.ID, Username: u.Username}
+			if err := g.ctrl.Start(context.Background(), from, by, game.StartOptions{}); err != nil {
+				t.Fatal(err)
+			}
+			switched := make(chan error, 1)
+			go func() {
+				switched <- g.ctrl.Switch(context.Background(), from, to, by, game.StopOptions{}, game.StartOptions{}, true)
+			}()
+			deadline := time.Now().Add(10 * time.Second)
+			for {
+				op := g.ctrl.Status(to).Operation
+				if op != nil && op.Action == game.AuditSwitch && !op.Done && loadStepRuns(op) {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("the switch never reached its load step: %+v", op)
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			args := map[string]any{"world_id": from, "countdown_seconds": 0}
+			var out map[string]any
+			switch via {
+			case "REST":
+				status, a := apiPost(t, g.harness, secret, "stop_server", args)
+				if status != http.StatusOK {
+					t.Fatalf("/api/ stop: %d %+v", status, a)
+				}
+				out = a.Result
+			case "MCP":
+				res, isErr := mcpCall(t, g.harness, secret, "stop_server", args)
+				if isErr {
+					t.Fatalf("/mcp stop: %v", res)
+				}
+				out = res
+			}
+			if out["finished"] != true {
+				t.Fatalf("stop naming the old world did not finish: %v", out)
+			}
+			if o, _ := out["outcome"].(map[string]any); o == nil || o["ok"] != true {
+				t.Errorf("stop outcome %+v, want ok: it wins over the switch's start", out["outcome"])
+			}
+			select {
+			case err := <-switched:
+				if !game.StopEndedStart(err) {
+					t.Errorf("switch = %v, want it to say the stop ended it", err)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("the switch did not end")
+			}
+			for _, id := range []string{from, to} {
+				if st := g.ctrl.Status(id).State; st != game.StateStopped {
+					t.Errorf("state of %s %s after the stop, want stopped", id, st)
+				}
+			}
+		})
+	}
+}
+
 func loadStepRuns(op *game.Operation) bool {
 	for _, s := range op.Steps {
 		if s.Name == game.StepLoad {
