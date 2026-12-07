@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/store"
+	"github.com/toddawhittaker/foreman/internal/telemetry"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -295,4 +296,42 @@ func TestStopWinsOverARestartsStepPastAStartReturnedDuringIt(t *testing.T) {
 		t.Errorf("%d stop audit entries, want 1", n)
 	}
 	r.waitState(id, StateStopped)
+}
+
+// A Start asked but not yet holding the world's lock, which a stop has
+// taken and decided to end it, tries the lock before the stop ends it. The
+// lock is refused it, but by the stop that ends it, so it reports the stop
+// as any start a stop ended does, never busy, and is counted the same
+// (SPEC 7.6, 24.6).
+func TestStartRefusedTheLockByTheStopEndingItReportsTheStop(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Refused by the stop")
+	asked, tryLock := make(chan struct{}), make(chan struct{})
+	r.c.afterStartAsked = func(context.Context) {
+		close(asked)
+		<-tryLock
+	}
+	refused := startsOf(id, telemetry.ResultRefused)
+	result := startInBackground(r, id)
+	<-asked
+	var startErr error
+	r.c.stopEndsStart = func() {
+		close(tryLock)
+		startErr = <-result
+	}
+	if err := stopWithin(r, id); err != nil {
+		t.Fatalf("Stop = %v, want nil: it ended the start", err)
+	}
+	if !StopEndedStart(startErr) {
+		t.Errorf("start = %v, want it to say the stop ended it", startErr)
+	}
+	if d := startsOf(id, telemetry.ResultRefused) - refused; d != 1 {
+		t.Errorf("refused starts rose by %v, want 1", d)
+	}
+	if n := len(r.calls("POST /containers/create")); n != 0 {
+		t.Errorf("%d containers created for a start the stop ended", n)
+	}
+	if stops := r.stopsOf(); len(stops) != 1 || stops[0].WorldID != id {
+		t.Errorf("stop audit entries %+v, want one, of %s", stops, id)
+	}
 }

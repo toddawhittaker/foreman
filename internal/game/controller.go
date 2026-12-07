@@ -315,6 +315,11 @@ type Controller struct {
 	// stopWaitsOnStart runs as a stop waits for a start that is over to be
 	// released (see lockForStop). Only tests set it.
 	stopWaitsOnStart func()
+	// stopEndsStart runs once a stop that took the world's lock before a
+	// start did has ended that start and let go of w.mu, before it waits
+	// for the start to return (see lockForStop). Only tests set it, to let
+	// the start try the lock then.
+	stopEndsStart func()
 	// crashSettle is how long a crash event waits for its reason to reach
 	// the log; zero means two polls.
 	crashSettle time.Duration
