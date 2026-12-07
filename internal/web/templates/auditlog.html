@@ -13,7 +13,7 @@
 <div class="panel audit-panel">
 <form method="get" action="{{.Path}}" class="audit-filter inline-row" id="audit-filter" aria-labelledby="filter-heading">
   <h2 id="filter-heading" class="visually-hidden">{{t "audit.filter.heading"}}</h2>
-  <div class="field">
+  <div class="field audit-filter__field">
     <label for="audit-user">{{t "audit.filter.user"}}</label>
     <select id="audit-user" name="user">
       <option value="">{{t "audit.filter.all_users"}}</option>
@@ -22,7 +22,7 @@
       {{- end}}
     </select>
   </div>
-  <div class="field">
+  <div class="field audit-filter__field">
     <label for="audit-action">{{t "audit.filter.action"}}</label>
     <select id="audit-action" name="action">
       <option value="">{{t "audit.filter.all_actions"}}</option>
@@ -31,7 +31,7 @@
       {{- end}}
     </select>
   </div>
-  <div class="field">
+  <div class="field audit-filter__field">
     <label for="audit-world">{{t "audit.filter.world"}}</label>
     <select id="audit-world" name="world">
       <option value="">{{t "audit.filter.all_worlds"}}</option>
@@ -40,7 +40,7 @@
       {{- end}}
     </select>
   </div>
-  <div class="field field--size">
+  <div class="field field--size audit-filter__field">
     <label for="audit-size">{{t "audit.filter.size"}}</label>
     <select id="audit-size" name="size">
       {{- range .Sizes}}
@@ -48,7 +48,7 @@
       {{- end}}
     </select>
   </div>
-  <div class="actions">
+  <div class="actions audit-filter__actions">
     <button type="submit" class="button" id="act-audit-filter">{{t "audit.filter.apply"}}</button>
     {{- /* Clear keeps its slot while there is nothing to clear, so filtering moves no control (DESIGN 6, "Controls stay put"). */}}
     {{- if .Filtered}}

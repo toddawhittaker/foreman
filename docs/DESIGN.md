@@ -5635,6 +5635,12 @@ rule stays in the page part.
 | `.field--inline` | forms | The Mods tab's search | The label beside its control; the row keeps one line, and goes under the label on a phone |
 | `.split--wide-rail` | plates | The Mods tab and the mod search page | One column below 64rem; from there a 24rem rail (28rem in a 90rem container) beside the panels |
 | `.section-head--bare` | plates | The Mods tab's installed list | A title row with no band, the band's type kept; tighter on a phone |
+| `.split--halves` | plates | A new API token and how to use it | Two equal halves from a 60rem container |
+| `.setting-rows--flat` | forms | Foreman's general settings | No plates, a hairline between rows, two to a row from 52rem, head beside body from 84rem |
+| `.setting-row--halves` | forms | Public mods | Head and body at equal width from 60rem |
+| `.hint--check` | forms | A checkbox's hints in the game settings | No block margin, indented to the box's label |
+| `.exchange--spaced` | forms | A new token's addresses | A space-4 gap between fields |
+| `.copy-field--stack` | forms | A new token's addresses | On a phone the copy button goes under the field, full width |
 
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
 so:

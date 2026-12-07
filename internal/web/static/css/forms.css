@@ -467,24 +467,24 @@ form.setting-rows > .form-foot {
 
 /* Wide settings forms put groups two to a row (DESIGN 8.15). */
 @container (min-width: 92rem) {
-  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.general-grid) {
+  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.setting-rows--flat) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--space-6);
     align-items: start;
   }
 
-  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.general-grid) > :not(.setting-row) {
+  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.setting-rows--flat) > :not(.setting-row) {
     grid-column: 1 / -1;
   }
 
-  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.general-grid) > .setting-row {
+  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.setting-rows--flat) > .setting-row {
     margin-block-start: var(--space-5);
     padding-block-start: var(--space-5);
     border-block-start: var(--border-width) solid var(--color-line);
   }
 
-  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.general-grid) > .setting-row:is(:nth-of-type(1), :nth-of-type(2)) {
+  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.setting-rows--flat) > .setting-row:is(:nth-of-type(1), :nth-of-type(2)) {
     margin-block-start: 0;
     padding-block-start: 0;
     border-block-start: 0;
@@ -653,6 +653,11 @@ main > h1 + p.hint {
   gap: var(--space-3);
 }
 
+/* More room between its fields (a new token's addresses, DESIGN 7.2). */
+.exchange.exchange--spaced {
+  gap: var(--space-4);
+}
+
 .exchange .field textarea.exchange__value {
   inline-size: 100%;
   max-inline-size: none;
@@ -681,6 +686,21 @@ main > h1 + p.hint {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   text-overflow: clip;
+}
+
+/* On a phone the button goes under the field, as wide as it (a new token's
+   addresses). */
+@media (max-width: 39.99rem) {
+  .copy-field.copy-field--stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .copy-field.copy-field--stack > .button {
+    inline-size: 100%;
+    min-block-size: var(--target-min);
+  }
 }
 
 .copy-field--block {
@@ -815,5 +835,76 @@ main tbody th[scope="row"] .hint {
 
 :is(.field, fieldset) > .hint {
   color: var(--color-text-faint);
+}
+
+/* Two halves from 60rem, the head beside the body at equal width (Public
+   mods). */
+@container (min-width: 60rem) {
+  .panel.setting-row.setting-row--halves {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* A hint under a checkbox lines up with the box's label; the checkbox's
+   1.25rem is in controls.css, and the two must match (the game settings). */
+.hint.hint--check {
+  margin-block: 0;
+  padding-inline-start: calc(1.25rem + var(--space-3));
+}
+
+/* Flat rows: no plates, a hairline between rows, two to a row from 52rem
+   and the head beside the body from 84rem (Foreman's general settings,
+   DESIGN 8.15). No row gap, so the note's padding keeps the hint's gap. */
+form.setting-rows.setting-rows--flat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--space-6);
+  align-items: start;
+}
+
+form.setting-rows.setting-rows--flat > :not(.setting-row) {
+  grid-column: 1 / -1;
+}
+
+form.setting-rows.setting-rows--flat > .setting-row {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-5) 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  align-self: start;
+  border-block-start: var(--border-width) solid var(--color-line);
+}
+
+form.setting-rows.setting-rows--flat > .required-note {
+  margin: 0;
+  padding-block-end: var(--space-3);
+}
+
+form.setting-rows.setting-rows--flat > .form-foot {
+  margin-block-start: 0;
+}
+
+@container (min-width: 52rem) {
+  form.setting-rows.setting-rows--flat {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 84rem) {
+  form.setting-rows.setting-rows--flat > .setting-row {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+}
+
+/* In the game settings' layout a row's body keeps a 60rem measure. */
+@container settings (min-width: 52rem) {
+  .setting-row__body {
+    max-inline-size: 60rem;
+  }
 }
 }

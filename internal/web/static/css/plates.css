@@ -12,6 +12,11 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* A plate's display would show it; a hidden one stays hidden. */
+.panel[hidden] {
+  display: none !important;
+}
+
 /* This one list names the plates, for the frame, the band and the flat narrow
    look. */
 :is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) {
@@ -174,6 +179,13 @@ main > .panel > .facts dd {
 @container (min-width: 80rem) {
   .split {
     grid-template-columns: minmax(0, 1fr) 26rem;
+  }
+}
+
+/* Two equal halves from 60rem (a new token and how to use it). */
+@container (min-width: 60rem) {
+  .split.split--halves {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 

@@ -148,12 +148,6 @@
   list-style: none;
 }
 
-@container (min-width: 60rem) {
-  .panel.setting-row:has(> .setting-row__head #public-mods-shares-heading) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-
 @container (min-width: 56rem) {
   .public-world,
   .public-where {
@@ -263,7 +257,7 @@
   align-items: end;
 }
 
-.audit-filter > .field {
+.audit-filter > .audit-filter__field {
   flex: 1 1 8.5rem;
   min-inline-size: 0;
 }
@@ -277,7 +271,7 @@
 }
 
 /* Both slots are always there, so wrapping moves nothing. */
-.audit-filter > .actions {
+.audit-filter > .audit-filter__actions {
   flex: 0 1 auto;
   min-inline-size: 0;
 }
@@ -549,7 +543,7 @@
     gap: 0;
   }
 
-  .token-card > .facts {
+  .token-card > .token-card__facts {
     display: contents;
   }
 
@@ -596,7 +590,7 @@
     grid-column: 6;
   }
 
-  .token-card > .actions {
+  .token-card > .token-card__actions {
     grid-column: 7;
     grid-row: 1;
     justify-content: flex-end;
@@ -636,7 +630,7 @@
     border-block-start: var(--border-width) solid var(--color-line);
   }
 
-  .token-list--users > .token-card > .facts {
+  .token-list--users > .token-card > .token-card__facts {
     display: contents;
   }
 
@@ -679,7 +673,7 @@
   /* Up to four buttons: they take a row of their own under the facts,
      ending at the end edge, so every row with buttons is as tall and
      Delete sits in the same place in each. */
-  .token-list--users > .token-card > .actions {
+  .token-list--users > .token-card > .token-card__actions {
     grid-column: 1 / -1;
     grid-row: 2;
     justify-content: flex-end;
@@ -703,7 +697,7 @@
     grid-column: 1 / -1;
   }
 
-  .token-create > .field {
+  .token-create > .token-create__name {
     grid-column: 1;
   }
 
@@ -740,12 +734,6 @@
 
 .panel > .token-list > .token-card + .token-card {
   border-block-start: var(--border-width) solid var(--color-line);
-}
-
-/* Outlined only when pointed at, so a column of them does not shout. */
-.token-list .button--risky:not(:hover, :focus-visible) {
-  border-color: transparent;
-  box-shadow: none;
 }
 
 /* Kept in the document, so the radio's description still reads it. */
@@ -820,10 +808,6 @@
 
 .token-created__done > strong {
   color: var(--color-ok);
-}
-
-.token-created .exchange {
-  gap: var(--space-5);
 }
 
 /* Not a control, so no ring. */
@@ -953,47 +937,8 @@
   }
 }
 
-/* DESIGN 8.15 */
-form.general-grid.setting-rows {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0 var(--space-6);
-  align-items: start;
-}
-
-form.general-grid.setting-rows > :not(.setting-row) {
-  grid-column: 1 / -1;
-}
-
-form.general-grid.setting-rows > .setting-row {
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--space-4);
-  margin: 0;
-  padding: var(--space-5) 0;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  align-self: start;
-  border-block-start: var(--border-width) solid var(--color-line);
-}
-
-/* No row gap, so the note's padding keeps the hint's gap; its margin stays 0. */
-form.general-grid.setting-rows > .required-note {
-  margin: 0;
-  padding-block-end: var(--space-3);
-}
-
-form.general-grid.setting-rows > .form-foot {
-  margin-block-start: 0;
-}
-
-@container (min-width: 52rem) {
-  form.general-grid.setting-rows {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
+/* DESIGN 8.15: the general settings' flat rows are .setting-rows--flat in
+   forms.css. */
 /* SPEC 12.10, 23.8 */
 .access-row {
   display: grid;
@@ -1011,19 +956,7 @@ form.general-grid.setting-rows > .form-foot {
   }
 }
 
-@container (min-width: 84rem) {
-  form.general-grid.setting-rows > .setting-row {
-    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
-    gap: var(--space-5);
-  }
-}
-
-/* Token created. */
-@container (min-width: 60rem) {
-  .split.token-created-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
+/* Token created: the split's halves are .split--halves in plates.css. */
 
 .token-use {
   display: grid;
@@ -1031,28 +964,6 @@ form.general-grid.setting-rows > .form-foot {
   gap: var(--space-5);
 }
 
-/* DESIGN 7.2 */
-.token-use .exchange {
-  gap: var(--space-4);
-}
-
-.token-use > .message,
-.token-created .field > .message {
-  max-inline-size: none;
-}
-
-@media (max-width: 39.99rem) {
-  .token-use .copy-field {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-
-  .token-use .copy-field > .button {
-    inline-size: 100%;
-    min-block-size: var(--target-min);
-  }
-}
 
 .scope-cards {
   display: grid;
@@ -1122,12 +1033,6 @@ form.general-grid.setting-rows > .form-foot {
   min-inline-size: 0;
 }
 
-.setting-check > .hint {
-  margin-block: 0;
-  /* The checkbox's 1.25rem in controls.css; the two must match. */
-  padding-inline-start: calc(1.25rem + var(--space-3));
-}
-
 .form-foot > #settings-unsaved {
   display: inline-flex;
   align-items: center;
@@ -1138,10 +1043,6 @@ form.general-grid.setting-rows > .form-foot {
 
 /* So Cancel and Preview changes keep their words whole. */
 @container settings (max-width: 36rem) {
-  .form-foot:has(> #settings-unsaved:not(:empty)) {
-    flex-wrap: wrap;
-  }
-
   .form-foot > #settings-unsaved:not(:empty) {
     flex-basis: 100%;
   }
@@ -1180,13 +1081,9 @@ form.general-grid.setting-rows > .form-foot {
   border-radius: var(--radius-lg);
 }
 
-#connected-heading + .hint,
+#connected-heading + #connected-hint,
 #connected-hint + ul {
   margin-block-start: calc(var(--space-2) - var(--space-5));
-}
-
-.settings > .required-note {
-  padding-inline-start: 0;
 }
 
 #settings-listing,
@@ -1201,7 +1098,6 @@ form.general-grid.setting-rows > .form-foot {
 /* Kept in the form but out of sight, so a save leaves them as they are (DESIGN
    6). */
 .settings > fieldset[hidden],
-.settings-main > section.panel[hidden],
 form.settings[hidden] {
   display: none !important;
 }
@@ -1272,12 +1168,6 @@ form.settings[hidden] {
 
   .settings-layout:not(:has(> .settings-note)) > .settings-aside {
     grid-row: 1 / -1;
-  }
-}
-
-@container settings (min-width: 52rem) {
-  .settings-main .setting-row__body {
-    max-inline-size: 60rem;
   }
 }
 }
