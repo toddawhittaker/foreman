@@ -577,7 +577,7 @@ func (c *Controller) runOneOff(ctx context.Context, name string, spec docker.Con
 			return c.previewStopped(ctx)
 		case err != nil:
 			return err
-		case cont.State.Status == "exited" || cont.State.Status == "dead":
+		case cont.State.Status == docker.StatusExited || cont.State.Status == docker.StatusDead:
 			if cont.State.ExitCode == 0 && !cont.State.OOMKilled {
 				return nil
 			}

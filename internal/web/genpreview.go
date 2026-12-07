@@ -243,20 +243,15 @@ func (s *server) handleGeneratePreview(w http.ResponseWriter, r *http.Request, u
 		view.Token, err = s.drawPreview(w, r, u, req, key, all, f.Name, view.Seed)
 	}
 	if err == nil {
-		counted := s.previews.countedPlanets(u.ID, key)
-		if e, ok := s.previews.entry(view.Token, u.ID); ok {
-			view.Drawn = e.planets
-		}
-		for _, planet := range view.Drawn {
-			if counted[planet] {
-				view.Counted = append(view.Counted, planet)
-			}
-		}
+		// One copy of the preview answers all three, so a preview dropped
+		// between reads can never give a half-filled view.
+		e, _ := s.previews.entry(view.Token, u.ID)
+		view.Drawn, view.Counted = e.planets, e.counted(key)
 		for _, planet := range planets {
 			n := catPlanetName(f.cat, planet)
 			view.Pictures = append(view.Pictures, PreviewPicture{Planet: planet, Name: n.Name, Foreign: n.Foreign, Path: pictureURL(view.Token, planet)})
 			// Only a world's own mods can leave the start outside the map.
-			if s.previews.oneColor(view.Token, u.ID, planet) {
+			if e.flat[planet] {
 				view.OneColor = append(view.OneColor, n)
 			}
 		}

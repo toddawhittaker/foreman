@@ -18,12 +18,12 @@
     {{- range .Users}}
     <li id="user-{{.ID}}" class="token-card">
       <h3 class="token-card__title inline-row"><span class="ident">{{.Username}}</span>{{if .Me}} <span class="badge">{{t "users.you"}}</span>{{end}}{{if .Blocked}} <span class="badge" id="user-blocked-{{.ID}}">{{t "users.blocked"}}</span>{{end}}</h3>
-      <dl class="facts facts--inline">
+      <dl class="facts facts--inline token-card__facts">
         <div class="token-card__kind"><dt>{{t "users.fact.kind"}}</dt><dd>{{msg .KindWord}}</dd></div>
         <div class="token-card__created"><dt>{{t "users.fact.created"}}</dt><dd><time datetime="{{isoTime .Created}}">{{day .Created}}</time></dd></div>
       </dl>
       {{- if or .Renamable (not .Me)}}
-      <div class="actions">
+      <div class="actions token-card__actions">
         {{- if .Renamable}}
         <a href="{{.RenamePath}}" class="button" id="act-user-rename-{{.ID}}" aria-label="{{t "users.rename.name" "name" .Username}}">{{t "users.rename"}}</a>
         {{- end}}

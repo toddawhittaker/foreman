@@ -91,12 +91,8 @@ func (s *Store) UpdateWebhook(ctx context.Context, w Webhook, sealedURL []byte, 
 	if err != nil {
 		return fmt.Errorf("update webhook: %w", err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("update webhook: %w", err)
-	}
-	if n == 1 {
-		return nil
+	if done, err := affected(res, "update webhook"); err != nil || done {
+		return err
 	}
 	var exists bool
 	if err := s.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM webhooks WHERE id = ?)", w.ID).Scan(&exists); err != nil {
@@ -161,8 +157,8 @@ func (s *Store) DeleteWebhook(ctx context.Context, id int64) error {
 	if err != nil {
 		return fmt.Errorf("delete webhook: %w", err)
 	}
-	if n, err := res.RowsAffected(); err == nil && n == 0 {
-		return ErrNoWebhook
+	if found, err := affected(res, "delete webhook"); err != nil || found {
+		return err
 	}
-	return nil
+	return ErrNoWebhook
 }

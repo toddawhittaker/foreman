@@ -260,7 +260,7 @@ func (ic starMapIcons) icon(l mapgen.Location) string {
 		return ""
 	}
 	if l.HasIcon && ic.world != "" {
-		return PathWorlds + "/" + ic.world + "/icons/starmap/" + l.Name + ".png"
+		return modIconPath(ic.world, "starmap", l.Name)
 	}
 	return ""
 }

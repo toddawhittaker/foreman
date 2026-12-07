@@ -119,7 +119,7 @@
   <div class="world-share__head">
     <h2 id="exchange-heading">{{t "mapgen.exchange.heading"}}</h2>
   </div>
-  <div class="world-share__body">
+  <div class="world-share__body exchange-host--short">
     {{template "exchange-string" .}}
   </div>
 </section>
@@ -157,7 +157,7 @@
     {{- end}}
     <div class="field">
       <label for="favorite-name" class="required">{{t "favorites.make.label"}}</label>
-      <div class="inline-row">
+      <div class="inline-row inline-row--one-line">
         <input id="favorite-name" name="favorite_name" type="text" value="{{.FavName}}" required maxlength="{{.MaxFavoriteName}}" autocomplete="off"
           {{- if not .FavError.IsZero}} aria-invalid="true" aria-describedby="favorite-hint favorite-name-error" autofocus{{else}} aria-describedby="favorite-hint"{{end}}>
         <button type="submit" class="button" id="act-favorite">{{t "favorites.make.button"}}</button>

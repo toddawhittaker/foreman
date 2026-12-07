@@ -56,13 +56,13 @@ const (
 )
 
 // settingPublicMods is the public mods switch for reading only; its
-// writes are audited by their callers rather than through setBoolSetting.
+// writes go through setPublicMods, whose callers audit them.
 var settingPublicMods = boolSetting{Name: SettingPublicMods, Default: false}
 
 // publicModsOn reports whether the page is on. A setting that cannot be read
 // counts as off, so a database fault never opens the page.
 func (s *server) publicModsOn(ctx context.Context) bool {
-	return s.readBool(ctx, settingPublicMods)
+	return switchOn(ctx, s.store, settingPublicMods, s.log)
 }
 
 // setPublicMods stores the admin's choice and takes effect at once. The caller

@@ -188,7 +188,9 @@ func (s *server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 	if !s.readForm(w, r) {
 		return
 	}
-	username := strings.TrimSpace(r.PostFormValue("username"))
+	// NFC, as every stored name is, so a decomposed spelling finds the same
+	// user and the same failure count (SPEC 12.12).
+	username := norm.NFC.String(strings.TrimSpace(r.PostFormValue("username")))
 	password := r.PostFormValue("password")
 	client := auth.ClientAddr(r, s.cfg.TrustedProxies)
 
@@ -329,4 +331,121 @@ func clip(s string) string {
 		return s
 	}
 	return string([]rune(s)[:maxLoggedUsername])
+}
+
+// SignInMethods is which sign-in methods a page offers (SPEC 12.7). The
+// zero value is the local-only page.
+type SignInMethods struct {
+	// OIDC offers single sign-on.
+	OIDC bool
+	// NoLocal is set when oidc is on and local is not, so password sign-in
+	// is not offered.
+	NoLocal bool
+}
+
+// OIDCPath is where the single sign-on button goes.
+func (SignInMethods) OIDCPath() string { return PathOIDCStart }
+
+// SignedOutPage confirms that sign-out ended the session (SPEC 12.8). It
+// offers the sign-in methods that are on, as the sign-in page does.
+type SignedOutPage struct {
+	SignInMethods
+}
+
+// SignInPage is the local-account sign-in form (SPEC 12.3, 12.4).
+type SignInPage struct {
+	// Username refills the field after a failed attempt. The password is
+	// never sent back.
+	Username      string
+	UsernameError i18n.Msg
+	PasswordError i18n.Msg
+	// Next is the page to return to after signing in; empty means home
+	// (SPEC 14.17). It has already passed returnPath.
+	Next string
+	// RateLimited replaces the field errors with a message to wait
+	// (SPEC 12.4). RetryAfter is how long; zero means unknown.
+	RateLimited bool
+	RetryAfter  time.Duration
+	// Busy replaces the field errors with a message to try again shortly:
+	// too many password checks were already running.
+	Busy bool
+	// The page then has no password form when NoLocal is set.
+	SignInMethods
+}
+
+// SetupPage creates the first admin account on first run (SPEC 12.3).
+type SetupPage struct {
+	Username      string
+	UsernameError i18n.Msg
+	PasswordError i18n.Msg
+	ConfirmError  i18n.Msg
+	// MinPasswordLength, when above zero, is shown as a hint on the
+	// password field.
+	MinPasswordLength int
+}
+
+func (SignedOutPage) templateName() string { return "signedout" }
+
+func (SignInPage) templateName() string { return "signin" }
+
+func (SetupPage) templateName() string { return "setup" }
+
+// signInMethods says which sign-in methods are on.
+func (s *server) signInMethods() SignInMethods {
+	return SignInMethods{OIDC: s.cfg.AuthOIDC, NoLocal: s.cfg.AuthOIDC && !s.cfg.AuthLocal}
+}
+
+func (s *server) signInPage(p SignInPage) SignInPage {
+	p.SignInMethods = s.signInMethods()
+	return p
+}
+
+func (s *server) signedOutPage() SignedOutPage {
+	return SignedOutPage{s.signInMethods()}
+}
+
+func (p SignInPage) hasErrors() bool { return p.RateLimited || p.Busy || len(p.Problems()) > 0 }
+
+func (p SetupPage) hasErrors() bool { return len(p.Problems()) > 0 }
+
+// Problems lists the field errors in the order the fields appear.
+func (p SignInPage) Problems() []Problem {
+	if p.RateLimited || p.Busy {
+		return nil
+	}
+	return problems(
+		Problem{"username", p.UsernameError},
+		Problem{"password", p.PasswordError},
+	)
+}
+
+// RateLimitMessage says how long to wait before trying to sign in again.
+func (p SignInPage) RateLimitMessage() i18n.Msg {
+	if p.RetryAfter <= 0 {
+		return i18n.M("accounts.signin.ratelimited.unknown")
+	}
+	m := int((p.RetryAfter + time.Minute - 1) / time.Minute)
+	return i18n.M("accounts.signin.ratelimited.minutes", "count", m)
+}
+
+// Problems lists the field errors in the order the fields appear.
+func (p SetupPage) Problems() []Problem {
+	return problems(
+		Problem{"username", p.UsernameError},
+		Problem{"password", p.PasswordError},
+		Problem{"confirm", p.ConfirmError},
+	)
+}
+
+// PasswordDescribedBy lists the ids of the password field's hint and
+// error, whichever are shown.
+func (p SetupPage) PasswordDescribedBy() string {
+	var ids []string
+	if p.MinPasswordLength > 0 {
+		ids = append(ids, "password-hint")
+	}
+	if !p.PasswordError.IsZero() {
+		ids = append(ids, "password-error")
+	}
+	return strings.Join(ids, " ")
 }

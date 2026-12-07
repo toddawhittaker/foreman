@@ -500,4 +500,250 @@ td > a:not(.button) {
 .button-slot {
   visibility: hidden;
 }
+
+/* A row of actions beside a name in a table row: snug buttons, smaller words
+   in a middling container, labels that may wrap in a narrow one (the Mods
+   list, DESIGN 8.11). */
+.row-actions--compact .button:not(.row-menu__toggle) {
+  padding-inline: var(--space-3);
+}
+
+@container (min-width: 18rem) and (max-width: 36rem) {
+  .row-actions--compact .button:not(.row-menu__toggle) {
+    font-size: var(--text-sm);
+  }
+}
+
+@container (max-width: 36rem) {
+  .row-actions--compact .button {
+    white-space: normal;
+  }
+}
+
+/* A quiet cross that takes something out and destroys nothing: never as
+   heavy as the action beside it, inside a 44 px target (the mod plan). */
+.button--icon.button--dismiss,
+.button--icon.button--dismiss:hover {
+  --icon: var(--i-close);
+}
+
+.button--icon.button--dismiss {
+  position: relative;
+  isolation: isolate;
+  min-block-size: var(--target-min);
+  block-size: var(--target-min);
+  margin-block: calc(-1 * var(--space-2));
+  color: var(--color-text);
+}
+
+.button--icon.button--dismiss:hover {
+  color: var(--color-heading);
+  background: transparent;
+  border-color: transparent;
+}
+
+.button--icon.button--dismiss::after {
+  content: "";
+  position: absolute;
+  inset: var(--space-2);
+  z-index: -1;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius);
+  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+  background: var(--color-surface);
+  border-color: var(--color-line-strong);
+}
+
+.button--icon.button--dismiss:hover::after {
+  background: var(--color-secondary-hover);
+  border-color: var(--color-line-strong);
+}
+
+.button--icon.button--dismiss::before {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+
+/* Throws work away, so a quiet danger action (DESIGN 7.1); the margin lines it
+   up with the text edge (the mod plan's Clear). */
+.button--quiet.button--quiet-danger {
+  padding-inline: var(--space-3);
+  margin-inline-start: calc(-1 * var(--space-3));
+  border: var(--border-width) solid transparent;
+  color: var(--color-danger-text);
+  text-decoration: none;
+}
+
+.button--quiet.button--quiet-danger:hover {
+  background: var(--color-danger-bg);
+  border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
+}
+
+/* Its buttons as wide as the row (the mod plan's Review). */
+.actions--block .button {
+  inline-size: 100%;
+}
+
+/* Before the list in code, so the keyboard reaches it first; order draws it
+   last, where it sticks. */
+.select-bar {
+  order: 1;
+  position: sticky;
+  inset-block-end: var(--space-4);
+  z-index: 2;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: 0;
+  margin-inline-start: auto;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  background: var(--color-raised);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+
+/* It floats, so it does not take the column's width. */
+.select-bar > .button {
+  flex: 0 1 auto;
+}
+
+/* It keeps its room, so ticking moves nothing below (DESIGN 8.3). */
+.select-bar[hidden] {
+  visibility: hidden;
+}
+
+.select-bar__count {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: 1.75rem;
+  block-size: 1.75rem;
+  padding-inline: var(--space-2);
+  background: var(--color-heading);
+  color: var(--color-surface);
+  border-radius: 2px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.select-bar__count:empty {
+  display: none;
+}
+
+/* Its buttons keep one row at their own width (a favorite's Export and
+   Delete). Set on the parent, as the actions' class is the list's contract. */
+.actions-host--nowrap > .actions {
+  flex-wrap: nowrap;
+}
+
+.actions-host--nowrap > .actions > .button {
+  flex: none;
+}
+
+/* Its buttons share the row evenly at a wide window (a world card). */
+@media (min-width: 64rem) {
+  .actions--even .button {
+    inline-size: auto;
+    min-inline-size: 5.5rem;
+    white-space: nowrap;
+  }
+}
+
+/* A table row's actions (snapshots): full-width buttons on a narrow card, one
+   row at the end from 30rem, then at the start from 48rem. */
+@container (max-width: 30rem) {
+  .row-actions--card {
+    gap: var(--space-3);
+  }
+
+  .row-actions--card .button {
+    flex: 1 1 auto;
+  }
+
+  .row-actions--card .button--icon {
+    flex: none;
+  }
+}
+
+@container (min-width: 30.0625rem) {
+  .row-actions--card {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+}
+
+@container (min-width: 48rem) {
+  .row-actions--card {
+    justify-content: flex-start;
+  }
+}
+
+/* A quiet button with no inline padding, flush with the text (copy the join
+   address). */
+.button--quiet.button--flush {
+  padding-inline: 0;
+}
+
+/* A hidden button that keeps its room, so nothing moves when it shows (the
+   chat's Jump to newest). */
+.button.button--keep-room[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+}
+
+/* A button that floats over content, lifted by a shadow (the Console's Jump
+   to newest). */
+.button--float:not(:active) {
+  box-shadow: var(--shadow-pop);
+}
+
+/* A row's actions in a tray under it: tighter, and never widening the row
+   (a player's actions). */
+.actions.actions--tray {
+  contain: inline-size;
+  gap: var(--space-2);
+  padding-block: var(--space-2) var(--space-3);
+}
+
+/* A count drawn as a small chip inside a button (Update all). */
+.count.count--chip {
+  padding: 0 var(--space-2);
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: 2px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.54;
+}
+
+/* Forced colours drop the mask's painted fill, so it takes the button text's
+   colour. */
+@media (forced-colors: active) {
+  .button--icon::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
+
+/* Icon buttons joined into one bordered group (the large view's zoom). */
+.icon-buttons--joined > .icon-button {
+  border: 0;
+  border-radius: 0;
+}
+
+.icon-buttons--joined > .icon-button + .icon-button {
+  border-inline-start: var(--border-width) solid var(--color-line);
+}
+
+/* An icon button that carries a word: a pill as wide as its text (the large
+   view's Starmap). */
+.icon-button.icon-button--pill {
+  inline-size: auto;
+  padding-inline: var(--space-2);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
 }

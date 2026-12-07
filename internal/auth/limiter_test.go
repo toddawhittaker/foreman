@@ -189,10 +189,10 @@ func TestLimiterMemoryIsBounded(t *testing.T) {
 		t.Errorf("addrs: %d entries", n)
 	}
 	// The oldest were evicted, the newest kept.
-	if _, ok := l.users.byKey["user0"]; ok {
+	if _, ok := l.users.byKey[userKey("user0")]; ok {
 		t.Error("oldest entry was kept")
 	}
-	if _, ok := l.users.byKey["user999"]; !ok {
+	if _, ok := l.users.byKey[userKey("user999")]; !ok {
 		t.Error("newest entry was evicted")
 	}
 }
@@ -211,15 +211,27 @@ func TestLimiterExpiredEntriesAreDropped(t *testing.T) {
 	}
 }
 
-// The store compares usernames with SQLite NOCASE, which folds ASCII A to Z
-// only. The limiter key must fold the same way, so names the database treats
-// as different accounts never share a key.
-func TestUserKeyFoldsASCIIOnly(t *testing.T) {
-	if userKey("Kate") != userKey("kate") {
-		t.Error(`"Kate" and "kate" should share a key`)
+// The store treats two names as one user when they match after NFC and
+// Unicode case folding (SPEC 12.12). The limiter key must match exactly
+// that rule, so one user's failures share a key whatever case or form
+// is typed, and two different users never share one.
+func TestUserKeyMatchesTheStoresNameRule(t *testing.T) {
+	same := [][2]string{
+		{"Kate", "kate"},
+		{"\u212aate", "kate"}, // the Kelvin sign folds to k, as strings.EqualFold says
+		{"Émile", "émile"},
+		{"Émile", "E\u0301mile"}, // NFD
+		{" ÉMILE ", "émile"},
 	}
-	if userKey("Kate") == userKey("kate") {
-		t.Error("the Kelvin sign must not share a key with ASCII k")
+	for _, p := range same {
+		if userKey(p[0]) != userKey(p[1]) {
+			t.Errorf("%q and %q should share a key", p[0], p[1])
+		}
+	}
+	for _, p := range [][2]string{{"kate", "katie"}, {"émile", "emile"}, {"ſam", "sam"}} {
+		if userKey(p[0]) == userKey(p[1]) {
+			t.Errorf("%q and %q must not share a key", p[0], p[1])
+		}
 	}
 }
 

@@ -195,7 +195,11 @@ with the expected save and mods. The epic's check has two parts:
   image variables the Makefile's `GAME_GO_TEST` sets.
 - **The smoke run, `make e2e-game`.** It drives the real 2.1 image from a
   phone through start, players, restart, stop, and a switch to another
-  world and back. It takes a few minutes.
+  world and back, then runs the flows in `e2e/game/flows.spec.ts`:
+  Generate, Clone, a game setting, `set_new_map`, and a 1.1 world, each
+  started and checked over RCON. It needs the pinned 1.1 and 2.1 images
+  and takes a few minutes. `E2E_GAME_ARGS` passes Playwright arguments,
+  so `make e2e-game E2E_GAME_ARGS=flows.spec.ts` runs one spec.
 
 The full `make test-game` (about an hour, with the resource tests) runs
 once before each release instead (see "Releases"). Re-running the

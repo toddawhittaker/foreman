@@ -122,3 +122,51 @@ func TestNewestDeps(t *testing.T) {
 		t.Errorf("NewestDeps(1.1) = %v, want nil", got)
 	}
 }
+
+// The two clash rules SPEC 9.2 and 9.7 name, said the same way by the
+// resolver and by the caution before planning: a mod that needs a Space
+// Age mod while Space Age is off, and a world mod that marks the new mod
+// incompatible.
+func TestClashRulesInResolveAndClashes(t *testing.T) {
+	vanilla := World{GameVersion: game}
+	sa := World{GameVersion: game, SpaceAge: true}
+	k2 := func(w World, enabled bool) World {
+		w.Mods = []world.InstalledMod{installed("k2", "1.0.0", enabled, "! se")}
+		return w
+	}
+	tests := []struct {
+		name      string
+		w         World
+		deps      []string
+		inResolve []Conflict
+		inClashes []Conflict
+	}{
+		{"needs space-age, Space Age off", vanilla, []string{"space-age"},
+			[]Conflict{{Code: ConflictSpaceAgeOff, Mod: "se", Other: "space-age"}},
+			[]Conflict{{Code: ConflictSpaceAgeOff, Mod: "se", Other: "space-age"}}},
+		{"needs quality unordered, Space Age off", vanilla, []string{"~ quality"},
+			[]Conflict{{Code: ConflictSpaceAgeOff, Mod: "se", Other: "quality"}},
+			[]Conflict{{Code: ConflictSpaceAgeOff, Mod: "se", Other: "quality"}}},
+		{"needs space-age, Space Age on", sa, []string{"space-age"}, nil, nil},
+		{"recommends space-age, Space Age off", vanilla, []string{"(?) space-age"}, nil, nil},
+		{"enabled world mod marks it incompatible", k2(vanilla, true), nil,
+			[]Conflict{{Code: ConflictIncompatible, Mod: "k2", Other: "se"}},
+			[]Conflict{{Code: ConflictIncompatible, Mod: "se", Other: "k2"}}},
+		{"disabled world mod marks it incompatible", k2(vanilla, false), nil, nil, nil},
+		{"it marks an enabled world mod incompatible", k2(vanilla, true), []string{"! k2"},
+			[]Conflict{{Code: ConflictIncompatible, Mod: "k2", Other: "se"}, {Code: ConflictIncompatible, Mod: "se", Other: "k2"}},
+			[]Conflict{{Code: ConflictIncompatible, Mod: "se", Other: "k2"}}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			p := portal{"se": {rel("1.0.0", "2.0", tc.deps...)}, "k2": {rel("1.0.0", "2.0", "! se")}}
+			plan := resolve(t, p, tc.w, Request{Kind: KindInstall, Names: []string{"se"}})
+			if !slices.Equal(conflictKeys(plan.Conflicts), conflictKeys(tc.inResolve)) {
+				t.Errorf("Resolve conflicts %+v, want %+v", plan.Conflicts, tc.inResolve)
+			}
+			if got := Clashes(tc.w, nil, "se", tc.deps); !slices.Equal(conflictKeys(got), conflictKeys(tc.inClashes)) {
+				t.Errorf("Clashes %+v, want %+v", got, tc.inClashes)
+			}
+		})
+	}
+}

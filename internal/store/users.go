@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 	"modernc.org/sqlite"
@@ -33,6 +35,11 @@ var ErrAdminExists = errors.New("store: an admin already exists")
 
 // ErrUsernameTaken is returned when a username is already in use, ignoring case.
 var ErrUsernameTaken = errors.New("store: username taken")
+
+// ErrAmbiguousName is returned when two users' names are the same under
+// NameKey, which only a database from before names were folded can hold.
+// Nobody signs in under such a name until an admin renames one of them.
+var ErrAmbiguousName = errors.New("store: two users share this name")
 
 // ErrNotLinkable is returned by LinkOIDC when the user has a password or
 // is already linked (SPEC 12.7).
@@ -121,39 +128,102 @@ func (s *Store) insertUser(ctx context.Context, what, username, query string, ar
 }
 
 // nameFree returns ErrUsernameTaken when a user other than except has a
-// name equal to name under Unicode case folding of the NFC forms. The
-// unique index folds only ASCII (COLLATE NOCASE), so without this "Émile"
-// and "émile" could be two users (SPEC 12.12). The users table is small,
-// so reading every name is cheap.
-func nameFree(ctx context.Context, tx *sql.Tx, name string, except int64) (err error) {
-	rows, err := tx.QueryContext(ctx, "SELECT username FROM users WHERE id <> ?", except)
+// name that is the same as name under sameName. The unique index folds
+// only ASCII (COLLATE NOCASE), so without this "Émile" and "émile" could
+// be two users (SPEC 12.12).
+func nameFree(ctx context.Context, tx *sql.Tx, name string, except int64) error {
+	_, found, err := userIDByName(ctx, tx, "check username", name, except)
 	if err != nil {
-		return fmt.Errorf("check username: %w", err)
+		return err
 	}
-	defer func() {
-		if cerr := rows.Close(); err == nil && cerr != nil {
-			err = fmt.Errorf("check username: %w", cerr)
-		}
-	}()
-	want := norm.NFC.String(name)
-	for rows.Next() {
-		var have string
-		if err := rows.Scan(&have); err != nil {
-			return fmt.Errorf("check username: %w", err)
-		}
-		if strings.EqualFold(norm.NFC.String(have), want) {
-			return ErrUsernameTaken
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("check username: %w", err)
+	if found {
+		return ErrUsernameTaken
 	}
 	return nil
 }
 
-// UserByUsername finds a user by name, ignoring case.
+// sameName reports whether two usernames name one user: their NameKeys
+// are equal (SPEC 12.12). Uniqueness and lookup by name both use it, so a
+// name refused as taken always finds the user who has it.
+func sameName(a, b string) bool {
+	return NameKey(a) == NameKey(b)
+}
+
+// NameKey is the form two usernames share exactly when they name one user:
+// NFC, then each letter mapped to one member of its simple case-folding
+// orbit. A letter folds only to letters on its own side of ASCII, so a
+// non-ASCII letter that folds to an ASCII one (the long s, ſ) never makes
+// a name match an ASCII name: "ſam" is not "sam" (SPEC 12.12). The sign-in
+// limiter keys its per-name counts by it too.
+func NameKey(name string) string {
+	return strings.Map(foldRune, norm.NFC.String(name))
+}
+
+// foldRune is the smallest rune in r's simple case-folding orbit that is
+// on the same side of ASCII as r.
+func foldRune(r rune) rune {
+	ascii := r < utf8.RuneSelf
+	least := r
+	for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+		if (f < utf8.RuneSelf) == ascii {
+			least = min(least, f)
+		}
+	}
+	return least
+}
+
+// userIDByName finds the id of a user other than except whose name is the
+// same as name under sameName. The users table is small, so reading every
+// name is cheap.
+func userIDByName(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, what, name string, except int64) (match int64, found bool, err error) {
+	rows, err := q.QueryContext(ctx, "SELECT id, username FROM users WHERE id <> ?", except)
+	if err != nil {
+		return 0, false, fmt.Errorf("%s: %w", what, err)
+	}
+	defer func() {
+		if cerr := rows.Close(); err == nil && cerr != nil {
+			err = fmt.Errorf("%s: %w", what, cerr)
+		}
+	}()
+	for rows.Next() {
+		var (
+			id   int64
+			have string
+		)
+		if err := rows.Scan(&id, &have); err != nil {
+			return 0, false, fmt.Errorf("%s: %w", what, err)
+		}
+		if !sameName(have, name) {
+			continue
+		}
+		if found {
+			// A database from before names were folded can hold two such
+			// users; picking one could sign a person in as the other.
+			return 0, false, fmt.Errorf("%s: %w", what, ErrAmbiguousName)
+		}
+		match, found = id, true
+	}
+	if err := rows.Err(); err != nil {
+		return 0, false, fmt.Errorf("%s: %w", what, err)
+	}
+	return match, found, nil
+}
+
+// UserByUsername finds a user by name under sameName, the rule uniqueness
+// uses (SPEC 12.12). An exact match, ignoring ASCII case, wins first, as it
+// always has.
 func (s *Store) UserByUsername(ctx context.Context, username string) (User, bool, error) {
-	return s.queryUser(ctx, "SELECT "+userColumns+" FROM users WHERE username = ?", username)
+	u, found, err := s.queryUser(ctx, "SELECT "+userColumns+" FROM users WHERE username = ?", username)
+	if err != nil || found {
+		return u, found, err
+	}
+	id, found, err := userIDByName(ctx, s.db, "look up user", username, 0)
+	if err != nil || !found {
+		return User{}, false, err
+	}
+	return s.UserByID(ctx, id)
 }
 
 // UserByID finds a user by id.
@@ -183,11 +253,9 @@ func (s *Store) LinkOIDC(ctx context.Context, id int64, issuer, subject string) 
 	if err != nil {
 		return fmt.Errorf("link oidc subject: %w", err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("link oidc subject: %w", err)
-	}
-	if n == 0 {
+	if linked, err := affected(res, "link oidc subject"); err != nil {
+		return err
+	} else if !linked {
 		return ErrNotLinkable
 	}
 	return nil
@@ -230,11 +298,7 @@ func (s *Store) DeleteUser(ctx context.Context, id, by int64) (found bool, err e
 	if err != nil {
 		return false, fmt.Errorf("delete user: %w", err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("delete user: %w", err)
-	}
-	return n > 0, nil
+	return affected(res, "delete user")
 }
 
 // byActiveAdmin is the condition, with by's id as its one argument, that
@@ -355,11 +419,9 @@ func (s *Store) SetPasswordEndSessions(ctx context.Context, id int64, hash strin
 		if err != nil {
 			return fmt.Errorf("set password: %w", err)
 		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("set password: %w", err)
-		}
-		if n == 0 {
+		if found, err := affected(res, "set password"); err != nil {
+			return err
+		} else if !found {
 			return fmt.Errorf("set password: no user with id %d", id)
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ?", id); err != nil {
@@ -396,11 +458,7 @@ func swapPasswordHash(ctx context.Context, tx *sql.Tx, id int64, old, hash strin
 	if err != nil {
 		return false, fmt.Errorf("swap password hash: %w", err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("swap password hash: %w", err)
-	}
-	return n > 0, nil
+	return affected(res, "swap password hash")
 }
 
 func isUniqueViolation(err error) bool {

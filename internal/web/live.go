@@ -125,6 +125,8 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 		missed, recheck = true, time.After(goneRecheck)
 		return false
 	}
+	// The loop ends at a return, or at a break when the world is gone.
+loop:
 	for {
 		if changed {
 			if reread {
@@ -138,9 +140,7 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 				case err == nil:
 					sum = fresh
 				case errors.Is(err, fs.ErrNotExist):
-					// The page loads again, to show what a page load would.
-					_ = out.reload(s.goneSentence(r.Context(), sum.ID))
-					return
+					break loop
 				case !warned:
 					// The page goes on with the row it has.
 					s.log.Warn("read the live Server page's world again", "world", sum.ID, "error", err)
@@ -173,8 +173,7 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 			// A delete wakes every stream too, so its world's page loads
 			// again soon after.
 			if gone() {
-				_ = out.reload(s.goneSentence(r.Context(), sum.ID))
-				return
+				break loop
 			}
 			results, reread = s.runs.watch(), true
 			// A rename changes the world's own row (SPEC 16.3).
@@ -194,18 +193,19 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 			// the heartbeat looks for it, cheaply, without reading the
 			// world (SPEC 17.9).
 			if gone() {
-				_ = out.reload(s.goneSentence(r.Context(), sum.ID))
-				return
+				break loop
 			}
 			changed = false
 		case <-recheck:
 			if gone() {
-				_ = out.reload(s.goneSentence(r.Context(), sum.ID))
-				return
+				break loop
 			}
 			changed = false
 		}
 	}
+	// The world is gone: the page loads again, to show what a page load
+	// would.
+	_ = out.reload(s.goneSentence(r.Context(), sum.ID))
 }
 
 // streamWorld reads a live Server page's world again; tests count the reads.
@@ -257,7 +257,7 @@ func goneErr(err error) bool {
 // web started there has not ended. Only a stream that watches the world
 // asks the controller, which keeps a record of every world asked about.
 func (s *server) opRunning(id string) bool {
-	if o := s.game.Status(id).Operation; o != nil && !o.Done {
+	if o := s.game.Status(id).Operation; o.Running() {
 		return true
 	}
 	return s.runs.state(id).Running
@@ -564,11 +564,34 @@ func (l *liveStream) sayToasts(p *ServerPage, say i18n.Msg) i18n.Msg {
 	return join(done[0], append(done[1:], say)...)
 }
 
-// send writes each region of p that changed since the last send. A new
-// result, or else a new state, also goes to #announcer (DESIGN 7.5). A
-// failed result stays on the page, so it must not silence the state
-// changes after it.
+// The events a live send writes besides the regions.
+const (
+	toastEvent    = "toast"
+	announceEvent = "announce"
+	movedEvent    = "moved"
+)
+
+// liveUpdate is what one send says besides the regions: the page with its
+// new toasts, the sentence for #announcer, whether the mods notice asks
+// again, and whether the page follows a switch.
+type liveUpdate struct {
+	page    ServerPage
+	say     i18n.Msg
+	recheck bool
+	moved   bool
+}
+
+// send writes each region of p that changed since the last send, and what
+// next says goes with them.
 func (l *liveStream) send(p ServerPage) error {
+	return l.write(l.next(p))
+}
+
+// next works out what the send of p says, and notes it as said; it writes
+// nothing. A new result, or else a new state, goes to #announcer (DESIGN
+// 7.5). A failed result stays on the page, so it must not silence the
+// state changes after it.
+func (l *liveStream) next(p ServerPage) liveUpdate {
 	p.Live = true
 	result := l.loc.Format(resultAnnouncement(p))
 	var say i18n.Msg
@@ -630,7 +653,13 @@ func (l *liveStream) send(p ServerPage) error {
 		recheck, l.fix = true, fix
 	}
 	l.started, l.state, l.result, l.fail = true, p.Status.State, result, p.failureKey()
+	return liveUpdate{page: p, say: say, recheck: recheck, moved: p.Moved() && !l.moved}
+}
 
+// write sends the regions of u's page that changed since the last send,
+// then u's other events, and flushes them when it wrote any.
+func (l *liveStream) write(u liveUpdate) error {
+	p := u.page
 	wrote := false
 	for _, region := range liveRegions {
 		var b strings.Builder
@@ -649,7 +678,7 @@ func (l *liveStream) send(p ServerPage) error {
 	}
 	// After the regions, so a notice that drops its button finds the
 	// refusal's already on the page to take its focus.
-	if recheck {
+	if u.recheck {
 		// An event with no data is never delivered, so it carries a word.
 		if err := l.event(modsRecheckEvent, "ended"); err != nil {
 			return err
@@ -661,7 +690,7 @@ func (l *liveStream) send(p ServerPage) error {
 		if err := l.render.Fragment(&b, l.loc, p, "server-toast"); err != nil {
 			return err
 		}
-		if err := l.event("toast", b.String()); err != nil {
+		if err := l.event(toastEvent, b.String()); err != nil {
 			return err
 		}
 		if l.toasted != nil {
@@ -671,8 +700,8 @@ func (l *liveStream) send(p ServerPage) error {
 	}
 	// The sentence has an event of its own, so it is never lost when no
 	// region changed with it.
-	if !say.IsZero() {
-		if err := l.event("announce", `<div hx-swap-oob="innerHTML:#announcer">`+html.EscapeString(l.loc.Format(say))+`</div>`); err != nil {
+	if !u.say.IsZero() {
+		if err := l.event(announceEvent, `<div hx-swap-oob="innerHTML:#announcer">`+html.EscapeString(l.loc.Format(u.say))+`</div>`); err != nil {
 			return err
 		}
 		wrote = true
@@ -680,8 +709,8 @@ func (l *liveStream) send(p ServerPage) error {
 	// The world switched away from is no longer the one the Server page
 	// shows, so the page loads again to show the new one (SPEC 7.9). The
 	// sentence goes along, because the reload would drop the announce event.
-	if p.Moved() && !l.moved {
-		if err := l.event("moved", html.EscapeString(l.loc.Format(p.movedSentence()))); err != nil {
+	if u.moved {
+		if err := l.event(movedEvent, html.EscapeString(l.loc.Format(p.movedSentence()))); err != nil {
 			return err
 		}
 		l.moved, wrote = true, true
@@ -695,7 +724,7 @@ func (l *liveStream) send(p ServerPage) error {
 // reload tells the page to load again, saying the sentence after, as it
 // does after a switch (SPEC 7.9).
 func (l *liveStream) reload(say i18n.Msg) error {
-	if err := l.event("moved", html.EscapeString(l.loc.Format(say))); err != nil {
+	if err := l.event(movedEvent, html.EscapeString(l.loc.Format(say))); err != nil {
 		return err
 	}
 	return l.rc.Flush()

@@ -34,7 +34,7 @@
       {{- end}}
       {{- $continue := index $.Page.Continue .ID}}
       {{- if or $continue (index $.Page.Switchable .ID)}}
-      <div class="actions">
+      <div class="actions actions--even worlds__actions">
         {{- /* An Unfinished world's next step is the rest of its set-up, its row's one action so the
              name keeps its room at 320 px; Switch stays on its page (SPEC 5.6, DESIGN 7.1). */}}
         {{- if $continue}}
@@ -66,7 +66,7 @@
         <h2 id="world-{{.ID}}"><a href="{{worldsPath}}/{{.ID}}">{{.Name}}</a> <span class="badge">{{t "worlds.badge.archived"}}</span></h2>
         {{template "world-facts" $.Page.Facts .}}
         {{- /* An archived world's two next steps sit on its row, as Switch does on the live list (SPEC 5.9). */}}
-        <div class="actions">
+        <div class="actions actions--even worlds__actions">
           <a href="{{$.Page.SavesPath .ID}}" class="button" aria-describedby="world-{{.ID}}">{{t "worlds.world.saves"}}</a>
           {{- if not .Newer}}
           <form method="post" action="{{$.Page.UnarchivePath .ID}}" hx-post="{{$.Page.UnarchivePath .ID}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button" id="act-unarchive-{{.ID}}" aria-describedby="world-{{.ID}}">{{t "worlds.world.unarchive.button"}}</button></form>
@@ -84,7 +84,7 @@
 {{define "worlds-head"}}<div class="worlds-head" aria-hidden="true"><span>{{t "worlds.list.col.world"}}</span><span class="worlds-head__facts"><span>{{t "worlds.fact.game_version"}}</span><span>{{t "worlds.fact.space_age"}}</span><span>{{t "worlds.fact.last_played"}}</span><span>{{t "worlds.fact.disk_use"}}</span></span></div>{{end}}
 
 {{- /* A world's facts, shared by the main list and the archived foldout. */}}
-{{define "world-facts"}}<dl class="facts">
+{{define "world-facts"}}<dl class="facts worlds__facts">
   <div><dt>{{t "worlds.fact.game_version"}}</dt><dd>{{if .GameVersion}}<span class="ver"><code>{{.GameVersion}}</code></span>{{else}}{{t "worlds.unknown"}}{{end}}</dd></div>
   <div><dt>{{t "worlds.fact.space_age"}}</dt><dd>{{if .SpaceAge}}{{t "worlds.on"}}{{else}}{{t "worlds.off"}}{{end}}</dd></div>
   <div><dt>{{t "worlds.fact.last_played"}}</dt><dd>{{if .LastPlayedUnknown}}{{t "worlds.unknown_lower"}}{{else if .LastPlayed.IsZero}}{{t "worlds.never"}}{{else}}<time datetime="{{isoTime .LastPlayed}}" data-age-only><span class="nowrap">{{day .LastPlayed}}</span> <span class="nowrap">{{clock .LastPlayed}}</span></time>{{end}}</dd></div>

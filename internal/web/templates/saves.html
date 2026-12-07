@@ -40,7 +40,7 @@
   <p>{{if and .LoadSave (not .LoadMissing)}}{{tHTML "worlds.saves.load.pinned" "file" (code .LoadSave)}}{{else}}{{t "worlds.saves.load.text"}}{{end}}</p>
   <form method="post" action="{{.LoadHref}}" hx-post="{{.LoadHref}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
   {{- end}}
-  <table class="save-list" role="table">
+  <table class="save-list table--snug table--full-rule" role="table">
     <caption>{{t "worlds.saves.caption" "world" .WorldName}}</caption>
     <thead role="rowgroup">
       <tr role="row"><th scope="col" role="columnheader">{{t "worlds.saves.col.name"}}</th><th scope="col" class="num" role="columnheader">{{t "worlds.col.size"}}</th><th scope="col" role="columnheader">{{t "worlds.saves.col.saved"}}</th>{{if not .Newer}}<th scope="col" class="visually-hidden" role="columnheader">{{t "worlds.saves.col.actions"}}</th>{{end}}</tr>
@@ -49,8 +49,8 @@
       {{- range .Rows}}
       <tr role="row"{{if .WorldName}} class="save-row--auto"{{end}}>
         <td role="cell"><div class="save-name inline-row">
-          {{- if .WorldName}}{{/* The link is a flex box (a 44 px target), which drops the space between its children; the span keeps the name and the time as one run of text. */}}<a href="{{.Href}}"><span class="save-label">{{.WorldName}}, {{template "when" .Saved}}</span></a>{{else}}<a href="{{.Href}}">{{.Name}}</a>{{end}}{{if .Loads}} <span class="badge badge--active">{{t "worlds.saves.loads_next"}}</span>{{end}}{{if .WorldName}}{{/* On its own line under the label, so every file name starts at the same left edge (DESIGN 8.3). */}}<span class="save-file">{{.Name}}</span>{{end}}</div></td>
-        <td class="num" role="cell" data-label="{{t "worlds.col.size"}}">{{bytes .Size}}</td>
+          {{- if .WorldName}}{{/* The link is a flex box (a 44 px target), which drops the space between its children; the span keeps the name and the time as one run of text. */}}<a href="{{.Href}}"><span class="save-label">{{.WorldName}}, {{template "when" .Saved}}</span></a>{{else}}<a href="{{.Href}}">{{.Name}}</a>{{end}}{{if .Loads}} <span class="badge badge--active badge--wrap">{{t "worlds.saves.loads_next"}}</span>{{end}}{{if .WorldName}}{{/* On its own line under the label, so every file name starts at the same left edge (DESIGN 8.3). */}}<span class="save-file">{{.Name}}</span>{{end}}</div></td>
+        <td class="num save-size" role="cell" data-label="{{t "worlds.col.size"}}">{{bytes .Size}}</td>
         <td role="cell" data-label="{{t "worlds.saves.col.saved"}}">{{template "when" .Saved}}</td>
         {{- if not $.Page.Newer}}
         {{- /* The buttons name themselves, so their cell has an empty label: the stacked layout adds none. The cell is truly empty when the row has no button, so the phone layout can collapse it. The newest row has an empty LoadValue; with a choice set it offers to clear it, and its button is named for the newest save, as that is what it loads, not its file. The save the running game loaded has no Delete (SPEC 5.11). */}}

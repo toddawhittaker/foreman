@@ -107,11 +107,6 @@ ol.plan-steps > li:not(:last-child)::after {
   overflow-wrap: anywhere;
 }
 
-/* DESIGN 8.11: one order, Disable and Remove in the same place. */
-.mod-actions .button:not(.row-menu__toggle) {
-  padding-inline: var(--space-3);
-}
-
 /* The leading word says the kind, so colour is never the only sign (SPEC 17.4). */
 .mod-flags {
   display: grid;
@@ -416,7 +411,7 @@ ol.plan-steps > li:not(:last-child)::after {
     display: contents;
   }
 
-  .mod-list .mod-actions > .row-menu {
+  .mod-list .mod-actions > .mod-menu {
     grid-column: 2;
     grid-row: 1;
   }
@@ -424,10 +419,6 @@ ol.plan-steps > li:not(:last-child)::after {
   .mod-list .mod-actions > :not(.row-menu) {
     grid-column: 1 / -1;
     justify-self: start;
-  }
-
-  .mod-list .mod-actions .button:not(.row-menu__toggle) {
-    font-size: var(--text-sm);
   }
 }
 
@@ -438,10 +429,6 @@ ol.plan-steps > li:not(:last-child)::after {
     flex-wrap: wrap;
     justify-content: flex-start;
   }
-
-  .mod-list td .mod-actions .button {
-    white-space: normal;
-  }
 }
 
 /* More may wrap to the line's start, so its menu hangs from the whole block. */
@@ -450,11 +437,11 @@ ol.plan-steps > li:not(:last-child)::after {
     position: relative;
   }
 
-  .mod-list td .mod-actions > .row-menu {
+  .mod-list td .mod-actions > .mod-menu {
     position: static;
   }
 
-  .mod-list td .mod-actions .row-menu__panel {
+  .mod-list td .mod-actions .mod-menu__panel {
     inset-inline: 0;
     min-inline-size: 0;
     max-inline-size: none;
@@ -463,28 +450,18 @@ ol.plan-steps > li:not(:last-child)::after {
 }
 
 /* DESIGN 8.11: one order at every width; wide, the plan has its own rail so
-   nothing passes under it. */
-.split.split--mods {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: none;
-  grid-template-rows: none;
-}
-
+   nothing passes under it. The split's own columns are .split--wide-rail in
+   plates.css. */
 .mod-side {
   display: contents;
 }
 
 @media (min-width: 64rem) {
-  .split.split--mods {
-    align-items: start;
-  }
-
   .split--mods > .mod-side {
     grid-column: 2;
     grid-row: 1 / span 3;
   }
 
-  .split--mods > .panel,
   .split--mods > .mod-rail {
     grid-column: 1;
   }
@@ -814,10 +791,6 @@ ol.plan-steps > li:not(:last-child)::after {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-
-  .result-pager .button {
-    padding-inline: var(--space-2);
-  }
 }
 
 .plan-panel {
@@ -935,39 +908,8 @@ ol.plan-steps > li:not(:last-child)::after {
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
-/* Taking a mod out destroys nothing, so the cross is quiet. */
-.button--icon.plan-panel__remove,
-.button--icon.plan-panel__remove:hover {
-  --icon: var(--i-close);
-}
-
-.button--icon.plan-panel__remove:hover {
-  color: var(--color-heading);
-  background: transparent;
-  border-color: transparent;
-}
-
-/* Throws work away, so a quiet danger action (DESIGN 7.1); the margin lines it
-   up with the text edge. */
-.plan-panel__clear .button--quiet {
-  padding-inline: var(--space-3);
-  margin-inline-start: calc(-1 * var(--space-3));
-  border: var(--border-width) solid transparent;
-  color: var(--color-danger-text);
-  text-decoration: none;
-}
-
-.plan-panel__clear .button--quiet:hover {
-  background: var(--color-danger-bg);
-  border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
-}
-
 .plan-panel__go {
   margin: 0;
-}
-
-.plan-panel__go .button {
-  inline-size: 100%;
 }
 
 .mod-rail > summary::before {
@@ -981,7 +923,7 @@ ol.plan-steps > li:not(:last-child)::after {
   mask: var(--i-settings) center / contain no-repeat;
 }
 
-.mod-rail[open]:not([data-wide]) > .split__rail {
+.mod-rail[open]:not([data-wide]) > .mod-rail__body {
   margin-block-start: var(--space-3);
 }
 
@@ -996,29 +938,12 @@ ol.plan-steps > li:not(:last-child)::after {
   }
 }
 
-@media (min-width: 64rem) {
-  .mod-rail .split__rail .actions > .button {
-    flex: none;
-    inline-size: auto;
-  }
-}
 
-
-/* Drawn tighter so heading, count and button share a line at 390 px. */
+/* Drawn tighter so heading, count and button share a line at 390 px; the
+   head's own wrap is .section-head--bare's. */
 @media (max-width: 39.99rem) {
-  .section-head:has(> #mod-update-all) {
-    flex-wrap: nowrap;
-    gap: var(--space-2);
-  }
-
   .section-head:has(> #mod-update-all) > h2 {
     min-inline-size: 0;
-  }
-}
-
-@container (max-width: 17rem) {
-  .section-head:has(> #mod-update-all) {
-    flex-wrap: wrap;
   }
 }
 
@@ -1157,38 +1082,6 @@ ol.plan-steps > li:not(:last-child)::after {
   color: var(--color-heading);
 }
 
-/* Never as heavy as Review, inside a 44 px target. */
-.button--icon.plan-panel__remove {
-  position: relative;
-  isolation: isolate;
-  min-block-size: var(--target-min);
-  block-size: var(--target-min);
-  margin-block: calc(-1 * var(--space-2));
-  color: var(--color-text);
-}
-
-.button--icon.plan-panel__remove::after {
-  content: "";
-  position: absolute;
-  inset: var(--space-2);
-  z-index: -1;
-  border: var(--border-width) solid transparent;
-  border-radius: var(--radius);
-  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
-  background: var(--color-surface);
-  border-color: var(--color-line-strong);
-}
-
-.button--icon.plan-panel__remove:hover::after {
-  background: var(--color-secondary-hover);
-  border-color: var(--color-line-strong);
-}
-
-.button--icon.plan-panel__remove::before {
-  inline-size: 0.875rem;
-  block-size: 0.875rem;
-}
-
 .mods-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1242,24 +1135,10 @@ ol.plan-steps > li:not(:last-child)::after {
   max-inline-size: 44rem;
 }
 
-.mods-bar .mods-find form .field {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin: 0;
-}
-
 .mods-bar .mods-find form .field > label {
   flex: none;
   margin: 0;
   font-weight: 600;
-}
-
-#main .mods-bar .mods-find .inline-row {
-  flex: 1 1 auto;
-  flex-wrap: nowrap;
-  gap: var(--space-2);
-  min-inline-size: 0;
 }
 
 #main .mods-bar .mods-find .inline-row > input[type="search"] {
@@ -1284,11 +1163,6 @@ ol.plan-steps > li:not(:last-child)::after {
    met from 63rem. */
 @media (min-width: 64rem) {
   @container (min-width: 60rem) {
-    .split.split--mods {
-      grid-template-columns: minmax(0, 1fr) 24rem;
-      align-items: stretch;
-    }
-
     .split--mods > .mod-side {
       grid-column: 2;
       grid-row: 1;
@@ -1306,12 +1180,6 @@ ol.plan-steps > li:not(:last-child)::after {
     .mods-bar {
       flex-wrap: nowrap;
     }
-  }
-}
-
-@container (min-width: 90rem) {
-  .split.split--mods {
-    grid-template-columns: minmax(0, 1fr) 28rem;
   }
 }
 
@@ -1384,10 +1252,6 @@ ol.plan-steps > li:not(:last-child)::after {
     flex: 1 1 0;
     justify-content: center;
   }
-
-  .mods-bar .mods-find form .field {
-    flex-wrap: wrap;
-  }
 }
 
 /* A link only by its place, underlined under the pointer. */
@@ -1418,15 +1282,10 @@ a.mod-title:hover {
   grid-column: 1 / -1;
 }
 
-#main section[data-view="installed"].panel > .section-head {
+#main section[data-view="installed"].panel > .mods-installed-head {
   grid-column: 2;
   grid-row: 1;
   align-self: start;
-  min-block-size: 0;
-  margin: 0;
-  padding: 0;
-  background: none;
-  border: 0;
 }
 
 #main section[data-view="installed"].panel > #mod-status {
@@ -1435,18 +1294,10 @@ a.mod-title:hover {
   align-self: center;
 }
 
-#main section[data-view="installed"].panel > .section-head > .section-head__action:not(:empty) {
-  margin-inline-start: var(--space-4);
-}
-
 @container (max-width: 17rem) {
-  #main section[data-view="installed"].panel > :is(.section-head, #mod-status) {
+  #main section[data-view="installed"].panel > :is(.mods-installed-head, #mod-status) {
     grid-column: 1 / -1;
     grid-row: auto;
-  }
-
-  #main section[data-view="installed"].panel > .section-head > .section-head__action:not(:empty) {
-    margin-inline-start: 0;
   }
 }
 
@@ -1494,7 +1345,7 @@ a.mod-title:hover {
   grid-row: 1;
 }
 
-.mods-main > section:has(> #sync-heading) > :is(.sync-reason, #sync-state, .empty) {
+.mods-main > section:has(> #sync-heading) > :is(.sync-reason, #sync-state, .sync-empty) {
   grid-row: 2;
 }
 
@@ -1502,7 +1353,7 @@ a.mod-title:hover {
   grid-row: 3;
 }
 
-.mods-main > section:has(> #sync-heading) > .actions {
+.mods-main > section:has(> #sync-heading) > .sync-actions {
   grid-column: 2;
   margin: 0;
   grid-row: 2 / span 2;
@@ -1515,7 +1366,7 @@ a.mod-title:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .mods-main > section:has(> #sync-heading) > .actions {
+  .mods-main > section:has(> #sync-heading) > .sync-actions {
     grid-column: 1;
     grid-row: 4;
   }

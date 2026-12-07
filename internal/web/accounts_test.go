@@ -427,3 +427,24 @@ func TestUnusableHashLogsUserIDNotName(t *testing.T) {
 		t.Errorf("the log names the user: %s", logs)
 	}
 }
+
+// SPEC 12.4, 12.12: the sign-in form takes a name in NFC or NFD alike. A
+// decomposed "Émile" signs in, and failures under either spelling count
+// against the one name.
+func TestSignInNameIsNormalised(t *testing.T) {
+	hn := newHarness(t, nil)
+	hn.addUser("Émile", testPassword)
+	spellings := []string{"Émile", "Émile"}
+	for i := 0; i < auth.LimitPerUsername; i++ {
+		if rec := hn.post(PathSignIn, signInForm(spellings[i%2], "wrong password")); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d: %d", i, rec.Code)
+		}
+	}
+	for _, name := range spellings {
+		if rec := hn.post(PathSignIn, signInForm(name, testPassword)); rec.Code != http.StatusTooManyRequests {
+			t.Errorf("%q after %d failures across spellings: %d, want 429", name, auth.LimitPerUsername, rec.Code)
+		}
+	}
+	hn.clock.Advance(auth.LimitWindow + time.Minute)
+	hn.wantRedirect(hn.post(PathSignIn, signInForm("Émile", testPassword)), PathServer)
+}

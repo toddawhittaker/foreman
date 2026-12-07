@@ -512,6 +512,45 @@ func TestARefusedRestartIsNoFailure(t *testing.T) {
 	refused(1)
 }
 
+// A busy world or one that is not the active world refuses the restart in
+// its checks, before the game is touched: refused, as the operation metrics
+// count it, not failed (SPEC 7.12, 24.6).
+func TestARestartRefusedBeforeItBeganIsNoFailure(t *testing.T) {
+	for _, err := range []error{world.ErrBusy, game.NotActiveError{Name: "w1"}} {
+		t.Run(err.Error(), func(t *testing.T) {
+			failed := countOutcome(t, telemetry.RestartFailed)
+			refused := countOutcome(t, telemetry.RestartRefused)
+			x := newRig(t, at(3, 0), nightly(1))
+			x.stepAt(at(4, 0))
+			x.g.waitEntered(t)
+			x.g.finish(err)
+			x.waitPhase(PhaseNone)
+			if got := x.emits.all(); len(got) != 1 || got[0].Outcome != notify.RestartRefused || got[0].World.ID != "w1" {
+				t.Errorf("events = %+v, want one refused scheduled restart", got)
+			}
+			failed(0)
+			refused(1)
+		})
+	}
+}
+
+// A forced stop that interrupts the restart once it began is a failure: the
+// game was touched (SPEC 7.12).
+func TestARestartAForcedStopInterruptedFails(t *testing.T) {
+	failed := countOutcome(t, telemetry.RestartFailed)
+	refused := countOutcome(t, telemetry.RestartRefused)
+	x := newRig(t, at(3, 0), nightly(1))
+	x.stepAt(at(4, 0))
+	x.g.waitEntered(t)
+	x.g.finish(game.ErrCancelled)
+	x.waitPhase(PhaseNone)
+	if got := x.emits.all(); len(got) != 1 || got[0].Outcome != notify.RestartFailed {
+		t.Errorf("events = %+v, want one failed scheduled restart", got)
+	}
+	failed(1)
+	refused(0)
+}
+
 // A game that stopped or crashed after the last look makes the restart
 // refuse and do nothing: that ends the day, and is no failure (SPEC 7.12).
 func TestARestartRefusedForAStoppedGameIsNoFailure(t *testing.T) {

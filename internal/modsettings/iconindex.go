@@ -24,8 +24,8 @@ const (
 	// MaxIconSize is the largest icon size, in pixels, an entry may claim:
 	// the reader refuses a picture over 4096 by 4096 anyway.
 	MaxIconSize = 4096
-	// maxModNameLen is the longest mod name Foreman accepts, the same as
-	// internal/world: <name>_<version>.zip must fit a 255-byte file name.
+	// maxModNameLen is the longest mod name Foreman accepts:
+	// <name>_<version>.zip must fit a 255-byte file name.
 	maxModNameLen = 200
 )
 
@@ -211,7 +211,7 @@ func splitIconPath(p string) (mod, rest string, ok bool) {
 	}
 	// The prefix ends at the first "__/", so a mod name may end in "_".
 	mod, rest, found := strings.Cut(p[2:], "__/")
-	if !found || !validIconModName(mod) || builtInMods[mod] {
+	if !found || !ValidModName(mod) || builtInMods[mod] {
 		return "", "", false
 	}
 	if strings.Contains(rest, `\`) {
@@ -230,9 +230,11 @@ func splitIconPath(p string) (mod, rest string, ok bool) {
 	return mod, rest, true
 }
 
-// validIconModName is the rule internal/world.ValidModName applies to a mod
-// name, repeated here because that package imports this one.
-func validIconModName(name string) bool {
+// ValidModName refuses a mod name that could leave the mods folder, hide
+// itself, look like a leftover of an interrupted write, or carry control
+// characters. It lives here, the leaf package, so internal/world, which
+// imports this one, uses the same rule.
+func ValidModName(name string) bool {
 	if name == "" || len(name) > maxModNameLen || strings.HasPrefix(name, ".") {
 		return false
 	}

@@ -63,9 +63,13 @@ func objectMarker(file, kind, name, text string) string {
 // object is a kind from iconKinds and a name from protoNameRE.
 var markerRE = regexp.MustCompile(`<span class="rt-obj" data-wiki="([A-Za-z0-9_]+)"(?: data-obj="([a-z-]+)/([a-z0-9_-]+)")?>([^<]*)</span>`)
 
+// ModIconPath is the address of one object's icon in a world's mods; name
+// ends in ".png". The web server routes it.
+const ModIconPath = "/worlds/{id}/icons/{kind}/{name}"
+
 // ShowModIcons replaces each object marker whose object has an icon in the
 // world's mods with an image Foreman serves itself, from
-// /worlds/{worldID}/icons/{kind}/{name}.png. The alt text is the object's
+// ModIconPath. The alt text is the object's
 // name, which text.js swaps in when the image does not load. A
 // marker with no icon in idx stays as it is, for ShowWikiIcons and then the
 // plain name (SPEC 14.6, 14.10). Run it before ShowWikiIcons.
@@ -73,7 +77,7 @@ func ShowModIcons(page []byte, worldID string, idx IconIndex) []byte {
 	if idx.Len() == 0 {
 		return page
 	}
-	base := "/worlds/" + html.EscapeString(url.PathEscape(worldID)) + "/icons/"
+	id := html.EscapeString(url.PathEscape(worldID))
 	return markerRE.ReplaceAllFunc(page, func(m []byte) []byte {
 		sub := markerRE.FindSubmatch(m)
 		if len(sub[2]) == 0 {
@@ -83,7 +87,8 @@ func ShowModIcons(page []byte, worldID string, idx IconIndex) []byte {
 		if _, ok := idx.Lookup(kind, name); !ok {
 			return m
 		}
-		return []byte(`<img class="rt-obj-icon" src="` + base + kind + "/" + name + `.png" alt="` + string(sub[4]) + `" loading="lazy">`)
+		src := strings.NewReplacer("{id}", id, "{kind}", kind, "{name}", name+".png").Replace(ModIconPath)
+		return []byte(`<img class="rt-obj-icon" src="` + src + `" alt="` + string(sub[4]) + `" loading="lazy">`)
 	})
 }
 

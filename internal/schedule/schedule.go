@@ -510,7 +510,7 @@ func (s *Scheduler) wait(ctx context.Context, first bool) time.Duration {
 		s.mu.Unlock()
 		return pollIdle
 	}
-	busy := st.Operation != nil && !st.Operation.Done
+	busy := st.Operation.Running()
 	names, err := s.online(ctx, id)
 	now := s.cfg.Now()
 	s.mu.Lock()
@@ -628,9 +628,11 @@ func (s *Scheduler) restartEnded(ctx context.Context, err error) {
 		// The game stopped or crashed after the last look, so the restart
 		// refused and did nothing; a stop or a crash ends the day (SPEC 7.12).
 		s.st = State{Next: s.next}
-	case game.IsRefusal(err):
+	case game.RefusedBeforeOp(err):
 		// A check refused the restart before it touched the game, which
 		// kept running: no fault, so no urgent message (SPEC 7.12, 8.11).
+		// A busy world or one no longer active is such a check too, as the
+		// operation metrics count it (SPEC 24.6).
 		if ctx.Err() == nil {
 			s.cfg.Log.Info("the scheduled restart was refused, and the game kept running", "world", s.st.WorldID, "error", err)
 			telemetry.ScheduledRestart(telemetry.RestartRefused)

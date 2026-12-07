@@ -34,7 +34,7 @@
   grid-column: 1;
 }
 
-.worlds > li > .facts ~ .actions {
+.worlds > li > .worlds__facts ~ .worlds__actions {
   grid-row: 1;
   grid-column: 2;
   align-self: start;
@@ -101,14 +101,6 @@ time[data-age-only] .time-short {
     font-size: var(--text-sm);
   }
 
-  .snapshot-list .check {
-    gap: var(--space-2);
-  }
-
-  .snapshot-list .row-actions .button,
-  .snapshot-list td > .button {
-    padding-inline: var(--space-3);
-  }
 }
 
 .snap-meta,
@@ -149,7 +141,7 @@ time[data-age-only] .time-short {
   }
 
   .snapshot-list:has(.row-actions) td:not(:first-child),
-  .snapshot-list:has(.row-actions) td:first-child > .hint {
+  .snapshot-list:has(.row-actions) td:first-child > .snap-frees {
     display: none;
   }
 
@@ -160,10 +152,6 @@ time[data-age-only] .time-short {
     border: 0;
     font-size: var(--text-md);
     text-align: start;
-  }
-
-  .snapshot-list:has(.row-actions) td:first-child > .check {
-    gap: var(--space-3);
   }
 
   .snapshot-list:has(.row-actions) .snap-name {
@@ -215,28 +203,11 @@ time[data-age-only] .time-short {
     margin: var(--space-1) 0 0;
     color: var(--color-text-muted);
   }
-
-  .snapshot-list:has(.row-actions) td:first-child > .row-actions {
-    gap: var(--space-3);
-  }
-
-  .snapshot-list:has(.row-actions) .row-actions .button {
-    flex: 1 1 auto;
-  }
-
-  .snapshot-list:has(.row-actions) .row-actions .button--icon {
-    flex: none;
-  }
 }
 
 /* SPEC 7.11, DESIGN 8.3 */
 .save-name {
   row-gap: var(--space-1);
-}
-
-.save-name > .badge {
-  max-inline-size: 100%;
-  white-space: normal;
 }
 
 .save-name > a {
@@ -282,15 +253,11 @@ time[data-age-only] .time-short {
   .save-list td:not(:first-child) {
     font-size: var(--text-sm);
   }
-
-  .save-list .button {
-    padding-inline: var(--space-3);
-  }
 }
 
 /* At large text labels may wrap rather than push the page sideways (SPEC 17.2). */
 @container (max-width: 14rem) {
-  .worlds > li > .facts ~ .actions {
+  .worlds > li > .worlds__facts ~ .worlds__actions {
     grid-row: auto;
     grid-column: 1 / -1;
   }
@@ -340,10 +307,6 @@ time[data-age-only] .time-short {
     grid-column: 1 / -1;
   }
 
-  #favorite-chooser > .actions {
-    justify-content: flex-end;
-    align-self: center;
-  }
 }
 
 /* A subgrid, so the times and sizes line up. */
@@ -397,12 +360,12 @@ time[data-age-only] .time-short {
     display: contents;
   }
 
-  .snapshot-list:has(.row-actions) td:first-child > .check {
+  .snapshot-list:has(.row-actions) td:first-child > .snap-pick {
     grid-column: 1;
     grid-row: 1;
   }
 
-  .snapshot-list:has(.row-actions) td:first-child > .hint {
+  .snapshot-list:has(.row-actions) td:first-child > .snap-frees {
     grid-column: 1;
     grid-row: 2;
     margin: 0;
@@ -424,11 +387,9 @@ time[data-age-only] .time-short {
     text-align: end;
   }
 
-  .snapshot-list:has(.row-actions) td:first-child > .row-actions {
+  .snapshot-list:has(.row-actions) td:first-child > .snap-actions {
     grid-column: 4;
     grid-row: 1 / span 2;
-    flex-wrap: nowrap;
-    justify-content: flex-end;
     margin: 0;
   }
 }
@@ -437,10 +398,6 @@ time[data-age-only] .time-short {
 @container (min-width: 48rem) {
   .snapshot-list:has(.row-actions) {
     grid-template-columns: minmax(0, 1fr) 15rem 6rem minmax(9.5rem, auto);
-  }
-
-  .snapshot-list:has(.row-actions) td:first-child > .row-actions {
-    justify-content: flex-start;
   }
 }
 
@@ -491,7 +448,7 @@ time[data-age-only] .time-short {
   }
 
   /* Each column keeps a floor, so a value never spills into the next. */
-  .worlds > li > .facts {
+  .worlds > li > .worlds__facts {
     grid-row: 1;
     grid-column: 2;
     grid-template-columns: 5rem 5rem minmax(4.5rem, 2fr) minmax(4.5rem, 1.2fr);
@@ -521,21 +478,14 @@ time[data-age-only] .time-short {
     }
   }
 
-  .worlds > li > .facts ~ .actions {
+  .worlds > li > .worlds__facts ~ .worlds__actions {
     grid-row: 1;
     grid-column: 3;
     align-self: center;
     justify-content: flex-end;
   }
 
-  /* A phone keeps the 44 px target. */
-  .worlds > li > .facts ~ .actions .button {
-    inline-size: auto;
-    min-inline-size: 5.5rem;
-    white-space: nowrap;
-  }
-
-  #archived-worlds .worlds > li > .facts ~ .actions {
+  #archived-worlds .worlds > li > .worlds__facts ~ .worlds__actions {
     flex-wrap: nowrap;
     justify-content: flex-end;
   }
@@ -543,7 +493,7 @@ time[data-age-only] .time-short {
 
 /* DESIGN 8.2 */
 @media (max-width: 63.99rem) {
-  #archived-worlds .worlds > li > .facts ~ .actions {
+  #archived-worlds .worlds > li > .worlds__facts ~ .worlds__actions {
     grid-row: auto;
     grid-column: 1 / -1;
   }
@@ -629,55 +579,9 @@ time[data-age-only] .time-short {
   font-weight: 600;
 }
 
-/* Before the list in code, so the keyboard reaches it first; order draws it
-   last, where it sticks. */
-.select-bar {
-  order: 1;
-  position: sticky;
-  inset-block-end: var(--space-4);
-  z-index: 2;
-  inline-size: fit-content;
-  max-inline-size: 100%;
-  margin: 0;
-  margin-inline-start: auto;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-  background: var(--color-raised);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-pop);
-}
-
-/* It floats, so it does not take the column's width. */
-.select-bar > .button {
-  flex: 0 1 auto;
-}
-
-/* It keeps its room, so ticking moves nothing below (DESIGN 8.3). */
-.select-bar[hidden] {
-  visibility: hidden;
-}
-
-.select-bar ~ .actions {
+/* The older-entries link draws after the selection bar. */
+.list-more {
   order: 2;
-}
-
-.select-bar__count {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  min-inline-size: 1.75rem;
-  block-size: 1.75rem;
-  padding-inline: var(--space-2);
-  background: var(--color-heading);
-  color: var(--color-surface);
-  border-radius: 2px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.select-bar__count:empty {
-  display: none;
 }
 
 /* DESIGN 8.3: the box's label is a 44 px target naming the world. */
@@ -725,37 +629,6 @@ time[data-age-only] .time-short {
     forced-color-adjust: none;
     background: ButtonText;
   }
-}
-
-/* The live world's mark and the server's state as one chip. */
-.live-chip {
-  display: inline-flex;
-  align-items: stretch;
-  vertical-align: middle;
-  overflow: hidden;
-  background: var(--color-raised);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: 2px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-
-.live-chip > .badge {
-  padding: 0.125rem 0.625rem;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  font-size: inherit;
-}
-
-.live-chip > .state {
-  padding: 0.125rem var(--space-3) 0.125rem var(--space-2);
-  border: 0;
-  border-inline-start: var(--border-width) solid var(--color-border);
-  border-radius: 0;
-  font-size: inherit;
 }
 
 .world-share__item {
@@ -941,13 +814,6 @@ time[data-age-only] .time-short {
   margin: 0;
 }
 
-.favorite__body > .actions {
-  flex-wrap: nowrap;
-}
-
-.favorite__body > .actions > .button {
-  flex: none;
-}
 
 .favorite-mods {
   display: grid;
@@ -1167,15 +1033,15 @@ time[data-age-only] .time-short {
     align-items: start;
   }
 
-  .import-upload > :not(.field, .actions) {
+  .import-upload > :not(.import-field) {
     grid-column: 1 / -1;
   }
 
-  .import-upload > .field {
+  .import-upload > .import-field {
     grid-column: 1;
   }
 
-  .import-upload > .field.dropzone {
+  .import-upload > .dropzone[data-dropzone] {
     grid-column: 2;
     grid-row: span 4;
     align-self: start;
@@ -1184,10 +1050,6 @@ time[data-age-only] .time-short {
 
   .import-upload > .field.dropzone .dropzone__area {
     block-size: auto;
-  }
-
-  .import-upload > .actions {
-    grid-column: 1 / -1;
   }
 
   .import-upload .field input:not([type="checkbox"], [type="radio"], [type="file"]),
@@ -1225,11 +1087,6 @@ time[data-age-only] .time-short {
 /* Times read in the interface face; mono stays for what a machine wrote. */
 .worlds > li .facts dd {
   font-family: var(--font-sans);
-}
-
-#save-players-table td.num {
-  vertical-align: top;
-  padding-block-start: calc(var(--space-2) + (var(--target-min) - 1lh) / 2);
 }
 
 @media (min-width: 64rem) {
@@ -1298,18 +1155,6 @@ time[data-age-only] .time-short {
   position: relative;
 }
 
-/* Three whole lines plus padding and edge; the handle drags it taller. */
-.world-layout__side .exchange .copy-field--block > textarea.exchange__value {
-  block-size: calc(3lh + 2 * var(--space-2));
-  resize: vertical;
-}
-
-.world-layout__side .exchange .copy-field--block > textarea.exchange__value:focus {
-  field-sizing: content;
-  block-size: auto;
-  max-block-size: 22rem;
-}
-
 .world-export > .world-share__body > fieldset {
   display: grid;
   gap: var(--space-1);
@@ -1331,7 +1176,7 @@ time[data-age-only] .time-short {
     grid-template-columns: minmax(16rem, 1fr) 46rem 14rem;
   }
 
-  .worlds > li > .facts,
+  .worlds > li > .worlds__facts,
   .worlds-head__facts {
     grid-template-columns: 6rem 6rem 18rem 11rem;
   }
@@ -1343,10 +1188,6 @@ time[data-age-only] .time-short {
   .worlds > li > :is(h2, h3) {
     font-size: var(--text-lg);
   }
-}
-
-#main .world-layout__side .inline-row {
-  flex-wrap: nowrap;
 }
 
 #main .world-layout__side .inline-row > input {
@@ -1403,7 +1244,7 @@ time[data-age-only] .time-short {
     font-weight: 600;
   }
 
-  #main .save-list > tbody > tr > td:is(.num, :nth-child(3)) {
+  #main .save-list > tbody > tr > td:is(.save-size, :nth-child(3)) {
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     line-height: 1.5;
@@ -1443,19 +1284,6 @@ time[data-age-only] .time-short {
 .save-name .save-file {
   color: var(--color-text-faint);
   font-size: var(--text-xs);
-}
-
-/* For screen readers, but the cell is drawn, so the header's rule runs under
-   every column. */
-@media (min-width: 40rem) {
-  .save-list th.visually-hidden {
-    position: static;
-    inline-size: auto;
-    block-size: auto;
-    clip-path: none;
-    color: transparent;
-    white-space: nowrap;
-  }
 }
 
 .save-name .save-label time {
@@ -1519,14 +1347,11 @@ main:has(.import-pick) form:is(.import-upload, .import-world-file) > p:not([clas
     text-align: end;
   }
 
-  #main .save-list > tbody > tr:not(:has(> td.save-load)) > td.num {
+  #main .save-list > tbody > tr:not(:has(> td.save-load)) > td.save-size {
     grid-column: 1;
     grid-row: 2;
   }
 
-  #main .world-layout__side .inline-row {
-    flex-wrap: wrap;
-  }
 }
 
 /* Room for the name and its live chip on one line. */
@@ -1535,13 +1360,13 @@ main:has(.import-pick) form:is(.import-upload, .import-world-file) > p:not([clas
     grid-template-columns: minmax(19rem, 1fr) auto 16rem;
   }
 
-  #main :is(.worlds > li > .facts, .worlds-head__facts) {
+  #main :is(.worlds > li > .worlds__facts, .worlds-head__facts) {
     grid-template-columns: 6rem 5rem minmax(12rem, 15rem) 8rem;
   }
 }
 
 @container (min-width: 56rem) {
-  :is(.import-upload, .import-folder) > details.disclosure {
+  :is(.import-upload, .import-folder) > .import-version {
     grid-column: 1;
   }
 }

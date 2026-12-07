@@ -12,6 +12,11 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* A plate's display would show it; a hidden one stays hidden. */
+.panel[hidden] {
+  display: none !important;
+}
+
 /* This one list names the plates, for the frame, the band and the flat narrow
    look. */
 :is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) {
@@ -174,6 +179,46 @@ main > .panel > .facts dd {
 @container (min-width: 80rem) {
   .split {
     grid-template-columns: minmax(0, 1fr) 26rem;
+  }
+}
+
+/* Two equal halves from 60rem (a new token and how to use it). */
+@container (min-width: 60rem) {
+  .split.split--halves {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* A split whose rail is wider, for a plan beside a list (the Mods tab and
+   its search page): one order at every width; wide, its rail holds the plan
+   from the top and the panels keep the first column (DESIGN 8.11). Two
+   columns from 64rem, as the 60rem query alone met from 63rem. */
+.split.split--wide-rail {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: none;
+  grid-template-rows: none;
+}
+
+@media (min-width: 64rem) {
+  .split.split--wide-rail {
+    align-items: start;
+  }
+
+  .split--wide-rail > .panel {
+    grid-column: 1;
+  }
+
+  @container (min-width: 60rem) {
+    .split.split--wide-rail {
+      grid-template-columns: minmax(0, 1fr) 24rem;
+      align-items: stretch;
+    }
+  }
+}
+
+@container (min-width: 90rem) {
+  .split.split--wide-rail {
+    grid-template-columns: minmax(0, 1fr) 28rem;
   }
 }
 
@@ -500,8 +545,8 @@ main > .panel.danger-zone.danger-zone--blocked {
 }
 
 /* A plate's first shown part, when a heading, is a band, whatever hidden inputs
-   precede it. */
-:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(h2:not(.visually-hidden), .section-head, .world-share__head):not(:not(input[type="hidden"], [hidden]) ~ *) {
+   precede it; a bare title row (.section-head--bare) is not. */
+:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(h2:not(.visually-hidden), .section-head, .world-share__head):not(:not(input[type="hidden"], [hidden]) ~ *, .section-head--bare) {
   min-block-size: 3rem;
   margin: calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)) var(--space-1);
   padding: var(--space-3) var(--card-pad);
@@ -513,7 +558,7 @@ main > .panel.danger-zone.danger-zone--blocked {
   line-height: 1.3;
 }
 
-:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(.section-head):not(:not(input[type="hidden"], [hidden]) ~ *) {
+:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(.section-head):not(:not(input[type="hidden"], [hidden]) ~ *, .section-head--bare) {
   gap: var(--space-2) var(--space-4);
   padding-block: var(--space-2);
 }
@@ -524,7 +569,7 @@ main > .panel.danger-zone.danger-zone--blocked {
 }
 
 @media (max-width: 22.4rem) {
-  :is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(h2:not(.visually-hidden), .section-head, .world-share__head):not(:not(input[type="hidden"], [hidden]) ~ *) {
+  :is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(h2:not(.visually-hidden), .section-head, .world-share__head):not(:not(input[type="hidden"], [hidden]) ~ *, .section-head--bare) {
     margin: 0;
     padding-inline: 0;
     background: none;
@@ -563,5 +608,90 @@ main > .panel.danger-zone.danger-zone--blocked {
 .about-dialog::backdrop,
 .leave-dialog::backdrop {
   background: rgb(0 0 0 / 50%);
+}
+
+/* A title row with no band, beside the plate's first line: the band's type
+   and gap stay, its box goes. Tighter on a phone, so heading, count and
+   button share a line at 390 px (the Mods tab's installed list). */
+.section-head.section-head--bare {
+  gap: var(--space-2) var(--space-4);
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  font-size: var(--text-xl);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.section-head--bare > .section-head__action:not(:empty) {
+  margin-inline-start: var(--space-4);
+}
+
+@media (max-width: 39.99rem) {
+  .section-head.section-head--bare {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+}
+
+@container (max-width: 17rem) {
+  .section-head.section-head--bare {
+    flex-wrap: wrap;
+  }
+
+  .section-head--bare > .section-head__action:not(:empty) {
+    margin-inline-start: 0;
+  }
+}
+
+/* Facts as tiles that fill the row, two to a row in a narrow container (the
+   server's status card). */
+.facts.facts--tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+
+@container (max-width: 24rem) {
+  .facts.facts--tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.facts--tiles dd .unit {
+  font-size: var(--text-sm);
+}
+
+/* Large figures, two to a row, four in a 40rem facts block (the server's
+   status card). */
+.facts.facts--stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) 0;
+}
+
+@container plate-facts (min-width: 40rem) {
+  .facts.facts--stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.facts--stats dd .unit {
+  font-size: 0.6em;
+  margin-inline-start: 2px;
+}
+
+@media (max-width: 39.99rem) {
+  .facts.facts--stats {
+    row-gap: var(--space-3);
+  }
+}
+
+/* A panel set into a card edge to edge, with a slimmer block padding (the
+   Console's terminal). */
+.panel.panel--inset {
+  padding: var(--space-3) var(--card-pad);
 }
 }

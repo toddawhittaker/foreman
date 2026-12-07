@@ -10,7 +10,7 @@ import (
 // After a conflict fix, focus moves to the conflicts or the changes, so the
 // announcement is one short sentence that does not repeat them.
 func TestAnnounceAfterAConflictFix(t *testing.T) {
-	p := ModPlanPage{Redraw: true, Form: planForm{Kind: mods.KindInstall, Fixed: "b"},
+	p := ModPlanPage{Redraw: true, Form: planForm{Kind: mods.KindInstall, planNotes: planNotes{Fixed: "b"}},
 		Plan: mods.Plan{Conflicts: []mods.Conflict{{}}}}
 	if got := english(p.Announce()); got != "Plan updated. 1 conflict left." {
 		t.Errorf("conflict left: %q", got)

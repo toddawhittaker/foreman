@@ -10,7 +10,7 @@
 {{template "pagehead" $}}
 {{with .Page}}
 {{- /* Two plates on a wide screen: what was made and its secret, with its warning right above it, then beside them where to use it. One column on a phone. */}}
-<div class="split token-created-layout">
+<div class="split split--halves token-created-layout">
 <section class="panel token-created" aria-labelledby="done-message">
   <p class="token-created__done" id="done-message" tabindex="-1" autofocus><strong>{{t "common.label.done"}}</strong> {{t "apitokens.created.done" "name" .Token.Name "scope" (msg .Token.ScopeWord)}}</p>
   {{- /* The secret is shown here once and never again; the page is sent with no-store (SPEC 14.19). */}}
@@ -24,12 +24,12 @@
   </div>
 </section>
 <div class="panel token-use">
-  <div class="exchange">
+  <div class="exchange exchange--spaced">
   {{- if .Metrics}}
   {{- /* A metrics token reads only /metrics, sent as a bearer token (SPEC 24.2). */}}
   <div class="field">
     <label for="token-metrics">{{t "apitokens.created.metrics"}}</label>
-    <div class="copy-field">
+    <div class="copy-field copy-field--stack">
       <textarea id="token-metrics" class="exchange__value" readonly rows="1" spellcheck="false" autocomplete="off" translate="no" aria-describedby="token-metrics-hint">{{.Metrics}}</textarea>
       <button type="button" class="button" id="token-metrics-copy" data-copy-from="token-metrics" data-done="token-metrics-done" hidden>{{t "apitokens.created.copy_metrics"}}</button>
     </div>
@@ -39,7 +39,7 @@
   {{- else}}
   <div class="field">
     <label for="token-endpoint">{{t "apitokens.created.endpoint"}}</label>
-    <div class="copy-field">
+    <div class="copy-field copy-field--stack">
       <textarea id="token-endpoint" class="exchange__value" readonly rows="1" spellcheck="false" autocomplete="off" translate="no">{{.Endpoint}}</textarea>
       <button type="button" class="button" id="token-endpoint-copy" data-copy-from="token-endpoint" data-done="token-endpoint-done" hidden>{{t "apitokens.created.copy_endpoint"}}</button>
     </div>
@@ -47,7 +47,7 @@
   </div>
   <div class="field">
     <label for="token-api-base">{{t "apitokens.created.api_base"}}</label>
-    <div class="copy-field">
+    <div class="copy-field copy-field--stack">
       <textarea id="token-api-base" class="exchange__value" readonly rows="1" spellcheck="false" autocomplete="off" translate="no">{{.APIBase}}</textarea>
       <button type="button" class="button" id="token-api-base-copy" data-copy-from="token-api-base" data-done="token-api-base-done" hidden>{{t "apitokens.created.copy_api_base"}}</button>
     </div>

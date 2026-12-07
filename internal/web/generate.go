@@ -455,7 +455,7 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 	}
 	id, err := s.generateWorld(r.Context(), actor(u), &f, nw, ok, r.PostForm)
 	if err == nil {
-		s.stepOne.remember(f.Token, id)
+		s.stepOne.remember(f.Token, id, s.now())
 	}
 	switch {
 	case errors.Is(err, errGenerateForm):
@@ -521,7 +521,7 @@ func stepOneToken(posted string) string {
 // it is still Unfinished: a world since started, deleted or archived is no
 // longer the flow's, and the form then makes a new one as usual.
 func (s *server) madeByForm(ctx context.Context, token string) (world.Summary, bool) {
-	id, ok := s.stepOne.made(token)
+	id, ok := s.stepOne.made(token, s.now())
 	if !ok {
 		return world.Summary{}, false
 	}
@@ -552,13 +552,14 @@ const (
 	stepOneMax  = 1000
 )
 
-func (t *stepOneTokens) remember(token, id string) {
+// remember keeps the world id that token's form made at now, the server's
+// clock.
+func (t *stepOneTokens) remember(token, id string, now time.Time) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.ids == nil {
 		t.ids = map[string]stepOneMade{}
 	}
-	now := time.Now()
 	for k, m := range t.ids {
 		if now.Sub(m.at) > stepOneKeep {
 			delete(t.ids, k)
@@ -570,11 +571,13 @@ func (t *stepOneTokens) remember(token, id string) {
 	t.ids[token] = stepOneMade{id: id, at: now}
 }
 
-func (t *stepOneTokens) made(token string) (string, bool) {
+// made returns the world id token's form made, if it is still remembered
+// at now, the server's clock.
+func (t *stepOneTokens) made(token string, now time.Time) (string, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	m, ok := t.ids[token]
-	if !ok || time.Since(m.at) > stepOneKeep {
+	if !ok || now.Sub(m.at) > stepOneKeep {
 		return "", false
 	}
 	return m.id, true

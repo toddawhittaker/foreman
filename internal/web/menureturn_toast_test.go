@@ -57,7 +57,7 @@ func TestMenuReturnDropsToastResults(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/some/page?"+q.Encode(), nil)
 			req = req.WithContext(context.WithValue(req.Context(), localeKey{}, i18n.English))
 			rec := httptest.NewRecorder()
-			if err := r.Render(rec, req, 200, "todd", LiveState{}, nil, "", c.page); err != nil {
+			if err := r.Render(rec, req, 200, shell{User: "todd"}, c.page); err != nil {
 				t.Fatalf("Render: %v", err)
 			}
 			fields := menuReturnField.FindAllStringSubmatch(rec.Body.String(), -1)

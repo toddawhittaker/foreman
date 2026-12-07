@@ -161,8 +161,8 @@ func (g *gameRig) commands(id string) []string {
 	return nil
 }
 
-const running = `<span class="state state--running">Running</span>`
-const stopped = `<span class="state state--stopped">Stopped</span>`
+const running = `<span class="state state--running visually-hidden">Running</span>`
+const stopped = `<span class="state state--stopped visually-hidden">Stopped</span>`
 
 // SPEC 7.1 to 7.3, 7.5, 7.6: the page shows the state, starts the active
 // world in the background and stops it gracefully; each action names the

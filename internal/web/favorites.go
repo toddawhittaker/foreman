@@ -25,6 +25,8 @@ const (
 	PathFavoriteExport = "/favorites/{fav}/export"
 	PathFavoriteImport = "/favorites/import"
 	PathFavoriteRename = "/favorites/{fav}/rename"
+	// PathFavoriteMake makes a favorite of a world.
+	PathFavoriteMake = "/worlds/{id}/favorite"
 )
 
 // Audit actions for favorites (SPEC 12.9). A rename is not recorded.
@@ -41,10 +43,11 @@ const favoriteImportField = "favorite"
 // Generate's link that starts from one.
 const favoriteQuery = "favorite"
 
-func favoriteDeletePath(id string) string { return PathFavorites + "/" + id + "/delete" }
-func favoriteMakePath(worldID string) string {
-	return worldPath(worldID) + "/favorite"
-}
+// favoriteURL is pattern with its {fav} filled by the favorite's id.
+func favoriteURL(pattern, id string) string { return strings.Replace(pattern, "{fav}", id, 1) }
+
+func favoriteDeletePath(id string) string    { return favoriteURL(PathFavoriteDelete, id) }
+func favoriteMakePath(worldID string) string { return worldURL(PathFavoriteMake, worldID) }
 func generateFromPath(id string) string {
 	return PathGenerate + "?" + url.Values{favoriteQuery: {id}}.Encode()
 }
@@ -56,8 +59,8 @@ type FavoriteRow struct {
 
 func (f FavoriteRow) DeletePath() string   { return favoriteDeletePath(f.ID) }
 func (f FavoriteRow) GeneratePath() string { return generateFromPath(f.ID) }
-func (f FavoriteRow) ExportPath() string   { return PathFavorites + "/" + f.ID + "/export" }
-func (f FavoriteRow) RenamePath() string   { return PathFavorites + "/" + f.ID + "/rename" }
+func (f FavoriteRow) ExportPath() string   { return favoriteURL(PathFavoriteExport, f.ID) }
+func (f FavoriteRow) RenamePath() string   { return favoriteURL(PathFavoriteRename, f.ID) }
 
 // FavoriteRename is one favorite's rename field: the name it shows, the
 // error of a refused rename, and whether its Details foldout opens.
@@ -161,7 +164,7 @@ func (s *server) favoriteRoutes() {
 		return
 	}
 	s.mux.HandleFunc("GET "+PathFavorites, s.requireUser(s.handleFavorites))
-	s.mux.HandleFunc("POST "+PathWorlds+"/{id}/favorite", s.requireUser(s.handleMakeFavorite))
+	s.mux.HandleFunc("POST "+PathFavoriteMake, s.requireUser(s.handleMakeFavorite))
 	s.mux.HandleFunc("GET "+PathFavoriteDelete, s.requireUser(s.handleFavoriteDeleteForm))
 	s.mux.HandleFunc("POST "+PathFavoriteDelete, s.requireUser(s.handleFavoriteDelete))
 	s.mux.HandleFunc("POST "+PathFavoriteRename, s.requireUser(s.handleFavoriteRename))

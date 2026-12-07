@@ -28,8 +28,8 @@ const (
 // admin turns on and off apart from the other. Its FOREMAN_ variable set to
 // off keeps it off whatever the setting says.
 type accessSwitch struct {
-	// setting is read only through readBool; writes audit as action rather
-	// than through setBoolSetting.
+	// setting is read only through readBool and written only through
+	// setAccess, whose callers audit the change as action.
 	setting boolSetting
 	action  string
 	// field is the API tokens page's form field and the done message's
@@ -67,7 +67,7 @@ func (s *server) accessOn(ctx context.Context, a accessSwitch) bool {
 	if a.forced(s.cfg) {
 		return false
 	}
-	return s.readBool(ctx, a.setting)
+	return switchOn(ctx, s.store, a.setting, s.log)
 }
 
 // setAccess stores the admin's choice, which takes effect at once. v is

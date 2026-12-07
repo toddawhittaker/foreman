@@ -73,6 +73,7 @@
   --focus-width: 3px;
   --target-min: 2.75rem;
   --target-inline: 1.5rem;
+  --check-size: 1.25rem;
   --color-pin-face: #ffffff;
   --color-pin-edge: #000000;
   --color-territory-stripe: rgb(200 20 20 / 33.3%);

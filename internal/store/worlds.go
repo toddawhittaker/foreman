@@ -68,11 +68,9 @@ func (s *Store) ReplaceActiveWorldForSwitch(ctx context.Context, from, to string
 
 // requireOneRow returns missing when the statement changed no row.
 func requireOneRow(res sql.Result, what string, missing error) error {
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("%s: %w", what, err)
-	}
-	if n == 0 {
+	if found, err := affected(res, what); err != nil {
+		return err
+	} else if !found {
 		return fmt.Errorf("%s: %w", what, missing)
 	}
 	return nil

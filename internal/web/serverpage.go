@@ -189,7 +189,7 @@ func (p ServerPage) SavePlayersLink() string { return worldPath(p.World.ID) + "#
 
 // switchOp returns the switch running now, or nil.
 func (p ServerPage) switchOp() *game.SwitchInfo {
-	if o := p.Status.Operation; o != nil && !o.Done {
+	if o := p.Status.Operation; o.Running() {
 		return o.Switch
 	}
 	return nil
@@ -326,7 +326,7 @@ func loadLevel(v float64) string {
 }
 
 // Busy reports whether an operation is running.
-func (p ServerPage) Busy() bool { return p.Status.Operation != nil && !p.Status.Operation.Done }
+func (p ServerPage) Busy() bool { return p.Status.Operation.Running() }
 
 // The actions the page offers in the current state. An action that would
 // be refused is disabled while a transition holds its place, and is
@@ -338,7 +338,7 @@ func (p ServerPage) CanStart() bool {
 
 // downloading reports whether the game image is being downloaded now.
 func (p ServerPage) downloading() bool {
-	return p.Status.Download != nil && !p.Status.Download.Done
+	return p.Status.Download.Running()
 }
 
 // ImageNote says, before any Start, that the world cannot start until its
@@ -399,7 +399,7 @@ func (p ServerPage) switchRefused() bool {
 	}
 	// A refusal shows in the step list too, with the check it ran.
 	f := p.Failure()
-	return f != nil && (f.In != "operation" || p.refusedBeforeOp())
+	return f != nil && (f.In != inOperation || p.refusedBeforeOp())
 }
 
 // StartLabel is the Start button's words. After a refused switch the
@@ -554,7 +554,7 @@ func (p ServerPage) opSuperseded() bool {
 		return false
 	}
 	f := p.Failure()
-	return f == nil || f.In != "operation"
+	return f == nil || f.In != inOperation
 }
 
 func (p ServerPage) CanStop() bool {
@@ -701,8 +701,8 @@ func (p ServerPage) OperationHeading() i18n.Msg {
 	o := p.shownOp()
 	failed := o.Done && o.Error != ""
 	f := p.Failure()
-	refused := failed && f != nil && f.Refused && f.In == "operation"
-	if failed && f != nil && f.Stopped && f.In == "operation" {
+	refused := failed && f != nil && f.Refused && f.In == inOperation
+	if failed && f != nil && f.Stopped && f.In == inOperation {
 		return i18n.M("server.op.start_stopped")
 	}
 	if o.Action == game.AuditRestart && p.ScheduleCountdown() {
@@ -733,16 +733,16 @@ type stepList struct {
 	Page    ServerPage
 	Op      *game.Operation
 	Failure *Failure
-	In      string // the Failure.In value that puts the failure here
+	In      failureIn // the Failure.In value that puts the failure here
 }
 
 // OperationList and DownloadList are the two step lists the page shows.
 func (p ServerPage) OperationList() stepList {
-	return stepList{Page: p, Op: p.shownOp(), Failure: p.Failure(), In: "operation"}
+	return stepList{Page: p, Op: p.shownOp(), Failure: p.Failure(), In: inOperation}
 }
 
 func (p ServerPage) DownloadList() stepList {
-	return stepList{Page: p, Op: p.Status.Download, Failure: p.Failure(), In: "download"}
+	return stepList{Page: p, Op: p.Status.Download, Failure: p.Failure(), In: inDownload}
 }
 
 // Steps are the steps the list shows. After a refusal by the pre-start
@@ -890,13 +890,20 @@ type Failure struct {
 	Fix *Offer
 	// Next is a link that follows the message, or nil.
 	Next *Offer
-	// In says which step list holds the message: "operation", "download",
-	// or "" for on its own.
-	In string
+	// In says which step list holds the message, or "" for on its own.
+	In failureIn
 	// Earlier is when the action ended, set when a crash after it leads
 	// the page.
 	Earlier time.Time
 }
+
+// failureIn names the step list a failure is shown in.
+type failureIn string
+
+const (
+	inOperation failureIn = "operation" // the action's own steps
+	inDownload  failureIn = "download"  // the game image download's steps
+)
 
 // Word is the message's leading word. A refusal that offers a choice is a
 // warning, not an error: going ahead is the admin's call (DESIGN 7.3).
@@ -980,7 +987,7 @@ func (p ServerPage) Failure() *Failure {
 			f.Anyway = p.anyway(pe.Check)
 		}
 	case errors.Is(err, world.ErrModsChanged):
-		f.Message, f.Next = failureText(err), &Offer{Path: modsPath(p.World.ID), Label: i18n.M("mods.changed.next")}
+		f.setMods(p.modFailure())
 	case errors.As(err, &de) && p.Result.Action == game.AuditUpdate:
 		f.Message, f.Next, f.Fix = updateDownloadFailure(de, p.World.ID, p.Result.Version)
 	case errors.As(err, &de):
@@ -996,7 +1003,7 @@ func (p ServerPage) Failure() *Failure {
 		f.Message = i18n.M("server.error.image_missing")
 		f.Download = p.Result.Action != game.AuditSwitch || p.Result.Target == p.World.ID
 	case p.Result.Action == game.AuditMods:
-		f.Message, f.Fix = modsFailure(err, p.Result.Mods, p.World.Name, p.Status.State, PathServer, p.Admin)
+		f.setMods(p.modFailure())
 	default:
 		f.Message = failureText(err)
 	}
@@ -1013,9 +1020,33 @@ func (p ServerPage) Failure() *Failure {
 	}
 	switch {
 	case p.refusedBeforeOp(), p.Status.Operation != nil && p.Status.Operation.Done && p.Status.Operation.Error == text:
-		f.In = "operation"
+		f.In = inOperation
 	case p.Status.Download != nil && p.Status.Download.Done && p.Status.Download.Error == text:
-		f.In = "download"
+		f.In = inDownload
+	}
+	return f
+}
+
+// modFailure is the last mod change's failure box, as the Mods tab draws it
+// too; the account link returns here.
+func (p ServerPage) modFailure() *Failure {
+	return modFailure(p.Result, p.World.ID, p.World.Name, p.Status.State, PathServer, p.Admin)
+}
+
+// setMods takes a mod change's message, fix and next link from m, keeping
+// this box's Undo.
+func (f *Failure) setMods(m *Failure) { f.Message, f.Fix, f.Next = m.Message, m.Fix, m.Next }
+
+// modFailure is the box of a mod change of world id, named name, that
+// failed with res.Err: the message, the fix it offers, and a link back to
+// the Mods tab when the mods changed under the plan. state is the game's
+// state now, and back is where entering the account returns (SPEC 9.4,
+// 17.9). The Undo is each page's own.
+func modFailure(res actionResult, id, name string, state game.State, back string, admin bool) *Failure {
+	f := &Failure{Refused: game.IsRefusal(res.Err)}
+	f.Message, f.Fix = modsFailure(res.Err, res.Mods, name, state, back, admin)
+	if errors.Is(res.Err, world.ErrModsChanged) {
+		f.Next = &Offer{Path: modsPath(id), Label: i18n.M("mods.changed.next")}
 	}
 	return f
 }
@@ -1314,7 +1345,7 @@ func (p ServerPage) ScheduleWaiting() bool { return p.scheduleHere(schedule.Phas
 // schedule's, so its step list is headed "Scheduled restart".
 func (p ServerPage) ScheduleCountdown() bool {
 	o := p.Status.Operation
-	return p.scheduleHere(schedule.PhaseCountdown) && o != nil && !o.Done && o.Action == game.AuditRestart
+	return p.scheduleHere(schedule.PhaseCountdown) && o.Running() && o.Action == game.AuditRestart
 }
 
 // ScheduleWait is the waiting note's sentences.

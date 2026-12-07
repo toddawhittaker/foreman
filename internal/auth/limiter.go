@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/toddawhittaker/foreman/internal/store"
 )
 
 // Limits for failed sign-ins (SPEC 12.4).
@@ -42,15 +44,10 @@ func newLimiter(now func() time.Time, maxEntries int) *Limiter {
 	}
 }
 
-// userKey folds ASCII A to Z only, as SQLite NOCASE does in the store, so two
-// names the database keeps apart never share a limiter key.
+// userKey is the store's NameKey of the trimmed name, so two names share
+// a failure count exactly when they name one user (SPEC 12.11, 12.12).
 func userKey(username string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= 'A' && r <= 'Z' {
-			return r + 'a' - 'A'
-		}
-		return r
-	}, strings.TrimSpace(username))
+	return store.NameKey(strings.TrimSpace(username))
 }
 
 // addrKey groups IPv6 clients by their /64, since one host usually holds

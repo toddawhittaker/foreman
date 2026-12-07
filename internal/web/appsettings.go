@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -100,13 +101,22 @@ func readBoolSetting(ctx context.Context, st *store.Store, d boolSetting) (on, o
 	return d.Default, false
 }
 
+// switchOn reports whether a switch is on, for a read that decides what
+// Foreman does. A switch that cannot be read, or holds an unusable value,
+// counts as off whatever its default, so a fault never turns on what it
+// guards. A fault is logged to log unless log is nil.
+func switchOn(ctx context.Context, st *store.Store, d boolSetting, log *slog.Logger) bool {
+	on, ok := readBoolSetting(ctx, st, d)
+	logUnreadable(ctx, log, d, ok)
+	return on && ok
+}
+
 // UpdateCheckEnabled reads the update check switch, for the background
 // check that runs outside the web server (SPEC 14.10). A switch that cannot
 // be read counts as off, so a fault never sends a request.
 func UpdateCheckEnabled(st *store.Store) func(context.Context) bool {
 	return func(ctx context.Context) bool {
-		on, ok := readBoolSetting(ctx, st, settingUpdateCheck)
-		return on && ok
+		return switchOn(ctx, st, settingUpdateCheck, nil)
 	}
 }
 
@@ -118,12 +128,19 @@ func switchWord(on bool) i18n.Msg {
 	return i18n.M("general.switch.off")
 }
 
+// readBool reads a switch to show it; a fault shows its default.
 func (s *server) readBool(ctx context.Context, d boolSetting) bool {
 	on, ok := readBoolSetting(ctx, s.store, d)
-	if !ok && ctx.Err() == nil {
-		s.log.Error("an app setting could not be read or holds an unusable value, so its default is used", "setting", d.Name)
-	}
+	logUnreadable(ctx, s.log, d, ok)
 	return on
+}
+
+// logUnreadable logs a switch that could not be read, unless log is nil or
+// the request has gone.
+func logUnreadable(ctx context.Context, log *slog.Logger, d boolSetting, ok bool) {
+	if !ok && log != nil && ctx.Err() == nil {
+		log.Error("an app setting could not be read or holds an unusable value, so its default is used", "setting", d.Name)
+	}
 }
 
 // unknownValue stands in an audit detail for an old value that could not be
@@ -178,8 +195,9 @@ func (s *server) readInt(ctx context.Context, d intSetting) (n int, ok bool) {
 }
 
 // intSetting reads a setting, giving the default when it cannot be read, so
-// a database fault never changes a limit to something odd. Snapshot
-// retention does not use it: see applyRetention.
+// a database fault never changes a limit to something odd. The General
+// page's snapshot retention uses it, but applyRetention does not: it gives
+// the largest figure on a fault, not the default.
 func (s *server) intSetting(ctx context.Context, d intSetting) int {
 	n, _ := s.readInt(ctx, d)
 	return n
@@ -197,7 +215,9 @@ func (s *server) stopCountdown(ctx context.Context) time.Duration {
 }
 
 // auditRetentionDays is how long audit entries are kept (SPEC 12.9). The
-// hourly sweep reads it; it gives the default when the setting cannot be read.
+// General page's count of what retention will remove reads it; it gives the
+// default when the setting cannot be read. The hourly sweep reads the
+// setting through readInt instead, so a fault there deletes nothing.
 func (s *server) auditRetentionDays(ctx context.Context) int {
 	return s.intSetting(ctx, settingAuditRetention)
 }

@@ -2,7 +2,6 @@ package game
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -28,22 +27,21 @@ var updateSteps = [][]string{{StepDownload}, stopSteps, {StepSnapshotUpdate, Ste
 // stopped gracefully, the "Before update" snapshot taken, the version set,
 // and the game started again only if it was running. The pre-start check's problems are a *PrecheckError: a refusal
 // before the stop, the update failing after it. Run it with a context that outlives the request.
-func (c *Controller) Update(ctx context.Context, id, version string, by Actor, stop StopOptions, opts StartOptions) error {
+func (c *Controller) Update(ctx context.Context, id, version string, by Actor, stop StopOptions, opts StartOptions) (err error) {
+	pre := preOp{action: AuditUpdate}
+	defer pre.count(&err)
 	countdown, err := stopCountdown(stop)
 	if err != nil {
-		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	c.warmNewMapCatalogue(ctx, id)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
-		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	defer unlock()
 	meta, err := c.readMeta(id)
 	if err != nil {
-		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	detail := updateDetail(meta.GameVersion, version, opts)
@@ -55,32 +53,30 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 	if err := world.CheckUpdateTarget(meta, version); err != nil {
 		return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
 	}
-	// A game the stop would refuse is refused before the download.
-	if _, err := c.planStop(ctx, c.world(id)); err != nil && !errors.Is(err, ErrNotRunning) {
-		return c.checkFailed(ctx, by, AuditUpdate, id, detail, stopRefusal(err))
+	// A game the stop would refuse is refused before the download. This is
+	// refuseIfStopWould split in two, so the pre-start check's problems,
+	// which offer "Start anyway", win over a missing network.
+	if err := c.stopCheckFailed(ctx, by, AuditUpdate, id, detail, c.stopWouldRefuse(ctx, id)); err != nil {
+		return err
 	}
 	opts.running = IsRunning(c.Status(id).State)
 	if _, err := c.precheckReadOnly(ctx, id, version, opts); err != nil {
 		return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
 	}
-	// Only a game started again joins the network.
-	if opts.running {
-		if _, err := c.gameNetwork(ctx); err != nil {
-			return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
-		}
+	if err := c.stopCheckFailed(ctx, by, AuditUpdate, id, detail, c.startWouldFindNoNetwork(ctx, id)); err != nil {
+		return err
 	}
 	opts.confirmed = true
 	ref, err := c.imageFor(version)
 	if err != nil {
-		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	if err := c.audit(ctx, by, AuditUpdate, id, detail); err != nil {
-		countBeforeOp(AuditUpdate, id, err)
 		return err
 	}
 	op := newOperation(AuditUpdate, updateSteps...)
 	op.Version = version
+	pre.began = true
 	ctx, o := c.beginOpOn(ctx, []*worldRun{c.world(id)}, op)
 	return o.end(c.updateLocked(ctx, o, by, version, ref, countdown, opts))
 }
@@ -139,13 +135,8 @@ func (c *Controller) updateLocked(ctx context.Context, o *opRun, by Actor, versi
 // and started again after; a missing old image refuses that start (SPEC
 // 3.7), with the files already restored and nothing lost.
 func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop StopOptions) (_ world.Snapshot, err error) {
-	began := false
-	defer func() {
-		// The operation counts itself once it has begun (SPEC 24.6).
-		if !began {
-			countBeforeOp(AuditRollback, id, err)
-		}
-	}()
+	pre := preOp{action: AuditRollback}
+	defer pre.count(&err)
 	countdown, err := stopCountdown(stop)
 	if err != nil {
 		return world.Snapshot{}, err
@@ -170,16 +161,5 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 	if err != nil {
 		return world.Snapshot{}, err
 	}
-	// Checked before the audit entry and any stop, so its refusal is a
-	// refusal, not a failure.
-	if err := c.worlds.CheckSnapshotFormat(id, snap.Name); err != nil {
-		return world.Snapshot{}, Refusal(err)
-	}
-	if err := c.audit(ctx, by, AuditRollback, id, "to "+version+" from snapshot "+snap.Name); err != nil {
-		return world.Snapshot{}, err
-	}
-	ctx, o := c.beginOp(ctx, c.world(id), AuditRollback, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
-	began = true
-	before, err := c.restoreLocked(ctx, o, by, snap.Name, countdown)
-	return before, o.end(err)
+	return c.restoreOp(ctx, &pre, by, AuditRollback, id, snap.Name, "to "+version+" from snapshot "+snap.Name, countdown)
 }

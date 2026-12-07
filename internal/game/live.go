@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/rcon"
 	"github.com/toddawhittaker/foreman/internal/secret"
 	"github.com/toddawhittaker/foreman/internal/world"
@@ -61,7 +62,7 @@ func (c *Controller) online(ctx context.Context, rc *rcon.Client) ([]string, err
 func (c *Controller) liveRCON(w *worldRun) (*rcon.Client, []secret.Secret, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.dockerStatus != "running" || !w.run.inGame {
+	if w.dockerStatus != docker.StatusRunning || !w.run.inGame {
 		return nil, nil, ErrNotRunning
 	}
 	if w.rc == nil {
@@ -250,7 +251,7 @@ func (c *Controller) saveRunning(ctx context.Context, id string) (running bool, 
 		return false, err
 	}
 	switch cont.State.Status {
-	case "running":
+	case docker.StatusRunning:
 		w := c.world(id)
 		w.mu.Lock()
 		ready := w.containerID == cont.ID && w.run.inGame
@@ -259,7 +260,7 @@ func (c *Controller) saveRunning(ctx context.Context, id string) (running bool, 
 			return false, ErrNotReady
 		}
 		return true, c.saveGame(ctx, w)
-	case "restarting":
+	case docker.StatusRestarting:
 		return false, ErrNotReady
 	}
 	return false, nil
@@ -302,13 +303,8 @@ func (c *Controller) RestoreDeleted(ctx context.Context, id string, by Actor, na
 }
 
 func (c *Controller) restore(ctx context.Context, id string, by Actor, name string, stop StopOptions, deletedOnly bool) (_ world.Snapshot, err error) {
-	began := false
-	defer func() {
-		// The operation counts itself once it has begun (SPEC 24.6).
-		if !began {
-			countBeforeOp(AuditRestore, id, err)
-		}
-	}()
+	pre := preOp{action: AuditRestore}
+	defer pre.count(&err)
 	countdown, err := stopCountdown(stop)
 	if err != nil {
 		return world.Snapshot{}, err
@@ -342,20 +338,30 @@ func (c *Controller) restore(ctx context.Context, id string, by Actor, name stri
 	if err := c.restoreRefusal(id); err != nil {
 		return world.Snapshot{}, err
 	}
-	// The snapshot is checked before anything changes, so its refusal is a
-	// refusal, not a failure.
-	if err := c.worlds.CheckSnapshotFormat(id, name); err != nil {
-		return world.Snapshot{}, Refusal(err)
-	}
 	detail := snap.Name
 	if snap.Label != "" {
 		detail += " (" + snap.Label + ")"
 	}
-	if err := c.audit(ctx, by, AuditRestore, id, detail); err != nil {
+	return c.restoreOp(ctx, &pre, by, AuditRestore, id, name, detail, countdown)
+}
+
+// restoreOp is the tail a restore and a rollback share once their own
+// checks pass: it puts snapshot name back as action, audited with detail.
+// The snapshot's format and the stop are checked before the audit entry
+// and any stop, so their refusals are refusals, not failures (ADR 0039).
+// It sets pre.began as the operation begins.
+func (c *Controller) restoreOp(ctx context.Context, pre *preOp, by Actor, action, id, name, detail string, countdown time.Duration) (world.Snapshot, error) {
+	if err := c.worlds.CheckSnapshotFormat(id, name); err != nil {
+		return world.Snapshot{}, Refusal(err)
+	}
+	if err := c.refuseIfStopWould(ctx, by, action, id, detail); err != nil {
 		return world.Snapshot{}, err
 	}
-	ctx, o := c.beginOp(ctx, c.world(id), AuditRestore, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
-	began = true
+	if err := c.audit(ctx, by, action, id, detail); err != nil {
+		return world.Snapshot{}, err
+	}
+	pre.began = true
+	ctx, o := c.beginOp(ctx, c.world(id), action, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
 	before, err := c.restoreLocked(ctx, o, by, name, countdown)
 	return before, o.end(err)
 }

@@ -237,21 +237,21 @@
       <summary>{{t "server.force.group"}}</summary>
       <div class="danger-row inline-row">
         <a href="{{serverPath}}" class="design-force-stop">{{t "server.action.force_stop"}}</a>
-        <p class="hint">{{t "server.force.at_once"}}</p>
+        <p class="hint danger-row__text">{{t "server.force.at_once"}}</p>
       </div>
     </details>
   </div>
   {{- end}}
   <div class="facts-block">
     <div sse-swap="facts">
-      <dl class="facts stat-grid">
+      <dl class="facts facts--stats stat-grid">
         <div class="stat"><dt>{{t "server.facts.game_version"}}</dt><dd><code>2.1.24</code></dd></div>
         <div class="stat"><dt>{{t "server.facts.save"}}</dt><dd><code>save.zip</code></dd></div>
         <div class="stat gauge gauge--{{if eq $i 1}}warn{{else if eq $i 3}}danger{{else}}ok{{end}}"><dt>{{t "server.facts.cpu"}}</dt><dd>{{figure (t "server.facts.cpu_value" "percent" (decimal1 (index $.Page.Loads $i)))}}<span class="meter" aria-hidden="true"><span style="inline-size: {{index $.Page.Loads $i}}%"></span></span></dd></div>
         <div class="stat gauge gauge--ok"><dt>{{t "server.facts.memory"}}</dt><dd>{{figure (bytes 1610612736)}}<span class="gauge__share">{{t "server.facts.memory_share" "percent" 38}}</span><span class="meter" aria-hidden="true"><span style="inline-size: 38%"></span></span></dd></div>
       </dl>
     </div>
-    <div sse-swap="playtime"><div class="play-time"><dl class="facts facts--inline"><div><dt>{{t "server.playtime.label"}}</dt><dd>{{duration 5400000000000}}</dd></div></dl></div></div>
+    <div sse-swap="playtime"><div class="play-time"><dl class="facts facts--inline facts--tiles"><div><dt>{{t "server.playtime.label"}}</dt><dd>{{duration 5400000000000}}</dd></div></dl></div></div>
     <div sse-swap="loads"><div class="loads-next"></div></div>
     <div sse-swap="schedule"><div class="schedule-next"></div></div>
     <div class="disk-notice" sse-swap="disk"><div></div></div>
@@ -266,31 +266,31 @@
   <a href="{{serverPath}}" data-design-icon="settings">{{t "settings.link"}}</a>
   <a href="{{worldsPath}}" data-design-icon="switch">{{t "server.links.switch"}}</a>
 </div>
-<section class="panel card" aria-labelledby="{{.Theme}}-card">
+<section class="panel card server-players-panel" aria-labelledby="{{.Theme}}-card">
   <div class="section-head">
     <h2 id="{{.Theme}}-card">{{t "server.players.heading"}}</h2>
     <div><div class="save-players-count"><a class="more-link" href="{{serverPath}}">{{t "server.players.all" "count" 12}}</a></div></div>
   </div>
   <div>
-    <table role="table" class="server-players">
+    <table role="table" class="server-players table--top-nums">
       <caption>{{t "server.players.heading"}}</caption>
-      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{t "server.players.player"}}</th><th scope="col" class="num" role="columnheader">{{t "server.players.time"}}</th></tr></thead>
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{t "server.players.player"}}</th><th scope="col" class="num player-time" role="columnheader">{{t "server.players.time"}}</th></tr></thead>
       <tbody role="rowgroup">
         <tr role="row"><td role="cell"><details class="player-actions disclosure" name="{{.Theme}}-player-actions">
           <summary><span class="player-actions__name" translate="no">{{(index .Page.Players 0).Name}}</span> <span class="badge">{{t "server.players.admin"}}</span> <span class="badge badge--online">{{t "server.players.online"}}</span></summary>
-          <div class="actions">
+          <div class="actions actions--tray player-actions__acts">
             <a href="{{serverPath}}" class="button button--risky">{{t "server.players.kick"}}</a>
             <a href="{{serverPath}}" class="button button--risky">{{t "server.players.ban"}}</a>
           </div>
-        </details></td><td class="num" role="cell" data-label="{{t "server.players.online_for"}}">{{duration 7500000000000}}</td></tr>
+        </details></td><td class="num player-time" role="cell" data-label="{{t "server.players.online_for"}}">{{duration 7500000000000}}</td></tr>
         <tr role="row"><td role="cell"><details class="player-actions disclosure" name="{{.Theme}}-player-actions">
           <summary><span class="player-actions__name" translate="no">{{(index .Page.Players 1).Name}}</span> <span class="hint player-actions__total">{{t "saveplayers.before_foreman"}}</span></summary>
-          <div class="actions">
+          <div class="actions actions--tray player-actions__acts">
             <button type="button" class="button">{{t "server.players.promote"}}</button>
             <span class="button button--risky button-slot" aria-hidden="true">{{t "server.players.kick"}}</span>
             <a href="{{serverPath}}" class="button button--risky">{{t "server.players.ban"}}</a>
           </div>
-        </details></td><td class="num" role="cell" data-label="{{t "server.playtime.label"}}">{{duration 2820000000000}}</td></tr>
+        </details></td><td class="num player-time" role="cell" data-label="{{t "server.playtime.label"}}">{{duration 2820000000000}}</td></tr>
       </tbody>
     </table>
   </div>
@@ -430,7 +430,7 @@
   </tbody>
 </table>
 {{- /* The bar that shows over a list's foot once a row is ticked. */}}
-<div class="actions select-bar">
+<div class="actions select-bar design-select-bar">
   <span class="select-bar__count" aria-hidden="true">2</span>
   <button type="button" class="button button--risky">{{t "worlds.snapshots.delete_selected"}}</button>
 </div>
@@ -454,11 +454,11 @@
       <tr role="row">
         <td role="cell"><div class="mod-line inline-row"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.2</span></div></td>
         <td role="cell" data-label="{{t "mods.col.actions"}}">
-          <div class="row-actions mod-actions">
+          <div class="row-actions row-actions--compact mod-actions">
             <span><a href="{{worldsPath}}" class="button">{{t "mods.row.update" "version" "3.2.3"}}</a></span>
-            <details class="row-menu">
+            <details class="row-menu mod-menu">
               <summary class="button row-menu__toggle"><span class="row-menu__word" aria-hidden="true">{{t "mods.row.more_word"}}</span><span class="visually-hidden">{{t "mods.row.more" "name" $.Page.Mod}}</span></summary>
-              <div class="row-menu__panel">
+              <div class="row-menu__panel mod-menu__panel">
                 <a href="{{worldsPath}}" class="row-menu__item mod-version">{{t "mods.row.version"}}</a>
                 <a href="{{worldsPath}}" class="row-menu__item mod-toggle">{{t "mods.row.disable"}}</a>
                 <a href="{{worldsPath}}" class="row-menu__item row-menu__item--danger mod-remove">{{t "mods.row.remove"}}</a>
@@ -471,11 +471,11 @@
       <tr role="row">
         <td role="cell"><div class="mod-line inline-row"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.2</span><span class="badge">{{t "mods.state.off"}}</span></div></td>
         <td role="cell" data-label="{{t "mods.col.actions"}}">
-          <div class="row-actions mod-actions">
+          <div class="row-actions row-actions--compact mod-actions">
             <a href="{{worldsPath}}" class="button mod-toggle">{{t "mods.row.enable"}}</a>
-            <details class="row-menu">
+            <details class="row-menu mod-menu">
               <summary class="button row-menu__toggle"><span class="row-menu__word" aria-hidden="true">{{t "mods.row.more_word"}}</span><span class="visually-hidden">{{t "mods.row.more" "name" $.Page.Mod}}</span></summary>
-              <div class="row-menu__panel">
+              <div class="row-menu__panel mod-menu__panel">
                 <a href="{{worldsPath}}" class="row-menu__item row-menu__item--danger mod-remove">{{t "mods.row.remove"}}</a>
               </div>
             </details>
@@ -483,13 +483,13 @@
         </td>
       </tr>
       {{- /* The same row with its menu open, as it shows after a click. */}}
-      <tr role="row" class="design-menu-open">
+      <tr role="row">
         <td role="cell"><div class="mod-line inline-row"><span class="mod-name">{{template "mod-name" (modName $.Page.Mod "" true)}}</span> <span class="mod-ver">3.2.3</span></div></td>
         <td role="cell" data-label="{{t "mods.col.actions"}}">
-          <div class="row-actions mod-actions">
-            <details class="row-menu" open>
+          <div class="row-actions row-actions--compact mod-actions">
+            <details class="row-menu mod-menu" open>
               <summary class="button row-menu__toggle"><span class="row-menu__word" aria-hidden="true">{{t "mods.row.more_word"}}</span><span class="visually-hidden">{{t "mods.row.more" "name" $.Page.Mod}}</span></summary>
-              <div class="row-menu__panel">
+              <div class="row-menu__panel mod-menu__panel design-menu-panel">
                 <a href="{{worldsPath}}" class="row-menu__item mod-version">{{t "mods.row.version"}}</a>
                 <a href="{{worldsPath}}" class="row-menu__item mod-toggle">{{t "mods.row.disable"}}</a>
                 <a href="{{worldsPath}}" class="row-menu__item row-menu__item--danger mod-remove">{{t "mods.row.remove"}}</a>

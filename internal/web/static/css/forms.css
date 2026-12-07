@@ -95,6 +95,29 @@
   gap: var(--space-2) var(--space-3);
 }
 
+/* The label beside its control, whose row takes the rest of the line and
+   keeps one line; on a phone the row goes under the label (the Mods tab's
+   search). */
+.field.field--inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.field--inline > .inline-row {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+@media (max-width: 39.99rem) {
+  .field.field--inline {
+    flex-wrap: wrap;
+  }
+}
+
 .inline-row > input {
   flex: 1 1 auto;
   min-inline-size: 0;
@@ -444,24 +467,24 @@ form.setting-rows > .form-foot {
 
 /* Wide settings forms put groups two to a row (DESIGN 8.15). */
 @container (min-width: 92rem) {
-  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.general-grid) {
+  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.setting-rows--flat) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--space-6);
     align-items: start;
   }
 
-  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.general-grid) > :not(.setting-row) {
+  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.setting-rows--flat) > :not(.setting-row) {
     grid-column: 1 / -1;
   }
 
-  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.general-grid) > .setting-row {
+  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.setting-rows--flat) > .setting-row {
     margin-block-start: var(--space-5);
     padding-block-start: var(--space-5);
     border-block-start: var(--border-width) solid var(--color-line);
   }
 
-  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.general-grid) > .setting-row:is(:nth-of-type(1), :nth-of-type(2)) {
+  form.setting-rows:has(> .setting-row:nth-of-type(4)):not(:has(fieldset)):not(.setting-rows--flat) > .setting-row:is(:nth-of-type(1), :nth-of-type(2)) {
     margin-block-start: 0;
     padding-block-start: 0;
     border-block-start: 0;
@@ -630,6 +653,11 @@ main > h1 + p.hint {
   gap: var(--space-3);
 }
 
+/* More room between its fields (a new token's addresses, DESIGN 7.2). */
+.exchange.exchange--spaced {
+  gap: var(--space-4);
+}
+
 .exchange .field textarea.exchange__value {
   inline-size: 100%;
   max-inline-size: none;
@@ -658,6 +686,21 @@ main > h1 + p.hint {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   text-overflow: clip;
+}
+
+/* On a phone the button goes under the field, as wide as it (a new token's
+   addresses). */
+@media (max-width: 39.99rem) {
+  .copy-field.copy-field--stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .copy-field.copy-field--stack > .button {
+    inline-size: 100%;
+    min-block-size: var(--target-min);
+  }
 }
 
 .copy-field--block {
@@ -792,5 +835,138 @@ main tbody th[scope="row"] .hint {
 
 :is(.field, fieldset) > .hint {
   color: var(--color-text-faint);
+}
+
+/* Two halves from 60rem, the head beside the body at equal width (Public
+   mods). */
+@container (min-width: 60rem) {
+  .panel.setting-row.setting-row--halves {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* A hint under a checkbox lines up with the box's label (the game
+   settings). */
+.hint.hint--check {
+  margin-block: 0;
+  padding-inline-start: calc(var(--check-size) + var(--space-3));
+}
+
+/* Flat rows: no plates, a hairline between rows, two to a row from 52rem
+   and the head beside the body from 84rem (Foreman's general settings,
+   DESIGN 8.15). No row gap, so the note's padding keeps the hint's gap. */
+form.setting-rows.setting-rows--flat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--space-6);
+  align-items: start;
+}
+
+form.setting-rows.setting-rows--flat > :not(.setting-row) {
+  grid-column: 1 / -1;
+}
+
+form.setting-rows.setting-rows--flat > .setting-row {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-5) 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  align-self: start;
+  border-block-start: var(--border-width) solid var(--color-line);
+}
+
+form.setting-rows.setting-rows--flat > .required-note {
+  margin: 0;
+  padding-block-end: var(--space-3);
+}
+
+form.setting-rows.setting-rows--flat > .form-foot {
+  margin-block-start: 0;
+}
+
+@container (min-width: 52rem) {
+  form.setting-rows.setting-rows--flat {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 84rem) {
+  form.setting-rows.setting-rows--flat > .setting-row {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+}
+
+/* A host whose rows' bodies keep a 60rem measure (a world's game settings).
+   Narrower than that, the cap does nothing. */
+.setting-row-host--measure .setting-row__body {
+  max-inline-size: 60rem;
+}
+
+/* Three whole lines plus padding and edge; the handle drags it taller. */
+.exchange-host--short .exchange .copy-field--block > textarea.exchange__value {
+  block-size: calc(3lh + 2 * var(--space-2));
+  resize: vertical;
+}
+
+.exchange-host--short .exchange .copy-field--block > textarea.exchange__value:focus {
+  field-sizing: content;
+  block-size: auto;
+  max-block-size: 22rem;
+}
+
+/* A row kept on one line from 40rem, wrapping on a phone (a world's favorite
+   name). */
+.inline-row.inline-row--one-line {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 39.99rem) {
+  .inline-row.inline-row--one-line {
+    flex-wrap: wrap;
+  }
+}
+
+/* A field and its send button: the button keeps its size (the Console, chat
+   and the ban and whitelist forms). */
+.inline-row--send > .button {
+  flex: none;
+}
+
+/* A check label set in a legend, as strong as a heading (an autoplace
+   control's on/off box). */
+.check.check--strong {
+  color: var(--color-heading);
+  font-weight: 600;
+}
+
+/* A row kept on one line at every width (a map setting's value and unit). */
+.inline-row.inline-row--nowrap {
+  flex-wrap: nowrap;
+}
+
+/* Code-like values in its fields read in the mono face (the map settings). */
+.fields--mono :is(input, textarea).mono {
+  font-family: var(--font-mono);
+}
+
+/* A form whose foot's actions stack full width on a narrow window, in source
+   order (Generate). The stacked bar stops sticking on a short window. */
+@media (max-width: 30rem) {
+  .stack-foot > .form-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  @media (max-height: 30rem) {
+    .stack-foot > .form-foot {
+      position: static;
+    }
+  }
 }
 }
