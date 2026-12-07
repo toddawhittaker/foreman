@@ -5650,9 +5650,10 @@ stylesheet.
 | `buttons.css` | components | Buttons and rows of buttons (`.actions`, `.row-actions`) |
 | `tables.css` | components | Tables and their stacked form on a narrow card |
 | `plates.css` | components | Panels, cards, plates and their title band, section heads, groups, facts, the Danger zone, the split layout and the dialogs (About, leave) |
-| `forms.css` | components | Fields, labels, hints, the required mark, radio cards, setting rows, copy fields, confirmations, the form footer, and the drop zone with its upload progress (7.10) |
+| `forms.css` | components | Fields, labels, hints, the required mark, radio cards, setting rows, copy fields, confirmations, the form footer with a flow step's Back link, and the drop zone with its upload progress (7.10) |
 | `messages.css` | components | Messages, notes, empty states, the working bar, toggletips, badges and the server-state badge |
 | `controls.css` | components | The segmented control, step bar, tabs, checkboxes and radios, disclosures, row menus, and the focus ring's gap |
+| `flowsteps.css` | components | The guided flow's step bar (8.6), on every step of Generate and Mods |
 | `shell.css` | components | The top bar, account menu, page header, breadcrumb, sub-navigation, the page frame and the sign-in gate, and the link hover |
 | `pages/server.css` | pages | The Server page, Console and Chat |
 | `pages/settings.css` | pages | Foreman's own settings: general, users, API tokens, the audit log, notifications, public mods, the Factorio account and About |

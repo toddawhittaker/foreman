@@ -1,0 +1,158 @@
+@layer components {
+/* The guided flow's step bar, genflowsteps.html, on every step of Generate
+   and Mods (SPEC 5.6, DESIGN 8.6): a narrow bar shows only the marks and the
+   current name. */
+.flow-steps {
+  --flow-mark: 1.75rem;
+  container-type: inline-size;
+}
+
+.flow-steps ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-inline-size: 44rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow-step {
+  position: relative;
+  min-inline-size: 0;
+  max-inline-size: none;
+}
+
+.flow-step + .flow-step::before {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(var(--target-min) / 2 - 1px);
+  inset-inline-end: calc(50% + var(--flow-mark) / 2 + var(--space-1));
+  inline-size: calc(100% - var(--flow-mark) - 2 * var(--space-1));
+  block-size: 2px;
+  background: var(--color-line);
+}
+
+.flow-step + .flow-step:is(.flow-step--done, .flow-step--current, .flow-step--skipped:has(~ .flow-step--current))::before {
+  background: var(--color-selected);
+}
+
+.flow-step > :is(a, span) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--target-min);
+  padding: calc((var(--target-min) - var(--flow-mark)) / 2) var(--space-1) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+}
+
+.flow-step > a:hover {
+  color: var(--color-heading);
+}
+
+.flow-step > a:hover .flow-step__name {
+  text-decoration: underline;
+}
+
+.flow-step__mark {
+  display: grid;
+  place-items: center;
+  inline-size: var(--flow-mark);
+  block-size: var(--flow-mark);
+  border: 2px solid var(--color-border);
+  border-radius: 50%;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.flow-step__mark::before {
+  content: attr(data-n);
+}
+
+.flow-step__name {
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.flow-step--done > :is(a, span) {
+  color: var(--color-text);
+}
+
+.flow-step--done .flow-step__mark {
+  border-color: var(--color-selected);
+  color: var(--color-selected);
+}
+
+.flow-step--done .flow-step__mark::before {
+  content: "";
+  inline-size: 1rem;
+  block-size: 1rem;
+  background: currentColor;
+  mask: var(--i-check) center / contain no-repeat;
+}
+
+.flow-step--current > :is(a, span) {
+  color: var(--color-heading);
+  font-weight: 600;
+}
+
+.flow-step--current .flow-step__mark {
+  background: var(--color-primary);
+  border-color: var(--color-primary-edge);
+  color: var(--color-on-primary);
+}
+
+/* Told apart from a step that cannot be opened yet. */
+.flow-step--skipped .flow-step__mark {
+  border-style: dashed;
+}
+
+.flow-step--skipped .flow-step__name {
+  font-style: italic;
+}
+
+.flow-steps__now {
+  display: none;
+  margin: 0;
+  color: var(--color-heading);
+  font-weight: 600;
+  text-align: center;
+}
+
+@container (max-width: 30rem) {
+  .flow-step__name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .flow-step > :is(a, span) {
+    padding-block-end: 0;
+  }
+
+  .flow-steps__now {
+    display: block;
+  }
+}
+
+/* The tick is a mask and the current mark a fill, both dropped in forced
+   colours. */
+@media (forced-colors: active) {
+  .flow-step--done .flow-step__mark::before {
+    background: CanvasText;
+  }
+
+  .flow-step--current .flow-step__mark {
+    border-color: Highlight;
+  }
+}
+}
