@@ -458,7 +458,8 @@ test.describe("uploading a modded save", () => {
     await form.getByLabel("Save file").setInputFiles(join(fixtures, "2.1.24-space-age-testmod.zip"));
     await form.getByLabel("World name").fill("Modded");
     await form.getByRole("button", { name: "Upload and import" }).click();
-    await expect(page).toHaveURL("/worlds/modded/mods/plan?kind=sync");
+    // The match opens from a draft, so it shows at once even over plain HTTP (SPEC 14.10).
+    await expect(page).toHaveURL(/^[^?]*\/worlds\/modded\/mods\/plan\?draft=[\w-]+$/);
     await expect(page.locator("#toasts .toast--success")).toHaveText("Done: Imported Modded.");
     await expect(page.getByRole("heading", { level: 1, name: /^Match the mods of Modded to the save/ })).toBeVisible();
     await expect(page.locator("#mod-plan")).toContainText("foreman-test");
