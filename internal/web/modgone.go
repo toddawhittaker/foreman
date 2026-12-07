@@ -64,7 +64,7 @@ func (s *server) handlePlanGone(w http.ResponseWriter, r *http.Request, u store.
 		http.Redirect(w, r, modsPath(sum.ID), http.StatusSeeOther)
 		return
 	}
-	token := s.drafts.keep("", u.ID, sum.ID, f)
+	token := s.drafts.keepPass("", u.ID, sum.ID, f)
 	goToPlan(w, r, draftPath(sum.ID, token))
 }
 

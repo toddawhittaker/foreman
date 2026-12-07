@@ -33,7 +33,9 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 	// An address with no query, or one too long to have come from
 	// Foreman's own link, has nothing the button could post, so it is a bad
 	// request rather than a page that asks for a press it cannot take.
-	if !mayStartRun(r) && !s.namesOwnDraft(r, u, sum.ID) {
+	passed := s.takesDraftPass(r, u, sum.ID)
+	proven := mayStartRun(r)
+	if !proven && !passed {
 		if raw := r.URL.RawQuery; raw == "" || len(raw) > maxAddress {
 			s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
 			return
@@ -42,33 +44,41 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 		s.page(w, r, http.StatusOK, u.Username, p)
 		return
 	}
-	s.drawPlan(w, r, u, sum, r.URL.Query())
+	q := r.URL.Query()
+	if !proven {
+		// A load the draft's one pass let through reads the draft and
+		// changes nothing, so neither a change nor a fresh expiry can be
+		// asked for by an address alone.
+		for _, k := range []string{"removed", alsoDisableField, alsoRemoveField, "fixed"} {
+			q.Del(k)
+		}
+	}
+	s.drawPlan(w, r, u, sum, q, !proven)
 }
 
-// namesOwnDraft reports whether a plan address that carries no
-// Sec-Fetch-Site names a draft of the signed-in user for this world. A
-// draft's token is random and only Foreman's own pages, drawn for this
-// user, carry it, so another site's page cannot name one; and the posts
-// that send a person into the plan go to their draft's address
-// (keptPlanPath), so over plain HTTP they land on the plan rather than its
-// button (SPEC 14.10). A request a browser marks cross-site or same-site
-// still gets the button, so a token that leaked starts nothing.
-func (s *server) namesOwnDraft(r *http.Request, u store.User, worldID string) bool {
-	if r.Header.Get("Sec-Fetch-Site") != "" {
-		return false
-	}
+// takesDraftPass reports whether a plan address that carries no
+// Sec-Fetch-Site names a draft of the signed-in user for this world that
+// still holds its one pass, and spends it. Only a post that has passed the
+// cross-origin check and sends the person on to the plan gives a draft its
+// pass (keptPlanPath), so over plain HTTP that post lands on the plan rather
+// than its button. The pass is spent on that load: the same address loaded
+// again, from history, a pasted link or another site's page, gets the
+// button like any request that proves nothing. Any load of the address
+// spends the pass, even one that passes by its headers, as htmx's or one
+// over HTTPS does, so no pass is left open behind it. A request a browser
+// marks cross-site or same-site gets the button even with the pass (SPEC
+// 14.10).
+func (s *server) takesDraftPass(r *http.Request, u store.User, worldID string) bool {
 	token := r.URL.Query().Get(draftField)
-	if token == "" {
-		return false
-	}
-	_, ok := s.drafts.get(token, u.ID, worldID)
-	return ok
+	took := token != "" && s.drafts.takePass(token, u.ID, worldID)
+	return took && r.Header.Get("Sec-Fetch-Site") == ""
 }
 
 // keptPlanPath is the plan address q asks for, drawn from a draft kept now
-// for u, with q's one-time notes. A post that has passed the cross-origin
-// check and sends the person on to the plan answers with it, so the plan's
-// load names a draft and passes namesOwnDraft (SPEC 14.10). Working the
+// for u with its one pass, and with q's one-time notes. A post that has
+// passed the cross-origin check and sends the person on to the plan
+// answers with it, so the plan's next load passes takesDraftPass (SPEC
+// 14.10). Working the
 // entry form out reads only the store and the favorites, never the portal.
 func (s *server) keptPlanPath(ctx context.Context, u store.User, worldID string, q url.Values) string {
 	f, _, ok := s.entryForm(ctx, u, worldID, q)
@@ -81,7 +91,7 @@ func (s *server) keptPlanPath(ctx context.Context, u store.User, worldID string,
 			notes = append(notes, k, q.Get(k))
 		}
 	}
-	return draftPath(worldID, s.drafts.keep("", u.ID, worldID, f), notes...)
+	return draftPath(worldID, s.drafts.keepPass("", u.ID, worldID, f), notes...)
 }
 
 // handlePlanOpen is the button of a review page that may have been opened
@@ -104,7 +114,7 @@ func (s *server) handlePlanOpen(w http.ResponseWriter, r *http.Request, u store.
 		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
 		return
 	}
-	s.drawPlan(w, r, u, sum, q)
+	s.drawPlan(w, r, u, sum, q, false)
 }
 
 // handlePlanOpenGet sends a load of the button's address to the Mods tab.
@@ -116,8 +126,10 @@ func (s *server) handlePlanOpenGet(w http.ResponseWriter, r *http.Request, u sto
 	http.Redirect(w, r, modsPath(sum.ID), http.StatusSeeOther) //nolint:gosec // a local path under this world's mods pages
 }
 
-// drawPlan works out and shows the plan a link asks for in q.
-func (s *server) drawPlan(w http.ResponseWriter, r *http.Request, u store.User, sum world.Summary, q url.Values) {
+// drawPlan works out and shows the plan a link asks for in q. readOnly,
+// for a load a draft's pass let through, leaves the draft as it was, its
+// expiry too (SPEC 14.10).
+func (s *server) drawPlan(w http.ResponseWriter, r *http.Request, u store.User, sum world.Summary, q url.Values, readOnly bool) {
 	f, lost, ok := s.entryForm(r.Context(), u, sum.ID, q)
 	if !ok {
 		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
@@ -125,7 +137,12 @@ func (s *server) drawPlan(w http.ResponseWriter, r *http.Request, u store.User, 
 	}
 	token := q.Get(draftField)
 	p := s.planPage(r.Context(), sum, f, s.carriedCountdown(r.Context(), q))
-	p.Draft, p.DraftLost = s.drafts.keep(token, u.ID, sum.ID, p.Form), lost
+	if readOnly && !lost {
+		p.Draft = token
+	} else {
+		p.Draft = s.drafts.keep(token, u.ID, sum.ID, p.Form)
+	}
+	p.DraftLost = lost
 	p.Generated = q.Get(generatedQuery) != ""
 	p.Imported = q.Get(importedQuery) != ""
 	p.Arrived = arrived(r)
@@ -315,7 +332,7 @@ func (s *server) handlePlanRedraw(w http.ResponseWriter, r *http.Request, u stor
 	f.Versioned = versionedMod(r.Header.Get("HX-Trigger"), f.Names)
 	token := r.PostForm.Get(draftField)
 	if !isHTMX(r) {
-		token = s.drafts.keep(token, u.ID, sum.ID, f)
+		token = s.drafts.keepPass(token, u.ID, sum.ID, f)
 		var more []string
 		if c := r.PostForm.Get("countdown"); c != "" && len(c) <= maxCountdownField {
 			more = []string{"countdown", c}

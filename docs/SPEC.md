@@ -4299,10 +4299,26 @@ keeping a draft, only for a request whose `Sec-Fetch-Site` is
 `same-origin` or `none`, or that has no `Sec-Fetch-Site` and carries
 `HX-Request`, the rule a form that can start a game run follows (14.7),
 or that has no `Sec-Fetch-Site` and names, in its `draft` parameter, a
-draft the signed-in user keeps for that world. A draft's token is 18
-random bytes that only Foreman's own pages, drawn for that user, carry,
-so another site's page cannot name one; a request marked `cross-site` or
-`same-site` gets the button even with a draft of the user's own.
+draft the signed-in user keeps for that world that still holds its one
+pass. Only a post that has passed the cross-origin check and answers with
+a 303 to the draft's address gives a draft its pass, and the first load
+of the address that names the draft spends it, whatever its headers, so
+the same address loaded again, from history, a bookmark, a pasted link or
+another site's page, gets the button. A load the pass let through reads
+the draft and changes nothing: the parameters that change a draft
+(`removed`, `alsoDisable`, `alsoRemove`) and the keeping that renews its
+expiry take effect only on a request that passes by its headers. A
+request marked `cross-site` or `same-site` gets the button even with a
+pass. A draft's token is 18 random bytes that only Foreman's own pages,
+drawn for that user, carry, and it shows in the address bar, so I treat
+it as a short-lived pass for one user and one load, not as one of the
+secrets 14.8 keeps out of logs and pages. That is enough because it
+grants nothing alone: it works only with that user's session cookie, for
+that user and world, for at most the draft's 2 hours, and once, on the
+load that follows Foreman's own 303, which the user's browser makes at
+once. Someone who sees the address later finds the pass spent, and even
+an unspent one would show that user a plan of their own draft and change
+nothing.
 Any other request, including a plain-HTTP link click, which carries
 neither header, gets the page with a "Show the plan" button and asks the
 portal nothing and keeps no draft until the button is pressed. The button
@@ -4317,9 +4333,9 @@ bar; a post that opens the plan is sent in place and answered with
 cross-origin check and sends the person into the plan (Generate's step 1
 from a favorite, an upload of a modded save, the review's own redraw, the
 update of mods the portal no longer offers) keeps the plan's entry in a
-new draft, reading only the store and the favorite, never the portal, and
-answers with a 303 to the draft's address, so it lands on the plan with or
-without script. Without script, Foreman's links into the plan are plain
+draft with its pass, reading only the store and the favorite, never the
+portal, and answers with a 303 to the draft's address, so it lands on the
+plan with or without script. Without script, Foreman's links into the plan are plain
 links and land on the button.
 I leave `GET /worlds/{id}/mods/search`, `GET /worlds/{id}/mods/status`
 and `GET /worlds/{id}/mods` ungated, as an accepted bound. Another site's
