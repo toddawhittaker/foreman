@@ -178,7 +178,7 @@
 {{define "newmap-settings" -}}
 <div class="mode-panel mode-panel--settings fields--mono">
 <div id="preset-box" class="mode-panel">
-  <div class="field">
+  <div class="field preset-field">
     <label for="generate-preset">{{t "worlds.generate.preset.label"}}</label>
     {{- /* The select fills its column like every field; "[modified]" and Reset or Undo take the line
          under it, which keeps its height whether or not they show, so nothing below moves (DESIGN 6, 8.6). */}}
@@ -205,21 +205,21 @@
     </div>
     </div>
     {{- if not .PresetError.IsZero}}
-    <p class="error" id="generate-preset-error"><strong>{{t "common.error.label"}}</strong> {{msg .PresetError}}</p>
+    <p class="error preset-error" id="generate-preset-error"><strong>{{t "common.error.label"}}</strong> {{msg .PresetError}}</p>
     {{- end}}
   </div>
 </div>
   {{- with .MapGen.Seed}}
-  <div class="field">
+  <div class="field seed-field">
     <label for="{{.ID}}">{{t "mapgen.seed.label"}}</label>
-    <p class="hint" id="{{.ID}}-hint">{{t "mapgen.seed.hint"}}</p>
-    <div class="inline-row">
+    <p class="hint seed-hint" id="{{.ID}}-hint">{{t "mapgen.seed.hint"}}</p>
+    <div class="inline-row seed-row">
       <input id="{{.ID}}" name="{{.Name}}" type="text" value="{{.Value}}" class="mono" inputmode="numeric" autocomplete="off" spellcheck="false"
         {{- if not .Error.IsZero}} aria-invalid="true" aria-describedby="{{.ID}}-hint {{.ID}}-error"{{else}} aria-describedby="{{.ID}}-hint"{{end}}>
       <button type="button" class="button seed-random" id="seed-random">{{t "mapgen.seed.random"}}</button>
     </div>
     {{- if not .Error.IsZero}}
-    <p class="error" id="{{.ID}}-error"><strong>{{t "common.error.label"}}</strong> {{msg .Error}}</p>
+    <p class="error seed-error" id="{{.ID}}-error"><strong>{{t "common.error.label"}}</strong> {{msg .Error}}</p>
     {{- end}}
   </div>
   {{- end}}

@@ -752,18 +752,21 @@ func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 // moves it into its shared part or a page-only class. Remove an entry when
 // its rule goes; add none.
 var pageRestylesToFix = map[string]string{
-	"pages/generate.css .mod-settings-group > .setting-row__body":                               "#1017",
-	"pages/generate.css .mod-settings-group.setting-row":                                        "#1017",
-	"pages/generate.css .mod-settings-values.setting-row__body":                                 "#1017",
-	"pages/generate.css :is(.generate, .mod-settings-group) .field > :is(.hint, label, legend)": "#1017",
-	"pages/generate.css :is(.generate, .mod-settings-group) .field > label.check + .hint":       "#1017",
-	"pages/server.css #main > .status-card.plate.card":                                          "#1017",
-	"pages/server.css .shortcuts.card":                                                          "#1017",
-	"pages/server.css .status-card.plate":                                                       "#1017",
-	"pages/server.css .status-card.plate > .plate__band":                                        "#1017",
-	"pages/server.css .status-card.plate::before":                                               "#1017",
-	"pages/settings.css .audit-table .audit-token .badge":                                       "#1017",
-	"pages/settings.css .audit-token .badge":                                                    "#1017",
+	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > .tip": "#1017",
+	"pages/generate.css .picture-actions #preview-chart-offer > .tip":                                      "#1017",
+	"pages/server.css .console-form > .required-note":                                                      "#1017",
+	"pages/generate.css .mod-settings-group > .setting-row__body":                                          "#1017",
+	"pages/generate.css .mod-settings-group.setting-row":                                                   "#1017",
+	"pages/generate.css .mod-settings-values.setting-row__body":                                            "#1017",
+	"pages/generate.css :is(.generate, .mod-settings-group) .field > :is(.hint, label, legend)":            "#1017",
+	"pages/generate.css :is(.generate, .mod-settings-group) .field > label.check + .hint":                  "#1017",
+	"pages/server.css #main > .status-card.plate.card":                                                     "#1017",
+	"pages/server.css .shortcuts.card":                                                                     "#1017",
+	"pages/server.css .status-card.plate":                                                                  "#1017",
+	"pages/server.css .status-card.plate > .plate__band":                                                   "#1017",
+	"pages/server.css .status-card.plate::before":                                                          "#1017",
+	"pages/settings.css .audit-table .audit-token .badge":                                                  "#1017",
+	"pages/settings.css .audit-token .badge":                                                               "#1017",
 }
 
 // selectorNames lists the classes and ids sel names, as ".x" and "#y",

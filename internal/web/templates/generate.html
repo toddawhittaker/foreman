@@ -70,7 +70,7 @@
   <input type="hidden" name="preset" value="{{.Preset}}">
   <input type="hidden" name="filled_from" value="{{.Preset}}">
   {{- end}}
-  <div class="field">
+  <div class="field gen-name">
     <label for="generate-name" class="required">{{t "worlds.import.name.label"}}</label>
     <p class="hint" id="generate-name-hint">{{t "worlds.import.name.hint" "count" .MaxName}}</p>
     <input id="generate-name" name="name" type="text" value="{{.Name}}" required maxlength="{{.MaxName}}" autocomplete="off" placeholder="{{t "worlds.name.placeholder"}}"
@@ -80,13 +80,13 @@
     {{- end}}
   </div>
   <div class="version-fields">
-    <div class="field">
+    <div class="field gen-version">
       <label for="generate-version-select">{{t "worlds.fact.game_version"}}</label>
       <select id="generate-version-select" name="game_version" hx-get="{{$.Page.VersionsPath}}" hx-trigger="load" hx-target="this" hx-select="unset" hx-swap="beforeend">
         <option value="">{{if .DefaultVersion}}{{t "worlds.generate.version.same" "version" .DefaultVersion}}{{else}}{{t "worlds.generate.version.choose"}}{{end}}</option>
       </select>
     </div>
-    <details class="disclosure"{{if or .Typed (not .VersionError.IsZero)}} open{{end}}>
+    <details class="disclosure gen-version-more"{{if or .Typed (not .VersionError.IsZero)}} open{{end}}>
       <summary>{{t "worlds.generate.version.other"}}</summary>
       <div class="field">
         <label for="generate-version">{{t "worlds.import.version.typed"}}</label>
@@ -99,7 +99,7 @@
         {{- end}}
       </div>
     </details>
-    <div class="field">
+    <div class="field gen-space-age">
       <label class="check"><input type="checkbox" id="generate-space-age" name="space_age" aria-describedby="generate-space-age-hint{{if not .SpaceAgeError.IsZero}} generate-space-age-error{{end}}"
         {{- if not .SpaceAgeError.IsZero}} aria-invalid="true"{{end}}{{if .SpaceAge}} checked{{end}}> {{t "worlds.import.space_age.label"}}</label>
       <p class="hint" id="generate-space-age-hint">{{t "worlds.generate.space_age.hint"}}</p>
@@ -108,7 +108,7 @@
       {{- end}}
     </div>
   </div>
-  <div class="field">
+  <div class="field gen-download">
     <label class="check"><input type="checkbox" id="generate-download" name="download" aria-describedby="generate-download-hint"{{if .Download}} checked{{end}}> {{t "worlds.import.download.label"}}</label>
     <p class="hint" id="generate-download-hint">{{tHTML "worlds.generate.download.hint" "image" (code "factoriotools/factorio")}}</p>
   </div>

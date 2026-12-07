@@ -206,7 +206,7 @@
     margin-block-end: var(--space-1);
   }
 
-  .js-on #mg-raw-details > div {
+  .js-on .mode-panel details > .raw-field {
     padding-block: var(--space-2);
   }
 
@@ -225,18 +225,18 @@
 
 /* Basics pair up on a wide screen, so the settings start a screen sooner. */
 @container map-section (min-width: 40rem) {
-  :has(> #preset-box + div) {
+  :has(> #preset-box + .seed-field) {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     column-gap: var(--space-5);
     align-items: start;
   }
 
-  :has(> #preset-box + div) > * {
+  :has(> #preset-box + .seed-field) > * {
     grid-column: 1 / -1;
   }
 
   /* Shared rows line up the select and the input (DESIGN 8.6). */
-  :has(> #preset-box + div) > :is(#preset-box, #preset-box + div) {
+  :has(> #preset-box + .seed-field) > :is(#preset-box, #preset-box + .seed-field) {
     grid-column: auto;
     display: grid;
     grid-row: span 6;
@@ -244,44 +244,44 @@
     row-gap: var(--space-2);
   }
 
-  #preset-box > div {
+  #preset-box > .preset-field {
     grid-row: 2 / span 5;
     grid-template-rows: subgrid;
   }
 
-  #preset-box > div > label {
+  #preset-box > .preset-field > label {
     grid-row: 1;
   }
 
-  #preset-box + div > label {
+  #preset-box + .seed-field > label {
     grid-row: 2;
   }
 
-  #preset-box + div > p:first-of-type {
+  #preset-box + .seed-field > .seed-hint {
     grid-row: 3;
   }
 
-  #preset-box + div > div {
+  #preset-box + .seed-field > .seed-row {
     grid-row: 4;
   }
 
-  #preset-box + div > p[id$="-error"] {
+  #preset-box + .seed-field > .seed-error {
     grid-row: 5;
   }
 
-  #preset-box > div > select {
+  #preset-box > .preset-field > select {
     grid-row: 3;
   }
 
-  #preset-box > div > .preset-row {
+  #preset-box > .preset-field > .preset-row {
     grid-row: 4;
   }
 
-  :is(#preset-box > div, #preset-box + div) > * {
+  :is(#preset-box > .preset-field, #preset-box + .seed-field) > * {
     align-self: start;
   }
 
-  #preset-box > div > p[id$="-error"] {
+  #preset-box > .preset-field > .preset-error {
     grid-row: 5;
   }
 }
@@ -388,7 +388,7 @@
 }
 
 .mapgen-body,
-#mg-raw-details > div {
+.mode-panel details > .raw-field {
   padding-block: var(--space-3);
 }
 
@@ -1459,7 +1459,7 @@ html:has(.large-view[open]) {
   min-inline-size: 0;
 }
 
-.picture-actions #preview-chart-offer > :not(#preview-chart-button) {
+.picture-actions #preview-chart-offer > .tip {
   flex: none;
 }
 
@@ -1550,7 +1550,7 @@ html:has(.large-view[open]) {
   }
 
   /* Shared rows line up the input and the select (DESIGN 8.6). */
-  .gen-settings > :has(#generate-name),
+  .gen-settings > .gen-name,
   .gen-settings > .version-fields {
     grid-column: auto;
     display: grid;
@@ -1567,11 +1567,11 @@ html:has(.large-view[open]) {
     grid-row: 3;
   }
 
-  .gen-settings > :has(#generate-name) > p[id$="-error"] {
+  #generate-name-error {
     grid-row: 4;
   }
 
-  .version-fields > :has(#generate-version-select) {
+  .version-fields > .gen-version {
     grid-row: 1 / span 3;
     grid-template-rows: subgrid;
   }
@@ -1580,11 +1580,11 @@ html:has(.large-view[open]) {
     grid-row: 2;
   }
 
-  .version-fields > details {
+  .version-fields > .gen-version-more {
     grid-row: 4;
   }
 
-  .version-fields > :has(#generate-space-age) {
+  .version-fields > .gen-space-age {
     grid-row: 5;
   }
 }
@@ -1648,7 +1648,7 @@ html:has(.large-view[open]) {
   }
 
   .gen-settings #map-settings,
-  .gen-settings > :has(#generate-download),
+  .gen-settings > .gen-download,
   .gen-settings .achievements {
     order: 2;
     /* First in the document but shown under the preview, so anchoring would
@@ -1668,13 +1668,13 @@ html:has(.large-view[open]) {
     visibility: hidden;
   }
 
-  .js-on .step > :first-child {
+  .js-on .step > .step__head {
     flex-wrap: nowrap;
     justify-content: space-between;
   }
 
   /* A single long word is never cut. */
-  .js-on .step > :first-child > label {
+  .js-on .step > .step__head > label {
     min-inline-size: min-content;
     overflow-wrap: normal;
     hyphens: manual;
@@ -1719,7 +1719,7 @@ html:has(.large-view[open]) {
   border-block-end: var(--border-width) solid var(--color-line);
 }
 
-.autoplace--all > p {
+.autoplace--all > .autoplace__hint {
   grid-column: 1 / -1;
   margin: 0;
 }
@@ -2017,7 +2017,7 @@ html:has(.large-view[open]) > body {
     margin: 0;
   }
 
-  .js-on :is(#map-settings, #large-settings) .autoplace > p:is(.autoplace__also, [id$="-hint"]) {
+  .js-on :is(#map-settings, #large-settings) .autoplace > :is(.autoplace__also, .autoplace__hint) {
     grid-column: 2 / -1;
     grid-row: 2;
   }
@@ -2030,16 +2030,16 @@ html:has(.large-view[open]) > body {
     row-gap: 0;
   }
 
-  .js-on :is(#map-settings, #large-settings) .autoplace .step > :first-child {
+  .js-on :is(#map-settings, #large-settings) .autoplace .step > .step__head {
     display: contents;
   }
 
-  .js-on :is(#map-settings, #large-settings) .autoplace .step > :first-child > label {
+  .js-on :is(#map-settings, #large-settings) .autoplace .step > .step__head > label {
     grid-row: 1;
     grid-column: 1;
   }
 
-  .js-on :is(#map-settings, #large-settings) .autoplace .step > :first-child > button {
+  .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > .tip {
     grid-row: 1;
     grid-column: 2;
   }
@@ -2048,7 +2048,7 @@ html:has(.large-view[open]) > body {
     grid-row: 2;
   }
 
-  .js-on :is(#map-settings, #large-settings) .autoplace .step > :first-child > .step__value {
+  .js-on :is(#map-settings, #large-settings) .autoplace .step > .step__head > .step__value {
     grid-row: 3;
     grid-column: 1 / -1;
     margin: 0;

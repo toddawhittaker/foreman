@@ -306,7 +306,7 @@
     <a href="{{.BanPath}}" class="button button--risky" id="{{.BanID}}"{{if $note}} aria-describedby="server-players-adminlist"{{end}}>{{t "server.players.ban"}}<span class="visually-hidden"> {{.Name}}</span></a>
   </div>
 </details>
-{{- else}}<span translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}} <span class="badge badge--online">{{t "server.players.online"}}</span>{{if $row.HavePlayTime}}<br><span class="hint">{{msg $row.TotalText}}</span>{{end}}{{end}}
+{{- else}}<span translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}} <span class="badge badge--online">{{t "server.players.online"}}</span>{{if $row.HavePlayTime}}<br><span class="hint server-players__sub">{{msg $row.TotalText}}</span>{{end}}{{end}}
 {{- end}}
 {{- end}}
 
@@ -352,15 +352,15 @@
 {{define "server-players" -}}
 {{- $v := .PlayersPanel}}
 {{- if $v.Rows}}
-<table role="table" id="server-players-table" class="server-players">
+<table role="table" id="server-players-table" class="server-players table--top-nums">
   <caption>{{msg $v.Caption}}</caption>
-  <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{t "server.players.player"}}</th><th scope="col" class="num" role="columnheader">{{t "server.players.time"}}</th></tr></thead>
+  <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{t "server.players.player"}}</th><th scope="col" class="num player-time" role="columnheader">{{t "server.players.time"}}</th></tr></thead>
   <tbody role="rowgroup">
     {{- range $v.Rows}}
     {{- if .Online}}
-    <tr role="row" id="{{.RowID}}" data-flip="{{.Name}}"><td role="cell">{{template "server-player" .}}</td><td class="num" role="cell" data-label="{{t "server.players.online_for"}}">{{msg .SessionText}}</td></tr>
+    <tr role="row" id="{{.RowID}}" data-flip="{{.Name}}"><td role="cell">{{template "server-player" .}}</td><td class="num player-time" role="cell" data-label="{{t "server.players.online_for"}}">{{msg .SessionText}}</td></tr>
     {{- else}}
-    <tr role="row" data-flip="{{.Name}}"><td role="cell">{{if .Acts}}{{template "server-offline-player" .}}{{else}}<span translate="no">{{.Name}}</span>{{if not .LastSeen.IsZero}}<br><span class="hint">{{tHTML "saveplayers.last_seen" "when" (momentUTC .LastSeen)}}</span>{{end}}{{if .BeforeForeman}}<br><span class="hint">{{t "saveplayers.before_foreman"}}</span>{{end}}{{end}}</td><td class="num" role="cell" data-label="{{t "server.playtime.label"}}">{{msg .PlayTimeText}}</td></tr>
+    <tr role="row" data-flip="{{.Name}}"><td role="cell">{{if .Acts}}{{template "server-offline-player" .}}{{else}}<span translate="no">{{.Name}}</span>{{if not .LastSeen.IsZero}}<br><span class="hint server-players__sub">{{tHTML "saveplayers.last_seen" "when" (momentUTC .LastSeen)}}</span>{{end}}{{if .BeforeForeman}}<br><span class="hint server-players__sub">{{t "saveplayers.before_foreman"}}</span>{{end}}{{end}}</td><td class="num player-time" role="cell" data-label="{{t "server.playtime.label"}}">{{msg .PlayTimeText}}</td></tr>
     {{- end}}
     {{- end}}
   </tbody>
@@ -516,7 +516,7 @@
   <summary id="emergency-summary">{{t "server.force.group"}}</summary>
   <div class="danger-row inline-row">
     <a href="{{.ForceStopPath}}" class="server-force-stop" id="act-force-stop">{{t "server.action.force_stop"}}</a>
-    <p class="hint">{{t "server.force.at_once"}}</p>
+    <p class="hint danger-row__text">{{t "server.force.at_once"}}</p>
   </div>
 </details>
 {{- end}}

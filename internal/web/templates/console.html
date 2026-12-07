@@ -32,7 +32,7 @@
   <a href="{{.LogPath}}" download id="log-download" class="button">{{t "server.console.log_download"}}</a>
 </div>
 <section class="panel panel--inset terminal__log" aria-labelledby="log-heading">
-  <p class="hint">{{t "server.console.log_hint" "count" .MaxLines}}</p>
+  <p class="hint terminal__hint">{{t "server.console.log_hint" "count" .MaxLines}}</p>
   {{- /* Finding and filtering are the script's; without it the bar stays hidden (DESIGN 8.5). */}}
   <div class="log-tools inline-row" hidden>
     {{- /* A field like every other: its label above it in the body colour, 44 px tall (DESIGN 6, 7.2). */}}
@@ -95,7 +95,7 @@
   {{- /* Past commands fold under the field, so the field stays on the first screen; a reply just sent opens them (DESIGN 8.5). */}}
   {{- if .History}}
   <details class="disclosure console-past"{{if not .Announce.IsZero}} open{{end}}>
-    <summary id="console-past">{{t "server.console.history_label"}} <span class="count">{{len .History}}</span></summary>
+    <summary id="console-past">{{t "server.console.history_label"}} <span class="count console-past__count">{{len .History}}</span></summary>
   <div class="log" tabindex="0" role="region" aria-label="{{t "server.console.history_label"}}" data-follow-end>
     <ol class="console-history" role="list">
       {{- range .History}}

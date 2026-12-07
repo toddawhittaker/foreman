@@ -56,7 +56,7 @@
   <details class="disclosure" id="mg-raw-details"{{if .MapGen.RawOpen}} open{{end}}>
     <summary>{{t "mapgen.raw.summary"}}</summary>
     {{- with .MapGen.Raw}}
-    <div class="field">
+    <div class="field raw-field">
       <label for="{{.ID}}">{{t "mapgen.raw.label"}}</label>
       <p class="hint" id="{{.ID}}-hint">{{t "mapgen.raw.hint"}}</p>
       <textarea id="{{.ID}}" name="{{.Name}}" rows="10" wrap="off" class="mono"
@@ -113,10 +113,10 @@
 {{define "mapgen-all" -}}
 <fieldset class="autoplace autoplace--all" id="{{.ID}}" data-all-groups="{{.Groups}}">
   <legend>{{t "mapgen.all.legend"}}</legend>
-  <p class="hint" id="{{.ID}}-hint" data-hint="{{t "mapgen.all.hint"}}" data-hint-off="{{t "mapgen.all.off"}}">{{t "mapgen.all.hint"}}</p>
+  <p class="hint autoplace__hint" id="{{.ID}}-hint" data-hint="{{t "mapgen.all.hint"}}" data-hint-off="{{t "mapgen.all.off"}}">{{t "mapgen.all.hint"}}</p>
   {{- range .Selects}}
   <div class="field step">
-    <div class="field__head inline-row">
+    <div class="field__head inline-row step__head">
       <label for="{{.ID}}" id="{{.ID}}-label">{{msg .Label}}</label>
     </div>
     <select id="{{.ID}}" data-all-key="{{.Key}}" aria-describedby="{{$.ID}}-hint">
@@ -181,7 +181,7 @@
      select is still what is sent (DESIGN 8.7). Takes MapGenSelect. */}}
 {{define "mapgen-select" -}}
 <div class="field{{if not .Plain}} step{{end}}">
-  <div class="field__head inline-row">
+  <div class="field__head inline-row{{if not .Plain}} step__head{{end}}">
     <label for="{{.ID}}" id="{{.ID}}-label">{{msg .Label}}</label>
     {{- template "tip-button" .Toggletip}}
   </div>

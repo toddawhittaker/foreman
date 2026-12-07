@@ -1033,15 +1033,15 @@ time[data-age-only] .time-short {
     align-items: start;
   }
 
-  .import-upload > * {
-    grid-column: 1;
-  }
-
-  .import-upload > :not(.field) {
+  .import-upload > :not(.import-field) {
     grid-column: 1 / -1;
   }
 
-  .import-upload > [data-dropzone] {
+  .import-upload > .import-field {
+    grid-column: 1;
+  }
+
+  .import-upload > .dropzone[data-dropzone] {
     grid-column: 2;
     grid-row: span 4;
     align-self: start;
@@ -1244,7 +1244,7 @@ time[data-age-only] .time-short {
     font-weight: 600;
   }
 
-  #main .save-list > tbody > tr > td:is(:nth-child(2), :nth-child(3)) {
+  #main .save-list > tbody > tr > td:is(.save-size, :nth-child(3)) {
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     line-height: 1.5;
@@ -1347,7 +1347,7 @@ main:has(.import-pick) form:is(.import-upload, .import-world-file) > p:not([clas
     text-align: end;
   }
 
-  #main .save-list > tbody > tr:not(:has(> td.save-load)) > td:nth-child(2) {
+  #main .save-list > tbody > tr:not(:has(> td.save-load)) > td.save-size {
     grid-column: 1;
     grid-row: 2;
   }

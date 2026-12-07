@@ -283,6 +283,17 @@
   grid-column: 1 / -1;
 }
 
+/* The working line sits under the step's name (DESIGN 7.6). */
+.steps > li > .working {
+  grid-column: 2;
+}
+
+@container (max-width: 14rem) {
+  .steps > li > .working {
+    grid-column: 1;
+  }
+}
+
 /* One line: a long name stays a pill, never a two-line lozenge. */
 .badge {
   display: inline-flex;

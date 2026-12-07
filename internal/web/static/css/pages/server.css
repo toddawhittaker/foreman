@@ -75,16 +75,6 @@ h2.op-heading {
   font-variant-numeric: tabular-nums;
 }
 
-/* The plate states it large; the words stay for screen readers. */
-#server-title > span {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .step-state {
   font-weight: 600;
   color: var(--color-text-muted);
@@ -131,17 +121,6 @@ h2.op-heading {
 .join__copy[hidden] {
   display: inline-flex;
   visibility: hidden;
-}
-
-/* DESIGN 7.6 */
-.steps > li[aria-current="step"] > :last-child {
-  grid-column: 2;
-}
-
-@container (max-width: 14rem) {
-  .steps > li[aria-current="step"] > :last-child {
-    grid-column: 1;
-  }
 }
 
 .links > a {
@@ -438,7 +417,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   grid-column: 1;
 }
 
-.console-form > [data-flip="required-note"] {
+.console-form > .required-note {
   grid-row: 1;
   grid-column: 2;
   align-self: center;
@@ -720,7 +699,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   display: none;
 }
 
-tr:has(> td > .player-actions[open]) > td:last-child {
+tr:has(> td > .player-actions[open]) > td.player-time {
   vertical-align: top;
   padding-block-start: calc(var(--space-2) + (var(--target-min) - 1lh) / 2);
 }
@@ -769,8 +748,8 @@ tr:has(> td > .player-actions) {
   position: relative;
 }
 
-table:has(.player-actions) th:last-child,
-tr:has(> td > .player-actions) > td:last-child {
+table:has(.player-actions) th.player-time,
+tr:has(> td > .player-actions) > td.player-time {
   padding-inline-end: var(--target-min);
 }
 
@@ -869,7 +848,7 @@ tr:has(> td > .player-actions) > td:last-child {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .server-actions:has(> :is(.server-act--restart, [data-design-icon="restart"])):has(> :is(.server-act--stop, [data-design-icon="stop"])) :is(a, button, :is(.server-force-stop, .design-force-stop)),
+  .server-actions:has(> :is(.server-act--restart, [data-design-icon="restart"])):has(> :is(.server-act--stop, [data-design-icon="stop"])) :is(.server-act--start, .server-act--stop, .server-act--restart, .server-act--snapshot, .server-act--pull, [data-design-icon], .server-force-stop, .design-force-stop),
   .server-actions:has(> :is(.server-act--restart, [data-design-icon="restart"])):has(> :is(.server-act--stop, [data-design-icon="stop"]))::after {
     grid-column: 1 / -1;
   }
@@ -888,7 +867,7 @@ tr:has(> td > .player-actions) > td:last-child {
   border-block-start: var(--border-width) dashed color-mix(in srgb, var(--color-danger-text) 55%, transparent);
 }
 
-.danger-row > p {
+.danger-row > .danger-row__text {
   flex: 1 1 14rem;
   min-inline-size: 0;
   max-inline-size: var(--measure);
@@ -903,7 +882,7 @@ tr:has(> td > .player-actions) > td:last-child {
 }
 
 /* DESIGN 8.5 */
-.terminal__log > p {
+.terminal__log > .terminal__hint {
   margin-block-start: calc(-1 * var(--space-2));
 }
 
@@ -915,7 +894,7 @@ tr:has(> td > .player-actions) > td:last-child {
   }
 }
 
-.console-past > summary > span {
+.console-past > summary .console-past__count {
   margin-inline-start: var(--space-1);
 }
 
@@ -1208,11 +1187,6 @@ tr:has(> td > .player-actions) > td:last-child {
   }
 }
 
-.server-players td:last-child {
-  vertical-align: top;
-  padding-block-start: calc(var(--space-2) + (var(--target-min) - 1lh) / 2);
-}
-
 /* The summary's last line, so the actions open below it and it never moves. */
 .player-actions__total {
   flex: 1 0 100%;
@@ -1486,7 +1460,7 @@ tr:has(> td > .player-actions) > td:last-child {
     display: none;
   }
 
-  .server-players td > br + span {
+  .server-players td > .server-players__sub {
     display: inline;
     margin: 0 0 0 var(--space-3);
   }
@@ -1509,12 +1483,12 @@ tr:has(> td > .player-actions) > td:last-child {
     block-size: var(--target-min);
   }
 
-  .server-players td:last-child {
+  .server-players td.player-time {
     padding-block-start: var(--space-1);
     vertical-align: middle;
   }
 
-  .server-players tbody td:last-child {
+  .server-players tbody td.player-time {
     block-size: var(--target-min);
     padding-block: 0;
   }

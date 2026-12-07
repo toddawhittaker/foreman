@@ -70,7 +70,7 @@ func TestChatTabShowsHistory(t *testing.T) {
 		`<span class="chat-name">alice</span> <span class="chat-text" dir="auto">&lt;b&gt;hi&lt;/b&gt; &amp; &#34;bye&#34;</span></li>`,
 		`<li class="chat-line--server"><time datetime="`,
 		`<span class="chat-name">Server</span> <span class="chat-text" dir="auto">on my way</span></li>`,
-		`<span id="server-title">Base <span class="state state--running">Running</span></span>`,
+		`<span id="server-title">Base <span class="state state--running visually-hidden">Running</span></span>`,
 		`maxlength="500"`,
 	} {
 		if !strings.Contains(body, want) {

@@ -237,7 +237,7 @@
       <summary>{{t "server.force.group"}}</summary>
       <div class="danger-row inline-row">
         <a href="{{serverPath}}" class="design-force-stop">{{t "server.action.force_stop"}}</a>
-        <p class="hint">{{t "server.force.at_once"}}</p>
+        <p class="hint danger-row__text">{{t "server.force.at_once"}}</p>
       </div>
     </details>
   </div>
@@ -272,9 +272,9 @@
     <div><div class="save-players-count"><a class="more-link" href="{{serverPath}}">{{t "server.players.all" "count" 12}}</a></div></div>
   </div>
   <div>
-    <table role="table" class="server-players">
+    <table role="table" class="server-players table--top-nums">
       <caption>{{t "server.players.heading"}}</caption>
-      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{t "server.players.player"}}</th><th scope="col" class="num" role="columnheader">{{t "server.players.time"}}</th></tr></thead>
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{t "server.players.player"}}</th><th scope="col" class="num player-time" role="columnheader">{{t "server.players.time"}}</th></tr></thead>
       <tbody role="rowgroup">
         <tr role="row"><td role="cell"><details class="player-actions disclosure" name="{{.Theme}}-player-actions">
           <summary><span class="player-actions__name" translate="no">{{(index .Page.Players 0).Name}}</span> <span class="badge">{{t "server.players.admin"}}</span> <span class="badge badge--online">{{t "server.players.online"}}</span></summary>
@@ -282,7 +282,7 @@
             <a href="{{serverPath}}" class="button button--risky">{{t "server.players.kick"}}</a>
             <a href="{{serverPath}}" class="button button--risky">{{t "server.players.ban"}}</a>
           </div>
-        </details></td><td class="num" role="cell" data-label="{{t "server.players.online_for"}}">{{duration 7500000000000}}</td></tr>
+        </details></td><td class="num player-time" role="cell" data-label="{{t "server.players.online_for"}}">{{duration 7500000000000}}</td></tr>
         <tr role="row"><td role="cell"><details class="player-actions disclosure" name="{{.Theme}}-player-actions">
           <summary><span class="player-actions__name" translate="no">{{(index .Page.Players 1).Name}}</span> <span class="hint player-actions__total">{{t "saveplayers.before_foreman"}}</span></summary>
           <div class="actions actions--tray player-actions__acts">
@@ -290,7 +290,7 @@
             <span class="button button--risky button-slot" aria-hidden="true">{{t "server.players.kick"}}</span>
             <a href="{{serverPath}}" class="button button--risky">{{t "server.players.ban"}}</a>
           </div>
-        </details></td><td class="num" role="cell" data-label="{{t "server.playtime.label"}}">{{duration 2820000000000}}</td></tr>
+        </details></td><td class="num player-time" role="cell" data-label="{{t "server.playtime.label"}}">{{duration 2820000000000}}</td></tr>
       </tbody>
     </table>
   </div>
