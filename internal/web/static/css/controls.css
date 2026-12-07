@@ -29,12 +29,12 @@ fieldset > .check + a {
 
 .check input {
   flex: none;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: var(--check-size);
+  block-size: var(--check-size);
   margin: 0;
   font: inherit;
   line-height: inherit;
-  margin-block-start: calc((1lh - 1.25rem) / 2);
+  margin-block-start: calc((1lh - var(--check-size)) / 2);
   accent-color: var(--color-selected);
 }
 
@@ -238,8 +238,8 @@ input:is([type="checkbox"], [type="radio"]) {
   display: inline-grid;
   place-content: center;
   flex: none;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: var(--check-size);
+  block-size: var(--check-size);
   margin: 0;
   background: var(--color-deep);
   border: var(--border-width) solid var(--color-border);

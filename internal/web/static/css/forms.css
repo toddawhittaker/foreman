@@ -845,11 +845,11 @@ main tbody th[scope="row"] .hint {
   }
 }
 
-/* A hint under a checkbox lines up with the box's label; the checkbox's
-   1.25rem is in controls.css, and the two must match (the game settings). */
+/* A hint under a checkbox lines up with the box's label (the game
+   settings). */
 .hint.hint--check {
   margin-block: 0;
-  padding-inline-start: calc(1.25rem + var(--space-3));
+  padding-inline-start: calc(var(--check-size) + var(--space-3));
 }
 
 /* Flat rows: no plates, a hairline between rows, two to a row from 52rem
@@ -901,11 +901,10 @@ form.setting-rows.setting-rows--flat > .form-foot {
   }
 }
 
-/* In the game settings' layout a row's body keeps a 60rem measure. */
-@container settings (min-width: 52rem) {
-  .setting-row__body {
-    max-inline-size: 60rem;
-  }
+/* A host whose rows' bodies keep a 60rem measure (a world's game settings).
+   Narrower than that, the cap does nothing. */
+.setting-row-host--measure .setting-row__body {
+  max-inline-size: 60rem;
 }
 
 /* Three whole lines plus padding and edge; the handle drags it taller. */

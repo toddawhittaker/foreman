@@ -463,6 +463,7 @@ Other fixed values, also tokens:
 | `--focus-width` | 3px | Focus outline |
 | `--target-min` | 2.75rem (44 px) | Minimum block size of buttons and fields |
 | `--target-inline` | 1.5rem (24 px) | Minimum block size of a link inside an error or an empty state's sentence (WCAG 2.5.8) |
+| `--check-size` | 1.25rem (20 px) | A checkbox's and a radio's box, and the indent that lines a hint up with the box's label (`.hint--check`) |
 | `--measure` | 68ch | Maximum line length of prose |
 | `--page-max` | 114rem | Maximum width of `main`'s content, centred, with `--space-6` of padding each side from 64rem. Every page uses the whole of it (6, "Shell") |
 | `--card-pad` | `var(--space-4)`; `min(var(--space-4), 4vw)` below 48rem, `var(--space-5)` from 48rem, `0px` below 22.4rem | A plate's padding (7.8) |
@@ -5639,6 +5640,7 @@ rule stays in the page part.
 | `.setting-rows--flat` | forms | Foreman's general settings | No plates, a hairline between rows, two to a row from 52rem, head beside body from 84rem |
 | `.setting-row--halves` | forms | Public mods | Head and body at equal width from 60rem |
 | `.hint--check` | forms | A checkbox's hints in the game settings | No block margin, indented to the box's label |
+| `.setting-row-host--measure` | forms | A world's game settings | Set on the parent: each row's body keeps a 60rem measure |
 | `.exchange--spaced` | forms | A new token's addresses | A space-4 gap between fields |
 | `.copy-field--stack` | forms | A new token's addresses | On a phone the copy button goes under the field, full width |
 | `.select-bar` | buttons | Snapshots, all snapshots, deleted worlds | The floating selection bar: sticky at the foot, drawn after the list it acts on, its room kept when hidden (8.3) |
@@ -5647,7 +5649,7 @@ rule stays in the page part.
 | `.row-actions--card` | buttons | A snapshot row | Full-width buttons on a 30rem card; one row at the end from 30rem, at the start from 48rem |
 | `.table--snug` | tables | Snapshots, saves, deleted worlds | Narrower buttons in a 24rem cell |
 | `.table--full-rule` | tables | Saves | The screen-reader-only actions header is drawn from 40rem, so the header rule runs under every column |
-| `.table--top-nums` | tables | A save's players | Number cells line up with the first line of a row of 44 px targets |
+| `.table--top-nums` | tables | A save's players, the Server page's players | Number cells line up with the first line of a row of 44 px targets |
 | `.badge--wrap` | messages | The save that loads next | The badge may wrap to the cell's width |
 | `.live-chip` | messages | The live world, in the page head | The active mark and the server's state as one bordered chip |
 | `.exchange-host--short` | forms | A world's side column | Set on the parent: the map string shows three lines and grows to its content on focus |

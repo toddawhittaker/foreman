@@ -69,7 +69,7 @@
 {{- if .Running}}
 {{template "message" (message "note" (t "settings.note.running") "class" "settings-note")}}
 {{- end}}
-<div class="settings-main">
+<div class="settings-main setting-row-host--measure">
 {{- /* A hidden form's autofocus never takes effect, so where the form is hidden (the live Bans and Whitelist sections) its summary is drawn before it (DESIGN 7.2). */}}
 {{- if not .FormShown}}
 {{template "summary" .Problems}}
