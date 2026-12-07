@@ -146,7 +146,8 @@ test.describe("links into the plan over plain HTTP", () => {
   });
 
   // DESIGN 7.1: a link into the plan waits as a button does while the plan
-  // loads, says "Working" after a second, and a second press sends nothing.
+  // loads, says "Working" after a second, and a second press sends nothing
+  // and says nothing new.
   test("a link into the plan is busy while the plan loads", async ({ page }) => {
     await page.goto("/worlds/base/mods");
     await expect(page.locator("#mod-status")).toContainText("2 mods have an update for this game version.", live);
@@ -163,7 +164,8 @@ test.describe("links into the plan over plain HTTP", () => {
     await expectBusy(link);
     await expect(page.locator("#announcer")).toHaveText("Working");
     await link.click({ force: true });
-    await expect(page.locator('#toasts [data-toast-key="swap-busy"]')).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(page.locator('#toasts [data-toast-key="swap-busy"]')).toHaveCount(0);
     await checkPage(page);
     release();
     await expect(page.getByRole("heading", { level: 1, name: "Update the mods of Base?" })).toBeFocused();
@@ -292,6 +294,61 @@ test.describe("an offer on the Server page while the game starts", () => {
     await expect(page.locator("header.site #site-state")).toContainText("Running", live);
     await expect(page.locator("#nav-lamp")).toContainText("Running");
     await expectAsLoaded(page);
+  });
+});
+
+// SPEC 16.3, WCAG 2.4.3: Back from the plan to the Server page brings the
+// page back with focus on the link that left it, its live stream open
+// again, and a player who joined meanwhile said once, not one who joined
+// before it left. The mods notice is not drawn again, so a screen reader
+// does not read it twice.
+test.describe("Back from the plan to the Server page", () => {
+  const spaceAge = { version: version20, fixture: "2.0.77-space-age.zip", spaceAge: true };
+  const mods = { "visible-planets": { factorio: "2.0", version: "1.5.5", deps: ["base >= 2.0", "space-age >= 2.0"] } };
+  const said = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
+
+  test("keeps focus and the notice, and says only the new join, once", async ({ page, foreman, fakeGame, fakePortal }) => {
+    await fakePortal!.add("visible-planets", "1.7.2", ["base >= 2.0", "space-age >= 2.0"]);
+    // The game starts with the mod while the portal cannot be asked (SPEC 7.4).
+    await fakePortal!.setDown(true);
+    await setUpModsWorld(page, foreman, fakeGame!, { ...spaceAge, mods, start: true });
+    await fakePortal!.setDown(false);
+    await asPlainHTTP(page);
+    await page.goto("/");
+    const notice = page.locator("#mods-notice");
+    await expect(notice).toContainText("cannot join", live);
+    // Every sentence the announcer takes, on this page and the ones htmx
+    // draws in its <body>, which stays.
+    await page.evaluate(() => {
+      const w = window as unknown as { said: string[] };
+      w.said = [];
+      new MutationObserver((changes) => {
+        const a = changes.map((c) => (c.target instanceof Element ? c.target : c.target.parentElement)?.closest("#announcer")).find(Boolean);
+        if (a && a.textContent!.trim()) w.said.push(a.textContent!.trim());
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    await fakeGame!.call("/join", { name: "foreman-base", player: "alice" });
+    await expect.poll(async () => (await said(page)).some((s) => s.includes("alice joined.")), live).toBe(true);
+
+    await notice.getByRole("link", { name: "Update visible-planets" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Update visible-planets in Base?" })).toBeFocused();
+    await fakeGame!.call("/join", { name: "foreman-base", player: "bob" });
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    const link = notice.getByRole("link", { name: "Update visible-planets" });
+    await expect(link).toBeFocused();
+    await link.evaluate((a) => ((a as unknown as { kept: boolean }).kept = true));
+    // The stream is open again: bob shows in the players panel, and is said.
+    await expect(page.locator("#server-players")).toContainText("bob", live);
+    await expect.poll(async () => (await said(page)).some((s) => s.includes("bob")), live).toBe(true);
+    await page.waitForTimeout(1500);
+    // One sentence can name several players ("alice, bob joined.").
+    const all = await said(page);
+    expect(all.filter((s) => s.includes("alice")), "alice's join is said once").toEqual(["alice joined."]);
+    expect(all.filter((s) => s.includes("bob")), "bob's join is said once").toEqual(["bob joined."]);
+    expect(await link.evaluate((a) => (a as unknown as { kept?: boolean }).kept), "the notice is not drawn again").toBe(true);
+    await expect(link).toBeFocused();
+    await checkPage(page);
   });
 });
 

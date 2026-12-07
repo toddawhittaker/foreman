@@ -37,7 +37,7 @@ func modSettingsEditPath(id string) string { return worldURL(PathModSettingsEdit
 var modSettingDefs = (*game.Controller).ModSettingDefs
 
 func (s *server) modSettingsRoutes() {
-	s.mux.HandleFunc("GET "+PathModSettingsEdit, s.requireUser(s.thisSiteOnly(sameOriginOrUnmarked, s.handleModSettingsPage)))
+	s.mux.HandleFunc("GET "+PathModSettingsEdit, s.requireUser(s.thisSiteOnly(s.handleModSettingsPage)))
 	// A definitions cache miss runs the game, which can outlast the usual
 	// write deadline, and a large mod pack's form outgrows the usual body
 	// limit. Only a post reads the form, since a GET never starts a run
@@ -48,12 +48,12 @@ func (s *server) modSettingsRoutes() {
 	s.handleUpload("POST "+PathModSettingsEdit, fixedLimit(MaxSettingsUpload), s.requireUser(s.handleModSettingsSave))
 }
 
-// thisSiteOnly refuses a GET that allowed refuses. Reading the mod settings
-// form can start a game run that holds the shared run slot for minutes, so
-// a navigation from elsewhere may start none (SPEC 14.3, 14.7).
-func (s *server) thisSiteOnly(allowed func(*http.Request) bool, h func(http.ResponseWriter, *http.Request, store.User)) func(http.ResponseWriter, *http.Request, store.User) {
+// thisSiteOnly refuses a GET that sameOriginOrUnmarked refuses. Reading the
+// mod settings form can start a game run that holds the shared run slot for
+// minutes, so a navigation from elsewhere may start none (SPEC 14.3, 14.7).
+func (s *server) thisSiteOnly(h func(http.ResponseWriter, *http.Request, store.User)) func(http.ResponseWriter, *http.Request, store.User) {
 	return func(w http.ResponseWriter, r *http.Request, u store.User) {
-		if allowed(r) {
+		if sameOriginOrUnmarked(r) {
 			h(w, r, u)
 			return
 		}

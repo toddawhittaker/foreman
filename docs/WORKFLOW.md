@@ -521,9 +521,11 @@ under `pages/` are page parts.
   one-line comment saying why the page needs it.
 - No page rule restyles a shared component: a rule in a page part whose
   selector ends on a shared class and sets a property is a restyle. So is
-  one whose subject has no class or id of its own and sits right after a
-  shared class, as in `.card > p` or `.field [hidden]`: it styles a part
-  of the shared component.
+  one whose subject has no class or id of its own and is reached from a
+  shared class after any unnamed compounds, through child or descendant
+  combinators only, as in `.card > p`, `.field [hidden]` or
+  `.card dd code`: it styles a part of the shared component. A sibling of
+  a shared class, as in `.card + p`, is not a part of it.
 - The Console's and Chat's log lines sit in a shadow root, which
   `foreman.css` does not reach, so their rules go in `static/log.css`
   (DESIGN 8.5, 11).

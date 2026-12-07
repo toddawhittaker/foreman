@@ -4158,7 +4158,9 @@ read only by a post, from the page's script as it loads or from the
 no-script button (5.6, 9.6). The page posts as it loads only when its
 GET has a `Sec-Fetch-Site` of `same-origin` or `none`, or has none and
 carries `HX-Request`; otherwise it waits for the button. The mods review
-page follows the same rule before it asks the mod portal (14.10).
+page follows the same rule before it asks the mod portal, and one more
+way in: the first load of a draft's address after Foreman's own 303 to
+it, which spends the draft's one-time pass (14.10).
 These GET routes are gated against cross-site requests, and no others:
 the mod settings editor (`/worlds/{id}/mods/settings`) and Generate's mod
 settings step (`/worlds/{id}/new-map/mod-settings`) answer 403, with a
@@ -4167,7 +4169,7 @@ link to the same address, unless `Sec-Fetch-Site` is `same-origin`,
 adds is refused too. Those two pages, Generate's map step
 (`/worlds/{id}/new-map`) and the mods review page
 (`/worlds/{id}/mods/plan`) start their costly work only under the rule
-above. Every other GET, `/worlds/{id}/mods`, `/worlds/{id}/mods/status`
+above, the review page also on its draft's one-time pass (14.10). Every other GET, `/worlds/{id}/mods`, `/worlds/{id}/mods/status`
 and `/worlds/{id}/mods/search` included, is not gated; 14.10 says what
 another site can make those three do. (P0)
 
@@ -4924,8 +4926,10 @@ place. (P1)
 - **Failures.** An answer that is not a page, or no answer at all, shows
   an error toast. The post is never sent again on its own.
 - **One at a time.** One in-place post runs at a time. A second press
-  while one runs is dropped, and a toast tells the person to wait for the
-  current change to finish.
+  while one runs is dropped. A press on another control says so in a
+  toast that tells the person to wait for the current change to finish;
+  a second press of the busy button itself adds nothing, as its busy look
+  already says it runs (DESIGN 7.1).
 - **Focus.** After the swap, focus goes back to the element with the same
   id; else to a new error summary; else to the Server page's control
   heading, or the page's main `h1`, brought into view; else to `<main>`.
@@ -4947,9 +4951,12 @@ place. (P1)
   plain post or link into it would land on its "Show the plan" button.
   So the links into the plan, the posts that open it (a fix's or an
   offer's post, and the plan's own "Show the plan") and its Try again go
-  with htmx. Each draws the whole page, the top bar, status strip, menus,
-  title and focus as a load of its address draws them, and a link adds a
-  history entry, as a new page should; Try again replaces its own.
+  with htmx. Each that comes from another page draws the whole page, the
+  top bar, status strip, menus, title and focus as a load of its address
+  draws them, and a link adds a history entry, as a new page should; Try
+  again replaces its own. "Show the plan" is already on the plan's page,
+  so it swaps only `<main>`, in place, and its answer names the plan's own
+  address (`HX-Replace-Url`), which replaces the post's in the bar.
 
 ## 18. Epics, in order
 
@@ -5569,7 +5576,14 @@ Histogram buckets, in seconds: HTTP 0.005, 0.01, 0.025, 0.05, 0.1,
 `snapshot` operation also counts the automatic "Before ..." snapshots
 taken inside a restore, an update, a switch or a mod change. An action
 refused before its operation began counts with a duration of 0, and a
-start that a stop asked for before it began counts as refused. (P1)
+start that a stop asked for before it began counts as refused. A
+restart, update, mod change, restore or switch whose start step an
+admin's stop ends counts `failed` in both
+`foreman_operation_duration_seconds` and `foreman_game_starts_total`,
+since the operation had already stopped the game; that a scheduled
+restart ended this way is "not a failure" (7.12) speaks of the
+schedule's outcome and message, not of these metrics (my ruling,
+2026-12-07). (P1)
 
 24.7. **Ticks, UPS and pause.** Every 20 seconds while a game is in
 game, Foreman sends plain `/time` and `/players online` over RCON, never

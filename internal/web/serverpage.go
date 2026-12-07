@@ -140,12 +140,27 @@ func (p ServerPage) liveURL() string {
 	q.Set(shownFailureParam, p.failureKey())
 	// It reads out who joined or left before it opened (SPEC 8.1, 16.3),
 	// when the page knows who it lists.
-	if p.onlineListKnown() {
-		if v, ok := shownOnlineValue(p.onlineNames()); ok {
-			q.Set(shownOnlineParam, v)
-		}
+	if v := p.ListedOnline(); v != nil {
+		q.Set(shownOnlineParam, *v)
 	}
 	return gameEventsURL(p.World.ID, p.Status.State, q)
+}
+
+// ListedOnline is who the players panel lists online, as the stream's
+// address names them, or nil when the list is not known or is past the
+// address's bounds. The panel carries it, so live.js keeps the address in
+// step with what the page shows, as it does the state: a stream htmx opens
+// again with no Last-Event-ID, such as after Back from the mods plan,
+// compares with that, not with the page as it was drawn (SPEC 16.3).
+func (p ServerPage) ListedOnline() *string {
+	if !p.onlineListKnown() {
+		return nil
+	}
+	v, ok := shownOnlineValue(p.onlineNames())
+	if !ok {
+		return nil
+	}
+	return &v
 }
 
 // onlineListKnown is true when the players panel's list of who is online is

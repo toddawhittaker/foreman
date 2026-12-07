@@ -594,7 +594,7 @@ func (c *Controller) ForceStop(ctx context.Context, id string, by Actor) error {
 		// step acted on, whichever world was named (SPEC 7.7, 7.9).
 		w = run.w
 	}
-	if _, err := c.endStart(ctx, named, ErrCancelled); err != nil {
+	if err := c.endStart(ctx, named, ErrCancelled); err != nil {
 		return err
 	}
 	defer c.pokeMonitor()

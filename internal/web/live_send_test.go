@@ -108,9 +108,12 @@ func TestLiveSendTable(t *testing.T) {
 			"toast",
 			"",
 		}},
+		// The players panel goes too: a stopped game's panel knows nobody is
+		// on, a running one's not yet read does not, and the panel carries
+		// which for the stream's address (SPEC 16.3).
 		{"toast with a state", nil, []ServerPage{state(game.StateStopped), snapRunning}, []string{
 			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",
-			"facts,control,toast,announce | say: Done: Foreman took the snapshot &#34;Manual&#34; of &lt;b&gt;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn&lt;/b&gt;. Finished at 2026-11-12 04:00 UTC. Server is now running",
+			"facts,players,control,toast,announce | say: Done: Foreman took the snapshot &#34;Manual&#34; of &lt;b&gt;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn&lt;/b&gt;. Finished at 2026-11-12 04:00 UTC. Server is now running",
 		}},
 		{"players", nil, []ServerPage{players("alice"), players("alice", "bob"), players("bob")}, []string{
 			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",

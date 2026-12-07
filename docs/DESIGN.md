@@ -1021,8 +1021,9 @@ audit log use it. A page draws no stand-in of its own.
     `<template>` in `layout.html` with its own key: the swap-failed error
     toast, for an answer that is not a page or no answer at all, which
     replaces an earlier one so it is read out again; and the wait toast, for
-    a second press while an in-place post runs ("Wait for the current
-    change to finish").
+    a press on another control while an in-place post runs ("Wait for the
+    current change to finish"). A second press of the busy button itself
+    adds no toast (7.1).
   - **Errors stay.** An error toast has no timer: it stays until it is
     closed, or until the page changes, so a failure is not missed.
   - **Words.** The text is printed with `msgHTML`, which escapes the
@@ -1384,8 +1385,15 @@ the block padding is `--space-2` so a two-line label is not cramped.
   the same way, through one helper, `window.foremanBusy` in
   `static/swap.js`, which every page loads: it gets `aria-busy="true"` and
   `aria-disabled="true"`, never `disabled`, so it keeps focus, and a second
-  press on it, by pointer, key or a field's Enter, sends nothing and shows
-  the "another change is still running" toast once (6, "Toasts"). A form
+  press on it, by pointer, key or a field's Enter, sends nothing and says
+  nothing new: its busy look, and "Working" after a second, already say
+  that its change runs. The "another change is still running" toast (6,
+  "Toasts") is only for a press on another control while a change runs.
+  A field's Enter presses the form's first button, which on Generate's
+  step 3 and the Settings page is a hidden one, so that Enter saves; the
+  wait then shows on the form's drawn submit that sends the same way, its
+  primary one first, so the button a person sees is the one that is busy,
+  and a second Enter sends nothing. A form
   swapped in place is busy through swap.js; a form that redraws one part of
   its page asks for the same with `data-busy` (the Plan panel's); a plain
   post, which loads the page its answer is, is busy from just after its
@@ -1407,8 +1415,8 @@ the block padding is `--space-2` so a two-line label is not cramped.
   made busy; sign-out is marked `data-never-busy`, so it can always be
   pressed again, as on a shared machine. A link into the mods plan (SPEC
   14.10, 17.24) waits the same way while the plan loads, and so does a
-  post whose answer sends htmx on to the plan. Every busy button takes
-  the ring, the user menu's theme and language buttons too. The
+  post whose answer sends htmx on to the plan. Every busy button with
+  padding takes the ring, the user menu's theme and language buttons too. The
   busy look is a turning ring (`css/buttons.css`) in the button's own
   colours, not the faded unavailable look. It keeps its own words; the
   ring comes before them.
@@ -1421,18 +1429,28 @@ the block padding is `--space-2` so a two-line label is not cramped.
   line and move the buttons under it, most of all at 320 px. Its busy
   look is a 2 px dotted underline in its full text colour, in place of a
   link's faint 1 px one and on a link drawn with no underline too, which
-  draws below the line and takes no room; the words keep their colour,
-  so they keep their contrast. The pointer shows progress, and "Working"
-  is said after a second as for any wait. Under forced colours the
-  underline is `LinkText` on a link and `ButtonText` on a button.
+  draws below the line and takes no room, and the accent tint
+  (`--color-accent-bg`) behind its words, which a keyboard user zoomed in
+  on the link sees at once and which takes no room either. The words keep
+  their colour, at least 5.4:1 on the tint in both themes (the link
+  colour is the lowest), so they keep their contrast. The pointer shows
+  progress, and "Working" is said after a second as for any wait. Under
+  forced colours the tint gives way to the system's background, as every
+  background does, and the underline is `LinkText` on a link and
+  `ButtonText` on a button.
   Back from the plan to the page that led there brings that page back
   where it was scrolled, every row's More actions menu closed, with focus
   on what was pressed to leave: the link or button itself, or, for a link
   in a row's menu, that menu's button, so a keyboard user far down a long
   Mods list keeps their place. It is given focus once: a later Back to the
   page, after Forward to the plan, starts at the page's heading, and so
-  does a Back when it is not on the page. Under
-  forced colours the ring is drawn in `ButtonText`; under reduced motion
+  does a Back when it is not on the page. Generate's step 3, whose
+  script cannot set the page up again from htmx's history, loads anew on
+  Back instead, as a reload does; leaving it with settings not saved
+  asked first. Under forced colours the ring is drawn in the colour of
+  the words beside it, `ButtonText` on a button and on a primary link,
+  whose words are `ButtonText`, and `LinkText` on any other link; under
+  reduced motion
   it stops, as a still three-quarter ring (6, "Motion"). A post, swapped
   in place (SPEC 17.24) or plain, or a link into the plan, that runs past
   a second says "Working" once through `#announcer`, for a screen reader
@@ -2393,7 +2411,8 @@ a page loads in its `scripts` block. The page builds a `DropZone`
   button is busy and says "Working" after a second, as every plain post's
   does (7.1), until the next page comes; in a browser without the
   Navigation API the wait ends after two minutes even if the file is
-  still being sent, with the "another change is still running" toast.
+  still being sent, with the toast that says the change may still be
+  running (`common.swap.waited`, 7.1).
 
 **Where an upload happens.** An upload happens in place, in a drop zone,
 only where its result is used on that page. Otherwise the page links to the

@@ -209,4 +209,81 @@ test.describe("step 3's Remove over plain HTTP", () => {
     await expect(page.getByRole("button", { name: "Show the plan" })).toHaveCount(0);
     expect(htmx, "htmx asked for the plan").toBe("true");
   });
+
+  // Step 3 with the crashed mod's Remove, and every request for the plan
+  // sent without Sec-Fetch headers, as a plain HTTP host's are; it returns
+  // the HX-Request header the last request for the plan carried.
+  async function openCrashed(page: Page, foreman: Parameters<typeof seedWorld>[0], fakeGame: { call: (p: string, b: Record<string, unknown>) => Promise<void> }) {
+    await createAdmin(page);
+    seedWorld(foreman);
+    await fakeGame.call("/image", { ref: image21, on: true });
+    await fakeGame.call("/preview-mode", { mode: "mod-crash" });
+    const id = await openNewMap(page, { name: "Crashing" });
+    addFakePlanet(foreman.dataDir, id);
+    await page.goto(newMapPath(id));
+    await expect(page.locator("#newmap-builtin-remove")).toBeVisible({ timeout: 60_000 });
+    const asked = { htmx: "" };
+    await page.route((url) => url.pathname.endsWith("/mods/plan"), async (route) => {
+      const headers = { ...(await route.request().allHeaders()) };
+      asked.htmx = headers["hx-request"] ?? "";
+      for (const k of Object.keys(headers)) if (k.startsWith("sec-fetch-")) delete headers[k];
+      await route.fulfill({ response: await route.fetch({ headers, maxRedirects: 0 }) });
+    });
+    return { id, asked };
+  }
+
+  // SPEC 5.6, 14.10: with settings not saved, Remove asks first, and
+  // leaving then opens the plan with htmx, not as a plain load that would
+  // land on the plan's "Show the plan" button.
+  test("with unsaved settings, Remove asks, then opens the plan", async ({ page, foreman, fakeGame }) => {
+    const { asked } = await openCrashed(page, foreman, fakeGame!);
+    await page.locator("#generate-seed").fill("77");
+    await page.locator("#newmap-builtin-remove").click();
+    const dialog = page.locator("#leave-dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Leave without saving" }).click();
+    await expect(page).toHaveURL(/\/mods\/plan\?kind=remove&name=fake-planet$/);
+    await expect(page.locator("#mod-plan")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show the plan" })).toHaveCount(0);
+    expect(asked.htmx, "htmx asked for the plan").toBe("true");
+  });
+
+  // Step 3's script ends with its page: on the plan drawn in its place a
+  // press runs none of it, so nothing throws. Back brings step 3 back from
+  // htmx's history, where its script cannot set it up again, so it loads
+  // anew, with its script running.
+  test("the plan drawn in step 3's place runs none of step 3's script, and Back loads step 3 again", async ({ page, foreman, fakeGame }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const { id } = await openCrashed(page, foreman, fakeGame!);
+    await page.locator("#newmap-builtin-remove").click();
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(page).toHaveURL(/\/mods\/plan\?kind=remove&name=fake-planet$/);
+    await expect(heading).toBeFocused();
+    await heading.click();
+    await page.locator("#mod-plan").click();
+    await page.keyboard.press("Tab");
+    // A press on a link to another page, which step 3's leave question
+    // would have caught; the link itself goes nowhere, so the plan stays.
+    await page.evaluate(() => {
+      const link = document.querySelector<HTMLAnchorElement>('a[href^="/"]:not([data-plan-link])')!;
+      link.addEventListener("click", (e) => e.preventDefault(), { once: true });
+      link.click();
+    });
+    await checkPage(page);
+    expect(errors, "no page errors on the plan").toEqual([]);
+    // A mark the page keeps until it loads anew.
+    await page.evaluate(() => ((window as unknown as { beforeBack: boolean }).beforeBack = true));
+    await page.goBack();
+    await expect(page).toHaveURL(newMapPath(id));
+    await expect.poll(() => page.evaluate(() => (window as unknown as { beforeBack?: boolean }).beforeBack ?? false), { timeout: 10_000 }).toBe(false);
+    await expect(page.locator("#generate-form.js-on")).toBeVisible({ timeout: 60_000 });
+    // Its script runs: a change not saved makes Remove ask first.
+    await page.locator("#generate-seed").fill("78");
+    await page.locator("#newmap-builtin-remove").click();
+    await expect(page.locator("#leave-dialog")).toBeVisible();
+    await page.getByRole("button", { name: "Stay on this page" }).click();
+    await expect(page.locator("#newmap-builtin-remove")).toBeFocused();
+    expect(errors, "no page errors after Back").toEqual([]);
+  });
 });

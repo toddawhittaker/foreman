@@ -221,3 +221,24 @@ func TestNewMapNamesTheControlStageMod(t *testing.T) {
 		})
 	}
 }
+
+// STACK, "Server-rendered pages": step 3's Remove links into the mods plan,
+// which htmx draws in place of the whole page without loading the plan
+// page's scripts, so step 3 loads them, both as it first loads and once its
+// form is in.
+func TestNewMapLoadsThePlanScripts(t *testing.T) {
+	hn := newGenerateHarness(t, nil)
+	c := hn.signIn()
+	id := newMapWorld(t, hn, c)
+	crashedWorld(t, hn, id)
+	for what, body := range map[string]string{
+		"the page":      getLong(hn, newMapPath(id), c).Body.String(),
+		"its form part": newMapFormPage(hn, id, c).Body.String(),
+	} {
+		for _, script := range []string{"dropzone.js", "modsearch.js", "listmotion.js"} {
+			if !strings.Contains(body, `<script src="`+PathStatic+script+"?v=") {
+				t.Errorf("%s does not load the plan's %s", what, script)
+			}
+		}
+	}
+}
