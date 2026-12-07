@@ -219,7 +219,9 @@ func (g *modsRig) postMultipart(path string, fields [][2]string, field, filename
 
 func (g *modsRig) getStatus(path string) (int, string) {
 	g.t.Helper()
-	rec := g.harness.get(path, withCookie(g.cookie))
+	// A browser marks its own page's navigation same-origin over HTTPS and
+	// to localhost; without that the review page would wait for its button.
+	rec := g.harness.get(path, withCookie(g.cookie), withHeader("Sec-Fetch-Site", "same-origin"))
 	return rec.Code, rec.Body.String()
 }
 
@@ -634,7 +636,8 @@ func TestSyncUnresolvedChoices(t *testing.T) {
 		t.Fatalf("got %d\n%s", rep.StatusCode, rep.body)
 	}
 	// The uploaded zip answers the upload choice and the plan can apply.
-	rep = g.postMultipart(uploadAction(t, g.get(syncPath(id)), "foreman-test"), nil, "mod", "foreman-test_0.1.0.zip", modZip(t, "foreman-test", "0.1.0"))
+	_, body = g.getStatus(syncPath(id))
+	rep = g.postMultipart(uploadAction(t, body, "foreman-test"), nil, "mod", "foreman-test_0.1.0.zip", modZip(t, "foreman-test", "0.1.0"))
 	if rep.StatusCode != http.StatusOK || !strings.Contains(rep.body, `id="act-apply"`) || !strings.Contains(rep.body, "from the uploaded zip") {
 		t.Fatalf("upload answer: %d\n%s", rep.StatusCode, rep.body)
 	}
@@ -964,8 +967,7 @@ func TestPlanRedrawKeepsTheCountdown(t *testing.T) {
 		"Plan updated: 1 mod changes.")
 }
 
-// S3: a plan request names at most store.MaxModPlanNames mods, and another site's page cannot
-// make a signed-in browser ask for a plan; the admin's own click can.
+// S3: a plan request names at most store.MaxModPlanNames mods.
 func TestPlanRequestIsBounded(t *testing.T) {
 	g := newModsRig(t, true)
 	g.portal.AddZip("alpha", "1.0.0")
@@ -990,22 +992,9 @@ func TestPlanRequestIsBounded(t *testing.T) {
 			t.Errorf("51 repeated %s values: %d", field, code)
 		}
 	}
-	path := kindPlanPath(id, mods.KindInstall, "alpha")
-	for _, site := range []string{"cross-site", "same-site"} {
-		rec := g.harness.get(path, withCookie(g.cookie), withHeader("Sec-Fetch-Site", site))
-		body := rec.Body.String()
-		if rec.Code != http.StatusForbidden || !strings.Contains(body, "opened from another site") || !strings.Contains(body, `href="`+html.EscapeString(path)+`" class="button">Try again`) {
-			t.Errorf("%s: %d\n%s", site, rec.Code, body)
-		}
-	}
-	if n := g.portal.FullCalls("alpha") + g.portal.FullCalls("m"); n != 0 {
+	// Which requests may work a plan out is TestPlanPageWorksOutAPlanOnlyForThisSite's.
+	if n := g.portal.FullCalls("m"); n != 0 {
 		t.Errorf("refused requests asked the portal %d times", n)
-	}
-	for _, site := range []string{"same-origin", "none", ""} {
-		rec := g.harness.get(path, withCookie(g.cookie), withHeader("Sec-Fetch-Site", site))
-		if rec.Code != http.StatusOK {
-			t.Errorf("%q: %d", site, rec.Code)
-		}
 	}
 }
 

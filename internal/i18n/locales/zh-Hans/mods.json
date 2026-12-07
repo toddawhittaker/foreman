@@ -209,6 +209,8 @@
   "mods.plan.heading.version": "更改 {world} 中 {mod} 的版本？",
   "mods.plan.changed": "自显示计划以来，计划已发生变化，原因是 {world} 的模组或模组门户有所变化。未做任何更改。这是新的计划；请检查后再次确认。",
   "mods.plan.retry": "重试",
+  "mods.plan.ask_first": "Foreman 无法确认此计划是从其自身页面打开的，因此尚未制定该计划，也未询问模组门户。未做任何更改。选择“显示计划”即可查看。",
+  "mods.plan.show": "显示计划",
   "mods.plan.back": "返回模组",
   "mods.plan.cancel": "取消，不做更改",
   "mods.plan.conflicts": {
@@ -362,7 +364,6 @@
   "mods.plan.redrawn_conflicts": {
     "other": "计划已更新：存在 {count} 个冲突，因此无法应用。"
   },
-  "mods.error.cross_site": "此计划是从其他网站打开的，因此 Foreman 未制定该计划。未做任何更改。选择“重试”即可查看计划。",
   "mods.built_in.line": "内置，版本 {version}：{mods}。",
   "mods.built_in.line_on": "内置，版本 {version}：{mods}。太空时代已启用，因此全部启用。",
   "mods.built_in.line_off": "内置，版本 {version}：{mods}。太空时代已禁用，因此 {off} 已禁用。",
