@@ -33,7 +33,7 @@
       {{- end}}
     </ul>
     {{- with .Fix}}
-    <div class="actions">{{if .Post}}<form method="post" action="{{.Path}}"{{if .Plan}} hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place{{end}}><button type="submit" class="button" id="act-fix">{{msg .Label}}</button></form>{{else}}<a href="{{.Path}}" class="button" id="act-fix"{{if .Plan}} hx-get="{{.Path}}" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top" hx-push-url="true"{{end}}>{{msg .Label}}</a>{{end}}</div>
+    <div class="actions">{{if .Post}}<form method="post" action="{{.Path}}"{{if .Plan}} hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place{{end}}><button type="submit" class="button" id="act-fix">{{msg .Label}}</button></form>{{else}}<a href="{{.Path}}" class="button" id="act-fix"{{if .Plan}}{{planLink .Path}}{{end}}>{{msg .Label}}</a>{{end}}</div>
     {{- end}}
   {{template "message-close"}}
   {{- end}}

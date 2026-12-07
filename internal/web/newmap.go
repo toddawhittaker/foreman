@@ -114,7 +114,7 @@ func builtinFailure(installed []world.InstalledMod, id string, err error) (i18n.
 	if m, ok := crashedWorldMod(installed, err); ok {
 		title := cmp.Or(m.Title, m.Name)
 		return i18n.M("newmap.builtin.mod_failed", "mod", i18n.Ident(title)),
-			&Offer{Path: kindPlanPath(id, mods.KindRemove, m.Name), Label: i18n.M("mods.flag.fix_remove", "mod", i18n.Ident(title))}
+			&Offer{Path: kindPlanPath(id, mods.KindRemove, m.Name), Label: i18n.M("mods.flag.fix_remove", "mod", i18n.Ident(title)), Plan: true}
 	}
 	if errors.Is(err, game.ErrModSettingsKept) {
 		return i18n.M("newmap.builtin.failed_kept"), nil

@@ -150,15 +150,17 @@
    own colours. The words stay, so the button still says what is running, and
    under reduced motion the ring stands still as a three-quarter ring, as the
    starting badge does (DESIGN 7.1, 7.5, "Motion"). A busy button is
-   aria-disabled too (swap.js), which the unavailable look above leaves out. */
-.button[aria-busy="true"] {
+   aria-disabled too (swap.js), which the unavailable look above leaves out.
+   Every button that waits takes it, the user menu's theme and language
+   buttons too, and so does a link into the mods plan while the plan loads. */
+:is(.button, button, a[data-plan-link])[aria-busy="true"] {
   cursor: progress;
   transform: none;
 }
 
 /* The ring takes an icon's place and size, so a button with an icon keeps its
    size; the icon's paint goes, wherever it was set. */
-.button[aria-busy="true"]::before {
+:is(.button, button, a[data-plan-link])[aria-busy="true"]::before {
   content: "";
   flex: none;
   background: none !important;
@@ -169,7 +171,9 @@
   animation: spin 0.8s linear infinite;
 }
 
-:where(.button[aria-busy="true"])::before {
+:where(:is(.button, button, a[data-plan-link])[aria-busy="true"])::before {
+  display: inline-block;
+  vertical-align: middle;
   inline-size: 1rem;
   block-size: 1rem;
 }
@@ -180,11 +184,11 @@
    ring is smaller here and sits a space-1 from the words, so the room is 1rem
    and an ordinary button keeps half its padding. Important, so a page's own
    padding for the button gives way while it is busy. */
-.button[aria-busy="true"][data-busy-room] {
+:is(.button, button, a[data-plan-link])[aria-busy="true"][data-busy-room] {
   padding-inline: max(0px, calc(var(--busy-pad-start) - var(--space-2))) max(0px, calc(var(--busy-pad-end) - var(--space-2))) !important;
 }
 
-.button[aria-busy="true"][data-busy-room]::before {
+:is(.button, button, a[data-plan-link])[aria-busy="true"][data-busy-room]::before {
   inline-size: 0.75rem;
   block-size: 0.75rem;
   margin-inline-end: calc(var(--space-1) - var(--busy-gap));
@@ -245,7 +249,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button[aria-busy="true"]::before {
+  :is(.button, button, a[data-plan-link])[aria-busy="true"]::before {
     animation: none !important;
   }
 }
@@ -396,7 +400,7 @@ td > a:not(.button) {
 
   /* The ring is a border, kept in the button's text colour with its gap, so
      it shows beside the words, never under them. */
-  .button[aria-busy="true"]::before {
+  :is(.button, button, a[data-plan-link])[aria-busy="true"]::before {
     forced-color-adjust: none;
     border-color: ButtonText;
     border-inline-end-color: transparent;

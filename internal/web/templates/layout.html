@@ -91,7 +91,8 @@
       <a href="{{aboutPath}}" class="menu__item" data-about>{{t "about.title"}}</a>
       {{- end}}
       {{- if .User}}
-      <form method="post" action="{{signOutPath}}">
+      {{- /* Never held busy, so a stopped sign-out can always be pressed again, as on a shared machine (DESIGN 7.1). */}}
+      <form method="post" action="{{signOutPath}}" data-never-busy>
         <button type="submit" class="menu__item">{{t "common.signout"}}</button>
       </form>
       {{- end}}

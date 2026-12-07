@@ -97,7 +97,7 @@ func TestPlanPanelAddRemoveClear(t *testing.T) {
 		`<span class="plan-tree__name">`+portalName("alpha")+`</span> <span class="mod-ver" translate="no">1.0.0</span>`,
 		`id="mod-alpha-unpick"><span class="visually-hidden">Remove alpha from the plan</span>`,
 		`>Clear plan</button>`, "Started <time",
-		`<a href="/worlds/`+id+`/mods/plan?kind=install" class="button button--primary" id="act-review-plan" hx-get="/worlds/`+id+`/mods/plan?kind=install" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top" hx-push-url="true">Review and install 2 mods</a>`)
+		`<a href="/worlds/`+id+`/mods/plan?kind=install" class="button button--primary" id="act-review-plan" hx-get="/worlds/`+id+`/mods/plan?kind=install" hx-push-url="true" hx-target="body" hx-select="unset" hx-swap="innerHTML show:window:top" data-plan-link>Review and install 2 mods</a>`)
 
 	r = g.postPlan(planModsPath(id), url.Values{"name": {"alpha"}, "op": {"remove"}, "from": {"panel"}, "return": {modsPath(id)}})
 	if r.code != http.StatusSeeOther || r.loc != modsPath(id)+"#plan-panel" {

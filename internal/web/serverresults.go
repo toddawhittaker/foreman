@@ -3,7 +3,6 @@ package web
 import (
 	"cmp"
 	"errors"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,22 +29,10 @@ type Offer struct {
 	Post bool
 	// At is when the snapshot the offer restores was taken, or zero.
 	At time.Time
-}
-
-// Plan says the offer opens the mods plan, which Foreman's own page loads
-// with htmx: over plain HTTP the review page works a plan out at once only
-// for an htmx request (SPEC 14.7, 14.10).
-func (o Offer) Plan() bool { return isPlanPath(o.Path) }
-
-// isPlanPath reports whether p is a mods plan page, or the post that opens
-// one for the mods the portal no longer offers.
-func isPlanPath(p string) bool {
-	u, err := url.Parse(p)
-	if err != nil {
-		return false
-	}
-	s := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
-	return (len(s) == 4 || len(s) == 5 && s[4] == "gone") && s[0] == "worlds" && s[1] != "" && s[2] == "mods" && s[3] == "plan"
+	// Plan says the offer opens the mods plan, which Foreman's own page
+	// draws with htmx: over plain HTTP the review page works a plan out at
+	// once only for an htmx request (SPEC 14.7, 14.10).
+	Plan bool
 }
 
 // RecoverRestore offers to restore the newest "Before start anyway"
@@ -220,6 +207,8 @@ func (p ServerPage) Done() i18n.Msg {
 type modResult struct {
 	Changes []mods.Change
 	Retry   string
+	// RetryPlan says Retry is the mods plan (Offer.Plan).
+	RetryPlan bool
 	// Since is when the snapshot the change reused was taken, before an
 	// earlier change of the same run (SPEC 9.4); zero when it took its own.
 	Since time.Time
@@ -421,7 +410,7 @@ func modsFailure(err error, res modResult, world string, state game.State, back 
 	case tooLarge != nil:
 		return join(what, i18n.M("mods.error.too_large_ask")), nil
 	case res.Retry != "":
-		return what, &Offer{Path: res.Retry, Label: i18n.M("server.mods_failed.try_again")}
+		return what, &Offer{Path: res.Retry, Label: i18n.M("server.mods_failed.try_again"), Plan: res.RetryPlan}
 	}
 	return what, nil
 }
