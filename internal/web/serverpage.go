@@ -138,11 +138,22 @@ func (p ServerPage) liveURL() string {
 	// It reads out a failure the page does not show, with its reason
 	// (DESIGN 7.5).
 	q.Set(shownFailureParam, p.failureKey())
-	// It reads out who joined or left before it opened (SPEC 8.1, 16.3).
-	if v, ok := shownOnlineValue(p.onlineNames()); ok {
-		q.Set(shownOnlineParam, v)
+	// It reads out who joined or left before it opened (SPEC 8.1, 16.3),
+	// when the page knows who it lists.
+	if p.onlineListKnown() {
+		if v, ok := shownOnlineValue(p.onlineNames()); ok {
+			q.Set(shownOnlineParam, v)
+		}
 	}
 	return gameEventsURL(p.World.ID, p.Status.State, q)
+}
+
+// onlineListKnown is true when the players panel's list of who is online is
+// known: the game's players were read, or no game is up for anyone to be on.
+// A panel that lists nobody because the read failed, or because the state
+// is not known, is not saying that nobody is on.
+func (p ServerPage) onlineListKnown() bool {
+	return p.PlayersKnown || p.Status.State == game.StateStopped || p.Status.State == game.StateStarting
 }
 
 // Paths the server page links and posts to.

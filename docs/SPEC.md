@@ -4603,7 +4603,10 @@ state, follows it the same way on every signed-in page, including one
 htmx drew whole from a link or brought back with Back or Forward, such as
 the mods plan from the Server page (14.10). The Server page's
 snapshot list is read again when its stream opens, when an operation ends and
-when an action stores its result, not on every status update. (P0)
+when an action stores its result, not on every status update. The Server
+page names the players it lists online on its stream's address, so they can
+land in a reverse proxy's access log; I accept that, since player names are
+not secrets and everyone in the game sees them. (P0)
 
 ## 17. Accessibility and design
 
