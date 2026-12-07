@@ -1101,6 +1101,12 @@ func (c *Controller) Restart(ctx context.Context, id string, by Actor, stop Stop
 		}
 	}
 	opts.portal = true
+	// A game the stop would refuse is refused before the stop (ADR 0039).
+	if err := c.refuseIfStopWould(ctx, by, AuditRestart, id, opts.auditDetail()); err != nil {
+		return err
+	}
+	// A stopped game is started too, so the network is checked whatever
+	// the state.
 	if err := c.checkNetwork(ctx); err != nil {
 		return c.checkFailed(ctx, by, AuditRestart, id, opts.auditDetail(), err)
 	}

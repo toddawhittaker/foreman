@@ -140,14 +140,8 @@ func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModO
 		return c.refused(ctx, by, AuditMods, id, detail, world.ErrModsChanged)
 	}
 	// A game the stop would refuse is refused before the download.
-	if _, err := c.planStop(ctx, c.world(id)); err != nil && !errors.Is(err, ErrNotRunning) {
-		return c.checkFailed(ctx, by, AuditMods, id, detail, stopRefusal(err))
-	}
-	// Only a game started again joins the network.
-	if IsRunning(c.Status(id).State) {
-		if _, err := c.gameNetwork(ctx); err != nil {
-			return c.checkFailed(ctx, by, AuditMods, id, detail, err)
-		}
+	if err := c.refuseIfStopWould(ctx, by, AuditMods, id, detail); err != nil {
+		return err
 	}
 	if len(op.Downloads) > 0 && c.fetcher() == nil {
 		return c.refused(ctx, by, AuditMods, id, detail, ErrNoModFetcher)

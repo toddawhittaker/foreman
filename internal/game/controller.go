@@ -1258,6 +1258,40 @@ func stopRefusal(err error) error {
 	return err
 }
 
+// refuseIfStopWould is the check every operation that stops the game makes
+// before it writes its audit entry and begins (ADR 0039): would its stop
+// refuse, and, while the game runs, would the start after it find no
+// network. It returns nil when the operation may go ahead. A game the stop
+// would refuse is a refusal (stopRefusal); no game to stop is none. An
+// action with a refused entry in the audit log records the refusal, or the
+// fault as the action failing, through checkFailed. A restore and a
+// rollback have no refused entry (SPEC 12.9), so their error is returned as
+// it is, for the caller to count, as their other checks are.
+func (c *Controller) refuseIfStopWould(ctx context.Context, by Actor, action, id, detail string) error {
+	err := c.stopWouldRefuse(ctx, id)
+	if err == nil {
+		return nil
+	}
+	if _, audited := refusedActions[action]; !audited {
+		return err
+	}
+	return c.checkFailed(ctx, by, action, id, detail, err)
+}
+
+// stopWouldRefuse is refuseIfStopWould's check, unrecorded.
+func (c *Controller) stopWouldRefuse(ctx context.Context, id string) error {
+	if _, err := c.planStop(ctx, c.world(id)); err != nil && !errors.Is(err, ErrNotRunning) {
+		return stopRefusal(err)
+	}
+	// Only a game started again joins the network.
+	if IsRunning(c.Status(id).State) {
+		if _, err := c.gameNetwork(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // IsRefusal reports whether err is a check refusing the world as it is,
 // rather than a fault such as Docker or the disk failing: an archived world,
 // a refusalError, or one of refusals. A *PrecheckError is a refusal only

@@ -2,7 +2,6 @@ package game
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -56,18 +55,12 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 		return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
 	}
 	// A game the stop would refuse is refused before the download.
-	if _, err := c.planStop(ctx, c.world(id)); err != nil && !errors.Is(err, ErrNotRunning) {
-		return c.checkFailed(ctx, by, AuditUpdate, id, detail, stopRefusal(err))
+	if err := c.refuseIfStopWould(ctx, by, AuditUpdate, id, detail); err != nil {
+		return err
 	}
 	opts.running = IsRunning(c.Status(id).State)
 	if _, err := c.precheckReadOnly(ctx, id, version, opts); err != nil {
 		return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
-	}
-	// Only a game started again joins the network.
-	if opts.running {
-		if _, err := c.gameNetwork(ctx); err != nil {
-			return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
-		}
 	}
 	opts.confirmed = true
 	ref, err := c.imageFor(version)
@@ -174,6 +167,10 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 	// refusal, not a failure.
 	if err := c.worlds.CheckSnapshotFormat(id, snap.Name); err != nil {
 		return world.Snapshot{}, Refusal(err)
+	}
+	// So is a game the stop would refuse (ADR 0039).
+	if err := c.refuseIfStopWould(ctx, by, AuditRollback, id, ""); err != nil {
+		return world.Snapshot{}, err
 	}
 	if err := c.audit(ctx, by, AuditRollback, id, "to "+version+" from snapshot "+snap.Name); err != nil {
 		return world.Snapshot{}, err

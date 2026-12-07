@@ -347,6 +347,10 @@ func (c *Controller) restore(ctx context.Context, id string, by Actor, name stri
 	if err := c.worlds.CheckSnapshotFormat(id, name); err != nil {
 		return world.Snapshot{}, Refusal(err)
 	}
+	// So is a game the stop would refuse (ADR 0039).
+	if err := c.refuseIfStopWould(ctx, by, AuditRestore, id, ""); err != nil {
+		return world.Snapshot{}, err
+	}
 	detail := snap.Name
 	if snap.Label != "" {
 		detail += " (" + snap.Label + ")"
