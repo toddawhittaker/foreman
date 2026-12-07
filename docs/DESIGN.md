@@ -1390,9 +1390,16 @@ the block padding is `--space-2` so a two-line label is not cramped.
   its page asks for the same with `data-busy` (the Plan panel's); a plain
   post, which loads the page its answer is, is busy from just after its
   submit until that page comes, and idle again if the browser brings the
-  page back from its back-forward cache, the load is stopped, or 15
-  seconds pass, so a browser that does not report a stopped load never
-  keeps a button that cannot be pressed. A post whose answer is a file
+  page back from its back-forward cache or the load is stopped, which the
+  Navigation API reports. Nothing else ends it, however long the answer
+  takes, so a slow post, such as Generate step 3's save, which runs the
+  game (SPEC 17.19), is never sent twice. A browser without that API
+  cannot tell a stopped load from a slow answer, so there the wait ends
+  after two minutes and the "another change is still running" toast
+  shows, so the button can be pressed again but not without warning. Two
+  minutes is four times the 30 seconds the slowest plain post, step 3's
+  save, waits on its change, which leaves room for its upload and the
+  next page's load. A post whose answer is a file
   leaves the page as it was, so it is marked `data-download` and is not
   made busy; sign-out is marked `data-never-busy`, so it can always be
   pressed again, as on a shared machine. A link into the mods plan (SPEC
@@ -1404,7 +1411,18 @@ the block padding is `--space-2` so a two-line label is not cramped.
   ring comes before them.
   A button with an icon shows the ring in the icon's slot. A button
   without one takes the ring's room from its own padding, half from each
-  side, so its size never changes and nothing beside it moves. Under
+  side, so its size never changes and nothing beside it moves. A plain
+  link into the plan, with no padding to give, such as step 3's "Remove
+  *mod*" or a link inside a sentence, draws no ring, since one would widen
+  it and could wrap its line and move the buttons under it, most of all
+  at 320 px: its underline turns dotted, which takes no room, the pointer
+  shows progress, and "Working" is said after a second as for any wait.
+  Back from the plan to the page that led there brings that page back
+  where it was scrolled, every row's More actions menu closed, with focus
+  on what was pressed to leave: the link or button itself, or, for a link
+  in a row's menu, that menu's button, so a keyboard user far down a long
+  Mods list keeps their place. When it is not on the page, focus starts
+  at the page's heading. Under
   forced colours the ring is drawn in `ButtonText`; under reduced motion
   it stops, as a still three-quarter ring (6, "Motion"). A post, swapped
   in place (SPEC 17.24) or plain, or a link into the plan, that runs past
@@ -2364,7 +2382,9 @@ a page loads in its `scripts` block. The page builds a `DropZone`
   is a `Canvas` track with a `CanvasText` edge and a `Highlight` value.
   A plain post, such as the Mods page's mod zip upload, has no bar: its
   button is busy and says "Working" after a second, as every plain post's
-  does (7.1).
+  does (7.1), until the next page comes; in a browser without the
+  Navigation API the wait ends after two minutes even if the file is
+  still being sent, with the "another change is still running" toast.
 
 **Where an upload happens.** An upload happens in place, in a drop zone,
 only where its result is used on that page. Otherwise the page links to the

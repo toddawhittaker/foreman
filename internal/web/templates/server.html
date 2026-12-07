@@ -602,13 +602,13 @@
 {{- if eq .Errors 1}}
 {{template "message-open" (message "warning" (tHTML "mods.notice.one" "mod" (ident (or .Title .Mod)) "version" .Version))}}
   {{- if .Fix.Path}}
-  <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"{{if .Fix.Plan}} hx-post="{{.Fix.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place{{end}}><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix"{{if .Fix.Plan}}{{planLink .Fix.Path}}{{end}}>{{msgHTML .Fix.Label}}</a>{{end}}</div>
+  <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"{{if .Fix.Plan}}{{template "plan-post-attrs" .Fix.Path}}{{end}}><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix"{{if .Fix.Plan}}{{template "plan-link-attrs" .Fix.Path}}{{end}}>{{msgHTML .Fix.Label}}</a>{{end}}</div>
   {{- end}}
 {{template "message-close"}}
 {{- else if .Errors}}
 {{template "message-open" (message "warning" (t "mods.notice" "count" .Errors "world" .World.Name))}}
   {{- if .Fix.Path}}
-  <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"{{if .Fix.Plan}} hx-post="{{.Fix.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place{{end}}><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix"{{if .Fix.Plan}}{{planLink .Fix.Path}}{{end}}>{{msgHTML .Fix.Label}}</a>{{end}}</div>
+  <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"{{if .Fix.Plan}}{{template "plan-post-attrs" .Fix.Path}}{{end}}><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix"{{if .Fix.Plan}}{{template "plan-link-attrs" .Fix.Path}}{{end}}>{{msgHTML .Fix.Label}}</a>{{end}}</div>
   {{- end}}
 {{template "message-close"}}
 {{- end}}

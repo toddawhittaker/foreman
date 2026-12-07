@@ -161,9 +161,11 @@ links into the mods plan: over plain HTTP the review page works a plan out
 at once only for an htmx request (SPEC 14.10), so each carries `hx-get`
 equal to its `href`, swaps the whole `<body>`, so the top bar, status
 strip, menus and title are the plan's own (SPEC 16.3), and pushes its
-address (`hx-push-url`); the attributes come from one helper,
-`planLink` (`htmx.go`). A post that opens the plan answers htmx with
-`HX-Location` (`goToPlan`), which swaps the same way. A page with such a
+address (`hx-push-url`); the attributes come from one template written
+inside the link's tag, `plan-link-attrs` (`components.html`), so
+`html/template` escapes them in the tag's own context. A post that opens
+the plan answers htmx with `HX-Location` (`goToPlan`), which swaps the
+same way; its form's attributes come from `plan-post-attrs`. A page with such a
 link also loads the plan page's scripts, and the layout's scripts find
 the top bar's elements at each event, as htmx's Back and Forward bring
 the whole `<body>` back too.

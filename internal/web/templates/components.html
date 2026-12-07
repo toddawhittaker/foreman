@@ -46,3 +46,15 @@
 {{- end}}
 
 {{define "message-close"}}</div>{{end}}
+
+{{- /* A link into the mods plan (SPEC 14.10, 17.24; htmx.go, planSwap), written inside its <a> tag after href: htmx asks for the plan, as over plain HTTP the review page works a plan out at once only for an htmx request, draws it as the whole page and puts its address in the bar. Its input is the link's href. A template named -attrs is the inside of a tag. */ -}}
+{{define "plan-link-attrs"}} hx-get="{{.}}" hx-push-url="true"{{template "plan-swap-attrs"}}{{end}}
+
+{{- /* The review page's own Try again: plan-link-attrs, but it draws the address it is on again, so it replaces its history entry. */ -}}
+{{define "plan-redo-attrs"}} hx-get="{{.}}" hx-replace-url="true"{{template "plan-swap-attrs"}}{{end}}
+
+{{- /* The swap both share. hx-select is unset, so no hx-select of a block around the link applies; data-plan-link has swap.js keep the link busy while the plan loads (DESIGN 7.1). */ -}}
+{{define "plan-swap-attrs"}} hx-target="body" hx-select="unset" hx-swap="{{planSwap}}" data-plan-link{{end}}
+
+{{- /* A fix posted in place whose answer opens the plan (goToPlan, htmx.go), written inside its <form> tag after action: swapped in place as any form (swap.js), so htmx follows the answer's HX-Location to the plan. Its input is the form's action. */ -}}
+{{define "plan-post-attrs"}} hx-post="{{.}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place{{end}}
