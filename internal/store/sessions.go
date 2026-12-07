@@ -8,22 +8,11 @@ import (
 	"time"
 )
 
-// CreateSession records a session. tokenHash is the SHA-256 of the cookie
-// token, in lowercase hex; the token itself is never stored.
-func (s *Store) CreateSession(ctx context.Context, tokenHash string, userID int64, now time.Time) error {
-	_, err := s.db.ExecContext(ctx,
-		"INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at) VALUES (?, ?, ?, ?)",
-		tokenHash, userID, now.Unix(), now.Unix())
-	if err != nil {
-		return fmt.Errorf("create session: %w", err)
-	}
-	return nil
-}
-
-// CreateSessionIfUnblocked is CreateSession for a user who may have been
+// CreateSessionIfUnblocked records a session for a user who may have been
 // blocked since they were looked up: the check is part of the insert, so a
 // sign-in that raced a block gets no session (SPEC 12.12). created is
-// false when the user is blocked or gone.
+// false when the user is blocked or gone. tokenHash is the SHA-256 of the
+// cookie token, in lowercase hex; the token itself is never stored.
 func (s *Store) CreateSessionIfUnblocked(ctx context.Context, tokenHash string, userID int64, now time.Time) (created bool, err error) {
 	res, err := s.db.ExecContext(ctx,
 		"INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at) "+

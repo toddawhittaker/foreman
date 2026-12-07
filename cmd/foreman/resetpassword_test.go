@@ -35,8 +35,8 @@ func TestResetPassword(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.CreateSession(ctx, "s1", u.ID, now); err != nil {
-		t.Fatal(err)
+	if created, err := st.CreateSessionIfUnblocked(ctx, "s1", u.ID, now); err != nil || !created {
+		t.Fatalf("create session: created %v, err %v", created, err)
 	}
 	// Only the first line counts: later lines, valid or not, are ignored.
 	if err := resetPassword(ctx, st, "alice", strings.NewReader("a new passphrase\r\nshort\nanother long line here\n"), io.Discard, now); err != nil {

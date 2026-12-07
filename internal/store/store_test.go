@@ -380,8 +380,8 @@ func TestSessions(t *testing.T) {
 	if _, _, found, err := s.SessionUser(ctx, "aa"); found || err != nil {
 		t.Fatalf("missing session: found=%v err=%v", found, err)
 	}
-	if err := s.CreateSession(ctx, "aa", u.ID, t0); err != nil {
-		t.Fatal(err)
+	if created, err := s.CreateSessionIfUnblocked(ctx, "aa", u.ID, t0); err != nil || !created {
+		t.Fatalf("create session: created %v, err %v", created, err)
 	}
 	id, seen, found, err := s.SessionUser(ctx, "aa")
 	if err != nil || !found || id != u.ID || !seen.Equal(t0) || seen.Location() != time.UTC {
@@ -411,14 +411,14 @@ func TestSessions(t *testing.T) {
 func TestCreateSessionNeedsRealUserAndUniqueToken(t *testing.T) {
 	s, _ := openTemp(t)
 	ctx := context.Background()
-	if err := s.CreateSession(ctx, "aa", 42, t0); err == nil {
+	if _, err := s.db.ExecContext(ctx, "INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at) VALUES ('aa', 42, 0, 0)"); err == nil {
 		t.Error("session for a missing user was accepted; foreign keys are off")
 	}
 	u, _ := s.CreateUser(ctx, "ann", "h", t0)
-	if err := s.CreateSession(ctx, "bb", u.ID, t0); err != nil {
-		t.Fatal(err)
+	if created, err := s.CreateSessionIfUnblocked(ctx, "bb", u.ID, t0); err != nil || !created {
+		t.Fatalf("create session: created %v, err %v", created, err)
 	}
-	if err := s.CreateSession(ctx, "bb", u.ID, t0); err == nil {
+	if _, err := s.CreateSessionIfUnblocked(ctx, "bb", u.ID, t0); err == nil {
 		t.Error("duplicate token hash accepted")
 	}
 }
@@ -432,8 +432,8 @@ func TestDeleteSessionsIdleSince(t *testing.T) {
 		"edge":  t0.Add(time.Hour),
 		"fresh": t0.Add(2 * time.Hour),
 	} {
-		if err := s.CreateSession(ctx, name, u.ID, at); err != nil {
-			t.Fatal(err)
+		if created, err := s.CreateSessionIfUnblocked(ctx, name, u.ID, at); err != nil || !created {
+			t.Fatalf("create session: created %v, err %v", created, err)
 		}
 	}
 	n, err := s.DeleteSessionsIdleSince(ctx, t0.Add(time.Hour))
@@ -454,7 +454,7 @@ func TestDeletingUserEndsTheirSessions(t *testing.T) {
 	s, _ := openTemp(t)
 	ctx := context.Background()
 	u, _ := s.CreateUser(ctx, "ann", "h", t0)
-	_ = s.CreateSession(ctx, "aa", u.ID, t0)
+	_, _ = s.CreateSessionIfUnblocked(ctx, "aa", u.ID, t0)
 	if _, err := s.db.Exec("DELETE FROM users WHERE id = ?", u.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -479,8 +479,8 @@ func TestClosedStoreReturnsErrors(t *testing.T) {
 	if _, _, err := s.UserByID(ctx, 1); err == nil {
 		t.Error("UserByID: expected an error")
 	}
-	if err := s.CreateSession(ctx, "a", 1, t0); err == nil {
-		t.Error("CreateSession: expected an error")
+	if _, err := s.CreateSessionIfUnblocked(ctx, "a", 1, t0); err == nil {
+		t.Error("CreateSessionIfUnblocked: expected an error")
 	}
 	if _, _, _, err := s.SessionUser(ctx, "a"); err == nil {
 		t.Error("SessionUser: expected an error")

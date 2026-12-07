@@ -52,8 +52,8 @@ func TestDeleteUserCascades(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, u := range []User{alice, bob} {
-		if err := s.CreateSession(ctx, "session-"+u.Username, u.ID, t0); err != nil {
-			t.Fatal(err)
+		if created, err := s.CreateSessionIfUnblocked(ctx, "session-"+u.Username, u.ID, t0); err != nil || !created {
+			t.Fatalf("create session: created %v, err %v", created, err)
 		}
 		if _, err := s.CreateAPIToken(ctx, u.ID, "T", "read", "secret-"+u.Username, t0); err != nil {
 			t.Fatal(err)
@@ -143,12 +143,12 @@ func TestSetPasswordEndSessions(t *testing.T) {
 	alice, _ := s.CreateUser(ctx, "alice", "old", t0)
 	bob, _ := s.CreateUser(ctx, "bob", "h", t0)
 	for _, h := range []string{"a1", "a2"} {
-		if err := s.CreateSession(ctx, h, alice.ID, t0); err != nil {
-			t.Fatal(err)
+		if created, err := s.CreateSessionIfUnblocked(ctx, h, alice.ID, t0); err != nil || !created {
+			t.Fatalf("create session: created %v, err %v", created, err)
 		}
 	}
-	if err := s.CreateSession(ctx, "b1", bob.ID, t0); err != nil {
-		t.Fatal(err)
+	if created, err := s.CreateSessionIfUnblocked(ctx, "b1", bob.ID, t0); err != nil || !created {
+		t.Fatalf("create session: created %v, err %v", created, err)
 	}
 	if err := s.SetPasswordEndSessions(ctx, alice.ID, "new"); err != nil {
 		t.Fatal(err)

@@ -132,12 +132,12 @@ func TestResetPasswordEndSessions(t *testing.T) {
 	proxy, _ := s.CreateUser(ctx, "proxy", "", t0)
 	oidc, _ := s.CreateOIDCUser(ctx, "carol", "https://id.example.com/", "sub", t0)
 	for _, h := range []string{"b1", "b2"} {
-		if err := s.CreateSession(ctx, h, bob.ID, t0); err != nil {
-			t.Fatal(err)
+		if created, err := s.CreateSessionIfUnblocked(ctx, h, bob.ID, t0); err != nil || !created {
+			t.Fatalf("create session: created %v, err %v", created, err)
 		}
 	}
-	if err := s.CreateSession(ctx, "a1", alice.ID, t0); err != nil {
-		t.Fatal(err)
+	if created, err := s.CreateSessionIfUnblocked(ctx, "a1", alice.ID, t0); err != nil || !created {
+		t.Fatalf("create session: created %v, err %v", created, err)
 	}
 	for name, id := range map[string]int64{"proxy": proxy.ID, "oidc": oidc.ID, "self": alice.ID, "missing": 999} {
 		if found, err := s.ResetPasswordEndSessions(ctx, id, alice.ID, "new"); err != nil || found {
@@ -177,8 +177,8 @@ func TestBlockUser(t *testing.T) {
 	alice, _ := s.CreateUser(ctx, "alice", "a", t0)
 	bob, _ := s.CreateUser(ctx, "bob", "b", t0)
 	for _, h := range []string{"b1", "b2"} {
-		if err := s.CreateSession(ctx, h, bob.ID, t0); err != nil {
-			t.Fatal(err)
+		if created, err := s.CreateSessionIfUnblocked(ctx, h, bob.ID, t0); err != nil || !created {
+			t.Fatalf("create session: created %v, err %v", created, err)
 		}
 	}
 	if done, err := s.BlockUser(ctx, alice.ID, alice.ID); err != nil || done {
