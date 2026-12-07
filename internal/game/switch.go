@@ -204,19 +204,19 @@ func switchSteps(plan SwitchPlan, opts StartOptions, start bool) [][]string {
 // request.
 func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop StopOptions, opts StartOptions, start bool) error {
 	if c.switches == nil {
-		return ErrSwitchUnavailable
+		return countSwitchBeforeOp(to, start, ErrSwitchUnavailable)
 	}
 	if from == to {
-		return ErrSwitchSame
+		return countSwitchBeforeOp(to, start, ErrSwitchSame)
 	}
 	countdown, err := stopCountdown(stop)
 	if err != nil {
-		return err
+		return countSwitchBeforeOp(to, start, err)
 	}
 	c.warmNewMapCatalogue(ctx, to)
 	unlock, err := c.lockWorlds(from, to)
 	if err != nil {
-		return err
+		return countSwitchBeforeOp(to, start, err)
 	}
 	defer unlock()
 	if !start {
@@ -237,7 +237,7 @@ func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop
 	opts.confirmed = true
 	opts.carryPortal(plan.Check)
 	if err := c.audit(ctx, by, AuditSwitch, from, detail); err != nil {
-		return err
+		return countSwitchBeforeOp(to, start, err)
 	}
 	ws := []*worldRun{c.world(from), c.world(to)}
 	slices.SortFunc(ws, func(a, b *worldRun) int { return strings.Compare(a.id, b.id) })
@@ -473,6 +473,19 @@ func unfinishedStep(last, fromName, toName string) string {
 		return "making " + toName + " active"
 	}
 	return "step " + last
+}
+
+// countSwitchBeforeOp counts a switch that returned err before its
+// operation began and before checkFailed counted it, as countBeforeOp
+// counts the other actions, with the start of to it would have made (SPEC
+// 7.13, 24.6). It returns err.
+func countSwitchBeforeOp(to string, start bool, err error) error {
+	result := telemetry.ResultOf(err, refusedBeforeOp)
+	countNoOp(AuditSwitch, to, result)
+	if start {
+		telemetry.GameStart(to, result)
+	}
+	return err
 }
 
 // countSwitchStart counts a switch that would have started to, ended by its
