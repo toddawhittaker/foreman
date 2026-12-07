@@ -8,6 +8,7 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/fakegame"
 	"github.com/toddawhittaker/foreman/internal/game"
+	"github.com/toddawhittaker/foreman/internal/mapgen"
 	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
@@ -78,6 +79,25 @@ func TestWorldURLsRouteToTheirPatterns(t *testing.T) {
 		{"GET", flowModSettingsPath(id), PathFlowModSettings},
 		{"GET", factoryMapPath(id), pathFactoryMap},
 		{"POST", WorldPage{World: w}.ExportPath(), pathWorldExport},
+		{"GET", ModsPage{World: w}.StatusPath(), PathModStatus},
+		{"GET", ModsPage{World: w}.SearchPath(), PathModSearch},
+		{"POST", ModsPage{World: w}.UploadPath(), PathModUpload},
+		{"POST", ModsPage{World: w}.SettingsPath(), PathModSettings},
+		{"GET", ModsPage{World: w}.SettingsPath(), PathModSettings},
+		{"GET", ModsPage{World: w}.SyncPath(), PathModPlan},
+		{"GET", kindPlanPath(id, "install", "x"), PathModPlan},
+		{"POST", ModPlanPage{World: w}.Path(), PathModPlan},
+		{"POST", ModPlanPage{World: w}.RedrawPath(), PathModPlanRedraw},
+		{"POST", ModPlanPage{World: w}.UploadPath(), PathModUpload},
+		{"POST", PlanPanel{World: w}.ChangePath(), PathModPlanMods},
+		{"POST", PlanPanel{World: w}.ClearPath(), PathModPlanClear},
+		{"POST", goneUpdatePath(id), PathModPlan + "/gone"},
+		{"GET", ModSettingsPage{World: w}.Path(), PathModSettingsEdit},
+		{"GET", ModSettingsPage{World: w}.FormPath(), PathModSettingsForm},
+		{"POST", ModSettingsPage{World: w}.FormPath(), PathModSettingsForm},
+		{"GET", deleteForGoodPath(id), PathDeleteForGood},
+		{"POST", deleteForGoodPath(id), PathDeleteForGood},
+		{"GET", starMapIcons{world: id}.icon(mapgen.Location{Name: "muluna", HasIcon: true}), PathModIcon},
 	} {
 		u, err := url.Parse(c.url)
 		if err != nil {
@@ -92,6 +112,27 @@ func TestWorldURLsRouteToTheirPatterns(t *testing.T) {
 	// A URL with no route still finds none.
 	if _, got := mux.Handler(httptest.NewRequest(http.MethodGet, worldPath(id)+"/no-such-page", nil)); got != "/" {
 		t.Errorf("an unknown world page routes to %q", got)
+	}
+}
+
+// Each favorite URL the pages build reaches its route, as above.
+func TestFavoriteURLsRouteToTheirPatterns(t *testing.T) {
+	hn, _ := newFavoritesHarness(t)
+	mux := hn.h.(*Handler).srv.mux
+	row := FavoriteRow{world.Favorite{ID: "fav"}}
+	for _, c := range []struct {
+		method, url, pattern string
+	}{
+		{"POST", favoriteMakePath("some-world"), PathWorlds + "/{id}/favorite"},
+		{"GET", row.DeletePath(), PathFavoriteDelete},
+		{"POST", row.DeletePath(), PathFavoriteDelete},
+		{"GET", row.ExportPath(), PathFavoriteExport},
+		{"POST", row.RenamePath(), PathFavoriteRename},
+	} {
+		_, got := mux.Handler(httptest.NewRequest(c.method, c.url, nil))
+		if want := c.method + " " + c.pattern; got != want {
+			t.Errorf("%s %s routes to %q, want %q", c.method, c.url, got, want)
+		}
 	}
 }
 
