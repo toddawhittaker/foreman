@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, image21, live, type Foreman } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, image21, inPlace, live, type Foreman } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -52,6 +52,24 @@ async function watchAnnouncer(page: Page) {
 }
 const said = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
 
+// Starts the server and waits until the page follows the game on its new stream. Start swaps
+// <main> in place, and its reply can show the state from before the start, after the old stream
+// has already shown Running; the new <main> opens a stream of its own, whose first send takes who
+// is online as the page's starting point without a sentence (SPEC 16.3). So a join made before
+// that stream is open is never said, and a test of the sentence joins only after it.
+async function startFollowed(page: Page) {
+  await page.evaluate(() => {
+    document.addEventListener("htmx:sseOpen", (e) => {
+      (window as unknown as { opened?: EventTarget | null }).opened = e.target;
+    });
+  });
+  await inPlace(page, () => page.getByRole("button", { name: "Start server" }).click(), "Start server");
+  await expect(page.locator("main h1 .state")).toHaveText("Running", live);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { opened?: EventTarget | null }).opened === document.getElementById("main")), live)
+    .toBe(true);
+}
+
 test("online first with a chip, then by play time; a leave sorts again, live", async ({ page, foreman, fakeGame }) => {
   await createAdmin(page);
   seedWorld(foreman, {});
@@ -72,8 +90,7 @@ test("online first with a chip, then by play time; a leave sorts again, live", a
   await expect(panel(page).locator("caption")).toHaveText("Players: 2 in this save");
   await checkPage(page);
 
-  await page.getByRole("button", { name: "Start server" }).click();
-  await expect(page.locator("main h1 .state")).toHaveText("Running", live);
+  await startFollowed(page);
   await watchAnnouncer(page);
 
   await fakeGame!.call("/join", { name: container, player: "carol" });
