@@ -131,13 +131,11 @@ func TestStopDuringAnOperationsStartStepWins(t *testing.T) {
 	}
 }
 
-// The restart's game is up and waits on RCON when the stop is asked: the
-// stop ends the restart and stops the game it started, without a warning
-// or a save, since no player can have joined before RCON answered (SPEC
-// 7.6, 8.7).
-func TestStopWhileARestartsGameWaitsOnRCONWins(t *testing.T) {
+// rconBlankRig is a rig whose game containers get no address once blank
+// is set, so a game started after that loads but never answers RCON.
+func rconBlankRig(t *testing.T) (*rig, *atomic.Bool) {
 	r := newRig(t, rigOptions{noRun: true})
-	var blank atomic.Bool
+	blank := new(atomic.Bool)
 	r.proxyDocker(rigOptions{}, func(w http.ResponseWriter, req *http.Request, next http.Handler) {
 		if !blank.Load() || req.Method != http.MethodGet || !strings.Contains(req.URL.Path, "/containers/") ||
 			!strings.HasSuffix(req.URL.Path, "/json") || strings.HasSuffix(req.URL.Path, "/containers/json") {
@@ -155,35 +153,220 @@ func TestStopWhileARestartsGameWaitsOnRCONWins(t *testing.T) {
 		w.WriteHeader(rec.Code)
 		_, _ = w.Write(body)
 	})
-	id := r.newWorld("Restart waits on RCON")
-	r.start(id)
-	saves := countOf(r.commands(id), "/server-save")
+	return r, blank
+}
+
+// stopWhileWaitingOnRCON runs act until the game it starts waits on RCON,
+// then asks a graceful stop of stopID. The stop ends the operation and
+// stops the game the operation started, gameID's, without a warning or a
+// save, since no player can have joined before RCON answered (SPEC 7.6,
+// 8.7). It returns what act returned.
+func stopWhileWaitingOnRCON(t *testing.T, r *rig, blank *atomic.Bool, stopID, gameID string, act func() error) error {
+	t.Helper()
 	result := make(chan error, 1)
-	go func() {
-		result <- r.c.Restart(context.Background(), id, admin, StopOptions{}, StartOptions{})
-	}()
+	go func() { result <- act() }()
 	eventually(t, func() bool {
-		op := r.c.Status(id).Operation
-		if op != nil && op.Action == AuditRestart && stepState(op, StepStopContainer) == StepDone {
-			// The restart's own stop has saved; the new run gets no address.
+		op := r.c.Status(gameID).Operation
+		if op == nil || op.Action == AuditStop {
+			return false
+		}
+		if stepState(op, StepStopContainer) == StepDone {
+			// The operation's own stop has saved; the new run gets no address.
 			blank.Store(true)
 		}
-		return op != nil && op.Action == AuditRestart && !op.Done && stepState(op, StepRCON) == StepProgress
-	}, "the restart to wait on RCON")
-	if err := r.c.Stop(context.Background(), id, admin, StopOptions{}); err != nil {
-		t.Fatalf("Stop = %v, want nil: it ended the restart's start", err)
+		return !op.Done && stepState(op, StepRCON) == StepProgress
+	}, "the operation to wait on RCON")
+	saves := countOf(r.commands(gameID), "/server-save")
+	if err := r.c.Stop(context.Background(), stopID, admin, StopOptions{}); err != nil {
+		t.Fatalf("Stop = %v, want nil: it ended the operation's start", err)
 	}
-	if err := <-result; !StopEndedStart(err) {
-		t.Errorf("restart = %v, want it to say the stop ended it", err)
-	}
-	if s := r.containerStatus(id); s != "exited" {
+	err := <-result
+	if s := r.containerStatus(gameID); s != "exited" {
 		t.Errorf("container %s after the stop, want exited", s)
 	}
-	if n := countOf(r.commands(id), "/server-save") - saves; n != 1 {
-		t.Errorf("%d saves, want only the restart's own: the new run was not in game", n)
+	if n := countOf(r.commands(gameID), "/server-save") - saves; n != 0 {
+		t.Errorf("%d saves by the stop, want none: the new run was not in game", n)
 	}
-	if st := r.waitState(id, StateStopped); !st.LastCrash.IsZero() {
+	if st := r.waitState(gameID, StateStopped); !st.LastCrash.IsZero() {
 		t.Error("the stop was counted as a crash")
+	}
+	return err
+}
+
+// The operation's game is up and waits on RCON when the stop is asked:
+// the stop ends the operation, whichever it is (SPEC 7.6).
+func TestStopWhileAnOperationsGameWaitsOnRCONWins(t *testing.T) {
+	for _, tc := range startStepOps {
+		t.Run(tc.name, func(t *testing.T) {
+			r, blank := rconBlankRig(t)
+			stopID, act := tc.prepare(r)
+			if err := stopWhileWaitingOnRCON(t, r, blank, stopID, stopID, act); !StopEndedStart(err) {
+				t.Errorf("%s = %v, want it to say the stop ended it", tc.name, err)
+			}
+		})
+	}
+}
+
+// A switch holds both its worlds, and until the new world is presented the
+// old one is still the active world, so a stop may name either. A stop
+// naming either wins over the switch's start step (SPEC 7.6). One asked
+// before the new world is presented leaves the old world active.
+func TestStopNamingEitherWorldDuringASwitchsStartStepWins(t *testing.T) {
+	for _, old := range []bool{true, false} {
+		name := map[bool]string{true: "old world", false: "new world"}[old]
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t, rigOptions{})
+			a, b := r.twoWorlds()
+			r.start(a)
+			stopID := b
+			if old {
+				stopID = a
+			}
+			creates := len(r.calls("POST /containers/create"))
+			asked := holdStartStep(r)
+			result := make(chan error, 1)
+			go func() {
+				result <- r.c.Switch(context.Background(), a, b, admin, StopOptions{}, StartOptions{}, true)
+			}()
+			waitAsked(t, asked, result)
+			if err := r.c.Stop(context.Background(), stopID, admin, StopOptions{}); err != nil {
+				t.Fatalf("Stop of the %s = %v, want nil: it wins over the switch's start", name, err)
+			}
+			if err := <-result; !StopEndedStart(err) {
+				t.Errorf("switch = %v, want it to say the stop ended it", err)
+			}
+			if n := len(r.calls("POST /containers/create")) - creates; n != 0 {
+				t.Errorf("%d containers created by a start the stop ended", n)
+			}
+			if got := r.active(); got != a {
+				t.Errorf("active world %q, want the old world %q: the new one was never presented", got, a)
+			}
+			r.waitState(a, StateStopped)
+			r.waitState(b, StateStopped)
+			if acts := r.actions(); countOf(acts, AuditStop) != 1 || acts[len(acts)-1] != AuditStop {
+				t.Errorf("audit %v, want one stop, last", acts)
+			}
+		})
+	}
+}
+
+// A stop naming the old world once the new one is presented and its game
+// waits on RCON stops the new world's game: that is the start it ends
+// (SPEC 7.6, 7.9).
+func TestStopNamingTheOldWorldWhileASwitchsGameWaitsOnRCONWins(t *testing.T) {
+	r, blank := rconBlankRig(t)
+	a, b := r.twoWorlds()
+	r.start(a)
+	err := stopWhileWaitingOnRCON(t, r, blank, a, b, func() error {
+		return r.c.Switch(context.Background(), a, b, admin, StopOptions{}, StartOptions{}, true)
+	})
+	if !StopEndedStart(err) {
+		t.Errorf("switch = %v, want it to say the stop ended it", err)
+	}
+	if got := r.active(); got != b {
+		t.Errorf("active world %q, want the presented world %q", got, b)
+	}
+	r.waitState(a, StateStopped)
+}
+
+// A start asked while another operation holds the world's lock has not
+// begun: it will be refused as busy. A stop asked then finds that
+// operation, not a start, so it is refused as busy too, and leaves no stop
+// in the audit log: it did nothing (SPEC 7.6, 12.9). The start goes on.
+func TestStopRefusedAsBusyBesideAWaitingStartAuditsNothing(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Held")
+	unlock, err := r.worlds.Lock(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked, release := make(chan struct{}), make(chan struct{})
+	r.c.afterStartAsked = func(context.Context) {
+		close(asked)
+		<-release
+	}
+	result := startInBackground(r, id)
+	<-asked
+	if err := r.c.Stop(context.Background(), id, admin, StopOptions{}); !errors.Is(err, world.ErrBusy) {
+		t.Errorf("Stop = %v, want busy: another operation holds the world", err)
+	}
+	if n := countOf(r.actions(), AuditStop); n != 0 {
+		t.Errorf("%d stop audit entries for a stop that did nothing", n)
+	}
+	unlock()
+	close(release)
+	if err := <-result; err != nil {
+		t.Errorf("start = %v, want it to run: the stop was refused", err)
+	}
+	r.waitState(id, StateRunning)
+}
+
+// holdStart holds the next Start once it is asked, before it takes the
+// world's lock, until release is closed.
+func holdStart(r *rig) (asked, release chan struct{}) {
+	asked, release = make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	r.c.afterStartAsked = func(context.Context) {
+		once.Do(func() { close(asked) })
+		<-release
+	}
+	return asked, release
+}
+
+// A start asked during a restart's stop is still asked when the restart
+// reaches its start step. The restart's start goes ahead, and the start
+// asked meanwhile is refused as busy (SPEC 7.6).
+func TestRestartStartsPastAStartAskedDuringIt(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Restart past a start")
+	r.start(id)
+	asked, release := holdStart(r)
+	started := startInBackground(r, id)
+	<-asked
+	restarted := make(chan error, 1)
+	go func() { restarted <- r.c.Restart(context.Background(), id, admin, StopOptions{}, StartOptions{}) }()
+	eventually(t, func() bool {
+		op := r.c.Status(id).Operation
+		return op != nil && op.Action == AuditRestart && stepState(op, StepStopContainer) == StepDone
+	}, "the restart's stop to be done")
+	close(release)
+	if err := <-restarted; err != nil {
+		t.Errorf("restart = %v, want it to start the game", err)
+	}
+	if err := <-started; !errors.Is(err, world.ErrBusy) {
+		t.Errorf("start = %v, want busy", err)
+	}
+	r.waitState(id, StateRunning)
+}
+
+// A start asked during a restart's stop does not keep a stop asked during
+// the restart's start step from winning, and the stop is audited once
+// (SPEC 7.6, 12.9).
+func TestStopWinsOverARestartsStepPastAStartAskedDuringIt(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	id := r.newWorld("Stop past a start")
+	r.start(id)
+	asked, release := holdStart(r)
+	defer close(release)
+	started := startInBackground(r, id)
+	<-asked
+	stepAsked := holdStartStep(r)
+	restarted := make(chan error, 1)
+	go func() { restarted <- r.c.Restart(context.Background(), id, admin, StopOptions{}, StartOptions{}) }()
+	waitAsked(t, stepAsked, restarted)
+	if err := r.c.Stop(context.Background(), id, admin, StopOptions{}); err != nil {
+		t.Fatalf("Stop = %v, want nil", err)
+	}
+	if err := <-restarted; !StopEndedStart(err) {
+		t.Errorf("restart = %v, want it ended by the stop", err)
+	}
+	if n := countOf(r.actions(), AuditStop); n != 1 {
+		t.Errorf("%d stop audit entries, want 1", n)
+	}
+	r.waitState(id, StateStopped)
+	release <- struct{}{}
+	if err := <-started; !errors.Is(err, world.ErrBusy) {
+		t.Errorf("start = %v, want busy: the restart's start overtook it", err)
 	}
 }
 
