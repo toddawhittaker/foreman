@@ -2,7 +2,7 @@
 {{define "server-failure" -}}
 {{template "message-open" (message .Kind nil)}}
   {{- /* One problem reads as one sentence after the lead; several are a list (DESIGN 7.3). */}}
-  <p>{{template "message-word" .Kind}} {{if not .Earlier.IsZero}}{{tHTML "server.failure.earlier" "time" (momentUTC .Earlier) "message" .Message}}{{else}}{{msgHTML .Message}}{{end}}{{if eq (len .Problems) 1}} {{msgHTML (index .Problems 0)}}{{end}}{{with .Next}} <a href="{{.Path}}" id="act-failure-next">{{msg .Label}}</a>{{end}}</p>
+  <p>{{template "message-word" .Kind}} {{if not .Earlier.IsZero}}{{tHTML "server.failure.earlier" "time" (momentUTC .Earlier) "message" .Message}}{{else}}{{msgHTML .Message}}{{end}}{{if eq (len .Problems) 1}} {{msgHTML (index .Problems 0)}}{{end}}{{with .Next}} <a href="{{.Path}}" id="act-failure-next"{{if .Plan}}{{template "plan-link-attrs" .Path}}{{end}}>{{msg .Label}}</a>{{end}}</p>
   {{- if gt (len .Problems) 1}}
   <ul>
     {{- range .Problems}}
@@ -17,7 +17,7 @@
   {{- if or .Fix .Undo}}
   <div class="actions">
     {{- with .Fix}}
-    {{if .Post}}<form method="post" action="{{.Path}}"><button type="submit" class="button" id="act-fix">{{msg .Label}}</button></form>{{else}}<a href="{{.Path}}" class="button" id="act-fix">{{msg .Label}}</a>{{end}}
+    {{if .Post}}<form method="post" action="{{.Path}}"{{if .Plan}}{{template "plan-post-attrs" .Path}}{{end}}><button type="submit" class="button" id="act-fix">{{msg .Label}}</button></form>{{else}}<a href="{{.Path}}" class="button" id="act-fix"{{if .Plan}}{{template "plan-link-attrs" .Path}}{{end}}>{{msg .Label}}</a>{{end}}
     {{- end}}
     {{- if .Undo}}
     <a href="{{.UndoPath}}" class="button" id="act-undo-failed">{{if .UndoButton.IsZero}}{{t "server.failure.undo_button" "label" .UndoName}}{{else}}{{msg .UndoButton}}{{end}}</a>

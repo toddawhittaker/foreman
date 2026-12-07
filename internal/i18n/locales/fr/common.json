@@ -100,5 +100,6 @@
   "common.dropzone.checking": "Vérification de {file}",
   "common.swap.failed": "La réponse de Foreman n’est pas arrivée. Rechargez la page pour voir si la modification a été appliquée.",
   "common.swap.busy": "Une autre modification est encore en cours. Attendez qu’elle se termine, puis réessayez.",
+  "common.swap.waited": "Votre modification est peut-être encore en cours. Rechargez la page pour voir si elle a été appliquée avant de réessayer.",
   "common.swap.working": "Travail en cours"
 }

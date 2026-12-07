@@ -104,5 +104,6 @@
   "common.dropzone.checking": "Kontrola souboru {file}",
   "common.swap.failed": "Odpověď Foremanu nedorazila. Je třeba stránku znovu načíst a ověřit, zda se změna provedla.",
   "common.swap.busy": "Jiná změna ještě probíhá. Je třeba počkat, až skončí, a pak to zkusit znovu.",
+  "common.swap.waited": "Změna možná ještě probíhá. Před dalším pokusem je třeba stránku znovu načíst a ověřit, zda se provedla.",
   "common.swap.working": "Probíhá"
 }

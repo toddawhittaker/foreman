@@ -4,19 +4,29 @@
 // on to something outside it, so that on a phone the open panel never
 // covers the control that takes focus (WCAG 2.4.11). Escape inside the open
 // language list folds the list first, back to its own row.
+// The menu is found at each event, as a whole page drawn with htmx, such
+// as the mods plan from a link or a page back from htmx's history, brings
+// its own (SPEC 16.3).
 (() => {
   "use strict";
-  const menu = document.querySelector("details.menu");
-  if (!menu) return;
-  const langs = menu.querySelector("details.menu__langs");
+  const menuOf = () => document.querySelector("details.menu");
   // The menu opens with its language list folded, as it was first drawn. It
   // folds as the menu opens, not as it closes, so that a closed menu is the
   // nearest closed details around a language button that had focus.
-  menu.querySelector(":scope > summary").addEventListener("click", () => {
-    if (!menu.open && langs) langs.open = false;
+  document.addEventListener("click", (e) => {
+    const menu = menuOf();
+    if (!menu || !e.target.closest) return;
+    if (e.target.closest("details.menu > summary") === menu.querySelector(":scope > summary")) {
+      const langs = menu.querySelector("details.menu__langs");
+      if (!menu.open && langs) langs.open = false;
+      return;
+    }
+    if (menu.open && !menu.contains(e.target)) menu.open = false;
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !menu.open) return;
+    const menu = menuOf();
+    if (e.key !== "Escape" || !menu || !menu.open) return;
+    const langs = menu.querySelector("details.menu__langs");
     if (langs && langs.open && langs.contains(document.activeElement)) {
       langs.open = false;
       langs.querySelector("summary").focus();
@@ -25,13 +35,12 @@
     menu.open = false;
     menu.querySelector("summary").focus();
   });
-  document.addEventListener("click", (e) => {
-    if (menu.open && !menu.contains(e.target)) menu.open = false;
-  });
   // A null relatedTarget is a press on a part that cannot take focus, which
   // the click handler above deals with; closing here would drop the press.
-  menu.addEventListener("focusout", (e) => {
-    if (menu.open && e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false;
+  document.addEventListener("focusout", (e) => {
+    const menu = menuOf();
+    if (!menu || !menu.open || !menu.contains(e.target)) return;
+    if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false;
   });
 })();
 

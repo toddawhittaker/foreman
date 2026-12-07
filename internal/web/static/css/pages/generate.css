@@ -120,7 +120,6 @@
   margin: 0;
 }
 
-.autoplace:disabled .field label,
 .autoplace:disabled .step__value {
   color: var(--color-text-muted);
 }
@@ -365,14 +364,6 @@
   grid-column: 1 / -1;
 }
 
-.ms-group .inline-row > input {
-  flex: 0 1 auto;
-}
-
-.ms-group .field input {
-  max-inline-size: calc(12ch + 2 * var(--space-3) + 2 * var(--border-width));
-}
-
 #mg-raw textarea,
 #mg-raw {
   inline-size: 100%;
@@ -380,11 +371,6 @@
   font-family: var(--font-mono);
   white-space: pre;
   overflow: auto;
-}
-
-.mode-panel select[aria-invalid="true"],
-.mode-panel textarea[aria-invalid="true"] {
-  border: 2px solid var(--color-danger-text);
 }
 
 .mapgen-body,
@@ -1332,14 +1318,6 @@ html:has(.large-view[open]) {
   inset-inline-end: var(--space-2);
 }
 
-.large-view__toast .message > :first-child::before {
-  content: "";
-  float: inline-end;
-  inline-size: var(--target-min);
-  block-size: var(--target-min);
-  margin-inline-start: var(--space-2);
-}
-
 /* SPEC 9.6 */
 .mod-settings {
   display: grid;
@@ -1371,11 +1349,8 @@ html:has(.large-view[open]) {
   font-weight: 400;
 }
 
-.mod-settings .field select[aria-invalid="true"] {
-  border: 2px solid var(--color-danger-text);
-}
-
-.mod-settings-values {
+/* A field's values; the save's map values are a row body (.setting-row__body--values). */
+.mod-settings-values:not(.setting-row__body) {
   display: grid;
   gap: var(--space-2);
 }
@@ -1457,10 +1432,6 @@ html:has(.large-view[open]) {
 
 .picture-actions #preview-chart-offer > #preview-chart-button {
   min-inline-size: 0;
-}
-
-.picture-actions #preview-chart-offer > .tip {
-  flex: none;
 }
 
 @container generate (min-width: 62rem) {
@@ -1724,37 +1695,15 @@ html:has(.large-view[open]) {
   margin: 0;
 }
 
-.mod-settings-group.setting-row {
-  margin-block-start: var(--space-2);
-  padding-block-start: var(--space-5);
-  border-block-start: var(--border-width) solid var(--color-line);
-}
-
-.mod-settings-group.setting-row > :is(legend, h3) {
-  color: var(--color-heading);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  line-height: 1.33;
-}
-
 @media (max-width: 39.99rem) {
   .gen-settings,
-  .version-fields,
-  .mod-settings-group > .setting-row__body {
+  .version-fields {
     display: grid;
     row-gap: var(--space-5);
   }
 
-  :is(.gen-settings, .version-fields, .mod-settings-group > .setting-row__body) > * {
+  :is(.gen-settings, .version-fields) > * {
     margin-block: 0;
-  }
-
-  :is(.generate, .mod-settings-group) .field > :is(.hint, label, legend) {
-    margin-block: 0;
-  }
-
-  :is(.generate, .mod-settings-group) .field > label.check + .hint {
-    margin-block-start: calc(-1 * var(--space-2));
   }
 }
 
@@ -1923,25 +1872,6 @@ html:has(.large-view[open]) {
   display: none;
 }
 
-/* Mod settings on a wide screen: fields in two columns, so a short list does
-   not run down one narrow line. */
-@media (min-width: 80rem) {
-  .mod-settings-group > .setting-row__body {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 26rem));
-    align-items: start;
-    gap: var(--space-5) var(--space-6);
-  }
-
-  .mod-settings-group > .setting-row__body > * {
-    margin-block: 0;
-  }
-
-  .mod-settings-values.setting-row__body {
-    grid-template-columns: repeat(3, minmax(0, 18rem));
-  }
-}
-
 /* While the large view is open the page behind takes no height. */
 html:has(.large-view[open]) > body {
   block-size: 100dvh;
@@ -2037,11 +1967,6 @@ html:has(.large-view[open]) > body {
   .js-on :is(#map-settings, #large-settings) .autoplace .step > .step__head > label {
     grid-row: 1;
     grid-column: 1;
-  }
-
-  .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > .tip {
-    grid-row: 1;
-    grid-column: 2;
   }
 
   .js-on :is(#map-settings, #large-settings) .autoplace .step > .step__range {

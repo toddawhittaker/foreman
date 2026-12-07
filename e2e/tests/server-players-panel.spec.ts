@@ -1,4 +1,4 @@
-import { test, expect, checkPage, createAdmin, seedWorld, image21, live, type Foreman } from "./foreman.js";
+import { test, expect, checkPage, createAdmin, seedWorld, image21, inPlace, live, type Foreman } from "./foreman.js";
 import type { Page } from "@playwright/test";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -52,6 +52,14 @@ async function watchAnnouncer(page: Page) {
 }
 const said = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
 
+// Starts the server in place and waits until the page shows it running. A join made before the
+// new <main>'s stream opens is still read out, as its first send compares with who the page listed
+// (SPEC 8.1, 16.3).
+async function start(page: Page) {
+  await inPlace(page, () => page.getByRole("button", { name: "Start server" }).click(), "Start server");
+  await expect(page.locator("main h1 .state")).toHaveText("Running", live);
+}
+
 test("online first with a chip, then by play time; a leave sorts again, live", async ({ page, foreman, fakeGame }) => {
   await createAdmin(page);
   seedWorld(foreman, {});
@@ -72,8 +80,7 @@ test("online first with a chip, then by play time; a leave sorts again, live", a
   await expect(panel(page).locator("caption")).toHaveText("Players: 2 in this save");
   await checkPage(page);
 
-  await page.getByRole("button", { name: "Start server" }).click();
-  await expect(page.locator("main h1 .state")).toHaveText("Running", live);
+  await start(page);
   await watchAnnouncer(page);
 
   await fakeGame!.call("/join", { name: container, player: "carol" });
@@ -100,6 +107,46 @@ test("online first with a chip, then by play time; a leave sorts again, live", a
   await expect.poll(() => said(page), live).toContain("carol left.");
   // One sentence per change, not one per row that moved.
   expect((await said(page)).filter((s) => s.includes("carol"))).toEqual(["carol joined.", "carol left."]);
+  await checkPage(page);
+});
+
+// SPEC 8.1, 16.3: a player who joins between the Start reply and the opening of the stream the
+// new <main> opens is read out by that stream's first send, which compares with who the page
+// listed, not with nothing.
+test("a join before the new stream opens after an in-place Start is read out", async ({ page, foreman, fakeGame }) => {
+  await createAdmin(page);
+  seedWorld(foreman, {});
+  writeRecord(foreman, [
+    { name: "carol", hours: 2 },
+    { name: "bob", hours: 5 },
+  ]);
+  await fakeGame!.call("/image", { ref: image21, on: true });
+  await page.goto("/");
+  await expect(rows(page)).toHaveCount(2, live);
+  await watchAnnouncer(page);
+
+  // The stream the Start reply opens waits until carol has joined.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/worlds\/base\/events(\?.*)?$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await inPlace(page, () => page.getByRole("button", { name: "Start server" }).click(), "Start server");
+  await expect(panel(page).locator(".badge--online")).toHaveCount(0);
+  await fakeGame!.call("/join", { name: container, player: "carol" });
+  // Foreman sees her online before the held stream opens.
+  await expect
+    .poll(async () => {
+      const body = await (await page.request.get("/")).text();
+      return body.includes("badge--online");
+    }, live)
+    .toBe(true);
+  release();
+
+  await expect(rows(page).nth(0).locator(".badge--online")).toHaveText("Online", live);
+  await expect.poll(async () => (await said(page)).some((s) => s.includes("carol joined.")), live).toBe(true);
+  expect((await said(page)).filter((s) => s.includes("carol"))).toHaveLength(1);
   await checkPage(page);
 });
 

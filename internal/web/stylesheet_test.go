@@ -657,11 +657,69 @@ func subjectClasses(sel string) []string {
 	return out
 }
 
+// reachedClasses lists the classes of the nearest compound before sel's
+// subject that carries a class, when the subject carries no class or id of
+// its own: in ".card > p", ".card [hidden]" or ".card div > p" the rule
+// styles a part of .card without naming it. The walk passes compounds with
+// no class or id and stops at an id, a page's own element. Only a child or
+// descendant combinator reaches into a part: in ".note + p" the p is
+// .note's sibling, and a classed compound reached through a sibling
+// combinator ends the walk with nothing. An :is() or :where() in such a
+// subject counts each argument.
+func reachedClasses(sel string) []string {
+	sel = strings.TrimSpace(sel)
+	s := cssSubject(sel)
+	if len(subjectClasses(s)) > 0 || cssSubjectID.MatchString(s) {
+		return nil
+	}
+	var out []string
+	for i := 0; i < len(s); i++ {
+		if s[i] != '(' && s[i] != '[' {
+			continue
+		}
+		end := i + 1 + cssEnd(s[i+1:], 0, "])")
+		if s[i] == '(' && (strings.HasSuffix(s[:i], ":is") || strings.HasSuffix(s[:i], ":where")) {
+			for _, arg := range splitTopLevel(s[i+1:min(end, len(s))], ',') {
+				out = append(out, reachedClasses(arg)...)
+			}
+		}
+		i = end
+	}
+	rest := sel[:len(sel)-len(s)]
+	for {
+		trimmed := strings.TrimRight(rest, " ")
+		if trimmed == "" {
+			return out
+		}
+		sibling := strings.HasSuffix(trimmed, "+") || strings.HasSuffix(trimmed, "~")
+		rest = strings.TrimRight(trimmed, " >+~")
+		if rest == "" {
+			return out
+		}
+		c := cssSubject(rest)
+		if cssSubjectID.MatchString(c) {
+			return out
+		}
+		if classes := subjectClasses(c); len(classes) > 0 {
+			if sibling {
+				return out
+			}
+			return append(out, classes...)
+		}
+		rest = rest[:len(rest)-len(c)]
+	}
+}
+
+// cssSubjectID matches an id in a compound outside any brackets: "#x" but
+// not "[href='#x']".
+var cssSubjectID = regexp.MustCompile(`^(?:[^\[(#]|\[[^\]]*\]|\([^)]*\))*#`)
+
 var cssVarUse = regexp.MustCompile(`var\(\s*(--[\w-]+)`)
 
 // pageRestyles lists each page rule that restyles a shared component, as
 // "file selector": a selector whose subject carries a class some shared
-// part's subject carries, in a rule that sets a property. A custom property
+// part's subject carries, or reaches into one (reachedClasses), in a rule
+// that sets a property. A custom property
 // counts only when a shared part reads it.
 func pageRestyles(rules []cssRule, isPage func(file string) bool) []string {
 	shared, read := map[string]bool{}, map[string]bool{}
@@ -692,7 +750,8 @@ func pageRestyles(rules []cssRule, isPage func(file string) bool) []string {
 			continue
 		}
 		for _, sel := range r.selectors {
-			if slices.ContainsFunc(subjectClasses(sel), func(c string) bool { return shared[c] }) {
+			if slices.ContainsFunc(subjectClasses(sel), func(c string) bool { return shared[c] }) ||
+				slices.ContainsFunc(reachedClasses(sel), func(c string) bool { return shared[c] }) {
 				out = append(out, r.file+" "+sel)
 			}
 		}
@@ -706,25 +765,17 @@ func isPagePart(file string) bool {
 }
 
 // A shared look changes in its shared part, never from a page (WORKFLOW,
-// "Where CSS goes"). The list holds the restyles that predate the rule; it
-// only shrinks.
+// "Where CSS goes").
 func TestPagePartsDoNotRestyleSharedComponents(t *testing.T) {
-	got := pageRestyles(stylesheetRules(t), isPagePart)
-	for _, r := range got {
-		if _, ok := pageRestylesToFix[r]; !ok {
-			t.Errorf("%s restyles a shared component from a page part; change the shared part instead (WORKFLOW, \"Where CSS goes\")", r)
-		}
-	}
-	for r := range pageRestylesToFix {
-		if !slices.Contains(got, r) {
-			t.Errorf("%s no longer restyles a shared component; remove it from pageRestylesToFix", r)
-		}
+	for _, r := range pageRestyles(stylesheetRules(t), isPagePart) {
+		t.Errorf("%s restyles a shared component from a page part; change the shared part instead (WORKFLOW, \"Where CSS goes\")", r)
 	}
 }
 
-// The restyle guard catches a page rule on a shared class, and lets a page's
-// own class, a :not() or :has() of a shared class, an htmx state class, and
-// an unread custom property pass.
+// The restyle guard catches a page rule on a shared class or on an unnamed
+// child or descendant of one, however deep, and lets a sibling of one, a
+// page's own class or id, a :not() or :has() of a shared class, an htmx
+// state class, and an unread custom property pass.
 func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 	rules := append(parseCSS("shared.css", `@layer components {
 .button { color: var(--button-ink); }
@@ -739,34 +790,16 @@ func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 .x .button { --own: 1; }
 .y .button { --button-ink: red; }
 .z .button:not(:hover) {}
+.button > p, .button [hidden] { color: red; }
+.x > p, .button > #own, .button > p.mine { color: red; }
+.button dd code, .button div > p, .button > p + p, .button #own p { color: red; }
+.button + p, .button ~ p, .x > .button + p { color: red; }
 }`)...)
 	got := pageRestyles(rules, func(f string) bool { return f == "page.css" })
-	want := []string{"page.css .x .button", "page.css .y .button", "page.css :is(.a, .x .note)::after"}
+	want := []string{"page.css .button > p", "page.css .button > p + p", "page.css .button [hidden]", "page.css .button dd code", "page.css .button div > p", "page.css .x .button", "page.css .y .button", "page.css :is(.a, .x .note)::after"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got restyles %q, want %q", got, want)
 	}
-}
-
-// pageRestylesToFix are the page rules that restyled a shared component when
-// the rule against it came in, as "file selector", each with the issue that
-// moves it into its shared part or a page-only class. Remove an entry when
-// its rule goes; add none.
-var pageRestylesToFix = map[string]string{
-	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > .tip": "#1017",
-	"pages/generate.css .picture-actions #preview-chart-offer > .tip":                                      "#1017",
-	"pages/server.css .console-form > .required-note":                                                      "#1017",
-	"pages/generate.css .mod-settings-group > .setting-row__body":                                          "#1017",
-	"pages/generate.css .mod-settings-group.setting-row":                                                   "#1017",
-	"pages/generate.css .mod-settings-values.setting-row__body":                                            "#1017",
-	"pages/generate.css :is(.generate, .mod-settings-group) .field > :is(.hint, label, legend)":            "#1017",
-	"pages/generate.css :is(.generate, .mod-settings-group) .field > label.check + .hint":                  "#1017",
-	"pages/server.css #main > .status-card.plate.card":                                                     "#1017",
-	"pages/server.css .shortcuts.card":                                                                     "#1017",
-	"pages/server.css .status-card.plate":                                                                  "#1017",
-	"pages/server.css .status-card.plate > .plate__band":                                                   "#1017",
-	"pages/server.css .status-card.plate::before":                                                          "#1017",
-	"pages/settings.css .audit-table .audit-token .badge":                                                  "#1017",
-	"pages/settings.css .audit-token .badge":                                                               "#1017",
 }
 
 // selectorNames lists the classes and ids sel names, as ".x" and "#y",

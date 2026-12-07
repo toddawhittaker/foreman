@@ -103,6 +103,13 @@ func (v view) SwapBusy() Toast {
 	return Toast{Error: true, Text: i18n.M("common.swap.busy"), Key: "swap-busy"}
 }
 
+// SwapWaited is the toast for a plain post whose page has not come after
+// two minutes in a browser that cannot tell a stopped load from a slow
+// answer: its button is ready again, but the change may still be running.
+func (v view) SwapWaited() Toast {
+	return Toast{Error: true, Text: i18n.M("common.swap.waited"), Key: "swap-waited"}
+}
+
 // toasts: a refused sign-in is summed up over the form, which stays as it was
 // (SPEC 12.4).
 func (p SignInPage) toasts() []Toast {

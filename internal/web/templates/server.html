@@ -3,7 +3,10 @@
 {{define "scripts"}}<script src="{{static "live.js"}}" defer></script>
 <script src="{{static "countdown.js"}}" defer></script>
 <script src="{{static "copy.js"}}" defer></script>
-<script src="{{static "listmotion.js"}}" defer></script>{{end}}
+{{- /* The mods plan's own scripts too: a link here into the plan swaps that page in without loading one (htmx), so its scripts must already be here. */}}
+<script src="{{static "listmotion.js"}}" defer></script>
+<script src="{{static "dropzone.js"}}" defer></script>
+<script src="{{static "modsearch.js"}}" defer></script>{{end}}
 
 {{- /* The page header (DESIGN 6): the crumb, or the area's name while no
      world exists; the world's name and state; where players join; the
@@ -36,7 +39,7 @@
 <div class="plate__band" id="plate-band">{{template "server-band" .}}</div>
 {{/* The actions come first and keep their place in every state; what the
      server reports grows below them (DESIGN 7.8). */}}
-<div sse-swap="control">{{template "server-control" .}}</div>
+<div class="plate__control" sse-swap="control">{{template "server-control" .}}</div>
 {{- /* The mods notice sits with the facts, as the game-network warning does (DESIGN 6, 7.3). It asks the mod portal after the page has opened, so it never slows the page (SPEC 9.3, DESIGN 8.11). */}}
 <div class="facts-block">
 <div sse-swap="facts">{{template "server-facts" .}}</div>
@@ -53,13 +56,13 @@
 {{- /* The live world's own pages, then the players: the order a phone shows
      them in. On a wide screen the grid puts the players on the left (DESIGN 6). */}}
 <div class="server-grid">
-<div class="links card shortcuts" sse-swap="active">{{template "server-active" .}}</div>
+<div class="links card card--links shortcuts" sse-swap="active">{{template "server-active" .}}</div>
 <section class="panel card server-players-panel" aria-labelledby="players-heading">
   {{- /* Focus comes here when the player whose row had it leaves (DESIGN 8.12). */}}
   {{- /* The count of the save's players leads to the whole list from the plate's title band (SPEC 8.14). */}}
   <div class="section-head">
     <h2 id="players-heading" tabindex="-1">{{t "server.players.heading"}}</h2>
-    <div sse-swap="saveplayers">{{template "server-saveplayers" .}}</div>
+    <div class="server-players__count" sse-swap="saveplayers">{{template "server-saveplayers" .}}</div>
   </div>
   {{- /* Live, and keyed row by row, so a join or a leave eases the rows it moves (DESIGN 6, Motion; listmotion.js). */}}
   <div id="server-players" sse-swap="players">{{template "server-players" .}}</div>
@@ -289,7 +292,7 @@
 {{- $row := .}}
 {{- with .PlayerRow}}
 {{- if .Actions}}
-<details class="player-actions disclosure" name="player-actions" id="{{.DetailsID}}" data-keep-open>
+<details class="player-actions disclosure disclosure--cell" name="player-actions" id="{{.DetailsID}}" data-keep-open>
   {{- /* The save's total for the player sits in the summary's own line, so opening the actions below never moves it (DESIGN 8.12). */}}
   <summary id="{{.SummaryID}}"><span class="player-actions__name" translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}} <span class="badge badge--online">{{t "server.players.online"}}</span>{{if $row.HavePlayTime}} <span class="hint player-actions__total">{{msg $row.TotalText}}</span>{{end}}<span class="visually-hidden">{{t "server.players.actions_hidden"}}</span></summary>
   {{- /* While the admin list cannot be read, the panel's note says why Make admin is missing; each action is described by it, so a screen reader hears why with the button rather than a bare "grouping" (SPEC 17). */}}
@@ -315,7 +318,7 @@
      Laid out as an online player's row, with the last-seen facts in the
      summary's own line so opening the actions moves nothing (DESIGN 8.12). */}}
 {{define "server-offline-player" -}}
-<details class="player-actions disclosure" name="player-actions" id="{{.DetailsID}}" data-keep-open>
+<details class="player-actions disclosure disclosure--cell" name="player-actions" id="{{.DetailsID}}" data-keep-open>
   <summary id="{{.SummaryID}}"><span class="player-actions__name" translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}}{{if .Banned}} <span class="badge">{{t "players.row.banned"}}</span>{{end}}{{if not .LastSeen.IsZero}} <span class="hint player-actions__total">{{tHTML "saveplayers.last_seen" "when" (momentUTC .LastSeen)}}</span>{{end}}{{if .BeforeForeman}} <span class="hint player-actions__total">{{t "saveplayers.before_foreman"}}</span>{{end}}<span class="visually-hidden">{{t "server.players.actions_hidden"}}</span></summary>
   {{- /* Each action is described by the note that says why a list's buttons are missing, as on an online row (SPEC 17). */}}
   {{- $notes := .NoteIDs}}
@@ -351,6 +354,8 @@
      began (SPEC 7.6). At most ten rows, then a link to the full list. */}}
 {{define "server-players" -}}
 {{- $v := .PlayersPanel}}
+{{- /* Who the panel lists online, as the stream's address names them; live.js copies it there (SPEC 16.3). */}}
+{{- with .ListedOnline}}<span hidden data-listed-online="{{.}}"></span>{{end}}
 {{- if $v.Rows}}
 <table role="table" id="server-players-table" class="server-players table--top-nums">
   <caption>{{msg $v.Caption}}</caption>
@@ -481,7 +486,7 @@
      so focus stays on it across live updates. */}}
 {{define "server-control" -}}
 {{- $failure := .Failure}}
-<div class="actions server-actions">
+<div class="actions server-actions plate__actions">
   {{- /* Take snapshot leads in every state, so it keeps one place; the state's own buttons follow it. While the game runs, the safe step is the plate's primary (DESIGN 7.1). */}}
   {{- if .ShowSnapshot}}
   <form method="post" action="{{.SnapshotPath}}" hx-post="{{.SnapshotPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button{{if .SnapshotLeads}} button--primary{{end}} server-act--snapshot" id="act-snapshot"{{if not .CanSnapshot}} disabled{{end}}>{{t "worlds.snapshots.take.button"}}</button></form>
@@ -512,7 +517,7 @@
 </div>
 {{- if .CanForceStop}}
 {{- /* The emergency stop is not a peer of the routine controls: it sits at the plate's foot under a danger rule, with what it does in one line. It folds under a closed Emergency actions disclosure at every width, so a rare action does not take the routine controls' room. */}}
-<details class="disclosure emergency" id="emergency">
+<details class="disclosure disclosure--emergency emergency plate__emergency" id="emergency">
   <summary id="emergency-summary">{{t "server.force.group"}}</summary>
   <div class="danger-row inline-row">
     <a href="{{.ForceStopPath}}" class="server-force-stop" id="act-force-stop">{{t "server.action.force_stop"}}</a>
@@ -599,13 +604,13 @@
 {{- if eq .Errors 1}}
 {{template "message-open" (message "warning" (tHTML "mods.notice.one" "mod" (ident (or .Title .Mod)) "version" .Version))}}
   {{- if .Fix.Path}}
-  <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</a>{{end}}</div>
+  <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"{{if .Fix.Plan}}{{template "plan-post-attrs" .Fix.Path}}{{end}}><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix"{{if .Fix.Plan}}{{template "plan-link-attrs" .Fix.Path}}{{end}}>{{msgHTML .Fix.Label}}</a>{{end}}</div>
   {{- end}}
 {{template "message-close"}}
 {{- else if .Errors}}
 {{template "message-open" (message "warning" (t "mods.notice" "count" .Errors "world" .World.Name))}}
   {{- if .Fix.Path}}
-  <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</a>{{end}}</div>
+  <div class="actions">{{if .Fix.Post}}<form method="post" action="{{.Fix.Path}}"{{if .Fix.Plan}}{{template "plan-post-attrs" .Fix.Path}}{{end}}><button type="submit" class="button" id="act-mods-fix">{{msgHTML .Fix.Label}}</button></form>{{else}}<a href="{{.Fix.Path}}" class="button" id="act-mods-fix"{{if .Fix.Plan}}{{template "plan-link-attrs" .Fix.Path}}{{end}}>{{msgHTML .Fix.Label}}</a>{{end}}</div>
   {{- end}}
 {{template "message-close"}}
 {{- end}}

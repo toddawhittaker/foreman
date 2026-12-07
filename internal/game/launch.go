@@ -192,8 +192,25 @@ func (c *Controller) runContainer(ctx context.Context, o *opRun, p launch) error
 	if err := c.waitRCON(ctx, w, cid, deadline.C); err != nil {
 		return err
 	}
+	c.startLaunched(w)
 	o.done(StepRCON)
 	return nil
+}
+
+// startLaunched marks the start asked of world w, whose game is now in
+// game and answers over RCON, as over (see startAsk.launched). Every launch
+// runs inside a start asked of its world, which no other start replaces
+// while the launch holds the world's lock.
+func (c *Controller) startLaunched(w *worldRun) {
+	w.mu.Lock()
+	s := w.start
+	w.mu.Unlock()
+	if s != nil && s.game == w.id {
+		s.launched()
+	}
+	if c.afterStartLaunched != nil {
+		c.afterStartLaunched()
+	}
 }
 
 // ErrLoadSaveNotReset refuses a start whose retried reset of the last
@@ -464,3 +481,11 @@ func (e *StartError) Error() string {
 }
 
 func (e *StartError) Is(target error) bool { return target == ErrStartFailed }
+
+// StopEndedStart reports whether err is a start, or an operation's start
+// step, that a graceful stop asked while it ran ended (SPEC 7.6). The
+// stop is what the admin chose, so it is no failure of the start.
+func StopEndedStart(err error) bool {
+	se, ok := errors.AsType[*StartError](err)
+	return ok && se.Kind == StartStopAsked
+}

@@ -1,5 +1,6 @@
 import { test, expect, checkPage, createAdmin, seedWorld, image21, live, pickLanguage } from "./foreman.js";
 import { openNewMap, newMapPath } from "./newmap.js";
+import { expectIdle } from "./busy.js";
 import type { Page } from "@playwright/test";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -74,16 +75,54 @@ test("step 3 shows the startup settings, and saving one adds the planet it turns
 
   await page.goto(stepPath(id));
   await field.fill("9");
-  // Saving shows its busy state (SPEC 17.19). The first press is stopped at
-  // the window, after the page's own handler has seen it, so the busy state
-  // can be read; the second press saves.
-  await page.evaluate(() => window.addEventListener("submit", (e) => e.preventDefault(), { once: true }));
+  // Saving shows its busy state (SPEC 17.19; DESIGN 7.1). The save's post is
+  // held, so the page is on its way out and reports what it shows: the
+  // button busy, never disabled, keeping focus, and the status line. A
+  // second press sends nothing; once the page stops its own load, as Esc
+  // would, the button is idle again and a press saves.
+  let posts = 0;
+  let releasePost!: () => void;
+  const heldPost = new Promise<void>((r) => (releasePost = r));
+  await page.route(`**${stepPath(id)}`, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts++;
+    if (posts === 1) await heldPost;
+    await route.continue();
+  });
+  const seen: string[] = [];
+  await page.exposeFunction("report", (s: string) => seen.push(s));
   const save = page.getByRole("button", { name: "Next: Map settings" });
-  await save.click();
-  await expect(save).toBeDisabled();
-  await expect(page.locator("#flow-modsettings-saving")).toHaveText("Saving the mod settings…");
-  await checkPage(page);
-  await save.evaluate((b) => { (b as HTMLButtonElement).disabled = false; });
+  await save.evaluate((b: HTMLButtonElement) => {
+    const report = (window as unknown as { report: (s: string) => void }).report;
+    const status = document.getElementById("flow-modsettings-saving")!;
+    const state = () => `busy=${b.getAttribute("aria-busy")} held=${b.getAttribute("aria-disabled")} disabled=${b.disabled} focused=${document.activeElement === b} status=${status.textContent}`;
+    new MutationObserver(() => report(state())).observe(b, { attributes: true, attributeFilter: ["aria-busy"] });
+    new MutationObserver(() => report(state())).observe(status, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(() => {
+      if (document.querySelector('#toasts [data-toast-key="swap-busy"]')) report("toast");
+    }).observe(document.getElementById("toasts")!, { childList: true });
+    // The window sees the second press before swap.js drops it.
+    let presses = 0;
+    window.addEventListener("click", (e) => {
+      if (e.target !== b || ++presses < 2) return;
+      setTimeout(() => {
+        report("pressed again");
+        window.stop();
+      }, 300);
+    }, true);
+  });
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => seen).toContain("busy=true held=true disabled=false focused=true status=Saving the mod settings…");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => seen).toContain("pressed again");
+  await expect.poll(() => seen.some((s) => s.startsWith("busy=null held=null disabled=false"))).toBe(true);
+  // A repeat press of the busy button says nothing new (DESIGN 7.1).
+  expect(seen).not.toContain("toast");
+  expect(posts, "a second press is not sent").toBe(1);
+  await expectIdle(save);
+  await expect(page.locator("#flow-modsettings-saving")).toHaveText("");
+  releasePost();
   await save.click();
   await expect(page).toHaveURL(newMapPath(id), live);
   await expect(page.locator("#newmap-skipped")).toHaveCount(0);

@@ -97,6 +97,10 @@ const (
 	AuditSwitchRefused  = "switch-refused"
 	AuditUpdateRefused  = "game-update-refused"
 	AuditModsRefused    = "mods-refused"
+	// A restore or rollback whose stop would refuse is recorded the same
+	// way (ADR 0039).
+	AuditRestoreRefused  = "restore-refused"
+	AuditRollbackRefused = "rollback-refused"
 )
 
 // Errors a caller can test for with errors.Is. The text is shown to the admin.
@@ -300,6 +304,25 @@ type Controller struct {
 	// afterStartAsked runs once a start is asked, before it takes the
 	// world's lock. Only tests set it, to hold a start there.
 	afterStartAsked func(context.Context)
+	// afterStartStepAsked runs once the start step of an operation that
+	// holds the world's lock is asked (see askStartStep). Only tests set
+	// it, to hold the step there.
+	afterStartStepAsked func(context.Context)
+	// beforeStartReleased runs once a start, or an operation's start step,
+	// has let go of the world's lock, before it is no longer asked (see
+	// releaseStart). Only tests set it, to hold the start there.
+	beforeStartReleased func()
+	// afterStartLaunched runs once a start's game answers over RCON and
+	// the start is marked over, before it returns (see startLaunched).
+	// Only tests set it, to hold the start there.
+	afterStartLaunched func()
+	// stopWaitsOnStart runs as a stop waits for a start that is over to be
+	// released (see lockForStop). Only tests set it.
+	stopWaitsOnStart func()
+	// stopEndsStart runs once a stop has ended a start and let go of w.mu,
+	// before it waits for the start to return (see lockForStop). Only
+	// tests set it, to let a start that has not taken the lock try it then.
+	stopEndsStart func()
 	// crashSettle is how long a crash event waits for its reason to reach
 	// the log; zero means two polls.
 	crashSettle time.Duration

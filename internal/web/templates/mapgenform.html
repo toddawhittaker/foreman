@@ -43,7 +43,7 @@
 
 <fieldset class="tab-panel" id="panel-advanced">
   <legend>{{t "mapgen.tab.advanced"}}</legend>
-  <fieldset class="autoplace">
+  <fieldset class="autoplace field-host--dims">
     <legend>{{t "mapgen.map.legend"}}</legend>
     {{template "mapgen-size" .MapGen.Width}}
     {{template "mapgen-size" .MapGen.Height}}
@@ -111,7 +111,7 @@
      is what the script selects while the resources differ; with every resource
      off the script disables the row and the hint says why. Takes MapGenAll. */}}
 {{define "mapgen-all" -}}
-<fieldset class="autoplace autoplace--all" id="{{.ID}}" data-all-groups="{{.Groups}}">
+<fieldset class="autoplace autoplace--all field-host--dims" id="{{.ID}}" data-all-groups="{{.Groups}}">
   <legend>{{t "mapgen.all.legend"}}</legend>
   <p class="hint autoplace__hint" id="{{.ID}}-hint" data-hint="{{t "mapgen.all.hint"}}" data-hint-off="{{t "mapgen.all.off"}}">{{t "mapgen.all.hint"}}</p>
   {{- range .Selects}}
@@ -137,7 +137,7 @@
      hidden "off" before it is what an unticked box sends. A resource the game
      needs warns while off (SPEC 5.6). Takes MapGenGroup. */}}
 {{define "mapgen-group" -}}
-<fieldset class="autoplace" id="{{.ID}}"{{if .Also}} aria-describedby="{{.ID}}-also"{{end}}>
+<fieldset class="autoplace field-host--dims" id="{{.ID}}"{{if .Also}} aria-describedby="{{.ID}}-also"{{end}}>
   {{- with .Toggle}}
   <legend><input type="hidden" name="{{.Name}}" value="off">{{if .Shared}}<input type="hidden" name="{{.StartName}}" value="{{.StartValue}}">{{end}}<label class="check check--strong"><input type="checkbox" id="{{.ID}}" name="{{.Name}}" value="on" data-preset="{{if .Preset}}on{{end}}" data-disables="{{$.ID}}"
     {{- if .NeedKey}} data-need="{{msg .Need}}" data-need-clear="{{t "mapgen.need.clear" "resource" (msg .Label)}}" data-need-key="{{.NeedKey}}" aria-describedby="{{.ID}}-need"{{end}}{{if .Checked}} checked{{end}}> {{if $.Foreign}}<span translate="no">{{msg .Label}}</span>{{else}}{{msg .Label}}{{end}}</label></legend>
@@ -233,7 +233,7 @@
 
 {{/* A group of map settings; each field has a toggletip. Takes MapSettingsGroup. */}}
 {{define "ms-group" -}}
-<fieldset class="autoplace ms-group">
+<fieldset class="autoplace ms-group field-host--dims field-host--short">
   <legend>{{msg .Legend}}</legend>
   {{- range .Fields}}
   {{- if .Toggle}}

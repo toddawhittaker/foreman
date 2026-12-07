@@ -138,7 +138,37 @@ func (p ServerPage) liveURL() string {
 	// It reads out a failure the page does not show, with its reason
 	// (DESIGN 7.5).
 	q.Set(shownFailureParam, p.failureKey())
+	// It reads out who joined or left before it opened (SPEC 8.1, 16.3),
+	// when the page knows who it lists.
+	if v := p.ListedOnline(); v != nil {
+		q.Set(shownOnlineParam, *v)
+	}
 	return gameEventsURL(p.World.ID, p.Status.State, q)
+}
+
+// ListedOnline is who the players panel lists online, as the stream's
+// address names them, or nil when the list is not known or is past the
+// address's bounds. The panel carries it, so live.js keeps the address in
+// step with what the page shows, as it does the state: a stream htmx opens
+// again with no Last-Event-ID, such as after Back from the mods plan,
+// compares with that, not with the page as it was drawn (SPEC 16.3).
+func (p ServerPage) ListedOnline() *string {
+	if !p.onlineListKnown() {
+		return nil
+	}
+	v, ok := shownOnlineValue(p.onlineNames())
+	if !ok {
+		return nil
+	}
+	return &v
+}
+
+// onlineListKnown is true when the players panel's list of who is online is
+// known: the game's players were read, or no game is up for anyone to be on.
+// A panel that lists nobody because the read failed, or because the state
+// is not known, is not saying that nobody is on.
+func (p ServerPage) onlineListKnown() bool {
+	return p.PlayersKnown || p.Status.State == game.StateStopped || p.Status.State == game.StateStarting
 }
 
 // Paths the server page links and posts to.
@@ -1008,7 +1038,7 @@ func (p ServerPage) Failure() *Failure {
 		f.Message = failureText(err)
 	}
 	f.Refused = game.IsRefusal(err)
-	f.Stopped = stopAsked(err)
+	f.Stopped = game.StopEndedStart(err)
 	text := err.Error()
 	// A forced stop that interrupted a switch says in the operation's own
 	// error which world it stopped.

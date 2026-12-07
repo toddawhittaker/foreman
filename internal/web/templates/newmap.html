@@ -1,6 +1,8 @@
 {{define "title"}}{{t "newmap.title"}}{{end}}
 
 {{define "scripts"}}
+{{- /* The mods plan's own scripts too: step 3's Remove links into the plan, which swaps that page in without loading one (htmx), so its scripts must already be here. */}}
+{{- if or .Page.ShowForm .Page.Loading}}<script src="{{static "dropzone.js"}}" defer></script><script src="{{static "modsearch.js"}}" defer></script><script src="{{static "listmotion.js"}}" defer></script>{{end}}
 {{- if .Page.ShowForm}}<script src="{{static "generateshared.js"}}" defer></script><script src="{{static "generate.js"}}" defer></script><script src="{{static "toggletip.js"}}" defer></script>
 {{- if .Page.CanPreview}}<script src="{{static "viewer.js"}}" defer></script><script src="{{static "largeview.js"}}" defer></script><script src="{{static "previewamounts.js"}}" defer></script><script src="{{static "previewprep.js"}}" defer></script><script src="{{static "previewchart.js"}}" defer></script><script src="{{static "preview.js"}}" defer></script>{{end}}
 {{- else if .Page.Loading}}
@@ -48,7 +50,7 @@
 {{template "message-open" (message "warning" (msgHTML .Builtin) "id" "newmap-builtin")}}
   {{- if .BuiltinFailed}}
   <div class="actions">
-    {{- with .BuiltinFix}}<a href="{{.Path}}" id="newmap-builtin-remove">{{msgHTML .Label}}</a>{{end -}}
+    {{- with .BuiltinFix}}<a href="{{.Path}}" id="newmap-builtin-remove"{{if .Plan}}{{template "plan-link-attrs" .Path}}{{end}}>{{msgHTML .Label}}</a>{{end -}}
     <a href="{{.ModsPath}}" id="newmap-builtin-mods">{{t "newmap.link.mods"}}</a></div>
   {{- end}}
 {{template "message-close"}}
@@ -63,7 +65,7 @@
 {{template "message-close"}}
 {{- end}}
 {{- /* autocomplete="off", as on Generate: Back would refill some fields and not the hidden ones (SPEC 5.6). */}}
-<form method="post" action="{{.Path}}" class="panel generate stack-foot" id="generate-form" novalidate autocomplete="off" data-tab="{{.Form.Tab}}" data-ach-word="{{t "mapgen.achievement.warning"}}"{{if .Unsaved}} data-unsaved="1"{{end}}>
+<form method="post" action="{{.Path}}" class="panel generate stack-foot field-host--tight" id="generate-form" novalidate autocomplete="off" data-tab="{{.Form.Tab}}" data-ach-word="{{t "mapgen.achievement.warning"}}"{{if .Unsaved}} data-unsaved="1"{{end}}>
   <button type="submit" id="generate-default" hidden></button>
   {{template "summary" .Problems}}
   <div class="gen-grid">

@@ -58,6 +58,9 @@ func TestLiveSendTable(t *testing.T) {
 			}
 		})
 	}
+	// A running game whose players could not be read lists nobody, and
+	// says nothing of who is online.
+	unread := serverCase(game.StateRunning, func(p *ServerPage) { p.PlayersError = true })
 	op := func(id uint64, done bool) ServerPage {
 		return serverCase(game.StateRunning, func(p *ServerPage) {
 			p.Status.Operation = &game.Operation{Action: game.AuditMods, Done: done, ID: id}
@@ -105,14 +108,71 @@ func TestLiveSendTable(t *testing.T) {
 			"toast",
 			"",
 		}},
+		// The players panel goes too: a stopped game's panel knows nobody is
+		// on, a running one's not yet read does not, and the panel carries
+		// which for the stream's address (SPEC 16.3).
 		{"toast with a state", nil, []ServerPage{state(game.StateStopped), snapRunning}, []string{
 			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",
-			"facts,control,toast,announce | say: Done: Foreman took the snapshot &#34;Manual&#34; of &lt;b&gt;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn&lt;/b&gt;. Finished at 2026-11-12 04:00 UTC. Server is now running",
+			"facts,players,control,toast,announce | say: Done: Foreman took the snapshot &#34;Manual&#34; of &lt;b&gt;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn&lt;/b&gt;. Finished at 2026-11-12 04:00 UTC. Server is now running",
 		}},
 		{"players", nil, []ServerPage{players("alice"), players("alice", "bob"), players("bob")}, []string{
 			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",
 			"facts,players,announce | say: bob joined.",
 			"facts,players,announce | say: alice left.",
+		}},
+		// The first send reads out who joined or left since the page was
+		// drawn, against the list the page names (SPEC 8.1, 16.3).
+		{"join before the stream", func(l *liveStream) {
+			l.shown, l.shownOnline, l.onlineKnown = game.StateRunning, []string{"alice"}, true
+		}, []ServerPage{players("alice", "carol")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps,announce | say: carol joined.",
+		}},
+		{"leave before the stream", func(l *liveStream) {
+			l.shown, l.shownOnline, l.onlineKnown = game.StateRunning, []string{"alice", "carol"}, true
+		}, []ServerPage{players("alice")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps,announce | say: carol left.",
+		}},
+		{"join after a start the page did not show", func(l *liveStream) { l.shown, l.shownOnline, l.onlineKnown = game.StateStopped, nil, true }, []ServerPage{players("carol")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps,announce | say: Server is now running carol joined.",
+		}},
+		{"page shows who is online", func(l *liveStream) {
+			l.shown, l.shownOnline, l.onlineKnown = game.StateRunning, []string{"Alice"}, true
+		}, []ServerPage{players("alice"), players("alice", "bob")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",
+			"facts,players,announce | say: bob joined.",
+		}},
+		{"page names no list", func(l *liveStream) { l.shown = game.StateRunning }, []ServerPage{players("alice", "carol")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",
+		}},
+		{"stopped since the page", func(l *liveStream) {
+			l.shown, l.shownOnline, l.onlineKnown = game.StateRunning, []string{"alice"}, true
+		}, []ServerPage{state(game.StateStopped)}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps,announce | say: Server is now stopped",
+		}},
+		// A failed read of the players lists nobody, but nobody left: the
+		// next good read says nothing either (SPEC 8.1, 16.3).
+		{"players not read", nil, []ServerPage{players("alice", "bob"), unread, players("alice", "bob")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",
+			"facts,players",
+			"facts,players",
+		}},
+		{"players not read as the stream opens", func(l *liveStream) {
+			l.shown, l.shownOnline, l.onlineKnown = game.StateRunning, []string{"alice"}, true
+		}, []ServerPage{unread, players("alice")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",
+			"facts,players",
+		}},
+		// One update can take the game from starting to running with a
+		// player already on.
+		{"join as the game starts", nil, []ServerPage{state(game.StateStarting), players("carol")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",
+			"facts,players,control,announce | say: Server is now running carol joined.",
+		}},
+		// From a state that lists nobody without knowing, a running game's
+		// players are not news.
+		{"running after unknown", nil, []ServerPage{state(game.StateUnknown), players("carol")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",
+			"facts,players,control,announce | say: Server is now running",
 		}},
 		{"operation ends", nil, []ServerPage{op(1, false), op(1, true), op(1, true), op(2, true)}, []string{
 			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",

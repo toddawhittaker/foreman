@@ -31,6 +31,9 @@ const (
 	// PathModPlanRedraw takes the review page's answers and draws the plan
 	// again, keeping them in the page's draft.
 	PathModPlanRedraw = "/worlds/{id}/mods/plan/redraw"
+	// PathModPlanOpen is the button's post of a review page that may have
+	// been opened by another site (SPEC 14.7).
+	PathModPlanOpen = "/worlds/{id}/mods/plan/open"
 )
 
 // ModPortal is what the mods pages ask the mod portal; *modportal.Client
@@ -128,6 +131,10 @@ func (s *server) modRoutes() {
 	s.mux.HandleFunc("GET "+PathModPlan, s.requireUser(s.handlePlanForm))
 	s.mux.HandleFunc("POST "+PathModPlan, s.requireUser(s.handlePlan))
 	s.mux.HandleFunc("POST "+PathModPlanRedraw, s.requireUser(s.handlePlanRedraw))
+	s.mux.HandleFunc("POST "+PathModPlanOpen, s.requireUser(s.handlePlanOpen))
+	// Without script the plan the button draws stays at the button's
+	// address, so a bookmark of it goes to the Mods tab, never a 405.
+	s.mux.HandleFunc("GET "+PathModPlanOpen, s.requireUser(s.handlePlanOpenGet))
 	s.mux.HandleFunc("POST "+PathModPlanGone, s.requireUser(s.handlePlanGone))
 	s.modPlanRoutes()
 	s.modFileRoutes()

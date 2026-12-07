@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/modsettings"
@@ -40,6 +41,18 @@ const (
 // modIconCacheBytes caps the PNG bytes the cache holds, in all.
 const modIconCacheBytes = 8 << 20
 
+// A picture the reader refused or did not find is remembered for
+// modIconRefusalTTL, up to modIconRefusals of them, so a page that asks
+// again and again for a failing icon does not make Foreman read up to
+// 8 MiB of the zip each time (SPEC 14.6).
+const (
+	modIconRefusalTTL = time.Minute
+	modIconRefusals   = 1024
+)
+
+// modIconNow is the clock the remembered refusals use; tests replace it.
+var modIconNow = time.Now
+
 // Limits on decoding: one picture at a time, and the rest wait their turn;
 // past the queue the answer is 503 (SPEC 14.6). A star map asks for every
 // modded planet's picture at once and a browser does not ask again for a
@@ -59,10 +72,11 @@ var modIconRun = func(s *server, id string) (*game.ModSettingDefs, string, bool)
 // readModIcon reads one icon from a world's mod zip; tests replace it.
 var readModIcon = (*world.Manager).ModIcon
 
-// modIconService is the state of the icon endpoint: the picture cache and the
-// one-at-a-time decode.
+// modIconService is the state of the icon endpoint: the picture cache, the
+// remembered refusals and the one-at-a-time decode.
 type modIconService struct {
-	cache *iconCache
+	cache   *iconCache
+	refused *iconRefusals
 	// slot holds one token while a decode runs; waiting counts the requests
 	// queued for it.
 	slot    chan struct{}
@@ -71,7 +85,7 @@ type modIconService struct {
 }
 
 func newModIconService() *modIconService {
-	return &modIconService{cache: newIconCache(modIconCacheBytes), slot: make(chan struct{}, 1)}
+	return &modIconService{cache: newIconCache(modIconCacheBytes), refused: newIconRefusals(modIconRefusals), slot: make(chan struct{}, 1)}
 }
 
 // acquire waits for the decode slot. It reports false when too many requests
@@ -153,6 +167,10 @@ func (s *server) handleModIcon(svc *modIconService, w http.ResponseWriter, r *ht
 	key := iconKey{world: id, run: run, kind: kind, name: name}
 	png, hit := svc.cache.get(key)
 	if !hit {
+		if svc.refused.has(refusalKeyOf(key, ref)) {
+			http.NotFound(w, r)
+			return
+		}
 		var done bool
 		if png, done = s.makeModIcon(svc, w, r, key, ref); !done {
 			return
@@ -178,22 +196,25 @@ func (s *server) makeModIcon(svc *modIconService, w http.ResponseWriter, r *http
 		return nil, false
 	}
 	defer svc.release()
-	// Another request may have made it while this one waited.
+	// Another request may have made it, or been refused it, while this one
+	// waited.
 	if png, hit := svc.cache.get(key); hit {
 		return png, true
 	}
-	out := min(ref.Size, modIconPixels)
-	if key.kind == "starmap" {
-		out = min(ref.Size, starMapIconPixels)
+	rk := refusalKeyOf(key, ref)
+	if svc.refused.has(rk) {
+		http.NotFound(w, r)
+		return nil, false
 	}
 	// The index holds the path without the "__mod__/" prefix; ModIcon wants
 	// the Factorio path.
-	png, err := readModIcon(s.worlds, key.world, ref.Mod, ref.Version, "__"+ref.Mod+"__/"+ref.Path, ref.Size, out)
+	png, err := readModIcon(s.worlds, key.world, ref.Mod, ref.Version, rk.path, ref.Size, rk.out)
 	switch {
 	case err == nil:
 		svc.cache.put(key, png)
 		return png, true
 	case errors.Is(err, world.ErrModIconNotFound), errors.Is(err, world.ErrModIconRefused):
+		svc.refused.add(rk)
 		// The reason is Foreman's own word, never a mod's text. The page shows
 		// the name.
 		s.log.Debug("mod icon not served", "world", key.world, "kind", key.kind, "name", key.name, "reason", err)
@@ -207,6 +228,81 @@ func (s *server) makeModIcon(svc *modIconService, w http.ResponseWriter, r *http
 
 // iconKey names one picture: the world, the run it came from, and the object.
 type iconKey struct{ world, run, kind, name string }
+
+// modIconOut is the side of the picture made for an object of kind whose
+// icon is size pixels.
+func modIconOut(kind string, size int) int {
+	if kind == "starmap" {
+		return min(size, starMapIconPixels)
+	}
+	return min(size, modIconPixels)
+}
+
+// refusalKey names one read of a zip: the world and the run, the mod at its
+// version, the Factorio path in the zip, and the sizes read and made. Two
+// objects that share a file share a key, so asking for each of them does
+// not read the file again.
+type refusalKey struct {
+	world, run, mod, version, path string
+	size, out                      int
+}
+
+func refusalKeyOf(k iconKey, ref modsettings.IconRef) refusalKey {
+	return refusalKey{
+		world: k.world, run: k.run, mod: ref.Mod, version: ref.Version,
+		path: "__" + ref.Mod + "__/" + ref.Path, size: ref.Size, out: modIconOut(k.kind, ref.Size),
+	}
+}
+
+// iconRefusals remembers, for modIconRefusalTTL, the reads that were refused
+// or found nothing, at most max of them; when full, the oldest is dropped.
+// A failure of Foreman's own is not remembered.
+type iconRefusals struct {
+	mu    sync.Mutex
+	max   int
+	order *list.List // front is the newest
+	byKey map[refusalKey]*list.Element
+}
+
+type refusalEntry struct {
+	key     refusalKey
+	expires time.Time
+}
+
+func newIconRefusals(max int) *iconRefusals {
+	return &iconRefusals{max: max, order: list.New(), byKey: map[refusalKey]*list.Element{}}
+}
+
+// has reports whether k was refused within the while, and forgets it once
+// the while is over.
+func (c *iconRefusals) has(k refusalKey) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.byKey[k]
+	if !ok {
+		return false
+	}
+	if !modIconNow().Before(e.Value.(*refusalEntry).expires) {
+		c.order.Remove(e)
+		delete(c.byKey, k)
+		return false
+	}
+	return true
+}
+
+func (c *iconRefusals) add(k refusalKey) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if e, ok := c.byKey[k]; ok {
+		c.order.Remove(e)
+	}
+	c.byKey[k] = c.order.PushFront(&refusalEntry{k, modIconNow().Add(modIconRefusalTTL)})
+	for c.order.Len() > c.max {
+		last := c.order.Back()
+		c.order.Remove(last)
+		delete(c.byKey, last.Value.(*refusalEntry).key)
+	}
+}
 
 // iconCache is a least-recently-used cache of PNG bytes, capped by the bytes
 // it holds, not by the count. A picture larger than the cap is not kept.

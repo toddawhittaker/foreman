@@ -444,7 +444,7 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 	// second one (SPEC 5.6).
 	if made, found := s.madeByForm(r.Context(), f.Token); found {
 		if made.Name == strings.TrimSpace(nw.Name) && made.GameVersion == nw.GameVersion && made.SpaceAge == nw.SpaceAge {
-			http.Redirect(w, r, stepTwoPath(made.ID, f.Favorite, false), http.StatusSeeOther) //nolint:gosec // a world Foreman made, a local path segment
+			http.Redirect(w, r, s.stepTwoPath(r.Context(), u, made.ID, f.Favorite, false), http.StatusSeeOther) //nolint:gosec // a world Foreman made, a local path segment
 			return
 		}
 		f.clearErrors()
@@ -474,23 +474,25 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request, u store.
 		s.page(w, r, status, u.Username, s.generatePage(r.Context(), f))
 		return
 	}
-	http.Redirect(w, r, stepTwoPath(id, f.Favorite, true), http.StatusSeeOther) //nolint:gosec // id is a world id Foreman made, a local path segment
+	http.Redirect(w, r, s.stepTwoPath(r.Context(), u, id, f.Favorite, true), http.StatusSeeOther) //nolint:gosec // id is a world id Foreman made, a local path segment
 }
 
 // stepTwoPath is where step 1 goes on: the review of a favorite's mods,
 // which go through its checks and one install (SPEC 5.12, 9.13), or else
 // step 2, the world's mods, which can be skipped to the map (SPEC 5.6,
-// 17.9). The review reads the names and versions from the favorite, so the
-// address carries its id alone (SPEC 17). made adds the flag for the
-// "made" note, which a form sent again leaves out, as it made nothing.
-func stepTwoPath(id string, fav *world.Favorite, made bool) string {
+// 17.9). The review reads the names and versions from the world's picks,
+// which Generate saved from the favorite, into a draft, so the address
+// carries the draft's token alone (SPEC 17), and its load shows the plan
+// even over plain HTTP (SPEC 14.10). made adds the flag for the "made"
+// note, which a form sent again leaves out, as it made nothing.
+func (s *server) stepTwoPath(ctx context.Context, u store.User, id string, fav *world.Favorite, made bool) string {
 	q := url.Values{}
 	if made {
 		q.Set(generatedQuery, "1")
 	}
 	if fav != nil && len(fav.Mods) > 0 {
 		q.Set(favoriteQuery, fav.ID)
-		return planPath(id, q)
+		return s.keptPlanPath(ctx, u, id, q)
 	}
 	if len(q) == 0 {
 		return modsPath(id)

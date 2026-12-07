@@ -156,7 +156,22 @@ pins the pattern and keeps the other forms free of `hx-post`. A page
 script whose elements sit in `<main>` sets them up through
 `window.foremanEach(selector, setUp)` (`static/text.js`), which runs once
 per element now and on each `htmx:load`, so a swapped-in element is set up
-too. Every other form, and every link, loads a whole page.
+too. Every other form, and every link, loads a whole page, except the
+links into the mods plan: over plain HTTP the review page works a plan out
+at once only for an htmx request (SPEC 14.10), so each carries `hx-get`
+equal to its `href`, swaps the whole `<body>`, so the top bar, status
+strip, menus and title are the plan's own (SPEC 16.3), and pushes its
+address (`hx-push-url`); the attributes come from one template written
+inside the link's tag, `plan-link-attrs` (`components.html`), so
+`html/template` escapes them in the tag's own context. A post that opens
+the plan answers htmx with `HX-Location` (`goToPlan`), which swaps the
+same way; its form's attributes come from `plan-post-attrs`. A page with such a
+link also loads the plan page's scripts, and the layout's scripts find
+the top bar's elements at each event, as htmx's Back and Forward bring
+the whole `<body>` back too. A page script that sets itself up once, as
+Generate's step 3 (`generate.js`) does, ties its listeners on `document`
+and `window` to the page's form and drops them once the swap takes the
+form away, and loads the page anew when Back brings it back.
 
 Rejected:
 

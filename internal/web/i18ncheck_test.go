@@ -214,13 +214,28 @@ func templateFiles(t *testing.T) []string {
 	return files
 }
 
+// attrsSuffix ends the name of a template written inside a tag, such as
+// components.html's "plan-link-attrs": its text is that tag's attributes.
+const attrsSuffix = "-attrs"
+
+// markupOf is the flattened markup of the template named name as the
+// checker reads it: a template written inside a tag is read as the
+// attributes of one, so its checked attributes are still checked and the
+// rest is not text a person reads.
+func markupOf(name, flat string) string {
+	if strings.HasSuffix(name, attrsSuffix) {
+		return "<a " + flat + ">"
+	}
+	return flat
+}
+
 // Templates hold no text of their own outside the catalogue (SPEC 22.5).
 func TestTemplatesHaveNoHardCodedText(t *testing.T) {
 	for _, f := range templateFiles(t) {
 		for name, tree := range parseTemplateFile(t, f) {
 			var b strings.Builder
 			flatten(tree.Root, &b)
-			for _, s := range hardCodedText(b.String()) {
+			for _, s := range hardCodedText(markupOf(name, b.String())) {
 				t.Errorf("%s (%s): text not from the catalogue: %q", f, name, strings.ReplaceAll(s, action, "{{…}}"))
 			}
 		}
@@ -540,6 +555,17 @@ func TestTextChecksCatchText(t *testing.T) {
 		`<td title="` + action + `">&nbsp;Foreman &ndash; Factorio <code>worlds/a.zip</code></td><script>var a = "Word here";</script><!-- a comment -->`)
 	if !slices.Equal(got, []string{"Hello", "aria-label=Close"}) {
 		t.Errorf("template check found %q", got)
+	}
+	// A template written inside a tag is read as its attributes: the
+	// attributes pass, a checked one with words does not.
+	if got := hardCodedText(markupOf("x-attrs", ` hx-get="`+action+`" hx-push-url="true" data-plan-link`)); len(got) != 0 {
+		t.Errorf("attribute template check found %q", got)
+	}
+	if got := hardCodedText(markupOf("x-attrs", ` title="Open the plan"`)); !slices.Equal(got, []string{"title=Open the plan"}) {
+		t.Errorf("attribute template check found %q", got)
+	}
+	if got := hardCodedText(markupOf("x", ` hx-get="`+action+`" data-plan-link`)); len(got) == 0 {
+		t.Error("a template not named -attrs is read as attributes")
 	}
 	var b strings.Builder
 	flatten(parseTemplateFile(t, "signin.html")["title"].Root, &b)

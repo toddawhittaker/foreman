@@ -2119,7 +2119,10 @@ chosen time zone). It runs only when nobody is online. (P1)
   refused it before the game was touched, it began and the game did not
   come back (failed), an admin cancelled it, or it was missed (sent once on
   waking). A restart that refuses because the game stopped or crashed
-  since the last look sends nothing. The restart's own start sends the
+  since the last look sends nothing. A restart whose start an admin's stop
+  ends, or that a Force stop ends in its countdown or its start, sends
+  nothing either and is not a failure: the admin chose it, so that day
+  ends quietly (my ruling, 2026-12-07). The restart's own start sends the
   start webhook too. One that ran shows "Restarted on schedule." as a Done
   message on the Server page.
 
@@ -3539,7 +3542,14 @@ restart schedule or to a webhook (7.12, 8.10), never with the webhook's
 address, a world file export and import as `world-export` and
 `world-import` (5.13, 5.14), the autosave tidy (11.6), and turning the public mods page on
 or off (9.16). A manual snapshot and a restore are recorded as `snapshot`
-and `restore`, with the token's name when they come through MCP. Saving a
+and `restore`, with the token's name when they come through MCP. A start,
+restart, switch, game update, mod change, restore or rollback that a check
+refused before anything was done is recorded under its own action, with
+the reason: `start-refused`, `restart-refused`, `switch-refused`,
+`game-update-refused`, `mods-refused`, `restore-refused` or
+`rollback-refused` (7.13). A restore or rollback records its refusal when
+the stop it needs would be refused; its earlier checks (a missing
+snapshot, a newer Foreman's world) refuse it unrecorded. Saving a
 new world's map settings (5.6) records `new-map`, whose detail names the
 preset (or a map exchange string), whether it was modified, and ends with
 the world's game version. API
@@ -4060,7 +4070,8 @@ so following parents always ends. A number that is not finite refuses the
 whole file. An error names counts, never text from the file. One icon is
 read from a mod's installed zip under these limits: the zip is at most 2 GiB
 and 10,000 entries, checked before its directory is built;
-the icon's entry is at most 2 MiB packed and as declared, and the read stops
+the icon's entry is at most 8 MiB packed and as declared (a planet mod's
+star map picture can be several MiB; the pixel cap below bounds memory), and the read stops
 one byte past the declared size, so a lying header is refused; the
 picture's header is read first, and one over 4096 by 4096 pixels, or
 smaller than its listed size, is refused before anything is decoded. Only
@@ -4071,7 +4082,12 @@ is scaled to 64 pixels, or 128 for a star map icon, and written as a new
 PNG, so no byte of the zip's file reaches the browser; the new pictures are
 kept in memory, at most 8 MiB in all. A folder (unzipped) mod is not read.
 A refused or missing icon is a plain 404 and the page shows the object's
-name. Planet, control and resource names must match `^[a-z0-9_-]{1,64}$`; one
+name. The 404 is remembered for one minute, at most 1,024 of them, by the
+world's run, the mod and its version, the file's path in the zip and the
+sizes read and made, so another site's page that asks again and again for
+a failing icon gets the 404 at once and Foreman does not read up to 8 MiB
+of the zip each time. A failure of Foreman's own (a 500) is not
+remembered. Planet, control and resource names must match `^[a-z0-9_-]{1,64}$`; one
 that does not is left out, and the page gives how many were. A control
 with an unknown category or an over-long order is left out. A planet's
 own default for a control is kept only when it is a finite number from 0
@@ -4139,7 +4155,23 @@ forged cross-site request carries no identity. It still refuses a
 request whose `Origin` header is present and is not one of the origins
 above (14.19). No GET starts a game run: a form that can start one is
 read only by a post, from the page's script as it loads or from the
-no-script button (5.6, 9.6). (P0)
+no-script button (5.6, 9.6). The page posts as it loads only when its
+GET has a `Sec-Fetch-Site` of `same-origin` or `none`, or has none and
+carries `HX-Request`; otherwise it waits for the button. The mods review
+page follows the same rule before it asks the mod portal, and one more
+way in: the first load of a draft's address after Foreman's own 303 to
+it, which spends the draft's one-time pass (14.10).
+These GET routes are gated against cross-site requests, and no others:
+the mod settings editor (`/worlds/{id}/mods/settings`) and Generate's mod
+settings step (`/worlds/{id}/new-map/mod-settings`) answer 403, with a
+link to the same address, unless `Sec-Fetch-Site` is `same-origin`,
+`none` or absent; the check is an allow-list, so a value a future browser
+adds is refused too. Those two pages, Generate's map step
+(`/worlds/{id}/new-map`) and the mods review page
+(`/worlds/{id}/mods/plan`) start their costly work only under the rule
+above, the review page also on its draft's one-time pass (14.10). Every other GET, `/worlds/{id}/mods`, `/worlds/{id}/mods/status`
+and `/worlds/{id}/mods/search` included, is not gated; 14.10 says what
+another site can make those three do. (P0)
 
 14.8. **Secrets** (the RCON password, the portal token, the OIDC client
 secret, the game password, the factorio.com `username`, `password` and
@@ -4263,9 +4295,58 @@ whose host ends in `.factorio.com`. The real portal redirects to
 HTTP client would copy the token-bearing address into it. An error message never holds
 the request's query string, because the token rides in it (14.8).
 A mod plan request names at most 500 mods and ticks at most 500 optional
-ones, so one request cannot start unbounded portal calls. A plan page
-opened by a request marked cross-site or same-site in `Sec-Fetch-Site` is
-refused with a page that offers "Try again", and asks the portal nothing.
+ones, so one request cannot start unbounded portal calls. The review page
+(`GET /worlds/{id}/mods/plan`) works a plan out, asking the portal and
+keeping a draft, only for a request whose `Sec-Fetch-Site` is
+`same-origin` or `none`, or that has no `Sec-Fetch-Site` and carries
+`HX-Request`, the rule a form that can start a game run follows (14.7),
+or that has no `Sec-Fetch-Site` and names, in its `draft` parameter, a
+draft the signed-in user keeps for that world that still holds its one
+pass. Only a post that has passed the cross-origin check and answers with
+a 303 to the draft's address gives a draft its pass, and the first load
+of the address that names the draft spends it, whatever its headers, so
+the same address loaded again, from history, a bookmark, a pasted link or
+another site's page, gets the button. A load the pass let through reads
+the draft and changes nothing: the parameters that change a draft
+(`removed`, `alsoDisable`, `alsoRemove`) and the keeping that renews its
+expiry take effect only on a request that passes by its headers. A
+request marked `cross-site` or `same-site` gets the button even with a
+pass. A draft's token is 18 random bytes that only Foreman's own pages,
+drawn for that user, carry, and it shows in the address bar, so I treat
+it as a short-lived pass for one user and one load, not as one of the
+secrets 14.8 keeps out of logs and pages. That is enough because it
+grants nothing alone: it works only with that user's session cookie, for
+that user and world, for at most the draft's 2 hours, and once, on the
+load that follows Foreman's own 303, which the user's browser makes at
+once. Someone who sees the address later finds the pass spent, and even
+an unspent one would show that user a plan of their own draft and change
+nothing.
+Any other request, including a plain-HTTP link click, which carries
+neither header, gets the page with a "Show the plan" button and asks the
+portal nothing and keeps no draft until the button is pressed. The button
+posts the address's query (at most 512 bytes) to
+`/worlds/{id}/mods/plan/open`, a post that the cross-origin check lets
+through only from Foreman's own pages. Foreman's own ways into the plan
+go with htmx when script runs, so over plain HTTP they reach it without
+the button: a link asks for the plan with `hx-get`, draws it as the whole
+page, as a load of its address would (16.3), and puts its address in the
+bar; a post that opens the plan is sent in place and answered with
+`HX-Location`, which htmx follows the same way. A post that has passed the
+cross-origin check and sends the person into the plan (Generate's step 1
+from a favorite, an upload of a modded save, the review's own redraw, the
+update of mods the portal no longer offers) keeps the plan's entry in a
+draft with its pass, reading only the store and the favorite, never the
+portal, and answers with a 303 to the draft's address, so it lands on the
+plan with or without script. Without script, Foreman's links into the plan are plain
+links and land on the button.
+I leave `GET /worlds/{id}/mods/search`, `GET /worlds/{id}/mods/status`
+and `GET /worlds/{id}/mods` ungated, as an accepted bound. Another site's
+page can make a signed-in browser send them, so it can make Foreman run
+one portal search, or work out the Mods panel's plan for the admin's
+saved picks, per request. They store nothing and keep no draft, and the
+portal limits above still hold. Gating them would put a button on the
+Mods tab for anyone on plain HTTP, where a browser sends no
+`Sec-Fetch-Site`.
 The OIDC provider (12.7) is the one other address Foreman calls, and only
 when someone signs in. Its calls take at most 10 seconds, follow no
 redirects, and read at most 64 KiB (the discovery document) or 1 MiB (the
@@ -4520,9 +4601,14 @@ A stream for a user signed in by trusted headers ends after 5 minutes and
 reconnects through the proxy, since those headers are checked only when the
 connection opens. A page whose connection stays down for 5 seconds says so
 and tells the user to reload. The status strip, which shows the server's
-state, follows it the same way on every signed-in page. The Server page's
+state, follows it the same way on every signed-in page, including one
+htmx drew whole from a link or brought back with Back or Forward, such as
+the mods plan from the Server page (14.10). The Server page's
 snapshot list is read again when its stream opens, when an operation ends and
-when an action stores its result, not on every status update. (P0)
+when an action stores its result, not on every status update. The Server
+page names the players it lists online on its stream's address, so they can
+land in a reverse proxy's access log; I accept that, since player names are
+not secrets and everyone in the game sees them. (P0)
 
 ## 17. Accessibility and design
 
@@ -4840,8 +4926,10 @@ place. (P1)
 - **Failures.** An answer that is not a page, or no answer at all, shows
   an error toast. The post is never sent again on its own.
 - **One at a time.** One in-place post runs at a time. A second press
-  while one runs is dropped, and a toast tells the person to wait for the
-  current change to finish.
+  while one runs is dropped. A press on another control says so in a
+  toast that tells the person to wait for the current change to finish;
+  a second press of the busy button itself adds nothing, as its busy look
+  already says it runs (DESIGN 7.1).
 - **Focus.** After the swap, focus goes back to the element with the same
   id; else to a new error summary; else to the Server page's control
   heading, or the page's main `h1`, brought into view; else to `<main>`.
@@ -4857,6 +4945,18 @@ place. (P1)
   account page's save and replace when the page has a way back
   (`return`); and the Mods page's mod zip upload, whose answer is the
   review page.
+- **The mods plan is the one review page reached in place** (#1457).
+  Over plain HTTP the browser marks no request with `Sec-Fetch-Site`, so
+  the plan is worked out at once only for an htmx request (14.10), and a
+  plain post or link into it would land on its "Show the plan" button.
+  So the links into the plan, the posts that open it (a fix's or an
+  offer's post, and the plan's own "Show the plan") and its Try again go
+  with htmx. Each that comes from another page draws the whole page, the
+  top bar, status strip, menus, title and focus as a load of its address
+  draws them, and a link adds a history entry, as a new page should; Try
+  again replaces its own. "Show the plan" is already on the plan's page,
+  so it swaps only `<main>`, in place, and its answer names the plan's own
+  address (`HX-Replace-Url`), which replaces the post's in the bar.
 
 ## 18. Epics, in order
 
@@ -5476,7 +5576,14 @@ Histogram buckets, in seconds: HTTP 0.005, 0.01, 0.025, 0.05, 0.1,
 `snapshot` operation also counts the automatic "Before ..." snapshots
 taken inside a restore, an update, a switch or a mod change. An action
 refused before its operation began counts with a duration of 0, and a
-start that a stop asked for before it began counts as refused. (P1)
+start that a stop asked for before it began counts as refused. A
+restart, update, mod change, restore or switch whose start step an
+admin's stop ends counts `failed` in both
+`foreman_operation_duration_seconds` and `foreman_game_starts_total`,
+since the operation had already stopped the game; that a scheduled
+restart ended this way is "not a failure" (7.12) speaks of the
+schedule's outcome and message, not of these metrics (my ruling,
+2026-12-07). (P1)
 
 24.7. **Ticks, UPS and pause.** Every 20 seconds while a game is in
 game, Foreman sends plain `/time` and `/players online` over RCON, never

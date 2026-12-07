@@ -130,49 +130,12 @@ h2.op-heading {
   min-block-size: var(--target-min);
 }
 
-/* DESIGN 6, 7.5: the leading edge carries the state's colour. */
-.status-card {
-  container-type: inline-size;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  border-inline-start: 4px solid var(--color-border);
-}
-
-/* The modifier classes draw one state's card on the component page. */
-main:has(#server-title .state--running) .status-card,
-.status-card--running {
-  border-inline-start-color: var(--color-ok);
-}
-
-main:has(#server-title .state--starting) .status-card,
-.status-card--starting {
-  border-inline-start-color: var(--color-info);
-}
-
-main:has(#server-title .state--stopping) .status-card,
-.status-card--stopping {
-  border-inline-start-color: var(--color-warn);
-}
-
-main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card,
-.status-card--crashed,
-.status-card--crash-looping {
-  border-inline-start-color: var(--color-danger);
-}
-
+/* DESIGN 6, 7.5: the status card's frame is the plate's (plates.css). */
 .status-card .facts-block {
   display: grid;
   gap: var(--space-3);
   padding-block-start: var(--space-4);
   border-block-start: var(--border-width) solid var(--color-line);
-}
-
-.status-card .facts--inline dd {
-  color: var(--color-heading);
-  font-size: var(--text-2xl);
-  font-weight: 600;
-  line-height: 1.167;
 }
 
 .status-card .facts-block > :not(:has(dl, p, .message)) {
@@ -417,11 +380,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   grid-column: 1;
 }
 
-.console-form > .required-note {
-  grid-row: 1;
-  grid-column: 2;
-  align-self: center;
-}
 
 .console-form > .console-row {
   margin-block-start: var(--space-1);
@@ -458,15 +416,9 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   align-items: start;
 }
 
-.shortcuts.card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+/* Its look is .card--links (plates.css); here only its place in the grid. */
+.shortcuts {
   align-self: start;
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-line);
 }
 
 /* A quiet link, not a second set of controls. */
@@ -481,17 +433,11 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   padding: 0 var(--card-pad);
   background: none;
   color: var(--color-heading);
-  border: 0;
   border-radius: 0;
   box-shadow: none;
   font-weight: 500;
   line-height: 1.25;
   text-decoration: none;
-}
-
-.shortcuts > :not(:last-child) {
-  box-shadow: none;
-  border-block-end: var(--border-width) solid var(--color-line);
 }
 
 .shortcuts > a::before,
@@ -526,7 +472,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
     gap: var(--space-5);
   }
 
-  .shortcuts.card {
+  .shortcuts {
     grid-row: 1;
     grid-column: 2;
     align-content: start;
@@ -552,22 +498,10 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
-
-  .shortcuts.card {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 /* Tiles, so the players start sooner. */
 @media (max-width: 39.99rem) {
-  .shortcuts.card {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2);
-    overflow: visible;
-    background: none;
-    border: 0;
-  }
-
   .shortcuts > a,
   .shortcuts > .shortcut--switch,
   .shortcuts > :not(:last-child) {
@@ -656,38 +590,8 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   transform: scaleX(-1);
 }
 
-/* 8.12: the one disclosure with its chevron at the end; a full-cell target with
-   no face, so the table still reads as a table. */
-.player-actions.disclosure > summary {
-  position: static;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  min-block-size: var(--target-min);
-  padding: 0;
-  padding-inline-end: 0;
-  background: none;
-  color: var(--color-heading);
-  border: 0;
-  border-radius: 0;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-/* 7.8 */
-.player-actions.disclosure > summary::after {
-  position: absolute;
-  inset-inline-end: calc(var(--target-min) / 2 - 0.5rem);
-  inset-block-start: calc(var(--space-2) + var(--target-min) / 2 - 0.5rem);
-}
-
-/* Epic 9: live operations (DESIGN 8.12 to 8.19). */
-.player-actions.disclosure > summary:hover {
-  background: none;
-  color: var(--color-text);
-}
-
+/* Epic 9: live operations (DESIGN 8.12 to 8.19). A player's actions are a
+   .disclosure--cell (controls.css). */
 .player-actions__name {
   flex: 0 1 auto;
   min-inline-size: 0;
@@ -764,20 +668,6 @@ tr:has(> td > .player-actions) > td.player-time {
   }
 }
 
-/* DESIGN 7.5: the heading's badge is the one state signal, so the band stays
-   neutral; the only riveted card. */
-.status-card.plate {
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  border-inline-start-width: var(--border-width);
-  border-color: var(--color-line);
-}
-
-#main > .status-card.plate.card {
-  border-inline-start-color: var(--color-line);
-}
-
 .status-card.plate .facts-block {
   padding: var(--space-4) var(--card-pad) var(--card-pad);
   background: light-dark(var(--color-surface), color-mix(in srgb, var(--color-deep) 35%, var(--color-surface)));
@@ -785,12 +675,6 @@ tr:has(> td > .player-actions) > td.player-time {
 }
 
 /* A 4 px meter turns warning above 80% and danger above 95%. */
-.status-card .facts--inline dd code {
-  font-family: var(--font-mono);
-  font-size: 0.875em;
-  font-weight: 600;
-}
-
 .meter {
   display: block;
   block-size: 4px;
@@ -815,13 +699,6 @@ tr:has(> td > .player-actions) > td.player-time {
 
 .gauge--danger .meter > span {
   background: var(--color-danger-text);
-}
-
-@media (max-width: 39.99rem) {
-  .status-card .facts--inline dd {
-    font-size: var(--text-xl);
-    line-height: 1.2;
-  }
 }
 
 @media (forced-colors: active) {
@@ -936,29 +813,6 @@ tr:has(> td > .player-actions) > td.player-time {
   }
 }
 
-.facts.stat-grid dt {
-  line-height: 1.23;
-}
-
-.facts.stat-grid dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--color-heading);
-  font-size: var(--text-2xl);
-  font-weight: 600;
-  line-height: 1.167;
-}
-
-/* The version and save are values, not code. */
-.facts.stat-grid dd code {
-  font-family: var(--font-sans);
-  font-size: 1em;
-  font-weight: 600;
-  padding: 0;
-  background: none;
-  border: 0;
-}
-
 .facts.stat-grid .meter {
   block-size: 6px;
   max-inline-size: 10rem;
@@ -981,13 +835,6 @@ tr:has(> td > .player-actions) > td.player-time {
   background: transparent;
 }
 
-@media (max-width: 39.99rem) {
-  .facts.stat-grid dd {
-    font-size: var(--text-xl);
-    line-height: 1.3;
-  }
-}
-
 /* On a phone Force stop folds under a disclosure; wide, subnav.js opens it and
    the summary goes. */
 .emergency {
@@ -1000,18 +847,6 @@ tr:has(> td > .player-actions) > td.player-time {
   background: var(--color-danger-bg);
   border: var(--border-width) solid var(--color-danger);
   border-radius: var(--radius);
-}
-
-.emergency[data-wide] {
-  margin-block-start: var(--space-4);
-}
-
-.emergency[data-wide] > summary {
-  display: none;
-}
-
-.emergency[data-wide] > .danger-row {
-  margin-block-start: 0;
 }
 
 @media (max-width: 39.99rem) {
@@ -1053,17 +888,6 @@ tr:has(> td > .player-actions) > td.player-time {
   background: var(--color-danger-bg);
   color: var(--color-danger-text);
   border-color: var(--color-danger);
-}
-
-/* Versions in facts are values like their neighbours; mono stays for logs,
-   commands and files. */
-.facts.stat-grid dd .ver > code {
-  padding: 0;
-  background: none;
-  border: 0;
-  font-family: var(--font-sans);
-  font-size: 1em;
-  font-weight: inherit;
 }
 
 @media (max-width: 39.99rem) {
@@ -1204,25 +1028,6 @@ tr:has(> td > .player-actions) > td.player-time {
   }
 }
 
-/* So no column ends early beside a tall one. */
-@media (min-width: 100rem) {
-  .server-grid > .shortcuts.card > :nth-child(odd) {
-    border-inline-end: var(--border-width) solid var(--color-line);
-  }
-
-  .server-grid > .shortcuts.card > :nth-last-child(-n + 2):nth-child(odd),
-  .server-grid > .shortcuts.card > :last-child {
-    border-block-end: 0;
-  }
-}
-
-.status-card .play-time dd,
-.status-card .facts.stat-grid dd {
-  font-size: var(--text-2xl);
-  font-weight: 600;
-  line-height: 1.167;
-}
-
 /* The console's bar over the game log. */
 .log-tools {
   align-items: end;
@@ -1252,123 +1057,14 @@ tr:has(> td > .player-actions) > td.player-time {
 
 }
 
-.disclosure.emergency > summary {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: 2.25rem;
-  margin: 0;
-  padding: 0 var(--space-3);
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .disclosure.emergency > summary:hover {
-    background: var(--color-secondary-hover);
-  }
-}
-
-.disclosure.emergency > summary::before {
-  content: none;
-}
-
-.disclosure.emergency[open] > summary {
-  color: var(--color-danger-text);
-  border-color: var(--color-danger);
-}
-
-@media (pointer: coarse) {
-  .disclosure.emergency > summary {
-    min-block-size: var(--target-min);
-  }
-}
-
-.status-card .play-time dt {
-  margin: 0;
-  line-height: inherit;
-}
-
 .recent-snaps__name > span:not(.snap-kind) {
   color: var(--color-heading);
   font-size: var(--text-md);
   font-weight: 600;
 }
 
-/* Server: one compact row at the plate's top; a message or steps take a full
-   row under it. */
-/* The band takes a fixed share of the row, up to 40%, never one sized by the
-   actions, so they start at the same x in every state and language (DESIGN 6,
-   "Controls stay put"); 46rem is what the running state's actions need in
-   English (Take snapshot, Restart, Stop and Emergency). A row too long for
-   the rest, in a longer language or with Cancel stop, wraps at its end. */
+/* Server: the facts take a full row under the plate's top row (plates.css). */
 @media (min-width: 64rem) {
-  .status-card.plate {
-    display: grid;
-    grid-template-columns: min(40%, 100% - 46rem) minmax(0, 1fr) auto;
-    overflow: visible;
-  }
-
-  .status-card.plate::before {
-    content: "";
-    grid-row: 1;
-    grid-column: 1 / -1;
-    background: var(--color-raised);
-    border-block-end: var(--border-width) solid var(--color-line);
-    border-start-start-radius: calc(var(--radius-lg) - 1px);
-    border-start-end-radius: calc(var(--radius-lg) - 1px);
-  }
-
-  .status-card.plate > .plate__band {
-    grid-column: 1;
-    grid-row: 1;
-    border-start-start-radius: calc(var(--radius-lg) - 1px);
-  }
-
-  /* The actions keep the head row's end in every state (DESIGN 7.8). */
-  .status-card.plate > [sse-swap="control"] {
-    display: contents;
-  }
-
-  /* At the row's top, so a second line of actions moves nothing on the first. */
-  .status-card.plate > [sse-swap="control"] > .server-actions {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: start;
-    flex-wrap: wrap;
-    margin: 0;
-    padding: var(--space-2) var(--card-pad) var(--space-2) var(--space-3);
-  }
-
-  .status-card.plate > [sse-swap="control"] > .server-actions:has(~ .emergency) {
-    padding-inline-end: 0;
-  }
-
-  .status-card.plate > [sse-swap="control"] > .emergency {
-    grid-column: 3;
-    grid-row: 1;
-    align-self: start;
-    padding-inline: var(--space-3) var(--card-pad);
-  }
-
-  .status-card.plate > [sse-swap="control"] > :not(.server-actions, .emergency) {
-    grid-column: 1 / -1;
-    margin: var(--space-4) var(--card-pad) 0;
-  }
-
-  .status-card.plate > [sse-swap="control"] > :is(.server-actions, .emergency) + :not(.server-actions, .emergency) {
-    margin-block-start: var(--card-pad);
-  }
-
-  .status-card.plate > [sse-swap="control"] > :last-child:not(.server-actions, .emergency) {
-    margin-block-end: var(--space-4);
-  }
-
   .status-card.plate > .facts-block {
     grid-column: 1 / -1;
   }
@@ -1393,38 +1089,23 @@ tr:has(> td > .player-actions) > td.player-time {
     background: var(--color-surface);
   }
 
-  .disclosure.emergency > summary {
-    min-block-size: 2.5rem;
-  }
-
   .status-card.plate .facts-block > :is([sse-swap="playtime"], [sse-swap="loads"], [sse-swap="schedule"]):not(:has(dl)) {
     display: none;
   }
 
-  .status-card .facts-block :is(.play-time, .loads-next, .schedule-next) .facts--inline > div,
   .facts.stat-grid > .stat {
     display: grid;
     grid-template-rows: auto auto;
     gap: var(--space-2);
   }
-
-  .status-card .facts-block :is(.play-time, .loads-next, .schedule-next) dt,
-  .facts.stat-grid dt {
-    font-size: var(--text-xs);
-    line-height: 1.23;
-  }
-
-  .status-card .facts-block :is(.play-time, .loads-next, .schedule-next) dd {
-    margin: 0;
-    line-height: 1.167;
-  }
 }
 
-.section-head > [sse-swap="saveplayers"] {
+/* The save's player count sits at the players' title row's end. */
+.section-head > .server-players__count {
   margin-inline-start: auto;
 }
 
-.section-head > [sse-swap="saveplayers"]:not(:has(a)) {
+.section-head > .server-players__count:not(:has(a)) {
   display: none;
 }
 

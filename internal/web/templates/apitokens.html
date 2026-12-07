@@ -4,7 +4,7 @@
 {{define "token-card" -}}
 <li id="token-{{.ID}}" class="token-card"{{if .Mine}} data-mine{{end}}>
   <h3 class="token-card__title inline-row"><span class="ident">{{.Name}}</span> <span class="state state--token-{{.StateClass}}">{{msg .StateWord}}</span></h3>
-  <dl class="facts facts--inline token-card__facts">
+  <dl class="facts facts--inline facts--cells token-card__facts">
     <div class="token-card__owner"><dt>{{t "apitokens.fact.owner"}}</dt><dd>{{.Owner}}</dd></div>
     <div class="token-card__scope"><dt>{{t "apitokens.fact.scope"}}</dt><dd>{{msg .ScopeWord}}</dd></div>
     {{- if not .Revoked}}

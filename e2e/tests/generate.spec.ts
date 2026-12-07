@@ -1,6 +1,7 @@
 import { test, expect, checkPage, createAdmin, seedWorld, image21, tabTo, openPlanetRow, wcagTags } from "./foreman.js";
 import AxeBuilder from "@axe-core/playwright";
 import { countClicks, expectWithin } from "./clicks.js";
+import { expectBusy, expectIdle } from "./busy.js";
 import { openNewMap, newMapPath, oldGameStep1, planetPictures, typedVersion } from "./newmap.js";
 import type { Page } from "@playwright/test";
 import { chmodSync, existsSync, readFileSync, readdirSync } from "node:fs";
@@ -513,17 +514,26 @@ test.describe("the preview keeps focus and says what happened", () => {
       await new Promise((r) => setTimeout(r, 1000));
       await route.continue();
     });
+    // Preview map's own posts; htmx names the button that sent each.
+    let posts = 0;
+    page.on("request", (r) => {
+      if (r.method() === "POST" && r.headers()["hx-trigger"] === "preview-button") posts++;
+    });
     await button.focus();
     await page.keyboard.press("Enter");
-    // Busy is aria-disabled, never disabled, so the button keeps focus.
-    await expect(button).toHaveAttribute("aria-disabled", "true");
-    await expect(button).not.toHaveAttribute("disabled", "");
-    await expect(button).toBeFocused();
+    // Busy is aria-disabled and aria-busy, never disabled, so the button
+    // keeps focus and shows the ring (DESIGN 7.1).
+    await expectBusy(button, "Preview map");
     await expect(page.locator("#preview-status .working")).toBeVisible();
+    // A second press, by key or pointer, sends nothing.
+    await page.keyboard.press("Enter");
+    await button.click({ force: true });
+    await expect(button).toBeFocused();
 
     await expect(planetPictures(page)).toHaveCount(5);
     await expect(button).toBeFocused();
-    await expect(button).not.toHaveAttribute("aria-disabled", "true");
+    await expectIdle(button);
+    expect(posts, "the second press is not sent").toBe(1);
     await expect(page.locator("#announcer")).toContainText("Map preview ready.");
   });
 
@@ -534,9 +544,16 @@ test.describe("the preview keeps focus and says what happened", () => {
     });
     await page.getByRole("button", { name: "Preview map" }).click();
     await expect(page.getByRole("button", { name: "Preview map" })).toHaveAttribute("aria-disabled", "true");
+    // A held action says why it does nothing now: the preview's status
+    // describes it, and its own description comes back after (DESIGN 7.1).
+    const finish = page.getByRole("button", { name: "Finish" });
+    await expect(finish).toHaveAttribute("aria-disabled", "true");
+    await expect(finish).toHaveAccessibleDescription(/Drawing the map preview for the current settings/);
     await page.locator("#generate-seed").press("Enter");
     await page.getByRole("button", { name: "Finish" }).click({ force: true });
     await expect(planetPictures(page)).toHaveCount(5);
+    await expect(finish).not.toHaveAttribute("aria-disabled", /.*/);
+    await expect(finish).not.toHaveAttribute("aria-describedby", /preview-status/);
     // Neither attempt saved: the page is still the form.
     await expect(page).toHaveURL(newMapPath(id));
     await expect(page.locator("#world-ready")).toHaveCount(0);
@@ -572,7 +589,7 @@ test.describe("the preview keeps focus and says what happened", () => {
     await expect(message).toContainText("The map preview request failed.");
     await expect(page.locator("#announcer")).toContainText("The map preview request failed.");
     await expect(button).toBeFocused();
-    await expect(button).not.toHaveAttribute("aria-disabled", "true");
+    await expectIdle(button);
     await checkPage(page);
 
     await page.unroute("**/generate/preview");

@@ -520,7 +520,12 @@ under `pages/` are page parts.
 - A page rule is only for something only that page has. It carries a
   one-line comment saying why the page needs it.
 - No page rule restyles a shared component: a rule in a page part whose
-  selector ends on a shared class and sets a property is a restyle.
+  selector ends on a shared class and sets a property is a restyle. So is
+  one whose subject has no class or id of its own and is reached from a
+  shared class after any unnamed compounds, through child or descendant
+  combinators only, as in `.card > p`, `.field [hidden]` or
+  `.card dd code`: it styles a part of the shared component. A sibling of
+  a shared class, as in `.card + p`, is not a part of it.
 - The Console's and Chat's log lines sit in a shadow root, which
   `foreman.css` does not reach, so their rules go in `static/log.css`
   (DESIGN 8.5, 11).
@@ -528,9 +533,8 @@ under `pages/` are page parts.
   asks for, but not this structure, and its brief cites this section.
 
 `TestPagePartsDoNotRestyleSharedComponents` in
-`internal/web/stylesheet_test.go` enforces it. The restyles that predate the
-rule are listed there in `pageRestylesToFix`, owned by issue #1017; that
-list only shrinks. `TestStylesheetHasNoDeadSelectors` fails on a class or id
+`internal/web/stylesheet_test.go` enforces it, with no exceptions.
+`TestStylesheetHasNoDeadSelectors` fails on a class or id
 selector that no template, script or Go string literal uses; a name built at
 run time goes in `builtNames` with where it is built. It also reads
 `log.css`, and fails on a custom property that nothing reads with `var()` or

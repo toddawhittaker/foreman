@@ -127,6 +127,8 @@ func (r *Renderer) sharedFuncs() template.FuncMap {
 		"liveCrumbID":          func() string { return liveCrumbID },
 		"tip":                  tip,
 		"chatPath":             func() string { return PathChat },
+		"planSwap":             func() string { return planSwap },
+		"planRetryID":          func() string { return planRetryID },
 		"utc":                  func(t time.Time) string { return t.UTC().Format(notify.TimeLayout) },
 		"isoTime":              func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
 		// day and clock are a table's timestamp in two parts that each

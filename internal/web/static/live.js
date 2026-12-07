@@ -51,10 +51,14 @@
   // back when it reconnects, so the stream reads out only a change the page
   // has not shown (DESIGN 7.5). A stream refused on a reconnect, as during a
   // restart, is closed for good, and htmx opens a new one from sse-connect
-  // with no id; so that address's "shown" and "failed" follow what the page
-  // shows now. A message the page drops (the announcement) is still one it
-  // has had, so this listens before the drop; one that only triggers a load
-  // (the mods notice) has no "before".
+  // with no id, and so is one Back brings back from htmx's history; so that
+  // address's "shown" and "failed" follow what the page shows now, and so
+  // does "online", who its players panel lists online (SPEC 16.3), which the
+  // panel carries in data-listed-online, or leaves out when it does not know.
+  // A message the page drops (the announcement) is still one it has had, so
+  // this listens before the drop, and again after it, when a swapped panel
+  // lists who the stream sent; one that only triggers a load (the mods
+  // notice) has no "before".
   function follow(e) {
     const id = e.detail?.lastEventId;
     const stream = e.target.closest?.("[sse-connect]");
@@ -68,6 +72,12 @@
     const before = next.search;
     next.searchParams.set("shown", state);
     if (next.searchParams.has("failed")) next.searchParams.set("failed", failed);
+    const panel = stream.querySelector("#server-players");
+    if (panel) {
+      const listed = panel.querySelector("[data-listed-online]");
+      if (listed) next.searchParams.set("online", listed.getAttribute("data-listed-online"));
+      else next.searchParams.delete("online");
+    }
     if (next.search === before) return;
     stream.setAttribute("sse-connect", next.pathname + next.search);
   }

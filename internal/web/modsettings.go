@@ -37,7 +37,7 @@ func modSettingsEditPath(id string) string { return worldURL(PathModSettingsEdit
 var modSettingDefs = (*game.Controller).ModSettingDefs
 
 func (s *server) modSettingsRoutes() {
-	s.mux.HandleFunc("GET "+PathModSettingsEdit, s.requireUser(s.thisSiteOnly(fromThisSite, s.handleModSettingsPage)))
+	s.mux.HandleFunc("GET "+PathModSettingsEdit, s.requireUser(s.thisSiteOnly(s.handleModSettingsPage)))
 	// A definitions cache miss runs the game, which can outlast the usual
 	// write deadline, and a large mod pack's form outgrows the usual body
 	// limit. Only a post reads the form, since a GET never starts a run
@@ -48,12 +48,12 @@ func (s *server) modSettingsRoutes() {
 	s.handleUpload("POST "+PathModSettingsEdit, fixedLimit(MaxSettingsUpload), s.requireUser(s.handleModSettingsSave))
 }
 
-// thisSiteOnly refuses a GET that allowed refuses. Reading the mod settings
-// form can start a game run that holds the shared run slot for minutes, so
-// a navigation from elsewhere may start none (SPEC 14.3, 14.7).
-func (s *server) thisSiteOnly(allowed func(*http.Request) bool, h func(http.ResponseWriter, *http.Request, store.User)) func(http.ResponseWriter, *http.Request, store.User) {
+// thisSiteOnly refuses a GET that sameOriginOrUnmarked refuses. Reading the
+// mod settings form can start a game run that holds the shared run slot for
+// minutes, so a navigation from elsewhere may start none (SPEC 14.3, 14.7).
+func (s *server) thisSiteOnly(h func(http.ResponseWriter, *http.Request, store.User)) func(http.ResponseWriter, *http.Request, store.User) {
 	return func(w http.ResponseWriter, r *http.Request, u store.User) {
-		if allowed(r) {
+		if sameOriginOrUnmarked(r) {
 			h(w, r, u)
 			return
 		}
@@ -72,19 +72,35 @@ func (s *server) anotherSite(w http.ResponseWriter, r *http.Request, u store.Use
 	s.page(w, r, http.StatusForbidden, u.Username, p)
 }
 
-// mayStartRun reports whether a page may post for its form as it loads,
-// which can start a settings run: Foreman's own page or the browser itself
-// asked for the page. A browser sends Sec-Fetch-Site only to HTTPS and
-// localhost, so over plain HTTP the request must carry HX-Request, which
-// only the page's own script sends: another site's page can neither
+// mayStartRun reports whether a GET may start costly work as it loads, such
+// as a settings run or a mod plan's portal lookups: it is true when
+// Sec-Fetch-Site is same-origin or none (Foreman's own page, or an address
+// typed or bookmarked), or when there is no Sec-Fetch-Site and the request
+// carries HX-Request. A browser sends Sec-Fetch-Site only to HTTPS and
+// localhost, so over plain HTTP only HX-Request, which only Foreman's own
+// script sends, tells the request apart: another site's page can neither
 // navigate with it nor send it without a CORS preflight that Foreman never
-// answers. Otherwise the page waits for its button (SPEC 14.7).
+// answers. Otherwise the page waits for a button that posts (SPEC 14.7).
 func mayStartRun(r *http.Request) bool {
 	switch r.Header.Get("Sec-Fetch-Site") {
 	case "same-origin", "none":
 		return true
 	case "":
 		return isHTMX(r)
+	}
+	return false
+}
+
+// sameOriginOrUnmarked reports whether a request's Sec-Fetch-Site is
+// same-origin, none, or absent. It is an allow-list: cross-site, same-site
+// and any value a future browser may add are refused. A request with no
+// Sec-Fetch-Site passes, since a browser sends none over plain HTTP, so
+// this alone does not show that the request came from Foreman's own page:
+// a page that may start costly work also asks mayStartRun.
+func sameOriginOrUnmarked(r *http.Request) bool {
+	switch r.Header.Get("Sec-Fetch-Site") {
+	case "", "same-origin", "none":
+		return true
 	}
 	return false
 }

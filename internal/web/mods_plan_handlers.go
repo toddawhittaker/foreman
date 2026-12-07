@@ -25,34 +25,138 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 	if !ok {
 		return
 	}
-	q := r.URL.Query()
 	// A plan asks the portal about every mod it names, so another site's
 	// page may not make a signed-in browser ask for one; nor may it make
-	// drafts, which would push out the admin's own. The admin's click on
-	// Try again is same-origin and opens the same short address.
-	if !fromThisSite(r) {
-		p := ModPlanPage{World: sum, Ready: s.ready(r.Context(), sum), Error: i18n.M("mods.error.cross_site"), Retry: true, RetryTo: modsPath(sum.ID)}
-		if to := r.URL.RequestURI(); len(to) <= maxAddress {
-			p.RetryTo = to
+	// drafts, which would push out the admin's own. A request that may be
+	// another site's gets the page with a button that posts for the plan,
+	// which only this site's page can do (SPEC 14.7, 14.10).
+	// An address with no query, or one too long to have come from
+	// Foreman's own link, has nothing the button could post, so it is a bad
+	// request rather than a page that asks for a press it cannot take.
+	passed := s.takesDraftPass(r, u, sum.ID)
+	proven := mayStartRun(r)
+	if !proven && !passed {
+		if raw := r.URL.RawQuery; raw == "" || len(raw) > maxAddress {
+			s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
+			return
 		}
-		s.page(w, r, http.StatusForbidden, u.Username, p)
+		p := ModPlanPage{World: sum, Ready: s.ready(r.Context(), sum), Error: i18n.M("mods.plan.ask_first"), AskFirst: true, AskQuery: r.URL.RawQuery}
+		s.page(w, r, http.StatusOK, u.Username, p)
 		return
 	}
-	f, lost, ok := s.entryForm(r.Context(), u, sum, q)
+	q := r.URL.Query()
+	if !proven {
+		// A load the draft's one pass let through reads the draft and
+		// changes nothing, so neither a change nor a fresh expiry can be
+		// asked for by an address alone.
+		for _, k := range []string{"removed", alsoDisableField, alsoRemoveField, "fixed"} {
+			q.Del(k)
+		}
+	}
+	s.drawPlan(w, r, u, sum, q, !proven)
+}
+
+// takesDraftPass reports whether a plan address that carries no
+// Sec-Fetch-Site names a draft of the signed-in user for this world that
+// still holds its one pass, and spends it. Only a post that has passed the
+// cross-origin check and sends the person on to the plan gives a draft its
+// pass (keptPlanPath), so over plain HTTP that post lands on the plan rather
+// than its button. The pass is spent on that load: the same address loaded
+// again, from history, a pasted link or another site's page, gets the
+// button like any request that proves nothing. Any load of the address
+// spends the pass, even one that passes by its headers, as htmx's or one
+// over HTTPS does, so no pass is left open behind it. A request a browser
+// marks cross-site or same-site gets the button even with the pass (SPEC
+// 14.10).
+func (s *server) takesDraftPass(r *http.Request, u store.User, worldID string) bool {
+	token := r.URL.Query().Get(draftField)
+	took := token != "" && s.drafts.takePass(token, u.ID, worldID)
+	return took && r.Header.Get("Sec-Fetch-Site") == ""
+}
+
+// keptPlanPath is the plan address q asks for, drawn from a draft kept now
+// for u with its one pass, and with q's one-time notes. A post that has
+// passed the cross-origin check and sends the person on to the plan
+// answers with it, so the plan's next load passes takesDraftPass (SPEC
+// 14.10). Working the
+// entry form out reads only the store and the favorites, never the portal.
+func (s *server) keptPlanPath(ctx context.Context, u store.User, worldID string, q url.Values) string {
+	f, _, ok := s.entryForm(ctx, u, worldID, q)
+	if !ok {
+		return planPath(worldID, q)
+	}
+	var notes []string
+	for _, k := range []string{generatedQuery, importedQuery} {
+		if q.Has(k) {
+			notes = append(notes, k, q.Get(k))
+		}
+	}
+	return draftPath(worldID, s.drafts.keepPass("", u.ID, worldID, f), notes...)
+}
+
+// handlePlanOpen is the button of a review page that may have been opened
+// by another site: it posts the address the page was opened at, and a post
+// passes the cross-origin check only from Foreman's own pages (SPEC 14.7).
+// With script the button posts in place, and the answer puts the plan's
+// own address in the bar (drawPlan), so a reload or a bookmark asks for
+// the plan again rather than posting.
+func (s *server) handlePlanOpen(w http.ResponseWriter, r *http.Request, u store.User) {
+	sum, ok := s.modsWorld(w, r, u)
+	if !ok {
+		return
+	}
+	if !s.readForm(w, r) {
+		return
+	}
+	raw := r.PostForm.Get(askQueryField)
+	q, err := url.ParseQuery(raw)
+	if raw == "" || len(raw) > maxAddress || err != nil {
+		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
+		return
+	}
+	s.drawPlan(w, r, u, sum, q, false)
+}
+
+// handlePlanOpenGet sends a load of the button's address to the Mods tab.
+func (s *server) handlePlanOpenGet(w http.ResponseWriter, r *http.Request, u store.User) {
+	sum, ok := s.modsWorld(w, r, u)
+	if !ok {
+		return
+	}
+	http.Redirect(w, r, modsPath(sum.ID), http.StatusSeeOther) //nolint:gosec // a local path under this world's mods pages
+}
+
+// drawPlan works out and shows the plan a link asks for in q. readOnly,
+// for a load a draft's pass let through, leaves the draft as it was, its
+// expiry too (SPEC 14.10).
+func (s *server) drawPlan(w http.ResponseWriter, r *http.Request, u store.User, sum world.Summary, q url.Values, readOnly bool) {
+	f, lost, ok := s.entryForm(r.Context(), u, sum.ID, q)
 	if !ok {
 		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
 		return
 	}
 	token := q.Get(draftField)
 	p := s.planPage(r.Context(), sum, f, s.carriedCountdown(r.Context(), q))
-	p.Draft, p.DraftLost = s.drafts.keep(token, u.ID, sum.ID, p.Form), lost
+	if readOnly && !lost {
+		p.Draft = token
+	} else {
+		p.Draft = s.drafts.keep(token, u.ID, sum.ID, p.Form)
+	}
+	p.DraftLost = lost
 	p.Generated = q.Get(generatedQuery) != ""
 	p.Imported = q.Get(importedQuery) != ""
-	// A redraw of the plan from its own fix or remove link answers 200 even
-	// when it finds a conflict or a portal failure, as htmx swaps only a 2xx
-	// reply, and shows none of the page's one-time toasts.
-	if planRedraw(r) {
-		p.Redraw = true
+	p.Arrived = arrived(r)
+	// The button's post, sent in place, leaves the plan's own address in
+	// the bar instead of the post's.
+	if r.Method == http.MethodPost && isHTMX(r) {
+		w.Header().Set("HX-Replace-Url", p.DraftPath())
+	}
+	// htmx swaps only a 2xx answer, so a plan htmx draws, from another
+	// page, by its button or as a redraw of its own fix or remove link,
+	// answers 200 even with a conflict or a portal failure, which the page
+	// itself shows. A redraw shows none of the page's one-time toasts.
+	if isHTMX(r) {
+		p.Redraw = planRedraw(r)
 		s.page(w, r, http.StatusOK, u.Username, p)
 		return
 	}
@@ -63,11 +167,11 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 // to it, a favorite's mods, the saved picks, or a kind and one name. A
 // draft that is gone, as after it expired or Foreman restarted, starts
 // again from the saved picks, and lost says so.
-func (s *server) entryForm(ctx context.Context, u store.User, sum world.Summary, q url.Values) (f planForm, lost, ok bool) {
+func (s *server) entryForm(ctx context.Context, u store.User, worldID string, q url.Values) (f planForm, lost, ok bool) {
 	if token := q.Get(draftField); token != "" {
-		f, ok := s.drafts.get(token, u.ID, sum.ID)
+		f, ok := s.drafts.get(token, u.ID, worldID)
 		if !ok {
-			return s.picksForm(ctx, sum.ID), true, true
+			return s.picksForm(ctx, worldID), true, true
 		}
 		switch {
 		case q.Has("removed"):
@@ -84,11 +188,11 @@ func (s *server) entryForm(ctx context.Context, u store.User, sum world.Summary,
 		return f, false, true
 	}
 	if id := q.Get(favoriteQuery); id != "" {
-		return s.favoriteForm(ctx, sum, id)
+		return s.favoriteForm(ctx, worldID, id)
 	}
 	f, ok = readPlanForm(q)
 	if ok && f.Kind == mods.KindInstall && len(f.Names) == 0 {
-		return s.picksForm(ctx, sum.ID), false, true
+		return s.picksForm(ctx, worldID), false, true
 	}
 	return f, false, ok
 }
@@ -192,8 +296,8 @@ func (s *server) savePins(ctx context.Context, worldID string, f planForm) {
 // that its game version is one this Foreman does not support, so each mod
 // gets the newest that fits (SPEC 5.12, 9.14). A favorite that is gone
 // leaves the picks without the note.
-func (s *server) favoriteForm(ctx context.Context, sum world.Summary, id string) (planForm, bool, bool) {
-	f := s.picksForm(ctx, sum.ID)
+func (s *server) favoriteForm(ctx context.Context, worldID, id string) (planForm, bool, bool) {
+	f := s.picksForm(ctx, worldID)
 	if s.favorites == nil {
 		return f, false, true
 	}
@@ -228,7 +332,7 @@ func (s *server) handlePlanRedraw(w http.ResponseWriter, r *http.Request, u stor
 	f.Versioned = versionedMod(r.Header.Get("HX-Trigger"), f.Names)
 	token := r.PostForm.Get(draftField)
 	if !isHTMX(r) {
-		token = s.drafts.keep(token, u.ID, sum.ID, f)
+		token = s.drafts.keepPass(token, u.ID, sum.ID, f)
 		var more []string
 		if c := r.PostForm.Get("countdown"); c != "" && len(c) <= maxCountdownField {
 			more = []string{"countdown", c}
@@ -287,17 +391,6 @@ func (s *server) postedForm(u store.User, sum world.Summary, v url.Values) (plan
 		f.FavoriteVersion, f.Dropped = d.FavoriteVersion, d.Dropped
 	}
 	return f, true
-}
-
-// fromThisSite reports whether a request came from Foreman's own pages or
-// the browser itself (an address typed or a bookmark). Browsers that send
-// no Sec-Fetch-Site are let through, as the cross-origin check does.
-func fromThisSite(r *http.Request) bool {
-	switch r.Header.Get("Sec-Fetch-Site") {
-	case "", "same-origin", "none":
-		return true
-	}
-	return false
 }
 
 func planStatus(p ModPlanPage) int {
@@ -660,7 +753,7 @@ func (s *server) planOp(p ModPlanPage, f planForm) (op game.ModOp, unused string
 func (p ModPlanPage) shownResult() modResult {
 	shown := modResult{Changes: p.Plan.Changes}
 	if !p.UsesUpload() {
-		shown.Retry = p.DraftPath()
+		shown.Retry, shown.RetryPlan = p.DraftPath(), true
 	}
 	return shown
 }
@@ -736,7 +829,7 @@ func clipSummary(s string) string {
 func syncOffer(check world.PreCheck, id string) *Offer {
 	for _, pr := range check.Problems {
 		if pr.Kind == world.ProblemModMissing || pr.Kind == world.ProblemModDisabled {
-			return &Offer{Path: syncPath(id), Label: i18n.M("mods.sync.offer")}
+			return &Offer{Path: syncPath(id), Label: i18n.M("mods.sync.offer"), Plan: true}
 		}
 	}
 	return nil

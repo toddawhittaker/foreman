@@ -29,6 +29,10 @@ type Offer struct {
 	Post bool
 	// At is when the snapshot the offer restores was taken, or zero.
 	At time.Time
+	// Plan says the offer opens the mods plan, which Foreman's own page
+	// draws with htmx: over plain HTTP the review page works a plan out at
+	// once only for an htmx request (SPEC 14.7, 14.10).
+	Plan bool
 }
 
 // RecoverRestore offers to restore the newest "Before start anyway"
@@ -159,18 +163,11 @@ func (p ServerPage) OtherErrors() []i18n.Msg {
 	return out
 }
 
-// stopAsked reports whether err is a start a stop the admin asked for ended
-// (SPEC 7.6).
-func stopAsked(err error) bool {
-	se, ok := errors.AsType[*game.StartError](err)
-	return ok && se.Kind == game.StartStopAsked
-}
-
 // stopWon is the stop that ended the last result's start and then worked:
 // the stop wins, so its success is the page's Done (SPEC 7.6). It was asked
 // for while the start ran, so it is among the Others.
 func (p ServerPage) stopWon() (actionResult, bool) {
-	if !p.HaveResult || !stopAsked(p.Result.Err) {
+	if !p.HaveResult || !game.StopEndedStart(p.Result.Err) {
 		return actionResult{}, false
 	}
 	for _, res := range p.Others {
@@ -210,6 +207,8 @@ func (p ServerPage) Done() i18n.Msg {
 type modResult struct {
 	Changes []mods.Change
 	Retry   string
+	// RetryPlan says Retry is the mods plan (Offer.Plan).
+	RetryPlan bool
 	// Since is when the snapshot the change reused was taken, before an
 	// earlier change of the same run (SPEC 9.4); zero when it took its own.
 	Since time.Time
@@ -411,7 +410,7 @@ func modsFailure(err error, res modResult, world string, state game.State, back 
 	case tooLarge != nil:
 		return join(what, i18n.M("mods.error.too_large_ask")), nil
 	case res.Retry != "":
-		return what, &Offer{Path: res.Retry, Label: i18n.M("server.mods_failed.try_again")}
+		return what, &Offer{Path: res.Retry, Label: i18n.M("server.mods_failed.try_again"), Plan: res.RetryPlan}
 	}
 	return what, nil
 }

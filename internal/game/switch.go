@@ -210,11 +210,13 @@ func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop
 		return err
 	}
 	c.warmNewMapCatalogue(ctx, to)
+	var step startStep
+	defer step.release(c)
 	unlock, err := c.lockWorlds(from, to)
 	if err != nil {
 		return err
 	}
-	defer unlock()
+	defer step.letGo(unlock)
 	if !start {
 		opts.Anyway = false
 	}
@@ -254,7 +256,7 @@ func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop
 	if err := c.switches.BeginSwitch(ctx, from, to, by.Username, c.now()); err != nil {
 		return o.end(err)
 	}
-	err = c.switchLocked(ctx, o, from, to, by, countdown, opts, start)
+	err = c.switchLocked(ctx, o, &step, from, to, by, countdown, opts, start)
 	// The record goes whether the switch worked or failed (SPEC 7.10), even
 	// after a forced stop.
 	if endErr := c.switches.EndSwitch(context.WithoutCancel(ctx), from); endErr != nil {
@@ -334,8 +336,9 @@ func (c *Controller) lockWorlds(ids ...string) (unlock func(), err error) {
 // switchLocked runs the switch steps. The caller holds both worlds' locks
 // and the switch record. The order alone keeps SPEC 7.10: the old game is
 // stopped, and a new world that will start is checked, before the new world
-// is made active.
-func (c *Controller) switchLocked(ctx context.Context, o *opRun, from, to string, by Actor, countdown time.Duration, opts StartOptions, start bool) error {
+// is made active. step is the new world's start step (see
+// startStepLocked).
+func (c *Controller) switchLocked(ctx context.Context, o *opRun, step *startStep, from, to string, by Actor, countdown time.Duration, opts StartOptions, start bool) (err error) {
 	o.w = c.world(from)
 	if _, err := c.stopIfRunning(ctx, o, countdown); err != nil {
 		return err
@@ -359,6 +362,20 @@ func (c *Controller) switchLocked(ctx context.Context, o *opRun, from, to string
 
 	o.w = c.world(to)
 	if start {
+		// The new world's start step is asked as a start of both worlds, so
+		// a stop asked from here on wins, whichever it names: until the new
+		// world is presented the old one is still the active world (SPEC
+		// 7.6). One asked before then ends the switch with the old world
+		// still active.
+		// err is the named result, not a new one, so the deferred stopAsked
+		// sees what the switch returns.
+		var sctx context.Context
+		sctx, err = c.askStartStep(ctx, step, to, from)
+		if err != nil {
+			return err
+		}
+		ctx = sctx
+		defer func() { err = stopAsked(sctx, err) }()
 		if err := c.checkLocked(ctx, o, by, opts); err != nil {
 			return err
 		}

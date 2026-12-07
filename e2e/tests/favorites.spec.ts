@@ -72,8 +72,9 @@ test("make a favorite, start Generate from it, land on the review page, then del
   await page.getByRole("button", { name: "Next: Mods" }).click();
   await expect(page).toHaveURL(/\/worlds\/[^/]+\/mods\/plan\?/);
   const url = new URL(page.url());
-  // The address names the favorite alone; the review reads its mods and pinned versions (SPEC 17).
-  expect(url.searchParams.get("favorite")).toMatch(/^[0-9a-f]{16}$/);
+  // The address names a draft alone; the review reads the mods and pinned
+  // versions Generate saved as the picks (SPEC 17, 14.10).
+  expect(url.searchParams.get("draft")).toMatch(/^[\w-]+$/);
   expect(url.searchParams.getAll("name")).toEqual([]);
   await expect(planRow(page, "fp-signs")).toContainText("1.0.0");
   // A toast says the world was made; it leaves focus alone.

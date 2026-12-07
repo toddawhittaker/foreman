@@ -79,7 +79,9 @@ var ErrPaused = errors.New("the game container is paused in Docker. Foreman neve
 // A start in progress, from the moment it was asked, is ended first: the
 // stop wins whichever reaches the world first (SPEC 7.6). Ending it was
 // what the admin asked for, so a stop that finds no game left to stop then
-// succeeds.
+// succeeds. A stop naming either world of a switch ends the switch's start
+// step, and goes on as a stop of the new world, whose game that step
+// starts (SPEC 7.6, 7.9).
 func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOptions) (err error) {
 	pre := preOp{action: AuditStop}
 	defer pre.count(&err)
@@ -87,7 +89,7 @@ func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOpt
 	if err != nil {
 		return err
 	}
-	unlock, ended, err := c.lockForStop(ctx, id, by)
+	unlock, id, ended, err := c.lockForStop(ctx, id, by)
 	if err != nil {
 		return err
 	}
@@ -106,40 +108,80 @@ func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOpt
 	return o.end(err)
 }
 
-// lockForStop takes world id's lock for a graceful stop, ending a start in
-// progress first. A start asked just as the stop takes the lock may win
-// the lock; it is then ended too, and the lock taken again. ended reports
-// whether a start was ended; the stop was audited before it was, so
-// nothing is done that the audit log does not show (SPEC 12.9).
-func (c *Controller) lockForStop(ctx context.Context, id string, by Actor) (unlock func(), ended bool, err error) {
-	w := c.world(id)
-	var busy error
+// lockForStop takes the lock for a graceful stop of world id, ending a
+// start in progress first, and returns the world the stop goes on with:
+// the one whose game the start it ended starts, else id. The stop is
+// audited before it ends anything, so nothing is done that the audit log
+// does not show (SPEC 12.9); ended reports that it was.
+//
+// The stop wins over a start that holds the lock, or that has not taken it
+// while the stop holds it. A Start waiting on a lock some other operation
+// holds is not ended: that operation, not a start, keeps the stop out, so
+// the stop is refused as busy having done nothing, and audits nothing. Nor
+// is a start that is over: its game answers over RCON, or it has let go
+// of the lock, or was refused it, so the stop waits for it to return and
+// stops what it left, as any stop.
+func (c *Controller) lockForStop(ctx context.Context, id string, by Actor) (unlock func(), target string, ended bool, err error) {
+	cause := &StartError{Kind: StartStopAsked}
 	for {
+		w := c.world(id)
+		// The lock is tried as Lock tries it, save reads ended first (SPEC
+		// 8.16), but under w.mu: a start takes and lets go of it, and marks
+		// itself over, under w.mu too, so what is read here is true of the
+		// lock as tried, and a start is ended in the same step as the stop
+		// decides it is not over.
+		endReads := c.beginStartSaveCopies(id)
 		w.mu.Lock()
-		asked := w.start != nil
-		w.mu.Unlock()
-		if !asked && busy != nil {
-			// Something other than a start holds the lock.
-			return nil, ended, busy
-		}
-		if asked {
+		unlock, err = c.worlds.LockBackground(id)
+		s := w.start
+		// The start holds the lock, or has not taken it and now cannot.
+		ours := s != nil && (err == nil || errors.Is(err, world.ErrBusy) && s.locked)
+		ends := ours && !s.over
+		var endErr error
+		if ends {
+			// A start refused the lock by this stop finds itself ended by
+			// it and reports the stop, never busy (SPEC 7.6).
 			if !ended {
-				if err := c.audit(ctx, by, AuditStop, id, ""); err != nil {
-					return nil, false, err
-				}
+				endErr = c.audit(ctx, by, AuditStop, s.game, "")
 			}
-			ended = true
-			if _, err := c.endStart(ctx, w, &StartError{Kind: StartStopAsked}); err != nil {
-				return nil, ended, err
+			if endErr == nil {
+				ended = true
+				s.cancel(cause)
 			}
 		}
-		unlock, err := c.worlds.Lock(id)
-		if errors.Is(err, world.ErrBusy) {
-			// A start asked just now may hold it: the next turn ends it.
-			busy = err
-			continue
+		w.mu.Unlock()
+		endReads()
+		switch {
+		case !ours && err != nil:
+			// Something other than a start holds the lock.
+			return nil, id, ended, err
+		case !ours:
+			return unlock, id, ended, nil
+		case ends && c.stopEndsStart != nil:
+			c.stopEndsStart()
+		case !ends && c.stopWaitsOnStart != nil:
+			// A start that is over and not yet returned: the stop ends
+			// nothing and audits nothing for it.
+			c.stopWaitsOnStart()
 		}
-		return unlock, ended, err
+		if endErr == nil {
+			endErr = s.wait(ctx)
+		}
+		if endErr != nil {
+			if unlock != nil {
+				unlock()
+			}
+			return nil, id, ended, endErr
+		}
+		// The start has returned. The stop goes on with the world whose
+		// game it started: a switch's start step is asked of both worlds.
+		if unlock != nil && s.game == id {
+			return unlock, id, ended, nil
+		}
+		if unlock != nil {
+			unlock()
+		}
+		id = s.game
 	}
 }
 
@@ -552,7 +594,7 @@ func (c *Controller) ForceStop(ctx context.Context, id string, by Actor) error {
 		// step acted on, whichever world was named (SPEC 7.7, 7.9).
 		w = run.w
 	}
-	if _, err := c.endStart(ctx, named, ErrCancelled); err != nil {
+	if err := c.endStart(ctx, named, ErrCancelled); err != nil {
 		return err
 	}
 	defer c.pokeMonitor()

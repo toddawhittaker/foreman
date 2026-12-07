@@ -73,6 +73,7 @@
 }
 
 .field input[aria-invalid="true"],
+.field select[aria-invalid="true"],
 .field textarea[aria-invalid="true"] {
   border: 2px solid var(--color-danger-text);
 }
@@ -110,6 +111,19 @@
   flex-wrap: nowrap;
   gap: var(--space-2);
   min-inline-size: 0;
+}
+
+.field.field--inline > label {
+  flex: none;
+  margin: 0;
+  font-weight: 600;
+}
+
+.field.field--inline > .inline-row > input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: none;
+  inline-size: 100%;
 }
 
 @media (max-width: 39.99rem) {
@@ -845,6 +859,70 @@ main tbody th[scope="row"] .hint {
   }
 }
 
+/* One of a list of rows in a plate (a mod's settings): a hairline above
+   each. */
+.setting-row.setting-row--ruled {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-5);
+  border-block-start: var(--border-width) solid var(--color-line);
+}
+
+/* Its title reads as a heading under the rule. */
+.setting-row--ruled > :is(legend, h3) {
+  color: var(--color-heading);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.33;
+}
+
+/* Values, not fields (a save's map settings): a tight list; three narrower
+   columns with .setting-row__body--columns on a wide screen. */
+.setting-row__body.setting-row__body--values {
+  gap: var(--space-2);
+}
+
+/* Many fields (a mod's settings): more room between them on a phone, and two
+   columns on a wide screen, so a short list does not run down one narrow
+   line. */
+@media (max-width: 39.99rem) {
+  .setting-row__body.setting-row__body--columns {
+    row-gap: var(--space-5);
+  }
+
+  .setting-row__body--columns > * {
+    margin-block: 0;
+  }
+}
+
+@media (min-width: 80rem) {
+  .setting-row__body.setting-row__body--columns {
+    grid-template-columns: repeat(2, minmax(0, 26rem));
+    align-items: start;
+    gap: var(--space-5) var(--space-6);
+  }
+
+  .setting-row__body--columns.setting-row__body--values {
+    grid-template-columns: repeat(3, minmax(0, 18rem));
+  }
+
+  .setting-row__body--columns > * {
+    margin-block: 0;
+  }
+}
+
+/* Set on the parent: on a phone a field's label, legend and hints keep only
+   the field's gap, and a hint under a checkbox sits closer to it (Generate,
+   a mod's settings). */
+@media (max-width: 39.99rem) {
+  .field-host--tight .field > :is(.hint, label, legend) {
+    margin-block: 0;
+  }
+
+  .field-host--tight .field > label.check + .hint {
+    margin-block-start: calc(-1 * var(--space-2));
+  }
+}
+
 /* A hint under a checkbox lines up with the box's label (the game
    settings). */
 .hint.hint--check {
@@ -925,6 +1003,14 @@ form.setting-rows.setting-rows--flat > .form-foot {
   flex-wrap: nowrap;
 }
 
+/* Its field takes the rest of the line, at no measure of its own. */
+.inline-row.inline-row--one-line > input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  inline-size: auto;
+  max-inline-size: none;
+}
+
 @media (max-width: 39.99rem) {
   .inline-row.inline-row--one-line {
     flex-wrap: wrap;
@@ -947,6 +1033,22 @@ form.setting-rows.setting-rows--flat > .form-foot {
 /* A row kept on one line at every width (a map setting's value and unit). */
 .inline-row.inline-row--nowrap {
   flex-wrap: nowrap;
+}
+
+/* Set on a fieldset: disabled, its fields' labels read muted (an autoplace
+   control that is off). */
+.field-host--dims:disabled .field label {
+  color: var(--color-text-muted);
+}
+
+/* Set on the parent: its fields hold short values, sized to 12 characters
+   and never growing to the row (a map settings group). */
+.field-host--short .field input {
+  max-inline-size: calc(12ch + 2 * var(--space-3) + 2 * var(--border-width));
+}
+
+.field-host--short .inline-row > input {
+  flex: 0 1 auto;
 }
 
 /* Code-like values in its fields read in the mono face (the map settings). */

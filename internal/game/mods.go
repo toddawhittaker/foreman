@@ -106,11 +106,13 @@ func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModO
 	if err != nil {
 		return err
 	}
+	var step startStep
+	defer step.release(c)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
 		return err
 	}
-	defer unlock()
+	defer step.letGo(unlock)
 	meta, err := c.readMeta(id)
 	if err != nil {
 		return err
@@ -149,7 +151,7 @@ func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModO
 	}
 	pre.began = true
 	ctx, run := c.beginOpOn(ctx, []*worldRun{c.world(id)}, newOperation(AuditMods, modSteps...))
-	staged, err := c.modsLocked(ctx, run, by, op, countdown)
+	staged, err := c.modsLocked(ctx, run, &step, by, op, countdown)
 	// The downloads' staged files go too, whatever the outcome.
 	for _, name := range staged {
 		_ = c.worlds.RemoveStaged(name)
@@ -158,8 +160,9 @@ func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModO
 }
 
 // modsLocked runs the mod change steps and returns the staged files the
-// downloads made. The caller holds the world's lock.
-func (c *Controller) modsLocked(ctx context.Context, o *opRun, by Actor, op ModOp, countdown time.Duration) (staged []string, err error) {
+// downloads made. The caller holds the world's lock; step is the start
+// step (see startStepLocked).
+func (c *Controller) modsLocked(ctx context.Context, o *opRun, step *startStep, by Actor, op ModOp, countdown time.Duration) (staged []string, err error) {
 	id := o.w.id
 	staged, err = c.downloadMods(ctx, o, op.Downloads)
 	if err != nil {
@@ -218,12 +221,18 @@ func (c *Controller) modsLocked(ctx context.Context, o *opRun, by Actor, op ModO
 		o.skip(launchSteps...)
 		return staged, nil
 	}
-	o.begin(StepCheck)
-	if err := c.precheckMods(id, op.ConfirmedDrops, before); err != nil {
+	// The start step is asked as a start, so a stop asked during it wins
+	// (SPEC 7.6).
+	sctx, err := c.askStartStep(ctx, step, id)
+	if err != nil {
 		return staged, err
 	}
+	o.begin(StepCheck)
+	if err := c.precheckMods(id, op.ConfirmedDrops, before); err != nil {
+		return staged, stopAsked(sctx, err)
+	}
 	o.done(StepCheck)
-	return staged, c.launchLocked(ctx, o, by)
+	return staged, stopAsked(sctx, c.launchLocked(sctx, o, by))
 }
 
 // precheckMods is the pre-start check after a mod change. A problem about

@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -201,11 +202,14 @@ func TestModIconReaderFailures(t *testing.T) {
 			t.Errorf("%v: %d %q", err, rep.StatusCode, rep.body)
 		}
 	}
+	// A failure of Foreman's own is not remembered, so the next request
+	// reads again. This one names another picture, as the 404s above are
+	// remembered for a while.
+	p = "/worlds/" + g.id + "/icons/space-location/fake-planet.png"
 	g.err = errors.New("disk on fire: /srv/secret/path")
 	if rep := g.icon(p); rep.StatusCode != http.StatusInternalServerError || strings.Contains(rep.body, "secret") {
 		t.Errorf("a disk failure: %d %q", rep.StatusCode, rep.body)
 	}
-	// A failed read is not cached.
 	g.err = nil
 	if rep := g.icon(p); rep.StatusCode != http.StatusOK {
 		t.Errorf("after the failure: %d", rep.StatusCode)
@@ -460,4 +464,73 @@ func TestFlowModSettingsShowsModIcons(t *testing.T) {
 	body, _ := g.flowForm(g.id)
 	wantIn(t, "form", body, widget)
 	wantIn(t, "waited page", g.readFirst(flowModSettingsPath(g.id)).body, widget)
+}
+
+// SPEC 14.6: a refused or missing picture is remembered for a while, so
+// another site's page that repeats <img> requests for a failing icon does
+// not make Foreman read up to 8 MiB of the zip each time. Another picture,
+// or the same one once the while is over, is read again.
+func TestModIconRefusalIsRemembered(t *testing.T) {
+	g := newIconRig(t)
+	now := time.Unix(1_700_000_000, 0)
+	old := modIconNow
+	modIconNow = func() time.Time { return now }
+	t.Cleanup(func() { modIconNow = old })
+	p := "/worlds/" + g.id + "/icons/item/fake-widget.png"
+	for _, err := range []error{fmt.Errorf("%w: the file is not a PNG", world.ErrModIconRefused), world.ErrModIconNotFound} {
+		g.err = err
+		before := g.readCount()
+		for range 5 {
+			if rep := g.icon(p); rep.StatusCode != http.StatusNotFound {
+				t.Fatalf("%v: %d, want 404", err, rep.StatusCode)
+			}
+		}
+		if n := g.readCount() - before; n != 1 {
+			t.Errorf("%v: five requests read the zip %d times, want 1", err, n)
+		}
+		// Another picture is its own read.
+		g.icon("/worlds/" + g.id + "/icons/starmap/fake-planet.png")
+		if n := g.readCount() - before; n != 2 {
+			t.Errorf("%v: another picture: %d reads, want 2", err, n)
+		}
+		now = now.Add(modIconRefusalTTL + time.Second)
+	}
+	// Once the while is over the picture is read again, and served if the
+	// read now works.
+	g.err = nil
+	before := g.readCount()
+	if rep := g.icon(p); rep.StatusCode != http.StatusOK || g.readCount() != before+1 {
+		t.Errorf("after the while: %d, %d reads", rep.StatusCode, g.readCount()-before)
+	}
+	// A new run (a new mod set) reads again at once.
+	g.err = world.ErrModIconRefused
+	g.run = "defs:k2"
+	g.icon(p)
+	g.run = "defs:k3"
+	g.icon(p)
+	if n := g.readCount() - before; n != 3 {
+		t.Errorf("new runs: %d reads, want 3", n)
+	}
+}
+
+// The remembered refusals are bounded in number: the oldest is dropped.
+func TestIconRefusalsAreBounded(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	old := modIconNow
+	modIconNow = func() time.Time { return now }
+	t.Cleanup(func() { modIconNow = old })
+	c := newIconRefusals(3)
+	k := func(i int) refusalKey {
+		return refusalKey{world: "w", mod: "m", version: "1.0.0", path: strconv.Itoa(i), size: 64, out: 64}
+	}
+	for i := range 4 {
+		c.add(k(i))
+	}
+	if c.has(k(0)) || !c.has(k(1)) || !c.has(k(3)) || c.order.Len() != 3 {
+		t.Errorf("after four adds to three places: %v %v %v, %d held", c.has(k(0)), c.has(k(1)), c.has(k(3)), c.order.Len())
+	}
+	now = now.Add(modIconRefusalTTL + time.Second)
+	if c.has(k(3)) || c.order.Len() != 2 {
+		t.Errorf("an expired refusal is still held, %d held", c.order.Len())
+	}
 }

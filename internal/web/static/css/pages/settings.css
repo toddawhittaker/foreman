@@ -261,10 +261,6 @@
   flex: 0 1 8.5rem;
 }
 
-.audit-filter .field select {
-  max-inline-size: none;
-}
-
 /* Both slots are always there, so wrapping moves nothing. */
 .audit-filter > .audit-filter__actions {
   flex: 0 1 auto;
@@ -333,11 +329,6 @@
 
   .audit-table .audit-user {
     min-inline-size: 20ch;
-  }
-
-  .audit-table .audit-token .badge {
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 
   .audit-table td {
@@ -424,17 +415,6 @@
   .audit-table .audit-token {
     max-inline-size: 100%;
   }
-
-  .audit-table .audit-token .badge {
-    max-inline-size: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-
-.audit-token .badge {
-  padding-block: 0;
-  line-height: 1.4;
 }
 
 @media (min-width: 64rem) {
@@ -504,14 +484,6 @@
   max-inline-size: none;
 }
 
-/* How long ago is on its own line, on a card as in a row: its words change
-   width as time passes ("1 second ago", then "2 seconds ago"), and beside
-   the date they would wrap the facts onto a new line and move the list. */
-.token-card > .facts time > span:last-child:not(.nowrap) {
-  display: block;
-  color: var(--color-text-muted);
-}
-
 /* A card each on a phone; one row each on a wide card. */
 .token-head {
   display: none;
@@ -540,24 +512,6 @@
 
   .token-card > .token-card__facts {
     display: contents;
-  }
-
-  .token-card > .facts > div {
-    grid-row: 1;
-    font-size: var(--text-sm);
-  }
-
-  .token-card > .facts dd {
-    font-weight: 400;
-  }
-
-  .token-card > .facts dt {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   .token-card > .token-card__title {
@@ -627,29 +581,6 @@
 
   .token-list--users > .token-card > .token-card__facts {
     display: contents;
-  }
-
-  .token-list--users > .token-card > .facts > div {
-    grid-row: 1;
-  }
-
-  .token-list--users > .token-card > .facts dd {
-    font-weight: 400;
-  }
-
-  .token-list--users > .token-card > .facts time > span:last-child:not(.nowrap) {
-    display: block;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
-  .token-list--users > .token-card > .facts dt {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   .token-list--users > .token-card > .token-card__title {
@@ -899,32 +830,16 @@
   white-space: nowrap;
 }
 
-.webhook-list .facts dd {
-  font-weight: 400;
-}
-
 /* Times read in the interface face; mono stays for what a machine wrote. */
 .token-card time {
   font-family: var(--font-sans);
   font-size: var(--text-sm);
 }
 
-/* Its full name stays in the cell's text and title. */
+/* Its full name stays in the cell's text and title (.badge--token). */
 @media (min-width: 64rem) {
   .audit-table td.audit-token {
     inline-size: 11rem;
-  }
-
-  .audit-table .audit-token .badge {
-    display: inline-block;
-    max-inline-size: 14rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    vertical-align: middle;
-    white-space: nowrap;
-    overflow-wrap: normal;
-    font-family: var(--font-sans);
-    font-weight: 500;
   }
 }
 

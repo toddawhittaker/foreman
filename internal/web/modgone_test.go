@@ -106,6 +106,7 @@ func TestOperationEndReloadsTheModsNotice(t *testing.T) {
 		[]int{0, 0, 1, 0, 1, 0})
 
 	// A page drawn with operation 1 ended already loaded the notice after it.
+	// Its players were not read, so it names no list of who is online.
 	page := op(1, true)
 	if got := page.liveURL(); got != "/worlds/base/events?failed=&op=1&shown=running" {
 		t.Fatalf("live URL after operation 1: %q", got)

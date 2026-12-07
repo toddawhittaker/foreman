@@ -1021,8 +1021,9 @@ audit log use it. A page draws no stand-in of its own.
     `<template>` in `layout.html` with its own key: the swap-failed error
     toast, for an answer that is not a page or no answer at all, which
     replaces an earlier one so it is read out again; and the wait toast, for
-    a second press while an in-place post runs ("Wait for the current
-    change to finish").
+    a press on another control while an in-place post runs ("Wait for the
+    current change to finish"). A second press of the busy button itself
+    adds no toast (7.1).
   - **Errors stay.** An error toast has no timer: it stays until it is
     closed, or until the page changes, so a failure is not missed.
   - **Words.** The text is printed with `msgHTML`, which escapes the
@@ -1380,26 +1381,89 @@ the block padding is `--space-2` so a two-line label is not cramped.
   and say why in text: "This is the active world. Switch to another world
   before deleting it." Disabled buttons cannot be focused and cannot
   explain themselves.
-- **While a request runs.** A button whose form is swapped in place
-  (SPEC 17.24) stays enabled, so it keeps focus, and gets
-  `aria-busy="true"` (`static/swap.js`), which draws a turning ring
-  (`css/buttons.css`). It keeps its own words; the ring comes before them.
+- **While a request runs.** Every button that waits on a request is busy
+  the same way, through one helper, `window.foremanBusy` in
+  `static/swap.js`, which every page loads: it gets `aria-busy="true"` and
+  `aria-disabled="true"`, never `disabled`, so it keeps focus, and a second
+  press on it, by pointer, key or a field's Enter, sends nothing and says
+  nothing new: its busy look, and "Working" after a second, already say
+  that its change runs. The "another change is still running" toast (6,
+  "Toasts") is only for a press on another control while a change runs.
+  A field's Enter presses the form's first button, which on Generate's
+  step 3 and the Settings page is a hidden one, so that Enter saves; the
+  wait then shows on the form's drawn submit that sends the same way, its
+  primary one first, so the button a person sees is the one that is busy,
+  and a second Enter sends nothing. A form
+  swapped in place is busy through swap.js; a form that redraws one part of
+  its page asks for the same with `data-busy` (the Plan panel's); a plain
+  post, which loads the page its answer is, is busy from just after its
+  submit until that page comes, and idle again if the browser brings the
+  page back from its back-forward cache or the load is stopped, which the
+  Navigation API reports. Nothing else ends it, however long the answer
+  takes, so a slow post, such as Generate step 3's save, which runs the
+  game (SPEC 17.19), is never sent twice. A browser without that API
+  cannot tell a stopped load from a slow answer, so there the wait ends
+  after two minutes with a toast of its own, "Your change may still be
+  running. Reload the page to see whether it was made before you try
+  again.", so the button can be pressed again but not without warning;
+  the "another change is still running" toast is kept for a press while
+  something else runs, as it speaks of another change. Two
+  minutes is four times the 30 seconds the slowest plain post, step 3's
+  save, waits on its change, which leaves room for its upload and the
+  next page's load. A post whose answer is a file
+  leaves the page as it was, so it is marked `data-download` and is not
+  made busy; sign-out is marked `data-never-busy`, so it can always be
+  pressed again, as on a shared machine. A link into the mods plan (SPEC
+  14.10, 17.24) waits the same way while the plan loads, and so does a
+  post whose answer sends htmx on to the plan. Every busy button with
+  padding takes the ring, the user menu's theme and language buttons too. The
+  busy look is a turning ring (`css/buttons.css`) in the button's own
+  colours, not the faded unavailable look. It keeps its own words; the
+  ring comes before them.
   A button with an icon shows the ring in the icon's slot. A button
   without one takes the ring's room from its own padding, half from each
-  side, so its size never changes and nothing beside it moves. Under
-  forced colours the ring is drawn in `ButtonText`; under reduced motion
-  it stops, as a still three-quarter ring (6, "Motion"). A post that runs
-  past a second says "Working" once through `#announcer`, for a screen
-  reader that cannot see the ring; an upload never does, as its drop zone
-  reads its own progress (7.10). Plain posts and the script-driven cases
-  left, such as Generate step 3's Save, keep the older look: htmx sets
-  `disabled` on the button (`hx-disabled-elt="this"`) and its label
-  changes to the present participle ("Starting…"), at the same size. That
-  is the only time a button is disabled. The one
-  exception is a button the person pressed that must keep focus, such as
-  Preview map (8.8): it is marked `aria-disabled="true"` and a click on it
-  does nothing. The second case is "Delete selected" on the Snapshots
-  pages: with script (`ticks.js`) it is disabled until a snapshot is
+  side, so its size never changes and nothing beside it moves. A plain
+  link into the plan, with no padding to give, such as step 3's "Remove
+  *mod*", a mod's title or a link inside a sentence, or a button drawn as
+  bare words, draws no ring, since one would widen it and could wrap its
+  line and move the buttons under it, most of all at 320 px. Its busy
+  look is a 2 px dotted underline in its full text colour, in place of a
+  link's faint 1 px one and on a link drawn with no underline too, which
+  draws below the line and takes no room, and the accent tint
+  (`--color-accent-bg`) behind its words, which a keyboard user zoomed in
+  on the link sees at once and which takes no room either. The words keep
+  their colour, at least 5.4:1 on the tint in both themes (the link
+  colour is the lowest), so they keep their contrast. The pointer shows
+  progress, and "Working" is said after a second as for any wait. Under
+  forced colours the tint gives way to the system's background, as every
+  background does, and the underline is `LinkText` on a link and
+  `ButtonText` on a button.
+  Back from the plan to the page that led there brings that page back
+  where it was scrolled, every row's More actions menu closed, with focus
+  on what was pressed to leave: the link or button itself, or, for a link
+  in a row's menu, that menu's button, so a keyboard user far down a long
+  Mods list keeps their place. It is given focus once: a later Back to the
+  page, after Forward to the plan, starts at the page's heading, and so
+  does a Back when it is not on the page. Generate's step 3, whose
+  script cannot set the page up again from htmx's history, loads anew on
+  Back instead, as a reload does; leaving it with settings not saved
+  asked first. Under forced colours the ring is drawn in the colour of
+  the words beside it, `ButtonText` on a button and on a primary link,
+  whose words are `ButtonText`, and `LinkText` on any other link; under
+  reduced motion
+  it stops, as a still three-quarter ring (6, "Motion"). A post, swapped
+  in place (SPEC 17.24) or plain, or a link into the plan, that runs past
+  a second says "Working" once through `#announcer`, for a screen reader
+  that cannot see the ring; an upload swapped in place never does, as its
+  drop zone reads its own progress (7.10). Where one
+  request holds a form's other actions too (Preview map, the real-game
+  picture, 8.8), they are `aria-disabled` without the ring, described by
+  the run's status line while held, and a press on them does nothing; so
+  is a drop zone's Clear while its file uploads (7.10). No button is
+  disabled while it waits, and no form asks htmx to disable its buttons
+  (`hx-disabled-elt`). A button is disabled only for a reason that is not
+  a request, such as "Delete
+  selected" on the Snapshots pages: with script (`ticks.js`) it is disabled until a snapshot is
   ticked; without script it stays enabled and the server says nothing was
   ticked. A disabled button is drawn at half opacity with a not-allowed
   cursor.
@@ -2182,6 +2246,8 @@ it a card or a plate alike; the class is `card` or `panel`.
   of a running operation and the Emergency actions (section 6); then the
   facts, "Loads next" and the mods notice. The rule is drawn as a border,
   so forced colours keeps it. A live part with nothing in it takes no row.
+  Below 22.4rem it lies flat like every plate, under the one rule above
+  it and with no other edge; the band's state rule stays.
 - **The pages card** (`card shortcuts`) lists the live world's pages
   (World page, Mods, Game settings, Switch world). On a wide screen it is
   one card of four 56 px rows divided by hairlines: icon, name and a
@@ -2335,12 +2401,18 @@ a page loads in its `scripts` block. The page builds a `DropZone`
   hidden from screen readers. The upload's own progress events feed it,
   not htmx's, which also count the answer coming down. A screen reader
   hears the start, then each quarter (25, 50 and 75 percent), not every
-  step. While the file is sent the zone is locked: the input and Clear
-  are disabled, and a drop does nothing. Once every byte is sent the bar
+  step. While the file is sent the zone is locked: the input is disabled,
+  Clear is held (`aria-disabled`, without the busy ring, so it keeps focus
+  and a press does nothing, 7.1), and a drop does nothing. Once every byte is sent the bar
   is full and the words become "Checking *name*", said once, while the
   server checks the file before it answers. Under forced colours the bar
   is a `Canvas` track with a `CanvasText` edge and a `Highlight` value.
-  A plain post, such as the Mods page's mod zip upload, has no bar.
+  A plain post, such as the Mods page's mod zip upload, has no bar: its
+  button is busy and says "Working" after a second, as every plain post's
+  does (7.1), until the next page comes; in a browser without the
+  Navigation API the wait ends after two minutes even if the file is
+  still being sent, with the toast that says the change may still be
+  running (`common.swap.waited`, 7.1).
 
 **Where an upload happens.** An upload happens in place, in a drop zone,
 only where its result is used on that page. Otherwise the page links to the
@@ -5633,7 +5705,7 @@ rule stays in the page part.
 | `.button--dismiss` | buttons | Taking a mod out of the plan | A quiet cross in a small inner frame, inside a 44 px target |
 | `.button--quiet-danger` | buttons | The plan's Clear | A quiet button in the danger colour, lined up with the text edge |
 | `.actions--block` | buttons | The plan's Review | Its buttons are as wide as the row |
-| `.field--inline` | forms | The Mods tab's search | The label beside its control; the row keeps one line, and goes under the label on a phone |
+| `.field--inline` | forms | The Mods tab's search | The label beside its control, in bold; the row keeps one line, its field taking the rest of it, and goes under the label on a phone |
 | `.split--wide-rail` | plates | The Mods tab and the mod search page | One column below 64rem; from there a 24rem rail (28rem in a 90rem container) beside the panels |
 | `.section-head--bare` | plates | The Mods tab's installed list | A title row with no band, the band's type kept; tighter on a phone |
 | `.split--halves` | plates | A new API token and how to use it | Two equal halves from a 60rem container |
@@ -5653,10 +5725,15 @@ rule stays in the page part.
 | `.badge--wrap` | messages | The save that loads next | The badge may wrap to the cell's width |
 | `.live-chip` | messages | The live world, in the page head | The active mark and the server's state as one bordered chip |
 | `.exchange-host--short` | forms | A world's side column | Set on the parent: the map string shows three lines and grows to its content on focus |
-| `.inline-row--one-line` | forms | A world's favorite name | One line from 40rem; wraps on a phone |
+| `.inline-row--one-line` | forms | A world's favorite name | One line from 40rem; wraps on a phone; its field takes the rest of the line, at no measure of its own |
 | `.inline-row--send` | forms | The Console, chat, bans and whitelist | The send button keeps its size beside the field |
-| `.facts--tiles` | plates | The server's status card | Facts as tiles that fill the row, two to a row in a 24rem container; small units |
-| `.facts--stats` | plates | The server's status card | Large figures two to a row, four in a 40rem facts block |
+| `.facts--tiles` | plates | The server's status card | Facts as tiles that fill the row, two to a row in a 24rem container; large values, a step smaller on a phone, a machine's words in mono, small units; from 64rem the term over its value |
+| `.facts--stats` | plates | The server's status card | Large figures two to a row, four in a 40rem facts block; a version or save reads as a value, not code |
+| `.facts--row` | plates | The worlds list, the webhooks | Values in the sans face at body size and normal weight; from 64rem the terms are for screen readers only and the values centre in the row |
+| `.facts--cells` | plates | API tokens | From a 52rem container the facts are cells in the card's first row: terms for screen readers only, values small at normal weight; how long ago a time was reads muted on a line of its own |
+| `.facts--cells-narrow` | plates | Users | The same cells from a 34rem container, at the card's own text size until 52rem, small from there |
+| `.disclosure--cell` | controls | A player's actions | A full-cell target with no face, the chevron at the cell's end |
+| `.disclosure--emergency` | controls | The Server page's Emergency actions | A small bordered button that turns the danger colour while open |
 | `.panel--inset` | plates | The Console's terminal | A panel set edge to edge into a card, with a slimmer block padding |
 | `.button--flush` | buttons | Copying the join address | A quiet button with no inline padding |
 | `.button--keep-room` | buttons | The chat's Jump to newest | Hidden, it keeps its room |
@@ -5666,6 +5743,7 @@ rule stays in the page part.
 | `.icon-buttons--joined` | buttons | The large view's zoom | Set on the parent: its icon buttons join into one bordered group |
 | `.icon-button--pill` | buttons | The large view's Starmap | An icon button carrying a word, as a pill as wide as its text |
 | `.message-host--compact` | messages | The large view's toast | Set on the parent: a message in a narrow large view drops its icon |
+| `.message-host--closable` | messages | The large view's toast | Set on the parent: the message's first line leaves room for a close button laid over its end |
 | `.working-host--bar` | messages | The preview's and the large view's redraw | Set on the parent: the working line keeps one line, the bar giving way first |
 | `.working-host--wrap` | messages | The preview's redraw | Set on the parent: the working words wrap |
 | `.working-host--clip` | messages | The large view's redraw | Set on the parent: the working words end in an ellipsis |
@@ -5674,6 +5752,14 @@ rule stays in the page part.
 | `.fields--mono` | forms | The map settings | Set on the parent: its fields of class `mono` read in the mono face |
 | `.stack-foot` | forms | Generate | Set on the form: under 30rem its foot's actions stack full width, and stop sticking on a short window |
 | `.title--quiet-ident` | messages | A webhook's title | Set on the title: its identifier reads muted, at normal weight |
+| `.badge--token` | messages | An API token in the audit log | No block padding; wraps to the cell where the table stacks; from 64rem one line to 14rem, ending in an ellipsis |
+| `.card--links` | plates | The live world's shortcuts | Draws its own frame with no padding, so link rows run edge to edge, with a rule between rows; two to a row from 100rem, with a rule between the columns; tiles with no card behind them on a phone |
+| `.setting-row--ruled` | forms | A mod's settings | A hairline above each row in a plate; its title reads as a heading |
+| `.setting-row__body--columns` | forms | A mod's settings | More room between fields on a phone; two 26rem columns from 80rem |
+| `.setting-row__body--values` | forms | A save's map settings | A tight list of values; three 18rem columns with `--columns` from 80rem |
+| `.field-host--dims` | forms | An autoplace control | Set on a fieldset: disabled, its fields' labels read muted |
+| `.field-host--short` | forms | A map settings group | Set on the parent: its fields' inputs are sized to 12 characters and never grow to the row |
+| `.field-host--tight` | forms | Generate, a mod's settings | Set on the parent: on a phone a field's label, legend and hints keep only the field's gap; a hint under a checkbox sits closer |
 
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
 so:
@@ -5693,13 +5779,11 @@ so:
 - Every file under `static/css/` is listed in `stylesheetParts`, and each is
   one block in its layer.
 - No rule in a page part restyles a shared component: a selector that ends
-  on a class a shared part defines, and sets a property, fails
-  (`TestPagePartsDoNotRestyleSharedComponents`). htmx's state classes
+  on a class a shared part defines, or whose subject has no class or id of
+  its own and sits right after such a class (`.card > p`), and sets a
+  property, fails (`TestPagePartsDoNotRestyleSharedComponents`). htmx's state classes
   (`htmx-request` and the like) name a state, not a component, so they do
-  not count. The 12 restyles that
-  predate the rule and are still there are listed in `pageRestylesToFix`
-  for #1017 (#1410 says what holds each); a stale entry fails,
-  so the list only shrinks.
+  not count. No page part has an exception.
 
 ## 12. Deliberately deferred
 

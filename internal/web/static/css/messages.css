@@ -342,6 +342,15 @@
   line-height: 1.45;
 }
 
+/* A tip of several paragraphs keeps them close. */
+.tip__text > p {
+  margin: 0;
+}
+
+.tip__text > p + p {
+  margin-block-start: var(--space-2);
+}
+
 .js-on .tip {
   display: inline-grid;
   flex: none;
@@ -704,6 +713,36 @@ td > .badge {
   white-space: normal;
 }
 
+/* An API token's name in the audit log's cell (SPEC 12.9): it wraps, to the
+   cell's width where the table stacks; from 64rem it keeps one line, ending in
+   an ellipsis, its full name in the title. */
+.badge.badge--token {
+  padding-block: 0;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 52rem) {
+  .badge.badge--token {
+    max-inline-size: 100%;
+  }
+}
+
+@media (min-width: 64rem) {
+  .badge.badge--token {
+    display: inline-block;
+    max-inline-size: 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    font-family: var(--font-sans);
+    font-weight: 500;
+  }
+}
+
 /* A message in a narrow host drops its icon (the large view's toast). */
 @container large-view (max-width: 47.99rem) {
   .message-host--compact .message {
@@ -713,6 +752,16 @@ td > .badge {
   .message-host--compact .message::before {
     display: none;
   }
+}
+
+/* Set on the parent: the message's first line leaves room at its end for a
+   close button laid over it (the large view's toast). */
+.message-host--closable .message > :first-child::before {
+  content: "";
+  float: inline-end;
+  inline-size: var(--target-min);
+  block-size: var(--target-min);
+  margin-inline-start: var(--space-2);
 }
 
 /* Where the working line sits in a row: one line, the bar giving way first

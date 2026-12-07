@@ -123,9 +123,9 @@
   <h2 id="mod-settings-map-heading">{{t "mods.settings.edit.map.heading"}}</h2>
   <p>{{t "mods.settings.edit.map.saved"}}</p>
   {{- range .Map}}
-  <div class="mod-settings-group setting-row"{{with .ID}} id="{{.}}" tabindex="-1"{{end}}>
+  <div class="mod-settings-group setting-row setting-row--ruled field-host--tight"{{with .ID}} id="{{.}}" tabindex="-1"{{end}}>
   <h3><span class="mod-name">{{template "mod-name" (modName .Mod .Title .Link)}}</span></h3>
-  <dl class="mod-settings-values setting-row__body">
+  <dl class="mod-settings-values setting-row__body setting-row__body--columns setting-row__body--values">
     {{- range .Fields}}
     <div>
       <dt{{with .LabelLang}} lang="{{.}}"{{end}}{{if .RawName}} class="ident" translate="no"{{end}}>{{if .RawName}}{{.Label}}{{else}}{{richLine .Label}}{{end}}</dt>
@@ -157,10 +157,10 @@
      control (DESIGN 7.2). Takes []SettingGroup. */}}
 {{define "modsettings-groups" -}}
 {{- range .}}
-<fieldset class="mod-settings-group setting-row"{{with .ID}} id="{{.}}" tabindex="-1"{{end}}>
+<fieldset class="mod-settings-group setting-row setting-row--ruled field-host--tight"{{with .ID}} id="{{.}}" tabindex="-1"{{end}}>
   {{- /* The legend names every control in the group, so it is the title alone; the portal link sits beside it, in the body, outside the legend. */}}
   <legend>{{template "mod-name" (modName .Mod .Title false)}}</legend>
-  <div class="setting-row__body">
+  <div class="setting-row__body setting-row__body--columns">
   {{- /* Why a mod nobody chose is installed, each parent linking to its group (SPEC 9.6). */}}
   {{- if not .Origin.IsZero}}
   <p class="hint mod-origin">{{msgHTML .Origin}}</p>

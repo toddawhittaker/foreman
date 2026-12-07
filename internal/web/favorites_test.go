@@ -320,10 +320,10 @@ func TestGenerateFromAFavoriteWritesSettingsAndOffersItsMods(t *testing.T) {
 	if !ok {
 		t.Fatalf("redirect %q, want the review page", loc)
 	}
-	// The review reads the mods and pinned versions from the favorite, so
-	// the address names the favorite alone (SPEC 17).
+	// The review reads the mods and pinned versions from the picks into a
+	// draft, so the address names the draft alone (SPEC 17, 14.10).
 	q := loc.Query()
-	if q.Get(favoriteQuery) != favID || len(q) != 2 {
+	if q.Get(draftField) == "" || len(q) != 2 {
 		t.Errorf("review query %v", q)
 	}
 	if l := len(rec.Header().Get("Location")); l > maxAddress {
@@ -409,8 +409,8 @@ func TestGenerateFromAFavoriteOnAnotherLineLetsTheReviewPick(t *testing.T) {
 		t.Fatalf("status %d:\n%s", rec.Code, rec.Body.String())
 	}
 	loc, _ := url.Parse(rec.Header().Get("Location"))
-	if q := loc.Query(); q.Get(favoriteQuery) != favID || len(q) != 2 {
-		t.Errorf("review query %v, want the favorite alone", q)
+	if q := loc.Query(); q.Get(draftField) == "" || len(q) != 2 {
+		t.Errorf("review query %v, want a draft alone", q)
 	}
 	// On another line Generate saves the names without pins, and the
 	// review reads the picks: each mod gets the newest that fits.

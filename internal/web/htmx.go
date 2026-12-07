@@ -1,7 +1,9 @@
 package web
 
 import (
+	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/toddawhittaker/foreman/internal/modsettings"
@@ -23,6 +25,61 @@ func goOn(w http.ResponseWriter, r *http.Request, to string) {
 		return
 	}
 	http.Redirect(w, r, to, http.StatusSeeOther) //nolint:gosec // a local path Foreman built
+}
+
+// goToPlan sends the browser to a mods plan page. The review page works a
+// plan out only for a request another site cannot make, and over plain
+// HTTP a browser marks none, so a 303 would land on its "Show the plan"
+// button (SPEC 14.7, 14.10). An htmx request gets HX-Location instead:
+// htmx asks for the plan itself, with HX-Request, draws it as the whole
+// page and puts its address in the bar. Any other request gets the 303.
+func goToPlan(w http.ResponseWriter, r *http.Request, to string) {
+	if !isHTMX(r) {
+		http.Redirect(w, r, to, http.StatusSeeOther) //nolint:gosec // a local path Foreman built
+		return
+	}
+	loc, err := json.Marshal(map[string]string{"path": to, "target": "body", "swap": planSwap})
+	if err != nil {
+		http.Redirect(w, r, to, http.StatusSeeOther) //nolint:gosec // a local path Foreman built
+		return
+	}
+	w.Header().Set("HX-Location", string(loc))
+	w.WriteHeader(http.StatusOK)
+}
+
+// planSwap is how htmx draws the plan page from another page: the whole of
+// its <body> for this one's, from the top of the window, as a page load
+// does, so the top bar, the status strip and its stream, the menus' return
+// addresses and the title are the plan's own (SPEC 16.3). A link into the
+// plan writes the same: components.html's "plan-link-attrs", inside the
+// link's tag, gives it hx-get equal to its href, as over plain HTTP the
+// review page works a plan out at once only for an htmx request (SPEC
+// 14.7, 14.10), with this swap through the planSwap template function,
+// and data-plan-link, which has swap.js keep the link busy while the plan
+// loads (DESIGN 7.1). html/template escapes the address in the tag's
+// context. A post whose answer is goToPlan's writes "plan-post-attrs".
+const planSwap = "innerHTML show:window:top"
+
+// planRetryID is the id of the review page's Try again, which draws the
+// page again in place of itself; modplan.html writes it through the
+// planRetryID template function.
+const planRetryID = "plan-retry"
+
+// arrived reports whether r is htmx bringing a page in from a link or a
+// post of another page, or from the page's own Try again, so focus starts
+// at its heading. A post of the page that lands on it again, such as a zip
+// upload, keeps its own focus (swap.js).
+func arrived(r *http.Request) bool {
+	// A link's or a post's answer drawn whole has no HX-Target, as <body>
+	// has no id; the "Show the plan" button swaps <main>.
+	if t := r.Header.Get("HX-Target"); !isHTMX(r) || t != "" && t != "main" {
+		return false
+	}
+	if r.Header.Get("HX-Trigger") == planRetryID {
+		return true
+	}
+	from, err := url.Parse(r.Header.Get("HX-Current-URL"))
+	return err != nil || from.Path != r.URL.Path
 }
 
 // worldActivityID is the id of the activity block on the World page

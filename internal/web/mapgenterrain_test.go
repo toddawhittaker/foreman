@@ -156,7 +156,7 @@ func TestTerrainFieldsSitOnTheTerrainTab(t *testing.T) {
 		t.Error("map type is not a plain field")
 	}
 	for _, want := range []string{`<option value="elevation_island">Island elevation</option>`,
-		`data-disables="mg-nauvis-iron-ore"`, `<fieldset class="autoplace" id="mg-nauvis-iron-ore">`,
+		`data-disables="mg-nauvis-iron-ore"`, `<fieldset class="autoplace field-host--dims" id="mg-nauvis-iron-ore">`,
 		`<input type="hidden" name="mg.nauvis.iron-ore.on" value="off">`, `>Moisture</legend>`, `>Terrain type</legend>`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("partial lacks %s", want)

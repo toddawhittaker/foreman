@@ -135,7 +135,7 @@ func wantCrashedEvil(t *testing.T, body, id string) {
 	}
 	box := body[i:]
 	box = box[:strings.Index(box, "</div>")]
-	remove := `<a href="` + html.EscapeString(kindPlanPath(id, mods.KindRemove, "evil")) + `" id="newmap-builtin-remove">`
+	remove := builtinRemove(t, box, kindPlanPath(id, mods.KindRemove, "evil"))
 	for _, want := range []string{
 		`<span class="ident" translate="no">` + esc + `</span> failed`,
 		remove + `Remove <span class="ident" translate="no">` + esc + `</span></a>`,
@@ -147,6 +147,20 @@ func wantCrashedEvil(t *testing.T, body, id string) {
 	if strings.Contains(body, evilTitle) {
 		t.Error("the mod's title is on the page unescaped")
 	}
+}
+
+// builtinRemove checks that step 3's Remove link in box goes to href and
+// opens the plan with htmx, as over plain HTTP the review page works a plan
+// out at once only for an htmx request (SPEC 14.10), and returns its start
+// tag as drawn.
+func builtinRemove(t *testing.T, box, href string) string {
+	t.Helper()
+	links, _ := planEntries(box)
+	if len(links) != 1 || links[0]["id"] != "newmap-builtin-remove" || links[0]["href"] != href {
+		t.Fatalf("step 3's Remove is %v, want one link to %s:\n%s", links, href, box)
+	}
+	wantPlanEntriesSwap(t, "step 3's Remove", box)
+	return entryTagRe.FindString(box[strings.Index(box, `<a href="`+html.EscapeString(href)+`" id="newmap-builtin-remove"`):])
 }
 
 // SPEC 5.6, 8.7, 14.6: step 3 names the crashed mod by its title, escaped,
@@ -195,7 +209,7 @@ func TestNewMapNamesTheControlStageMod(t *testing.T) {
 			}
 			box := body[i:]
 			box = box[:strings.Index(box, "</div>")]
-			remove := `<a href="` + html.EscapeString(kindPlanPath(id, mods.KindRemove, "even-distribution")) + `" id="newmap-builtin-remove">`
+			remove := builtinRemove(t, box, kindPlanPath(id, mods.KindRemove, "even-distribution"))
 			for _, want := range []string{
 				`<span class="ident" translate="no">Even Distribution</span> failed`,
 				remove + `Remove <span class="ident" translate="no">Even Distribution</span></a>`,
@@ -205,5 +219,26 @@ func TestNewMapNamesTheControlStageMod(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// STACK, "Server-rendered pages": step 3's Remove links into the mods plan,
+// which htmx draws in place of the whole page without loading the plan
+// page's scripts, so step 3 loads them, both as it first loads and once its
+// form is in.
+func TestNewMapLoadsThePlanScripts(t *testing.T) {
+	hn := newGenerateHarness(t, nil)
+	c := hn.signIn()
+	id := newMapWorld(t, hn, c)
+	crashedWorld(t, hn, id)
+	for what, body := range map[string]string{
+		"the page":      getLong(hn, newMapPath(id), c).Body.String(),
+		"its form part": newMapFormPage(hn, id, c).Body.String(),
+	} {
+		for _, script := range []string{"dropzone.js", "modsearch.js", "listmotion.js"} {
+			if !strings.Contains(body, `<script src="`+PathStatic+script+"?v=") {
+				t.Errorf("%s does not load the plan's %s", what, script)
+			}
+		}
 	}
 }

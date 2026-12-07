@@ -92,6 +92,8 @@ const (
 	shownField         = "shown"
 	versionPrefix      = "version-"
 	draftField         = "draft"
+	// askQueryField carries the address's query in the button's post.
+	askQueryField = "q"
 )
 
 var planKinds = []mods.Kind{mods.KindInstall, mods.KindUpdate, mods.KindSync, mods.KindEnable, mods.KindDisable, mods.KindRemove, mods.KindUpload}
@@ -207,9 +209,12 @@ type ModPlanPage struct {
 	// again from the saved picks.
 	Draft     string
 	DraftLost bool
-	// RetryTo is where Try again goes when it is not the draft, as on a
-	// refused cross-site request, which makes no draft.
-	RetryTo string
+	// AskFirst says the request may have been another site's, so no plan
+	// was worked out and the page offers a button that posts for it;
+	// AskQuery is the address's query the button posts, empty when it is
+	// too long to have come from Foreman's own link (SPEC 14.7).
+	AskFirst bool
+	AskQuery string
 	// ConfirmErrors are unticked "continue without" boxes, by mod name.
 	ConfirmErrors map[string]i18n.Msg
 	Busy          i18n.Msg
@@ -224,6 +229,11 @@ type ModPlanPage struct {
 	// Redraw says a script asked for the plan after a change on the page:
 	// the plan is announced and focus stays where it was (WCAG 4.1.3).
 	Redraw bool
+	// Arrived says a link or a post of another page brought the plan in
+	// with htmx, which swaps the whole <body> without loading a page, so
+	// focus goes to the heading, as a screen reader would start at a new
+	// page (WCAG 2.4.3).
+	Arrived bool
 	// Generated says the world was just made from a favorite, whose mods
 	// this plan installs (SPEC 5.12).
 	Generated bool
@@ -282,13 +292,14 @@ func (p ModPlanPage) RemovePath(name string) string {
 // try again.
 func (p ModPlanPage) DraftPath() string { return draftPath(p.World.ID, p.Draft) }
 
-// RetryPath is where Try again goes.
-func (p ModPlanPage) RetryPath() string {
-	if p.RetryTo != "" {
-		return p.RetryTo
-	}
-	return p.DraftPath()
+// HeadFocus says the heading takes focus: the page was brought in by
+// another page's link and no message of it takes focus first.
+func (p ModPlanPage) HeadFocus() bool {
+	return p.Arrived && !p.Redraw && !p.Changed && !p.hasErrors()
 }
+
+// AskPath is where the button of a page that asked first posts.
+func (p ModPlanPage) AskPath() string { return worldURL(PathModPlanOpen, p.World.ID) }
 
 // maxAddress is the longest address Foreman builds (SPEC 17).
 const maxAddress = 512

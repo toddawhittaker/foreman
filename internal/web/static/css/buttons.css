@@ -135,7 +135,7 @@
 }
 
 .button:disabled,
-.button[aria-disabled="true"],
+.button[aria-disabled="true"]:not([aria-busy="true"]),
 .button:disabled:hover {
   background: transparent;
   color: var(--color-text);
@@ -146,32 +146,21 @@
   transform: none;
 }
 
-/* Busy is not disabled: a turning ring before the words, not unavailable
-   colours. The words stay, so the button still says what is running, and
+/* Busy is not unavailable: a turning ring before the words, in the button's
+   own colours. The words stay, so the button still says what is running, and
    under reduced motion the ring stands still as a three-quarter ring, as the
-   starting badge does (DESIGN 7.1, 7.5, "Motion"). */
-.button[aria-busy="true"],
-.button[aria-busy="true"]:disabled,
-.button[aria-busy="true"]:disabled:hover {
-  opacity: 1;
+   starting badge does (DESIGN 7.1, 7.5, "Motion"). A busy button is
+   aria-disabled too (swap.js), which the unavailable look above leaves out.
+   Every button that waits takes it, the user menu's theme and language
+   buttons too, and so does a link into the mods plan while the plan loads. */
+:is(.button, button, a[data-plan-link])[aria-busy="true"] {
   cursor: progress;
   transform: none;
 }
 
-.button--primary[aria-busy="true"]:disabled {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  border-color: var(--color-primary-edge);
-}
-
-.button:not(.button--primary)[aria-busy="true"]:disabled {
-  background: var(--color-raised);
-  color: var(--color-heading);
-}
-
 /* The ring takes an icon's place and size, so a button with an icon keeps its
    size; the icon's paint goes, wherever it was set. */
-.button[aria-busy="true"]::before {
+:is(.button, button, a[data-plan-link])[aria-busy="true"]::before {
   content: "";
   flex: none;
   background: none !important;
@@ -182,7 +171,9 @@
   animation: spin 0.8s linear infinite;
 }
 
-:where(.button[aria-busy="true"])::before {
+:where(:is(.button, button, a[data-plan-link])[aria-busy="true"])::before {
+  display: inline-block;
+  vertical-align: middle;
   inline-size: 1rem;
   block-size: 1rem;
 }
@@ -193,14 +184,40 @@
    ring is smaller here and sits a space-1 from the words, so the room is 1rem
    and an ordinary button keeps half its padding. Important, so a page's own
    padding for the button gives way while it is busy. */
-.button[aria-busy="true"][data-busy-room] {
+:is(.button, button, a[data-plan-link])[aria-busy="true"][data-busy-room] {
   padding-inline: max(0px, calc(var(--busy-pad-start) - var(--space-2))) max(0px, calc(var(--busy-pad-end) - var(--space-2))) !important;
 }
 
-.button[aria-busy="true"][data-busy-room]::before {
+:is(.button, button, a[data-plan-link])[aria-busy="true"][data-busy-room]::before {
   inline-size: 0.75rem;
   block-size: 0.75rem;
   margin-inline-end: calc(var(--space-1) - var(--busy-gap));
+}
+
+/* A plain link, such as a failure's "Try again" in its sentence, or a button
+   drawn as bare words, has no padding to give, and a ring beside it would
+   widen it and could wrap its line, moving the buttons under it (DESIGN
+   7.1). swap.js marks it data-busy-bare, and it draws no ring: it takes a
+   2 px dotted underline in its full text colour, which draws below the line
+   and takes no room, on a link the page draws with no underline too, and
+   the accent tint behind its words, which a keyboard user zoomed in on the
+   link sees at once; a background takes no room either. The pointer shows
+   progress, and a wait past a second says "Working". The text keeps its
+   colour, which is at least 5.4:1 on the tint in both themes, the link
+   colour the lowest. Important, so a page's own link style, such as a
+   mod's title, gives way while it is busy. */
+:is(.button, button, a[data-plan-link])[aria-busy="true"][data-busy-bare]::before {
+  content: none;
+}
+
+:is(a, button)[aria-busy="true"][data-busy-bare] {
+  cursor: progress;
+  text-decoration-line: underline !important;
+  text-decoration-style: dotted !important;
+  text-decoration-thickness: 2px !important;
+  text-decoration-color: currentColor !important;
+  text-underline-offset: 0.2em;
+  background-color: var(--color-accent-bg) !important;
 }
 
 [aria-busy="true"] .button:disabled {
@@ -258,7 +275,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button[aria-busy="true"]::before {
+  :is(.button, button, a[data-plan-link])[aria-busy="true"]::before {
     animation: none !important;
   }
 }
@@ -403,16 +420,33 @@ td > a:not(.button) {
 
   .button--primary,
   .button--primary:hover,
-  .button--primary[aria-busy="true"],
-  .button--primary[aria-busy="true"]:disabled {
+  .button--primary[aria-busy="true"] {
     color: ButtonText;
   }
 
-  /* The ring is a border, kept in the button's text colour with its gap, so
-     it shows beside the words, never under them. */
-  .button[aria-busy="true"]::before {
+  /* The bare busy underline is drawn in the system colour of the words it
+     marks, as the ring is. */
+  a[aria-busy="true"][data-busy-bare] {
+    text-decoration-color: LinkText !important;
+  }
+
+  button[aria-busy="true"][data-busy-bare] {
+    text-decoration-color: ButtonText !important;
+  }
+
+  /* The ring is a border, kept in the colour of the words beside it with its
+     gap, so it shows beside them, never under them: ButtonText on a button
+     and on a primary link, whose words are ButtonText above, LinkText on any
+     other link. The ring opts out of forced colours, so it names the system
+     colour itself: its currentColor would be the page's own colour. */
+  :is(.button, button, a[data-plan-link])[aria-busy="true"]::before {
     forced-color-adjust: none;
     border-color: ButtonText;
+    border-inline-end-color: transparent;
+  }
+
+  a:is(.button, [data-plan-link]):not(.button--primary)[aria-busy="true"]::before {
+    border-color: LinkText;
     border-inline-end-color: transparent;
   }
 }
