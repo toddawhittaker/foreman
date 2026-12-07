@@ -118,97 +118,68 @@ func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOpt
 // while the stop holds it. A Start waiting on a lock some other operation
 // holds is not ended: that operation, not a start, keeps the stop out, so
 // the stop is refused as busy having done nothing, and audits nothing. Nor
-// is a start that is over: it has let go of the lock, or was refused it,
-// so the stop waits for it to return and stops what it left, as any stop.
+// is a start that is over: its game answers over RCON, or it has let go
+// of the lock, or was refused it, so the stop waits for it to return and
+// stops what it left, as any stop.
 func (c *Controller) lockForStop(ctx context.Context, id string, by Actor) (unlock func(), target string, ended bool, err error) {
 	cause := &StartError{Kind: StartStopAsked}
-	// askEnd audits the stop, once, and ends start s without waiting for it.
-	askEnd := func(s *startAsk) error {
-		if !ended {
-			if err := c.audit(ctx, by, AuditStop, s.game, ""); err != nil {
-				return err
-			}
-		}
-		ended = true
-		s.cancel(cause)
-		return nil
-	}
 	for {
 		w := c.world(id)
 		// The lock is tried as Lock tries it, save reads ended first (SPEC
-		// 8.16), but under w.mu: a start takes and lets go of it under w.mu
-		// too, marking whether it holds it, so what is read here is true of
-		// the lock as tried.
+		// 8.16), but under w.mu: a start takes and lets go of it, and marks
+		// itself over, under w.mu too, so what is read here is true of the
+		// lock as tried, and a start is ended in the same step as the stop
+		// decides it is not over.
 		endReads := c.beginStartSaveCopies(id)
 		w.mu.Lock()
-		unlock, err := c.worlds.LockBackground(id)
+		unlock, err = c.worlds.LockBackground(id)
 		s := w.start
-		holds := s != nil && s.locked
-		over := s != nil && s.over
+		// The start holds the lock, or has not taken it and now cannot.
+		ours := s != nil && (err == nil || errors.Is(err, world.ErrBusy) && s.locked)
+		ends := ours && !s.over
 		var endErr error
-		if err == nil && s != nil && !over {
-			// A start that has not taken the lock, and now cannot. It is
-			// ended in the same step as the lock is taken, so a start
-			// refused the lock by this stop finds itself ended by it and
-			// reports the stop, never busy (SPEC 7.6).
-			endErr = askEnd(s)
+		if ends {
+			// A start refused the lock by this stop finds itself ended by
+			// it and reports the stop, never busy (SPEC 7.6).
+			if !ended {
+				endErr = c.audit(ctx, by, AuditStop, s.game, "")
+			}
+			if endErr == nil {
+				ended = true
+				s.cancel(cause)
+			}
 		}
 		w.mu.Unlock()
 		endReads()
 		switch {
-		case err == nil && over:
-			// A start that has let go of the lock, or was refused it, and
-			// not yet returned: it is finished, so the stop ends nothing
-			// and audits nothing for it. It goes on once the start has
-			// returned, with the world whose game it started.
-			if c.stopWaitsOnStart != nil {
-				c.stopWaitsOnStart()
-			}
-			select {
-			case <-s.done:
-			case <-ctx.Done():
-				unlock()
-				return nil, id, ended, ctx.Err()
-			}
-			if s.game != id {
-				unlock()
-				id = s.game
-				continue
-			}
-			return unlock, id, ended, nil
-		case err == nil && s != nil:
-			// The start ended above: wait for it to return.
-			if c.stopEndsStart != nil {
-				c.stopEndsStart()
-			}
-			if endErr == nil {
-				endErr = s.end(ctx, cause)
-			}
-			if endErr != nil {
-				unlock()
-				return nil, id, ended, endErr
-			}
-			if s.game != id {
-				// A switch's start step, asked of both its worlds: the stop
-				// goes on with the world whose game it started.
-				unlock()
-				id = s.game
-				continue
-			}
-			return unlock, id, ended, nil
-		case err == nil:
-			return unlock, id, ended, nil
-		case !errors.Is(err, world.ErrBusy) || !holds:
+		case !ours && err != nil:
 			// Something other than a start holds the lock.
 			return nil, id, ended, err
+		case !ours:
+			return unlock, id, ended, nil
+		case ends && c.stopEndsStart != nil:
+			c.stopEndsStart()
+		case !ends && c.stopWaitsOnStart != nil:
+			// A start that is over and not yet returned: the stop ends
+			// nothing and audits nothing for it.
+			c.stopWaitsOnStart()
 		}
-		// A start holds the lock: end it, then take the lock it lets go of,
-		// of the world whose game it starts.
-		if err := askEnd(s); err != nil {
-			return nil, id, ended, err
+		if endErr == nil {
+			endErr = s.wait(ctx)
 		}
-		if err := s.end(ctx, cause); err != nil {
-			return nil, id, ended, err
+		if endErr != nil {
+			if unlock != nil {
+				unlock()
+			}
+			return nil, id, ended, endErr
+		}
+		// The start has returned. The stop goes on with the world whose
+		// game it started: a switch's start step is asked of both worlds.
+		if unlock != nil && s.game == id {
+			return unlock, id, ended, nil
+		}
+		if unlock != nil {
+			unlock()
 		}
 		id = s.game
 	}
