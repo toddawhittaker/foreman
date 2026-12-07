@@ -312,6 +312,9 @@ type Controller struct {
 	// has let go of the world's lock, before it is no longer asked (see
 	// releaseStart). Only tests set it, to hold the start there.
 	beforeStartReleased func()
+	// stopWaitsOnStart runs as a stop waits for a start that is over to be
+	// released (see lockForStop). Only tests set it.
+	stopWaitsOnStart func()
 	// crashSettle is how long a crash event waits for its reason to reach
 	// the log; zero means two polls.
 	crashSettle time.Duration
