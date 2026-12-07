@@ -20,7 +20,6 @@ import (
 	"github.com/toddawhittaker/foreman/internal/rcon"
 	"github.com/toddawhittaker/foreman/internal/secret"
 	"github.com/toddawhittaker/foreman/internal/store"
-	"github.com/toddawhittaker/foreman/internal/telemetry"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -1316,7 +1315,7 @@ func IsRefusal(err error) bool {
 // checkFailed handles an error from the checks a start, restart or switch
 // runs before it does anything. A refusal is recorded as such, the pre-start
 // check's among them; any other error is audited as the action itself,
-// which then failed.
+// which then failed. The caller's preOp counts it.
 func (c *Controller) checkFailed(ctx context.Context, by Actor, action, id, detail string, err error) error {
 	if _, ok := errors.AsType[*PrecheckError](err); ok && !IsRefusal(err) {
 		err = Refusal(err)
@@ -1324,7 +1323,6 @@ func (c *Controller) checkFailed(ctx context.Context, by Actor, action, id, deta
 	if IsRefusal(err) {
 		return c.refused(ctx, by, action, id, detail, err)
 	}
-	c.countEarlyEnd(action, id, telemetry.ResultFailed)
 	if aerr := c.audit(ctx, by, action, id, detail); aerr != nil {
 		// Only the audit fault is returned, so the check's own is logged.
 		c.log.Error("a check before the action failed, and so did its audit entry", "world", id, "action", action, "error", err)
@@ -1336,14 +1334,14 @@ func (c *Controller) checkFailed(ctx context.Context, by Actor, action, id, deta
 // refused records a start, restart or switch that the checks refused before
 // anything was done: one log line and one audit entry, each with the
 // reason, under the action's own refused name (SPEC 12.9). The reason is the
-// refusal's text, which names problems and never a secret. It returns err.
+// refusal's text, which names problems and never a secret. It returns err;
+// the caller's preOp counts it.
 func (c *Controller) refused(ctx context.Context, by Actor, action, id, detail string, err error) error {
 	reason := err.Error()
 	if detail != "" {
 		reason = detail + ": " + reason
 	}
 	c.log.Warn(action+" refused", "world", id, "user", by.Username, "token", by.Token, "reason", reason)
-	c.countEarlyEnd(action, id, telemetry.ResultRefused)
 	if aerr := c.audit(ctx, by, refusedActions[action], id, reason); aerr != nil {
 		c.log.Error("could not record the refusal in the audit log", "world", id, "action", action, "error", aerr)
 	}

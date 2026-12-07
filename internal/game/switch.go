@@ -11,7 +11,6 @@ import (
 
 	"github.com/toddawhittaker/foreman/internal/docker"
 	"github.com/toddawhittaker/foreman/internal/store"
-	"github.com/toddawhittaker/foreman/internal/telemetry"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
 
@@ -202,21 +201,23 @@ func switchSteps(plan SwitchPlan, opts StartOptions, start bool) [][]string {
 // busy until it ends; a forced stop on either interrupts it. It can take
 // StartTimeout after the stop; run it with a context that outlives the
 // request.
-func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop StopOptions, opts StartOptions, start bool) error {
+func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop StopOptions, opts StartOptions, start bool) (err error) {
+	pre := switchPreOp(to, start)
+	defer pre.count(&err)
 	if c.switches == nil {
-		return countSwitchBeforeOp(to, start, ErrSwitchUnavailable)
+		return ErrSwitchUnavailable
 	}
 	if from == to {
-		return countSwitchBeforeOp(to, start, ErrSwitchSame)
+		return ErrSwitchSame
 	}
 	countdown, err := stopCountdown(stop)
 	if err != nil {
-		return countSwitchBeforeOp(to, start, err)
+		return err
 	}
 	c.warmNewMapCatalogue(ctx, to)
 	unlock, err := c.lockWorlds(from, to)
 	if err != nil {
-		return countSwitchBeforeOp(to, start, err)
+		return err
 	}
 	defer unlock()
 	if !start {
@@ -225,24 +226,25 @@ func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop
 	plan, err := c.planSwitch(ctx, from, to, start)
 	detail := switchDetail(from, to, plan, opts, start)
 	if err != nil {
-		return countSwitchStart(to, start, c.checkFailed(ctx, by, AuditSwitch, from, detail, err))
+		return c.checkFailed(ctx, by, AuditSwitch, from, detail, err)
 	}
 	opts.running = plan.Running
 	if start {
 		if err := c.allowStart(plan.Check, opts); err != nil {
-			return countSwitchStart(to, start, c.checkFailed(ctx, by, AuditSwitch, from, detail, err))
+			return c.checkFailed(ctx, by, AuditSwitch, from, detail, err)
 		}
 	}
 	// Compared before the stop; the check after the snapshots does not.
 	opts.confirmed = true
 	opts.carryPortal(plan.Check)
 	if err := c.audit(ctx, by, AuditSwitch, from, detail); err != nil {
-		return countSwitchBeforeOp(to, start, err)
+		return err
 	}
 	ws := []*worldRun{c.world(from), c.world(to)}
 	slices.SortFunc(ws, func(a, b *worldRun) int { return strings.Compare(a.id, b.id) })
 	op := newOperation(AuditSwitch, switchSteps(plan, opts, start)...)
 	op.Switch = &SwitchInfo{From: from, To: to}
+	pre.began = true
 	ctx, o := c.beginOpOn(ctx, ws, op)
 	if plan.Download {
 		if err := c.downloadStep(ctx, o, plan.Image); err != nil {
@@ -274,7 +276,9 @@ func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop
 // changes nothing else.
 func (c *Controller) RefuseSwitch(ctx context.Context, from, to string, by Actor, plan SwitchPlan) {
 	detail := switchDetail(from, to, plan, StartOptions{}, true)
-	_ = countSwitchStart(to, true, c.refused(ctx, by, AuditSwitch, from, detail, Refusal(&PrecheckError{Check: plan.Check})))
+	err := c.refused(ctx, by, AuditSwitch, from, detail, Refusal(&PrecheckError{Check: plan.Check}))
+	pre := switchPreOp(to, true)
+	pre.count(&err)
 }
 
 // downloadStep downloads the game image ref as the operation's download
@@ -475,24 +479,12 @@ func unfinishedStep(last, fromName, toName string) string {
 	return "step " + last
 }
 
-// countSwitchBeforeOp counts a switch that returned err before its
-// operation began and before checkFailed counted it, as countBeforeOp
-// counts the other actions, with the start of to it would have made (SPEC
-// 7.13, 24.6). It returns err.
-func countSwitchBeforeOp(to string, start bool, err error) error {
-	result := telemetry.ResultOf(err, refusedBeforeOp)
-	countNoOp(AuditSwitch, to, result)
+// switchPreOp is the preOp of a switch to to, which counts the start of to
+// when the switch would start it.
+func switchPreOp(to string, start bool) preOp {
+	pre := preOp{action: AuditSwitch}
 	if start {
-		telemetry.GameStart(to, result)
+		pre.starts = to
 	}
-	return err
-}
-
-// countSwitchStart counts a switch that would have started to, ended by its
-// checks before it began (SPEC 7.13, 24.6), and returns err.
-func countSwitchStart(to string, start bool, err error) error {
-	if start {
-		telemetry.GameStart(to, telemetry.ResultOf(err, IsRefusal))
-	}
-	return err
+	return pre
 }

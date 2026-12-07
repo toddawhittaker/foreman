@@ -46,30 +46,28 @@ func (o *opRun) startsWorld() (string, bool) {
 	return "", false
 }
 
-// countEarlyEnd records any action in opNames that its checks ended
-// before any operation began, as refused or failed (SPEC
-// 7.13). One the operation itself ended is counted by opRun.end instead.
-// It took no time worth timing, so its duration is 0. A switch's start is
-// counted by Switch, which knows the world it would start.
-func (c *Controller) countEarlyEnd(action, id string, result telemetry.Result) {
-	w := c.world(id)
-	w.mu.Lock()
-	inOp := w.opRun != nil
-	w.mu.Unlock()
-	if inOp {
-		return
-	}
-	countNoOp(action, id, result)
+// preOp counts an action that returns before its operation began, by its
+// checks or a fault, once and with a duration of 0, as refused or failed
+// (SPEC 7.13, 24.6). Each entry point defers count on its named error and
+// sets began as its operation begins; from then the operation counts
+// itself (opRun.count).
+type preOp struct {
+	action string
+	starts string // the world whose start the action would make, or ""
+	began  bool
 }
 
-// countBeforeOp records any action in opNames that returned err before
-// its operation began, and before refused or checkFailed counted it
-// (SPEC 7.13, 24.6): a busy world, one that is not the active world, or
-// a restore's or rollback's own checks. Each is a
-// check that changed nothing, so it counts as refused, as IsRefusal's
-// refusals do; any other error, such as a disk fault, as failed.
-func countBeforeOp(action, id string, err error) {
-	countNoOp(action, id, telemetry.ResultOf(err, refusedBeforeOp))
+func (p *preOp) count(err *error) {
+	if p.began {
+		return
+	}
+	result := telemetry.ResultOf(*err, refusedBeforeOp)
+	if op, ok := opNames[p.action]; ok {
+		telemetry.ObserveOperation(op, result, 0)
+	}
+	if p.starts != "" {
+		telemetry.GameStart(p.starts, result)
+	}
 }
 
 // RefusedBeforeOp reports whether err, from an action, means a check
@@ -98,15 +96,4 @@ func RefusedBeforeOp(err error) bool {
 // leaves it out.
 func refusedBeforeOp(err error) bool {
 	return errors.Is(err, ErrCancelled) || RefusedBeforeOp(err)
-}
-
-// countNoOp records an action that ended before any operation began. It
-// took no time worth timing, so its duration is 0.
-func countNoOp(action, id string, result telemetry.Result) {
-	if op, ok := opNames[action]; ok {
-		telemetry.ObserveOperation(op, result, 0)
-	}
-	if action == AuditStart || action == AuditRestart {
-		telemetry.GameStart(id, result)
-	}
 }

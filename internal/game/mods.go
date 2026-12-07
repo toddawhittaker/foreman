@@ -99,21 +99,20 @@ type ModOp struct {
 // world.ErrModsChanged, both before the stop. The pre-start check's problems, after the change, are a
 // *PrecheckError and the change failing; the world then stays stopped with
 // the snapshot to undo. Run it with a context that outlives the request.
-func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModOp, stop StopOptions) error {
+func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModOp, stop StopOptions) (err error) {
+	pre := preOp{action: AuditMods}
+	defer pre.count(&err)
 	countdown, err := stopCountdown(stop)
 	if err != nil {
-		countBeforeOp(AuditMods, id, err)
 		return err
 	}
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
-		countBeforeOp(AuditMods, id, err)
 		return err
 	}
 	defer unlock()
 	meta, err := c.readMeta(id)
 	if err != nil {
-		countBeforeOp(AuditMods, id, err)
 		return err
 	}
 	// Whatever the outcome, no staged file outlives the operation; the
@@ -134,7 +133,6 @@ func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModO
 		return c.refused(ctx, by, AuditMods, id, detail, Refusal(world.ErrNewerFormat))
 	}
 	if got, err := c.worlds.ModsFingerprint(id); err != nil {
-		countBeforeOp(AuditMods, id, err)
 		return err
 	} else if got != op.Fingerprint {
 		return c.refused(ctx, by, AuditMods, id, detail, world.ErrModsChanged)
@@ -147,9 +145,9 @@ func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModO
 		return c.refused(ctx, by, AuditMods, id, detail, ErrNoModFetcher)
 	}
 	if err := c.audit(ctx, by, AuditMods, id, detail); err != nil {
-		countBeforeOp(AuditMods, id, err)
 		return err
 	}
+	pre.began = true
 	ctx, run := c.beginOpOn(ctx, []*worldRun{c.world(id)}, newOperation(AuditMods, modSteps...))
 	staged, err := c.modsLocked(ctx, run, by, op, countdown)
 	// The downloads' staged files go too, whatever the outcome.

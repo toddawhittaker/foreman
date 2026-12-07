@@ -302,13 +302,8 @@ func (c *Controller) RestoreDeleted(ctx context.Context, id string, by Actor, na
 }
 
 func (c *Controller) restore(ctx context.Context, id string, by Actor, name string, stop StopOptions, deletedOnly bool) (_ world.Snapshot, err error) {
-	began := false
-	defer func() {
-		// The operation counts itself once it has begun (SPEC 24.6).
-		if !began {
-			countBeforeOp(AuditRestore, id, err)
-		}
-	}()
+	pre := preOp{action: AuditRestore}
+	defer pre.count(&err)
 	countdown, err := stopCountdown(stop)
 	if err != nil {
 		return world.Snapshot{}, err
@@ -358,8 +353,8 @@ func (c *Controller) restore(ctx context.Context, id string, by Actor, name stri
 	if err := c.audit(ctx, by, AuditRestore, id, detail); err != nil {
 		return world.Snapshot{}, err
 	}
+	pre.began = true
 	ctx, o := c.beginOp(ctx, c.world(id), AuditRestore, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
-	began = true
 	before, err := c.restoreLocked(ctx, o, by, name, countdown)
 	return before, o.end(err)
 }

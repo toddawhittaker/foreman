@@ -111,13 +111,14 @@ func (o StartOptions) auditDetail() string {
 // that outlives the request. A refusal by the pre-start check is a
 // *PrecheckError. A stop asked from the moment the start is asked ends it
 // (see askStart).
-func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartOptions) error {
+func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartOptions) (err error) {
+	pre := preOp{action: AuditStart, starts: id}
+	defer pre.count(&err)
 	// A start cancels any save read of the world, and keeps new ones from
 	// beginning, before it takes the lock a read may be holding (SPEC 8.16).
 	defer c.beginStartSaveCopies(id)()
 	ctx, asked, err := c.askStart(ctx, id)
 	if err != nil {
-		countBeforeOp(AuditStart, id, err)
 		return err
 	}
 	defer asked()
@@ -127,26 +128,22 @@ func (c *Controller) Start(ctx context.Context, id string, by Actor, opts StartO
 	c.warmNewMapCatalogue(ctx, id)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
-		countBeforeOp(AuditStart, id, err)
 		return err
 	}
 	defer unlock()
 	if ctx.Err() != nil {
 		// A stop came first: nothing was done.
-		err := stopAsked(ctx, ctx.Err())
-		countBeforeOp(AuditStart, id, err)
-		return err
+		return stopAsked(ctx, ctx.Err())
 	}
-	// checkStartable counts its own refusal.
 	if err := c.checkStartable(ctx, by, AuditStart, id); err != nil {
 		return err
 	}
 	if err := c.checkActive(ctx, id); err != nil {
-		countBeforeOp(AuditStart, id, err)
 		return err
 	}
 	// The check runs as the first step, so a refusal shows in the step
 	// list, and is audited as a refusal rather than a start (SPEC 12.9).
+	pre.began = true
 	ctx, o := c.beginOp(ctx, c.world(id), AuditStart, startSteps(opts))
 	end := func(err error) error { return o.end(stopAsked(ctx, err)) }
 	o.begin(StepCheck)
@@ -512,24 +509,24 @@ var ErrPaused = errors.New("the game container is paused in Docker. Foreman neve
 // stop wins whichever reaches the world first (SPEC 7.6). Ending it was
 // what the admin asked for, so a stop that finds no game left to stop then
 // succeeds.
-func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOptions) error {
+func (c *Controller) Stop(ctx context.Context, id string, by Actor, stop StopOptions) (err error) {
+	pre := preOp{action: AuditStop}
+	defer pre.count(&err)
 	countdown, err := stopCountdown(stop)
 	if err != nil {
-		countBeforeOp(AuditStop, id, err)
 		return err
 	}
 	unlock, ended, err := c.lockForStop(ctx, id, by)
 	if err != nil {
-		countBeforeOp(AuditStop, id, err)
 		return err
 	}
 	defer unlock()
 	if !ended {
 		if err := c.audit(ctx, by, AuditStop, id, ""); err != nil {
-			countBeforeOp(AuditStop, id, err)
 			return err
 		}
 	}
+	pre.began = true
 	ctx, o := c.beginOp(ctx, c.world(id), AuditStop, stopSteps)
 	err = c.stopWarn(ctx, o, countdown, StopOptions{startEnded: ended})
 	if ended && errors.Is(err, ErrNotRunning) {
@@ -1072,21 +1069,20 @@ func (c *Controller) markStopping(w *worldRun) (restore func()) {
 // Restart is a graceful stop followed by a start (SPEC 7.8). The pre-start
 // check runs first too, so a start that would be refused never stops the
 // game. A stopped game is just started.
-func (c *Controller) Restart(ctx context.Context, id string, by Actor, stop StopOptions, opts StartOptions) error {
+func (c *Controller) Restart(ctx context.Context, id string, by Actor, stop StopOptions, opts StartOptions) (err error) {
+	pre := preOp{action: AuditRestart, starts: id}
+	defer pre.count(&err)
 	countdown, err := stopCountdown(stop)
 	if err != nil {
-		countBeforeOp(AuditRestart, id, err)
 		return err
 	}
 	c.warmNewMapCatalogue(ctx, id)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
-		countBeforeOp(AuditRestart, id, err)
 		return err
 	}
 	defer unlock()
 	if err := c.checkActive(ctx, id); err != nil {
-		countBeforeOp(AuditRestart, id, err)
 		return err
 	}
 	c.catchUpWorld(ctx, id)
@@ -1117,9 +1113,9 @@ func (c *Controller) Restart(ctx context.Context, id string, by Actor, stop Stop
 	opts.confirmed = true
 	opts.carryPortal(check)
 	if err := c.audit(ctx, by, AuditRestart, id, opts.auditDetail()); err != nil {
-		countBeforeOp(AuditRestart, id, err)
 		return err
 	}
+	pre.began = true
 	ctx, o := c.beginOp(ctx, c.world(id), AuditRestart, stopSteps, startSteps(opts))
 	err = c.stopWarn(ctx, o, countdown, stop)
 	if errors.Is(err, ErrNotRunning) && !stop.OnlyRunning {
