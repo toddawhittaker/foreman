@@ -67,7 +67,7 @@ func (s *server) accessOn(ctx context.Context, a accessSwitch) bool {
 	if a.forced(s.cfg) {
 		return false
 	}
-	return s.readBool(ctx, a.setting)
+	return switchOn(ctx, s.store, a.setting, s.log)
 }
 
 // setAccess stores the admin's choice, which takes effect at once. v is
