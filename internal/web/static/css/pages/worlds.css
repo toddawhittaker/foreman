@@ -263,35 +263,6 @@ time[data-age-only] .time-short {
   }
 }
 
-/* Links (DESIGN 7.1): drawn marks, so a screen reader does not read them in the
-   name. */
-.link-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-block-size: var(--target-min);
-}
-
-.link-tab::after {
-  content: "";
-  flex: none;
-  inline-size: 1rem;
-  block-size: 1rem;
-  background: currentColor;
-  mask: var(--i-chevron) center / contain no-repeat;
-}
-
-/* The chevron points on, the way the text runs. */
-.link-tab:dir(rtl)::after {
-  transform: scaleX(-1);
-}
-
-@media (forced-colors: active) {
-  .link-tab::after {
-    background: LinkText;
-  }
-}
-
 @container (min-width: 64rem) {
   form#favorite-chooser {
     grid-template-columns: auto minmax(0, 34rem) 1fr;

@@ -1140,12 +1140,13 @@ var templateAction = regexp.MustCompile(`\{\{.*?\}\}`)
 
 // templateClasses lists the class names written out in a template's class
 // attributes. A name an action builds is left out; the parts of the
-// attribute around the action count.
+// attribute around the action count. It misses a class passed in as a
+// template argument or added by a script.
 func templateClasses(text string) []string {
 	var out []string
 	for _, m := range templateClass.FindAllStringSubmatch(text, -1) {
 		for _, c := range strings.Fields(templateAction.ReplaceAllString(m[1], " ")) {
-			if cssClassName.MatchString(c) && cssClassName.FindString(c) == c {
+			if cssClassName.FindString(c) == c {
 				out = append(out, c)
 			}
 		}
@@ -1158,8 +1159,10 @@ func templateClasses(text string) []string {
 // name when pages of more than one page part include the partial, as
 // "define .class (page parts) defined in (parts)". A page belongs to each
 // page part whose own classes (named by that part alone, and by no shared
-// part) its own template writes. A partial belongs to the page parts of
-// the pages that reach it. pageOwn is each page's own template text,
+// part) its own template writes; a page whose own template writes none
+// belongs to the page parts whose own classes it or the partials it
+// reaches write. A partial belongs to the page parts of the pages that
+// reach it. pageOwn is each page's own template text,
 // reach the partial defines each page reaches, and defineText each partial
 // define's text.
 func partialPageSplits(rules []cssRule, isPage func(file string) bool, pageOwn map[string]string, reach map[string][]string, defineText map[string]string) []string {
@@ -1180,12 +1183,26 @@ func partialPageSplits(rules []cssRule, isPage func(file string) bool, pageOwn m
 			}
 		}
 	}
+	partsIn := func(texts ...string) []string {
+		var parts []string
+		for _, text := range texts {
+			for _, c := range templateClasses(text) {
+				if !shared[c] && len(named[c]) == 1 && !slices.Contains(parts, named[c][0]) {
+					parts = append(parts, named[c][0])
+				}
+			}
+		}
+		return parts
+	}
 	partsOf := map[string][]string{}
 	for page, text := range pageOwn {
-		for _, c := range templateClasses(text) {
-			if !shared[c] && len(named[c]) == 1 && !slices.Contains(partsOf[page], named[c][0]) {
-				partsOf[page] = append(partsOf[page], named[c][0])
+		partsOf[page] = partsIn(text)
+		if len(partsOf[page]) == 0 {
+			texts := []string{text}
+			for _, d := range reach[page] {
+				texts = append(texts, defineText[d])
 			}
+			partsOf[page] = partsIn(texts...)
 		}
 	}
 	defineParts := map[string][]string{}
@@ -1285,31 +1302,38 @@ func TestSharedPartialsAreStyledInSharedParts(t *testing.T) {
 // The partial guard catches a class that only page parts name in a partial
 // pages of two page parts reach, whether one part or two name it and
 // whether a page's own class or the partial's, and reads classes around an
-// action. It lets a partial one page part reaches, a page with no page part
-// of its own, and a class a shared part names pass.
+// action. A page with no page part of its own takes its parts from the
+// partials it reaches, so a partial only such a page reaches is caught when
+// it writes the classes of two page parts. It lets a partial one page part
+// reaches, including through a page with no part of its own, and a class a
+// shared part names pass.
 func TestPartialGuardCatchesPlantedMistakes(t *testing.T) {
 	rules := append(parseCSS("shared.css", `@layer components {
 .button, .wide { color: red; }
 }`), parseCSS("a.css", `@layer pages {
-.a-own, .widget-part, .two-thing, .solo-part, .lone-part { color: red; }
+.a-own, .widget-part, .two-thing, .solo-part, .lone-part, .mix-a { color: red; }
 .x .wide { gap: 0; }
 }`)...)
 	rules = append(rules, parseCSS("b.css", `@layer pages {
-.b-own, .two-thing { color: red; }
+.b-own, .two-thing, .mix-b { color: red; }
 }`)...)
 	pageOwn := map[string]string{
 		"pagea": `<p class="a-own">`,
 		"pageb": `<p class="b-own button">`,
 		"pagec": `<p class="button">`,
+		"paged": `<p class="button">`,
 	}
-	reach := map[string][]string{"pagea": {"widget", "solo"}, "pageb": {"widget"}, "pagec": {"lone"}}
+	reach := map[string][]string{"pagea": {"widget", "solo"}, "pageb": {"widget"}, "pagec": {"lone"}, "paged": {"mixed"}}
 	defineText := map[string]string{
 		"widget": `<div class="button{{if .On}} widget-part{{end}} built-{{.Kind}}"><p class="two-thing a-own wide">`,
 		"solo":   `<p class="solo-part">`,
 		"lone":   `<p class="lone-part">`,
+		"mixed":  `<p class="mix-a button"><a class="mix-b">`,
 	}
 	got := partialPageSplits(rules, func(f string) bool { return f != "shared.css" }, pageOwn, reach, defineText)
 	want := []string{
+		"mixed .mix-a (pages in a.css, b.css) defined in a.css",
+		"mixed .mix-b (pages in a.css, b.css) defined in b.css",
 		"widget .a-own (pages in a.css, b.css) defined in a.css",
 		"widget .two-thing (pages in a.css, b.css) defined in a.css, b.css",
 		"widget .widget-part (pages in a.css, b.css) defined in a.css",

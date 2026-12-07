@@ -514,8 +514,8 @@ merges: the agent may be needed again for a CI fix.
 
 The stylesheet's parts sit under `internal/web/static/css/` (DESIGN 11).
 Tokens, base, buttons, tables, plates, forms, messages, controls,
-flowsteps, shell and modportal are shared parts: they say how a component
-looks everywhere. The files under `pages/` are page parts.
+flowsteps, shell, modportal and modsettings are shared parts: they say how
+a component looks everywhere. The files under `pages/` are page parts.
 
 - To change how a shared component looks, I edit its shared part. I don't
   add a page rule that overrides it, even when only one page shows the
@@ -545,7 +545,8 @@ looks everywhere. The files under `pages/` are page parts.
 `TestSharedPartialsAreStyledInSharedParts` fails on a class that a partial
 writes and only page parts name, when pages of more than one page part
 reach that partial; a page belongs to each page part whose own classes its
-template writes, so there is no table to keep.
+template writes, or, when it writes none, whose own classes it and the
+partials it reaches write, so there is no table to keep.
 `TestStylesheetHasNoDeadSelectors` fails on a class or id
 selector that no template, script or Go string literal uses; a name built at
 run time goes in `builtNames` with where it is built. It also reads
