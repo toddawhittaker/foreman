@@ -65,8 +65,8 @@ func (s *server) mcpWorld(ctx context.Context, id string) (world.Summary, error)
 	}
 	sum, err := s.worlds.Get(ctx, id)
 	if err != nil {
-		if status, _ := worldError(err); status == http.StatusNotFound {
-			return world.Summary{}, fmt.Errorf("no world has the id %q; list_worlds lists them", id)
+		if missing := mcpWorldMissing(err, fmt.Errorf("no world has the id %q; list_worlds lists them", id)); missing != nil {
+			return world.Summary{}, missing
 		}
 		return world.Summary{}, s.mcpFail("read the world", err)
 	}

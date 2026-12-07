@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -79,8 +78,9 @@ func (s *server) mcpRestoreSnapshot(ctx context.Context, req *mcp.CallToolReques
 	}
 	p, err := s.restorePage(ctx, in.WorldID, in.Snapshot)
 	if err != nil {
-		if status, _ := worldError(err); status == http.StatusNotFound || !world.ValidID(in.WorldID) {
-			return nil, mcpRestoreOut{}, fmt.Errorf("there is no snapshot %q of the world %q; list_snapshots lists a world's snapshots", in.Snapshot, in.WorldID)
+		missing := fmt.Errorf("there is no snapshot %q of the world %q; list_snapshots lists a world's snapshots", in.Snapshot, in.WorldID)
+		if mcpWorldMissing(err, missing) != nil || !world.ValidID(in.WorldID) {
+			return nil, mcpRestoreOut{}, missing
 		}
 		return nil, mcpRestoreOut{}, s.mcpFail("read the snapshot", err)
 	}

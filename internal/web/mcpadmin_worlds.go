@@ -69,15 +69,27 @@ func (s *server) addWorldTools(srv *mcp.Server) {
 // mcpWorldFail words a refusal from the worlds as the pages do; a fault
 // with no words is logged and said only in general terms.
 func (s *server) mcpWorldFail(what string, err error) error {
-	status, msg := worldError(err)
-	if status == http.StatusNotFound {
-		return errors.New("there is no such world; list_worlds lists them")
+	if missing := mcpWorldMissing(err, errors.New("there is no such world; list_worlds lists them")); missing != nil {
+		return missing
 	}
+	status, msg := worldError(err)
 	if status == http.StatusInternalServerError || msg.IsZero() {
 		s.log.Error("mcp: "+what, "error", err)
 		return mcpFault(what)
 	}
 	return errors.New(inEnglish(msg))
+}
+
+// mcpWorldMissing is missing when err says the world a call names, or what
+// it names in that world, is not there, and nil otherwise. Every tool that
+// tells an MCP caller of a missing world decides it here; each keeps its own
+// sentence, and a tool whose other refusals are worded as server control
+// words them (mcpFail) goes on doing so.
+func mcpWorldMissing(err, missing error) error {
+	if status, _ := worldError(err); status == http.StatusNotFound {
+		return missing
+	}
+	return nil
 }
 
 // mcpProblems words a form's problems in English, in the order the form
