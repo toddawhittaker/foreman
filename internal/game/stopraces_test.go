@@ -78,11 +78,7 @@ func TestStopNamingTheOldWorldAsASwitchLetsGoStopsTheNewWorld(t *testing.T) {
 		switched <- r.c.Switch(context.Background(), a, b, admin, StopOptions{}, StartOptions{}, true)
 	}()
 	waitParked(t, parked)
-	stopped := make(chan error, 1)
-	go func() { stopped <- stopWithin(r, a) }()
-	eventually(t, func() bool { return len(r.stopsOf()) > 0 }, "the stop to be audited")
-	unpark()
-	if err := <-stopped; err != nil {
+	if err := stopOnceParked(t, r, a, unpark); err != nil {
 		t.Fatalf("Stop of the old world = %v, want nil", err)
 	}
 	if err := <-switched; err != nil {
@@ -99,17 +95,14 @@ func TestStopNamingTheOldWorldAsASwitchLetsGoStopsTheNewWorld(t *testing.T) {
 	}
 }
 
-// stopBusyBesideAFinishedStart asks a stop of id while a start of it,
-// done and held by holdRelease, is still asked, and another operation
-// holds the world's lock. It returns what the stop returned, unparking the
-// start once the stop has returned or been audited.
-func stopBusyBesideAFinishedStart(t *testing.T, r *rig, id string, unpark func()) error {
+// stopOnceParked asks a stop of id while a start, held by holdRelease, is
+// still asked. It returns what the stop returned, unparking the start once
+// the stop has returned, been audited or begun to wait for the start.
+func stopOnceParked(t *testing.T, r *rig, id string, unpark func()) error {
 	t.Helper()
-	unlock, err := r.worlds.Lock(id)
-	if err != nil {
-		t.Fatalf("another operation could not take the world: %v", err)
-	}
-	defer unlock()
+	waiting := make(chan struct{})
+	var once sync.Once
+	r.c.stopWaitsOnStart = func() { once.Do(func() { close(waiting) }) }
 	stopped := make(chan error, 1)
 	go func() { stopped <- stopWithin(r, id) }()
 	var stopErr error
@@ -118,15 +111,113 @@ func stopBusyBesideAFinishedStart(t *testing.T, r *rig, id string, unpark func()
 		select {
 		case stopErr = <-stopped:
 			returned = true
+		case <-waiting:
+			return true
 		default:
 		}
 		return returned || len(r.stopsOf()) > 0
-	}, "the stop to return or be audited")
+	}, "the stop to return, be audited or wait for the start")
 	unpark()
 	if !returned {
 		stopErr = <-stopped
 	}
 	return stopErr
+}
+
+// stopBusyBesideAFinishedStart asks a stop of id while a start of it,
+// done and held by holdRelease, is still asked, and another operation
+// holds the world's lock. It returns what the stop returned.
+func stopBusyBesideAFinishedStart(t *testing.T, r *rig, id string, unpark func()) error {
+	t.Helper()
+	unlock, err := r.worlds.Lock(id)
+	if err != nil {
+		t.Fatalf("another operation could not take the world: %v", err)
+	}
+	defer unlock()
+	return stopOnceParked(t, r, id, unpark)
+}
+
+// A switch is done and has let go of both worlds, but its start step is
+// still asked, and another operation takes the new world. A stop naming
+// the old world waits for the step to return, then is kept out of the new
+// world by that operation: it is refused as busy, and audits no stop of a
+// world it did nothing to (SPEC 7.6, 7.9, 12.9).
+func TestStopNamingTheOldWorldAfterASwitchIsDoneIsBusyBesideAnotherOperation(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	a, b := r.twoWorlds()
+	r.start(a)
+	parked, unpark := holdRelease(t, r)
+	switched := make(chan error, 1)
+	go func() {
+		switched <- r.c.Switch(context.Background(), a, b, admin, StopOptions{}, StartOptions{}, true)
+	}()
+	waitParked(t, parked)
+	unlock, err := r.worlds.Lock(b)
+	if err != nil {
+		t.Fatalf("another operation could not take the new world: %v", err)
+	}
+	defer unlock()
+	if err := stopOnceParked(t, r, a, unpark); !errors.Is(err, world.ErrBusy) {
+		t.Errorf("Stop of the old world = %v, want busy: another operation holds the new world", err)
+	}
+	if stops := r.stopsOf(); len(stops) != 0 {
+		t.Errorf("stop audit entries %+v for a stop that did nothing", stops)
+	}
+	if err := <-switched; err != nil {
+		t.Errorf("switch = %v, want nil: it was done before the stop", err)
+	}
+	if s := r.containerStatus(b); s != "running" {
+		t.Errorf("new world's container %s, want running", s)
+	}
+}
+
+// A start is over, done or refused, but still asked, and its world's game
+// is in game with RCON not answering. A stop asked then did not end that
+// start, so it is refused as any stop of such a game is, and the admin is
+// offered a forced stop: it never stops the game without a save (SPEC 7.6).
+func TestStopBesideAStartThatIsOverRefusesWithoutRCON(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// ask asks a start of id that is over and held by holdRelease. It
+		// returns where its result arrives, whether that is the result
+		// wanted, and holdRelease's unpark.
+		ask func(t *testing.T, r *rig, id string) (<-chan error, func(error) bool, func())
+	}{
+		{"done", func(t *testing.T, r *rig, id string) (<-chan error, func(error) bool, func()) {
+			parked, unpark := holdRelease(t, r)
+			started := startInBackground(r, id)
+			waitParked(t, parked)
+			return started, func(err error) bool { return err == nil }, unpark
+		}},
+		{"refused busy", func(t *testing.T, r *rig, id string) (<-chan error, func(error) bool, func()) {
+			r.start(id)
+			parked, unpark := holdRelease(t, r)
+			unlock, err := r.worlds.Lock(id)
+			if err != nil {
+				t.Fatalf("another operation could not take the world: %v", err)
+			}
+			started := startInBackground(r, id)
+			waitParked(t, parked)
+			unlock()
+			return started, func(err error) bool { return errors.Is(err, world.ErrBusy) }, unpark
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t, rigOptions{})
+			id := r.newWorld("Over and deaf")
+			started, want, unpark := tc.ask(t, r, id)
+			r.game.SetRCONRefuse(ContainerName(id), true)
+			if err := stopOnceParked(t, r, id, unpark); !errors.Is(err, ErrRCONUnreachable) {
+				t.Errorf("Stop = %v, want ErrRCONUnreachable: the stop ended no start", err)
+			}
+			if s := r.containerStatus(id); s != "running" {
+				t.Errorf("container %s after the stop, want running: it was stopped without a save", s)
+			}
+			if err := <-started; !want(err) {
+				t.Errorf("start = %v", err)
+			}
+		})
+	}
 }
 
 // A start is done and has let go of the world's lock, and another

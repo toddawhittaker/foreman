@@ -2119,10 +2119,10 @@ chosen time zone). It runs only when nobody is online. (P1)
   refused it before the game was touched, it began and the game did not
   come back (failed), an admin cancelled it, or it was missed (sent once on
   waking). A restart that refuses because the game stopped or crashed
-  since the last look sends nothing. A restart that an admin's stop or
-  Force stop ends, in its countdown or its start, sends nothing either and
-  is not a failure: the admin chose it, so that day ends quietly (my
-  ruling, 2026-12-07). The restart's own start sends the
+  since the last look sends nothing. A restart whose start an admin's stop
+  ends, or that a Force stop ends in its countdown or its start, sends
+  nothing either and is not a failure: the admin chose it, so that day
+  ends quietly (my ruling, 2026-12-07). The restart's own start sends the
   start webhook too. One that ran shows "Restarted on schedule." as a Done
   message on the Server page.
 
