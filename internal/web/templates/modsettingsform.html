@@ -4,7 +4,7 @@
      AskFirst. */}}
 {{define "modsettings-loading" -}}
 {{- /* A cache miss runs the world's game for a few seconds, so the form loads after the page (SPEC 9.6). */}}
-<div id="mod-settings-form" class="mod-settings"{{if not .AskFirst}} hx-post="{{.FormPath}}" hx-trigger="load" hx-swap="outerHTML"{{end}}>
+<div id="mod-settings-form" class="mod-settings field-host--invalid-select"{{if not .AskFirst}} hx-post="{{.FormPath}}" hx-trigger="load" hx-swap="outerHTML"{{end}}>
   <section class="panel" aria-labelledby="mod-settings-heading">
     <h2 id="mod-settings-heading">{{t "mods.settings.edit.heading"}}</h2>
     {{- /* The moving bar is the one Generate shows while it waits; the words carry the meaning (DESIGN 6, Motion). */}}
@@ -22,7 +22,7 @@
 {{- if .Fragment}}
 <div hx-swap-oob="innerHTML:#announcer">{{if not .RunError.IsZero}}{{msg .RunError}}{{else}}{{t "mods.settings.edit.loaded"}}{{end}}</div>
 {{- end}}
-<div id="mod-settings-form" class="mod-settings">
+<div id="mod-settings-form" class="mod-settings field-host--invalid-select">
 {{- if .Changed}}
 {{template "message" (message "warning" (t "mods.settings.edit.changed") "id" "mod-settings-changed" "focus" true "autofocus" true)}}
 {{- end}}

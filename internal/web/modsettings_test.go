@@ -878,7 +878,7 @@ func TestModSettingsOriginLineAndGroupOrder(t *testing.T) {
 	if strings.Contains(first, "mod-origin") {
 		t.Errorf("a mod nobody names has an origin line:\n%s", first)
 	}
-	m := regexp.MustCompile(`<fieldset class="mod-settings-group setting-row setting-row--ruled field-host--tight" id="([^"]+)" tabindex="-1"`).FindAllStringSubmatch(body, -1)
+	m := regexp.MustCompile(`<fieldset class="mod-settings-group[^"]*" id="([^"]+)" tabindex="-1"`).FindAllStringSubmatch(body, -1)
 	if len(m) != 2 {
 		t.Fatalf("group ids with a focus target: %v\n%s", m, body)
 	}
@@ -900,7 +900,7 @@ func TestModSettingsOriginLinksAcrossTheTwoLists(t *testing.T) {
 	g.writeSettingsFile(id, gameFile(t, "2.0.77"))
 	body, _ := g.settingsForm(id)
 	// A world with a save shows its map settings read only, in a div with an h3.
-	ids := regexp.MustCompile(`(?s)<(?:fieldset|div) class="mod-settings-group setting-row setting-row--ruled field-host--tight" id="([^"]+)" tabindex="-1">\s*<(?:legend|h3)>.*?(FM test|aaa-lib)`).FindAllStringSubmatch(body, -1)
+	ids := regexp.MustCompile(`(?s)<(?:fieldset|div) class="mod-settings-group[^"]*" id="([^"]+)" tabindex="-1">\s*<(?:legend|h3)>.*?(FM test|aaa-lib)`).FindAllStringSubmatch(body, -1)
 	var testID string
 	for _, m := range ids {
 		if m[2] == "FM test" {

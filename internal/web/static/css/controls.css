@@ -133,7 +133,7 @@ fieldset > .check + a {
 
 /* A foldout (DESIGN 7.8): bold label and chevron, no face at rest; only a
    foldout after another gets a line above. */
-.disclosure:not(.player-actions) > summary {
+.disclosure:not(.disclosure--cell) > summary {
   display: block;
   min-block-size: var(--target-min);
   padding: var(--space-3) var(--space-1);
@@ -185,7 +185,7 @@ summary::-webkit-details-marker {
   transform: rotate(270deg);
 }
 
-.disclosure:not(.player-actions, .emergency) > summary::after {
+.disclosure:not(.disclosure--cell, .disclosure--emergency) > summary::after {
   margin-inline-start: var(--space-2);
 }
 
@@ -198,7 +198,7 @@ summary::-webkit-details-marker {
 }
 
 @media (hover: hover) {
-  .disclosure:not(.player-actions) > summary:hover {
+  .disclosure:not(.disclosure--cell) > summary:hover {
     background: var(--color-secondary-hover);
   }
 }
@@ -208,9 +208,81 @@ summary::-webkit-details-marker {
 }
 
 @media (pointer: fine) {
-  .disclosure:not(.player-actions) > summary {
+  .disclosure:not(.disclosure--cell) > summary {
     min-block-size: 1.75rem;
     padding-block: var(--space-1);
+  }
+}
+
+/* A disclosure that fills a table cell (a player's actions, DESIGN 8.12):
+   a full-cell target with no face and its chevron at the cell's end, so the
+   table still reads as a table. The cell places the chevron. */
+.disclosure.disclosure--cell > summary {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-block-size: var(--target-min);
+  padding: 0;
+  padding-inline-end: 0;
+  background: none;
+  color: var(--color-heading);
+  border: 0;
+  border-radius: 0;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.disclosure.disclosure--cell > summary::after {
+  position: absolute;
+  inset-inline-end: calc(var(--target-min) / 2 - 0.5rem);
+  inset-block-start: calc(var(--space-2) + var(--target-min) / 2 - 0.5rem);
+}
+
+.disclosure.disclosure--cell > summary:hover {
+  background: none;
+  color: var(--color-text);
+}
+
+/* A rare, dangerous group folded under a small bordered button that turns
+   the danger colour while open (the Server page's Emergency actions). */
+.disclosure.disclosure--emergency > summary {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 2.25rem;
+  margin: 0;
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .disclosure.disclosure--emergency > summary:hover {
+    background: var(--color-secondary-hover);
+  }
+}
+
+.disclosure.disclosure--emergency[open] > summary {
+  color: var(--color-danger-text);
+  border-color: var(--color-danger);
+}
+
+@media (pointer: coarse) {
+  .disclosure.disclosure--emergency > summary {
+    min-block-size: var(--target-min);
+  }
+}
+
+@media (min-width: 64rem) {
+  .disclosure.disclosure--emergency > summary {
+    min-block-size: 2.5rem;
   }
 }
 

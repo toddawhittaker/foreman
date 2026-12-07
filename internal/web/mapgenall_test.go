@@ -12,7 +12,7 @@ import (
 // a planet with one does not. The row's selects have no name, so the form
 // sends nothing new (SPEC 5.6; DESIGN 8.7).
 func TestAllResourcesRowByCount(t *testing.T) {
-	reRow := regexp.MustCompile(`(?s)<fieldset class="autoplace autoplace--all" id="(mg-[a-z]+-all)".*?</fieldset>`)
+	reRow := regexp.MustCompile(`(?s)<fieldset class="autoplace autoplace--all field-host--dims" id="(mg-[a-z]+-all)".*?</fieldset>`)
 	reSelect := regexp.MustCompile(`<select ([^>]*)>`)
 	for _, c := range testLines {
 		f := NewMapGenFormForPreset(c.line, c.spaceAge, "default")

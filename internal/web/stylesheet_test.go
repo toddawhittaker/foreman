@@ -657,11 +657,45 @@ func subjectClasses(sel string) []string {
 	return out
 }
 
+// reachedClasses lists the classes of the compound directly before sel's
+// subject, when the subject carries no class or id of its own: in
+// ".card > p" or ".card [hidden]" the rule styles a part of .card without
+// naming it. An :is() or :where() in such a subject counts each argument.
+func reachedClasses(sel string) []string {
+	sel = strings.TrimSpace(sel)
+	s := cssSubject(sel)
+	if len(subjectClasses(s)) > 0 || cssSubjectID.MatchString(s) {
+		return nil
+	}
+	var out []string
+	for i := 0; i < len(s); i++ {
+		if s[i] != '(' && s[i] != '[' {
+			continue
+		}
+		end := i + 1 + cssEnd(s[i+1:], 0, "])")
+		if s[i] == '(' && (strings.HasSuffix(s[:i], ":is") || strings.HasSuffix(s[:i], ":where")) {
+			for _, arg := range splitTopLevel(s[i+1:min(end, len(s))], ',') {
+				out = append(out, reachedClasses(arg)...)
+			}
+		}
+		i = end
+	}
+	if before := strings.TrimRight(sel[:len(sel)-len(s)], " >+~"); before != "" {
+		out = append(out, subjectClasses(before)...)
+	}
+	return out
+}
+
+// cssSubjectID matches an id in a compound outside any brackets: "#x" but
+// not "[href='#x']".
+var cssSubjectID = regexp.MustCompile(`^(?:[^\[(#]|\[[^\]]*\]|\([^)]*\))*#`)
+
 var cssVarUse = regexp.MustCompile(`var\(\s*(--[\w-]+)`)
 
 // pageRestyles lists each page rule that restyles a shared component, as
 // "file selector": a selector whose subject carries a class some shared
-// part's subject carries, in a rule that sets a property. A custom property
+// part's subject carries, or reaches into one (reachedClasses), in a rule
+// that sets a property. A custom property
 // counts only when a shared part reads it.
 func pageRestyles(rules []cssRule, isPage func(file string) bool) []string {
 	shared, read := map[string]bool{}, map[string]bool{}
@@ -692,7 +726,8 @@ func pageRestyles(rules []cssRule, isPage func(file string) bool) []string {
 			continue
 		}
 		for _, sel := range r.selectors {
-			if slices.ContainsFunc(subjectClasses(sel), func(c string) bool { return shared[c] }) {
+			if slices.ContainsFunc(subjectClasses(sel), func(c string) bool { return shared[c] }) ||
+				slices.ContainsFunc(reachedClasses(sel), func(c string) bool { return shared[c] }) {
 				out = append(out, r.file+" "+sel)
 			}
 		}
@@ -713,9 +748,9 @@ func TestPagePartsDoNotRestyleSharedComponents(t *testing.T) {
 	}
 }
 
-// The restyle guard catches a page rule on a shared class, and lets a page's
-// own class, a :not() or :has() of a shared class, an htmx state class, and
-// an unread custom property pass.
+// The restyle guard catches a page rule on a shared class or on an unnamed
+// child of one, and lets a page's own class or id, a :not() or :has() of a
+// shared class, an htmx state class, and an unread custom property pass.
 func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 	rules := append(parseCSS("shared.css", `@layer components {
 .button { color: var(--button-ink); }
@@ -730,9 +765,11 @@ func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 .x .button { --own: 1; }
 .y .button { --button-ink: red; }
 .z .button:not(:hover) {}
+.button > p, .button [hidden] { color: red; }
+.x > p, .button > #own, .button > p.mine { color: red; }
 }`)...)
 	got := pageRestyles(rules, func(f string) bool { return f == "page.css" })
-	want := []string{"page.css .x .button", "page.css .y .button", "page.css :is(.a, .x .note)::after"}
+	want := []string{"page.css .button > p", "page.css .button [hidden]", "page.css .x .button", "page.css .y .button", "page.css :is(.a, .x .note)::after"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got restyles %q, want %q", got, want)
 	}

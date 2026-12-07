@@ -520,7 +520,10 @@ under `pages/` are page parts.
 - A page rule is only for something only that page has. It carries a
   one-line comment saying why the page needs it.
 - No page rule restyles a shared component: a rule in a page part whose
-  selector ends on a shared class and sets a property is a restyle.
+  selector ends on a shared class and sets a property is a restyle. So is
+  one whose subject has no class or id of its own and sits right after a
+  shared class, as in `.card > p` or `.field [hidden]`: it styles a part
+  of the shared component.
 - The Console's and Chat's log lines sit in a shadow root, which
   `foreman.css` does not reach, so their rules go in `static/log.css`
   (DESIGN 8.5, 11).

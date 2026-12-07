@@ -39,7 +39,7 @@
 <div class="plate__band" id="plate-band">{{template "server-band" .}}</div>
 {{/* The actions come first and keep their place in every state; what the
      server reports grows below them (DESIGN 7.8). */}}
-<div sse-swap="control">{{template "server-control" .}}</div>
+<div class="plate__control" sse-swap="control">{{template "server-control" .}}</div>
 {{- /* The mods notice sits with the facts, as the game-network warning does (DESIGN 6, 7.3). It asks the mod portal after the page has opened, so it never slows the page (SPEC 9.3, DESIGN 8.11). */}}
 <div class="facts-block">
 <div sse-swap="facts">{{template "server-facts" .}}</div>
@@ -62,7 +62,7 @@
   {{- /* The count of the save's players leads to the whole list from the plate's title band (SPEC 8.14). */}}
   <div class="section-head">
     <h2 id="players-heading" tabindex="-1">{{t "server.players.heading"}}</h2>
-    <div sse-swap="saveplayers">{{template "server-saveplayers" .}}</div>
+    <div class="server-players__count" sse-swap="saveplayers">{{template "server-saveplayers" .}}</div>
   </div>
   {{- /* Live, and keyed row by row, so a join or a leave eases the rows it moves (DESIGN 6, Motion; listmotion.js). */}}
   <div id="server-players" sse-swap="players">{{template "server-players" .}}</div>
@@ -292,7 +292,7 @@
 {{- $row := .}}
 {{- with .PlayerRow}}
 {{- if .Actions}}
-<details class="player-actions disclosure" name="player-actions" id="{{.DetailsID}}" data-keep-open>
+<details class="player-actions disclosure disclosure--cell" name="player-actions" id="{{.DetailsID}}" data-keep-open>
   {{- /* The save's total for the player sits in the summary's own line, so opening the actions below never moves it (DESIGN 8.12). */}}
   <summary id="{{.SummaryID}}"><span class="player-actions__name" translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}} <span class="badge badge--online">{{t "server.players.online"}}</span>{{if $row.HavePlayTime}} <span class="hint player-actions__total">{{msg $row.TotalText}}</span>{{end}}<span class="visually-hidden">{{t "server.players.actions_hidden"}}</span></summary>
   {{- /* While the admin list cannot be read, the panel's note says why Make admin is missing; each action is described by it, so a screen reader hears why with the button rather than a bare "grouping" (SPEC 17). */}}
@@ -318,7 +318,7 @@
      Laid out as an online player's row, with the last-seen facts in the
      summary's own line so opening the actions moves nothing (DESIGN 8.12). */}}
 {{define "server-offline-player" -}}
-<details class="player-actions disclosure" name="player-actions" id="{{.DetailsID}}" data-keep-open>
+<details class="player-actions disclosure disclosure--cell" name="player-actions" id="{{.DetailsID}}" data-keep-open>
   <summary id="{{.SummaryID}}"><span class="player-actions__name" translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}}{{if .Banned}} <span class="badge">{{t "players.row.banned"}}</span>{{end}}{{if not .LastSeen.IsZero}} <span class="hint player-actions__total">{{tHTML "saveplayers.last_seen" "when" (momentUTC .LastSeen)}}</span>{{end}}{{if .BeforeForeman}} <span class="hint player-actions__total">{{t "saveplayers.before_foreman"}}</span>{{end}}<span class="visually-hidden">{{t "server.players.actions_hidden"}}</span></summary>
   {{- /* Each action is described by the note that says why a list's buttons are missing, as on an online row (SPEC 17). */}}
   {{- $notes := .NoteIDs}}
@@ -484,7 +484,7 @@
      so focus stays on it across live updates. */}}
 {{define "server-control" -}}
 {{- $failure := .Failure}}
-<div class="actions server-actions">
+<div class="actions server-actions plate__actions">
   {{- /* Take snapshot leads in every state, so it keeps one place; the state's own buttons follow it. While the game runs, the safe step is the plate's primary (DESIGN 7.1). */}}
   {{- if .ShowSnapshot}}
   <form method="post" action="{{.SnapshotPath}}" hx-post="{{.SnapshotPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button{{if .SnapshotLeads}} button--primary{{end}} server-act--snapshot" id="act-snapshot"{{if not .CanSnapshot}} disabled{{end}}>{{t "worlds.snapshots.take.button"}}</button></form>
@@ -515,7 +515,7 @@
 </div>
 {{- if .CanForceStop}}
 {{- /* The emergency stop is not a peer of the routine controls: it sits at the plate's foot under a danger rule, with what it does in one line. It folds under a closed Emergency actions disclosure at every width, so a rare action does not take the routine controls' room. */}}
-<details class="disclosure emergency" id="emergency">
+<details class="disclosure disclosure--emergency emergency plate__emergency" id="emergency">
   <summary id="emergency-summary">{{t "server.force.group"}}</summary>
   <div class="danger-row inline-row">
     <a href="{{.ForceStopPath}}" class="server-force-stop" id="act-force-stop">{{t "server.action.force_stop"}}</a>

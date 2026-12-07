@@ -456,7 +456,7 @@ time[data-age-only] .time-short {
   }
 
   /* A container, so a narrow column shows the age alone (DESIGN 8.2). */
-  .worlds > li > .facts > div:nth-child(3) {
+  .worlds__facts > .worlds__played {
     container: last-played / inline-size;
   }
 
@@ -651,11 +651,6 @@ time[data-age-only] .time-short {
   min-inline-size: 0;
 }
 
-.world-share__item .inline-row > input {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-
 .danger-zone:not(.danger-zone--blocked) #delete-heading {
   color: var(--color-danger-text);
 }
@@ -682,19 +677,6 @@ time[data-age-only] .time-short {
     grid-template-columns: 5rem 5rem minmax(4.5rem, 2fr) minmax(4.5rem, 1.2fr);
     gap: var(--space-4);
     column-gap: var(--space-5);
-  }
-
-  .worlds > li > .facts > div {
-    align-self: center;
-  }
-
-  .worlds > li > .facts dt {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   #archived-worlds :is(.worlds-head, .worlds > li) {
@@ -1051,11 +1033,6 @@ time[data-age-only] .time-short {
   .import-upload > .field.dropzone .dropzone__area {
     block-size: auto;
   }
-
-  .import-upload .field input:not([type="checkbox"], [type="radio"], [type="file"]),
-  .import-upload .field select {
-    max-inline-size: none;
-  }
 }
 
 .dropzone__prompt:not([hidden]) {
@@ -1082,11 +1059,6 @@ time[data-age-only] .time-short {
 
 .favorite-list > li {
   max-inline-size: none;
-}
-
-/* Times read in the interface face; mono stays for what a machine wrote. */
-.worlds > li .facts dd {
-  font-family: var(--font-sans);
 }
 
 @media (min-width: 64rem) {
@@ -1161,14 +1133,6 @@ time[data-age-only] .time-short {
   margin: 0;
 }
 
-.world-export .tip__text > p {
-  margin: 0;
-}
-
-.world-export .tip__text > p + p {
-  margin-block-start: var(--space-2);
-}
-
 /* So a short list does not spread across the whole width (DESIGN 8.2). */
 @media (min-width: 90rem) {
   .worlds > li,
@@ -1188,12 +1152,6 @@ time[data-age-only] .time-short {
   .worlds > li > :is(h2, h3) {
     font-size: var(--text-lg);
   }
-}
-
-#main .world-layout__side .inline-row > input {
-  flex: 1 1 auto;
-  inline-size: auto;
-  max-inline-size: none;
 }
 
 /* Saves on a phone: one record each; an autosave's time is in its name. */
@@ -1321,11 +1279,6 @@ main:has(.import-pick) form:is(.import-upload, .import-world-file) > p:not([clas
 
 #save-players-table :is(thead, tbody) :is(th, td) {
   border-block-end: var(--border-width) solid var(--color-line);
-}
-
-.worlds > li .facts dd {
-  font-size: var(--text-md);
-  font-weight: 400;
 }
 
 /* A save from a newer Foreman has no Load next. */
