@@ -28,6 +28,7 @@ var stylesheetParts = []stylesheetPart{
 	{"controls.css", "components"},
 	{"flowsteps.css", "components"},
 	{"shell.css", "components"},
+	{"modportal.css", "components"},
 	{"pages/server.css", "pages"},
 	{"pages/settings.css", "pages"},
 	{"pages/worlds.css", "pages"},
