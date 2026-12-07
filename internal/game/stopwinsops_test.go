@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -113,7 +114,7 @@ func TestStopDuringAnOperationsStartStepWins(t *testing.T) {
 			if err := r.c.Stop(context.Background(), stopID, admin, StopOptions{}); err != nil {
 				t.Fatalf("Stop = %v, want nil: a stop during the %s's start step wins", err, tc.name)
 			}
-			if err := <-result; !isStartStopAsked(err) {
+			if err := <-result; !StopEndedStart(err) {
 				t.Errorf("%s = %v, want it to say the stop ended it", tc.name, err)
 			}
 			if n := len(r.calls("POST /containers/create")) - creates; n != 0 {
@@ -172,7 +173,7 @@ func TestStopWhileARestartsGameWaitsOnRCONWins(t *testing.T) {
 	if err := r.c.Stop(context.Background(), id, admin, StopOptions{}); err != nil {
 		t.Fatalf("Stop = %v, want nil: it ended the restart's start", err)
 	}
-	if err := <-result; !isStartStopAsked(err) {
+	if err := <-result; !StopEndedStart(err) {
 		t.Errorf("restart = %v, want it to say the stop ended it", err)
 	}
 	if s := r.containerStatus(id); s != "exited" {
@@ -204,7 +205,7 @@ func TestStartOvertakenByAStopCountsAsRefused(t *testing.T) {
 	if err := r.c.Stop(context.Background(), id, admin, StopOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-result; !isStartStopAsked(err) {
+	if err := <-result; !StopEndedStart(err) {
 		t.Fatalf("start = %v, want it ended by the stop", err)
 	}
 	if d := opsOf(telemetry.OpStart, telemetry.ResultRefused) - refused; d != 1 {
@@ -237,7 +238,7 @@ func TestOperationEndedInItsStartStepCountsAsFailed(t *testing.T) {
 			if err := r.c.Stop(context.Background(), stopID, admin, StopOptions{}); err != nil {
 				t.Fatal(err)
 			}
-			if err := <-result; !isStartStopAsked(err) {
+			if err := <-result; !StopEndedStart(err) {
 				t.Fatalf("%s = %v, want it ended by the stop", tc.name, err)
 			}
 			if d := opsOf(tc.op, telemetry.ResultFailed) - failed; d != 1 {
@@ -266,7 +267,28 @@ func TestStartDuringAnOperationsStartStepIsBusy(t *testing.T) {
 	if err := r.c.Stop(context.Background(), id, admin, StopOptions{}); err != nil {
 		t.Fatalf("Stop = %v, want nil", err)
 	}
-	if err := <-result; !isStartStopAsked(err) {
+	if err := <-result; !StopEndedStart(err) {
 		t.Errorf("restart = %v, want it ended by the stop", err)
+	}
+}
+
+// StopEndedStart knows a start a graceful stop ended, wrapped or not, and
+// no other start failure (SPEC 7.6, 7.12).
+func TestStopEndedStart(t *testing.T) {
+	asked := &StartError{Kind: StartStopAsked}
+	for _, c := range []struct {
+		err  error
+		want bool
+	}{
+		{asked, true},
+		{fmt.Errorf("restart: %w", asked), true},
+		{&StartError{Kind: StartLoadFailed}, false},
+		{ErrStartFailed, false},
+		{ErrCancelled, false},
+		{nil, false},
+	} {
+		if got := StopEndedStart(c.err); got != c.want {
+			t.Errorf("StopEndedStart(%v) = %v, want %v", c.err, got, c.want)
+		}
 	}
 }
