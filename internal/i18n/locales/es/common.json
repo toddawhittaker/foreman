@@ -100,5 +100,6 @@
   "common.dropzone.checking": "Comprobando {file}",
   "common.swap.failed": "La respuesta de Foreman no llegó. Recarga la página para ver si se hizo el cambio.",
   "common.swap.busy": "Otro cambio sigue en curso. Espera a que termine y vuelve a intentarlo.",
+  "common.swap.waited": "Puede que tu cambio siga en curso. Recarga la página para ver si se hizo antes de volver a intentarlo.",
   "common.swap.working": "Trabajando"
 }
