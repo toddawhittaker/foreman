@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/toddawhittaker/foreman/internal/docker"
@@ -81,7 +82,7 @@ func TestStopRefusalRefusesUpFront(t *testing.T) {
 			for _, e := range r.audit.list()[before:] {
 				got = append(got, e.Action)
 			}
-			if !equalStrings(got, want) {
+			if !slices.Equal(got, want) {
 				t.Errorf("audit entries %v, want %v", got, want)
 			}
 			if d := opsOf(tc.op, telemetry.ResultRefused) - refused; d != 1 {
@@ -96,16 +97,4 @@ func TestStopRefusalRefusesUpFront(t *testing.T) {
 			u.check(tc.name + " of a paused game")
 		})
 	}
-}
-
-func equalStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }

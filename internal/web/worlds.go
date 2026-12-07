@@ -363,13 +363,11 @@ func (s *server) worldWork(id string) worldWork {
 }
 
 // running reports whether server control has an operation running.
-func (w worldWork) running() bool { return opRuns(w.op) }
+func (w worldWork) running() bool { return w.op.Running() }
 
 // working reports whether anything runs on the world, so its page reloads
 // its activity block until it ends.
 func (w worldWork) working() bool { return w.running() || w.run.Running }
-
-func opRuns(op *game.Operation) bool { return op.Running() }
 
 // handleWorlds shows the world list (SPEC 5.4).
 func (s *server) handleWorlds(w http.ResponseWriter, r *http.Request, u store.User) {
