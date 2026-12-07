@@ -96,11 +96,6 @@
   color: var(--color-heading);
 }
 
-.webhook-list__title .ident {
-  color: var(--color-text-muted);
-  font-weight: 400;
-}
-
 .account-intro {
   display: grid;
   gap: var(--space-3);

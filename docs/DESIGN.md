@@ -5671,6 +5671,7 @@ rule stays in the page part.
 | `.inline-row--nowrap` | forms | A map setting's value and unit | One line at every width |
 | `.fields--mono` | forms | The map settings | Set on the parent: its fields of class `mono` read in the mono face |
 | `.stack-foot` | forms | Generate | Set on the form: under 30rem its foot's actions stack full width, and stop sticking on a short window |
+| `.title--quiet-ident` | messages | A webhook's title | Set on the title: its identifier reads muted, at normal weight |
 
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
 so:
@@ -5691,9 +5692,10 @@ so:
   one block in its layer.
 - No rule in a page part restyles a shared component: a selector that ends
   on a class a shared part defines, and sets a property, fails
-  (`TestPagePartsDoNotRestyleSharedComponents`). The 236 restyles that
-  predate the rule are listed in `pageRestylesToFix` for #1017; a stale
-  entry fails, so the list only shrinks.
+  (`TestPagePartsDoNotRestyleSharedComponents`). The 14 restyles that
+  predate the rule and are still there are listed in `pageRestylesToFix`
+  for #1017 (#1410 says what holds each); a stale entry fails,
+  so the list only shrinks.
 
 ## 12. Deliberately deferred
 

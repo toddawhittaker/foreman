@@ -760,7 +760,6 @@ var pageRestylesToFix = map[string]string{
 	"pages/server.css .status-card.plate::before":                                               "#1017",
 	"pages/settings.css .audit-table .audit-token .badge":                                       "#1017",
 	"pages/settings.css .audit-token .badge":                                                    "#1017",
-	"pages/settings.css .webhook-list__title .ident":                                            "#1017",
 }
 
 // selectorNames lists the classes and ids sel names, as ".x" and "#y",

@@ -730,4 +730,10 @@ td > .badge {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* A title whose identifier reads quieter than its name (a webhook's host). */
+.title--quiet-ident .ident {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
 }
