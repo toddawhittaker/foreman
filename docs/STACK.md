@@ -1,6 +1,6 @@
 # Foreman: stack
 
-*Approved 2026-11-02, changed 2026-12-05.*
+*Approved 2026-11-02, changed 2026-12-07.*
 
 docs/SPEC.md says what Foreman does. This file says what it is built with,
 why, and what was rejected. Sections are numbered so prompts, commits and
@@ -336,8 +336,10 @@ Cheap to change.
   (docs/WORKFLOW.md, "Real-game check"). None run on every task, because the images are
   large and each start takes tens of seconds.
 - **In CI**: parallel jobs that together are `make ci`, with `make
-  verify` split into `vet`, `lint` and `test` so its slow parts do not
-  wait on each other, since they grow with the code. The end-to-end tests
+  verify` split into `vet`, `lint` and three slices of `test`
+  (`TEST_SLICE=1/3` and so on) so its slow parts do not wait on each
+  other, since they grow with the code. A `coverage` job merges the
+  slices' coverage and checks the floor (`make coverage-floor`). The end-to-end tests
   run as twelve shards (`make e2e SHARD=1/12` and so on; an empty `SHARD`
   runs them all). Go modules and build output are saved from each push
   to `main` and restored on branches and pull requests; the lint and npm
@@ -434,10 +436,12 @@ template set for all pages, which needs every page's templates renamed;
 | `make verify-fast` | Everything in `verify` but the unit tests: `check-go`, the format check, `go vet`, golangci-lint and the type check. A coding agent's Stop hook runs it. |
 | `make check-go` | Fails when the local Go, or the Go in the build image, differs from `GO_VERSION` (ADR 0001). |
 | `make test` | Unit tests with `-race`. Fails when statement coverage across `internal/` is below 70%. `TEST_TIMEOUT` (default 30m) is the time limit, because the web package takes about 11 minutes under `-race` on a loaded machine in one process. `TEST_SHARDS` is how many worker processes run tests at once. The default, `auto`, is one per CPU, limited to the memory available at 3 GiB per process, because a race-enabled `internal/web` batch peaks near 3 GB (at 1.5 GiB, 26 workers on a 62 GB machine set off the out-of-memory killer) and agents sharing a machine run under a cgroup limit past which the kernel throttles allocations. The memory available is the smallest of `MemAvailable` and each cgroup v2 level's limit (`memory.high`, or `memory.max`) minus its `memory.current`. A number sets the count outright. When `CI` is set and nothing else sets it, the default is 1, the plain `go test ./...`; the CI workflow passes `TEST_SHARDS=auto` to use the pool. `make test` prints the count it chose. With more than one, the test binaries of `internal/web`, `internal/game` and `internal/world` (`POOL_PKGS`) are built once, and their tests are cut, in listed order, into batches of `TEST_BATCH` tests (default 8; small batches balance the workers better, large ones pay the per-process start-up cost less often). The batches form one queue, interleaved package by package so the long tests start early, and the workers take them one at a time, each batch in its own process. The other packages run beside them, and every process writes coverage to its own folder, merged before the floor check. The report has one line per pooled package with its slowest batch. A failing batch's output is printed in full. |
+| `make test-pkgs` | Runs only the packages in `PKGS`, for example `PKGS="./internal/mods ./internal/web"`, with the race detector and no coverage floor: `internal/web`, `internal/game` and `internal/world` through the same queue as `make test`, the rest as plain `go test`. A task's check of the packages it changed (docs/WORKFLOW.md, "Checks"). |
+| `make coverage-floor` | Merges the coverage every `make test TEST_SLICE=k/m` run left in `TEST_COVER_DIR` and checks the 70% floor, as a whole `make test` does. CI's `coverage` job runs it. |
 | `make test-shards` | Prints how many worker processes `make test` would use and why, without running any tests. |
 | `make vet` | `go vet ./...`. |
 | `make lint` | golangci-lint, in its pinned image. |
-| `make typecheck` | Type-checks the end-to-end tests with `tsc --noEmit`, in the pinned Playwright image. |
+| `make typecheck` | Type-checks the end-to-end tests with `tsc --noEmit`, in the pinned Playwright image, after `make e2e-slice-test`, which checks that a slice's file arguments match their own spec file. |
 | `make fmt-check` | Fails when a Go file is not formatted. This is the only place format is checked. |
 | `make fmt` | Rewrite formatting. |
 | `make build` | The static binary, with frontend files embedded. |
@@ -454,7 +458,7 @@ template set for all pages, which needs every page's templates renamed;
 | `make demo-check` | Runs the product demo's storyboard (`e2e/demo/demo.spec.ts`) the way `make e2e-game` runs its scenario, against the pinned 2.1 and 1.1 images and the real mod portal, and saves a screenshot after each scene in `.cache/demo/shots`. Mods download with the factorio.com account in `DEMO_FACTORIO_USERNAME` and `DEMO_FACTORIO_TOKEN_FILE`, set in `local.mk`. It refuses while any container holds the game port, UDP 34197. Run it after a UI change the demo shows, before `make demo`. |
 | `make demo` | The same run, recorded: `e2e/demo/build.sh` turns it into `.cache/demo/foreman-demo.mp4` (1920 × 1080, 60 fps) with an intro and an outro card, and `.cache/demo/foreman-demo-sheet.png`, one frame every two seconds. Waits a scene wraps in `fast` play eight times faster. Needs `ffmpeg` on the host. |
 | `make demo STORY=long` | The three-minute storyboard, also with `make demo-check`: it adds Vulcanus's demolisher territories, a mod added to a running world, a favorite, an API token, and a real Claude Code that makes a world from the favorite through MCP. Claude Code is pinned in `e2e/demo/claude`, and runs in a browser terminal (ttyd, pinned by checksum in the Makefile) signed in with a token from `claude setup-token` in the file `DEMO_CLAUDE_TOKEN_FILE`, set in `local.mk`; each run uses a little of that Claude plan. Writes `.cache/demo/foreman-demo-long.mp4`. With `DEMO_MUSIC` set to an audio file in `local.mk`, the build mixes it in at −16 LUFS. The track is made with ElevenLabs Music from the composition plan in `e2e/demo/music-plan.json`, whose sections are timed to one cut, so the build warns when the lengths differ by more than half a second. The tracks stay out of the repository. |
-| `make test-catalogue` | Created in Epic 9. Re-runs the crash reason catalogue's scenarios (SPEC 8.8) against `factoriotools/factorio:$(VERSION)`, for example `VERSION=2.1.22`. Downloads nothing: the image must already be on the host. |
+| `make test-catalogue` | Created in Epic 9. Re-runs the crash reason catalogue's scenarios (SPEC 8.8) against one game test image, named by `VERSION`: `1.1.110`, `2.0.77` or `2.1.24`; any other version is refused. It checks the image's pinned digest first, as `make test-game` does, and downloads nothing. |
 | `make vuln` | govulncheck. It needs the network, so it stays out of `make verify`. |
 | `make ci` | `verify`, then `e2e`, then `image`: everything CI checks, in one local run. CI runs the same checks as parallel jobs. |
 | `make tidy` | `go mod tidy`. |

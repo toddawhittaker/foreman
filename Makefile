@@ -480,7 +480,7 @@ e2e-game: build e2e-deps
 # make demo-check runs it and saves a screenshot after each scene in
 # .cache/demo/shots; make demo records it and builds
 # .cache/demo/foreman-demo.mp4 with e2e/demo/build.sh, which needs ffmpeg.
-# STORY=long records the two-and-a-half-minute storyboard instead, into
+# STORY=long records the three-minute storyboard instead, into
 # .cache/demo/foreman-demo-long.mp4. Its Claude scene runs the Claude Code
 # pinned in e2e/demo/claude in a browser terminal (ttyd, pinned below by
 # checksum), signed in with a token from `claude setup-token` held in the

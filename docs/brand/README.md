@@ -7,7 +7,7 @@
   README shows.
 - The app's home link is the rusty wordmark (a gear and FOREMAN on a
   riveted plate), not the icon. It is drawn 46 px tall in the 56 px top bar
-  (30 px on a phone) and 288 px wide over the sign-in and signed-out
+  (30 px on a phone, 28 px below 22rem) and 288 px wide over the sign-in and signed-out
   headings. `internal/web/static/icons/wordmark-296.webp` is the export for
   the bar, twice its drawn size so the rivets and letters stay sharp, made
   from the 2000 px master. `wordmark-480.webp` is the export for the About

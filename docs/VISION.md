@@ -1,6 +1,6 @@
 # Foreman: vision
 
-*Drafted 2026-11-02, changed 2026-12-05.*
+*Drafted 2026-11-02, changed 2026-12-07.*
 
 ## The problem
 
@@ -43,8 +43,9 @@ It's a public product: one container, image on GHCR, MIT license. The first depl
    It never downloads anything at startup to stay current.
 4. **Plain files on disk.** Worlds are ordinary directories (saves, mods, config) that
    a human can read, back up and move without Foreman. No opaque database holds game
-   data. The app database holds only users, sessions, app settings,
-   notification settings and the audit log.
+   data. The app database holds only Foreman's own records, such as users,
+   sessions, API tokens, settings and the audit log, never saves, mods or
+   game settings.
 5. **Least privilege.** It doesn't run as root. It talks to Docker through a restricted
    socket proxy where possible and documents exactly which API calls it needs.
 6. **Small and boring.** One container, a small image, no runtime downloads beyond
@@ -75,7 +76,7 @@ It's a public product: one container, image on GHCR, MIT license. The first depl
 - **Switching worlds**: a graceful stop of the current world, a snapshot of both
   worlds, the swap, a start, and confirmation that it reached "InGame".
 - **Scheduled restarts** (e.g. nightly 04:00) that **run only when nobody is online**,
-  with an in-game warning if someone joins during the countdown.
+  with an in-game countdown that is called off if someone joins during it.
 
 ### Live operations
 - Players: who's online and for how long. Kick, ban, unban, promote and demote, and
