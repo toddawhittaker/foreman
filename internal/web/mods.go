@@ -514,11 +514,7 @@ func (s *server) modsOutcome(p *ModsPage, res actionResult, admin, flowNext bool
 		p.Done = modsDone(res.Mods, p.World.Name)
 		return
 	}
-	p.Failure = &Failure{Refused: game.IsRefusal(res.Err)}
-	p.Failure.Message, p.Failure.Fix = modsFailure(res.Err, res.Mods, p.World.Name, s.game.Status(p.World.ID).State, p.Path(), admin)
-	if errors.Is(res.Err, world.ErrModsChanged) {
-		p.Failure.Next = &Offer{Path: p.Path(), Label: i18n.M("mods.changed.next")}
-	}
+	p.Failure = modFailure(res, p.World.ID, p.World.Name, s.game.Status(p.World.ID).State, p.Path(), admin)
 }
 
 // portalTrouble logs a portal failure: an unreachable portal is the

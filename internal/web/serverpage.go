@@ -987,7 +987,7 @@ func (p ServerPage) Failure() *Failure {
 			f.Anyway = p.anyway(pe.Check)
 		}
 	case errors.Is(err, world.ErrModsChanged):
-		f.Message, f.Next = failureText(err), &Offer{Path: modsPath(p.World.ID), Label: i18n.M("mods.changed.next")}
+		f.setMods(p.modFailure())
 	case errors.As(err, &de) && p.Result.Action == game.AuditUpdate:
 		f.Message, f.Next, f.Fix = updateDownloadFailure(de, p.World.ID, p.Result.Version)
 	case errors.As(err, &de):
@@ -1003,7 +1003,7 @@ func (p ServerPage) Failure() *Failure {
 		f.Message = i18n.M("server.error.image_missing")
 		f.Download = p.Result.Action != game.AuditSwitch || p.Result.Target == p.World.ID
 	case p.Result.Action == game.AuditMods:
-		f.Message, f.Fix = modsFailure(err, p.Result.Mods, p.World.Name, p.Status.State, PathServer, p.Admin)
+		f.setMods(p.modFailure())
 	default:
 		f.Message = failureText(err)
 	}
@@ -1023,6 +1023,30 @@ func (p ServerPage) Failure() *Failure {
 		f.In = inOperation
 	case p.Status.Download != nil && p.Status.Download.Done && p.Status.Download.Error == text:
 		f.In = inDownload
+	}
+	return f
+}
+
+// modFailure is the last mod change's failure box, as the Mods tab draws it
+// too; the account link returns here.
+func (p ServerPage) modFailure() *Failure {
+	return modFailure(p.Result, p.World.ID, p.World.Name, p.Status.State, PathServer, p.Admin)
+}
+
+// setMods takes a mod change's message, fix and next link from m, keeping
+// this box's Undo.
+func (f *Failure) setMods(m *Failure) { f.Message, f.Fix, f.Next = m.Message, m.Fix, m.Next }
+
+// modFailure is the box of a mod change of world id, named name, that
+// failed with res.Err: the message, the fix it offers, and a link back to
+// the Mods tab when the mods changed under the plan. state is the game's
+// state now, and back is where entering the account returns (SPEC 9.4,
+// 17.9). The Undo is each page's own.
+func modFailure(res actionResult, id, name string, state game.State, back string, admin bool) *Failure {
+	f := &Failure{Refused: game.IsRefusal(res.Err)}
+	f.Message, f.Fix = modsFailure(res.Err, res.Mods, name, state, back, admin)
+	if errors.Is(res.Err, world.ErrModsChanged) {
+		f.Next = &Offer{Path: modsPath(id), Label: i18n.M("mods.changed.next")}
 	}
 	return f
 }
