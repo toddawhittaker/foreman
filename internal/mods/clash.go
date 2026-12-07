@@ -14,14 +14,11 @@ import (
 // installs to its dependency strings. Mod is always name; Other is the
 // mod it clashes with.
 func Clashes(w World, planned map[string][]string, name string, deps []string) []Conflict {
-	spaceAge := map[string]bool{}
-	for _, n := range world.SpaceAgeMods(w.GameVersion) {
-		spaceAge[n] = true
-	}
+	built := builtins(w)
 	// on maps each mod that will be enabled to its dependency strings.
 	on := map[string][]string{}
-	for _, n := range world.BuiltinMods(w.GameVersion) {
-		if !spaceAge[n] || w.SpaceAge {
+	for n, enabled := range built {
+		if enabled {
 			on[n] = nil
 		}
 	}
@@ -47,11 +44,9 @@ func Clashes(w World, planned map[string][]string, name string, deps []string) [
 			continue
 		}
 		_, enabled := on[d.Name]
-		switch {
-		case d.Kind == Incompatible && enabled:
-			add(Conflict{Code: ConflictIncompatible, Mod: name, Other: d.Name})
-		case d.required() && spaceAge[d.Name] && !w.SpaceAge:
-			add(Conflict{Code: ConflictSpaceAgeOff, Mod: name, Other: d.Name})
+		builtinOn, builtin := built[d.Name]
+		if c, ok := depConflict(name, d, enabled, builtin && !builtinOn); ok {
+			add(c)
 		}
 	}
 	others := make([]string, 0, len(on))
@@ -61,12 +56,45 @@ func Clashes(w World, planned map[string][]string, name string, deps []string) [
 	slices.Sort(others)
 	for _, n := range others {
 		for _, s := range on[n] {
-			if d, err := ParseDep(s); err == nil && d.Kind == Incompatible && d.Name == name {
-				add(Conflict{Code: ConflictIncompatible, Mod: name, Other: n})
+			// The planned mod will be on, so n's own rule against it
+			// counts, said from the planned mod's side.
+			if d, err := ParseDep(s); err == nil && d.Name == name {
+				if c, ok := depConflict(n, d, true, false); ok {
+					add(Conflict{Code: c.Code, Mod: name, Other: n})
+				}
 			}
 		}
 	}
 	return out
+}
+
+// builtins maps each mod built into the world's game version to whether
+// it is on: a Space Age mod only while the world has Space Age (SPEC 9.7).
+func builtins(w World) map[string]bool {
+	spaceAge := map[string]bool{}
+	for _, n := range world.SpaceAgeMods(w.GameVersion) {
+		spaceAge[n] = true
+	}
+	out := map[string]bool{}
+	for _, n := range world.BuiltinMods(w.GameVersion) {
+		out[n] = !spaceAge[n] || w.SpaceAge
+	}
+	return out
+}
+
+// depConflict is the clash that mod's dependency d makes, if any, given
+// whether d's mod will be on and whether it is a built-in mod that is off:
+// d marks a mod that is on incompatible, or d needs a Space Age mod while
+// Space Age is off (SPEC 9.2, 9.7). A required mod that is merely missing
+// is not a clash here; the resolver pulls it in or reports it itself.
+func depConflict(mod string, d Dep, on, builtinOff bool) (Conflict, bool) {
+	switch {
+	case d.Kind == Incompatible && on:
+		return Conflict{Code: ConflictIncompatible, Mod: mod, Other: d.Name}, true
+	case d.required() && builtinOff:
+		return Conflict{Code: ConflictSpaceAgeOff, Mod: mod, Other: d.Name}, true
+	}
+	return Conflict{}, false
 }
 
 // NewestDeps are the dependency strings of a mod's newest release on line,

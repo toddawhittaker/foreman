@@ -24,7 +24,6 @@ type target struct {
 	enabled     bool
 	fixed       bool // version may not change
 	builtin     bool
-	spaceAge    bool
 	local       bool
 	off         bool // turned off by this request; never re-enabled
 	remove      bool
@@ -218,16 +217,11 @@ func (r *resolver) requiredBy(name string, by func(string) bool) bool {
 }
 
 func (r *resolver) addWorld(w World) {
-	spaceAge := map[string]bool{}
-	for _, n := range world.SpaceAgeMods(w.GameVersion) {
-		spaceAge[n] = true
-	}
-	for _, n := range world.BuiltinMods(w.GameVersion) {
+	for n, on := range builtins(w) {
 		r.targets[n] = &target{
 			installed: true, from: w.GameVersion, version: w.GameVersion, fixed: true,
-			builtin: true, spaceAge: spaceAge[n], enabled: !spaceAge[n] || w.SpaceAge,
+			builtin: true, enabled: on, fromEnabled: on,
 		}
-		r.targets[n].fromEnabled = r.targets[n].enabled
 	}
 	for _, m := range w.Mods {
 		if m.BuiltIn {
@@ -402,7 +396,7 @@ func (r *resolver) sync(save []SaveMod, choices map[string]Choice) ([]Unresolved
 		inSave[sm.Name] = true
 		t := r.targets[sm.Name]
 		if t != nil && t.builtin {
-			if t.spaceAge && !t.enabled {
+			if !t.enabled {
 				r.conflict(Conflict{Code: ConflictSpaceAgeOff, Mod: sm.Name})
 			}
 			continue
@@ -685,13 +679,10 @@ func (r *resolver) check() {
 		}
 		for _, d := range t.deps {
 			dt := r.targets[d.Name]
-			switch {
-			case d.Kind == Incompatible && dt != nil && dt.enabled:
-				r.conflict(Conflict{Code: ConflictIncompatible, Mod: n, Other: d.Name})
-			case !d.required() || (dt != nil && dt.enabled):
-			case dt != nil && dt.spaceAge:
-				r.conflict(Conflict{Code: ConflictSpaceAgeOff, Mod: n, Other: d.Name})
-			default:
+			on := dt != nil && dt.enabled
+			if c, ok := depConflict(n, d, on, dt != nil && dt.builtin && !on); ok {
+				r.conflict(c)
+			} else if d.required() && !on {
 				r.conflict(Conflict{Code: ConflictRequiredBy, Mod: d.Name, Other: n})
 			}
 		}
