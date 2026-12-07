@@ -150,7 +150,7 @@ func TestImportUploadOpensTheMatchForAModdedSave(t *testing.T) {
 	g := newModsRig(t, true)
 	rec := g.postImportUpload(g.cookie, map[string]string{"name": "Modded"}, "a.zip", fixtureBytes(t, "2.1.24-space-age-testmod.zip"))
 	g.wantRedirect(rec, "/worlds/modded/mods/plan?kind=sync&imported=1")
-	body := g.get(rec.Header().Get("Location"))
+	body := g.harness.get(rec.Header().Get("Location"), withCookie(g.cookie), withHeader("Sec-Fetch-Site", "same-origin")).Body.String()
 	wantIn(t, "match after upload", body, `data-drop="`+importedQuery+`"`, "Imported Modded.", "foreman-test")
 
 	g.wantRedirect(g.postImportUpload(g.cookie, map[string]string{"name": "Plain"}, "a.zip", fixtureBytes(t, "2.1.24-space-age.zip")), "/worlds/plain?imported=1")

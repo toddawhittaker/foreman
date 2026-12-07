@@ -239,6 +239,8 @@
   "mods.plan.heading.version": "Zmienić wersję {mod} w świecie {world}?",
   "mods.plan.changed": "Plan zmienił się od chwili, gdy go wyświetlono, ponieważ zmieniły się modyfikacje świata {world} lub portal modyfikacji. Nic nie zmieniono. To jest nowy plan; należy go sprawdzić i potwierdzić ponownie.",
   "mods.plan.retry": "Spróbuj ponownie",
+  "mods.plan.ask_first": "Foreman nie mógł ustalić, że ten plan otwarto z jego własnych stron, więc jeszcze go nie ustalił ani nie zapytał portalu modyfikacji. Nic nie zmieniono. Aby zobaczyć plan, należy wybrać „Pokaż plan”.",
+  "mods.plan.show": "Pokaż plan",
   "mods.plan.back": "Wróć do modyfikacji",
   "mods.plan.cancel": "Anuluj, nic nie zmieniaj",
   "mods.plan.conflicts": {
@@ -430,7 +432,6 @@
     "few": "Plan zaktualizowany: ma {count} konflikty, więc nie można go zastosować.",
     "many": "Plan zaktualizowany: ma {count} konfliktów, więc nie można go zastosować."
   },
-  "mods.error.cross_site": "Ten plan otwarto z innej witryny, więc Foreman go nie ustalił. Nic nie zmieniono. Aby zobaczyć plan, należy wybrać „Spróbuj ponownie”.",
   "mods.built_in.line": "Wbudowane, wersja {version}: {mods}.",
   "mods.built_in.line_on": "Wbudowane, wersja {version}: {mods}. Era Kosmosu jest włączona, więc wszystkie są włączone.",
   "mods.built_in.line_off": "Wbudowane, wersja {version}: {mods}. Era Kosmosu jest wyłączona, więc {off} są wyłączone.",

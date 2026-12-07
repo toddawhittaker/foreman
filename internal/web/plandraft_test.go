@@ -304,8 +304,9 @@ func TestGoneFixPlansOnlyTheGoneMods(t *testing.T) {
 	}
 }
 
-// A refused cross-site request makes no draft, so another site's page
-// cannot push out the admin's own draft by asking many times.
+// A cross-site request gets the page with a button and makes no draft, so
+// another site's page cannot push out the admin's own draft by asking many
+// times.
 func TestCrossSiteReviewMakesNoDraft(t *testing.T) {
 	g := newModsRig(t, true)
 	g.portal.AddZip("alpha", "1.0.0")
@@ -314,7 +315,7 @@ func TestCrossSiteReviewMakesNoDraft(t *testing.T) {
 	tok := draftOf(t, body)
 	for range maxDraftsPerUser + 5 {
 		rec := g.harness.get(kindPlanPath(id, mods.KindInstall, "alpha"), withCookie(g.cookie), withHeader("Sec-Fetch-Site", "cross-site"))
-		if rec.Code != http.StatusForbidden || strings.Contains(rec.Body.String(), "draft=") {
+		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "draft=") {
 			t.Fatalf("cross-site: %d, or it names a draft", rec.Code)
 		}
 	}
