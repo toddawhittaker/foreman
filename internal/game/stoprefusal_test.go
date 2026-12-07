@@ -61,9 +61,9 @@ func TestStopRefusalRefusesUpFront(t *testing.T) {
 				Spec: docker.ContainerSpec{Labels: map[string]string{LabelWorld: id, LabelInstall: r.data}}})
 			u := r.record(id, false)
 			before := len(r.audit.list())
-			opID := func() int64 {
+			opID := func() uint64 {
 				if op := r.c.Status(id).Operation; op != nil {
-					return int64(op.ID)
+					return op.ID
 				}
 				return 0
 			}
