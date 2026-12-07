@@ -44,22 +44,11 @@ type planForm struct {
 	// DropsConfirmed is the box that accepts losing what dropped mods
 	// built. The names are worked out again on the post, never read.
 	DropsConfirmed bool
-	// Removed names the mod a click just took out of the plan, for the
-	// sentence the redraw announces. The link carries it; the plan does not.
-	Removed string
-	// Added names the offer a tick just put in the plan, for the same
-	// sentence. It comes from the box htmx names as the trigger, never
-	// from the form.
-	Added string
-	// Versioned names the mod whose version list a change just redrew the
-	// plan for, so the sentence names the offers that came or went. It
-	// comes from the list htmx names as the trigger (DESIGN 8.11).
-	Versioned string
+	// planNotes are the redraw's one-time notes; a kept draft drops them.
+	planNotes
 	// AlsoDisable and AlsoRemove are installed mods a conflict's fix turns
-	// off in the same plan; Fixed names the one a click just added, for
-	// the sentence the redraw announces (SPEC 9.2, 17.9).
+	// off in the same plan (SPEC 9.2, 17.9).
 	AlsoDisable, AlsoRemove []string
-	Fixed                   string
 	// Versions are the releases the admin chose for asked mods of an
 	// install or update, by name; a mod without one gets the newest that
 	// fits (SPEC 9.2, 9.3).
@@ -72,6 +61,24 @@ type planForm struct {
 	// they leave the saved picks with the installed ones (SPEC 9.14). Only
 	// a draft holds them.
 	Dropped []string
+}
+
+// planNotes name what a click just did, for the sentence the redraw
+// announces. The link or the request carries them; the plan does not.
+type planNotes struct {
+	// Removed names the mod a click just took out of the plan.
+	Removed string
+	// Added names the offer a tick just put in the plan, for the same
+	// sentence. It comes from the box htmx names as the trigger, never
+	// from the form.
+	Added string
+	// Versioned names the mod whose version list a change just redrew the
+	// plan for, so the sentence names the offers that came or went. It
+	// comes from the list htmx names as the trigger (DESIGN 8.11).
+	Versioned string
+	// Fixed names the installed mod a conflict's fix just added to
+	// AlsoDisable or AlsoRemove (SPEC 9.2, 17.9).
+	Fixed string
 }
 
 const (
@@ -111,8 +118,8 @@ func readPlanForm(v url.Values) (planForm, bool) {
 		Save: v.Get("save"), Staged: v.Get("staged"), Hash: v.Get("hash"), Fingerprint: v.Get("fingerprint"),
 		DropsConfirmed: v.Get(dropsField) == "1",
 		Choices:        map[string]mods.ChoiceKind{}, Confirmed: map[string]bool{},
-		Removed:     v.Get("removed"),
-		AlsoDisable: v[alsoDisableField], AlsoRemove: v[alsoRemoveField], Fixed: v.Get("fixed"),
+		AlsoDisable: v[alsoDisableField], AlsoRemove: v[alsoRemoveField],
+		planNotes:   planNotes{Removed: v.Get("removed"), Fixed: v.Get("fixed")},
 	}
 	// The de-duplication below is quadratic, so the raw lists are bounded first.
 	if len(v["declined"])+len(v["offered"]) > store.MaxModPlanNames {

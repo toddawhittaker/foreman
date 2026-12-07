@@ -73,7 +73,7 @@ func (s *server) entryForm(ctx context.Context, u store.User, sum world.Summary,
 		case q.Has("removed"):
 			f.Removed = q.Get("removed")
 			if slices.Contains(f.Names, f.Removed) && !slices.Contains(f.Dropped, f.Removed) {
-				f.Dropped = append(slices.Clone(f.Dropped), f.Removed)
+				f.Dropped = append(f.Dropped, f.Removed)
 			}
 			f.Names = slices.DeleteFunc(f.Names, func(n string) bool { return n == f.Removed })
 		case q.Has(alsoDisableField):

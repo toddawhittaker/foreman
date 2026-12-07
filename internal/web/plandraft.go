@@ -56,7 +56,8 @@ func (d *draftStore) get(token string, user int64, world string) (planForm, bool
 // one-time notes are not kept.
 func (d *draftStore) keep(token string, user int64, world string, f planForm) string {
 	f = f.clone()
-	f.Removed, f.Added, f.Fixed, f.Hash, f.Fingerprint, f.DropsConfirmed = "", "", "", "", "", false
+	f.Removed, f.Added, f.Fixed = "", "", ""
+	f.Hash, f.Fingerprint, f.DropsConfirmed = "", "", false
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.sweepLocked()
@@ -108,10 +109,11 @@ func (d *draftStore) oldestLocked(user int64) string {
 	return ""
 }
 
-// clone copies f's lists and maps, so a kept draft never shares them with
-// a page being drawn.
+// clone copies every list and map in f, so a kept draft never shares one
+// with a page being drawn. A list or map added to planForm is added here.
 func (f planForm) clone() planForm {
-	f.Names, f.Optional, f.Declined, f.Kept = slices.Clone(f.Names), slices.Clone(f.Optional), slices.Clone(f.Declined), slices.Clone(f.Kept)
+	f.Names, f.Optional, f.Declined = slices.Clone(f.Names), slices.Clone(f.Optional), slices.Clone(f.Declined)
+	f.Shown, f.Kept, f.Dropped = slices.Clone(f.Shown), slices.Clone(f.Kept), slices.Clone(f.Dropped)
 	f.AlsoDisable, f.AlsoRemove = slices.Clone(f.AlsoDisable), slices.Clone(f.AlsoRemove)
 	f.Choices, f.Confirmed, f.Versions = maps.Clone(f.Choices), maps.Clone(f.Confirmed), maps.Clone(f.Versions)
 	if f.Choices == nil {
