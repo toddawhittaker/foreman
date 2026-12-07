@@ -308,6 +308,10 @@ type Controller struct {
 	// holds the world's lock is asked (see askStartStep). Only tests set
 	// it, to hold the step there.
 	afterStartStepAsked func(context.Context)
+	// beforeStartReleased runs once a start, or an operation's start step,
+	// has let go of the world's lock, before it is no longer asked (see
+	// releaseStart). Only tests set it, to hold the start there.
+	beforeStartReleased func()
 	// crashSettle is how long a crash event waits for its reason to reach
 	// the log; zero means two polls.
 	crashSettle time.Duration

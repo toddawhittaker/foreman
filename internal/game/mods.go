@@ -107,12 +107,12 @@ func (c *Controller) ApplyMods(ctx context.Context, id string, by Actor, op ModO
 		return err
 	}
 	var step startStep
-	defer step.release()
+	defer step.release(c)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
 		return err
 	}
-	defer unlock()
+	defer step.letGo(unlock)
 	meta, err := c.readMeta(id)
 	if err != nil {
 		return err

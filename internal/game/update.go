@@ -36,12 +36,12 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 	}
 	c.warmNewMapCatalogue(ctx, id)
 	var step startStep
-	defer step.release()
+	defer step.release(c)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
 		return err
 	}
-	defer unlock()
+	defer step.letGo(unlock)
 	meta, err := c.readMeta(id)
 	if err != nil {
 		return err
@@ -151,12 +151,12 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 		return world.Snapshot{}, err
 	}
 	var step startStep
-	defer step.release()
+	defer step.release(c)
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
 		return world.Snapshot{}, err
 	}
-	defer unlock()
+	defer step.letGo(unlock)
 	// A newer Foreman's world is never changed, and a newer Foreman's
 	// snapshot is never put back, so both are refused before the stop,
 	// which would save the game (SPEC 5.1). There is no refused rollback to

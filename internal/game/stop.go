@@ -130,19 +130,31 @@ func (c *Controller) lockForStop(ctx context.Context, id string, by Actor) (unlo
 	}
 	for {
 		w := c.world(id)
-		unlock, err := c.worlds.Lock(id)
-		// A start marks that it holds the lock under w.mu as it takes it,
-		// so what is read here is true of the lock just tried.
+		// The lock is tried as Lock tries it, save reads ended first (SPEC
+		// 8.16), but under w.mu: a start takes and lets go of it under w.mu
+		// too, marking whether it holds it, so what is read here is true of
+		// the lock as tried.
+		endReads := c.beginStartSaveCopies(id)
 		w.mu.Lock()
+		unlock, err := c.worlds.LockBackground(id)
 		s := w.start
 		holds := s != nil && s.locked
 		w.mu.Unlock()
+		endReads()
 		switch {
 		case err == nil && s != nil:
-			// A Start asked that has not taken the lock, and now cannot.
+			// A start that has not taken the lock, and now cannot, or one
+			// that has let go of it and not yet returned.
 			if err := endStart(s); err != nil {
 				unlock()
 				return nil, id, ended, err
+			}
+			if s.game != id {
+				// A switch's start step, asked of both its worlds: the stop
+				// goes on with the world whose game it started.
+				unlock()
+				id = s.game
+				continue
 			}
 			return unlock, id, ended, nil
 		case err == nil:

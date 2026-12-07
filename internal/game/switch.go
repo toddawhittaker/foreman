@@ -211,12 +211,12 @@ func (c *Controller) Switch(ctx context.Context, from, to string, by Actor, stop
 	}
 	c.warmNewMapCatalogue(ctx, to)
 	var step startStep
-	defer step.release()
+	defer step.release(c)
 	unlock, err := c.lockWorlds(from, to)
 	if err != nil {
 		return err
 	}
-	defer unlock()
+	defer step.letGo(unlock)
 	if !start {
 		opts.Anyway = false
 	}
