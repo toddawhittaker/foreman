@@ -116,7 +116,7 @@
   {{- else}}
   <p>{{tHTML "mods.sync.text" "save" (code .LoadSave)}}</p>
   {{- end}}
-  <div class="actions sync-actions"><a href="{{.SyncPath}}" class="button" id="act-sync"{{planLink .SyncPath}}>{{t "mods.sync.button"}}</a></div>
+  <div class="actions sync-actions"><a href="{{.SyncPath}}" class="button" id="act-sync"{{template "plan-link-attrs" .SyncPath}}>{{t "mods.sync.button"}}</a></div>
   {{- end}}
 </section>
 <section class="panel" aria-labelledby="installed-heading" data-view="installed">
@@ -160,7 +160,7 @@
             <span id="{{$.Page.UpdateSlot .Name}}" hidden></span>
             {{- end}}
             {{- if not .Enabled}}
-            <a href="{{$.Page.RowPath "enable" .Name}}" class="button mod-toggle"{{planLink ($.Page.RowPath "enable" .Name)}}>{{t "mods.row.enable"}}<span class="visually-hidden"> <span translate="no">{{or .Title .Name}}</span></span></a>
+            <a href="{{$.Page.RowPath "enable" .Name}}" class="button mod-toggle"{{template "plan-link-attrs" ($.Page.RowPath "enable" .Name)}}>{{t "mods.row.enable"}}<span class="visually-hidden"> <span translate="no">{{or .Title .Name}}</span></span></a>
             {{- end}}
             {{- if or .Enabled (not .Local)}}
             <details class="row-menu mod-menu" name="mod-menu">
@@ -170,11 +170,11 @@
                 <span id="{{$.Page.VersionSlot .Name}}" hidden></span>
                 {{- end}}
                 {{- if .Enabled}}
-                <a href="{{$.Page.RowPath "disable" .Name}}" class="row-menu__item mod-toggle"{{planLink ($.Page.RowPath "disable" .Name)}}>{{t "mods.row.disable"}}<span class="visually-hidden"> <span translate="no">{{or .Title .Name}}</span></span></a>
+                <a href="{{$.Page.RowPath "disable" .Name}}" class="row-menu__item mod-toggle"{{template "plan-link-attrs" ($.Page.RowPath "disable" .Name)}}>{{t "mods.row.disable"}}<span class="visually-hidden"> <span translate="no">{{or .Title .Name}}</span></span></a>
                 {{- end}}
                 {{- if not .Local}}
                 {{- /* Red only for what destroys something: removing takes the mod's content out of the world. */}}
-                <a href="{{$.Page.RowPath "remove" .Name}}" class="row-menu__item row-menu__item--danger mod-remove"{{planLink ($.Page.RowPath "remove" .Name)}}>{{t "mods.row.remove"}}<span class="visually-hidden"> <span translate="no">{{or .Title .Name}}</span></span></a>
+                <a href="{{$.Page.RowPath "remove" .Name}}" class="row-menu__item row-menu__item--danger mod-remove"{{template "plan-link-attrs" ($.Page.RowPath "remove" .Name)}}>{{t "mods.row.remove"}}<span class="visually-hidden"> <span translate="no">{{or .Title .Name}}</span></span></a>
                 {{- end}}
               </div>
             </details>
@@ -298,11 +298,11 @@
 {{- end}}
 {{- end}}
 {{- if .Updates}}
-<span id="mod-update-all" class="section-head__action" hx-swap-oob="true"><a href="{{.UpdateAllPath}}" class="button" id="act-update-all"{{planLink .UpdateAllPath}}>{{t "mods.status.update_all"}} <span class="count count--chip" aria-hidden="true">{{len .Updates}}</span></a></span>
+<span id="mod-update-all" class="section-head__action" hx-swap-oob="true"><a href="{{.UpdateAllPath}}" class="button" id="act-update-all"{{template "plan-link-attrs" .UpdateAllPath}}>{{t "mods.status.update_all"}} <span class="count count--chip" aria-hidden="true">{{len .Updates}}</span></a></span>
 {{- end}}
 {{- range .Rows}}
 {{- if .UpdateTo}}
-<span id="{{$.UpdateSlot .Name}}" hx-swap-oob="true"><a href="{{$.UpdatePath .Name}}" class="button"{{planLink ($.UpdatePath .Name)}}>{{t "mods.row.update" "version" .UpdateTo}}<span class="visually-hidden"> <span translate="no">{{$.Title .Name}}</span></span></a></span>
+<span id="{{$.UpdateSlot .Name}}" hx-swap-oob="true"><a href="{{$.UpdatePath .Name}}" class="button"{{template "plan-link-attrs" ($.UpdatePath .Name)}}>{{t "mods.row.update" "version" .UpdateTo}}<span class="visually-hidden"> <span translate="no">{{$.Title .Name}}</span></span></a></span>
 {{- end}}
 {{- with .Flags}}
 <div id="{{$.NoteSlot (index . 0).Name}}" class="mod-flags" hx-swap-oob="true">
@@ -313,7 +313,7 @@
 {{- end}}
 {{- if .Installed}}
 {{- /* Any release on the world's line, older too, so it also goes back after a bad update (SPEC 9.3). */}}
-<span id="{{$.VersionSlot .Name}}" hx-swap-oob="true"><a href="{{$.VersionPath .Name .Installed}}" class="row-menu__item mod-version"{{planLink ($.VersionPath .Name .Installed)}}>{{t "mods.row.version"}}<span class="visually-hidden"> <span translate="no">{{$.Title .Name}}</span></span></a></span>
+<span id="{{$.VersionSlot .Name}}" hx-swap-oob="true"><a href="{{$.VersionPath .Name .Installed}}" class="row-menu__item mod-version"{{template "plan-link-attrs" ($.VersionPath .Name .Installed)}}>{{t "mods.row.version"}}<span class="visually-hidden"> <span translate="no">{{$.Title .Name}}</span></span></a></span>
 {{- end}}
 {{- if .NotOnPortal}}
 <span id="{{$.PortalSlot .Name}}" class="mod-name" tabindex="-1" aria-describedby="{{$.NoteSlot .Name}}" hx-swap-oob="true">{{template "mod-name" (modName .Name ($.Title .Name) false)}}</span>

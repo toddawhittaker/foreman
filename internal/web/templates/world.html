@@ -21,7 +21,7 @@
 {{- end}}
 {{- /* The import's result is a toast; matching the mods to the save is its next step, so that stays here. */}}
 {{- with .ImportSync}}
-<div class="actions" id="world-import-sync"><a href="{{.}}" class="button" id="act-import-sync"{{planLink .}}>{{t "mods.sync.import"}}</a></div>
+<div class="actions" id="world-import-sync"><a href="{{.}}" class="button" id="act-import-sync"{{template "plan-link-attrs" .}}>{{t "mods.sync.import"}}</a></div>
 {{- end}}
 {{- /* An Unfinished world has no map yet; its set-up goes on where work remains (SPEC 5.6). */}}
 {{- with .ContinuePath}}

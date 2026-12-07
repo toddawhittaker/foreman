@@ -155,3 +155,58 @@ test("a kept planet-read failure with no mod named says to change the mods", asy
   await expect(page.locator("#newmap-builtin-remove")).toHaveCount(0);
   await checkPage(page);
 });
+
+// SPEC 14.10, 17.24, DESIGN 7.1: step 3's Remove opens the plan with htmx,
+// so over plain HTTP, where a browser marks no request with Sec-Fetch-Site,
+// it lands on the plan, not its "Show the plan" button. While the plan
+// loads it waits as a button does, but a plain link has no padding to give
+// the ring, so at 320 px it draws none, and neither it nor the link beside
+// it moves.
+test.describe("step 3's Remove over plain HTTP", () => {
+  test.use({ fakePortalOn: true });
+
+  test("opens the plan, and waits without moving anything", async ({ page, foreman, fakeGame }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await createAdmin(page);
+    seedWorld(foreman);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await fakeGame!.call("/preview-mode", { mode: "mod-crash" });
+    const id = await openNewMap(page, { name: "Crashing" });
+    addFakePlanet(foreman.dataDir, id);
+    await page.goto(newMapPath(id));
+    const remove = page.locator("#newmap-builtin-remove");
+    await expect(remove).toBeVisible({ timeout: 60_000 });
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let htmx = "";
+    // The browser will not let a route drop a Sec-Fetch header, so the
+    // request is sent from the test without them, as a plain HTTP host's.
+    await page.route((url) => url.pathname.endsWith("/mods/plan"), async (route) => {
+      const headers = { ...(await route.request().allHeaders()) };
+      htmx = headers["hx-request"] ?? "";
+      for (const k of Object.keys(headers)) if (k.startsWith("sec-fetch-")) delete headers[k];
+      await held;
+      await route.fulfill({ response: await route.fetch({ headers, maxRedirects: 0 }) });
+    });
+    // Each box where it lies on the page, as the click may scroll it.
+    const boxes = () =>
+      page.evaluate(() =>
+        ["#newmap-builtin-remove", "#newmap-builtin-mods", "#newmap-builtin"].map((s) => {
+          const r = document.querySelector(s)!.getBoundingClientRect();
+          return [r.left + window.scrollX, r.top + window.scrollY, r.width, r.height];
+        }),
+      );
+    const before = await boxes();
+    await remove.click();
+    await expect(remove).toHaveAttribute("aria-busy", "true");
+    expect(await boxes(), "nothing moves").toEqual(before);
+    await expect(remove).toHaveAttribute("data-busy-bare", "");
+    expect(await remove.evaluate((a) => getComputedStyle(a, "::before").content), "no ring").toBe("none");
+    expect(await remove.evaluate((a) => getComputedStyle(a).cursor)).toBe("progress");
+    release();
+    await expect(page).toHaveURL(/\/mods\/plan\?kind=remove&name=fake-planet$/);
+    await expect(page.locator("#mod-plan")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show the plan" })).toHaveCount(0);
+    expect(htmx, "htmx asked for the plan").toBe("true");
+  });
+});
