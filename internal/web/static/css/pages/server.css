@@ -849,18 +849,6 @@ tr:has(> td > .player-actions) > td.player-time {
   border-radius: var(--radius);
 }
 
-.emergency[data-wide] {
-  margin-block-start: var(--space-4);
-}
-
-.emergency[data-wide] > summary {
-  display: none;
-}
-
-.emergency[data-wide] > .danger-row {
-  margin-block-start: 0;
-}
-
 @media (max-width: 39.99rem) {
   /* The panel's boxes give way, so the sticky bar's room is the whole card. */
   .terminal > .terminal__console,
@@ -1040,12 +1028,6 @@ tr:has(> td > .player-actions) > td.player-time {
   }
 }
 
-.status-card .play-time dd {
-  font-size: var(--text-2xl);
-  font-weight: 600;
-  line-height: 1.167;
-}
-
 /* The console's bar over the game log. */
 .log-tools {
   align-items: end;
@@ -1073,11 +1055,6 @@ tr:has(> td > .player-actions) > td.player-time {
     min-inline-size: 0;
   }
 
-}
-
-.status-card .play-time dt {
-  margin: 0;
-  line-height: inherit;
 }
 
 .recent-snaps__name > span:not(.snap-kind) {
@@ -1120,16 +1097,6 @@ tr:has(> td > .player-actions) > td.player-time {
     display: grid;
     grid-template-rows: auto auto;
     gap: var(--space-2);
-  }
-
-  .status-card .facts-block :is(.play-time, .loads-next, .schedule-next) dt {
-    font-size: var(--text-xs);
-    line-height: 1.23;
-  }
-
-  .status-card .facts-block :is(.play-time, .loads-next, .schedule-next) dd {
-    margin: 0;
-    line-height: 1.167;
   }
 }
 

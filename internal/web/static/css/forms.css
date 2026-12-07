@@ -73,6 +73,7 @@
 }
 
 .field input[aria-invalid="true"],
+.field select[aria-invalid="true"],
 .field textarea[aria-invalid="true"] {
   border: 2px solid var(--color-danger-text);
 }
@@ -1048,12 +1049,6 @@ form.setting-rows.setting-rows--flat > .form-foot {
 
 .field-host--short .inline-row > input {
   flex: 0 1 auto;
-}
-
-/* Set on the parent: an invalid select is marked as an invalid input is (a
-   mod's settings). */
-.field-host--invalid-select .field select[aria-invalid="true"] {
-  border: 2px solid var(--color-danger-text);
 }
 
 /* Code-like values in its fields read in the mono face (the map settings). */
