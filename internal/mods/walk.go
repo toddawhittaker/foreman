@@ -1,15 +1,9 @@
 package mods
 
-import "slices"
-
 func (r *resolver) push(name string) { r.queue = append(r.queue, name) }
 
 func (r *resolver) walk() error {
-	names := make([]string, 0, len(r.targets))
-	for n := range r.targets {
-		names = append(names, n)
-	}
-	slices.Sort(names)
+	names := r.sortedNames()
 	for _, n := range names {
 		r.push(n)
 	}

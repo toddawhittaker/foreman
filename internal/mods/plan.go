@@ -240,11 +240,7 @@ func usableChoice(u Unresolved) bool {
 // unavailable: recommended mods left out, and offers that do not fit.
 func (r *resolver) plan(unresolved []Unresolved, left map[string]bool) Plan {
 	p := Plan{Orphans: r.orphans}
-	names := make([]string, 0, len(r.targets))
-	for n := range r.targets {
-		names = append(names, n)
-	}
-	slices.Sort(names)
+	names := r.sortedNames()
 	for _, n := range names {
 		t := r.targets[n]
 		if t.builtin {

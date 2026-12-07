@@ -3,6 +3,7 @@ package mods
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 
@@ -238,6 +239,10 @@ func (r *resolver) addWorld(w World) {
 
 func (r *resolver) conflict(c Conflict) { r.conflicts = append(r.conflicts, c) }
 
+// sortedNames lists every mod the resolver knows, by name, so each pass
+// over them runs in the same order.
+func (r *resolver) sortedNames() []string { return slices.Sorted(maps.Keys(r.targets)) }
+
 // mod looks a mod up once per resolve; nil means the portal lacks it.
 func (r *resolver) mod(name string) (*modportal.Mod, error) {
 	if m, ok := r.cache[name]; ok {
@@ -257,11 +262,7 @@ func (r *resolver) mod(name string) (*modportal.Mod, error) {
 
 // check finds what the walk could not fix, over the final enabled set.
 func (r *resolver) check() {
-	names := make([]string, 0, len(r.targets))
-	for n := range r.targets {
-		names = append(names, n)
-	}
-	slices.Sort(names)
+	names := r.sortedNames()
 	for _, n := range names {
 		t := r.targets[n]
 		if !t.enabled {
