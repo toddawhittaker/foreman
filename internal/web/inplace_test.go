@@ -277,6 +277,9 @@ func TestInPlaceFormsRendered(t *testing.T) {
 	if !strings.Contains(body, `id="swap-busy-toast"`) || !strings.Contains(body, `data-toast-key="swap-busy"`) {
 		t.Error("the page has no toast for a press not sent while another post runs")
 	}
+	if !strings.Contains(body, `id="swap-waited-toast"`) || !strings.Contains(body, `data-toast-key="swap-waited"`) || !strings.Contains(body, "Your change may still be running.") {
+		t.Error("the page has no toast of its own for a plain post's wait that ended unanswered")
+	}
 }
 
 // The pattern check itself: each broken form is caught.

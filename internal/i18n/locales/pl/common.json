@@ -104,5 +104,6 @@
   "common.dropzone.checking": "Sprawdzanie pliku {file}",
   "common.swap.failed": "Odpowiedź Foremana nie dotarła. Należy odświeżyć stronę, aby sprawdzić, czy zmiana została wprowadzona.",
   "common.swap.busy": "Inna zmiana wciąż trwa. Należy poczekać, aż się zakończy, i spróbować ponownie.",
+  "common.swap.waited": "Zmiana może wciąż trwać. Przed ponowną próbą należy odświeżyć stronę i sprawdzić, czy została wprowadzona.",
   "common.swap.working": "W toku"
 }

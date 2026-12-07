@@ -100,5 +100,6 @@
   "common.dropzone.checking": "Checking {file}",
   "common.swap.failed": "Foreman's answer did not arrive. Reload the page to see whether the change was made.",
   "common.swap.busy": "Another change is still running. Wait for it to finish, then try again.",
+  "common.swap.waited": "Your change may still be running. Reload the page to see whether it was made before you try again.",
   "common.swap.working": "Working"
 }

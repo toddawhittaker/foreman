@@ -125,8 +125,9 @@
   // Generate step 3's save, which runs the game (SPEC 17.19), is never
   // sent twice. Without it a stopped load cannot be told from a slow
   // answer, so the wait ends after plainMs, longer than any plain post
-  // takes, and says that a change may still be running (the busy toast),
-  // so the button can be pressed again but not unknowingly. plainMs is
+  // takes, and says that the change may still be running (its own toast,
+  // not the busy one, which speaks of another change), so the button can
+  // be pressed again but not unknowingly. plainMs is
   // four times the 30 seconds step 3's save, the slowest, waits on its
   // change, which leaves its upload and the next page's load room too
   // (DESIGN 7.1). A get, such as a search, a form htmx
@@ -155,7 +156,7 @@
       clearTimeout(plainTimer);
       plainTimer = setTimeout(() => {
         plainIdle();
-        toast("busy");
+        toast("waited");
       }, plainMs);
     });
   });
@@ -263,6 +264,8 @@
       if (button) idle(button);
       quiet();
       dropBusy();
+      // A plan that never came leaves this page here, so nothing was left.
+      if (!xhr.status || xhr.status >= 400) leftFrom.delete(here());
     };
     xhr.addEventListener("readystatechange", ended);
     xhr.addEventListener("error", failed, { once: true });
@@ -497,9 +500,12 @@
     if (to) to.focus({ preventScroll: true });
   });
   // The element pressed to leave the page at path, as it is drawn now, or
-  // null.
+  // null. It is given focus once: the entry goes as it is read, so a later
+  // Back to the page, after Forward or after leaving it some other way,
+  // starts at its heading, not at a control pressed long before.
   function pressedBefore(path) {
     const was = leftFrom.get(path);
+    leftFrom.delete(path);
     if (!was) return null;
     let el = was.id ? document.getElementById(was.id) : null;
     if (!el && was.href) el = Array.from(document.querySelectorAll("a[href]")).find((a) => a.getAttribute("href") === was.href) || null;

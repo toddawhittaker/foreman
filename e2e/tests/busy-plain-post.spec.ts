@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 // press sends nothing and says so in the busy toast. A stopped load leaves
 // the page idle again: at once with the Navigation API, and only then, as
 // a slow answer must not be sent twice; without it after two minutes, with
-// the busy toast. A post whose answer is
+// a toast that says the change may still be running. A post whose answer is
 // a file, a get, a post into another tab and sign-out are never held. A
 // drop zone's Clear is held, not disabled, while its file uploads (DESIGN
 // 7.10).
@@ -201,8 +201,9 @@ test("sign-out is never held busy", async ({ page }) => {
 });
 
 // Without the Navigation API nothing reports a stopped load, so the wait
-// ends after two minutes, longer than any plain post takes, and says a
-// change may still be running, so the button can be pressed again.
+// ends after two minutes, longer than any plain post takes, and says in its
+// own toast that the change may still be running, not the busy toast, which
+// speaks of another change, so the button can be pressed again.
 test("a stopped plain post is idle again after two minutes without the Navigation API, and says so", async ({ page, foreman }) => {
   await page.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined, configurable: true }));
   await page.clock.install();
@@ -237,7 +238,8 @@ test("a stopped plain post is idle again after two minutes without the Navigatio
   await page.clock.fastForward(90_000);
   await expectIdle(button);
   await expect(page.locator("#announcer")).toHaveText("");
-  await expect(page.locator('#toasts [data-toast-key="swap-busy"]')).toContainText("Another change is still running.");
+  await expect(page.locator('#toasts [data-toast-key="swap-waited"]')).toContainText("Your change may still be running.");
+  await expect(page.locator('#toasts [data-toast-key="swap-busy"]')).toHaveCount(0);
   release();
 });
 
@@ -275,4 +277,44 @@ test("a slow plain post stays busy past 15 seconds with the Navigation API", { t
   release();
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Delete Second?");
   expect(posts).toBe(1);
+});
+
+// DESIGN 7.1: a link or button with no padding to give draws no ring, so
+// its busy look is a 2 px dotted underline in its full text colour, on a
+// link the page draws without an underline too, and a progress pointer.
+// It takes no room: at 320 px nothing in the line or under it moves.
+test("a bare busy link and button look busy and move nothing at 320 px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await createAdmin(page);
+  await page.goto("/settings/general");
+  const looks = await page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    const p = document.createElement("p");
+    p.innerHTML = 'Words before <a href="#" id="bare-link">a link in a sentence</a>, <a href="#" id="bare-plain" style="text-decoration: none">a link drawn with no underline</a> and <button type="button" id="bare-button" style="padding: 0; border: 0; background: none; min-inline-size: 0; min-block-size: 0">a bare button</button>, then words after that run on to the next line.';
+    main.prepend(p);
+    const after = document.createElement("p");
+    after.textContent = "The line under it.";
+    p.after(after);
+    const busy = (window as unknown as { foremanBusy: (b: Element, on: boolean) => void }).foremanBusy;
+    const style = (el: Element) => {
+      const s = getComputedStyle(el);
+      return `${s.textDecorationLine} ${s.textDecorationStyle} ${s.textDecorationThickness} ${s.textDecorationColor} ${s.cursor}`;
+    };
+    const boxes = () => [p, after, ...p.querySelectorAll("a, button")].map((el) => JSON.stringify(el.getBoundingClientRect()));
+    const out: Record<string, { idle: string; busy: string; bare: boolean; color: string }> = {};
+    const before = boxes();
+    for (const id of ["bare-link", "bare-plain", "bare-button"]) {
+      const el = document.getElementById(id)!;
+      const idle = style(el);
+      busy(el, true);
+      out[id] = { idle, busy: style(el), bare: el.hasAttribute("data-busy-bare"), color: getComputedStyle(el).color };
+    }
+    return { out, moved: JSON.stringify(boxes()) !== JSON.stringify(before) };
+  });
+  expect(looks.moved, "no box changes").toBe(false);
+  for (const [id, l] of Object.entries(looks.out)) {
+    expect(l.bare, `${id} is bare`).toBe(true);
+    expect(l.busy, `${id} looks different busy`).not.toBe(l.idle);
+    expect(l.busy, `${id}'s underline is dotted, 2 px, in its full text colour`).toBe(`underline dotted 2px ${l.color} progress`);
+  }
 });

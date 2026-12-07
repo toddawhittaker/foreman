@@ -147,6 +147,8 @@
 <template id="swap-failed-toast">{{template "toast" .SwapFailed}}</template>
 {{- /* And the one it shows for a press it does not send while another form's post runs. */}}
 <template id="swap-busy-toast">{{template "toast" .SwapBusy}}</template>
+{{- /* And the one it shows when a plain post's wait ends unanswered after two minutes (DESIGN 7.1). */}}
+<template id="swap-waited-toast">{{template "toast" .SwapWaited}}</template>
 {{- end}}
 <script type="application/json" id="i18n">{{jsStrings}}</script>
 </body>

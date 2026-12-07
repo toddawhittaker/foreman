@@ -194,18 +194,26 @@
   margin-inline-end: calc(var(--space-1) - var(--busy-gap));
 }
 
-/* A plain link, such as a failure's "Try again" in its sentence, has no
-   padding to give, and a ring beside it would widen it and could wrap its
-   line, moving the buttons under it (DESIGN 7.1). swap.js marks it
-   data-busy-bare, and it draws no ring: its underline turns dotted, which
-   takes no room, the pointer shows progress, and a wait past a second says
-   "Working". */
+/* A plain link, such as a failure's "Try again" in its sentence, or a button
+   drawn as bare words, has no padding to give, and a ring beside it would
+   widen it and could wrap its line, moving the buttons under it (DESIGN
+   7.1). swap.js marks it data-busy-bare, and it draws no ring: it takes a
+   2 px dotted underline in its full text colour, which draws below the line
+   and takes no room, on a link the page draws with no underline too, the
+   pointer shows progress, and a wait past a second says "Working". The
+   text keeps its colour, so it keeps its contrast. Important, so a page's
+   own link style, such as a mod's title, gives way while it is busy. */
 :is(.button, button, a[data-plan-link])[aria-busy="true"][data-busy-bare]::before {
   content: none;
 }
 
-a[aria-busy="true"][data-busy-bare] {
-  text-decoration-style: dotted;
+:is(a, button)[aria-busy="true"][data-busy-bare] {
+  cursor: progress;
+  text-decoration-line: underline !important;
+  text-decoration-style: dotted !important;
+  text-decoration-thickness: 2px !important;
+  text-decoration-color: currentColor !important;
+  text-underline-offset: 0.2em;
 }
 
 [aria-busy="true"] .button:disabled {
@@ -410,6 +418,16 @@ td > a:not(.button) {
   .button--primary:hover,
   .button--primary[aria-busy="true"] {
     color: ButtonText;
+  }
+
+  /* The bare busy underline is drawn in the system colour of the words it
+     marks, as the ring is. */
+  a[aria-busy="true"][data-busy-bare] {
+    text-decoration-color: LinkText !important;
+  }
+
+  button[aria-busy="true"][data-busy-bare] {
+    text-decoration-color: ButtonText !important;
   }
 
   /* The ring is a border, kept in the button's text colour with its gap, so

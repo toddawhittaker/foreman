@@ -1395,8 +1395,11 @@ the block padding is `--space-2` so a two-line label is not cramped.
   takes, so a slow post, such as Generate step 3's save, which runs the
   game (SPEC 17.19), is never sent twice. A browser without that API
   cannot tell a stopped load from a slow answer, so there the wait ends
-  after two minutes and the "another change is still running" toast
-  shows, so the button can be pressed again but not without warning. Two
+  after two minutes with a toast of its own, "Your change may still be
+  running. Reload the page to see whether it was made before you try
+  again.", so the button can be pressed again but not without warning;
+  the "another change is still running" toast is kept for a press while
+  something else runs, as it speaks of another change. Two
   minutes is four times the 30 seconds the slowest plain post, step 3's
   save, waits on its change, which leaves room for its upload and the
   next page's load. A post whose answer is a file
@@ -1413,16 +1416,22 @@ the block padding is `--space-2` so a two-line label is not cramped.
   without one takes the ring's room from its own padding, half from each
   side, so its size never changes and nothing beside it moves. A plain
   link into the plan, with no padding to give, such as step 3's "Remove
-  *mod*" or a link inside a sentence, draws no ring, since one would widen
-  it and could wrap its line and move the buttons under it, most of all
-  at 320 px: its underline turns dotted, which takes no room, the pointer
-  shows progress, and "Working" is said after a second as for any wait.
+  *mod*", a mod's title or a link inside a sentence, or a button drawn as
+  bare words, draws no ring, since one would widen it and could wrap its
+  line and move the buttons under it, most of all at 320 px. Its busy
+  look is a 2 px dotted underline in its full text colour, in place of a
+  link's faint 1 px one and on a link drawn with no underline too, which
+  draws below the line and takes no room; the words keep their colour,
+  so they keep their contrast. The pointer shows progress, and "Working"
+  is said after a second as for any wait. Under forced colours the
+  underline is `LinkText` on a link and `ButtonText` on a button.
   Back from the plan to the page that led there brings that page back
   where it was scrolled, every row's More actions menu closed, with focus
   on what was pressed to leave: the link or button itself, or, for a link
   in a row's menu, that menu's button, so a keyboard user far down a long
-  Mods list keeps their place. When it is not on the page, focus starts
-  at the page's heading. Under
+  Mods list keeps their place. It is given focus once: a later Back to the
+  page, after Forward to the plan, starts at the page's heading, and so
+  does a Back when it is not on the page. Under
   forced colours the ring is drawn in `ButtonText`; under reduced motion
   it stops, as a still three-quarter ring (6, "Motion"). A post, swapped
   in place (SPEC 17.24) or plain, or a link into the plan, that runs past

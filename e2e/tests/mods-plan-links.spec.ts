@@ -321,5 +321,15 @@ test.describe("Back from the plan on a long Mods list", () => {
     await expect(page.locator("details.row-menu[open]")).toHaveCount(0);
     expect(await page.evaluate(() => window.scrollY), "the page is where it was").toBeGreaterThan(0);
     await expect(summary).toBeInViewport();
+
+    // What was pressed is given focus once: Forward to the plan and Back
+    // again, focus starts at the page's heading, not at mod 30's menu.
+    await page.goForward();
+    await expect(page).toHaveURL(/kind=disable&name=fp-m30$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/worlds\/base\/mods$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(summary).not.toBeFocused();
   });
 });
