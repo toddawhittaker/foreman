@@ -156,20 +156,5 @@ func (c *Controller) Rollback(ctx context.Context, id string, by Actor, stop Sto
 	if err != nil {
 		return world.Snapshot{}, err
 	}
-	// Checked before the audit entry and any stop, so its refusal is a
-	// refusal, not a failure.
-	if err := c.worlds.CheckSnapshotFormat(id, snap.Name); err != nil {
-		return world.Snapshot{}, Refusal(err)
-	}
-	// So is a game the stop would refuse (ADR 0039).
-	if err := c.refuseIfStopWould(ctx, by, AuditRollback, id, ""); err != nil {
-		return world.Snapshot{}, err
-	}
-	if err := c.audit(ctx, by, AuditRollback, id, "to "+version+" from snapshot "+snap.Name); err != nil {
-		return world.Snapshot{}, err
-	}
-	pre.began = true
-	ctx, o := c.beginOp(ctx, c.world(id), AuditRollback, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
-	before, err := c.restoreLocked(ctx, o, by, snap.Name, countdown)
-	return before, o.end(err)
+	return c.restoreOp(ctx, &pre, by, AuditRollback, id, snap.Name, "to "+version+" from snapshot "+snap.Name, countdown)
 }

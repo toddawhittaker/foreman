@@ -338,24 +338,30 @@ func (c *Controller) restore(ctx context.Context, id string, by Actor, name stri
 	if err := c.restoreRefusal(id); err != nil {
 		return world.Snapshot{}, err
 	}
-	// The snapshot is checked before anything changes, so its refusal is a
-	// refusal, not a failure.
-	if err := c.worlds.CheckSnapshotFormat(id, name); err != nil {
-		return world.Snapshot{}, Refusal(err)
-	}
-	// So is a game the stop would refuse (ADR 0039).
-	if err := c.refuseIfStopWould(ctx, by, AuditRestore, id, ""); err != nil {
-		return world.Snapshot{}, err
-	}
 	detail := snap.Name
 	if snap.Label != "" {
 		detail += " (" + snap.Label + ")"
 	}
-	if err := c.audit(ctx, by, AuditRestore, id, detail); err != nil {
+	return c.restoreOp(ctx, &pre, by, AuditRestore, id, name, detail, countdown)
+}
+
+// restoreOp is the tail a restore and a rollback share once their own
+// checks pass: it puts snapshot name back as action, audited with detail.
+// The snapshot's format and the stop are checked before the audit entry
+// and any stop, so their refusals are refusals, not failures (ADR 0039).
+// It sets pre.began as the operation begins.
+func (c *Controller) restoreOp(ctx context.Context, pre *preOp, by Actor, action, id, name, detail string, countdown time.Duration) (world.Snapshot, error) {
+	if err := c.worlds.CheckSnapshotFormat(id, name); err != nil {
+		return world.Snapshot{}, Refusal(err)
+	}
+	if err := c.refuseIfStopWould(ctx, by, action, id, ""); err != nil {
+		return world.Snapshot{}, err
+	}
+	if err := c.audit(ctx, by, action, id, detail); err != nil {
 		return world.Snapshot{}, err
 	}
 	pre.began = true
-	ctx, o := c.beginOp(ctx, c.world(id), AuditRestore, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
+	ctx, o := c.beginOp(ctx, c.world(id), action, stopSteps, []string{StepRestore}, startSteps(StartOptions{}))
 	before, err := c.restoreLocked(ctx, o, by, name, countdown)
 	return before, o.end(err)
 }
