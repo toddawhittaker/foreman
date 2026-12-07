@@ -374,6 +374,9 @@ func (s *server) realWebhookDone(ctx context.Context, u store.User, hooks []noti
 	preset, host := notify.Preset(q.Get("preset")), q.Get("host")
 	if q.Get("done") == webhookDoneDeleted {
 		last, err := s.store.ListAudit(ctx, store.AuditFilter{Username: u.Username, Action: AuditWebhookDelete, Limit: 1})
+		if err != nil && ctx.Err() == nil {
+			s.log.Error("read the last webhook deletion", "error", err)
+		}
 		if err != nil || len(last) == 0 || !strings.HasSuffix(last[0].Detail, fmt.Sprintf(": %s, %s", preset, host)) {
 			return i18n.Msg{}
 		}

@@ -78,9 +78,8 @@ func (s *server) mcpRestoreSnapshot(ctx context.Context, req *mcp.CallToolReques
 	}
 	p, err := s.restorePage(ctx, in.WorldID, in.Snapshot)
 	if err != nil {
-		missing := fmt.Errorf("there is no snapshot %q of the world %q; list_snapshots lists a world's snapshots", in.Snapshot, in.WorldID)
-		if mcpWorldMissing(err, missing) != nil || !world.ValidID(in.WorldID) {
-			return nil, mcpRestoreOut{}, missing
+		if worldMissing(err) || !world.ValidID(in.WorldID) {
+			return nil, mcpRestoreOut{}, fmt.Errorf("there is no snapshot %q of the world %q; list_snapshots lists a world's snapshots", in.Snapshot, in.WorldID)
 		}
 		return nil, mcpRestoreOut{}, s.mcpFail("read the snapshot", err)
 	}
