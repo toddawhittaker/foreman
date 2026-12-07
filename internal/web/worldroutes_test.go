@@ -91,7 +91,7 @@ func TestWorldURLsRouteToTheirPatterns(t *testing.T) {
 		{"POST", ModPlanPage{World: w}.UploadPath(), PathModUpload},
 		{"POST", PlanPanel{World: w}.ChangePath(), PathModPlanMods},
 		{"POST", PlanPanel{World: w}.ClearPath(), PathModPlanClear},
-		{"POST", goneUpdatePath(id), PathModPlan + "/gone"},
+		{"POST", goneUpdatePath(id), PathModPlanGone},
 		{"GET", ModSettingsPage{World: w}.Path(), PathModSettingsEdit},
 		{"GET", ModSettingsPage{World: w}.FormPath(), PathModSettingsForm},
 		{"POST", ModSettingsPage{World: w}.FormPath(), PathModSettingsForm},
@@ -123,7 +123,7 @@ func TestFavoriteURLsRouteToTheirPatterns(t *testing.T) {
 	for _, c := range []struct {
 		method, url, pattern string
 	}{
-		{"POST", favoriteMakePath("some-world"), PathWorlds + "/{id}/favorite"},
+		{"POST", favoriteMakePath("some-world"), PathFavoriteMake},
 		{"GET", row.DeletePath(), PathFavoriteDelete},
 		{"POST", row.DeletePath(), PathFavoriteDelete},
 		{"GET", row.ExportPath(), PathFavoriteExport},

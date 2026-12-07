@@ -31,7 +31,7 @@ const (
 	PathModSettingsForm = "/worlds/{id}/mods/settings/form"
 )
 
-func modSettingsEditPath(id string) string { return modsPath(id) + "/settings" }
+func modSettingsEditPath(id string) string { return worldURL(PathModSettingsEdit, id) }
 
 // modSettingDefs reads a world's setting definitions; tests replace it.
 var modSettingDefs = (*game.Controller).ModSettingDefs
@@ -254,7 +254,7 @@ func (p ModSettingsPage) Path() string { return modSettingsEditPath(p.World.ID) 
 // FormPath is the form part, which can take a game run. A post there
 // answers with the whole page, the form read first, for a browser without
 // script (SPEC 9.6).
-func (p ModSettingsPage) FormPath() string { return modSettingsEditPath(p.World.ID) + "/form" }
+func (p ModSettingsPage) FormPath() string { return worldURL(PathModSettingsForm, p.World.ID) }
 func (p ModSettingsPage) ModsPath() string { return modsPath(p.World.ID) }
 
 // InFlow is false: the mod settings page's footer has Cancel, not Back.

@@ -119,7 +119,7 @@ func readPlanForm(v url.Values) (planForm, bool) {
 		DropsConfirmed: v.Get(dropsField) == "1",
 		Choices:        map[string]mods.ChoiceKind{}, Confirmed: map[string]bool{},
 		AlsoDisable: v[alsoDisableField], AlsoRemove: v[alsoRemoveField],
-		planNotes:   planNotes{Removed: v.Get("removed"), Fixed: v.Get("fixed")},
+		planNotes: planNotes{Removed: v.Get("removed"), Fixed: v.Get("fixed")},
 	}
 	// The de-duplication below is quadratic, so the raw lists are bounded first.
 	if len(v["declined"])+len(v["offered"]) > store.MaxModPlanNames {
@@ -294,7 +294,7 @@ func (p ModPlanPage) RetryPath() string {
 const maxAddress = 512
 
 // RedrawPath takes the form's answers and draws the plan again.
-func (p ModPlanPage) RedrawPath() string { return p.Path() + "/redraw" }
+func (p ModPlanPage) RedrawPath() string { return worldURL(PathModPlanRedraw, p.World.ID) }
 
 // Danger says the plan destroys something, so its box and button are the
 // danger style: it removes a mod, drops what the save built, or goes on
@@ -502,9 +502,9 @@ func (p ModPlanPage) versionAnnounce() i18n.Msg {
 	return join(parts[0], parts[1:]...)
 }
 
-func (p ModPlanPage) Path() string       { return modsPath(p.World.ID) + "/plan" }
+func (p ModPlanPage) Path() string       { return worldURL(PathModPlan, p.World.ID) }
 func (p ModPlanPage) ModsPath() string   { return modsPath(p.World.ID) }
-func (p ModPlanPage) UploadPath() string { return modsPath(p.World.ID) + "/upload" }
+func (p ModPlanPage) UploadPath() string { return worldURL(PathModUpload, p.World.ID) }
 func (p ModPlanPage) SavesPath() string  { return savesPath(p.World.ID) }
 func (p ModPlanPage) Line() string       { return mods.GameLine(p.World.GameVersion) }
 

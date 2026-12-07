@@ -17,7 +17,7 @@ import (
 // (SPEC 5.10).
 const PathDeleteForGood = PathDeleted + "/{id}/delete"
 
-func deleteForGoodPath(id string) string { return PathDeleted + "/" + id + "/delete" }
+func deleteForGoodPath(id string) string { return worldURL(PathDeleteForGood, id) }
 
 // The audit actions of removing a deleted world for good (SPEC 12.9): by an
 // admin, and by Foreman 30 days after the delete.
