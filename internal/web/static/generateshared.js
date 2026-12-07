@@ -26,13 +26,16 @@ window.foremanGenerate = (() => {
     });
   }
 
-  // While a run is on its way its buttons are marked aria-disabled rather
-  // than disabled, so the one the person pressed keeps focus.
-  function setBusy(selector, on) {
+  // While a run is on its way the actions in selector are held with
+  // aria-disabled rather than disabled, so they stay in the tab order, and
+  // the one that sent it is busy (window.foremanBusy, swap.js), so it keeps
+  // focus and shows the ring. Off clears both.
+  function setBusy(selector, on, pressed) {
     document.querySelectorAll(selector).forEach((b) => {
       if (on) b.setAttribute("aria-disabled", "true");
-      else b.removeAttribute("aria-disabled");
+      else window.foremanBusy(b, false);
     });
+    if (on) window.foremanBusy(pressed, true);
   }
   const isBusy = (b) => Boolean(b) && b.getAttribute("aria-disabled") === "true";
 
