@@ -178,6 +178,10 @@ type startAsk struct {
 	// of the lock, under the mu of each worldRun it is asked of, in the
 	// same step as the lock is taken or let go of.
 	locked bool
+	// over says the start has let go of the lock, or was refused it, and
+	// takes it no more: it is finished, whatever it did, and only its
+	// release is left. It is set under the same mu as locked.
+	over bool
 }
 
 // askStart records a start of world id as asked, so a stop asked from now
@@ -231,15 +235,26 @@ func (c *Controller) lockAsked(id string, s *startAsk) (func(), error) {
 	defer w.mu.Unlock()
 	unlock, err := c.worlds.LockBackground(id)
 	if err != nil {
+		// The start returns refused: a stop from now on does not end it.
+		s.over = true
 		return nil, err
 	}
 	s.locked = true
-	return func() {
+	return func() { s.letGo(unlock, w) }, nil
+}
+
+// letGo lets go of the world locks unlock holds, and marks s as no longer
+// holding them, and over, in the same step, under the mu of each world in
+// ws, which are in id order as every holder of more than one takes them.
+func (s *startAsk) letGo(unlock func(), ws ...*worldRun) {
+	for _, w := range ws {
 		w.mu.Lock()
-		defer w.mu.Unlock()
-		s.locked = false
-		unlock()
-	}, nil
+	}
+	s.locked, s.over = false, true
+	unlock()
+	for i := len(ws) - 1; i >= 0; i-- {
+		ws[i].mu.Unlock()
+	}
 }
 
 // startStep is the start step of an operation other than Start, asked as a
@@ -252,21 +267,14 @@ type startStep struct {
 }
 
 // letGo lets go of the world locks unlock holds. Once the step is asked,
-// it marks the step as no longer holding them in the same step, under the
-// mu of each of its worlds, as lockAsked's function does for a Start.
+// it marks the step as no longer holding them in the same step, as
+// lockAsked's function does for a Start.
 func (s *startStep) letGo(unlock func()) {
 	if s.ask == nil {
 		unlock()
 		return
 	}
-	for _, w := range s.ws {
-		w.mu.Lock()
-	}
-	s.ask.locked = false
-	unlock()
-	for i := len(s.ws) - 1; i >= 0; i-- {
-		s.ws[i].mu.Unlock()
-	}
+	s.ask.letGo(unlock, s.ws...)
 }
 
 func (s *startStep) release(c *Controller) {
