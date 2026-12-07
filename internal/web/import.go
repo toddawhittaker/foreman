@@ -12,6 +12,7 @@ import (
 	"github.com/toddawhittaker/foreman/internal/datadir"
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/i18n"
+	"github.com/toddawhittaker/foreman/internal/mods"
 	"github.com/toddawhittaker/foreman/internal/store"
 	"github.com/toddawhittaker/foreman/internal/world"
 )
@@ -598,9 +599,11 @@ func (s *server) handleImportUpload(w http.ResponseWriter, r *http.Request, u st
 			to += "&" + spaceAgeQuery + "=" + changed
 		}
 		// The world page carries the unchecked version and Space Age
-		// warnings; the plan has no place for them.
-		if sync := s.importSync(id); sync != "" && !unchecked && changed == "" {
-			to = sync + "&" + importedQuery + "=1"
+		// warnings; the plan has no place for them. The plan opens from a
+		// draft, so its load shows the plan even over plain HTTP (SPEC
+		// 14.10).
+		if s.importSync(id) != "" && !unchecked && changed == "" {
+			to = s.keptPlanPath(r.Context(), u, id, url.Values{"kind": {string(mods.KindSync)}, importedQuery: {"1"}})
 		}
 		http.Redirect(w, r, to, http.StatusSeeOther) //nolint:gosec // id is a world id Foreman made, a local path segment
 	}
