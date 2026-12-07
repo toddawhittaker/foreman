@@ -28,6 +28,7 @@ func TestValidModName(t *testing.T) {
 		{"a\x7fb", false},
 		{"a\u0085b", false},
 		{"a�b", false},
+		{"a\xffb", false}, // invalid UTF-8 decodes to U+FFFD
 		{"Flow Control", true},
 		{" spaced ", true},
 		{"krastorio2", true},
