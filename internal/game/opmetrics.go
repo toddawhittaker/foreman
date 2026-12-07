@@ -97,11 +97,5 @@ func RefusedBeforeOp(err error) bool {
 // inside an operation either is a failure, so RefusedBeforeOp, which a
 // caller asks of an action's result, leaves them out.
 func refusedBeforeOp(err error) bool {
-	return errors.Is(err, ErrCancelled) || isStartStopAsked(err) || RefusedBeforeOp(err)
-}
-
-// isStartStopAsked reports whether err is a start a graceful stop ended.
-func isStartStopAsked(err error) bool {
-	se, ok := errors.AsType[*StartError](err)
-	return ok && se.Kind == StartStopAsked
+	return errors.Is(err, ErrCancelled) || StopEndedStart(err) || RefusedBeforeOp(err)
 }
