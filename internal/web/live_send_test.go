@@ -114,6 +114,35 @@ func TestLiveSendTable(t *testing.T) {
 			"facts,players,announce | say: bob joined.",
 			"facts,players,announce | say: alice left.",
 		}},
+		// The first send reads out who joined or left since the page was
+		// drawn, against the list the page names (SPEC 8.1, 16.3).
+		{"join before the stream", func(l *liveStream) {
+			l.shown, l.shownOnline, l.onlineKnown = game.StateRunning, []string{"alice"}, true
+		}, []ServerPage{players("alice", "carol")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps,announce | say: carol joined.",
+		}},
+		{"leave before the stream", func(l *liveStream) {
+			l.shown, l.shownOnline, l.onlineKnown = game.StateRunning, []string{"alice", "carol"}, true
+		}, []ServerPage{players("alice")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps,announce | say: carol left.",
+		}},
+		{"join after a start the page did not show", func(l *liveStream) { l.shown, l.shownOnline, l.onlineKnown = game.StateStopped, nil, true }, []ServerPage{players("carol")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps,announce | say: Server is now running carol joined.",
+		}},
+		{"page shows who is online", func(l *liveStream) {
+			l.shown, l.shownOnline, l.onlineKnown = game.StateRunning, []string{"Alice"}, true
+		}, []ServerPage{players("alice"), players("alice", "bob")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",
+			"facts,players,announce | say: bob joined.",
+		}},
+		{"page names no list", func(l *liveStream) { l.shown = game.StateRunning }, []ServerPage{players("alice", "carol")}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",
+		}},
+		{"stopped since the page", func(l *liveStream) {
+			l.shown, l.shownOnline, l.onlineKnown = game.StateRunning, []string{"alice"}, true
+		}, []ServerPage{state(game.StateStopped)}, []string{
+			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps,announce | say: Server is now stopped",
+		}},
 		{"operation ends", nil, []ServerPage{op(1, false), op(1, true), op(1, true), op(2, true)}, []string{
 			"active,facts,playtime,saveplayers,loads,schedule,disk,players,control,snaps",
 			"control,mods",
