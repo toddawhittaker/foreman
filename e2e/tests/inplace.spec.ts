@@ -350,7 +350,8 @@ test("a stopped load leaves the page idle, and a press posts again", async ({ pa
   await nameField(page).fill("Moved base");
   await renameButton(page).click();
   await expect.poll(() => seen.length, { timeout: 10_000 }).toBe(3);
-  expect(seen[0], "while it loads").toMatchObject({ busy: "Rename world", leaving: true, busyToasts: 1 });
+  // The press on the busy button itself is dropped and says nothing new (DESIGN 7.1).
+  expect(seen[0], "while it loads").toMatchObject({ busy: "Rename world", leaving: true, busyToasts: 0 });
   expect(seen[1], "once stopped").toMatchObject({ busy: "", leaving: false, busyToasts: 0 });
   expect(seen[1].announcer, "Working is no longer said").not.toBe("Working");
   expect(posts, "one post each press").toBe(2);
@@ -384,8 +385,23 @@ test("a stopped load after an upload ends the drop zone's bar, and a press uploa
   expect(posts).toBe(2);
 });
 
-// A held Enter repeats the press every few milliseconds; the busy toast
-// shows once and is read once, not glued into one long sentence.
+// Adds another in-place form to <main>, with one button, Other, that posts
+// to action, which the test answers or aborts.
+async function addOtherForm(page: Page, action: string) {
+  await page.evaluate((action) => {
+    const other = document.createElement("form");
+    other.method = "post";
+    other.action = action;
+    for (const [k, v] of Object.entries({ "hx-post": action, "hx-select": "#main", "hx-target": "#main", "hx-swap": "outerHTML", "hx-sync": "this:drop", "data-in-place": "" })) other.setAttribute(k, v);
+    other.innerHTML = '<button type="submit" id="other-submit">Other</button>';
+    document.getElementById("main")!.prepend(other);
+    (window as unknown as { htmx: { process: (el: Element) => void } }).htmx.process(other);
+  }, action);
+}
+
+// A held Enter on another control repeats its press every few
+// milliseconds; the busy toast shows once and is read once, not glued into
+// one long sentence.
 test("a burst of presses while another page loads shows and reads the busy toast once", async ({ page, foreman }) => {
   await openSecond(page, foreman);
   let posts = 0;
@@ -393,13 +409,20 @@ test("a burst of presses while another page loads shows and reads the busy toast
     posts++;
     return route.continue({ url: route.request().url().replace("/second/", "/base/") });
   });
-  const burst = Array.from({ length: 6 }, () => ["press Rename world", "wait 30"]).flat();
+  let others = 0;
+  await page.route("**/worlds/second/nowhere", (route) => {
+    others++;
+    return route.abort();
+  });
+  await addOtherForm(page, "/worlds/second/nowhere");
+  const burst = Array.from({ length: 6 }, () => ["press Other", "wait 30"]).flat();
   const { seen, release } = await whileLeaving(page, "**/worlds/base?renamed=*", [...burst, "wait 300", "look"]);
   await nameField(page).fill("Moved base");
   await renameButton(page).click();
   await expect.poll(() => seen.length, { timeout: 10_000 }).toBe(1);
   expect(seen[0]).toMatchObject({ busyToasts: 1, alerts: wait });
   expect(posts).toBe(1);
+  expect(others, "the other form is not sent").toBe(0);
   release();
   await expect(page).toHaveURL(/\/worlds\/base$/);
 });
@@ -422,9 +445,9 @@ test("a stopped load shows and reads the answer's toast on the page that stays",
   await expect(page.locator("#announcer")).toHaveText("Done: Renamed to Moved base.");
 });
 
-// A repeat within 2 s of the busy toast is a held key and adds nothing; a
-// press after that is a new one, so the toast is drawn and read again
-// (SPEC 17.1).
+// A repeat on another control within 2 s of the busy toast is a held key
+// and adds nothing; a press after that is a new one, so the toast is drawn
+// and read again (SPEC 17.1).
 test("while another page loads, a press 2 s after the busy toast shows and reads it again", async ({ page, foreman }) => {
   await openSecond(page, foreman);
   let posts = 0;
@@ -432,14 +455,16 @@ test("while another page loads, a press 2 s after the busy toast shows and reads
     posts++;
     return route.continue({ url: route.request().url().replace("/second/", "/base/") });
   });
+  await page.route("**/worlds/second/nowhere", (route) => route.abort());
+  await addOtherForm(page, "/worlds/second/nowhere");
   const { seen, release } = await whileLeaving(page, "**/worlds/base?renamed=*", [
-    "press Rename world",
+    "press Other",
     "wait 300",
-    "press Rename world",
+    "press Other",
     "wait 300",
     "look",
     "wait 1700",
-    "press Rename world",
+    "press Other",
     "wait 300",
     "look",
   ]);
@@ -660,15 +685,7 @@ test("a press while an upload runs is not sent and says why", async ({ page, for
   await page.locator("#save-file").setInputFiles({ name: "held.zip", mimeType: "application/zip", buffer: makeZip({ "level/level.dat0": "x" }) });
   const upload = page.getByRole("button", { name: "Upload save" });
   // Another in-place form of the page, posting nowhere real.
-  await page.evaluate(() => {
-    const other = document.createElement("form");
-    other.method = "post";
-    other.action = "/worlds/base/saves/nowhere";
-    for (const [k, v] of Object.entries({ "hx-post": "/worlds/base/saves/nowhere", "hx-select": "#main", "hx-target": "#main", "hx-swap": "outerHTML", "hx-sync": "this:drop", "data-in-place": "" })) other.setAttribute(k, v);
-    other.innerHTML = '<button type="submit" id="other-submit">Other</button>';
-    document.getElementById("main")!.prepend(other);
-    (window as unknown as { htmx: { process: (el: Element) => void } }).htmx.process(other);
-  });
+  await addOtherForm(page, "/worlds/base/saves/nowhere");
   let others = 0;
   await page.route("**/worlds/base/saves/nowhere", (route) => {
     others++;
@@ -809,14 +826,15 @@ test("the pressed button is busy while the rename runs, keeps focus, and a secon
   const swapped = redrawn(page, "main", () => page.keyboard.press("Enter"));
   await expectBusy(renameButton(page), "Rename world");
   // Pressed again by key, by pointer and by Enter in the field: all dropped
-  // before htmx sees them, and the busy toast says so, once (DESIGN 7.1).
+  // before htmx sees them, and none says anything new, as the busy look
+  // and "Working" already say it runs (DESIGN 7.1).
   await page.keyboard.press("Enter");
   await renameButton(page).click({ force: true });
   await nameField(page).press("Enter");
   await renameButton(page).focus();
   await page.waitForTimeout(300);
   expect(posts, "the second press is not sent").toBe(1);
-  await expect(page.locator('#toasts > [data-toast-key="swap-busy"]')).toHaveCount(1);
+  await expect(page.locator('#toasts > [data-toast-key="swap-busy"]')).toHaveCount(0);
   await expectBusy(renameButton(page), "Rename world");
   await checkPage(page);
   release();

@@ -5,7 +5,8 @@ import type { Page } from "@playwright/test";
 // DESIGN 7.1, "While a request runs": every button that waits on a request
 // is busy the same way, a plain post's too, from its submit until the next
 // page comes, and one that runs past a second says "Working". A second
-// press sends nothing and says so in the busy toast. A stopped load leaves
+// press sends nothing and says nothing new: the busy toast is for a press
+// on another control while a change runs. A stopped load leaves
 // the page idle again: at once with the Navigation API, and only then, as
 // a slow answer must not be sent twice; without it after two minutes, with
 // a toast that says the change may still be running. A post whose answer is
@@ -44,7 +45,7 @@ async function observe(page: Page, stop = false) {
 
 const emptyZip = Buffer.concat([Buffer.from("PK\x05\x06"), Buffer.alloc(18)]);
 
-test("a plain post's button is busy until the next page, and a second press says so", async ({ page, foreman }) => {
+test("a plain post's button is busy until the next page, and a second press sends nothing", async ({ page, foreman }) => {
   await createAdmin(page);
   seedWorld(foreman);
   seedSecond(foreman);
@@ -60,8 +61,9 @@ test("a plain post's button is busy until the next page, and a second press says
   });
   // While its post is held the page is on its way out, and the test cannot
   // reach into it, so the page reports what it shows: the button's busy
-  // attributes, whether it is disabled and focused, and the busy toast.
-  // Once the toast shows, the page stops its own load, as Esc would.
+  // attributes, whether it is disabled and focused, and any busy toast.
+  // After the second press, which the window sees before swap.js drops it,
+  // the page stops its own load, as Esc would.
   const seen: string[] = [];
   await page.exposeFunction("report", (s: string) => seen.push(s));
   await page.evaluate(() => {
@@ -72,10 +74,16 @@ test("a plain post's button is busy until the next page, and a second press says
     const said = document.getElementById("announcer")!;
     new MutationObserver(() => report(`said ${said.textContent}`)).observe(said, { childList: true, characterData: true, subtree: true });
     new MutationObserver(() => {
-      if (!document.querySelector('#toasts [data-toast-key="swap-busy"]')) return;
-      report("toast");
-      setTimeout(() => window.stop(), 100);
+      if (document.querySelector('#toasts [data-toast-key="swap-busy"]')) report("toast");
     }).observe(document.getElementById("toasts")!, { childList: true });
+    let presses = 0;
+    window.addEventListener("click", (e) => {
+      if (e.target !== b || ++presses < 2) return;
+      setTimeout(() => {
+        report("pressed again");
+        window.stop();
+      }, 300);
+    }, true);
   });
   const button = page.getByRole("button", { name: "Delete world" });
   await button.focus();
@@ -83,11 +91,13 @@ test("a plain post's button is busy until the next page, and a second press says
   await expect.poll(() => seen).toContain("busy=true held=true disabled=false focused=true");
   // Past a second, a screen reader hears that it runs.
   await expect.poll(() => seen).toContain("said Working");
-  // A second press sends nothing and shows the busy toast.
+  // A second press sends nothing, and says nothing new: the ring and
+  // "Working" already say it runs (DESIGN 7.1).
   await page.keyboard.press("Enter");
-  await expect.poll(() => seen).toContain("toast");
+  await expect.poll(() => seen).toContain("pressed again");
   // The stopped load leaves this page live, so the button is ready again.
   await expect.poll(() => seen).toContain("busy=null held=null disabled=false focused=true");
+  expect(seen, "no busy toast for the same button").not.toContain("toast");
   expect(posts, "the second press is not sent").toBe(1);
   release();
   await expectIdle(button);
@@ -279,10 +289,25 @@ test("a slow plain post stays busy past 15 seconds with the Navigation API", { t
   expect(posts).toBe(1);
 });
 
+// WCAG contrast of two computed rgb() colours.
+function contrast(a: string, b: string): number {
+  const lum = (c: string) => {
+    const [r, g, bl] = c.match(/[\d.]+/g)!.slice(0, 3).map((v) => {
+      const x = Number(v) / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 // DESIGN 7.1: a link or button with no padding to give draws no ring, so
 // its busy look is a 2 px dotted underline in its full text colour, on a
-// link the page draws without an underline too, and a progress pointer.
-// It takes no room: at 320 px nothing in the line or under it moves.
+// link the page draws without an underline too, the accent tint behind its
+// words, and a progress pointer. It takes no room: at 320 px nothing in the
+// line or under it moves. Its words keep at least 4.5:1 on the tint in
+// both themes.
 test("a bare busy link and button look busy and move nothing at 320 px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await createAdmin(page);
@@ -317,4 +342,52 @@ test("a bare busy link and button look busy and move nothing at 320 px", async (
     expect(l.busy, `${id} looks different busy`).not.toBe(l.idle);
     expect(l.busy, `${id}'s underline is dotted, 2 px, in its full text colour`).toBe(`underline dotted 2px ${l.color} progress`);
   }
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const tint = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--color-accent-bg)";
+      document.body.append(probe);
+      const want = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return {
+        want,
+        got: ["bare-link", "bare-plain", "bare-button"].map((id) => {
+          const s = getComputedStyle(document.getElementById(id)!);
+          return { id, background: s.backgroundColor, color: s.color };
+        }),
+      };
+    });
+    for (const g of tint.got) {
+      expect(g.background, `${g.id} takes the accent tint in ${colorScheme}`).toBe(tint.want);
+      expect(contrast(g.color, g.background), `${g.id}'s words on the tint in ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
+// DESIGN 7.1, 6 "Forced colours": a busy button's ring is drawn in the
+// colour of its own words, so on a link drawn as a button it is LinkText,
+// as its words are, not ButtonText.
+test("under forced colours a busy ring matches its words", async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/settings/general");
+  await page.emulateMedia({ forcedColors: "active" });
+  const looks = await page.evaluate(() => {
+    const p = document.createElement("p");
+    p.innerHTML = '<a href="#" class="button" id="ring-link">A link drawn as a button</a> <a href="#" class="button button--primary" id="ring-primary">A primary link</a> <button type="button" class="button" id="ring-button">A button</button> <a href="#" id="plain-link">A link</a>';
+    document.querySelector("main")!.prepend(p);
+    const busy = (window as unknown as { foremanBusy: (b: Element, on: boolean) => void }).foremanBusy;
+    const out: Record<string, { words: string; ring: string }> = {};
+    for (const id of ["ring-link", "ring-primary", "ring-button"]) {
+      const el = document.getElementById(id)!;
+      busy(el, true);
+      out[id] = { words: getComputedStyle(el).color, ring: getComputedStyle(el, "::before").borderTopColor };
+    }
+    return { out, linkText: getComputedStyle(document.getElementById("plain-link")!).color, buttonText: getComputedStyle(document.getElementById("ring-button")!).color };
+  });
+  expect(looks.linkText, "the forced palette tells links from buttons").not.toBe(looks.buttonText);
+  expect(looks.out["ring-link"]).toEqual({ words: looks.linkText, ring: looks.linkText });
+  expect(looks.out["ring-button"]).toEqual({ words: looks.buttonText, ring: looks.buttonText });
+  // A primary link's words are ButtonText (buttons.css), and so is its ring.
+  expect(looks.out["ring-primary"]).toEqual({ words: looks.buttonText, ring: looks.buttonText });
 });

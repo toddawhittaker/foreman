@@ -40,7 +40,7 @@
 {{template "message-open" (message (or (and .AskFirst "note") "error") (msg .Error) "id" "plan-error" "focus" true "autofocus" (not (or .Changed .Problems .Redraw)))}}
   <div class="actions">
     {{- if .AskFirst}}<form method="post" action="{{.AskPath}}" hx-post="{{.AskPath}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><input type="hidden" name="q" value="{{.AskQuery}}"><button type="submit" class="button" id="plan-ask">{{t "mods.plan.show"}}</button></form>{{end}}
-    {{- if .Retry}}<a href="{{.DraftPath}}" class="button" id="plan-retry"{{template "plan-redo-attrs" .DraftPath}}>{{t "mods.plan.retry"}}</a>{{end}}
+    {{- if .Retry}}<a href="{{.DraftPath}}" class="button" id="{{planRetryID}}"{{template "plan-redo-attrs" .DraftPath}}>{{t "mods.plan.retry"}}</a>{{end}}
     <a href="{{.ModsPath}}">{{t "mods.plan.back"}}</a>
   </div>
 {{template "message-close"}}

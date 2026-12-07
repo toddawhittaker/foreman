@@ -61,7 +61,8 @@ func goToPlan(w http.ResponseWriter, r *http.Request, to string) {
 const planSwap = "innerHTML show:window:top"
 
 // planRetryID is the id of the review page's Try again, which draws the
-// page again in place of itself.
+// page again in place of itself; modplan.html writes it through the
+// planRetryID template function.
 const planRetryID = "plan-retry"
 
 // arrived reports whether r is htmx bringing a page in from a link or a

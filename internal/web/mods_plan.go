@@ -230,9 +230,9 @@ type ModPlanPage struct {
 	// the plan is announced and focus stays where it was (WCAG 4.1.3).
 	Redraw bool
 	// Arrived says a link or a post of another page brought the plan in
-	// with htmx, which swaps <main> without loading a page, so focus goes
-	// to the heading, as a screen reader would start at a new page
-	// (WCAG 2.4.3).
+	// with htmx, which swaps the whole <body> without loading a page, so
+	// focus goes to the heading, as a screen reader would start at a new
+	// page (WCAG 2.4.3).
 	Arrived bool
 	// Generated says the world was just made from a favorite, whose mods
 	// this plan installs (SPEC 5.12).

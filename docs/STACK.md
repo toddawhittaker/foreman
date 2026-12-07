@@ -168,7 +168,10 @@ the plan answers htmx with `HX-Location` (`goToPlan`), which swaps the
 same way; its form's attributes come from `plan-post-attrs`. A page with such a
 link also loads the plan page's scripts, and the layout's scripts find
 the top bar's elements at each event, as htmx's Back and Forward bring
-the whole `<body>` back too.
+the whole `<body>` back too. A page script that sets itself up once, as
+Generate's step 3 (`generate.js`) does, ties its listeners on `document`
+and `window` to the page's form and drops them once the swap takes the
+form away, and loads the page anew when Back brings it back.
 
 Rejected:
 

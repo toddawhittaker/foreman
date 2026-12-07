@@ -1,6 +1,8 @@
 {{define "title"}}{{t "newmap.title"}}{{end}}
 
 {{define "scripts"}}
+{{- /* The mods plan's own scripts too: step 3's Remove links into the plan, which swaps that page in without loading one (htmx), so its scripts must already be here. */}}
+{{- if or .Page.ShowForm .Page.Loading}}<script src="{{static "dropzone.js"}}" defer></script><script src="{{static "modsearch.js"}}" defer></script><script src="{{static "listmotion.js"}}" defer></script>{{end}}
 {{- if .Page.ShowForm}}<script src="{{static "generateshared.js"}}" defer></script><script src="{{static "generate.js"}}" defer></script><script src="{{static "toggletip.js"}}" defer></script>
 {{- if .Page.CanPreview}}<script src="{{static "viewer.js"}}" defer></script><script src="{{static "largeview.js"}}" defer></script><script src="{{static "previewamounts.js"}}" defer></script><script src="{{static "previewprep.js"}}" defer></script><script src="{{static "previewchart.js"}}" defer></script><script src="{{static "preview.js"}}" defer></script>{{end}}
 {{- else if .Page.Loading}}

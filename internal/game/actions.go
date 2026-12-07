@@ -348,22 +348,16 @@ func (c *Controller) askStartStep(ctx context.Context, step *startStep, ids ...s
 	return sctx, nil
 }
 
-// endStart ends the start of world id in progress, if there is one, with
+// endStart ends the start of world w in progress, if there is one, with
 // cause as what the start reports, and waits until it has let go of the
-// world's lock. It reports whether there was one.
-func (c *Controller) endStart(ctx context.Context, w *worldRun, cause error) (bool, error) {
+// world's lock.
+func (c *Controller) endStart(ctx context.Context, w *worldRun, cause error) error {
 	w.mu.Lock()
 	s := w.start
 	w.mu.Unlock()
 	if s == nil {
-		return false, nil
+		return nil
 	}
-	return true, s.end(ctx, cause)
-}
-
-// end ends start s with cause as what it reports, and waits until it has
-// let go of the world's lock.
-func (s *startAsk) end(ctx context.Context, cause error) error {
 	s.cancel(cause)
 	return s.wait(ctx)
 }

@@ -106,3 +106,40 @@ func TestServerPageNamesWhoIsOnline(t *testing.T) {
 		t.Errorf("a list past its bounds is named: %d bytes", len(u))
 	}
 }
+
+// SPEC 16.3: the players panel carries who it lists online as the stream's
+// address names them, so live.js keeps the address in step with the panel
+// and a stream htmx opens again with no Last-Event-ID, as after Back from
+// the mods plan, compares with what the page shows, not with the page as it
+// was drawn. A panel that does not know who is on carries nothing.
+func TestPlayersPanelCarriesWhoItListsOnline(t *testing.T) {
+	listed := func(p ServerPage) (string, bool) {
+		t.Helper()
+		html, err := renderComponent(t, "server-players", p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, after, ok := strings.Cut(html, `data-listed-online="`)
+		if !ok {
+			return "", false
+		}
+		v, _, _ := strings.Cut(after, `"`)
+		return v, true
+	}
+	p := serverCase(game.StateRunning, func(p *ServerPage) {
+		p.PlayersKnown = true
+		p.Players = []game.Player{{Name: "alice", Duration: time.Minute}, {Name: "carol", Duration: time.Minute}}
+	})
+	got, ok := listed(p)
+	want := url.Values{}
+	want.Set(shownOnlineParam, got)
+	if !ok || !strings.Contains(p.liveURL(), want.Encode()) {
+		t.Errorf("two online: the panel carries %q, %v; the address is %s", got, ok, p.liveURL())
+	}
+	if got, ok := listed(serverCase(game.StateStopped, func(*ServerPage) {})); !ok || got != "" {
+		t.Errorf("stopped: the panel carries %q, %v; want nobody, known", got, ok)
+	}
+	if got, ok := listed(serverCase(game.StateRunning, func(p *ServerPage) { p.PlayersError = true })); ok {
+		t.Errorf("players not read: the panel carries %q", got)
+	}
+}

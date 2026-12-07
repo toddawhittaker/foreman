@@ -66,6 +66,58 @@ test("step 3 shows the step bar, saves a preset and lands on a next step", { tag
   await expect(page.locator("#generate-preset")).toHaveValue("rich-resources");
 });
 
+// DESIGN 7.1: Enter in a field saves through the form's hidden first
+// button, so the wait shows on Finish, the button a person sees, and a
+// second Enter sends nothing. The post is held, so the page is on its way
+// out and reports what it shows; after the second Enter, which the window
+// sees before swap.js drops it, it stops its own load, as Esc would.
+test("Enter in a field marks Finish busy, and a second Enter sends nothing", async ({ page, foreman, fakeGame }) => {
+  await setUp(page, foreman, fakeGame!);
+  const id = await openNewMap(page, { name: "Enter saves" });
+  const seed = page.locator("#generate-seed");
+  await expect(seed).toBeVisible({ timeout: 60_000 });
+  let posts = 0;
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(`**${newMapPath(id)}`, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts++;
+    await held;
+    await route.continue().catch(() => {});
+  });
+  const seen: string[] = [];
+  await page.exposeFunction("report", (s: string) => seen.push(s));
+  await page.evaluate(() => {
+    const report = (window as unknown as { report: (s: string) => void }).report;
+    new MutationObserver((changes) => {
+      for (const c of changes) report(`${(c.target as Element).id || "a button"} busy=${(c.target as Element).getAttribute("aria-busy")}`);
+    }).observe(document.getElementById("generate-form")!, { attributes: true, attributeFilter: ["aria-busy"], subtree: true });
+    new MutationObserver(() => {
+      if (document.querySelector('#toasts [data-toast-key="swap-busy"]')) report("toast");
+    }).observe(document.getElementById("toasts")!, { childList: true });
+    let presses = 0;
+    window.addEventListener("click", (e) => {
+      if ((e.target as Element).id !== "generate-default" || ++presses < 2) return;
+      setTimeout(() => {
+        report("pressed again");
+        window.stop();
+      }, 300);
+    }, true);
+  });
+  await seed.fill("4243");
+  // The page is on its way out after the first, so both go to the field
+  // that has focus, not through the locator.
+  await page.keyboard.press("Enter");
+  await expect.poll(() => seen).toContain("newmap-save busy=true");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => seen).toContain("pressed again");
+  await expect.poll(() => seen).toContain("newmap-save busy=null");
+  expect(seen.filter((s) => s.startsWith("generate-default")), "the hidden button never shows the wait").toEqual([]);
+  expect(seen, "a repeat press says nothing new").not.toContain("toast");
+  expect(posts, "the second Enter is not sent").toBe(1);
+  release();
+});
+
 test("a world whose map is made says why and offers no form", { tag: "@looks" }, async ({ page, foreman, fakeGame }) => {
   await setUp(page, foreman, fakeGame!);
   await page.goto(newMapPath("base"));

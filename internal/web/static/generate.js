@@ -18,6 +18,20 @@ window.foremanGenerate.whenForm(() => {
   if (!formEl()) return;
   formEl().classList.add("js-on");
 
+  // The page's listeners on document, body and window end once its form is
+  // gone for good: a link into the mods plan, such as step 3's Remove,
+  // draws the plan in place of the whole page (SPEC 17.24), and nothing
+  // here may run there. Back brings this page back from htmx's history,
+  // where this script cannot set it up again, so it loads anew.
+  const ended = new AbortController();
+  const onPage = { signal: ended.signal };
+  document.body.addEventListener("htmx:afterSwap", () => {
+    if (!formEl()) ended.abort();
+  }, onPage);
+  document.body.addEventListener("htmx:historyRestore", () => {
+    if (ended.signal.aborted && formEl()) location.reload();
+  });
+
   // The settings the large view holds are its own (DESIGN 8.8), and outside
   // an open modal dialog the page is inert, so the dialog says the news then.
   const settingsIn = "#map-settings, #large-settings";
@@ -80,7 +94,7 @@ window.foremanGenerate.whenForm(() => {
     // The preview shows the planet whose settings are open; it cancels the event when it switches, which is said.
     const told = new CustomEvent("settings:planet", { detail: { planet: d.dataset.planet }, cancelable: true });
     if (!document.dispatchEvent(told)) announce(d.dataset.said);
-  }, true);
+  }, { capture: true, signal: onPage.signal });
   // On a phone the planets' rows start closed, so the preview sits near the top; closing one changes nothing else.
   // A form back with its errors keeps the open planet, as it is the one with the first error or the one being changed (SPEC 5.6).
   if (window.matchMedia("(max-width: 30rem)").matches && !document.getElementById("error-summary")) {
@@ -89,7 +103,7 @@ window.foremanGenerate.whenForm(() => {
   // A planet shown in the large view opens its row, and focus stays where it is.
   document.addEventListener("preview:planet", (e) => {
     if (e.detail && e.detail.planet) openRow(e.detail.planet);
-  });
+  }, onPage);
 
   // Sliders: the select is the field that is sent; the slider moves it.
   // The default step ("100", or "0" for bias) sits at the track's middle: the
@@ -148,10 +162,10 @@ window.foremanGenerate.whenForm(() => {
   let pointerOnRange = false;
   document.addEventListener("pointerdown", (e) => {
     pointerOnRange = e.button === 0 && e.target.classList.contains("step__range");
-  }, true);
+  }, { capture: true, signal: onPage.signal });
   // A release can be lost (a menu, a drag out of the window), so a key press also ends the pointer's turn.
   for (const type of ["pointerup", "pointercancel", "keydown"]) {
-    window.addEventListener(type, () => { pointerOnRange = false; }, true);
+    window.addEventListener(type, () => { pointerOnRange = false; }, { capture: true, signal: onPage.signal });
   }
   function stepOfSlider(range, select) {
     const t = track(select);
@@ -215,8 +229,8 @@ window.foremanGenerate.whenForm(() => {
   applyDisables();
   document.addEventListener("change", (e) => {
     if (e.target.matches && e.target.matches("#generate-form input[type=checkbox][data-disables]")) applyDisables();
-  });
-  document.body.addEventListener("htmx:afterSwap", applyDisables);
+  }, onPage);
+  document.body.addEventListener("htmx:afterSwap", applyDisables, onPage);
 
   // A planet's "All resources" row (DESIGN 8.7) sets one setting on every
   // resource of the planet that is on. It goes through each resource's own
@@ -415,7 +429,7 @@ window.foremanGenerate.whenForm(() => {
       }
     }
     if (t.closest(settingsIn)) changed(t);
-  });
+  }, onPage);
 
   // A version list that could not be fetched says to type a version, so the
   // typed field beside it is opened rather than left folded away.
@@ -424,7 +438,7 @@ window.foremanGenerate.whenForm(() => {
     if (!list?.matches?.("select") || !list.querySelector("option[data-unreachable]")) return;
     const other = list.closest("form")?.querySelector("details.disclosure:has(input[name=game_version_typed])");
     if (other) other.open = true;
-  });
+  }, onPage);
 
   document.addEventListener("change", (e) => {
     const t = e.target;
@@ -439,11 +453,11 @@ window.foremanGenerate.whenForm(() => {
       if (typed) typed.value = "";
     }
     if (t.closest(settingsIn)) changed(t);
-  });
+  }, onPage);
 
   // After the handlers above have moved a slider or synced a select to its slider.
-  document.addEventListener("input", onAllEvent);
-  document.addEventListener("change", onAllEvent);
+  document.addEventListener("input", onAllEvent, onPage);
+  document.addEventListener("change", onAllEvent, onPage);
   syncAll();
 
   // A minimum and its maximum keep at least their gap apart, as the game's
@@ -490,7 +504,7 @@ window.foremanGenerate.whenForm(() => {
   document.addEventListener("change", (e) => {
     const t = e.target;
     if (t.isConnected && t.matches && t.matches("#generate-form input") && t.id) keepRange(t);
-  });
+  }, onPage);
 
   // Random seed fills a new one as the game's own button does, 0 to 4294967295 (SPEC 5.6).
   document.addEventListener("click", (e) => {
@@ -500,7 +514,7 @@ window.foremanGenerate.whenForm(() => {
     seed.value = String(crypto.getRandomValues(new Uint32Array(1))[0]);
     seed.dispatchEvent(new Event("input", { bubbles: true }));
     seed.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  }, onPage);
 
   // The error summary's links reach fields in a tab not shown.
   document.addEventListener("click", (e) => {
@@ -508,10 +522,10 @@ window.foremanGenerate.whenForm(() => {
     if (!link) return;
     const target = document.getElementById(link.getAttribute("href").slice(1));
     if (target) reveal(target);
-  });
+  }, onPage);
   document.addEventListener("focusin", (e) => {
     if (e.target.closest("#generate-form .tab-panel")) reveal(e.target);
-  });
+  }, onPage);
 
   // Leaving with settings that are not saved asks the browser's own question
   // (SPEC 5.6). Not saved: a field that differs from what the page loaded
@@ -542,11 +556,11 @@ window.foremanGenerate.whenForm(() => {
     e.preventDefault();
     // Older browsers ask only when this is set.
     e.returnValue = "";
-  });
+  }, onPage);
   // Generate itself leaves the page; Preview map and Reset are htmx requests and never submit.
   document.addEventListener("submit", (e) => {
     if (e.target === formEl() && !e.defaultPrevented) submitting = true;
-  });
+  }, onPage);
   // A page restored from the back-forward cache did not leave after all. Its
   // marks are drawn again from its fields, so the two cannot disagree.
   window.addEventListener("pageshow", (e) => {
@@ -555,7 +569,7 @@ window.foremanGenerate.whenForm(() => {
     if (!e.persisted) return;
     syncAll();
     blockedBefore = refresh();
-  });
+  }, onPage);
 
   // Leaving by a link or a form of the page (the menu, the language, sign out,
   // Cancel) asks in Foreman's own dialog, which says more than the browser's
@@ -581,8 +595,19 @@ window.foremanGenerate.whenForm(() => {
       if (link.hash && link.href.split("#")[0] === location.href.split("#")[0]) return;
       if (leaving || submitting || !isDirty()) return;
       e.preventDefault();
-      askToLeave(link, () => location.assign(link.href));
-    }, true);
+      // A link into the mods plan goes with htmx, as over plain HTTP the
+      // plan is worked out at once only for an htmx request (SPEC 14.10).
+      // htmx's own listener on the link would send it anyway, so the press
+      // stops here, and leaving presses it again, past this question. It
+      // loads no page, so the next way out asks again if the plan never
+      // comes.
+      const plan = link.matches("[data-plan-link]");
+      if (plan) e.stopPropagation();
+      askToLeave(link, plan ? () => {
+        link.click();
+        leaving = false;
+      } : () => location.assign(link.href));
+    }, { capture: true, signal: onPage.signal });
     // The header's language and sign-out forms; the Generate form itself is not leaving.
     document.addEventListener("submit", (e) => {
       const form = e.target;
@@ -590,7 +615,7 @@ window.foremanGenerate.whenForm(() => {
       e.preventDefault();
       const submitter = e.submitter;
       askToLeave(submitter || document.activeElement, () => form.requestSubmit(submitter));
-    }, true);
+    }, { capture: true, signal: onPage.signal });
     document.getElementById("leave-go").addEventListener("click", () => {
       leaving = true;
       leaveDialog.close();
@@ -612,7 +637,7 @@ window.foremanGenerate.whenForm(() => {
   document.body.addEventListener("htmx:beforeSwap", (e) => {
     const elt = e.detail.requestConfig && e.detail.requestConfig.elt;
     if (elt && elt.closest && elt.closest("#generate-form") && isDirty()) unsaved = true;
-  });
+  }, onPage);
 
   // Reset to defaults throws every change away, so it is undone in one click
   // (SPEC 5.6, 17.9): the form as it was is kept and Undo sends it back for
@@ -645,7 +670,7 @@ window.foremanGenerate.whenForm(() => {
     undoValues = new FormData(formEl());
     undoKind = "reset";
     resetting = true;
-  });
+  }, onPage);
   // A preset chosen over changed settings keeps them, under the preset they
   // were made from, for the Undo. One chosen over a preset's own values
   // throws nothing away, so an Undo already offered stays.
@@ -661,23 +686,23 @@ window.foremanGenerate.whenForm(() => {
     undoValues = new FormData(formEl());
     undoValues.set("preset", from.value);
     undoKind = "preset";
-  });
+  }, onPage);
   document.body.addEventListener("htmx:afterRequest", (e) => {
     if (e.detail.elt && ["preset-reset", "generate-preset"].includes(e.detail.elt.id)) resetting = false;
-  });
+  }, onPage);
   document.body.addEventListener("htmx:configRequest", (e) => {
     if (!e.detail.elt || e.detail.elt.id !== "preset-undo" || !undoValues) return;
     const sent = e.detail.formData;
     [...new Set(sent.keys())].forEach((k) => sent.delete(k));
     undoValues.forEach((v, k) => sent.append(k, v));
-  });
+  }, onPage);
   // A view (the tab shown) changes no setting, so it keeps the Undo; a version
   // or Space Age change does end it, as Undo would mix two game lines.
   ["input", "change"].forEach((type) => document.addEventListener(type, (e) => {
     // A preset's own request decides about the Undo, above.
     if (!undoValues || resetting || !e.target.closest || views.has(e.target.name) || e.target.id === "generate-preset") return;
     if (e.target.closest("#line-box, #large-settings") || (type === "change" && e.target.closest(".version-fields"))) hideUndo();
-  }));
+  }, onPage));
 
   const actions = "#preview-button, #generate-button, #newmap-save, #generate-default";
   const isPreview = (e) => e.detail.elt && e.detail.elt.id === "preview-button";
@@ -694,7 +719,7 @@ window.foremanGenerate.whenForm(() => {
       e.preventDefault();
       e.stopImmediatePropagation();
     }
-  }, true);
+  }, { capture: true, signal: onPage.signal });
 
   // In the large view's settings column, Enter in a field is not the Generate
   // button: it does nothing, and the value commits when the field is left, as
@@ -706,7 +731,7 @@ window.foremanGenerate.whenForm(() => {
     if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
     if (t.tagName !== "INPUT" || !enterFields.includes(t.type) || !t.closest("#large-settings")) return;
     e.preventDefault();
-  });
+  }, onPage);
 
   // The working bar appearing is not read out, so the start is said too.
   document.body.addEventListener("htmx:beforeRequest", (e) => {
@@ -714,8 +739,8 @@ window.foremanGenerate.whenForm(() => {
     setBusy(true);
     const status = document.getElementById("preview-status");
     if (status && status.dataset.wait) announce(status.dataset.wait);
-  });
-  document.body.addEventListener("htmx:afterRequest", (e) => { if (isPreview(e)) setBusy(false); });
+  }, onPage);
+  document.body.addEventListener("htmx:afterRequest", (e) => { if (isPreview(e)) setBusy(false); }, onPage);
 
   // htmx swaps nothing on a 4xx, a 5xx or a lost connection, so say so.
   function failed(e) {
@@ -726,8 +751,8 @@ window.foremanGenerate.whenForm(() => {
     slot.replaceChildren(message.content.cloneNode(true));
     announce(slot.querySelector(".message").textContent.replace(/\s+/g, " ").trim());
   }
-  document.body.addEventListener("htmx:responseError", failed);
-  document.body.addEventListener("htmx:sendError", failed);
+  document.body.addEventListener("htmx:responseError", failed, onPage);
+  document.body.addEventListener("htmx:sendError", failed, onPage);
 
   // A field typed in while a redraw was on its way keeps what was typed.
   const textFields = () => [...document.querySelectorAll("#line-box input[type=text][name], #line-box textarea[name]")];
@@ -744,13 +769,13 @@ window.foremanGenerate.whenForm(() => {
   }
   document.body.addEventListener("htmx:beforeRequest", (e) => {
     if (isRefresh(e)) sentValues = new Map(textFields().map((f) => [f.name, f.value]));
-  });
+  }, onPage);
   document.body.addEventListener("htmx:beforeSwap", (e) => {
     if (!isRefresh(e)) return;
     typedValues = new Map(textFields().filter((f) => sentValues.has(f.name) && sentValues.get(f.name) !== f.value).map((f) => [f.name, f.value]));
     const at = document.activeElement;
     caret = textFields().includes(at) ? { id: at.id, start: at.selectionStart, end: at.selectionEnd, dir: at.selectionDirection } : null;
-  });
+  }, onPage);
 
   document.body.addEventListener("htmx:afterSwap", (e) => {
     if (isRefresh(e) && typedValues.size) {
@@ -833,7 +858,7 @@ window.foremanGenerate.whenForm(() => {
       const words = failedMsg && (failedMsg.querySelector(":scope > p") || failedMsg);
       announce(words ? words.textContent.replace(/\s+/g, " ").trim() : window.foremanText("js.generate.preview_ready"));
     }
-  });
+  }, onPage);
 }, {
   waiting(load) {
     // The wait is said once: its text goes into the live region after the

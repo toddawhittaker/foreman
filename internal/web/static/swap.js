@@ -24,12 +24,26 @@
   };
   const markedOf = (d) => eltOf(d, marked);
   const planLinkOf = (d) => eltOf(d, planLink);
+  // The button that shows a press of button: the button itself, unless it
+  // is not drawn, as a form's hidden first button that a field's Enter
+  // presses so that Enter saves (newmap.html, settings.html). Then the wait
+  // shows on the form's drawn submit that sends the same way, one with no
+  // name of its own and no formaction, its primary one first, so the
+  // button a person sees is the one that is busy.
+  const submits = 'button:not([type]), button[type="submit"]';
+  const drawn = (el) => el.getClientRects().length > 0;
+  function shownFor(button) {
+    const form = button && button.form;
+    if (!form || drawn(button)) return button;
+    const same = Array.from(form.elements).filter((b) => b.matches(submits) && drawn(b) && !b.name && !b.hasAttribute("formaction"));
+    return same.find((b) => b.matches(".button--primary")) || same[0] || button;
+  }
   // The button pressed: a marked button itself, or the form's submitter,
   // which may sit outside the form and name it with form=.
   const pressedOf = (el, d) => {
     if (el.matches("button")) return el;
     const ev = d.requestConfig && d.requestConfig.triggeringEvent;
-    return (ev && ev.submitter) || null;
+    return shownFor((ev && ev.submitter) || null);
   };
 
   // Shows the toast drawn in layout.html's <template id="swap-NAME-toast">,
@@ -89,14 +103,19 @@
   };
   // A second press of a busy button, or of a link into the plan while it
   // loads, by pointer, key or a field's Enter (the implicit submit is a
-  // click on the form's first button), does nothing: it is stopped here,
-  // before htmx or a page's script sees it, and says so in the busy toast,
-  // so it is neither silent nor unseen.
+  // click on the form's first button, which may be a hidden one whose wait
+  // shows on another, shownFor), does nothing: it is stopped here, before
+  // htmx or a page's script sees it. It says nothing new either: the busy
+  // look, and "Working" after a second, already say that this button's
+  // change runs. The busy toast is for a press on another control while a
+  // change runs (DESIGN 7.1).
   document.addEventListener("click", (e) => {
-    if (!e.target.closest || !e.target.closest(':is(button, a[data-plan-link])[aria-busy="true"]')) return;
+    const el = e.target.closest && e.target.closest("button, a[data-plan-link]");
+    if (!el) return;
+    const shown = el.matches("button") ? shownFor(el) : el;
+    if (shown.getAttribute("aria-busy") !== "true") return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    sayBusy();
   }, true);
   // A wait that runs past a second says "Working" once to a screen reader,
   // which cannot see the busy ring; a quicker one says nothing. The function
@@ -145,7 +164,7 @@
     const method = ((submitter && submitter.getAttribute("formmethod")) || form.getAttribute("method") || "get").toLowerCase();
     const target = (submitter && submitter.getAttribute("formtarget")) || form.getAttribute("target") || "";
     if (method !== "post" || (target && target !== "_self") || form.matches("[hx-post], [hx-get], [data-download], [data-never-busy]")) return;
-    const button = submitter || form.querySelector('button:not([type]), button[type="submit"]');
+    const button = shownFor(submitter || form.querySelector(submits));
     if (!button || button.form !== form) return;
     setTimeout(() => {
       if (e.defaultPrevented) return;
@@ -232,9 +251,14 @@
     if (shown && shown.isConnected && !shown.hasAttribute("data-closing")) return;
     busyShown = { at: Date.now(), toast: toast("busy") };
   }
+  // A press that reaches htmx from the busy button itself, as a script's
+  // requestSubmit does, is dropped too and says nothing new.
   document.addEventListener("htmx:beforeRequest", (e) => {
-    if (!running || !(markedOf(e.detail) || planLinkOf(e.detail))) return;
+    const el = markedOf(e.detail) || planLinkOf(e.detail);
+    if (!running || !el) return;
     e.preventDefault();
+    const pressed = el.matches("a") ? el : pressedOf(el, e.detail);
+    if (pressed && pressed.getAttribute("aria-busy") === "true") return;
     sayBusy();
   });
 

@@ -99,17 +99,26 @@ test("step 3 shows the startup settings, and saving one adds the planet it turns
     new MutationObserver(() => report(state())).observe(b, { attributes: true, attributeFilter: ["aria-busy"] });
     new MutationObserver(() => report(state())).observe(status, { childList: true, characterData: true, subtree: true });
     new MutationObserver(() => {
-      if (!document.querySelector('#toasts [data-toast-key="swap-busy"]')) return;
-      report("toast");
-      setTimeout(() => window.stop(), 100);
+      if (document.querySelector('#toasts [data-toast-key="swap-busy"]')) report("toast");
     }).observe(document.getElementById("toasts")!, { childList: true });
+    // The window sees the second press before swap.js drops it.
+    let presses = 0;
+    window.addEventListener("click", (e) => {
+      if (e.target !== b || ++presses < 2) return;
+      setTimeout(() => {
+        report("pressed again");
+        window.stop();
+      }, 300);
+    }, true);
   });
   await save.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => seen).toContain("busy=true held=true disabled=false focused=true status=Saving the mod settings…");
   await page.keyboard.press("Enter");
-  await expect.poll(() => seen).toContain("toast");
+  await expect.poll(() => seen).toContain("pressed again");
   await expect.poll(() => seen.some((s) => s.startsWith("busy=null held=null disabled=false"))).toBe(true);
+  // A repeat press of the busy button says nothing new (DESIGN 7.1).
+  expect(seen).not.toContain("toast");
   expect(posts, "a second press is not sent").toBe(1);
   await expectIdle(save);
   await expect(page.locator("#flow-modsettings-saving")).toHaveText("");

@@ -354,6 +354,8 @@
      began (SPEC 7.6). At most ten rows, then a link to the full list. */}}
 {{define "server-players" -}}
 {{- $v := .PlayersPanel}}
+{{- /* Who the panel lists online, as the stream's address names them; live.js copies it there (SPEC 16.3). */}}
+{{- with .ListedOnline}}<span hidden data-listed-online="{{.}}"></span>{{end}}
 {{- if $v.Rows}}
 <table role="table" id="server-players-table" class="server-players table--top-nums">
   <caption>{{msg $v.Caption}}</caption>
