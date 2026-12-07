@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -161,8 +160,9 @@ func TestGenerateSentAgainFromAFavoriteGoesOnToItsMods(t *testing.T) {
 	}
 	id := strings.TrimSuffix(strings.TrimPrefix(strings.SplitN(first.Header().Get("Location"), "?", 2)[0], PathWorlds+"/"), "/mods/plan")
 	again := hn.postLong(PathGenerate, form, c)
-	want := planPath(id, url.Values{favoriteQuery: {favID}})
-	if again.Code != http.StatusSeeOther || again.Header().Get("Location") != want {
-		t.Errorf("sent again: status %d to %q, want 303 to %s", again.Code, again.Header().Get("Location"), want)
+	// The review opens from a draft of the picks, without the "made" note.
+	want := worldURL(PathModPlan, id) + "?" + draftField + "="
+	if loc := again.Header().Get("Location"); again.Code != http.StatusSeeOther || !strings.HasPrefix(loc, want) || strings.Contains(loc, generatedQuery) {
+		t.Errorf("sent again: status %d to %q, want 303 to %s…", again.Code, loc, want)
 	}
 }

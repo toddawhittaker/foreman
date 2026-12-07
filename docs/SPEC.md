@@ -4297,7 +4297,12 @@ ones, so one request cannot start unbounded portal calls. The review page
 (`GET /worlds/{id}/mods/plan`) works a plan out, asking the portal and
 keeping a draft, only for a request whose `Sec-Fetch-Site` is
 `same-origin` or `none`, or that has no `Sec-Fetch-Site` and carries
-`HX-Request`, the rule a form that can start a game run follows (14.7).
+`HX-Request`, the rule a form that can start a game run follows (14.7),
+or that has no `Sec-Fetch-Site` and names, in its `draft` parameter, a
+draft the signed-in user keeps for that world. A draft's token is 18
+random bytes that only Foreman's own pages, drawn for that user, carry,
+so another site's page cannot name one; a request marked `cross-site` or
+`same-site` gets the button even with a draft of the user's own.
 Any other request, including a plain-HTTP link click, which carries
 neither header, gets the page with a "Show the plan" button and asks the
 portal nothing and keeps no draft until the button is pressed. The button
@@ -4307,8 +4312,14 @@ through only from Foreman's own pages. Foreman's own ways into the plan
 go with htmx when script runs, so over plain HTTP they reach it without
 the button: a link asks for the plan with `hx-get`, swaps its `<main>` in
 and puts its address in the bar; a post that opens the plan is sent in
-place and answered with `HX-Location`. Without script they are plain
-links and posts and land on the button.
+place and answered with `HX-Location`. A post that has passed the
+cross-origin check and sends the person into the plan (Generate's step 1
+from a favorite, an upload of a modded save, the review's own redraw, the
+update of mods the portal no longer offers) keeps the plan's entry in a
+new draft, reading only the store and the favorite, never the portal, and
+answers with a 303 to the draft's address, so it lands on the plan with or
+without script. Without script, Foreman's links into the plan are plain
+links and land on the button.
 I leave `GET /worlds/{id}/mods/search`, `GET /worlds/{id}/mods/status`
 and `GET /worlds/{id}/mods` ungated, as an accepted bound. Another site's
 page can make a signed-in browser send them, so it can make Foreman run
