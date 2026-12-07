@@ -50,6 +50,10 @@ test("a rename swaps the page in place and keeps the toasts on screen", async ({
   await expect(page).toHaveURL(/\/worlds\/second$/);
   // Focus comes back to the button that was pressed.
   await expect(renameButton(page)).toBeFocused();
+  // foremanSay (text.js) fills the announcer a moment after the toast lands;
+  // the record starts once the first toast has been read, or it would catch
+  // that first reading and take it for a second one.
+  await expect(page.locator("#announcer")).toHaveText("Done: Renamed to Second base.");
 
   // The first toast is still showing, so it stays, under the new one, and
   // does not slide in again. Only the new one is read out.
