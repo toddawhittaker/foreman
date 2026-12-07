@@ -1,6 +1,6 @@
 # Fix batch: shared partials' CSS
 
-Branch `epic/fix-partial-css`, cut from `main` at 37f67773. It finishes the
+Branch `epic/fix-partial-css`, cut from `main` at fbc4f88a. It finishes the
 rule that a page part styles only its own page (SPEC 17.23, docs/WORKFLOW.md
 "Where CSS goes", ADR 0038). The documentation pass found that some partials
 shared by several pages keep their rules in one page's part, as the drop zone
