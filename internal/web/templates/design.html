@@ -244,14 +244,14 @@
   {{- end}}
   <div class="facts-block">
     <div sse-swap="facts">
-      <dl class="facts stat-grid">
+      <dl class="facts facts--stats stat-grid">
         <div class="stat"><dt>{{t "server.facts.game_version"}}</dt><dd><code>2.1.24</code></dd></div>
         <div class="stat"><dt>{{t "server.facts.save"}}</dt><dd><code>save.zip</code></dd></div>
         <div class="stat gauge gauge--{{if eq $i 1}}warn{{else if eq $i 3}}danger{{else}}ok{{end}}"><dt>{{t "server.facts.cpu"}}</dt><dd>{{figure (t "server.facts.cpu_value" "percent" (decimal1 (index $.Page.Loads $i)))}}<span class="meter" aria-hidden="true"><span style="inline-size: {{index $.Page.Loads $i}}%"></span></span></dd></div>
         <div class="stat gauge gauge--ok"><dt>{{t "server.facts.memory"}}</dt><dd>{{figure (bytes 1610612736)}}<span class="gauge__share">{{t "server.facts.memory_share" "percent" 38}}</span><span class="meter" aria-hidden="true"><span style="inline-size: 38%"></span></span></dd></div>
       </dl>
     </div>
-    <div sse-swap="playtime"><div class="play-time"><dl class="facts facts--inline"><div><dt>{{t "server.playtime.label"}}</dt><dd>{{duration 5400000000000}}</dd></div></dl></div></div>
+    <div sse-swap="playtime"><div class="play-time"><dl class="facts facts--inline facts--tiles"><div><dt>{{t "server.playtime.label"}}</dt><dd>{{duration 5400000000000}}</dd></div></dl></div></div>
     <div sse-swap="loads"><div class="loads-next"></div></div>
     <div sse-swap="schedule"><div class="schedule-next"></div></div>
     <div class="disk-notice" sse-swap="disk"><div></div></div>
@@ -278,14 +278,14 @@
       <tbody role="rowgroup">
         <tr role="row"><td role="cell"><details class="player-actions disclosure" name="{{.Theme}}-player-actions">
           <summary><span class="player-actions__name" translate="no">{{(index .Page.Players 0).Name}}</span> <span class="badge">{{t "server.players.admin"}}</span> <span class="badge badge--online">{{t "server.players.online"}}</span></summary>
-          <div class="actions">
+          <div class="actions actions--tray player-actions__acts">
             <a href="{{serverPath}}" class="button button--risky">{{t "server.players.kick"}}</a>
             <a href="{{serverPath}}" class="button button--risky">{{t "server.players.ban"}}</a>
           </div>
         </details></td><td class="num" role="cell" data-label="{{t "server.players.online_for"}}">{{duration 7500000000000}}</td></tr>
         <tr role="row"><td role="cell"><details class="player-actions disclosure" name="{{.Theme}}-player-actions">
           <summary><span class="player-actions__name" translate="no">{{(index .Page.Players 1).Name}}</span> <span class="hint player-actions__total">{{t "saveplayers.before_foreman"}}</span></summary>
-          <div class="actions">
+          <div class="actions actions--tray player-actions__acts">
             <button type="button" class="button">{{t "server.players.promote"}}</button>
             <span class="button button--risky button-slot" aria-hidden="true">{{t "server.players.kick"}}</span>
             <a href="{{serverPath}}" class="button button--risky">{{t "server.players.ban"}}</a>

@@ -39,7 +39,7 @@
     {{- if not .Rows}}
     <div class="log-frame__empty" id="log-empty">{{template "empty" (empty "chat" (t "chat.empty"))}}</div>
     {{- end}}
-    <button type="button" class="button" hidden>{{t "server.console.jump"}}</button>
+    <button type="button" class="button button--keep-room log-frame__jump" hidden>{{t "server.console.jump"}}</button>
   </div>
   {{template "chat-panel" .}}
 </section>
@@ -66,7 +66,7 @@
     {{template "required-note"}}
     <label for="chat-message" class="required">{{t "chat.message.label"}}</label>
     <p class="hint" id="chat-hint">{{t "chat.message.hint"}}</p>
-    <div class="console-row inline-row">
+    <div class="console-row inline-row inline-row--send">
       <input id="chat-message" name="message" type="text" value="{{.Message}}" maxlength="{{.ChatLimit}}" required autocomplete="off"
         {{- if not .MessageError.IsZero}} aria-invalid="true" aria-describedby="chat-hint chat-error"{{else}} aria-describedby="chat-hint"{{end}}>
       <button id="act-chat-send" type="submit" class="button button--primary">{{t "chat.send"}}</button>

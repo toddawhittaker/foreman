@@ -298,7 +298,7 @@
 {{- end}}
 {{- end}}
 {{- if .Updates}}
-<span id="mod-update-all" class="section-head__action" hx-swap-oob="true"><a href="{{.UpdateAllPath}}" class="button" id="act-update-all">{{t "mods.status.update_all"}} <span class="count" aria-hidden="true">{{len .Updates}}</span></a></span>
+<span id="mod-update-all" class="section-head__action" hx-swap-oob="true"><a href="{{.UpdateAllPath}}" class="button" id="act-update-all">{{t "mods.status.update_all"}} <span class="count count--chip" aria-hidden="true">{{len .Updates}}</span></a></span>
 {{- end}}
 {{- range .Rows}}
 {{- if .UpdateTo}}

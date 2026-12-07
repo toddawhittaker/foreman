@@ -31,7 +31,7 @@
   <h2 id="log-heading">{{t "server.console.log_heading"}}</h2>
   <a href="{{.LogPath}}" download id="log-download" class="button">{{t "server.console.log_download"}}</a>
 </div>
-<section class="panel terminal__log" aria-labelledby="log-heading">
+<section class="panel panel--inset terminal__log" aria-labelledby="log-heading">
   <p class="hint">{{t "server.console.log_hint" "count" .MaxLines}}</p>
   {{- /* Finding and filtering are the script's; without it the bar stays hidden (DESIGN 8.5). */}}
   <div class="log-tools inline-row" hidden>
@@ -63,10 +63,10 @@
     <div class="log-frame__empty" id="log-empty">{{template "empty" (empty "console" (t "server.console.log_empty"))}}</div>
     {{- end}}
     <div class="log-frame__empty" id="log-no-match" hidden>{{template "empty" (empty "console" (t "server.console.no_match"))}}</div>
-    <button type="button" class="button" hidden>{{t "server.console.jump"}}</button>
+    <button type="button" class="button button--float log-frame__jump" hidden>{{t "server.console.jump"}}</button>
   </div>
 </section>
-<section class="panel terminal__console" aria-labelledby="console-heading">
+<section class="panel panel--inset terminal__console" aria-labelledby="console-heading">
   <h2 id="console-heading" class="visually-hidden">{{t "server.console.title"}}</h2>
   {{template "console-panel" .}}
 </section>
@@ -83,7 +83,7 @@
   <form class="field console-form" method="post" action="{{.SendPath}}" hx-post="{{.SendPath}}" hx-target="#console-panel" hx-swap="outerHTML" novalidate>
     <label for="command">{{t "server.console.command"}}</label>
     <p class="hint" id="command-hint">{{t "server.console.command_hint"}}</p>
-    <div class="console-row inline-row">
+    <div class="console-row inline-row inline-row--send">
       <input id="command" name="command" type="text" value="{{.Command}}" required autocomplete="off" autocapitalize="off" spellcheck="false"
         {{- if not .CommandError.IsZero}} aria-invalid="true" aria-describedby="command-hint command-error"{{else}} aria-describedby="command-hint"{{end}}>
       <button id="send" type="submit" class="button button--primary">{{t "server.console.send"}}</button>

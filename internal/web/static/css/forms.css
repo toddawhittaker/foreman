@@ -931,4 +931,10 @@ form.setting-rows.setting-rows--flat > .form-foot {
     flex-wrap: wrap;
   }
 }
+
+/* A field and its send button: the button keeps its size (the Console, chat
+   and the ban and whitelist forms). */
+.inline-row--send > .button {
+  flex: none;
+}
 }

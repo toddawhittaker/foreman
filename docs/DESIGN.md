@@ -5652,6 +5652,15 @@ rule stays in the page part.
 | `.live-chip` | messages | The live world, in the page head | The active mark and the server's state as one bordered chip |
 | `.exchange-host--short` | forms | A world's side column | Set on the parent: the map string shows three lines and grows to its content on focus |
 | `.inline-row--one-line` | forms | A world's favorite name | One line from 40rem; wraps on a phone |
+| `.inline-row--send` | forms | The Console, chat, bans and whitelist | The send button keeps its size beside the field |
+| `.facts--tiles` | plates | The server's status card | Facts as tiles that fill the row, two to a row in a 24rem container; small units |
+| `.facts--stats` | plates | The server's status card | Large figures two to a row, four in a 40rem facts block |
+| `.panel--inset` | plates | The Console's terminal | A panel set edge to edge into a card, with a slimmer block padding |
+| `.button--flush` | buttons | Copying the join address | A quiet button with no inline padding |
+| `.button--keep-room` | buttons | The chat's Jump to newest | Hidden, it keeps its room |
+| `.button--float` | buttons | The Console's Jump to newest | Lifted by the pop shadow while not pressed |
+| `.actions--tray` | buttons | A player's actions | Tighter, with block padding, never widening the row |
+| `.count--chip` | buttons | The Mods tab's Update all | The count as a small bordered chip |
 
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
 so:

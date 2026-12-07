@@ -646,4 +646,52 @@ main > .panel.danger-zone.danger-zone--blocked {
     margin-inline-start: 0;
   }
 }
+
+/* Facts as tiles that fill the row, two to a row in a narrow container (the
+   server's status card). */
+.facts.facts--tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+
+@container (max-width: 24rem) {
+  .facts.facts--tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.facts--tiles dd .unit {
+  font-size: var(--text-sm);
+}
+
+/* Large figures, two to a row, four in a 40rem facts block (the server's
+   status card). */
+.facts.facts--stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) 0;
+}
+
+@container plate-facts (min-width: 40rem) {
+  .facts.facts--stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.facts--stats dd .unit {
+  font-size: 0.6em;
+  margin-inline-start: 2px;
+}
+
+@media (max-width: 39.99rem) {
+  .facts.facts--stats {
+    row-gap: var(--space-3);
+  }
+}
+
+/* A panel set into a card edge to edge, with a slimmer block padding (the
+   Console's terminal). */
+.panel.panel--inset {
+  padding: var(--space-3) var(--card-pad);
+}
 }

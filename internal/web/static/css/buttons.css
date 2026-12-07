@@ -678,4 +678,52 @@ td > a:not(.button) {
     justify-content: flex-start;
   }
 }
+
+/* A quiet button with no inline padding, flush with the text (copy the join
+   address). */
+.button--quiet.button--flush {
+  padding-inline: 0;
+}
+
+/* A hidden button that keeps its room, so nothing moves when it shows (the
+   chat's Jump to newest). */
+.button.button--keep-room[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+}
+
+/* A button that floats over content, lifted by a shadow (the Console's Jump
+   to newest). */
+.button--float:not(:active) {
+  box-shadow: var(--shadow-pop);
+}
+
+/* A row's actions in a tray under it: tighter, and never widening the row
+   (a player's actions). */
+.actions.actions--tray {
+  contain: inline-size;
+  gap: var(--space-2);
+  padding-block: var(--space-2) var(--space-3);
+}
+
+/* A count drawn as a small chip inside a button (Update all). */
+.count.count--chip {
+  padding: 0 var(--space-2);
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: 2px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.54;
+}
+
+/* Forced colours drop the mask's painted fill, so it takes the button text's
+   colour. */
+@media (forced-colors: active) {
+  .button--icon::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
 }

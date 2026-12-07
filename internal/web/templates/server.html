@@ -86,7 +86,7 @@
 {{- with .}}
 <p class="join inline-row">{{tHTML "server.join.text" "address" (code .)}}
   {{- /* Hidden until copy.js shows it, and its room is kept meanwhile, so nothing beside it moves (DESIGN 6, page header). */}}
-  <button type="button" class="button button--quiet join__copy" id="copy-address" data-copy="{{.}}" hidden>{{t "server.join.copy"}}</button>
+  <button type="button" class="button button--quiet button--flush join__copy" id="copy-address" data-copy="{{.}}" hidden>{{t "server.join.copy"}}</button>
   <span id="copy-done" hidden>{{t "server.join.copied"}}</span></p>
 {{- end}}
 {{- end}}
@@ -137,7 +137,7 @@
 <div id="site-strip" hx-swap-oob="innerHTML">{{template "site-strip" .Lamp}}</div>
 {{- end}}
 {{- /* The run's facts and its live load as one row of equal cells that share a label line; each load has a bar coloured by how full it is, beside its figure (DESIGN 7.5). */}}
-<dl class="facts stat-grid">
+<dl class="facts facts--stats stat-grid">
   {{- if not .Switching.IsZero}}
   <div class="stat"><dt>{{t "server.facts.switching"}}</dt><dd>{{msg .Switching}}</dd></div>
   {{- end}}
@@ -167,11 +167,11 @@
 {{define "server-playtime" -}}
 <div class="play-time">
   {{- if .PlayTimeKnown}}
-  <dl class="facts facts--inline">
+  <dl class="facts facts--inline facts--tiles">
     <div><dt>{{t "server.playtime.label"}}</dt><dd>{{msg .PlayTime}}</dd></div>
   </dl>
   {{- else if .ShowPlayTime}}
-  <dl class="facts facts--inline">
+  <dl class="facts facts--inline facts--tiles">
     <div><dt>{{t "server.playtime.label"}}</dt><dd>{{t "server.playtime.reading"}}</dd></div>
   </dl>
   {{- end}}
@@ -200,7 +200,7 @@
 {{define "server-loads" -}}
 <div class="loads-next">
   {{- if .ShowLoadsNext}}
-  <dl class="facts facts--inline">
+  <dl class="facts facts--inline facts--tiles">
     <div><dt>{{t "server.facts.loads_next"}}</dt><dd><a class="button button--quiet" href="{{.SavesPath}}" id="act-loads-next">{{.LoadsNext}}<span class="visually-hidden">{{t "server.facts.loads_next_link"}}</span></a></dd></div>
   </dl>
   {{- end}}
@@ -214,7 +214,7 @@
 {{define "server-schedule" -}}
 <div class="schedule-next">
   {{- if .ShowNextRestart}}
-  <dl class="facts facts--inline">
+  <dl class="facts facts--inline facts--tiles">
     <div><dt>{{t "server.schedule.next"}}</dt><dd><a class="button button--quiet" href="{{schedulePath}}" id="act-schedule"><time datetime="{{isoTime .Schedule.Next}}" data-age>{{.NextRestartUTC}}</time><span class="visually-hidden">{{t "server.schedule.next_link"}}</span></a></dd></div>
   </dl>
   {{- /* Skip the next restart, or undo that while it is skipped (SPEC 7.12).
@@ -294,7 +294,7 @@
   <summary id="{{.SummaryID}}"><span class="player-actions__name" translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}} <span class="badge badge--online">{{t "server.players.online"}}</span>{{if $row.HavePlayTime}} <span class="hint player-actions__total">{{msg $row.TotalText}}</span>{{end}}<span class="visually-hidden">{{t "server.players.actions_hidden"}}</span></summary>
   {{- /* While the admin list cannot be read, the panel's note says why Make admin is missing; each action is described by it, so a screen reader hears why with the button rather than a bare "grouping" (SPEC 17). */}}
   {{- $note := .AdminListUnreadable}}
-  <div class="actions">
+  <div class="actions actions--tray player-actions__acts">
     {{- range .AtOnce}}
     <form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
       <input type="hidden" name="name" value="{{.Name}}">
@@ -319,7 +319,7 @@
   <summary id="{{.SummaryID}}"><span class="player-actions__name" translate="no">{{.Name}}</span>{{if .Admin}} <span class="badge">{{t "server.players.admin"}}</span>{{end}}{{if .Banned}} <span class="badge">{{t "players.row.banned"}}</span>{{end}}{{if not .LastSeen.IsZero}} <span class="hint player-actions__total">{{tHTML "saveplayers.last_seen" "when" (momentUTC .LastSeen)}}</span>{{end}}{{if .BeforeForeman}} <span class="hint player-actions__total">{{t "saveplayers.before_foreman"}}</span>{{end}}<span class="visually-hidden">{{t "server.players.actions_hidden"}}</span></summary>
   {{- /* Each action is described by the note that says why a list's buttons are missing, as on an online row (SPEC 17). */}}
   {{- $notes := .NoteIDs}}
-  <div class="actions">
+  <div class="actions actions--tray player-actions__acts">
     {{- range .OfflineAtOnce}}
     <form method="post" action="{{.Path}}" hx-post="{{.Path}}" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>
       <input type="hidden" name="name" value="{{.Name}}">

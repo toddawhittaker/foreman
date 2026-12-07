@@ -76,7 +76,7 @@ h2.op-heading {
 }
 
 /* The plate states it large; the words stay for screen readers. */
-#server-title .state {
+#server-title > span {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
@@ -127,10 +127,6 @@ h2.op-heading {
   font-size: var(--text-md);
 }
 
-.join .button--quiet {
-  padding-inline: 0;
-}
-
 /* Keeps its room until copy.js shows it, so nothing moves. */
 .join__copy[hidden] {
   display: inline-flex;
@@ -138,12 +134,12 @@ h2.op-heading {
 }
 
 /* DESIGN 7.6 */
-.steps > li > .working {
+.steps > li[aria-current="step"] > :last-child {
   grid-column: 2;
 }
 
 @container (max-width: 14rem) {
-  .steps > li > .working {
+  .steps > li[aria-current="step"] > :last-child {
     grid-column: 1;
   }
 }
@@ -193,24 +189,11 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   border-block-start: var(--border-width) solid var(--color-line);
 }
 
-.status-card .facts--inline {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
-  gap: var(--space-3) var(--space-5);
-}
-
 .status-card .facts--inline dd {
   color: var(--color-heading);
   font-size: var(--text-2xl);
   font-weight: 600;
   line-height: 1.167;
-}
-
-/* DESIGN 7.5 */
-@container (max-width: 24rem) {
-  .status-card .facts--inline {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .status-card .facts-block > :not(:has(dl, p, .message)) {
@@ -306,7 +289,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   position: relative;
 }
 
-.log-frame > .button {
+.log-frame > .log-frame__jump {
   position: absolute;
   inset-block-end: var(--space-3);
   inset-inline-end: var(--space-3);
@@ -327,18 +310,9 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   display: none;
 }
 
-.log-frame > .button[hidden] {
-  display: inline-flex;
-  visibility: hidden;
-}
-
 .console-row input {
   flex: 1 1 10rem;
   font-family: var(--font-mono);
-}
-
-.console-row .button {
-  flex: 0 0 auto;
 }
 
 /* Only as tall as it holds, so the newest reply sits under the field (DESIGN
@@ -378,7 +352,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
 /* Forced colours drop fills, so selected states need a drawn edge (DESIGN 3). */
 @media (forced-colors: active) {
   /* Masks painted with a background, which forced colours replace. */
-  :is(.button--icon, .server-actions :is(a, button), :is(.server-force-stop, .design-force-stop))::before {
+  :is(.server-actions :is(a, button), :is(.server-force-stop, .design-force-stop))::before {
     forced-color-adjust: none;
     background: ButtonText;
   }
@@ -413,14 +387,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   margin-inline: calc(-1 * var(--card-pad));
 }
 
-.terminal > .panel {
-  padding: var(--space-3) var(--card-pad);
-}
-
-.terminal__log {
-  padding-block-end: 0;
-}
-
 /* Long lines scroll sideways rather than wrap inside a word. */
 .terminal .log-frame {
   gap: 0;
@@ -445,12 +411,8 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   font-size: var(--text-sm);
 }
 
-.terminal .log-frame > .button {
+.terminal .log-frame > .log-frame__jump {
   inset-inline-end: var(--card-pad);
-}
-
-.terminal .log-frame > .button:not(:active) {
-  box-shadow: var(--shadow-pop);
 }
 
 .terminal__console {
@@ -476,7 +438,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   grid-column: 1;
 }
 
-.console-form > .required-note {
+.console-form > [data-flip="required-note"] {
   grid-row: 1;
   grid-column: 2;
   align-self: center;
@@ -583,11 +545,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   .server-grid {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: var(--space-5);
-  }
-
-  .server-grid > .panel {
-    grid-row: 1;
-    grid-column: 1;
   }
 
   .shortcuts.card {
@@ -758,23 +715,12 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   overflow-wrap: anywhere;
 }
 
-.player-actions .badge {
-  flex: none;
-}
-
-/* Opening a row never widens the name column (DESIGN 8.12). */
-.player-actions > .actions {
-  contain: inline-size;
-  gap: var(--space-2);
-  padding-block: var(--space-2) var(--space-3);
-}
-
 /* The name column is sized by what shows. */
-.player-actions:not([open]) > .actions {
+.player-actions:not([open]) > .player-actions__acts {
   display: none;
 }
 
-tr:has(> td > .player-actions[open]) > td.num {
+tr:has(> td > .player-actions[open]) > td:last-child {
   vertical-align: top;
   padding-block-start: calc(var(--space-2) + (var(--target-min) - 1lh) / 2);
 }
@@ -823,8 +769,8 @@ tr:has(> td > .player-actions) {
   position: relative;
 }
 
-table:has(.player-actions) th.num,
-tr:has(> td > .player-actions) > td.num {
+table:has(.player-actions) th:last-child,
+tr:has(> td > .player-actions) > td:last-child {
   padding-inline-end: var(--target-min);
 }
 
@@ -864,10 +810,6 @@ tr:has(> td > .player-actions) > td.num {
   font-family: var(--font-mono);
   font-size: 0.875em;
   font-weight: 600;
-}
-
-.status-card .facts--inline dd .unit {
-  font-size: var(--text-sm);
 }
 
 .meter {
@@ -927,7 +869,7 @@ tr:has(> td > .player-actions) > td.num {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .server-actions:has(> :is(.server-act--restart, [data-design-icon="restart"])):has(> :is(.server-act--stop, [data-design-icon="stop"])) :is(.button, :is(.server-force-stop, .design-force-stop)),
+  .server-actions:has(> :is(.server-act--restart, [data-design-icon="restart"])):has(> :is(.server-act--stop, [data-design-icon="stop"])) :is(a, button, :is(.server-force-stop, .design-force-stop)),
   .server-actions:has(> :is(.server-act--restart, [data-design-icon="restart"])):has(> :is(.server-act--stop, [data-design-icon="stop"]))::after {
     grid-column: 1 / -1;
   }
@@ -946,7 +888,7 @@ tr:has(> td > .player-actions) > td.num {
   border-block-start: var(--border-width) dashed color-mix(in srgb, var(--color-danger-text) 55%, transparent);
 }
 
-.danger-row > .hint {
+.danger-row > p {
   flex: 1 1 14rem;
   min-inline-size: 0;
   max-inline-size: var(--measure);
@@ -961,7 +903,7 @@ tr:has(> td > .player-actions) > td.num {
 }
 
 /* DESIGN 8.5 */
-.terminal__log > .hint {
+.terminal__log > p {
   margin-block-start: calc(-1 * var(--space-2));
 }
 
@@ -973,7 +915,7 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-.console-past > summary .count {
+.console-past > summary > span {
   margin-inline-start: var(--space-1);
 }
 
@@ -986,17 +928,6 @@ tr:has(> td > .player-actions) > td.num {
   block-size: auto;
   max-block-size: min(40vh, 20rem);
   border-color: var(--color-line);
-}
-
-.facts.stat-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4) 0;
-}
-
-@container plate-facts (min-width: 40rem) {
-  .facts.stat-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 
 .facts.stat-grid > .stat {
@@ -1049,11 +980,6 @@ tr:has(> td > .player-actions) > td.num {
   border: 0;
 }
 
-.facts.stat-grid dd .unit {
-  font-size: 0.6em;
-  margin-inline-start: 2px;
-}
-
 .facts.stat-grid .meter {
   block-size: 6px;
   max-inline-size: 10rem;
@@ -1069,10 +995,6 @@ tr:has(> td > .player-actions) > td.num {
 
 .gauge--ok .meter > span {
   background: var(--color-text-muted);
-}
-
-.terminal .log-frame > .button[hidden] {
-  display: none;
 }
 
 .terminal > .terminal__console {
@@ -1138,7 +1060,7 @@ tr:has(> td > .player-actions) > td.num {
     border-block-start: var(--border-width) solid var(--color-line);
   }
 
-  .terminal #console-panel > .console-form > .hint {
+  .terminal #console-panel > .console-form > #command-hint {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -1166,10 +1088,6 @@ tr:has(> td > .player-actions) > td.num {
 }
 
 @media (max-width: 39.99rem) {
-  .facts.stat-grid {
-    row-gap: var(--space-3);
-  }
-
   .facts.stat-grid > .stat {
     gap: var(--space-1);
     padding-inline: var(--space-3);
@@ -1178,17 +1096,6 @@ tr:has(> td > .player-actions) > td.num {
   .facts.stat-grid > .stat:nth-child(odd) {
     padding-inline-start: 0;
   }
-}
-
-#act-update-all > .count {
-  padding: 0 var(--space-2);
-  background: var(--color-bg);
-  color: var(--color-text);
-  border: var(--border-width) solid var(--color-line);
-  border-radius: 2px;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: 1.54;
 }
 
 @media (max-width: 39.99rem) {
@@ -1274,7 +1181,7 @@ tr:has(> td > .player-actions) > td.num {
 
   /* One equal cell each, so no gap opens between them (DESIGN 7.8). */
   .status-card.plate .facts-block > [sse-swap="facts"],
-  .status-card.plate .facts-block > [sse-swap="facts"] > .facts.stat-grid {
+  .status-card.plate .facts-block > [sse-swap="facts"] > .stat-grid {
     display: contents;
   }
 
@@ -1301,7 +1208,7 @@ tr:has(> td > .player-actions) > td.num {
   }
 }
 
-.server-players td.num {
+.server-players td:last-child {
   vertical-align: top;
   padding-block-start: calc(var(--space-2) + (var(--target-min) - 1lh) / 2);
 }
@@ -1579,7 +1486,7 @@ tr:has(> td > .player-actions) > td.num {
     display: none;
   }
 
-  .server-players td > .hint {
+  .server-players td > br + span {
     display: inline;
     margin: 0 0 0 var(--space-3);
   }
@@ -1602,12 +1509,12 @@ tr:has(> td > .player-actions) > td.num {
     block-size: var(--target-min);
   }
 
-  .server-players td.num {
+  .server-players td:last-child {
     padding-block-start: var(--space-1);
     vertical-align: middle;
   }
 
-  .server-players tbody td.num {
+  .server-players tbody td:last-child {
     block-size: var(--target-min);
     padding-block: 0;
   }
