@@ -93,7 +93,7 @@ func modsPath(id string) string { return worldURL(PathWorldMods, id) }
 // id, or a draft's token; the page keeps the rest in the draft, so no
 // address grows with the plan (SPEC 17).
 func planPath(id string, q url.Values) string {
-	return modsPath(id) + "/plan?" + q.Encode()
+	return worldURL(PathModPlan, id) + "?" + q.Encode()
 }
 
 // kindPlanPath opens a plan of kind for one mod, or for every mod the kind
@@ -128,7 +128,7 @@ func (s *server) modRoutes() {
 	s.mux.HandleFunc("GET "+PathModPlan, s.requireUser(s.handlePlanForm))
 	s.mux.HandleFunc("POST "+PathModPlan, s.requireUser(s.handlePlan))
 	s.mux.HandleFunc("POST "+PathModPlanRedraw, s.requireUser(s.handlePlanRedraw))
-	s.mux.HandleFunc("POST "+PathModPlan+"/gone", s.requireUser(s.handlePlanGone))
+	s.mux.HandleFunc("POST "+PathModPlanGone, s.requireUser(s.handlePlanGone))
 	s.modPlanRoutes()
 	s.modFileRoutes()
 	s.modSettingsRoutes()
@@ -231,7 +231,7 @@ type ModsPage struct {
 
 // InFlow says the tab is step 2 of the guided Generate: the world has
 // new_map and no save, and is not yet Ready (SPEC 5.6).
-func (p ModsPage) InFlow() bool { return p.World.Unfinished && !p.Ready }
+func (p ModsPage) InFlow() bool { return inFlow(p.World, p.Ready) }
 
 // MapNote says a mod change on a Ready world ended well: step 4's controls
 // come from the mods, so its saved settings may need a look (SPEC 5.6).
@@ -290,11 +290,11 @@ func (p ModsPage) Problems() []Problem {
 
 // Paths the tab links and posts to.
 func (p ModsPage) Path() string         { return modsPath(p.World.ID) }
-func (p ModsPage) StatusPath() string   { return modsPath(p.World.ID) + "/status" }
-func (p ModsPage) SearchPath() string   { return modsPath(p.World.ID) + "/search" }
+func (p ModsPage) StatusPath() string   { return worldURL(PathModStatus, p.World.ID) }
+func (p ModsPage) SearchPath() string   { return worldURL(PathModSearch, p.World.ID) }
 func (p ModsPage) SyncPath() string     { return syncPath(p.World.ID) }
-func (p ModsPage) UploadPath() string   { return modsPath(p.World.ID) + "/upload" }
-func (p ModsPage) SettingsPath() string { return modsPath(p.World.ID) + "/" + world.ModSettingsFile }
+func (p ModsPage) UploadPath() string   { return worldURL(PathModUpload, p.World.ID) }
+func (p ModsPage) SettingsPath() string { return worldURL(PathModSettings, p.World.ID) }
 func (p ModsPage) SavesPath() string    { return savesPath(p.World.ID) }
 func (p ModsPage) AccountPath() string  { return accountLink(p.Path()) }
 func (p ModsPage) Tabs() WorldTabs      { return worldTabs(p.World, "mods") }
@@ -514,11 +514,7 @@ func (s *server) modsOutcome(p *ModsPage, res actionResult, admin, flowNext bool
 		p.Done = modsDone(res.Mods, p.World.Name)
 		return
 	}
-	p.Failure = &Failure{Refused: game.IsRefusal(res.Err)}
-	p.Failure.Message, p.Failure.Fix = modsFailure(res.Err, res.Mods, p.World.Name, s.game.Status(p.World.ID).State, p.Path(), admin)
-	if errors.Is(res.Err, world.ErrModsChanged) {
-		p.Failure.Next = &Offer{Path: p.Path(), Label: i18n.M("mods.changed.next")}
-	}
+	p.Failure = modFailure(res, p.World.ID, p.World.Name, s.game.Status(p.World.ID).State, p.Path(), admin)
 }
 
 // portalTrouble logs a portal failure: an unreachable portal is the

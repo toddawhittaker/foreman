@@ -11,7 +11,7 @@ import (
 // sentence names the release chosen and every offer that came or went.
 func TestAnnounceAVersionChangeNamesTheOffersThatMoved(t *testing.T) {
 	p := ModPlanPage{Redraw: true,
-		Form: planForm{Kind: mods.KindInstall, Names: []string{"foo"}, Versioned: "foo", Versions: map[string]string{"foo": "2.1.0"},
+		Form: planForm{Kind: mods.KindInstall, Names: []string{"foo"}, planNotes: planNotes{Versioned: "foo"}, Versions: map[string]string{"foo": "2.1.0"},
 			Shown: []string{"keep", "qux"}},
 		Plan: mods.Plan{
 			Changes: []mods.Change{

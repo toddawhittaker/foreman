@@ -37,7 +37,7 @@ func goneFix(id string, gone []world.GoneMod) Offer {
 	return Offer{Path: modsPath(id), Label: i18n.M("mods.notice.review", "count", len(gone))}
 }
 
-func goneUpdatePath(id string) string { return modsPath(id) + "/plan/gone" }
+func goneUpdatePath(id string) string { return worldURL(PathModPlanGone, id) }
 
 // handlePlanGone opens the plan that updates every mod the portal no longer
 // offers on the world's line and that has an update, and only those

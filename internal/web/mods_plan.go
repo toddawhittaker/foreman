@@ -44,22 +44,11 @@ type planForm struct {
 	// DropsConfirmed is the box that accepts losing what dropped mods
 	// built. The names are worked out again on the post, never read.
 	DropsConfirmed bool
-	// Removed names the mod a click just took out of the plan, for the
-	// sentence the redraw announces. The link carries it; the plan does not.
-	Removed string
-	// Added names the offer a tick just put in the plan, for the same
-	// sentence. It comes from the box htmx names as the trigger, never
-	// from the form.
-	Added string
-	// Versioned names the mod whose version list a change just redrew the
-	// plan for, so the sentence names the offers that came or went. It
-	// comes from the list htmx names as the trigger (DESIGN 8.11).
-	Versioned string
+	// planNotes are the redraw's one-time notes; a kept draft drops them.
+	planNotes
 	// AlsoDisable and AlsoRemove are installed mods a conflict's fix turns
-	// off in the same plan; Fixed names the one a click just added, for
-	// the sentence the redraw announces (SPEC 9.2, 17.9).
+	// off in the same plan (SPEC 9.2, 17.9).
 	AlsoDisable, AlsoRemove []string
-	Fixed                   string
 	// Versions are the releases the admin chose for asked mods of an
 	// install or update, by name; a mod without one gets the newest that
 	// fits (SPEC 9.2, 9.3).
@@ -72,6 +61,24 @@ type planForm struct {
 	// they leave the saved picks with the installed ones (SPEC 9.14). Only
 	// a draft holds them.
 	Dropped []string
+}
+
+// planNotes name what a click just did, for the sentence the redraw
+// announces. The link or the request carries them; the plan does not.
+type planNotes struct {
+	// Removed names the mod a click just took out of the plan.
+	Removed string
+	// Added names the offer a tick just put in the plan, for the same
+	// sentence. It comes from the box htmx names as the trigger, never
+	// from the form.
+	Added string
+	// Versioned names the mod whose version list a change just redrew the
+	// plan for, so the sentence names the offers that came or went. It
+	// comes from the list htmx names as the trigger (DESIGN 8.11).
+	Versioned string
+	// Fixed names the installed mod a conflict's fix just added to
+	// AlsoDisable or AlsoRemove (SPEC 9.2, 17.9).
+	Fixed string
 }
 
 const (
@@ -111,8 +118,8 @@ func readPlanForm(v url.Values) (planForm, bool) {
 		Save: v.Get("save"), Staged: v.Get("staged"), Hash: v.Get("hash"), Fingerprint: v.Get("fingerprint"),
 		DropsConfirmed: v.Get(dropsField) == "1",
 		Choices:        map[string]mods.ChoiceKind{}, Confirmed: map[string]bool{},
-		Removed:     v.Get("removed"),
-		AlsoDisable: v[alsoDisableField], AlsoRemove: v[alsoRemoveField], Fixed: v.Get("fixed"),
+		AlsoDisable: v[alsoDisableField], AlsoRemove: v[alsoRemoveField],
+		planNotes: planNotes{Removed: v.Get("removed"), Fixed: v.Get("fixed")},
 	}
 	// The de-duplication below is quadratic, so the raw lists are bounded first.
 	if len(v["declined"])+len(v["offered"]) > store.MaxModPlanNames {
@@ -287,7 +294,7 @@ func (p ModPlanPage) RetryPath() string {
 const maxAddress = 512
 
 // RedrawPath takes the form's answers and draws the plan again.
-func (p ModPlanPage) RedrawPath() string { return p.Path() + "/redraw" }
+func (p ModPlanPage) RedrawPath() string { return worldURL(PathModPlanRedraw, p.World.ID) }
 
 // Danger says the plan destroys something, so its box and button are the
 // danger style: it removes a mod, drops what the save built, or goes on
@@ -495,9 +502,9 @@ func (p ModPlanPage) versionAnnounce() i18n.Msg {
 	return join(parts[0], parts[1:]...)
 }
 
-func (p ModPlanPage) Path() string       { return modsPath(p.World.ID) + "/plan" }
+func (p ModPlanPage) Path() string       { return worldURL(PathModPlan, p.World.ID) }
 func (p ModPlanPage) ModsPath() string   { return modsPath(p.World.ID) }
-func (p ModPlanPage) UploadPath() string { return modsPath(p.World.ID) + "/upload" }
+func (p ModPlanPage) UploadPath() string { return worldURL(PathModUpload, p.World.ID) }
 func (p ModPlanPage) SavesPath() string  { return savesPath(p.World.ID) }
 func (p ModPlanPage) Line() string       { return mods.GameLine(p.World.GameVersion) }
 
@@ -519,7 +526,7 @@ func (p ModPlanPage) Tabs() WorldTabs {
 
 // InFlow says the review is step 2 of the guided Generate: the world is
 // Unfinished and not yet Ready (SPEC 5.6).
-func (p ModPlanPage) InFlow() bool { return p.World.Unfinished && !p.Ready }
+func (p ModPlanPage) InFlow() bool { return inFlow(p.World, p.Ready) }
 
 // Steps is the step bar with step 2 current. The plan is about to change
 // the mods, so step 3 stays a link, which passes on when it has nothing.

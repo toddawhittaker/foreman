@@ -850,7 +850,7 @@ func modPageCases() []pageCase {
 		{"mod plan zip refused", "todd", 200, ModPlanPage{World: w, Form: planForm{Kind: mods.KindSync, Save: "base.zip"},
 			Plan: mods.Plan{Unresolved: []mods.Unresolved{{Name: "old mod", Version: "0.1.0"}}}, UploadFor: "old mod", UploadError: i18n.M("mods.upload.not_mod")}},
 		{"mod plan redrawn", "todd", 200, ModPlanPage{World: w, Form: form, Plan: plan, Redraw: true}},
-		{"mod plan picked", "todd", 200, ModPlanPage{World: w, Form: planForm{Kind: mods.KindInstall, Names: []string{"alpha", longName}, Removed: "gamma"},
+		{"mod plan picked", "todd", 200, ModPlanPage{World: w, Form: planForm{Kind: mods.KindInstall, Names: []string{"alpha", longName}, planNotes: planNotes{Removed: "gamma"}},
 			Plan: mods.Plan{Changes: plan.Changes[:2], Optional: plan.Optional}, Redraw: true}},
 	}
 }

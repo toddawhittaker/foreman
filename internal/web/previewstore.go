@@ -378,21 +378,14 @@ func (p *previewStore) resourcesOf(user int64, key previewKey, planet string) (r
 	return *e.resources[planet], true
 }
 
-// countedPlanets are the planets the user's preview holds amounts for with
+// counted are the planets drawn, in order, whose amounts e holds with
 // these settings, or with any whose share for the planet is the same, so
 // their downloads can draw them.
-func (p *previewStore) countedPlanets(user int64, key previewKey) map[string]bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.sweepLocked()
-	e, ok := p.byUser[user]
-	if !ok {
-		return nil
-	}
-	out := map[string]bool{}
-	for planet, res := range e.resources {
-		if res != nil && e.key.planet(planet) == key.planet(planet) {
-			out[planet] = true
+func (e previewEntry) counted(key previewKey) []string {
+	var out []string
+	for _, planet := range e.planets {
+		if e.resources[planet] != nil && e.key.planet(planet) == key.planet(planet) {
+			out = append(out, planet)
 		}
 	}
 	return out

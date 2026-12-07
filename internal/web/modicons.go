@@ -22,7 +22,13 @@ import (
 // the one picture out of the mod's zip and answers a freshly encoded PNG.
 
 // PathModIcon is one object's icon in a world's mods. name ends in ".png".
-const PathModIcon = "/worlds/{id}/icons/{kind}/{name}"
+// The mod settings page's icons are built from the same pattern.
+const PathModIcon = modsettings.ModIconPath
+
+// modIconPath is the address of the icon of the object of kind and name.
+func modIconPath(id, kind, name string) string {
+	return strings.NewReplacer("{id}", id, "{kind}", kind, "{name}", name+".png").Replace(PathModIcon)
+}
 
 // Sizes of the pictures the server makes, in pixels: an object's icon is
 // shown at text height, so 64 is plenty; a star map picture is shown larger.

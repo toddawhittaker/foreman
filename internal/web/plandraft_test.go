@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -23,7 +24,7 @@ import (
 func TestDraftIsScopedAndExpires(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	d := newDraftStore(func() time.Time { return now })
-	f := planForm{Kind: mods.KindInstall, Names: []string{"a"}, Removed: "x", Fixed: "y"}
+	f := planForm{Kind: mods.KindInstall, Names: []string{"a"}, planNotes: planNotes{Removed: "x", Fixed: "y"}}
 	tok := d.keep("", 1, "w1", f)
 	if len(tok) < 22 {
 		t.Errorf("token %q is too short to be unguessable", tok)
@@ -320,5 +321,56 @@ func TestCrossSiteReviewMakesNoDraft(t *testing.T) {
 	_, body = g.getStatus(draftPath(id, tok))
 	if strings.Contains(body, `id="plan-draft-lost"`) {
 		t.Error("cross-site requests pushed out the admin's draft")
+	}
+}
+
+// A kept draft never shares a list with the caller's form: changing the
+// caller's lists in place after keep leaves the draft as it was kept.
+func TestDraftKeepsItsOwnLists(t *testing.T) {
+	d := newDraftStore(time.Now)
+	f := planForm{Kind: mods.KindInstall, Names: []string{"a"}, Shown: []string{"s"}, Dropped: []string{"d"}}
+	tok := d.keep("", 1, "w", f)
+	f.Shown[0], f.Dropped[0] = "changed", "changed"
+	got, _ := d.get(tok, 1, "w")
+	if got.Shown[0] != "s" || got.Dropped[0] != "d" {
+		t.Errorf("kept draft has Shown %q and Dropped %q, want [s] and [d]: it shares the caller's lists", got.Shown, got.Dropped)
+	}
+}
+
+// keep drops every one of the redraw's one-time notes, Versioned too.
+func TestDraftDropsEveryNote(t *testing.T) {
+	d := newDraftStore(time.Now)
+	notes := planNotes{Removed: "r", Added: "a", Versioned: "v", Fixed: "f"}
+	tok := d.keep("", 1, "w", planForm{Kind: mods.KindInstall, planNotes: notes})
+	if got, _ := d.get(tok, 1, "w"); got.planNotes != (planNotes{}) {
+		t.Errorf("kept draft has notes %+v, want none", got.planNotes)
+	}
+}
+
+// Every list and map in planForm is copied by clone, so a kept draft never
+// shares one with a page being drawn. A field added to planForm and missed
+// in clone fails here.
+func TestPlanFormCloneCopiesEveryListAndMap(t *testing.T) {
+	var f planForm
+	v := reflect.ValueOf(&f).Elem()
+	for i := range v.NumField() {
+		fv := v.Field(i)
+		switch fv.Kind() {
+		case reflect.Slice:
+			fv.Set(reflect.MakeSlice(fv.Type(), 1, 1))
+		case reflect.Map:
+			fv.Set(reflect.MakeMap(fv.Type()))
+		}
+	}
+	c := f.clone()
+	cv := reflect.ValueOf(c)
+	for i := range v.NumField() {
+		name := v.Type().Field(i).Name
+		switch v.Field(i).Kind() {
+		case reflect.Slice, reflect.Map:
+			if v.Field(i).Pointer() == cv.Field(i).Pointer() {
+				t.Errorf("clone shares planForm.%s with the original", name)
+			}
+		}
 	}
 }

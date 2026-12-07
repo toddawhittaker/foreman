@@ -20,6 +20,9 @@ import (
 const (
 	PathModPlanMods  = "/worlds/{id}/mods/plan/mods"
 	PathModPlanClear = "/worlds/{id}/mods/plan/clear"
+	// PathModPlanGone opens the plan that updates the mods the portal no
+	// longer offers (SPEC 9.3).
+	PathModPlanGone = "/worlds/{id}/mods/plan/gone"
 )
 
 // maxPanelRows bounds the result rows one change redraws: a page shows ten.
@@ -120,8 +123,8 @@ type PlanWarning struct {
 func (n PlanNode) Linked() bool { return !n.NotOnPortal }
 
 func (p PlanPanel) ModsPath() string   { return modsPath(p.World.ID) }
-func (p PlanPanel) ChangePath() string { return modsPath(p.World.ID) + "/plan/mods" }
-func (p PlanPanel) ClearPath() string  { return modsPath(p.World.ID) + "/plan/clear" }
+func (p PlanPanel) ChangePath() string { return worldURL(PathModPlanMods, p.World.ID) }
+func (p PlanPanel) ClearPath() string  { return worldURL(PathModPlanClear, p.World.ID) }
 
 // ReviewPath is today's plan page for the picks; it adds their dependencies.
 func (p PlanPanel) ReviewPath() string { return kindPlanPath(p.World.ID, mods.KindInstall, "") }
