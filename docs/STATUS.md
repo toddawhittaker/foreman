@@ -14,8 +14,9 @@ batch (2026-12-06) fixed #1393, #1421 and #1425 and most of #1394, #1409
 and #1410. The cleanup 2 batch (2026-12-06) fixed #1394, #1405, #1436,
 #1437 and #1438, and moved `foreman.db` to schema 17. The overnight batch
 (2026-12-07) fixed #1409, moved 164 of the 179 page restyles (#1410), and
-fixed the defects a code audit found. Still open: #1410 (15 restyles),
-and the audit's questions #1456, #1457, #1458, #1462, #1463 and #1467.
+fixed the defects a code audit found. The last-seven batch (2026-12-07)
+fixed #1410, #1456, #1457, #1458, #1462, #1463 and #1467, and the defects
+its reviews found. No issue is open.
 Each epic's fold keeps it current: it adds the gaps and
 limits the epic leaves, removes the ones it fixed, and updates the header
 and the gates (docs/WORKFLOW.md, "Epic plans"). The history of what each epic delivered lives in git, the
@@ -258,6 +259,12 @@ work is in GitHub issues, not here.
 - Object names in rich text are prototype names made readable, not
   localised (5.6).
 - The public mods page serves only a running world (9.16).
+- Over plain HTTP, a visitor without script who opens the review page
+  from a bookmark, or presses a remove or fix link on it, gets the "Show
+  the plan" button first, one press (14.7, 14.10).
+- The Mods tab, its status and its search still answer a request another
+  site sends: each costs one portal search or works out the panel's plan,
+  and stores nothing (14.10).
 
 ### The factory map
 
@@ -294,6 +301,9 @@ work is in GitHub issues, not here.
   (12.12).
 - Signing in after a block lands mid sign-in says the password is wrong,
   not that the account is blocked; no session starts (12.12).
+- With a sign-in proxy on a sibling subdomain, the redirect back after an
+  expired session can land on a mod settings page's "refused" page, since
+  the browser marks it same-site; its link recovers in one press (14.7).
 
 ### MCP, REST API and metrics
 
@@ -314,6 +324,10 @@ work is in GitHub issues, not here.
   deletes fault still counts as `ok` (its answer lists the failures), and
   an action that faults after `mcpWait` has run out counts as `ok`, since
   the call ended first (24.6).
+- A restart, update, mod change, restore or switch whose start step an
+  admin's stop ends counts as `failed` in the operation metrics, since it
+  had already stopped the game, though a scheduled restart ended this way
+  sends nothing and is not a failure (7.12, 24.6).
 
 ### The VPN sidecar
 
@@ -346,8 +360,11 @@ work is in GitHub issues, not here.
   17.21).
 - During a running switch a screen reader may hear both the announcement
   and the focused Done message (17.1).
-- A browser without the Navigation API keeps the page busy after a
-  stopped load until a reload (17.24).
+- A browser without the Navigation API keeps a plain post busy after a
+  stopped load for 120 seconds, then says the change may still be running
+  (DESIGN 7.1).
+- The live stream's address names the players the page listed, so player
+  names can reach a reverse proxy's access log (16.3).
 - An Unarchive refused on the worlds list, when two people race, draws
   the World page while the address stays `/worlds` (5.9, 17.24).
 - General settings stays a full post, and links and cross-page forms
@@ -355,11 +372,6 @@ work is in GitHub issues, not here.
 
 ### Build, CI and tests
 
-- 15 page-level restyle entries remain in `pageRestylesToFix` (17.23,
-  #1410): the status card and shortcuts card, the audit token badge, the
-  mod settings groups, the console's required note and two toggletips.
-  About 65 page rules the guard cannot see (`td:last-child`, `> p`) still
-  style elements that carry a shared class.
 - `make test-game` gives the game and web packages 75 minutes; the game
   package took 35 minutes on a busy host. A timed-out run's containers are
   removed, but its `.cache/test-game` folders stay. `TestRealGameCatalogue`
@@ -385,6 +397,9 @@ work is in GitHub issues, not here.
 
 - The real-game factory map tests against the changed helper (5.16), and
   the whole `make test-game` run on the epic head.
+- NVDA and VoiceOver: a quick in-place post may read "unavailable" then
+  "available" as its button's busy state flips; the "Working" announcement
+  and the busy tint on a link inside a sentence.
 - NVDA and VoiceOver: the counting sentence and its failures read by the
   hidden live region; a focused Undo or Restore link when the Server
   page's control region redraws; the explicit table roles in Safari.
