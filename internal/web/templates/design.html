@@ -209,7 +209,7 @@
 <div class="card status-card plate status-card--{{.State}}">
   <div class="plate__band"><span class="plate__state plate__state--{{.State}}">{{msg .Word}}</span><span class="plate__fact"><span class="plate__label">{{t "server.facts.uptime"}}</span> {{duration 5400000000000}}</span></div>
   {{- if eq (print .State) "starting"}}
-  <div sse-swap="control">
+  <div class="plate__control" sse-swap="control">
     <h2 class="op-heading">{{t "server.op.start"}}</h2>
     <ol class="steps" role="list">
       <li><span class="step-state step-state--done">{{t "server.step.done"}}</span> <span class="step-name">{{t "server.step.check"}}</span></li>
@@ -220,20 +220,20 @@
     </ol>
   </div>
   {{- else if eq (print .State) "stopped"}}
-  <div sse-swap="control">
-    <div class="actions server-actions">
+  <div class="plate__control" sse-swap="control">
+    <div class="actions server-actions plate__actions">
       <form><button type="button" class="button button--primary" data-design-icon="start">{{t "server.action.start"}}</button></form>
       <form><button type="button" class="button" data-design-icon="snapshot">{{t "worlds.snapshots.take.button"}}</button></form>
     </div>
   </div>
   {{- else if eq (print .State) "running"}}
-  <div sse-swap="control">
-    <div class="actions server-actions">
+  <div class="plate__control" sse-swap="control">
+    <div class="actions server-actions plate__actions">
       <form><button type="button" class="button button--primary" data-design-icon="snapshot">{{t "worlds.snapshots.take.button"}}</button></form>
       <a href="{{serverPath}}" class="button" data-design-icon="restart">{{t "server.action.restart"}}</a>
       <a href="{{serverPath}}" class="button" data-design-icon="stop">{{t "server.action.stop"}}</a>
     </div>
-    <details class="disclosure emergency">
+    <details class="disclosure disclosure--emergency emergency plate__emergency">
       <summary>{{t "server.force.group"}}</summary>
       <div class="danger-row inline-row">
         <a href="{{serverPath}}" class="design-force-stop">{{t "server.action.force_stop"}}</a>
@@ -276,14 +276,14 @@
       <caption>{{t "server.players.heading"}}</caption>
       <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{t "server.players.player"}}</th><th scope="col" class="num player-time" role="columnheader">{{t "server.players.time"}}</th></tr></thead>
       <tbody role="rowgroup">
-        <tr role="row"><td role="cell"><details class="player-actions disclosure" name="{{.Theme}}-player-actions">
+        <tr role="row"><td role="cell"><details class="player-actions disclosure disclosure--cell" name="{{.Theme}}-player-actions">
           <summary><span class="player-actions__name" translate="no">{{(index .Page.Players 0).Name}}</span> <span class="badge">{{t "server.players.admin"}}</span> <span class="badge badge--online">{{t "server.players.online"}}</span></summary>
           <div class="actions actions--tray player-actions__acts">
             <a href="{{serverPath}}" class="button button--risky">{{t "server.players.kick"}}</a>
             <a href="{{serverPath}}" class="button button--risky">{{t "server.players.ban"}}</a>
           </div>
         </details></td><td class="num player-time" role="cell" data-label="{{t "server.players.online_for"}}">{{duration 7500000000000}}</td></tr>
-        <tr role="row"><td role="cell"><details class="player-actions disclosure" name="{{.Theme}}-player-actions">
+        <tr role="row"><td role="cell"><details class="player-actions disclosure disclosure--cell" name="{{.Theme}}-player-actions">
           <summary><span class="player-actions__name" translate="no">{{(index .Page.Players 1).Name}}</span> <span class="hint player-actions__total">{{t "saveplayers.before_foreman"}}</span></summary>
           <div class="actions actions--tray player-actions__acts">
             <button type="button" class="button">{{t "server.players.promote"}}</button>

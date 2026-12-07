@@ -286,6 +286,19 @@ main > .panel > .facts > div {
   }
 }
 
+/* The control region: the actions, the steps of an operation and its
+   messages, one under another; wide, its children join the plate's grid. */
+.plate > .plate__control {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--card-pad);
+  padding-block-end: var(--space-4);
+}
+
+.plate > .plate__control:not(:has(*)) {
+  display: none;
+}
+
 /* One compact row at the top: the band, the actions, then Emergency actions,
    on a raised strip that spans the row. The band takes a fixed share of the
    row, up to 40%, never one sized by the actions, so they start at the same x
@@ -313,9 +326,51 @@ main > .panel > .facts > div {
     grid-row: 1;
     border-start-start-radius: calc(var(--radius-lg) - 1px);
   }
+
+  /* The control region lends its children to the plate's grid, so the
+     actions keep the head row's end in every state (DESIGN 7.8); a message
+     or steps take a full row under it. A row too long for the rest, in a
+     longer language or with Cancel stop, wraps at its end. */
+  .plate > .plate__control {
+    display: contents;
+  }
+
+  /* At the row's top, so a second line of actions moves nothing on the first. */
+  .plate__control > .plate__actions {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: var(--space-2) var(--card-pad) var(--space-2) var(--space-3);
+  }
+
+  .plate__control > .plate__actions:has(~ .plate__emergency) {
+    padding-inline-end: 0;
+  }
+
+  .plate__control > .plate__emergency {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: start;
+    padding-inline: var(--space-3) var(--card-pad);
+  }
+
+  .plate__control > :not(.plate__actions, .plate__emergency) {
+    grid-column: 1 / -1;
+    margin: var(--space-4) var(--card-pad) 0;
+  }
+
+  .plate__control > :is(.plate__actions, .plate__emergency) + :not(.plate__actions, .plate__emergency) {
+    margin-block-start: var(--card-pad);
+  }
+
+  .plate__control > :last-child:not(.plate__actions, .plate__emergency) {
+    margin-block-end: var(--space-4);
+  }
 }
 
-/* A card of links, one to a row and ruled by the page (the live world's
+/* A card of links, one to a row with a rule between rows (the live world's
    shortcuts): no padding, so each row runs edge to edge. On a phone the links
    are tiles two to a row, with no card behind them; on a very wide screen
    they go two to a row inside it. */
@@ -330,9 +385,24 @@ main > .panel > .facts > div {
   border: var(--border-width) solid var(--color-line);
 }
 
+/* A rule between rows. */
+.card--links > :not(:last-child) {
+  border-block-end: var(--border-width) solid var(--color-line);
+}
+
+/* Two columns, with a rule between them and none under the last row. */
 @media (min-width: 100rem) {
   .card--links {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card--links > :nth-child(odd) {
+    border-inline-end: var(--border-width) solid var(--color-line);
+  }
+
+  .card--links > :nth-last-child(-n + 2):nth-child(odd),
+  .card--links > :last-child {
+    border-block-end: 0;
   }
 }
 
@@ -384,17 +454,6 @@ main > .panel > .facts > div {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   font-weight: 500;
-}
-
-.plate > [sse-swap="control"] {
-  display: grid;
-  gap: var(--space-4);
-  padding: var(--card-pad);
-  padding-block-end: var(--space-4);
-}
-
-.plate > [sse-swap="control"]:not(:has(*)) {
-  display: none;
 }
 
 /* Decorative: the words carry the warning, and forced colours keep the solid
@@ -717,6 +776,10 @@ main > .panel.danger-zone.danger-zone--blocked {
     flex-wrap: nowrap;
     gap: var(--space-2);
   }
+
+  .section-head--bare > h2 {
+    min-inline-size: 0;
+  }
 }
 
 @container (max-width: 17rem) {
@@ -768,6 +831,127 @@ main > .panel.danger-zone.danger-zone--blocked {
 @media (max-width: 39.99rem) {
   .facts.facts--stats {
     row-gap: var(--space-3);
+  }
+}
+
+.facts.facts--stats dt {
+  line-height: 1.23;
+}
+
+.facts.facts--stats dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-heading);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1.167;
+}
+
+/* The version and save are values, not code. */
+.facts.facts--stats dd code {
+  font-family: var(--font-sans);
+  font-size: 1em;
+  font-weight: 600;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+/* The tiles' values are large, a machine's words in mono. */
+.facts.facts--tiles dd {
+  color: var(--color-heading);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1.167;
+}
+
+.facts.facts--tiles dd code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
+@media (max-width: 39.99rem) {
+  .facts.facts--tiles dd {
+    font-size: var(--text-xl);
+    line-height: 1.2;
+  }
+}
+
+@media (min-width: 64rem) {
+  .facts.facts--tiles > div {
+    display: grid;
+    grid-template-rows: auto auto;
+    gap: var(--space-2);
+  }
+}
+
+/* Facts as a row of a list under column heads (the worlds, the webhooks):
+   values in the sans face at body size; from 64rem each term is for screen
+   readers only and the values centre in the row. */
+.facts.facts--row dd {
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+
+@media (min-width: 64rem) {
+  .facts.facts--row > div {
+    align-self: center;
+  }
+
+  .facts.facts--row dt {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Facts laid as cells in their card's first row under column heads (API
+   tokens, users): from a 52rem container each term is for screen readers
+   only and the values read small at normal weight. The card's grid places
+   the cells. */
+@container (min-width: 52rem) {
+  .facts.facts--cells > div {
+    grid-row: 1;
+    font-size: var(--text-sm);
+  }
+
+  .facts.facts--cells dd {
+    font-weight: 400;
+  }
+
+  .facts.facts--cells dt {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The same cells from a 34rem container, at the card's own text size
+   (users). */
+@container (min-width: 34rem) {
+  .facts.facts--cells-narrow > div {
+    grid-row: 1;
+  }
+
+  .facts.facts--cells-narrow dd {
+    font-weight: 400;
+  }
+
+  .facts.facts--cells-narrow dt {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

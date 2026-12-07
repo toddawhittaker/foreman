@@ -112,7 +112,7 @@ func TestServerActionsKeepTheirPlaceAcrossStates(t *testing.T) {
 		{"restart starting again", game.StateStarting, busy(game.AuditRestart), []string{"act-snapshot disabled", "act-restart disabled", "act-stop disabled"}},
 	} {
 		_, body := render(t, r, pageCase{status: 200, user: "todd", page: serverCase(tc.state, tc.edit)})
-		row := regexp.MustCompile(`(?s)<div class="actions server-actions">(.*?)\n</div>`).FindStringSubmatch(body)
+		row := regexp.MustCompile(`(?s)<div class="actions server-actions plate__actions">(.*?)\n</div>`).FindStringSubmatch(body)
 		if row == nil {
 			t.Fatalf("%s: no actions row", tc.name)
 		}

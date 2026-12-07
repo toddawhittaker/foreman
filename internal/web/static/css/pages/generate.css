@@ -120,7 +120,6 @@
   margin: 0;
 }
 
-.autoplace:disabled .field label,
 .autoplace:disabled .step__value {
   color: var(--color-text-muted);
 }
@@ -363,14 +362,6 @@
 
 .ms-group > .mapgen-check {
   grid-column: 1 / -1;
-}
-
-.ms-group .inline-row > input {
-  flex: 0 1 auto;
-}
-
-.ms-group .field input {
-  max-inline-size: calc(12ch + 2 * var(--space-3) + 2 * var(--border-width));
 }
 
 #mg-raw textarea,
@@ -1332,14 +1323,6 @@ html:has(.large-view[open]) {
   inset-inline-end: var(--space-2);
 }
 
-.large-view__toast .message > :first-child::before {
-  content: "";
-  float: inline-end;
-  inline-size: var(--target-min);
-  block-size: var(--target-min);
-  margin-inline-start: var(--space-2);
-}
-
 /* SPEC 9.6 */
 .mod-settings {
   display: grid;
@@ -1369,10 +1352,6 @@ html:has(.large-view[open]) {
 
 .mod-settings-sub {
   font-weight: 400;
-}
-
-.mod-settings .field select[aria-invalid="true"] {
-  border: 2px solid var(--color-danger-text);
 }
 
 /* A field's values; the save's map values are a row body (.setting-row__body--values). */
@@ -1719,13 +1698,6 @@ html:has(.large-view[open]) {
 .autoplace--all > .autoplace__hint {
   grid-column: 1 / -1;
   margin: 0;
-}
-
-.mod-settings-group.setting-row > :is(legend, h3) {
-  color: var(--color-heading);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  line-height: 1.33;
 }
 
 @media (max-width: 39.99rem) {
