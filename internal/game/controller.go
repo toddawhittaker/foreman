@@ -97,6 +97,10 @@ const (
 	AuditSwitchRefused  = "switch-refused"
 	AuditUpdateRefused  = "game-update-refused"
 	AuditModsRefused    = "mods-refused"
+	// A restore or rollback whose stop would refuse is recorded the same
+	// way (ADR 0039).
+	AuditRestoreRefused  = "restore-refused"
+	AuditRollbackRefused = "rollback-refused"
 )
 
 // Errors a caller can test for with errors.Is. The text is shown to the admin.
@@ -300,6 +304,10 @@ type Controller struct {
 	// afterStartAsked runs once a start is asked, before it takes the
 	// world's lock. Only tests set it, to hold a start there.
 	afterStartAsked func(context.Context)
+	// afterStartStepAsked runs once the start step of an operation that
+	// holds the world's lock is asked (see askStartStep). Only tests set
+	// it, to hold the step there.
+	afterStartStepAsked func(context.Context)
 	// crashSettle is how long a crash event waits for its reason to reach
 	// the log; zero means two polls.
 	crashSettle time.Duration

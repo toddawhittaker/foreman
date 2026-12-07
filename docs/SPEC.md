@@ -3539,7 +3539,14 @@ restart schedule or to a webhook (7.12, 8.10), never with the webhook's
 address, a world file export and import as `world-export` and
 `world-import` (5.13, 5.14), the autosave tidy (11.6), and turning the public mods page on
 or off (9.16). A manual snapshot and a restore are recorded as `snapshot`
-and `restore`, with the token's name when they come through MCP. Saving a
+and `restore`, with the token's name when they come through MCP. A start,
+restart, switch, game update, mod change, restore or rollback that a check
+refused before anything was done is recorded under its own action, with
+the reason: `start-refused`, `restart-refused`, `switch-refused`,
+`game-update-refused`, `mods-refused`, `restore-refused` or
+`rollback-refused` (7.13). A restore or rollback records its refusal when
+the stop it needs would be refused; its earlier checks (a missing
+snapshot, a newer Foreman's world) refuse it unrecorded. Saving a
 new world's map settings (5.6) records `new-map`, whose detail names the
 preset (or a map exchange string), whether it was modified, and ends with
 the world's game version. API

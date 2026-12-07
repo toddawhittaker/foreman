@@ -91,11 +91,17 @@ func RefusedBeforeOp(err error) bool {
 }
 
 // refusedBeforeOp reports whether err, returned before an operation
-// began, counts as refused: RefusedBeforeOp's, and a forced stop asked
-// before a start began, which did nothing (SPEC 7.13, 24.6). Only a
-// start's checks end with ErrCancelled; from inside an operation it is a
-// failure, so RefusedBeforeOp, which a caller asks of an action's result,
-// leaves it out.
+// began, counts as refused: RefusedBeforeOp's, and a forced or graceful
+// stop asked before a start began, which did nothing (SPEC 7.13, 24.6).
+// Only a start's checks end with ErrCancelled or StartStopAsked; from
+// inside an operation either is a failure, so RefusedBeforeOp, which a
+// caller asks of an action's result, leaves them out.
 func refusedBeforeOp(err error) bool {
-	return errors.Is(err, ErrCancelled) || RefusedBeforeOp(err)
+	return errors.Is(err, ErrCancelled) || isStartStopAsked(err) || RefusedBeforeOp(err)
+}
+
+// isStartStopAsked reports whether err is a start a graceful stop ended.
+func isStartStopAsked(err error) bool {
+	se, ok := errors.AsType[*StartError](err)
+	return ok && se.Kind == StartStopAsked
 }

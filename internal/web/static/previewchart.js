@@ -19,7 +19,7 @@ window.foremanPreviewChart = (shared) => {
     if (wait) wait.hidden = !on;
     const slot = el("preview");
     if (slot) slot.setAttribute("aria-busy", on ? "true" : "false");
-    setBusy(chartActions, on);
+    setBusy(chartActions, on, el("preview-chart-button"));
   }
   function endChart() {
     if (!charted.pending) return;
