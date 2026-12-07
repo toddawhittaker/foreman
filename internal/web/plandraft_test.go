@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -343,5 +344,33 @@ func TestDraftDropsEveryNote(t *testing.T) {
 	tok := d.keep("", 1, "w", planForm{Kind: mods.KindInstall, planNotes: notes})
 	if got, _ := d.get(tok, 1, "w"); got.planNotes != (planNotes{}) {
 		t.Errorf("kept draft has notes %+v, want none", got.planNotes)
+	}
+}
+
+// Every list and map in planForm is copied by clone, so a kept draft never
+// shares one with a page being drawn. A field added to planForm and missed
+// in clone fails here.
+func TestPlanFormCloneCopiesEveryListAndMap(t *testing.T) {
+	var f planForm
+	v := reflect.ValueOf(&f).Elem()
+	for i := range v.NumField() {
+		fv := v.Field(i)
+		switch fv.Kind() {
+		case reflect.Slice:
+			fv.Set(reflect.MakeSlice(fv.Type(), 1, 1))
+		case reflect.Map:
+			fv.Set(reflect.MakeMap(fv.Type()))
+		}
+	}
+	c := f.clone()
+	cv := reflect.ValueOf(c)
+	for i := range v.NumField() {
+		name := v.Type().Field(i).Name
+		switch v.Field(i).Kind() {
+		case reflect.Slice, reflect.Map:
+			if v.Field(i).Pointer() == cv.Field(i).Pointer() {
+				t.Errorf("clone shares planForm.%s with the original", name)
+			}
+		}
 	}
 }

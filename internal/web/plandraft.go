@@ -110,7 +110,8 @@ func (d *draftStore) oldestLocked(user int64) string {
 }
 
 // clone copies every list and map in f, so a kept draft never shares one
-// with a page being drawn. A list or map added to planForm is added here.
+// with a page being drawn. TestPlanFormCloneCopiesEveryListAndMap fails
+// when a list or map added to planForm is not copied here.
 func (f planForm) clone() planForm {
 	f.Names, f.Optional, f.Declined = slices.Clone(f.Names), slices.Clone(f.Optional), slices.Clone(f.Declined)
 	f.Shown, f.Kept, f.Dropped = slices.Clone(f.Shown), slices.Clone(f.Kept), slices.Clone(f.Dropped)

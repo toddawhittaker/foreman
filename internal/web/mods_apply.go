@@ -17,8 +17,8 @@ import (
 // start makes the map. A world with a save is neither (SPEC 5.6).
 func setupReady(sum world.Summary, mapSaved bool) bool { return sum.Unfinished && mapSaved }
 
-// ready is setupReady for sum, reading the world's new_map only for an
-// Unfinished world.
+// ready gives setupReady's answer for sum without calling it, so the
+// world's new_map is read only for an Unfinished world.
 func (s *server) ready(ctx context.Context, sum world.Summary) bool {
 	return sum.Unfinished && s.mapSettingsSaved(ctx, sum.ID)
 }
