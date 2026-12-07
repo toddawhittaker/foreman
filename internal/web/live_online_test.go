@@ -30,6 +30,9 @@ func TestShownOnline(t *testing.T) {
 		{"nobody", url.Values{shownOnlineParam: {""}}, "", nil, true},
 		{"two", url.Values{shownOnlineParam: {"alice\ncarol"}}, "", []string{"alice", "carol"}, true},
 		{"too long", url.Values{shownOnlineParam: {long + "a"}}, "", nil, false},
+		// The bound is on the encoded value: each of these names is a third
+		// as long in bytes as on the address.
+		{"too long encoded", url.Values{shownOnlineParam: {strings.Repeat("工", maxShownOnlineBytes/9+1)}}, "", nil, false},
 		{"too many", url.Values{shownOnlineParam: {many}}, "", nil, false},
 		{"empty name", url.Values{shownOnlineParam: {"alice\n\ncarol"}}, "", nil, false},
 		{"control character", url.Values{shownOnlineParam: {"al\x00ice"}}, "", nil, false},
@@ -71,6 +74,28 @@ func TestServerPageNamesWhoIsOnline(t *testing.T) {
 	}
 	if got, known := read(serverCase(game.StateStopped, func(*ServerPage) {})); !known || len(got) != 0 {
 		t.Errorf("stopped: read back %q, %v; want nobody, known", got, known)
+	}
+	// A page that could not read the players lists nobody without knowing
+	// it, so it names no list; a stopped or starting game has nobody on.
+	for _, s := range []game.State{game.StateRunning, game.StateUnknown, game.StateCrashed, game.StateStopping} {
+		p := serverCase(s, func(p *ServerPage) { p.PlayersError = s == game.StateRunning })
+		if u := p.liveURL(); strings.Contains(u, shownOnlineParam+"=") {
+			t.Errorf("%s, players not read: the page names a list: %s", s, u)
+		}
+	}
+	if got, known := read(serverCase(game.StateStarting, func(*ServerPage) {})); !known || len(got) != 0 {
+		t.Errorf("starting: read back %q, %v; want nobody, known", got, known)
+	}
+	// Names that fit decoded but not encoded are left out.
+	var wide []string
+	for range 4 {
+		wide = append(wide, strings.Repeat("工", 60))
+	}
+	if v, _ := shownOnlineValue(wide); len(v) > maxShownOnlineBytes || len(url.QueryEscape(v)) <= maxShownOnlineBytes {
+		t.Fatalf("the names must fit decoded and not encoded: %d bytes, %d encoded", len(v), len(url.QueryEscape(v)))
+	}
+	if u := players(wide...).liveURL(); strings.Contains(u, shownOnlineParam+"=") {
+		t.Errorf("a list past its encoded bound is named: %d bytes", len(u))
 	}
 	var lots []string
 	for i := range maxShownOnline + 1 {
