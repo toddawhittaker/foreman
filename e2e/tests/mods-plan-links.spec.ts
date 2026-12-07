@@ -1,4 +1,4 @@
-import { test, expect, planRow, checkPage, setUpModsWorld, live, version20 } from "./foreman.js";
+import { test, expect, planRow, checkPage, setUpModsWorld, live, version20, stateBadge } from "./foreman.js";
 import { expectBusy } from "./busy.js";
 import type { Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -26,6 +26,35 @@ async function asPlainHTTP(page: Page) {
     const response = await route.fetch({ headers, maxRedirects: 0 });
     await route.fulfill({ response });
   });
+}
+
+// SPEC 16.3, 17.24: a way into the plan draws the whole page as a load of
+// its address draws it: the top menu's current tab, the return address of
+// the menus' and the token banner's forms, the status strip and the stream
+// that keeps it live, the title and the user menu's name. Back to a page
+// brings the same back. shell reads those parts; a stream's address is
+// compared by path, as its query follows what the page has shown.
+async function shell(page: Page) {
+  return page.evaluate(() => ({
+    title: document.title,
+    tabs: Array.from(document.querySelectorAll("header.site nav a[aria-current]"), (a) => `${a.getAttribute("href")} ${a.getAttribute("aria-current")}`),
+    returns: Array.from(document.querySelectorAll<HTMLInputElement>('input[name="return"]'), (i) => i.value),
+    streams: Array.from(document.querySelectorAll("[sse-connect]"), (s) => `${s.closest("main") ? "main" : "strip"} ${new URL(s.getAttribute("sse-connect")!, location.href).pathname}`),
+    strip: document.getElementById("site-strip")?.textContent?.trim(),
+    lamp: document.getElementById("nav-lamp")?.textContent?.trim(),
+    menu: document.querySelector("details.menu > summary")?.getAttribute("aria-label"),
+  }));
+}
+
+// The page shown now has the parts a load of its address draws, read from
+// a load of it in another tab, which is not plain HTTP, so it gets the plan.
+async function expectAsLoaded(page: Page) {
+  const loaded = await page.context().newPage();
+  await loaded.goto(page.url());
+  await expect(loaded.getByRole("button", { name: "Show the plan" })).toHaveCount(0);
+  const want = await shell(loaded);
+  await loaded.close();
+  await expect.poll(() => shell(page)).toEqual(want);
 }
 
 test.describe("links into the plan over plain HTTP", () => {
@@ -85,6 +114,76 @@ test.describe("links into the plan over plain HTTP", () => {
     await expect(planRow(page, "fp-up1")).toContainText("1.0.0 to 1.1.0");
   });
 
+  test("a link on the Mods tab draws the plan as a load does, and Back draws the tab again", async ({ page }) => {
+    await page.goto("/worlds/base/mods");
+    await expect(page.locator("#mod-status")).toContainText("2 mods have an update for this game version.", live);
+    await page.getByRole("link", { name: "Update all" }).click();
+    const heading = page.getByRole("heading", { level: 1, name: "Update the mods of Base?" });
+    await expect(heading).toBeFocused();
+    await expectAsLoaded(page);
+    // The top bar came with the page, and its menu and About still work.
+    const menu = page.locator("details.menu");
+    await menu.locator("> summary").click();
+    await expect(menu).toHaveAttribute("open", "");
+    await page.keyboard.press("Escape");
+    await expect(menu).not.toHaveAttribute("open", "");
+    await expect(menu.locator("> summary")).toBeFocused();
+    await menu.locator("> summary").click();
+    await page.getByRole("link", { name: "About" }).click();
+    await expect(page.locator("#about-dialog")).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("#about-dialog")).toBeHidden();
+    await expect(menu.locator("> summary")).toBeFocused();
+
+    // Back: the Mods tab as a load draws it, focus on its heading, and its search still sends.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/worlds\/base\/mods$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expectAsLoaded(page);
+    await page.getByLabel("Mod name").fill("fp-lamp");
+    await expect(hit(page, "fp-lamp")).toBeVisible();
+    await checkPage(page);
+  });
+
+  // DESIGN 7.1: a link into the plan waits as a button does while the plan
+  // loads, says "Working" after a second, and a second press sends nothing.
+  test("a link into the plan is busy while the plan loads", async ({ page }) => {
+    await page.goto("/worlds/base/mods");
+    await expect(page.locator("#mod-status")).toContainText("2 mods have an update for this game version.", live);
+    let asked = 0;
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    await page.route((url) => url.pathname.endsWith("/mods/plan"), async (route) => {
+      asked++;
+      await held;
+      await route.fallback();
+    });
+    const link = page.getByRole("link", { name: "Update all" });
+    await link.click();
+    await expectBusy(link);
+    await expect(page.locator("#announcer")).toHaveText("Working");
+    await link.click({ force: true });
+    await expect(page.locator('#toasts [data-toast-key="swap-busy"]')).toBeVisible();
+    await checkPage(page);
+    release();
+    await expect(page.getByRole("heading", { level: 1, name: "Update the mods of Base?" })).toBeFocused();
+    expect(asked, "the second press is not sent").toBe(1);
+    await expect(page.locator("#announcer")).toHaveText("");
+  });
+
+  // SPEC 9.2: a plan with a conflict is drawn in place too, with its fix.
+  test("a plan with a conflict shows it in place", async ({ page, fakePortal }) => {
+    await fakePortal!.add("fp-clash", "1.0.0", ["base >= 2.0", "! fp-up1"]);
+    await page.goto("/worlds/base/mods");
+    await page.getByLabel("Mod name").fill("fp-clash");
+    await hit(page, "fp-clash").getByRole("button", { name: "Add fp-clash to the plan", exact: true }).click();
+    await expect(hit(page, "fp-clash")).toContainText("In plan");
+    await panel(page).getByRole("link", { name: "Review and install 1 mod" }).click();
+    await expect(page.locator("#plan-conflicts")).toContainText("cannot run together with");
+    await expect(page).toHaveURL(/\/worlds\/base\/mods\/plan\?kind=install$/);
+    await expect(page.getByRole("button", { name: "Show the plan" })).toHaveCount(0);
+  });
+
   // DESIGN 7.1: the Plan panel's buttons wait in the one busy shape, never
   // disabled, so focus stays on them.
   test("a Plan panel button is busy, not disabled, while its change runs", async ({ page }) => {
@@ -113,7 +212,7 @@ test.describe("links into the plan over plain HTTP", () => {
 test.describe("step 1 from a favorite over plain HTTP", () => {
   const favID = "0123456789abcdef";
 
-  test("Next: Mods lands on the plan, not its button", async ({ page, foreman, fakeGame, fakePortal }) => {
+  test.beforeEach(async ({ page, foreman, fakeGame, fakePortal }) => {
     await fakePortal!.add("fp-signs", "1.0.0", ["base >= 2.0"]);
     await setUpModsWorld(page, foreman, fakeGame!, world);
     const dir = join(foreman.dataDir, "favorites", favID);
@@ -124,6 +223,9 @@ test.describe("step 1 from a favorite over plain HTTP", () => {
       mods: [{ name: "fp-signs", version: "1.0.0", title: "Signs of the Factory" }],
     }));
     await asPlainHTTP(page);
+  });
+
+  test("Next: Mods lands on the plan, not its button", async ({ page }) => {
 
     await page.goto("/favorites");
     await page.getByRole("link", { name: "Generate a world from Shared pack" }).click();
@@ -134,5 +236,61 @@ test.describe("step 1 from a favorite over plain HTTP", () => {
     await expect(page.getByRole("button", { name: "Show the plan" })).toHaveCount(0);
     await expect(planRow(page, "fp-signs")).toContainText("1.0.0");
     await expect(page.locator("#toasts [data-toast]")).toContainText("Generated From pack from the favorite.");
+  });
+
+  // SPEC 14.10: a plan the portal cannot answer says so, and its Try again,
+  // an htmx request that passes the gate, draws the same address again,
+  // in place of its own history entry. The portal has not been asked about
+  // fp-signs, so nothing Foreman kept answers for it.
+  test("Try again draws the plan the portal failed, without a new history entry", async ({ page, fakePortal }) => {
+    await fakePortal!.setDown(true);
+    await page.goto("/favorites");
+    await page.getByRole("link", { name: "Generate a world from Shared pack" }).click();
+    await page.getByLabel("World name").fill("From pack");
+    await page.getByRole("button", { name: "Next: Mods" }).click();
+    const retry = page.getByRole("link", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    // The toast's one-time parameter leaves the address first (DESIGN 6, "Toasts").
+    await expect(page).toHaveURL(/\/worlds\/from-pack\/mods\/plan\?draft=[\w-]+$/);
+    const at = page.url();
+    const entries = await page.evaluate(() => history.length);
+    await fakePortal!.setDown(false);
+    await retry.click();
+    await expect(planRow(page, "fp-signs")).toContainText("1.0.0");
+    await expect(page.getByRole("heading", { level: 1, name: "Install fp-signs in From pack?" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Show the plan" })).toHaveCount(0);
+    expect(page.url()).toBe(at);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+  });
+});
+
+// SPEC 16.3: the Server page's live stream sits in its <main>. Its offer
+// into the plan, taken while the game starts, draws the plan as a load
+// does, with the strip's own stream, so the strip still follows the start.
+test.describe("an offer on the Server page while the game starts", () => {
+  test.use({ fakeGameLoadDelay: "12s" });
+  const spaceAge = { version: version20, fixture: "2.0.77-space-age.zip", spaceAge: true };
+  const mods = { "visible-planets": { factorio: "2.0", version: "1.5.5", deps: ["base >= 2.0", "space-age >= 2.0"] } };
+
+  test("draws the plan whole, and the strip still follows the game", async ({ page, foreman, fakeGame, fakePortal }) => {
+    await fakePortal!.add("visible-planets", "1.7.2", ["base >= 2.0", "space-age >= 2.0"]);
+    // The game starts with the mod while the portal cannot be asked (SPEC 7.4).
+    await fakePortal!.setDown(true);
+    await setUpModsWorld(page, foreman, fakeGame!, { ...spaceAge, mods });
+    await asPlainHTTP(page);
+    await page.getByRole("button", { name: "Start server" }).click();
+    await expect(stateBadge(page)).toHaveText("Starting", live);
+    await fakePortal!.setDown(false);
+    await page.goto("/");
+    await expect(stateBadge(page)).toHaveText("Starting");
+    const notice = page.locator("#mods-notice");
+    await expect(notice).toContainText("cannot join", live);
+    await notice.getByRole("link", { name: "Update visible-planets" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Update visible-planets in Base?" })).toBeFocused();
+    await expect(page.locator("header.site #site-state")).toContainText("Starting");
+    await expect(page.locator("main [sse-connect]")).toHaveCount(0);
+    await expect(page.locator("header.site #site-state")).toContainText("Running", live);
+    await expect(page.locator("#nav-lamp")).toContainText("Running");
+    await expectAsLoaded(page);
   });
 });

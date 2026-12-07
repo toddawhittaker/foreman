@@ -159,10 +159,14 @@ per element now and on each `htmx:load`, so a swapped-in element is set up
 too. Every other form, and every link, loads a whole page, except the
 links into the mods plan: over plain HTTP the review page works a plan out
 at once only for an htmx request (SPEC 14.10), so each carries `hx-get`
-equal to its `href`, swaps `<main>` and pushes its address
-(`hx-push-url`), and a post that opens the plan answers htmx with
-`HX-Location` (`goToPlan`). A page with such a link also loads the plan
-page's scripts.
+equal to its `href`, swaps the whole `<body>`, so the top bar, status
+strip, menus and title are the plan's own (SPEC 16.3), and pushes its
+address (`hx-push-url`); the attributes come from one helper,
+`planLink` (`htmx.go`). A post that opens the plan answers htmx with
+`HX-Location` (`goToPlan`), which swaps the same way. A page with such a
+link also loads the plan page's scripts, and the layout's scripts find
+the top bar's elements at each event, as htmx's Back and Forward bring
+the whole `<body>` back too.
 
 Rejected:
 

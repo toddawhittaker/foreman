@@ -26,13 +26,13 @@ func goneFix(id string, gone []world.GoneMod) Offer {
 	all := len(names) == len(gone)
 	switch {
 	case len(gone) == 1 && all:
-		return Offer{Path: kindPlanPath(id, mods.KindUpdate, gone[0].Name), Label: i18n.M("mods.notice.update", "mod", i18n.Ident(goneTitle(gone[0])))}
+		return Offer{Path: kindPlanPath(id, mods.KindUpdate, gone[0].Name), Label: i18n.M("mods.notice.update", "mod", i18n.Ident(goneTitle(gone[0]))), Plan: true}
 	case len(gone) == 1:
-		return Offer{Path: kindPlanPath(id, mods.KindRemove, gone[0].Name), Label: i18n.M("mods.flag.fix_remove", "mod", i18n.Ident(goneTitle(gone[0])))}
+		return Offer{Path: kindPlanPath(id, mods.KindRemove, gone[0].Name), Label: i18n.M("mods.flag.fix_remove", "mod", i18n.Ident(goneTitle(gone[0]))), Plan: true}
 	case all:
 		// A post, not a link listing the mods: the server finds the gone
 		// mods again and opens their plan from a draft (SPEC 17).
-		return Offer{Path: goneUpdatePath(id), Label: i18n.M("mods.plan.button.update", "count", len(names)), Post: true}
+		return Offer{Path: goneUpdatePath(id), Label: i18n.M("mods.plan.button.update", "count", len(names)), Post: true, Plan: true}
 	}
 	return Offer{Path: modsPath(id), Label: i18n.M("mods.notice.review", "count", len(gone))}
 }

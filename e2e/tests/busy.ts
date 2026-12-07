@@ -6,11 +6,13 @@ import type { Locator } from "@playwright/test";
 // aria-busy, never disabled, so it keeps focus; it draws the turning ring
 // before its words in its own colours, not the faded unavailable look; and
 // its words stay its name. Playwright counts aria-disabled as disabled, so a
-// press on it in a test is forced.
+// press on it in a test is forced. A link into the mods plan waits as a
+// button does while the plan loads.
 export async function expectBusy(button: Locator, name?: string) {
   await expect(button).toHaveAttribute("aria-busy", "true");
   await expect(button).toHaveAttribute("aria-disabled", "true");
-  await expect(button).toHaveJSProperty("disabled", false);
+  // A link into the mods plan waits the same way, and has no disabled.
+  if (await button.evaluate((b) => b instanceof HTMLButtonElement)) await expect(button).toHaveJSProperty("disabled", false);
   await expect(button).toBeFocused();
   if (name) await expect(button).toHaveAccessibleName(name);
   const look = await button.evaluate((b) => {

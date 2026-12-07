@@ -305,7 +305,7 @@ func TestModStatusUpdatesAndFlags(t *testing.T) {
 	wantIn(t, "status", body, "2 mods have an update", `kind=update"`, "Update all", "Update to 1.1.0",
 		// beta 1.0.0 is gone: an error summary, and the row says so with its fix, the update.
 		`message message--error`, "1 mod stops players joining. Its row says how to fix it.",
-		`<span id="`+slotID("update", "beta")+`" hx-swap-oob="true"><a href="/worlds/`+id+`/mods/plan?kind=update&amp;name=beta" class="button" hx-get="/worlds/`+id+`/mods/plan?kind=update&amp;name=beta" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top" hx-push-url="true">Update to 2.0.0`,
+		`<span id="`+slotID("update", "beta")+`" hx-swap-oob="true"><a href="/worlds/`+id+`/mods/plan?kind=update&amp;name=beta" class="button" hx-get="/worlds/`+id+`/mods/plan?kind=update&amp;name=beta" hx-push-url="true" hx-target="body" hx-select="unset" hx-swap="innerHTML show:window:top" data-plan-link>Update to 2.0.0`,
 		`<div id="`+slotID("note", "beta")+`" class="mod-flags" hx-swap-oob="true">`,
 		"the mod portal no longer has version 1.0.0")
 	if strings.Contains(body, "up to date") {

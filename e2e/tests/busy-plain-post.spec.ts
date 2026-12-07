@@ -1,12 +1,44 @@
-import { test, expect, createAdmin, seedWorld, seedSecond } from "./foreman.js";
+import { test, expect, createAdmin, seedWorld, seedSecond, checkPage } from "./foreman.js";
 import { expectIdle } from "./busy.js";
+import type { Page } from "@playwright/test";
 
 // DESIGN 7.1, "While a request runs": every button that waits on a request
 // is busy the same way, a plain post's too, from its submit until the next
-// page comes. A second press sends nothing and says so in the busy toast. A
-// stopped load leaves the page idle again. A drop zone's Clear is held,
-// not disabled, while its file uploads (DESIGN 7.10).
+// page comes, and one that runs past a second says "Working". A second
+// press sends nothing and says so in the busy toast. A stopped load leaves
+// the page idle again, at once or after 15 seconds. A post whose answer is
+// a file, a get, a post into another tab and sign-out are never held. A
+// drop zone's Clear is held, not disabled, while its file uploads (DESIGN
+// 7.10).
 test.use({ fakeGameOn: true });
+
+// The page reports each button that turns busy or idle, what #announcer
+// says, and "sent" once a submit has been seen through, after swap.js has
+// marked its button or not. A page on its way out is out of the test's
+// reach, so it reports instead, and with stop it then stops its own load,
+// as Esc would. reporting is called once per test, observe on each page.
+async function reporting(page: Page): Promise<string[]> {
+  const seen: string[] = [];
+  await page.exposeFunction("report", (s: string) => seen.push(s));
+  return seen;
+}
+async function observe(page: Page, stop = false) {
+  await page.evaluate((stop) => {
+    const report = (window as unknown as { report: (s: string) => void }).report;
+    new MutationObserver((changes) => {
+      for (const c of changes) {
+        const el = c.target as Element;
+        report(`${el.getAttribute("aria-busy") === "true" ? "busy" : "idle"} ${el.textContent!.trim()}`);
+      }
+    }).observe(document.body, { attributes: true, attributeFilter: ["aria-busy"], subtree: true });
+    const said = document.getElementById("announcer")!;
+    new MutationObserver(() => report(`said ${said.textContent}`)).observe(said, { childList: true, characterData: true, subtree: true });
+    window.addEventListener("submit", () => setTimeout(() => setTimeout(() => {
+      report("sent");
+      if (stop) window.stop();
+    })));
+  }, stop);
+}
 
 const emptyZip = Buffer.concat([Buffer.from("PK\x05\x06"), Buffer.alloc(18)]);
 
@@ -35,6 +67,8 @@ test("a plain post's button is busy until the next page, and a second press says
     const b = document.querySelector<HTMLButtonElement>("main button.button--danger")!;
     const state = () => `busy=${b.getAttribute("aria-busy")} held=${b.getAttribute("aria-disabled")} disabled=${b.disabled} focused=${document.activeElement === b}`;
     new MutationObserver(() => report(state())).observe(b, { attributes: true, attributeFilter: ["aria-busy", "aria-disabled"] });
+    const said = document.getElementById("announcer")!;
+    new MutationObserver(() => report(`said ${said.textContent}`)).observe(said, { childList: true, characterData: true, subtree: true });
     new MutationObserver(() => {
       if (!document.querySelector('#toasts [data-toast-key="swap-busy"]')) return;
       report("toast");
@@ -45,6 +79,8 @@ test("a plain post's button is busy until the next page, and a second press says
   await button.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => seen).toContain("busy=true held=true disabled=false focused=true");
+  // Past a second, a screen reader hears that it runs.
+  await expect.poll(() => seen).toContain("said Working");
   // A second press sends nothing and shows the busy toast.
   await page.keyboard.press("Enter");
   await expect.poll(() => seen).toContain("toast");
@@ -77,4 +113,124 @@ test("a drop zone's Clear is held, not disabled, while its file uploads", async 
   release();
   // The answer refuses the empty file in place; the zone takes files again.
   await expect(page.locator(".dropzone--sending")).toHaveCount(0);
+});
+
+test("a post whose answer is a file, a get and a post into a new tab leave their button idle", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  seedSecond(foreman);
+  const seen = await reporting(page);
+
+  // The world export's answer is the file; the page stays as it was.
+  await page.goto("/worlds/base");
+  await observe(page);
+  const download = page.waitForEvent("download");
+  const exportButton = page.getByRole("button", { name: "Export world", exact: true });
+  await exportButton.click();
+  await download;
+  await expect.poll(() => seen).toContain("sent");
+  await expectIdle(exportButton);
+
+  // A get, here the audit log's filter.
+  seen.length = 0;
+  await page.goto("/settings/audit-log");
+  await observe(page, true);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/settings/audit-log?*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect.poll(() => seen).toContain("sent");
+  release();
+
+  // A post into another tab leaves this page here; its answer is stubbed,
+  // so nothing is deleted.
+  seen.length = 0;
+  await page.goto("/worlds/second/delete");
+  await observe(page);
+  await page.context().route("**/worlds/second/delete", (route) => (route.request().method() === "POST" ? route.fulfill({ body: "posted" }) : route.continue()));
+  await page.locator("main form[method=post]").first().evaluate((f) => f.setAttribute("target", "_blank"));
+  const popup = page.waitForEvent("popup");
+  const del = page.getByRole("button", { name: "Delete world" });
+  await del.click();
+  await (await popup).close();
+  await expect.poll(() => seen).toContain("sent");
+  await expectIdle(del);
+
+  expect(seen.filter((s) => s.startsWith("busy")), "no button turned busy").toEqual([]);
+});
+
+test("every busy button draws the ring, the user menu's too, and the page passes its checks", async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/settings/general");
+  await page.locator("details.menu > summary").click();
+  await page.locator("details.menu__langs > summary").click();
+  const dark = page.getByRole("button", { name: "Dark" });
+  const lang = page.locator("details.menu__langs button").first();
+  for (const b of [dark, lang]) {
+    await b.evaluate((el) => (window as unknown as { foremanBusy: (b: Element, on: boolean) => void }).foremanBusy(el, true));
+    const ring = await b.evaluate((el) => {
+      const r = getComputedStyle(el, "::before");
+      return `${r.content} ${r.borderTopStyle} ${r.animationName}`;
+    });
+    expect(ring, "the ring is drawn").toBe('"" solid spin');
+  }
+  await checkPage(page);
+});
+
+test("sign-out is never held busy", async ({ page }) => {
+  await createAdmin(page);
+  await page.goto("/settings/general");
+  const seen = await reporting(page);
+  await observe(page, true);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/signout", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.locator("details.menu > summary").click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect.poll(() => seen).toContain("sent");
+  expect(seen.filter((s) => s.startsWith("busy"))).toEqual([]);
+  release();
+});
+
+// Without the Navigation API nothing reports a stopped load, so the wait
+// ends after 15 seconds, and the button can be pressed again.
+test("a stopped plain post is idle again after 15 seconds without the Navigation API", async ({ page, foreman }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined, configurable: true }));
+  await page.clock.install();
+  await createAdmin(page);
+  seedWorld(foreman);
+  seedSecond(foreman);
+  await page.goto("/worlds/second/delete");
+  const seen = await reporting(page);
+  await observe(page);
+  await page.evaluate(() => {
+    const b = document.querySelector("main button.button--danger")!;
+    new MutationObserver(() => {
+      if (b.getAttribute("aria-busy") === "true") setTimeout(() => window.stop(), 100);
+    }).observe(b, { attributes: true, attributeFilter: ["aria-busy"] });
+  });
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/worlds/second/delete", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await held;
+    await route.continue();
+  });
+  const button = page.getByRole("button", { name: "Delete world" });
+  await button.click();
+  await expect.poll(() => seen).toContain("busy Delete world");
+  await page.clock.fastForward(1000);
+  await expect.poll(() => seen).toContain("said Working");
+  // The load is stopped; this page is live again, and still busy.
+  await expect(button).toHaveAttribute("aria-busy", "true");
+  await page.clock.fastForward(15_000);
+  await expectIdle(button);
+  await expect(page.locator("#announcer")).toHaveText("");
+  release();
 });
