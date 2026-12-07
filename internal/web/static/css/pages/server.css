@@ -130,37 +130,7 @@ h2.op-heading {
   min-block-size: var(--target-min);
 }
 
-/* DESIGN 6, 7.5: the leading edge carries the state's colour. */
-.status-card {
-  container-type: inline-size;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  border-inline-start: 4px solid var(--color-border);
-}
-
-/* The modifier classes draw one state's card on the component page. */
-main:has(#server-title .state--running) .status-card,
-.status-card--running {
-  border-inline-start-color: var(--color-ok);
-}
-
-main:has(#server-title .state--starting) .status-card,
-.status-card--starting {
-  border-inline-start-color: var(--color-info);
-}
-
-main:has(#server-title .state--stopping) .status-card,
-.status-card--stopping {
-  border-inline-start-color: var(--color-warn);
-}
-
-main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card,
-.status-card--crashed,
-.status-card--crash-looping {
-  border-inline-start-color: var(--color-danger);
-}
-
+/* DESIGN 6, 7.5: the status card's frame is the plate's (plates.css). */
 .status-card .facts-block {
   display: grid;
   gap: var(--space-3);
@@ -417,11 +387,6 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   grid-column: 1;
 }
 
-.console-form > .required-note {
-  grid-row: 1;
-  grid-column: 2;
-  align-self: center;
-}
 
 .console-form > .console-row {
   margin-block-start: var(--space-1);
@@ -458,15 +423,9 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
   align-items: start;
 }
 
-.shortcuts.card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+/* Its look is .card--links (plates.css); here only its place in the grid. */
+.shortcuts {
   align-self: start;
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-line);
 }
 
 /* A quiet link, not a second set of controls. */
@@ -526,7 +485,7 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
     gap: var(--space-5);
   }
 
-  .shortcuts.card {
+  .shortcuts {
     grid-row: 1;
     grid-column: 2;
     align-content: start;
@@ -552,22 +511,10 @@ main:has(#server-title :is(.state--crashed, .state--crash-looping)) .status-card
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
-
-  .shortcuts.card {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 /* Tiles, so the players start sooner. */
 @media (max-width: 39.99rem) {
-  .shortcuts.card {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2);
-    overflow: visible;
-    background: none;
-    border: 0;
-  }
-
   .shortcuts > a,
   .shortcuts > .shortcut--switch,
   .shortcuts > :not(:last-child) {
@@ -762,20 +709,6 @@ tr:has(> td > .player-actions) > td.player-time {
     margin-block: var(--space-1);
     background: var(--color-line);
   }
-}
-
-/* DESIGN 7.5: the heading's badge is the one state signal, so the band stays
-   neutral; the only riveted card. */
-.status-card.plate {
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  border-inline-start-width: var(--border-width);
-  border-color: var(--color-line);
-}
-
-#main > .status-card.plate.card {
-  border-inline-start-color: var(--color-line);
 }
 
 .status-card.plate .facts-block {
@@ -1300,36 +1233,10 @@ tr:has(> td > .player-actions) > td.player-time {
   font-weight: 600;
 }
 
-/* Server: one compact row at the plate's top; a message or steps take a full
-   row under it. */
-/* The band takes a fixed share of the row, up to 40%, never one sized by the
-   actions, so they start at the same x in every state and language (DESIGN 6,
-   "Controls stay put"); 46rem is what the running state's actions need in
-   English (Take snapshot, Restart, Stop and Emergency). A row too long for
-   the rest, in a longer language or with Cancel stop, wraps at its end. */
+/* Server: one compact row at the plate's top (plates.css); a message or steps
+   take a full row under it. A row too long for the rest, in a longer language
+   or with Cancel stop, wraps at its end. */
 @media (min-width: 64rem) {
-  .status-card.plate {
-    display: grid;
-    grid-template-columns: min(40%, 100% - 46rem) minmax(0, 1fr) auto;
-    overflow: visible;
-  }
-
-  .status-card.plate::before {
-    content: "";
-    grid-row: 1;
-    grid-column: 1 / -1;
-    background: var(--color-raised);
-    border-block-end: var(--border-width) solid var(--color-line);
-    border-start-start-radius: calc(var(--radius-lg) - 1px);
-    border-start-end-radius: calc(var(--radius-lg) - 1px);
-  }
-
-  .status-card.plate > .plate__band {
-    grid-column: 1;
-    grid-row: 1;
-    border-start-start-radius: calc(var(--radius-lg) - 1px);
-  }
-
   /* The actions keep the head row's end in every state (DESIGN 7.8). */
   .status-card.plate > [sse-swap="control"] {
     display: contents;

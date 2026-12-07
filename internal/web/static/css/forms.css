@@ -845,6 +845,62 @@ main tbody th[scope="row"] .hint {
   }
 }
 
+/* One of a list of rows in a plate (a mod's settings): a hairline above
+   each. */
+.setting-row.setting-row--ruled {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-5);
+  border-block-start: var(--border-width) solid var(--color-line);
+}
+
+/* Values, not fields (a save's map settings): a tight list; three narrower
+   columns with .setting-row__body--columns on a wide screen. */
+.setting-row__body.setting-row__body--values {
+  gap: var(--space-2);
+}
+
+/* Many fields (a mod's settings): more room between them on a phone, and two
+   columns on a wide screen, so a short list does not run down one narrow
+   line. */
+@media (max-width: 39.99rem) {
+  .setting-row__body.setting-row__body--columns {
+    row-gap: var(--space-5);
+  }
+
+  .setting-row__body--columns > * {
+    margin-block: 0;
+  }
+}
+
+@media (min-width: 80rem) {
+  .setting-row__body.setting-row__body--columns {
+    grid-template-columns: repeat(2, minmax(0, 26rem));
+    align-items: start;
+    gap: var(--space-5) var(--space-6);
+  }
+
+  .setting-row__body--columns.setting-row__body--values {
+    grid-template-columns: repeat(3, minmax(0, 18rem));
+  }
+
+  .setting-row__body--columns > * {
+    margin-block: 0;
+  }
+}
+
+/* Set on the parent: on a phone a field's label, legend and hints keep only
+   the field's gap, and a hint under a checkbox sits closer to it (Generate,
+   a mod's settings). */
+@media (max-width: 39.99rem) {
+  .field-host--tight .field > :is(.hint, label, legend) {
+    margin-block: 0;
+  }
+
+  .field-host--tight .field > label.check + .hint {
+    margin-block-start: calc(-1 * var(--space-2));
+  }
+}
+
 /* A hint under a checkbox lines up with the box's label (the game
    settings). */
 .hint.hint--check {

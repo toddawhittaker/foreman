@@ -18,8 +18,9 @@
 }
 
 /* This one list names the plates, for the frame, the band and the flat narrow
-   look. */
-:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) {
+   look. The status card (.plate) and a card of links (.card--links) draw
+   their own frame. */
+:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card:not(.plate, .card--links)) {
   position: relative;
   padding: var(--card-pad);
   background: var(--color-surface);
@@ -29,7 +30,7 @@
 
 /* Below 360 px sections lie flat, a rule above each (DESIGN 4). */
 @media (max-width: 22.4rem) {
-  :is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) {
+  :is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card:not(.plate, .card--links)) {
     padding: var(--space-4) 0 0;
     background: none;
     border: 0;
@@ -260,8 +261,89 @@ main > .panel > .facts > div {
   }
 }
 
+/* The server's status card (DESIGN 7.5): its band, actions and facts run edge
+   to edge and pad themselves; the heading's badge is the one state signal, so
+   the edge stays neutral. */
 .plate {
+  container-type: inline-size;
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  overflow: hidden;
+  background: var(--color-surface);
+  --focus-gap: var(--color-surface);
+  border: var(--border-width) solid var(--color-line);
+}
+
+/* Flat below 360 px, as the other plates are, keeping its leading edge. */
+@media (max-width: 22.4rem) {
+  .plate {
+    background: none;
+    border: 0 none var(--color-line);
+    border-block-start: var(--border-width) solid var(--color-line);
+    border-inline-start: var(--border-width) solid var(--color-line);
+  }
+}
+
+/* One compact row at the top: the band, the actions, then Emergency actions,
+   on a raised strip that spans the row. The band takes a fixed share of the
+   row, up to 40%, never one sized by the actions, so they start at the same x
+   in every state and language (DESIGN 6, "Controls stay put"); 46rem is what
+   the running state's actions need in English (Take snapshot, Restart, Stop
+   and Emergency). */
+@media (min-width: 64rem) {
+  .plate {
+    grid-template-columns: min(40%, 100% - 46rem) minmax(0, 1fr) auto;
+    overflow: visible;
+  }
+
+  .plate::before {
+    content: "";
+    grid-row: 1;
+    grid-column: 1 / -1;
+    background: var(--color-raised);
+    border-block-end: var(--border-width) solid var(--color-line);
+    border-start-start-radius: calc(var(--radius-lg) - 1px);
+    border-start-end-radius: calc(var(--radius-lg) - 1px);
+  }
+
+  .plate > .plate__band {
+    grid-column: 1;
+    grid-row: 1;
+    border-start-start-radius: calc(var(--radius-lg) - 1px);
+  }
+}
+
+/* A card of links, one to a row and ruled by the page (the live world's
+   shortcuts): no padding, so each row runs edge to edge. On a phone the links
+   are tiles two to a row, with no card behind them; on a very wide screen
+   they go two to a row inside it. */
+.card--links {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  overflow: hidden;
+  background: var(--color-surface);
+  --focus-gap: var(--color-surface);
+  border: var(--border-width) solid var(--color-line);
+}
+
+@media (min-width: 100rem) {
+  .card--links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .card--links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    overflow: visible;
+    background: none;
+    border: 0;
+  }
 }
 
 /* Reads from across the room before any button. */

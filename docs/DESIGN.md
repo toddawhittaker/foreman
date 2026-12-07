@@ -5674,6 +5674,12 @@ rule stays in the page part.
 | `.fields--mono` | forms | The map settings | Set on the parent: its fields of class `mono` read in the mono face |
 | `.stack-foot` | forms | Generate | Set on the form: under 30rem its foot's actions stack full width, and stop sticking on a short window |
 | `.title--quiet-ident` | messages | A webhook's title | Set on the title: its identifier reads muted, at normal weight |
+| `.badge--token` | messages | An API token in the audit log | No block padding; wraps to the cell where the table stacks; from 64rem one line to 14rem, ending in an ellipsis |
+| `.card--links` | plates | The live world's shortcuts | Draws its own frame with no padding, so link rows run edge to edge; two to a row from 100rem; tiles with no card behind them on a phone |
+| `.setting-row--ruled` | forms | A mod's settings | A hairline above each row in a plate |
+| `.setting-row__body--columns` | forms | A mod's settings | More room between fields on a phone; two 26rem columns from 80rem |
+| `.setting-row__body--values` | forms | A save's map settings | A tight list of values; three 18rem columns with `--columns` from 80rem |
+| `.field-host--tight` | forms | Generate, a mod's settings | Set on the parent: on a phone a field's label, legend and hints keep only the field's gap; a hint under a checkbox sits closer |
 
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
 so:
@@ -5696,10 +5702,7 @@ so:
   on a class a shared part defines, and sets a property, fails
   (`TestPagePartsDoNotRestyleSharedComponents`). htmx's state classes
   (`htmx-request` and the like) name a state, not a component, so they do
-  not count. The 12 restyles that
-  predate the rule and are still there are listed in `pageRestylesToFix`
-  for #1017 (#1410 says what holds each); a stale entry fails,
-  so the list only shrinks.
+  not count. No page part has an exception.
 
 ## 12. Deliberately deferred
 
