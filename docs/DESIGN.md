@@ -5640,7 +5640,7 @@ stylesheet.
 | `buttons.css` | components | Buttons and rows of buttons (`.actions`, `.row-actions`) |
 | `tables.css` | components | Tables and their stacked form on a narrow card |
 | `plates.css` | components | Panels, cards, plates and their title band, section heads, groups, facts, the Danger zone, the split layout and the dialogs (About, leave) |
-| `forms.css` | components | Fields, labels, hints, the required mark, radio cards, setting rows, copy fields, confirmations and the form footer |
+| `forms.css` | components | Fields, labels, hints, the required mark, radio cards, setting rows, copy fields, confirmations, the form footer, and the drop zone with its upload progress (7.10) |
 | `messages.css` | components | Messages, notes, empty states, the working bar, toggletips, badges and the server-state badge |
 | `controls.css` | components | The segmented control, step bar, tabs, checkboxes and radios, disclosures, row menus, and the focus ring's gap |
 | `shell.css` | components | The top bar, account menu, page header, breadcrumb, sub-navigation, the page frame and the sign-in gate, and the link hover |
