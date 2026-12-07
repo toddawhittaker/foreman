@@ -12,8 +12,9 @@ package game
 // world no longer has. The zips are read from the folder
 // FOREMAN_TEST_PLANET_MODS names (the 2.1 set) and from
 // FOREMAN_TEST_PLANET_MODS_2_0 (the 2.0 set), each with its mod-list.json;
-// a test skips when its folder is unset, and nothing is downloaded. Run by
-// `make test-game`, never by `make verify`.
+// testdata/mod-sets.txt lists each set's releases and how to build its
+// folder. A test skips when its folder is unset, and nothing is downloaded.
+// Run by `make test-game`, never by `make verify`.
 
 import (
 	"context"
