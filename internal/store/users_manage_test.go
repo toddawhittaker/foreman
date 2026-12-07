@@ -132,12 +132,12 @@ func TestResetPasswordEndSessions(t *testing.T) {
 	proxy, _ := s.CreateUser(ctx, "proxy", "", t0)
 	oidc, _ := s.CreateOIDCUser(ctx, "carol", "https://id.example.com/", "sub", t0)
 	for _, h := range []string{"b1", "b2"} {
-		if err := s.CreateSession(ctx, h, bob.ID, t0); err != nil {
-			t.Fatal(err)
+		if created, err := s.CreateSessionIfUnblocked(ctx, h, bob.ID, t0); err != nil || !created {
+			t.Fatalf("create session: created %v, err %v", created, err)
 		}
 	}
-	if err := s.CreateSession(ctx, "a1", alice.ID, t0); err != nil {
-		t.Fatal(err)
+	if created, err := s.CreateSessionIfUnblocked(ctx, "a1", alice.ID, t0); err != nil || !created {
+		t.Fatalf("create session: created %v, err %v", created, err)
 	}
 	for name, id := range map[string]int64{"proxy": proxy.ID, "oidc": oidc.ID, "self": alice.ID, "missing": 999} {
 		if found, err := s.ResetPasswordEndSessions(ctx, id, alice.ID, "new"); err != nil || found {
@@ -177,8 +177,8 @@ func TestBlockUser(t *testing.T) {
 	alice, _ := s.CreateUser(ctx, "alice", "a", t0)
 	bob, _ := s.CreateUser(ctx, "bob", "b", t0)
 	for _, h := range []string{"b1", "b2"} {
-		if err := s.CreateSession(ctx, h, bob.ID, t0); err != nil {
-			t.Fatal(err)
+		if created, err := s.CreateSessionIfUnblocked(ctx, h, bob.ID, t0); err != nil || !created {
+			t.Fatalf("create session: created %v, err %v", created, err)
 		}
 	}
 	if done, err := s.BlockUser(ctx, alice.ID, alice.ID); err != nil || done {
@@ -323,5 +323,63 @@ func TestBlockedMigrationKeepsUsersAndTokens(t *testing.T) {
 		if err != nil || !ok || tok.OwnerBlocked || !tok.RevokedAt.IsZero() {
 			t.Errorf("token %s after the upgrade: %+v %v %v", h, tok, ok, err)
 		}
+	}
+}
+
+// SPEC 12.12: a lookup by name uses the rule uniqueness uses, so every
+// name that would be refused as taken finds the user who has it.
+func TestUserByUsernameFoldsLikeUniqueness(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	emile, err := s.CreateUser(ctx, "Émile", "h", t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Émile", "émile", "ÉMILE", "émile", "Émile"} {
+		u, found, err := s.UserByUsername(ctx, name)
+		if err != nil || !found || u.ID != emile.ID {
+			t.Errorf("UserByUsername(%q) = %+v, %v, %v; want Émile", name, u, found, err)
+		}
+	}
+	if _, found, err := s.UserByUsername(ctx, "emile"); err != nil || found {
+		t.Errorf("UserByUsername(emile) found %v, err %v; want none", found, err)
+	}
+}
+
+// A non-ASCII letter that folds to an ASCII one (the long s) does not make
+// a name match an ASCII name, so "ſam" can never sign in as "sam" (SPEC
+// 12.12).
+func TestLongSDoesNotMatchAnASCIIName(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	if _, err := s.CreateUser(ctx, "sam", "h", t0); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := s.UserByUsername(ctx, "ſam"); err != nil || found {
+		t.Errorf("UserByUsername(ſam) found %v, err %v; want none", found, err)
+	}
+	if NameKey("ſam") == NameKey("sam") || NameKey("SAM") != NameKey("sam") {
+		t.Error("NameKey must keep ſam apart from sam and join SAM with sam")
+	}
+}
+
+// A database from before names were folded can hold two users whose names
+// fold together. A name that matches neither exactly (here the NFD form)
+// finds no one: it fails with ErrAmbiguousName instead of signing in as
+// either.
+func TestTwoFoldedMatchesAreRefused(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	for _, name := range []string{"Émile", "émile"} {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO users (username, password_hash, role, created_at) VALUES (?, 'h', 'admin', 5)`, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := s.UserByUsername(ctx, "E\u0301mile"); !errors.Is(err, ErrAmbiguousName) {
+		t.Errorf("UserByUsername(NFD Émile) err = %v, want ErrAmbiguousName", err)
+	}
+	// An exact match still finds its own user.
+	if u, found, err := s.UserByUsername(ctx, "émile"); err != nil || !found || u.Username != "émile" {
+		t.Errorf("UserByUsername(émile) = %+v, %v, %v", u, found, err)
 	}
 }

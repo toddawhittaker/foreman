@@ -57,8 +57,8 @@ func TestChangePasswordEndSessionsOnce(t *testing.T) {
 	s, _ := openTemp(t)
 	ctx := context.Background()
 	u, _ := s.CreateUser(ctx, "alice", "old", t0)
-	if err := s.CreateSession(ctx, "a1", u.ID, t0); err != nil {
-		t.Fatal(err)
+	if created, err := s.CreateSessionIfUnblocked(ctx, "a1", u.ID, t0); err != nil || !created {
+		t.Fatalf("create session: created %v, err %v", created, err)
 	}
 	if ok, err := s.ChangePasswordEndSessions(ctx, u.ID, "old", "first"); err != nil || !ok {
 		t.Fatalf("first change: ok=%v err=%v", ok, err)
@@ -66,8 +66,8 @@ func TestChangePasswordEndSessionsOnce(t *testing.T) {
 	if _, _, found, _ := s.SessionUser(ctx, "a1"); found {
 		t.Error("a session survived the change")
 	}
-	if err := s.CreateSession(ctx, "a2", u.ID, t0); err != nil {
-		t.Fatal(err)
+	if created, err := s.CreateSessionIfUnblocked(ctx, "a2", u.ID, t0); err != nil || !created {
+		t.Fatalf("create session: created %v, err %v", created, err)
 	}
 	if ok, err := s.ChangePasswordEndSessions(ctx, u.ID, "old", "second"); err != nil || ok {
 		t.Fatalf("second change: ok=%v err=%v", ok, err)

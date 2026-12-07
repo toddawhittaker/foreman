@@ -66,11 +66,11 @@ func (s *Store) AddModPlanName(ctx context.Context, worldID, name, by string, no
 		if err != nil {
 			return fmt.Errorf("add to mod plan: %w", err)
 		}
-		n, err := res.RowsAffected()
+		added, err := affected(res, "add to mod plan")
 		if err != nil {
-			return fmt.Errorf("add to mod plan: %w", err)
+			return err
 		}
-		if n == 0 {
+		if !added {
 			var there int
 			err = tx.QueryRowContext(ctx,
 				"SELECT COUNT(*) FROM mod_plan_mods WHERE world_id = ? AND name = ?", worldID, name).Scan(&there)

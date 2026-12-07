@@ -279,8 +279,9 @@ work is in GitHub issues, not here.
 - A rename takes the new name's proxy and single sign-on identity, so
   renaming a user into a name another person uses at the proxy hands them
   the account (12.12).
-- A proxy name that differs from an existing user's only in the case of a
-  non-ASCII letter is refused, not given a lookalike account (12.12).
+- A proxy or single sign-on name that differs from an existing user's
+  only in case, of any letter, or in Unicode form signs in as that user,
+  never as a lookalike account (12.12).
 - Signing in after a block lands mid sign-in says the password is wrong,
   not that the account is blocked; no session starts (12.12).
 

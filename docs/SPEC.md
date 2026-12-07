@@ -3708,7 +3708,13 @@ they were created. (P1)
   their case, under Unicode case folding, and a new name is kept in
   Unicode NFC; the check runs in the same transaction as the change, and
   the database's unique index backs it, so two renames cannot take the
-  same name. A proxy user is not renamed, since the proxy finds them by
+  same name. A user is found by name under the same rule, so a name a
+  proxy, an identity provider or the sign-in form sends in another case or
+  Unicode form finds the user who has it. A letter folds only to letters
+  on its own side of ASCII, so "ſam" (long s) is not "sam". A database
+  from before this rule may hold two users whose names fold together; a
+  name that matches neither exactly then signs in as neither, and an admin
+  renames one of them. A proxy user is not renamed, since the proxy finds them by
   name. A rename to the user's current name changes nothing and is not
   recorded. A renamed user takes the new name's proxy and single sign-on
   identity, so an admin should not rename a user into a name another

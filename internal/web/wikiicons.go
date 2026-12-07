@@ -53,6 +53,5 @@ func (s *server) wikiIconsOn(ctx context.Context) bool {
 	if s.store == nil {
 		return false
 	}
-	on, ok := readBoolSetting(ctx, s.store, settingWikiIcons)
-	return on && ok
+	return switchOn(ctx, s.store, settingWikiIcons, nil)
 }

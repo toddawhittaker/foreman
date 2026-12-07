@@ -188,7 +188,9 @@ func (s *server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 	if !s.readForm(w, r) {
 		return
 	}
-	username := strings.TrimSpace(r.PostFormValue("username"))
+	// NFC, as every stored name is, so a decomposed spelling finds the same
+	// user and the same failure count (SPEC 12.12).
+	username := norm.NFC.String(strings.TrimSpace(r.PostFormValue("username")))
 	password := r.PostFormValue("password")
 	client := auth.ClientAddr(r, s.cfg.TrustedProxies)
 

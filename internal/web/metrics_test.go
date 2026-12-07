@@ -838,3 +838,33 @@ func TestMetricsSnapshotFailureLogsBoth(t *testing.T) {
 		}
 	}
 }
+
+// SPEC 12.6, 24.6: the game-network refusal is counted for a request that
+// carries trusted headers, in or out of the group, from a game range or
+// while the ranges are unknown; never for one without headers or from
+// outside the ranges.
+func TestMetricsSigninHeaderNetworkCountsWhen(t *testing.T) {
+	read := func() float64 {
+		return telemetry.Read("foreman_signin_refused_total", map[string]string{"reason": string(telemetry.SigninHeaderNetwork)})
+	}
+	outside := []func(*http.Request){withPeer("10.0.1.200:4000"), withHeader("X-Authentik-Username", "alice"), withHeader("X-Authentik-Groups", "staff")}
+	for _, c := range []struct {
+		what string
+		nets fakeNets
+		req  []func(*http.Request)
+		want float64
+	}{
+		{"game range", gameNets("10.0.1.0/24"), asPeer("10.0.1.200:4000"), 1},
+		{"game range, outside the group", gameNets("10.0.1.0/24"), outside, 1},
+		{"ranges unknown", fakeNets{}, asPeer(peerProxy), 1},
+		{"game range, no headers", gameNets("10.0.1.0/24"), []func(*http.Request){withPeer("10.0.1.200:4000")}, 0},
+		{"the proxy", gameNets("10.0.1.0/24"), asPeer(peerProxy), 0},
+	} {
+		hn := headerHarnessWithGame(t, "headers", c.nets)
+		before := read()
+		hn.get(PathWorlds, c.req...)
+		if got := read() - before; got != c.want {
+			t.Errorf("%s: counted %v, want %v", c.what, got, c.want)
+		}
+	}
+}

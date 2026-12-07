@@ -124,9 +124,9 @@ func (s *Store) RenewAPIToken(ctx context.Context, id, ownerID int64, now time.T
 	if err != nil {
 		return APIToken{}, fmt.Errorf("renew API token: %w", err)
 	}
-	if n, err := res.RowsAffected(); err != nil {
-		return APIToken{}, fmt.Errorf("renew API token: %w", err)
-	} else if n == 1 {
+	if done, err := affected(res, "renew API token"); err != nil {
+		return APIToken{}, err
+	} else if done {
 		return s.APIToken(ctx, id)
 	}
 	t, err := s.APIToken(ctx, id)
@@ -148,15 +148,15 @@ func (s *Store) RevokeAPIToken(ctx context.Context, id int64, now time.Time) (AP
 	if err != nil {
 		return APIToken{}, fmt.Errorf("revoke API token: %w", err)
 	}
-	n, err := res.RowsAffected()
+	done, err := affected(res, "revoke API token")
 	if err != nil {
-		return APIToken{}, fmt.Errorf("revoke API token: %w", err)
+		return APIToken{}, err
 	}
 	t, err := s.APIToken(ctx, id)
 	if err != nil {
 		return APIToken{}, err
 	}
-	if n == 0 {
+	if !done {
 		return APIToken{}, ErrTokenRevoked
 	}
 	return t, nil

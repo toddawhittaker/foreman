@@ -181,11 +181,11 @@ func TestSweepOnceRemovesIdleSessions(t *testing.T) {
 	u := hn.addUser("alice", testPassword)
 	ctx := context.Background()
 	old := hn.clock.Now().Add(-hn.cfg.SessionIdle - time.Hour)
-	if err := hn.store.CreateSession(ctx, "old", u.ID, old); err != nil {
-		t.Fatal(err)
+	if created, err := hn.store.CreateSessionIfUnblocked(ctx, "old", u.ID, old); err != nil || !created {
+		t.Fatalf("create session: created %v, err %v", created, err)
 	}
-	if err := hn.store.CreateSession(ctx, "fresh", u.ID, hn.clock.Now()); err != nil {
-		t.Fatal(err)
+	if created, err := hn.store.CreateSessionIfUnblocked(ctx, "fresh", u.ID, hn.clock.Now()); err != nil || !created {
+		t.Fatalf("create session: created %v, err %v", created, err)
 	}
 	hn.h.(*Handler).srv.sweepOnce(ctx)
 	if _, _, found, _ := hn.store.SessionUser(ctx, "old"); found {

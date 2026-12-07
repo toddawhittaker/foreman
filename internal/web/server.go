@@ -371,11 +371,11 @@ func (s *server) unknownPathUser(r *http.Request) string {
 	if strings.HasPrefix(r.URL.Path, PathPublic) {
 		return ""
 	}
-	u, state, _, err := s.whoIs(r, s.sessions.Check)
-	if err != nil || state != isSignedIn {
+	who, err := s.whoIs(r, s.sessions.Check)
+	if err != nil || who.state != isSignedIn {
 		return ""
 	}
-	return u.Username
+	return who.user.Username
 }
 
 // NewHTTPServer returns an http.Server with the timeouts and size limits
