@@ -250,7 +250,7 @@ func (s *server) requireUser(h func(http.ResponseWriter, *http.Request, store.Us
 		}
 		switch {
 		case state == isSignedIn:
-			h(w, r, u)
+			h(w, r.WithContext(withUser(r.Context(), u)), u)
 		case state == refused:
 			s.page(w, r, http.StatusForbidden, "", ErrorPage{
 				Status: http.StatusForbidden,

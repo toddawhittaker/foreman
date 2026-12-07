@@ -914,15 +914,24 @@ func menuReturn(req *http.Request) string {
 	return menuReturnPath(ref.RequestURI())
 }
 
+// shell is what a page's frame shows around the page itself.
+type shell struct {
+	// User is the signed-in username, or empty to hide the sign-out form.
+	User string
+	// Lamp is the server's state for the main navigation, unset to show none.
+	Lamp LiveState
+	// Banner is the signed-in user's API tokens near or past expiry (SPEC
+	// 12.10).
+	Banner []TokenRow
+	// Newer is a newer Foreman release for About, else empty.
+	Newer string
+}
+
 // Render writes page p as a complete HTML document with the given status,
-// in the language of req (localeOf). user is the signed-in username, or
-// empty to hide the sign-out form. lamp is the server's state for the
-// main navigation, unset to show none. banner is the signed-in user's API
-// tokens near or past expiry (SPEC 12.10). newer is a newer Foreman
-// release for About, else empty. The page is rendered in full
-// before anything is written, so on error the response is untouched and the
-// caller can still send an ErrorPage.
-func (r *Renderer) Render(w http.ResponseWriter, req *http.Request, status int, user string, lamp LiveState, banner []TokenRow, newer string, p Page) error {
+// in the language of req (localeOf), inside the frame sh. The page is
+// rendered in full before anything is written, so on error the response is
+// untouched and the caller can still send an ErrorPage.
+func (r *Renderer) Render(w http.ResponseWriter, req *http.Request, status int, sh shell, p Page) error {
 	if e, ok := p.(ErrorPage); ok && e.Area == "" {
 		p = errorArea(req.URL.Path, e)
 	}
@@ -930,7 +939,7 @@ func (r *Renderer) Render(w http.ResponseWriter, req *http.Request, status int, 
 	if err != nil {
 		return err
 	}
-	v := view{User: user, Page: p, Return: menuReturn(req), Theme: themeOf(req), Lamp: lamp, Banner: banner, Renewed: renewedName(req, user), Newer: newer}
+	v := view{User: sh.User, Page: p, Return: menuReturn(req), Theme: themeOf(req), Lamp: sh.Lamp, Banner: sh.Banner, Renewed: renewedName(req, sh.User), Newer: sh.Newer}
 	// The menu's forms go back here, never with a toast's result (DESIGN 6, "Toasts").
 	v.Return = withoutToastResults(v.Return, v.Toasts())
 	layout := "layout"

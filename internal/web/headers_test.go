@@ -137,7 +137,7 @@ func TestRenderKeepsPublicHeadersOnlyForAPublicAnswer(t *testing.T) {
 		req = req.WithContext(context.WithValue(req.Context(), wikiIconsKey{}, true))
 		rec := httptest.NewRecorder()
 		setPublicHeaders(rec.Header())
-		if err := r.Render(rec, req, http.StatusNotFound, "", LiveState{}, nil, "", c.page); err != nil {
+		if err := r.Render(rec, req, http.StatusNotFound, shell{}, c.page); err != nil {
 			t.Fatal(err)
 		}
 		if got := rec.Header().Get("Cache-Control"); got != c.cache {

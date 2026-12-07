@@ -528,7 +528,7 @@ func render(t *testing.T, r *Renderer, c pageCase) (*httptest.ResponseRecorder, 
 func renderIn(t *testing.T, r *Renderer, c pageCase, loc i18n.Locale) (*httptest.ResponseRecorder, string) {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	if err := r.Render(rec, requestIn(loc), c.status, c.user, LiveState{}, nil, "", c.page); err != nil {
+	if err := r.Render(rec, requestIn(loc), c.status, shell{User: c.user}, c.page); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	return rec, rec.Body.String()

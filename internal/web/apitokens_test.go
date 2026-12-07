@@ -549,8 +549,8 @@ func TestAPITokenBannerLogsNothingForAGoneRequest(t *testing.T) {
 	}
 }
 
-// How often a signed-in page reads the user's row again by name for the
-// token banner and the Renewed check (SPEC 12.10).
+// A signed-in page's token banner and Renewed check use the user's row that
+// sign-in read, so the page reads it by name no more (SPEC 12.10).
 func TestPageUserReadsByName(t *testing.T) {
 	hn := newHarness(t, nil)
 	c := hn.signIn()
@@ -566,9 +566,9 @@ func TestPageUserReadsByName(t *testing.T) {
 		path string
 		want int
 	}{
-		{PathWorlds, 1},
-		{"/worlds?done=renewed&name=Claude", 2},
-		{PathAPITokens, 1},
+		{PathWorlds, 0},
+		{"/worlds?done=renewed&name=Claude", 0},
+		{PathAPITokens, 0},
 	} {
 		reads = 0
 		if rec := hn.get(tc.path, withCookie(c)); rec.Code != http.StatusOK {
