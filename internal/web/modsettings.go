@@ -37,7 +37,7 @@ func modSettingsEditPath(id string) string { return worldURL(PathModSettingsEdit
 var modSettingDefs = (*game.Controller).ModSettingDefs
 
 func (s *server) modSettingsRoutes() {
-	s.mux.HandleFunc("GET "+PathModSettingsEdit, s.requireUser(s.thisSiteOnly(notMarkedCrossSite, s.handleModSettingsPage)))
+	s.mux.HandleFunc("GET "+PathModSettingsEdit, s.requireUser(s.thisSiteOnly(sameOriginOrUnmarked, s.handleModSettingsPage)))
 	// A definitions cache miss runs the game, which can outlast the usual
 	// write deadline, and a large mod pack's form outgrows the usual body
 	// limit. Only a post reads the form, since a GET never starts a run
@@ -91,16 +91,18 @@ func mayStartRun(r *http.Request) bool {
 	return false
 }
 
-// notMarkedCrossSite reports whether a request's Sec-Fetch-Site is anything
-// but cross-site or same-site. A request with no Sec-Fetch-Site passes, so
+// sameOriginOrUnmarked reports whether a request's Sec-Fetch-Site is
+// same-origin, none, or absent. It is an allow-list: cross-site, same-site
+// and any value a future browser may add are refused. A request with no
+// Sec-Fetch-Site passes, since a browser sends none over plain HTTP, so
 // this alone does not show that the request came from Foreman's own page:
 // a page that may start costly work also asks mayStartRun.
-func notMarkedCrossSite(r *http.Request) bool {
+func sameOriginOrUnmarked(r *http.Request) bool {
 	switch r.Header.Get("Sec-Fetch-Site") {
-	case "cross-site", "same-site":
-		return false
+	case "", "same-origin", "none":
+		return true
 	}
-	return true
+	return false
 }
 
 // Field kinds, one control each.
