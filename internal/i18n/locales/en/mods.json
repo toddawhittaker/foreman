@@ -224,6 +224,8 @@
   "mods.plan.heading.version": "Change the version of {mod} in {world}?",
   "mods.plan.changed": "The plan changed since you saw it, because the mods of {world} or the mod portal changed. Nothing was changed. This is the new plan; check it, then confirm again.",
   "mods.plan.retry": "Try again",
+  "mods.plan.ask_first": "Foreman could not tell that this plan was opened from its own pages, so it has not worked it out or asked the mod portal yet. Nothing was changed. Choose \"Show the plan\" to see it.",
+  "mods.plan.show": "Show the plan",
   "mods.plan.back": "Back to the mods",
   "mods.plan.cancel": "Cancel, change nothing",
   "mods.plan.conflicts": {
@@ -396,7 +398,6 @@
     "one": "Plan updated: it has a conflict, so it cannot be applied.",
     "other": "Plan updated: it has {count} conflicts, so it cannot be applied."
   },
-  "mods.error.cross_site": "This plan was opened from another site, so Foreman did not work it out. Nothing was changed. Choose \"Try again\" to see the plan.",
   "mods.built_in.line": "Built in, version {version}: {mods}.",
   "mods.built_in.line_on": "Built in, version {version}: {mods}. Space Age is on, so all of them are on.",
   "mods.built_in.line_off": "Built in, version {version}: {mods}. Space Age is off, so {off} are off.",

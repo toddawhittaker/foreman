@@ -60,7 +60,7 @@ func (p FlowModSettingsPage) Back() FlowLink { return flowBack(p.Steps()) }
 func (FlowModSettingsPage) InFlow() bool { return true }
 
 func (s *server) flowModSettingsRoutes() {
-	s.mux.HandleFunc("GET "+PathFlowModSettings, s.requireUser(s.thisSiteOnly(fromThisSite, s.handleFlowModSettings)))
+	s.mux.HandleFunc("GET "+PathFlowModSettings, s.requireUser(s.thisSiteOnly(notMarkedCrossSite, s.handleFlowModSettings)))
 	// A definitions cache miss runs the game, as on the mod settings page,
 	// so only a post reads the form: the page's script for the form part, a
 	// browser without script for the page with the form in it (SPEC 14.7).

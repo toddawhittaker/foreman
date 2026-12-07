@@ -1,5 +1,6 @@
 import { test, expect, checkPage, createAdmin, seedWorld, image21 } from "./foreman.js";
 import { openNewMap } from "./newmap.js";
+import { expectBusy, expectIdle } from "./busy.js";
 
 // SPEC 5.6, 14.3, 17.14, 22: on step 3 of a 2.1 world one planet can be drawn
 // from a real game. It is asked for, never drawn as the person types; the
@@ -58,18 +59,35 @@ test("the form waits while the picture draws", async ({ page, foreman, fakeGame 
     await held;
     await route.continue();
   });
-  await page.getByRole("button", { name: "Draw from a real game (about 15 to 40 seconds)" }).click();
+  let posts = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/generate/preview/chart")) posts++;
+  });
+  const draw = page.getByRole("button", { name: "Draw from a real game (about 15 to 40 seconds)" });
+  await draw.focus();
+  await page.keyboard.press("Enter");
   await expect(page.locator("#preview-chart-wait")).toBeVisible();
   await expect(page.locator("#preview")).toHaveAttribute("aria-busy", "true");
-  for (const id of ["#preview-button", "#newmap-save", "#preview-chart-button"]) {
+  // The button pressed is busy (DESIGN 7.1); the form's other actions are
+  // held, aria-disabled without the ring.
+  await expectBusy(draw, "Draw from a real game (about 15 to 40 seconds)");
+  for (const id of ["#preview-button", "#newmap-save"]) {
     await expect(page.locator(id)).toHaveAttribute("aria-disabled", "true");
+    await expect(page.locator(id)).not.toHaveAttribute("aria-busy", /.*/);
   }
+  // A second press sends nothing.
+  await page.keyboard.press("Enter");
+  await draw.click({ force: true });
+  await expect(draw).toBeFocused();
   await expect(page.locator("#announcer")).toContainText("Drawing from a real game.");
   await checkPage(page);
   release();
   await expect(page.locator("#preview-chart figure")).toBeVisible({ timeout: 90_000 });
   await expect(page.locator("#preview-chart-wait")).toBeHidden();
   await expect(page.locator("#newmap-save")).not.toHaveAttribute("aria-disabled", "true");
+  // The offer, button and all, is hidden while the picture shows.
+  await expectIdle(page.locator("#preview-chart-button"));
+  expect(posts, "the second press is not sent").toBe(1);
 });
 
 // Step 1 has no map and no preview, so nothing to draw from a real game (SPEC 5.6).

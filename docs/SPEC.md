@@ -4067,7 +4067,8 @@ so following parents always ends. A number that is not finite refuses the
 whole file. An error names counts, never text from the file. One icon is
 read from a mod's installed zip under these limits: the zip is at most 2 GiB
 and 10,000 entries, checked before its directory is built;
-the icon's entry is at most 2 MiB packed and as declared, and the read stops
+the icon's entry is at most 8 MiB packed and as declared (a planet mod's
+star map picture can be several MiB; the pixel cap below bounds memory), and the read stops
 one byte past the declared size, so a lying header is refused; the
 picture's header is read first, and one over 4096 by 4096 pixels, or
 smaller than its listed size, is refused before anything is decoded. Only
@@ -4146,7 +4147,10 @@ forged cross-site request carries no identity. It still refuses a
 request whose `Origin` header is present and is not one of the origins
 above (14.19). No GET starts a game run: a form that can start one is
 read only by a post, from the page's script as it loads or from the
-no-script button (5.6, 9.6). (P0)
+no-script button (5.6, 9.6). The page posts as it loads only when its
+GET has a `Sec-Fetch-Site` of `same-origin` or `none`, or has none and
+carries `HX-Request`; otherwise it waits for the button. The mods review
+page follows the same rule before it asks the mod portal (14.10). (P0)
 
 14.8. **Secrets** (the RCON password, the portal token, the OIDC client
 secret, the game password, the factorio.com `username`, `password` and
@@ -4270,9 +4274,17 @@ whose host ends in `.factorio.com`. The real portal redirects to
 HTTP client would copy the token-bearing address into it. An error message never holds
 the request's query string, because the token rides in it (14.8).
 A mod plan request names at most 500 mods and ticks at most 500 optional
-ones, so one request cannot start unbounded portal calls. A plan page
-opened by a request marked cross-site or same-site in `Sec-Fetch-Site` is
-refused with a page that offers "Try again", and asks the portal nothing.
+ones, so one request cannot start unbounded portal calls. The review page
+(`GET /worlds/{id}/mods/plan`) works a plan out, asking the portal and
+keeping a draft, only for a request whose `Sec-Fetch-Site` is
+`same-origin` or `none`, or that has no `Sec-Fetch-Site` and carries
+`HX-Request`, the rule a form that can start a game run follows (14.7).
+Any other request, including a plain-HTTP link click, which carries
+neither header, gets the page with a "Show the plan" button and asks the
+portal nothing and keeps no draft until the button is pressed. The button
+posts the address's query (at most 512 bytes) to
+`/worlds/{id}/mods/plan/open`, a post that the cross-origin check lets
+through only from Foreman's own pages.
 The OIDC provider (12.7) is the one other address Foreman calls, and only
 when someone signs in. Its calls take at most 10 seconds, follow no
 redirects, and read at most 64 KiB (the discovery document) or 1 MiB (the

@@ -224,6 +224,8 @@
   "mods.plan.heading.version": "Changer la version de {mod} dans {world} ?",
   "mods.plan.changed": "Le plan a changé depuis que vous l’avez vu, car les mods de {world} ou le portail de mods ont changé. Rien n’a été modifié. Voici le nouveau plan ; vérifiez-le, puis confirmez à nouveau.",
   "mods.plan.retry": "Réessayer",
+  "mods.plan.ask_first": "Foreman n’a pas pu vérifier que ce plan a été ouvert depuis ses propres pages : il ne l’a donc pas encore établi ni interrogé le portail de mods. Rien n’a été modifié. Choisissez « Afficher le plan » pour le voir.",
+  "mods.plan.show": "Afficher le plan",
   "mods.plan.back": "Retour aux mods",
   "mods.plan.cancel": "Annuler, ne rien modifier",
   "mods.plan.conflicts": {
@@ -396,7 +398,6 @@
     "one": "Plan mis à jour : il comporte {count} conflit et ne peut donc pas être appliqué.",
     "other": "Plan mis à jour : il comporte {count} conflits et ne peut donc pas être appliqué."
   },
-  "mods.error.cross_site": "Ce plan a été ouvert depuis un autre site, Foreman ne l’a donc pas établi. Rien n’a été modifié. Choisissez « Réessayer » pour voir le plan.",
   "mods.built_in.line": "Intégrés, version {version} : {mods}.",
   "mods.built_in.line_on": "Intégrés, version {version} : {mods}. L’Ère spatiale est activée, ils sont donc tous activés.",
   "mods.built_in.line_off": "Intégrés, version {version} : {mods}. L’Ère spatiale est désactivée, {off} sont donc désactivés.",
