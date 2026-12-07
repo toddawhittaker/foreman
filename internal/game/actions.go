@@ -195,6 +195,52 @@ func (c *Controller) askStart(ctx context.Context, id string) (context.Context, 
 	}, nil
 }
 
+// startStep is the start step of an operation other than Start, asked as a
+// start (see askStartStep). Its release runs once the operation has let go
+// of the world's lock, so its caller defers it before taking the lock.
+type startStep struct{ asked func() }
+
+func (s *startStep) release() {
+	if s.asked != nil {
+		s.asked()
+	}
+}
+
+// askStartStep records the start step of a restart, update, mod change,
+// restore or switch, whose caller holds world id's lock, as a start asked:
+// a graceful stop asked during it wins, as it does over Start, whatever
+// start was asked (SPEC 7.6). The returned context ends when a stop asks,
+// with the stop's result as its cause (see stopAsked); when that has
+// already happened, the error says so. A Start asked just before holds the
+// registration only until it finds the lock held, so it is waited for.
+func (c *Controller) askStartStep(ctx context.Context, id string, step *startStep) (context.Context, error) {
+	w := c.world(id)
+	for {
+		sctx, asked, err := c.askStart(ctx, id)
+		if err == nil {
+			step.asked = asked
+			if c.afterStartStepAsked != nil {
+				c.afterStartStepAsked(sctx)
+			}
+			if err := sctx.Err(); err != nil {
+				return sctx, stopAsked(sctx, err)
+			}
+			return sctx, nil
+		}
+		w.mu.Lock()
+		other := w.start
+		w.mu.Unlock()
+		if other == nil {
+			continue
+		}
+		select {
+		case <-other.done:
+		case <-ctx.Done():
+			return ctx, ctx.Err()
+		}
+	}
+}
+
 // endStart ends the start of world id in progress, if there is one, with
 // cause as what the start reports, and waits until it has let go of the
 // world's lock. It reports whether there was one.
@@ -301,6 +347,18 @@ func (c *Controller) startLocked(ctx context.Context, o *opRun, by Actor, opts S
 		return err
 	}
 	return c.launchLocked(ctx, o, by)
+}
+
+// startStepLocked is startLocked as the start step of an operation that
+// stopped the game first: asked as a start, so a graceful stop asked
+// during it ends it (SPEC 7.6). The caller holds the world's lock and
+// defers step's release before it took it.
+func (c *Controller) startStepLocked(ctx context.Context, o *opRun, by Actor, opts StartOptions, step *startStep) error {
+	sctx, err := c.askStartStep(ctx, o.w.id, step)
+	if err != nil {
+		return err
+	}
+	return stopAsked(sctx, c.startLocked(sctx, o, by, opts))
 }
 
 // checkLocked runs the check step: the pre-start check, then afterCheck
@@ -459,6 +517,8 @@ func (c *Controller) Restart(ctx context.Context, id string, by Actor, stop Stop
 		return err
 	}
 	c.warmNewMapCatalogue(ctx, id)
+	var step startStep
+	defer step.release()
 	unlock, err := c.worlds.Lock(id)
 	if err != nil {
 		return err
@@ -504,7 +564,7 @@ func (c *Controller) Restart(ctx context.Context, id string, by Actor, stop Stop
 		err = nil
 	}
 	if err == nil {
-		err = c.startLocked(ctx, o, by, opts)
+		err = c.startStepLocked(ctx, o, by, opts, &step)
 	}
 	return o.end(err)
 }
