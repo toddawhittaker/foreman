@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 // stepOneTokenOf is the hidden token on a step 1 page.
@@ -104,6 +105,27 @@ func TestGenerateSentAgainAfterTheWorldIsGone(t *testing.T) {
 	}
 	if again := idFromLocation(t, hn.postLong(PathGenerate, form, c)); again == id {
 		t.Errorf("the gone world %s came back", id)
+	}
+}
+
+// SPEC 5.6: a step 1 form is remembered for stepOneKeep by the server's
+// clock. Sent again after that, it is a new form, and the name it made is
+// taken.
+func TestGenerateSentAgainAfterTheFormExpired(t *testing.T) {
+	hn := newGenerateHarness(t, nil)
+	c := hn.signIn()
+	hn.withActive("2.0.77")
+	token := stepOneTokenOf(t, hn.get(PathGenerate, withCookie(c)).Body.String())
+	form := generateForm("step_one", token)
+	id := idFromLocation(t, hn.postLong(PathGenerate, form, c))
+	hn.clock.Advance(stepOneKeep - time.Minute)
+	if again := hn.postLong(PathGenerate, form, c); again.Header().Get("Location") != modsPath(id) {
+		t.Fatalf("within %v: status %d to %q, want the world's step 2", stepOneKeep, again.Code, again.Header().Get("Location"))
+	}
+	hn.clock.Advance(2 * time.Minute)
+	late := hn.postLong(PathGenerate, form, c)
+	if late.Code == http.StatusSeeOther || !strings.Contains(late.Body.String(), "Another world already has this name") {
+		t.Errorf("after %v: status %d to %q, want the name refusal", stepOneKeep, late.Code, late.Header().Get("Location"))
 	}
 }
 
