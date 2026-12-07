@@ -349,8 +349,8 @@ func rawZip(t *testing.T, name string, real []byte, declaredUncompressed uint64,
 }
 
 func TestModIconRefusesAZipBombEntry(t *testing.T) {
-	// 8 MiB of zeros packs to a few KiB.
-	real := make([]byte, 8<<20)
+	// Zeros one byte over the limit pack to a few KiB.
+	real := make([]byte, maxModIconBytes+1)
 	cases := map[string]struct{ uncompressed, compressed uint64 }{
 		"declared small, really large":  {1000, 0},
 		"declared as the real size":     {uint64(len(real)), 0},
@@ -367,7 +367,7 @@ func TestModIconRefusesAZipBombEntry(t *testing.T) {
 }
 
 func TestModIconRefusesAFileOverTheLimitEvenIfHonest(t *testing.T) {
-	// Random-ish bytes that do not shrink: a file over 2 MiB, declared right.
+	// Random-ish bytes that do not shrink: a file over the limit, declared right.
 	real := make([]byte, maxModIconBytes+1)
 	x := uint32(1)
 	for i := range real {
@@ -445,5 +445,52 @@ func TestModIconRefusesAFolderMod(t *testing.T) {
 	putModList(t, dir, "base", "fakemod")
 	if _, err := m.ModIcon(id, "fakemod", "1.0.0", iconPath, 64, 32); !errors.Is(err, ErrModIconRefused) {
 		t.Fatalf("got %v, want refused", err)
+	}
+}
+
+// paddedPNG is a valid PNG of exactly size bytes: a small picture with a
+// private ancillary chunk of zeros before IEND, which a decoder skips.
+func paddedPNG(t *testing.T, size int) []byte {
+	t.Helper()
+	small := stripPNG(t, 64, 64, 64)
+	const chunkOverhead = 12 // length, type and CRC
+	pad := size - len(small) - chunkOverhead
+	if pad < 0 {
+		t.Fatalf("size %d is under the small picture's %d", size, len(small))
+	}
+	iend := len(small) - chunkOverhead
+	data := make([]byte, pad)
+	var chunk bytes.Buffer
+	_ = binary.Write(&chunk, binary.BigEndian, uint32(pad)) //nolint:gosec // a test size under 4 GiB
+	chunk.WriteString("fmPd")
+	chunk.Write(data)
+	_ = binary.Write(&chunk, binary.BigEndian, crc32.ChecksumIEEE(append([]byte("fmPd"), data...)))
+	out := append(append(append([]byte{}, small[:iend]...), chunk.Bytes()...), small[iend:]...)
+	if len(out) != size {
+		t.Fatalf("built %d bytes, want %d", len(out), size)
+	}
+	return out
+}
+
+// SPEC 14.6: one icon entry is at most 8 MiB. A real 2.0 planet mod ships a
+// 4.5 MiB star map picture, so a file at the limit is read and one byte
+// over it is refused.
+func TestModIconFileLimitIsEightMiB(t *testing.T) {
+	for _, c := range []struct {
+		size int
+		ok   bool
+	}{{9 << 19, true}, {8<<20 - 1, true}, {8 << 20, true}, {8<<20 + 1, false}} {
+		m, id, _ := iconWorld(t, "fakemod_1.0.0", map[string][]byte{"graphics/icons/widget.png": paddedPNG(t, c.size)})
+		b, err := m.ModIcon(id, "fakemod", "1.0.0", iconPath, 64, 32)
+		switch {
+		case c.ok && err != nil:
+			t.Errorf("%d bytes: %v, want the icon", c.size, err)
+		case c.ok:
+			if got := decodeIcon(t, b).Bounds(); got.Dx() != 32 {
+				t.Errorf("%d bytes: size %v", c.size, got)
+			}
+		case !errors.Is(err, ErrModIconRefused):
+			t.Errorf("%d bytes: got %v, want refused", c.size, err)
+		}
 	}
 }

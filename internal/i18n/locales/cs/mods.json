@@ -239,6 +239,8 @@
   "mods.plan.heading.version": "Změnit verzi {mod} ve světě {world}?",
   "mods.plan.changed": "Plán se od zobrazení změnil, protože se změnily mody světa {world} nebo portál modů. Nic se nezměnilo. Toto je nový plán; je třeba ho zkontrolovat a znovu potvrdit.",
   "mods.plan.retry": "Zkusit znovu",
+  "mods.plan.ask_first": "Foreman nemohl ověřit, že byl tento plán otevřen z jeho vlastních stránek, proto ho zatím nesestavil ani se nedotázal portálu modů. Nic se nezměnilo. Plán se zobrazí po volbě „Zobrazit plán“.",
+  "mods.plan.show": "Zobrazit plán",
   "mods.plan.back": "Zpět k modům",
   "mods.plan.cancel": "Zrušit, nic neměnit",
   "mods.plan.conflicts": {
@@ -430,7 +432,6 @@
     "few": "Plán aktualizován: má {count} konflikty, a proto ho nelze použít.",
     "other": "Plán aktualizován: má {count} konfliktů, a proto ho nelze použít."
   },
-  "mods.error.cross_site": "Tento plán byl otevřen z jiného webu, proto ho Foreman nesestavil. Nic se nezměnilo. Plán se zobrazí po volbě „Zkusit znovu“.",
   "mods.built_in.line": "Vestavěné, verze {version}: {mods}.",
   "mods.built_in.line_on": "Vestavěné, verze {version}: {mods}. Space Age je zapnutý, takže jsou zapnuté všechny.",
   "mods.built_in.line_off": "Vestavěné, verze {version}: {mods}. Space Age je vypnutý, takže {off} jsou vypnuté.",

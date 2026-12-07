@@ -224,6 +224,8 @@
   "mods.plan.heading.version": "Die Version von {mod} in {world} ändern?",
   "mods.plan.changed": "Der Plan hat sich geändert, seit du ihn gesehen hast, weil sich die Mods von {world} oder das Mod-Portal geändert haben. Es wurde nichts geändert. Das ist der neue Plan; prüfe ihn und bestätige dann erneut.",
   "mods.plan.retry": "Erneut versuchen",
+  "mods.plan.ask_first": "Foreman konnte nicht feststellen, dass dieser Plan von seinen eigenen Seiten aus geöffnet wurde, deshalb hat es ihn noch nicht berechnet und das Mod-Portal nicht gefragt. Es wurde nichts geändert. Wähle „Plan anzeigen“, um ihn zu sehen.",
+  "mods.plan.show": "Plan anzeigen",
   "mods.plan.back": "Zurück zu den Mods",
   "mods.plan.cancel": "Abbrechen, nichts ändern",
   "mods.plan.conflicts": {
@@ -396,7 +398,6 @@
     "one": "Plan aktualisiert: Er hat einen Konflikt und kann deshalb nicht angewendet werden.",
     "other": "Plan aktualisiert: Er hat {count} Konflikte und kann deshalb nicht angewendet werden."
   },
-  "mods.error.cross_site": "Dieser Plan wurde von einer anderen Website aus geöffnet, deshalb hat Foreman ihn nicht berechnet. Es wurde nichts geändert. Wähle „Erneut versuchen“, um den Plan zu sehen.",
   "mods.built_in.line": "Eingebaut, Version {version}: {mods}.",
   "mods.built_in.line_on": "Eingebaut, Version {version}: {mods}. Space Age ist aktiviert, deshalb sind alle aktiviert.",
   "mods.built_in.line_off": "Eingebaut, Version {version}: {mods}. Space Age ist deaktiviert, deshalb sind {off} deaktiviert.",
