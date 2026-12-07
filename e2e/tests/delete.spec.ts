@@ -290,3 +290,35 @@ test("the world list links to the deleted worlds", async ({ page, foreman }) => 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Deleted worlds");
   await checkPage(page);
 });
+
+// DESIGN 4 and 7.4: below 22.4rem (358 px) the Danger zone lies flat like the plate
+// above it, no fill and 16 px under its top rule, and keeps its red rule;
+// in forced colours the deletable one has a 4 px top border for its stripe.
+test("below 360 px the Danger zone lies flat like its neighbours, and forced colours keep its marker", async ({ page, foreman }) => {
+  await createAdmin(page);
+  seedPair(foreman);
+  const look = (sel: string) =>
+    page.locator(sel).evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { padding: cs.padding, background: cs.backgroundColor, top: cs.borderTopWidth, side: cs.borderLeftWidth, rule: cs.borderTopColor };
+    });
+  const viewport = page.viewportSize()!;
+  for (const width of [320, 358]) {
+    await page.setViewportSize({ width, height: viewport.height });
+    for (const id of ["family-base", "base"]) {
+      await page.goto(`/worlds/${id}`);
+      const zone = await look("main > .danger-zone");
+      const neighbour = await look(".world-manage");
+      expect({ ...zone, rule: undefined }, `${width} ${id}`).toEqual({ ...neighbour, rule: undefined });
+      expect(zone, `${width} ${id}`).toMatchObject({ padding: "16px 0px 0px", background: "rgba(0, 0, 0, 0)", top: "1px", side: "0px" });
+      expect(zone.rule, `${width} ${id}: the red rule`).not.toBe(neighbour.rule);
+    }
+  }
+  await page.setViewportSize(viewport);
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/worlds/family-base");
+  expect((await look("main > .danger-zone")).top, "deletable, forced colours").toBe("4px");
+  await page.goto("/worlds/base");
+  expect((await look("main > .danger-zone")).top, "blocked, forced colours").toBe("1px");
+  await page.emulateMedia({ forcedColors: "none" });
+});

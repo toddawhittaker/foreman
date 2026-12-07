@@ -501,7 +501,8 @@ shadows are decoration only. A group inside a long form, such as a
 settings fieldset, has a 1 px `line` above it instead of a box. Below
 22.4rem (a 320 px phone) a plate gives up its frame and its padding: it
 becomes a flat section with a 1 px `line` rule above it and `--space-4`
-under the rule, so the content keeps its width. The space under a
+under the rule, so the content keeps its width. The sign-in, set-up and
+signed-out cards are the exception: they keep their frame (8.1). The space under a
 section's `h2` is `--space-2`, closer than the content's own parts, which
 use `--space-3` or `--space-4`. A confirmation box is a card with a red
 frame (7.4).
@@ -1773,8 +1774,8 @@ the list, and its toast links to the world.
 Rules:
 
 - The box is a section drawn as a card with a red frame: background
-  `surface`, a 1px `danger` border, a 6 px hazard stripe of `danger` and `danger-bg`
-  across its top (in forced colours a 4 px top border instead), `--radius-lg`,
+  `surface`, a 1px `danger` border, an 8 px hazard stripe of `hazard`
+  yellow and `hazard-ink` black across its top (in forced colours a 4 px top border instead), `--radius-lg`,
   `--shadow-card`, padding `max(var(--space-4), var(--card-pad))`, a grid
   with `gap: var(--space-3)`. It carries no landmark name of its own, so it
   does not repeat the `h1`. The hazard stripe is kept for confirmations
@@ -1840,9 +1841,12 @@ zone, set apart from the safe actions above it: what takes the world out
 of use or destroys it. It is a card of setting rows on `surface` with a
 1 px `danger` edge and its row headings in `danger-text`, whether or not
 its actions can be taken now: a lighter fill read as disabled rather than
-dangerous. While the world can be deleted, a 6 px hazard stripe of
-`danger` and `danger-bg` also crosses its top (in forced colours a 4 px
-top border); while it cannot, there is no stripe. Its rows are
+dangerous. While the world can be deleted, an 8 px hazard stripe of
+`hazard` yellow and `hazard-ink` black also crosses its top (in forced
+colours a 4 px top border); while it cannot, there is no stripe. Below
+22.4rem it lies flat like every plate (4, "Depth"): no fill, `--space-4`
+under its top rule, which stays `danger`, and the stripe, when shown,
+lies over that rule. Its rows are
 Archive world (when the world is not archived, newer or unreadable; on
 the active world its line gives the reason and offers a "Switch world"
 link to the Worlds list in place of the button) and Delete world (one
