@@ -4079,7 +4079,12 @@ is scaled to 64 pixels, or 128 for a star map icon, and written as a new
 PNG, so no byte of the zip's file reaches the browser; the new pictures are
 kept in memory, at most 8 MiB in all. A folder (unzipped) mod is not read.
 A refused or missing icon is a plain 404 and the page shows the object's
-name. Planet, control and resource names must match `^[a-z0-9_-]{1,64}$`; one
+name. The 404 is remembered for one minute, at most 1,024 of them, by the
+world's run, the mod and its version, the file's path in the zip and the
+sizes read and made, so another site's page that asks again and again for
+a failing icon gets the 404 at once and Foreman does not read up to 8 MiB
+of the zip each time. A failure of Foreman's own (a 500) is not
+remembered. Planet, control and resource names must match `^[a-z0-9_-]{1,64}$`; one
 that does not is left out, and the page gives how many were. A control
 with an unknown category or an over-long order is left out. A planet's
 own default for a control is kept only when it is a finite number from 0
@@ -4150,7 +4155,18 @@ read only by a post, from the page's script as it loads or from the
 no-script button (5.6, 9.6). The page posts as it loads only when its
 GET has a `Sec-Fetch-Site` of `same-origin` or `none`, or has none and
 carries `HX-Request`; otherwise it waits for the button. The mods review
-page follows the same rule before it asks the mod portal (14.10). (P0)
+page follows the same rule before it asks the mod portal (14.10).
+These GET routes are gated against cross-site requests, and no others:
+the mod settings editor (`/worlds/{id}/mods/settings`) and Generate's mod
+settings step (`/worlds/{id}/new-map/mod-settings`) answer 403, with a
+link to the same address, unless `Sec-Fetch-Site` is `same-origin`,
+`none` or absent; the check is an allow-list, so a value a future browser
+adds is refused too. Those two pages, Generate's map step
+(`/worlds/{id}/new-map`) and the mods review page
+(`/worlds/{id}/mods/plan`) start their costly work only under the rule
+above. Every other GET, `/worlds/{id}/mods`, `/worlds/{id}/mods/status`
+and `/worlds/{id}/mods/search` included, is not gated; 14.10 says what
+another site can make those three do. (P0)
 
 14.8. **Secrets** (the RCON password, the portal token, the OIDC client
 secret, the game password, the factorio.com `username`, `password` and
@@ -4284,12 +4300,24 @@ neither header, gets the page with a "Show the plan" button and asks the
 portal nothing and keeps no draft until the button is pressed. The button
 posts the address's query (at most 512 bytes) to
 `/worlds/{id}/mods/plan/open`, a post that the cross-origin check lets
+<<<<<<< HEAD
 through only from Foreman's own pages. Foreman's own ways into the plan
 go with htmx when script runs, so over plain HTTP they reach it without
 the button: a link asks for the plan with `hx-get`, swaps its `<main>` in
 and puts its address in the bar; a post that opens the plan is sent in
 place and answered with `HX-Location`. Without script they are plain
 links and posts and land on the button.
+=======
+through only from Foreman's own pages.
+I leave `GET /worlds/{id}/mods/search`, `GET /worlds/{id}/mods/status`
+and `GET /worlds/{id}/mods` ungated, as an accepted bound. Another site's
+page can make a signed-in browser send them, so it can make Foreman run
+one portal search, or work out the Mods panel's plan for the admin's
+saved picks, per request. They store nothing and keep no draft, and the
+portal limits above still hold. Gating them would put a button on the
+Mods tab for anyone on plain HTTP, where a browser sends no
+`Sec-Fetch-Site`.
+>>>>>>> origin/epic/fix-last-seven
 The OIDC provider (12.7) is the one other address Foreman calls, and only
 when someone signs in. Its calls take at most 10 seconds, follow no
 redirects, and read at most 64 KiB (the discovery document) or 1 MiB (the

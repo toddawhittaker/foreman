@@ -17,14 +17,15 @@ import (
 // SPEC 14.3, 14.7: reading the mod settings form can start a game run, so
 // another site's page may not make a signed-in browser open the editor,
 // nor step 3 of the guided Generate. The refusal starts no run, says why,
-// and offers this site's own link to try again.
+// and offers this site's own link to try again. The check is an allow-list,
+// so a Sec-Fetch-Site value no browser sends today is refused too.
 func TestModSettingsRefuseAnotherSite(t *testing.T) {
 	g := newModsRig(t, false)
 	id := g.world20("Base", "fmtest_1.0.0")
 	flow := g.flowWorld()
 	runs := countSettingRuns(t, g, id, flow)
 	for _, p := range []string{modSettingsEditPath(id), flowModSettingsPath(flow)} {
-		for _, site := range []string{"cross-site", "same-site"} {
+		for _, site := range []string{"cross-site", "same-site", "cross-origin-someday"} {
 			rep := g.do(http.MethodGet, p, nil, http.Header{"Cookie": {g.cookie.String()}, "Sec-Fetch-Site": {site}})
 			if rep.StatusCode != http.StatusForbidden {
 				t.Errorf("%s from %s: %d, want 403", p, site, rep.StatusCode)
