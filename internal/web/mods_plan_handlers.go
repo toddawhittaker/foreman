@@ -431,10 +431,8 @@ func offerFacts(f ModFacts, m modportal.Mod, p ModPlanPage, installed bool) ModF
 		want = p.Plan.Changes[c].To
 	}
 	if !installed && want == "" {
-		for _, r := range m.Releases {
-			if r.FactorioVersion == p.Line() && (want == "" || world.CompareVersions(r.Version, want) > 0) {
-				want = r.Version
-			}
+		if r := m.Newest(p.Line(), nil); r != nil {
+			want = r.Version
 		}
 	}
 	f.Version = want

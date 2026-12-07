@@ -291,11 +291,8 @@ func (p *Planner) Status(ctx context.Context, worldID string) (Status, error) {
 	enabled := checkable(w.Mods)
 	st := Status{Updates: updates(enabled, results, line), Flags: flags(enabled, results, line), Changeable: map[string]string{}, Installed: w.Mods}
 	for _, m := range portal {
-		for _, rel := range results[m.Name].Mod.Releases {
-			if rel.FactorioVersion == line && rel.Version != m.Version {
-				st.Changeable[m.Name] = m.Version
-				break
-			}
+		if results[m.Name].Mod.Newest(line, func(v string) bool { return v != m.Version }) != nil {
+			st.Changeable[m.Name] = m.Version
 		}
 	}
 	return st, nil
@@ -309,8 +306,8 @@ func updates(mods []world.InstalledMod, results map[string]modportal.ModResult, 
 		if r.Err != nil {
 			continue // not on the portal; fetch returns any other error
 		}
-		if to := newestOnLine(r.Mod, line); to != "" && world.CompareVersions(to, m.Version) > 0 {
-			out = append(out, Update{Name: m.Name, From: m.Version, To: to})
+		if rel := r.Mod.Newest(line, nil); rel != nil && world.CompareVersions(rel.Version, m.Version) > 0 {
+			out = append(out, Update{Name: m.Name, From: m.Version, To: rel.Version})
 		}
 	}
 	return out
@@ -342,14 +339,4 @@ func (p *Planner) fetch(ctx context.Context, mods []world.InstalledMod) (map[str
 		}
 	}
 	return results, nil
-}
-
-func newestOnLine(m modportal.Mod, line string) string {
-	newest := ""
-	for _, rel := range m.Releases {
-		if rel.FactorioVersion == line && (newest == "" || world.CompareVersions(rel.Version, newest) > 0) {
-			newest = rel.Version
-		}
-	}
-	return newest
 }

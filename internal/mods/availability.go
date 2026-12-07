@@ -75,7 +75,10 @@ func flags(mods []world.InstalledMod, results map[string]modportal.ModResult, li
 		}
 		if findRelease(&r.Mod, m.Version, "") == nil {
 			gone := f
-			gone.Code, gone.Severity, gone.Update = FlagVersionGone, SevError, newestOnLine(r.Mod, line)
+			gone.Code, gone.Severity = FlagVersionGone, SevError
+			if rel := r.Mod.Newest(line, nil); rel != nil {
+				gone.Update = rel.Version
+			}
 			out = append(out, gone)
 		}
 		if r.Mod.Deprecated {

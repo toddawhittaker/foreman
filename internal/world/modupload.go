@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/toddawhittaker/foreman/internal/modsettings"
 )
 
 // Refusals of a mod zip (SPEC 9.5, 14.6).
@@ -36,9 +38,6 @@ func (modArchiveError) Is(target error) bool { return target == ErrModZip }
 const maxModExpanded = 2 * MaxModZip
 
 var modVersionRE = regexp.MustCompile(`^\d+(\.\d+){1,3}$`)
-
-// maxModNameLen keeps <name>_<version>.zip inside a file name's 255 bytes.
-const maxModNameLen = 200
 
 // ReadModZip reads the info.json of the mod zip at path, such as an
 // uploaded or downloaded file, and refuses one Foreman cannot name safely
@@ -174,18 +173,5 @@ func ModFileName(info ModInfo) string {
 
 // ValidModName refuses a name that could leave the mods folder, hide
 // itself, look like a leftover of an interrupted write, or carry control
-// characters.
-func ValidModName(name string) bool {
-	if name == "" || len(name) > maxModNameLen || strings.HasPrefix(name, ".") {
-		return false
-	}
-	if strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
-		return false
-	}
-	for _, r := range name {
-		if unicode.IsControl(r) || r == unicode.ReplacementChar {
-			return false
-		}
-	}
-	return true
-}
+// characters. The rule is modsettings.ValidModName.
+func ValidModName(name string) bool { return modsettings.ValidModName(name) }
