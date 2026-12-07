@@ -228,7 +228,7 @@ func TestUserKeyMatchesTheStoresNameRule(t *testing.T) {
 			t.Errorf("%q and %q should share a key", p[0], p[1])
 		}
 	}
-	for _, p := range [][2]string{{"kate", "katie"}, {"émile", "emile"}} {
+	for _, p := range [][2]string{{"kate", "katie"}, {"émile", "emile"}, {"ſam", "sam"}} {
 		if userKey(p[0]) == userKey(p[1]) {
 			t.Errorf("%q and %q must not share a key", p[0], p[1])
 		}

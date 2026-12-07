@@ -345,3 +345,41 @@ func TestUserByUsernameFoldsLikeUniqueness(t *testing.T) {
 		t.Errorf("UserByUsername(emile) found %v, err %v; want none", found, err)
 	}
 }
+
+// A non-ASCII letter that folds to an ASCII one (the long s) does not make
+// a name match an ASCII name, so "ſam" can never sign in as "sam" (SPEC
+// 12.12).
+func TestLongSDoesNotMatchAnASCIIName(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	if _, err := s.CreateUser(ctx, "sam", "h", t0); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := s.UserByUsername(ctx, "ſam"); err != nil || found {
+		t.Errorf("UserByUsername(ſam) found %v, err %v; want none", found, err)
+	}
+	if NameKey("ſam") == NameKey("sam") || NameKey("SAM") != NameKey("sam") {
+		t.Error("NameKey must keep ſam apart from sam and join SAM with sam")
+	}
+}
+
+// A database from before names were folded can hold two users whose names
+// fold together. A name that matches neither exactly (here the NFD form)
+// finds no one: it fails with ErrAmbiguousName instead of signing in as
+// either.
+func TestTwoFoldedMatchesAreRefused(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	for _, name := range []string{"Émile", "émile"} {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO users (username, password_hash, role, created_at) VALUES (?, 'h', 'admin', 5)`, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := s.UserByUsername(ctx, "E\u0301mile"); !errors.Is(err, ErrAmbiguousName) {
+		t.Errorf("UserByUsername(NFD Émile) err = %v, want ErrAmbiguousName", err)
+	}
+	// An exact match still finds its own user.
+	if u, found, err := s.UserByUsername(ctx, "émile"); err != nil || !found || u.Username != "émile" {
+		t.Errorf("UserByUsername(émile) = %+v, %v, %v", u, found, err)
+	}
+}

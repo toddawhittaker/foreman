@@ -6,9 +6,8 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
-	"golang.org/x/text/unicode/norm"
+	"github.com/toddawhittaker/foreman/internal/store"
 )
 
 // Limits for failed sign-ins (SPEC 12.4).
@@ -45,22 +44,10 @@ func newLimiter(now func() time.Time, maxEntries int) *Limiter {
 	}
 }
 
-// userKey puts a name in NFC and maps each letter to one member of its
-// simple case-folding orbit, so two names share a key exactly when the
-// store treats them as the same user (NFC, then strings.EqualFold; SPEC
-// 12.12). Names the database keeps apart never share a key, and one user
-// cannot dodge the per-name limit with another case of the same letters.
+// userKey is the store's NameKey of the trimmed name, so two names share
+// a failure count exactly when they name one user (SPEC 12.11, 12.12).
 func userKey(username string) string {
-	return strings.Map(foldRune, norm.NFC.String(strings.TrimSpace(username)))
-}
-
-// foldRune is the smallest rune in r's simple case-folding orbit.
-func foldRune(r rune) rune {
-	least := r
-	for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
-		least = min(least, f)
-	}
-	return least
+	return store.NameKey(strings.TrimSpace(username))
 }
 
 // addrKey groups IPv6 clients by their /64, since one host usually holds

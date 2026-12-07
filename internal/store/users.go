@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 	"modernc.org/sqlite"
@@ -33,6 +35,11 @@ var ErrAdminExists = errors.New("store: an admin already exists")
 
 // ErrUsernameTaken is returned when a username is already in use, ignoring case.
 var ErrUsernameTaken = errors.New("store: username taken")
+
+// ErrAmbiguousName is returned when two users' names are the same under
+// NameKey, which only a database from before names were folded can hold.
+// Nobody signs in under such a name until an admin renames one of them.
+var ErrAmbiguousName = errors.New("store: two users share this name")
 
 // ErrNotLinkable is returned by LinkOIDC when the user has a password or
 // is already linked (SPEC 12.7).
@@ -135,12 +142,34 @@ func nameFree(ctx context.Context, tx *sql.Tx, name string, except int64) error 
 	return nil
 }
 
-// sameName reports whether two usernames name one user: equal under
-// Unicode case folding of their NFC forms (SPEC 12.12). Uniqueness and
-// lookup by name both use it, so a name refused as taken always finds the
-// user who has it.
+// sameName reports whether two usernames name one user: their NameKeys
+// are equal (SPEC 12.12). Uniqueness and lookup by name both use it, so a
+// name refused as taken always finds the user who has it.
 func sameName(a, b string) bool {
-	return strings.EqualFold(norm.NFC.String(a), norm.NFC.String(b))
+	return NameKey(a) == NameKey(b)
+}
+
+// NameKey is the form two usernames share exactly when they name one user:
+// NFC, then each letter mapped to one member of its simple case-folding
+// orbit. A letter folds only to letters on its own side of ASCII, so a
+// non-ASCII letter that folds to an ASCII one (the long s, ſ) never makes
+// a name match an ASCII name: "ſam" is not "sam" (SPEC 12.12). The sign-in
+// limiter keys its per-name counts by it too.
+func NameKey(name string) string {
+	return strings.Map(foldRune, norm.NFC.String(name))
+}
+
+// foldRune is the smallest rune in r's simple case-folding orbit that is
+// on the same side of ASCII as r.
+func foldRune(r rune) rune {
+	ascii := r < utf8.RuneSelf
+	least := r
+	for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+		if (f < utf8.RuneSelf) == ascii {
+			least = min(least, f)
+		}
+	}
+	return least
 }
 
 // userIDByName finds the id of a user other than except whose name is the
@@ -148,7 +177,7 @@ func sameName(a, b string) bool {
 // name is cheap.
 func userIDByName(ctx context.Context, q interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}, what, name string, except int64) (id int64, found bool, err error) {
+}, what, name string, except int64) (match int64, found bool, err error) {
 	rows, err := q.QueryContext(ctx, "SELECT id, username FROM users WHERE id <> ?", except)
 	if err != nil {
 		return 0, false, fmt.Errorf("%s: %w", what, err)
@@ -159,18 +188,27 @@ func userIDByName(ctx context.Context, q interface {
 		}
 	}()
 	for rows.Next() {
-		var have string
+		var (
+			id   int64
+			have string
+		)
 		if err := rows.Scan(&id, &have); err != nil {
 			return 0, false, fmt.Errorf("%s: %w", what, err)
 		}
-		if sameName(have, name) {
-			return id, true, nil
+		if !sameName(have, name) {
+			continue
 		}
+		if found {
+			// A database from before names were folded can hold two such
+			// users; picking one could sign a person in as the other.
+			return 0, false, fmt.Errorf("%s: %w", what, ErrAmbiguousName)
+		}
+		match, found = id, true
 	}
 	if err := rows.Err(); err != nil {
 		return 0, false, fmt.Errorf("%s: %w", what, err)
 	}
-	return 0, false, nil
+	return match, found, nil
 }
 
 // UserByUsername finds a user by name under sameName, the rule uniqueness
