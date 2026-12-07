@@ -510,7 +510,7 @@ func (s *Scheduler) wait(ctx context.Context, first bool) time.Duration {
 		s.mu.Unlock()
 		return pollIdle
 	}
-	busy := st.Operation != nil && !st.Operation.Done
+	busy := st.Operation.Running()
 	names, err := s.online(ctx, id)
 	now := s.cfg.Now()
 	s.mu.Lock()

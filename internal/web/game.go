@@ -464,7 +464,7 @@ func (s *server) activeWorld(ctx context.Context) (world.Summary, bool, error) {
 func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Status) ServerPage {
 	p := ServerPage{World: sum, HasWorld: true, Status: st, Now: s.now(), JoinAddress: s.joinAddress(), StopSeconds: s.stopSeconds(ctx)}
 	p.Result, p.HaveResult = s.runs.result(sum.ID)
-	if p.HaveResult && st.Operation != nil && !st.Operation.Done {
+	if p.HaveResult && st.Operation.Running() {
 		// A result is stored only after its operation ended, so a status read
 		// before that, which still shows it running, is stale (SPEC 17.7): read it
 		// again, or the page would say Done with no way back.

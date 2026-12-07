@@ -125,7 +125,7 @@ func (c *Controller) planSwitch(ctx context.Context, from, to string, portal boo
 		return SwitchPlan{}, errArchived()
 	}
 	cur, next := c.Status(from), c.Status(to)
-	if busy(cur.Operation) || busy(next.Operation) {
+	if cur.Operation.Running() || next.Operation.Running() {
 		return SwitchPlan{}, ErrSwitchBusy
 	}
 	var plan SwitchPlan
@@ -168,8 +168,6 @@ func (c *Controller) planSwitch(ctx context.Context, from, to string, portal boo
 	}
 	return plan, nil
 }
-
-func busy(op *Operation) bool { return op != nil && !op.Done }
 
 // switchSteps lists a switch's steps in the order of SPEC 7.9. A missing
 // image is downloaded first, before the stop, as an update does (SPEC 10.3).

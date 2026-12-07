@@ -1154,7 +1154,7 @@ func (c *Controller) PullImage(ctx context.Context, id string, by Actor) error {
 	}
 	w := c.world(id)
 	w.mu.Lock()
-	if w.download != nil && !w.download.Done {
+	if w.download.Running() {
 		w.mu.Unlock()
 		return ErrDownloading
 	}

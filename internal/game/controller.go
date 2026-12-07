@@ -677,6 +677,10 @@ type Step struct {
 	Until time.Time
 }
 
+// Running reports whether op is an operation still in progress: there is
+// one, and it has not finished. A nil op is none.
+func (op *Operation) Running() bool { return op != nil && !op.Done }
+
 // Operation is a start, stop, restart, restore, switch or image download
 // in progress, or the last one to finish.
 type Operation struct {

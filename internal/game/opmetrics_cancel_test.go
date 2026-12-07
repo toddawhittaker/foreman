@@ -29,3 +29,16 @@ func TestRefusedBeforeOpIsTheOneTest(t *testing.T) {
 		t.Error("a forced stop reads as refused from an action's result")
 	}
 }
+
+// An operation runs while there is one and it has not finished.
+func TestOperationRunning(t *testing.T) {
+	var none *Operation
+	for _, tc := range []struct {
+		op   *Operation
+		want bool
+	}{{none, false}, {&Operation{}, true}, {&Operation{Done: true}, false}} {
+		if got := tc.op.Running(); got != tc.want {
+			t.Errorf("%+v.Running() = %t, want %t", tc.op, got, tc.want)
+		}
+	}
+}

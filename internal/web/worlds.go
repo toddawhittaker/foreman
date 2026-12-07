@@ -369,7 +369,7 @@ func (w worldWork) running() bool { return opRuns(w.op) }
 // its activity block until it ends.
 func (w worldWork) working() bool { return w.running() || w.run.Running }
 
-func opRuns(op *game.Operation) bool { return op != nil && !op.Done }
+func opRuns(op *game.Operation) bool { return op.Running() }
 
 // handleWorlds shows the world list (SPEC 5.4).
 func (s *server) handleWorlds(w http.ResponseWriter, r *http.Request, u store.User) {

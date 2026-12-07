@@ -286,7 +286,7 @@ func busyReason(err error) (i18n.Msg, bool) {
 
 func (s *server) operationRunning(id string) bool {
 	op := s.game.Status(id).Operation
-	return op != nil && !op.Done
+	return op.Running()
 }
 
 // deleteSnapshot deletes one snapshot of a world. The audit entry is

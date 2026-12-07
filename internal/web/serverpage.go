@@ -189,7 +189,7 @@ func (p ServerPage) SavePlayersLink() string { return worldPath(p.World.ID) + "#
 
 // switchOp returns the switch running now, or nil.
 func (p ServerPage) switchOp() *game.SwitchInfo {
-	if o := p.Status.Operation; o != nil && !o.Done {
+	if o := p.Status.Operation; o.Running() {
 		return o.Switch
 	}
 	return nil
@@ -326,7 +326,7 @@ func loadLevel(v float64) string {
 }
 
 // Busy reports whether an operation is running.
-func (p ServerPage) Busy() bool { return p.Status.Operation != nil && !p.Status.Operation.Done }
+func (p ServerPage) Busy() bool { return p.Status.Operation.Running() }
 
 // The actions the page offers in the current state. An action that would
 // be refused is disabled while a transition holds its place, and is
@@ -338,7 +338,7 @@ func (p ServerPage) CanStart() bool {
 
 // downloading reports whether the game image is being downloaded now.
 func (p ServerPage) downloading() bool {
-	return p.Status.Download != nil && !p.Status.Download.Done
+	return p.Status.Download.Running()
 }
 
 // ImageNote says, before any Start, that the world cannot start until its
@@ -1314,7 +1314,7 @@ func (p ServerPage) ScheduleWaiting() bool { return p.scheduleHere(schedule.Phas
 // schedule's, so its step list is headed "Scheduled restart".
 func (p ServerPage) ScheduleCountdown() bool {
 	o := p.Status.Operation
-	return p.scheduleHere(schedule.PhaseCountdown) && o != nil && !o.Done && o.Action == game.AuditRestart
+	return p.scheduleHere(schedule.PhaseCountdown) && o.Running() && o.Action == game.AuditRestart
 }
 
 // ScheduleWait is the waiting note's sentences.
