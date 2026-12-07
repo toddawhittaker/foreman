@@ -726,4 +726,24 @@ td > a:not(.button) {
     background: ButtonText;
   }
 }
+
+/* Icon buttons joined into one bordered group (the large view's zoom). */
+.icon-buttons--joined > .icon-button {
+  border: 0;
+  border-radius: 0;
+}
+
+.icon-buttons--joined > .icon-button + .icon-button {
+  border-inline-start: var(--border-width) solid var(--color-line);
+}
+
+/* An icon button that carries a word: a pill as wide as its text (the large
+   view's Starmap). */
+.icon-button.icon-button--pill {
+  inline-size: auto;
+  padding-inline: var(--space-2);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
 }

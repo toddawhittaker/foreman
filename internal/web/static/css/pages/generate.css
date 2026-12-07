@@ -107,12 +107,6 @@
   padding: 0;
 }
 
-/* While off, only the settings it turns off grey. */
-.autoplace > legend .check {
-  color: var(--color-heading);
-  font-weight: 600;
-}
-
 /* The legend gives the body text back, so the label is the shared check label
    (DESIGN 7.2). */
 .autoplace > legend:has(> .check) {
@@ -212,7 +206,7 @@
     margin-block-end: var(--space-1);
   }
 
-  .js-on .mode-panel details > .field {
+  .js-on #mg-raw-details > div {
     padding-block: var(--space-2);
   }
 
@@ -231,18 +225,18 @@
 
 /* Basics pair up on a wide screen, so the settings start a screen sooner. */
 @container map-section (min-width: 40rem) {
-  :has(> #preset-box + .field) {
+  :has(> #preset-box + div) {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     column-gap: var(--space-5);
     align-items: start;
   }
 
-  :has(> #preset-box + .field) > * {
+  :has(> #preset-box + div) > * {
     grid-column: 1 / -1;
   }
 
   /* Shared rows line up the select and the input (DESIGN 8.6). */
-  :has(> #preset-box + .field) > :is(#preset-box, #preset-box + .field) {
+  :has(> #preset-box + div) > :is(#preset-box, #preset-box + div) {
     grid-column: auto;
     display: grid;
     grid-row: span 6;
@@ -250,48 +244,44 @@
     row-gap: var(--space-2);
   }
 
-  #preset-box > .message {
-    grid-row: 1;
-  }
-
-  #preset-box > .field {
+  #preset-box > div {
     grid-row: 2 / span 5;
     grid-template-rows: subgrid;
   }
 
-  #preset-box > .field > label {
+  #preset-box > div > label {
     grid-row: 1;
   }
 
-  #preset-box + .field > label {
+  #preset-box + div > label {
     grid-row: 2;
   }
 
-  #preset-box + .field > .hint {
+  #preset-box + div > p:first-of-type {
     grid-row: 3;
   }
 
-  #preset-box + .field > .inline-row {
+  #preset-box + div > div {
     grid-row: 4;
   }
 
-  #preset-box + .field > .error {
+  #preset-box + div > p[id$="-error"] {
     grid-row: 5;
   }
 
-  #preset-box > .field > select {
+  #preset-box > div > select {
     grid-row: 3;
   }
 
-  #preset-box > .field > .preset-row {
+  #preset-box > div > .preset-row {
     grid-row: 4;
   }
 
-  :is(#preset-box > .field, #preset-box + .field) > * {
+  :is(#preset-box > div, #preset-box + div) > * {
     align-self: start;
   }
 
-  #preset-box > .field > .error {
+  #preset-box > div > p[id$="-error"] {
     grid-row: 5;
   }
 }
@@ -375,21 +365,12 @@
   grid-column: 1 / -1;
 }
 
-.ms-group .inline-row:not(.field__head) {
-  flex-wrap: nowrap;
-}
-
 .ms-group .inline-row > input {
   flex: 0 1 auto;
 }
 
 .ms-group .field input {
   max-inline-size: calc(12ch + 2 * var(--space-3) + 2 * var(--border-width));
-}
-
-.mode-panel input.mono,
-.mode-panel textarea.mono {
-  font-family: var(--font-mono);
 }
 
 #mg-raw textarea,
@@ -407,7 +388,7 @@
 }
 
 .mapgen-body,
-.mode-panel details > .field {
+#mg-raw-details > div {
   padding-block: var(--space-3);
 }
 
@@ -613,33 +594,6 @@
   visibility: hidden;
 }
 
-/* The redraw's bar keeps its room, idle or not, so a redraw never moves what is
-   under the preview (DESIGN 8.8). */
-:is(.preview-status, .large-view__wait) > .working {
-  flex-wrap: nowrap;
-}
-
-:is(.preview-status, .large-view__wait) .working__bar {
-  flex: 0 1 12rem;
-  min-inline-size: 3rem;
-}
-
-.preview-status .working__text {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.large-view__wait > .working {
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.large-view__wait .working__text {
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* 8.8 The large view: the picture fitted, zoomed and panned with sharp pixels. */
 .large-view {
   container: large-view / inline-size;
@@ -804,14 +758,6 @@ html:has(.large-view[open]) {
 
 .large-view[data-starmap] :is(#large-territories-box, #large-amounts-bar, #large-settings) {
   visibility: hidden;
-}
-
-.icon-button.large-view__to-starmap {
-  inline-size: auto;
-  padding-inline: var(--space-2);
-  border-radius: 999px;
-  font-size: var(--text-sm);
-  white-space: nowrap;
 }
 
 /* Shown on hover or focus; always where there is no hover. */
@@ -1010,7 +956,7 @@ html:has(.large-view[open]) {
   }
 }
 
-.mod-settings.htmx-request .wait {
+.mod-settings.htmx-request .mod-settings-loading {
   display: grid;
 }
 
@@ -1097,7 +1043,7 @@ html:has(.large-view[open]) {
 }
 
 /* One line on a desktop (DESIGN 8.8), so the 60ch measure does not apply. */
-.large-view__head > .hint.large-view__keys {
+.large-view__head > .large-view__keys {
   max-inline-size: 100%;
 }
 
@@ -1380,7 +1326,7 @@ html:has(.large-view[open]) {
   display: none;
 }
 
-.large-view__toast > .icon-button {
+.large-view__toast > #large-amounts-toast-close {
   position: absolute;
   inset-block-start: var(--space-2);
   inset-inline-end: var(--space-2);
@@ -1392,17 +1338,6 @@ html:has(.large-view[open]) {
   inline-size: var(--target-min);
   block-size: var(--target-min);
   margin-inline-start: var(--space-2);
-}
-
-/* Only the room between the arrows: no icon; the edge still marks the tone. */
-@container large-view (max-width: 47.99rem) {
-  .large-view__toast .message {
-    padding-inline-start: var(--space-3);
-  }
-
-  .large-view__toast .message::before {
-    display: none;
-  }
 }
 
 /* SPEC 9.6 */
@@ -1520,11 +1455,11 @@ html:has(.large-view[open]) {
   max-inline-size: 100%;
 }
 
-.picture-actions #preview-chart-offer > .button {
+.picture-actions #preview-chart-offer > #preview-chart-button {
   min-inline-size: 0;
 }
 
-.picture-actions #preview-chart-offer > .tip {
+.picture-actions #preview-chart-offer > :not(#preview-chart-button) {
   flex: none;
 }
 
@@ -1615,7 +1550,7 @@ html:has(.large-view[open]) {
   }
 
   /* Shared rows line up the input and the select (DESIGN 8.6). */
-  .gen-settings > .field:has(#generate-name),
+  .gen-settings > :has(#generate-name),
   .gen-settings > .version-fields {
     grid-column: auto;
     display: grid;
@@ -1632,11 +1567,11 @@ html:has(.large-view[open]) {
     grid-row: 3;
   }
 
-  .gen-settings > .field:has(#generate-name) > .error {
+  .gen-settings > :has(#generate-name) > p[id$="-error"] {
     grid-row: 4;
   }
 
-  .version-fields > .field:has(#generate-version-select) {
+  .version-fields > :has(#generate-version-select) {
     grid-row: 1 / span 3;
     grid-template-rows: subgrid;
   }
@@ -1645,11 +1580,11 @@ html:has(.large-view[open]) {
     grid-row: 2;
   }
 
-  .version-fields > .disclosure {
+  .version-fields > details {
     grid-row: 4;
   }
 
-  .version-fields > .field:has(#generate-space-age) {
+  .version-fields > :has(#generate-space-age) {
     grid-row: 5;
   }
 }
@@ -1676,24 +1611,9 @@ html:has(.large-view[open]) {
     --foot-bar-room: min(11rem, 50dvh);
   }
 
-  /* Three actions stack full width in source order, so no language's label is
-     squeezed (DESIGN 8.6). */
-  .generate > .form-foot {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-
   .generate > .form-foot > :is(a, .flow-back) {
     justify-content: center;
     margin-inline-end: 0;
-  }
-
-  /* The stacked bar would cover the page it serves. */
-  @media (max-height: 30rem) {
-    .generate > .form-foot {
-      position: static;
-    }
   }
 }
 
@@ -1728,7 +1648,7 @@ html:has(.large-view[open]) {
   }
 
   .gen-settings #map-settings,
-  .gen-settings > .field:has(#generate-download),
+  .gen-settings > :has(#generate-download),
   .gen-settings .achievements {
     order: 2;
     /* First in the document but shown under the preview, so anchoring would
@@ -1748,13 +1668,13 @@ html:has(.large-view[open]) {
     visibility: hidden;
   }
 
-  .js-on .step > .field__head {
+  .js-on .step > :first-child {
     flex-wrap: nowrap;
     justify-content: space-between;
   }
 
   /* A single long word is never cut. */
-  .js-on .step > .field__head > label {
+  .js-on .step > :first-child > label {
     min-inline-size: min-content;
     overflow-wrap: normal;
     hyphens: manual;
@@ -1799,7 +1719,7 @@ html:has(.large-view[open]) {
   border-block-end: var(--border-width) solid var(--color-line);
 }
 
-.autoplace--all > .hint {
+.autoplace--all > p {
   grid-column: 1 / -1;
   margin: 0;
 }
@@ -2097,7 +2017,7 @@ html:has(.large-view[open]) > body {
     margin: 0;
   }
 
-  .js-on :is(#map-settings, #large-settings) .autoplace > :is(.autoplace__also, .hint) {
+  .js-on :is(#map-settings, #large-settings) .autoplace > p:is(.autoplace__also, [id$="-hint"]) {
     grid-column: 2 / -1;
     grid-row: 2;
   }
@@ -2110,16 +2030,16 @@ html:has(.large-view[open]) > body {
     row-gap: 0;
   }
 
-  .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head {
+  .js-on :is(#map-settings, #large-settings) .autoplace .step > :first-child {
     display: contents;
   }
 
-  .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > label {
+  .js-on :is(#map-settings, #large-settings) .autoplace .step > :first-child > label {
     grid-row: 1;
     grid-column: 1;
   }
 
-  .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > .tip {
+  .js-on :is(#map-settings, #large-settings) .autoplace .step > :first-child > button {
     grid-row: 1;
     grid-column: 2;
   }
@@ -2128,7 +2048,7 @@ html:has(.large-view[open]) > body {
     grid-row: 2;
   }
 
-  .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > .step__value {
+  .js-on :is(#map-settings, #large-settings) .autoplace .step > :first-child > .step__value {
     grid-row: 3;
     grid-column: 1 / -1;
     margin: 0;
@@ -2165,9 +2085,6 @@ html:has(.large-view[open]) > body {
     grid-column: 1;
   }
 
-  .gen-start > #favorite-chooser > .actions {
-    justify-content: flex-start;
-  }
 
   #main .gen-start > #favorite-chooser > h2 {
     min-block-size: 3rem;
@@ -2184,15 +2101,6 @@ html:has(.large-view[open]) > body {
   .gen-start .gen-settings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-.large-view__zoom > .icon-button {
-  border: 0;
-  border-radius: 0;
-}
-
-.large-view__zoom > .icon-button + .icon-button {
-  border-inline-start: var(--border-width) solid var(--color-line);
 }
 
 

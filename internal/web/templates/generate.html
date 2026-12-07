@@ -51,7 +51,7 @@
   <div class="actions"><a href="{{$.Page.MadeModsPath}}" class="button button--primary" id="generate-made-next">{{t "newmap.step_one.next" "name" .Name}}</a> <a href="{{$.Page.MadeWorldPath}}" id="generate-made-world">{{t "newmap.step_one.to_world" "name" .Name}}</a></div>
 {{template "message-close"}}
 {{- end}}
-<form method="post" action="{{.Path}}" class="panel generate" id="generate-form" novalidate>
+<form method="post" action="{{.Path}}" class="panel generate stack-foot" id="generate-form" novalidate>
   <input type="hidden" name="step_one" value="{{.Form.Token}}">
   {{template "summary" .Problems}}
   <div class="gen-settings">

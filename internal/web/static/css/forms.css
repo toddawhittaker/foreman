@@ -937,4 +937,37 @@ form.setting-rows.setting-rows--flat > .form-foot {
 .inline-row--send > .button {
   flex: none;
 }
+
+/* A check label set in a legend, as strong as a heading (an autoplace
+   control's on/off box). */
+.check.check--strong {
+  color: var(--color-heading);
+  font-weight: 600;
+}
+
+/* A row kept on one line at every width (a map setting's value and unit). */
+.inline-row.inline-row--nowrap {
+  flex-wrap: nowrap;
+}
+
+/* Code-like values in its fields read in the mono face (the map settings). */
+.fields--mono :is(input, textarea).mono {
+  font-family: var(--font-mono);
+}
+
+/* A form whose foot's actions stack full width on a narrow window, in source
+   order (Generate). The stacked bar stops sticking on a short window. */
+@media (max-width: 30rem) {
+  .stack-foot > .form-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  @media (max-height: 30rem) {
+    .stack-foot > .form-foot {
+      position: static;
+    }
+  }
+}
 }

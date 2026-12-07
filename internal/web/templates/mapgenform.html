@@ -139,7 +139,7 @@
 {{define "mapgen-group" -}}
 <fieldset class="autoplace" id="{{.ID}}"{{if .Also}} aria-describedby="{{.ID}}-also"{{end}}>
   {{- with .Toggle}}
-  <legend><input type="hidden" name="{{.Name}}" value="off">{{if .Shared}}<input type="hidden" name="{{.StartName}}" value="{{.StartValue}}">{{end}}<label class="check"><input type="checkbox" id="{{.ID}}" name="{{.Name}}" value="on" data-preset="{{if .Preset}}on{{end}}" data-disables="{{$.ID}}"
+  <legend><input type="hidden" name="{{.Name}}" value="off">{{if .Shared}}<input type="hidden" name="{{.StartName}}" value="{{.StartValue}}">{{end}}<label class="check check--strong"><input type="checkbox" id="{{.ID}}" name="{{.Name}}" value="on" data-preset="{{if .Preset}}on{{end}}" data-disables="{{$.ID}}"
     {{- if .NeedKey}} data-need="{{msg .Need}}" data-need-clear="{{t "mapgen.need.clear" "resource" (msg .Label)}}" data-need-key="{{.NeedKey}}" aria-describedby="{{.ID}}-need"{{end}}{{if .Checked}} checked{{end}}> {{if $.Foreign}}<span translate="no">{{msg .Label}}</span>{{else}}{{msg .Label}}{{end}}</label></legend>
   {{- else}}
   <legend>{{if .Foreign}}<span translate="no">{{msg .Legend}}</span>{{else}}{{msg .Legend}}{{end}}</legend>
@@ -269,7 +269,7 @@
       <label for="{{.ID}}">{{msg .Label}}</label>
       {{- template "tip-button" .Toggletip}}
     </div>
-    <div class="inline-row">
+    <div class="inline-row inline-row--nowrap">
       <input id="{{.ID}}" name="{{.Name}}" type="text" value="{{.Value}}" class="mono" inputmode="decimal" autocomplete="off" spellcheck="false"
         {{- if .Max}} data-min="{{.Min}}" data-max="{{.Max}}"{{end}}{{if .MinField}} data-min-field="{{.MinField}}" data-gap="{{.Gap}}"{{end}}
         data-preset="{{.Preset}}"{{with .Ach}} data-ach="{{.Test}}"{{if .Limit}} data-ach-limit="{{.Limit}}"{{end}} data-ach-reason="{{.Reason}}"{{end}}

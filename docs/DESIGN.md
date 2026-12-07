@@ -5661,6 +5661,16 @@ rule stays in the page part.
 | `.button--float` | buttons | The Console's Jump to newest | Lifted by the pop shadow while not pressed |
 | `.actions--tray` | buttons | A player's actions | Tighter, with block padding, never widening the row |
 | `.count--chip` | buttons | The Mods tab's Update all | The count as a small bordered chip |
+| `.icon-buttons--joined` | buttons | The large view's zoom | Set on the parent: its icon buttons join into one bordered group |
+| `.icon-button--pill` | buttons | The large view's Starmap | An icon button carrying a word, as a pill as wide as its text |
+| `.message-host--compact` | messages | The large view's toast | Set on the parent: a message in a narrow large view drops its icon |
+| `.working-host--bar` | messages | The preview's and the large view's redraw | Set on the parent: the working line keeps one line, the bar giving way first |
+| `.working-host--wrap` | messages | The preview's redraw | Set on the parent: the working words wrap |
+| `.working-host--clip` | messages | The large view's redraw | Set on the parent: the working words end in an ellipsis |
+| `.check--strong` | forms | An autoplace control's on/off box | A check label as strong as a heading |
+| `.inline-row--nowrap` | forms | A map setting's value and unit | One line at every width |
+| `.fields--mono` | forms | The map settings | Set on the parent: its fields of class `mono` read in the mono face |
+| `.stack-foot` | forms | Generate | Set on the form: under 30rem its foot's actions stack full width, and stop sticking on a short window |
 
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
 so:

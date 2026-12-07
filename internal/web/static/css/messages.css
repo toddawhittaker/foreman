@@ -692,4 +692,42 @@ td > .badge {
   max-inline-size: 100%;
   white-space: normal;
 }
+
+/* A message in a narrow host drops its icon (the large view's toast). */
+@container large-view (max-width: 47.99rem) {
+  .message-host--compact .message {
+    padding-inline-start: var(--space-3);
+  }
+
+  .message-host--compact .message::before {
+    display: none;
+  }
+}
+
+/* Where the working line sits in a row: one line, the bar giving way first
+   (the preview's and the large view's redraw). */
+.working-host--bar > .working {
+  flex-wrap: nowrap;
+}
+
+.working-host--bar .working__bar {
+  flex: 0 1 12rem;
+  min-inline-size: 3rem;
+}
+
+.working-host--wrap .working__text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.working-host--clip > .working {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.working-host--clip .working__text {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 }
