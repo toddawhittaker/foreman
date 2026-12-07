@@ -312,13 +312,16 @@ type Controller struct {
 	// has let go of the world's lock, before it is no longer asked (see
 	// releaseStart). Only tests set it, to hold the start there.
 	beforeStartReleased func()
+	// afterStartLaunched runs once a start's game answers over RCON and
+	// the start is marked over, before it returns (see startLaunched).
+	// Only tests set it, to hold the start there.
+	afterStartLaunched func()
 	// stopWaitsOnStart runs as a stop waits for a start that is over to be
 	// released (see lockForStop). Only tests set it.
 	stopWaitsOnStart func()
-	// stopEndsStart runs once a stop that took the world's lock before a
-	// start did has ended that start and let go of w.mu, before it waits
-	// for the start to return (see lockForStop). Only tests set it, to let
-	// the start try the lock then.
+	// stopEndsStart runs once a stop has ended a start and let go of w.mu,
+	// before it waits for the start to return (see lockForStop). Only
+	// tests set it, to let a start that has not taken the lock try it then.
 	stopEndsStart func()
 	// crashSettle is how long a crash event waits for its reason to reach
 	// the log; zero means two polls.
