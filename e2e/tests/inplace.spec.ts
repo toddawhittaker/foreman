@@ -2,6 +2,7 @@ import { test, expect, checkPage, createAdmin, seedWorld, seedSecond, redrawn, i
 import type { Page } from "@playwright/test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { expectBusy, expectIdle } from "./busy.js";
 
 // A form whose answer is its own page swaps <main> in place (swap.js): no
 // reload, no new history entry, the toasts on screen stay, a refusal shows
@@ -792,19 +793,33 @@ test("under reduced motion a busy button's ring stands still beside its words", 
   await swapped;
 });
 
-test("the pressed button is busy while the rename runs, and stays enabled", async ({ page, foreman }) => {
+test("the pressed button is busy while the rename runs, keeps focus, and a second press sends nothing", async ({ page, foreman }) => {
   await openSecond(page, foreman);
+  let posts = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/worlds/second/rename")) posts++;
+  });
   const release = await holdRename(page);
   await nameField(page).fill("Slow base");
-  const swapped = redrawn(page, "main", () => renameButton(page).click());
-  await expect(renameButton(page)).toHaveAttribute("aria-busy", "true");
-  await expect(renameButton(page)).toBeEnabled();
-  await expect(renameButton(page)).toBeFocused();
+  await renameButton(page).focus();
+  const swapped = redrawn(page, "main", () => page.keyboard.press("Enter"));
+  await expectBusy(renameButton(page), "Rename world");
+  // Pressed again by key, by pointer and by Enter in the field: all dropped
+  // before htmx sees them, so not even the busy toast shows.
+  await page.keyboard.press("Enter");
+  await renameButton(page).click({ force: true });
+  await nameField(page).press("Enter");
+  await renameButton(page).focus();
+  await page.waitForTimeout(300);
+  expect(posts, "the second press is not sent").toBe(1);
+  await expect(page.locator('#toasts > [data-toast-key="swap-busy"]')).toHaveCount(0);
+  await expectBusy(renameButton(page), "Rename world");
   await checkPage(page);
   release();
   await swapped;
   await expect(page.locator("main h1")).toHaveText("Slow base");
-  await expect(renameButton(page)).not.toHaveAttribute("aria-busy", "true");
+  await expectIdle(renameButton(page));
+  expect(posts).toBe(1);
 });
 
 test("a rename that gets no answer shows the error toast and changes nothing", async ({ page, foreman }) => {
@@ -822,7 +837,8 @@ test("a rename that gets no answer shows the error toast and changes nothing", a
   await expect(page.locator("#alerts")).toContainText("Foreman's answer did not arrive.");
   await expect(page.locator("main h1")).toHaveText("Second");
   await expect(nameField(page)).toHaveValue("Lost base");
-  await expect(renameButton(page)).not.toHaveAttribute("aria-busy", "true");
+  // The same button, never swapped, is idle again.
+  await expectIdle(renameButton(page));
   expect(await mark(page)).toBe(1);
   expect(posts, "the post is never sent again").toBe(1);
 

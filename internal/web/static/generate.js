@@ -6,9 +6,10 @@
 // when the form is sent. After the settings are redrawn for a new game line,
 // or a preview is made, the change is read out. A form shown again with
 // errors gets focus on its error summary; an old summary is removed when a
-// redraw leaves the form in place. While a preview runs the buttons are
-// marked aria-disabled rather than disabled, so the one the person pressed
-// keeps focus. Leaving with unsaved settings asks first.
+// redraw leaves the form in place. While a preview runs Preview map is busy
+// and the other actions held, never disabled, so the button the person
+// pressed keeps focus (generateshared.js). Leaving with unsaved settings asks
+// first.
 // It starts once the form is in (generateshared.js).
 window.foremanGenerate.whenForm(() => {
   const { setBusy: markBusy, isBusy, refreshPath, requestPath, isRefresh } = window.foremanGenerate;
@@ -681,9 +682,12 @@ window.foremanGenerate.whenForm(() => {
   const actions = "#preview-button, #generate-button, #newmap-save, #generate-default";
   const isPreview = (e) => e.detail.elt && e.detail.elt.id === "preview-button";
 
-  const setBusy = (on) => markBusy(actions, on);
+  // Preview map is busy (swap.js drops a second press) and the other actions
+  // held.
+  const setBusy = (on) => markBusy(actions, on, document.getElementById("preview-button"));
 
-  // A busy button does nothing, and also stops the Enter key's implicit submit.
+  // A held button does nothing either, and that also stops the Enter key's
+  // implicit submit. The real-game picture holds the same buttons.
   document.addEventListener("click", (e) => {
     const button = e.target.closest(actions);
     if (isBusy(button)) {

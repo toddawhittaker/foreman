@@ -135,7 +135,7 @@
 }
 
 .button:disabled,
-.button[aria-disabled="true"],
+.button[aria-disabled="true"]:not([aria-busy="true"]),
 .button:disabled:hover {
   background: transparent;
   color: var(--color-text);
@@ -146,27 +146,14 @@
   transform: none;
 }
 
-/* Busy is not disabled: a turning ring before the words, not unavailable
-   colours. The words stay, so the button still says what is running, and
+/* Busy is not unavailable: a turning ring before the words, in the button's
+   own colours. The words stay, so the button still says what is running, and
    under reduced motion the ring stands still as a three-quarter ring, as the
-   starting badge does (DESIGN 7.1, 7.5, "Motion"). */
-.button[aria-busy="true"],
-.button[aria-busy="true"]:disabled,
-.button[aria-busy="true"]:disabled:hover {
-  opacity: 1;
+   starting badge does (DESIGN 7.1, 7.5, "Motion"). A busy button is
+   aria-disabled too (swap.js), which the unavailable look above leaves out. */
+.button[aria-busy="true"] {
   cursor: progress;
   transform: none;
-}
-
-.button--primary[aria-busy="true"]:disabled {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  border-color: var(--color-primary-edge);
-}
-
-.button:not(.button--primary)[aria-busy="true"]:disabled {
-  background: var(--color-raised);
-  color: var(--color-heading);
 }
 
 /* The ring takes an icon's place and size, so a button with an icon keeps its
@@ -403,8 +390,7 @@ td > a:not(.button) {
 
   .button--primary,
   .button--primary:hover,
-  .button--primary[aria-busy="true"],
-  .button--primary[aria-busy="true"]:disabled {
+  .button--primary[aria-busy="true"] {
     color: ButtonText;
   }
 
