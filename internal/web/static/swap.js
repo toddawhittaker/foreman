@@ -38,12 +38,17 @@
   }
   const failed = () => toast("failed");
 
-  // Busy draws the ring before the words (buttons.css); the button stays
-  // enabled, so it keeps focus. A button with an icon shows the ring in the
+  // One busy shape for every button that waits on a request (DESIGN 7.1),
+  // kept here because every page loads this script: aria-busy draws the ring
+  // before the words (buttons.css) and aria-disabled says the button does
+  // nothing now. It is never disabled, so it keeps focus, and a press on it
+  // while busy is dropped below. A button with an icon shows the ring in the
   // icon's place; one without takes the ring's room from its own padding,
-  // which only the page knows, so its size never changes.
+  // which only the page knows, so its size never changes. Other scripts call
+  // window.foremanBusy(button, on).
   const busyProps = ["--busy-pad-start", "--busy-pad-end", "--busy-gap"];
   function busy(button) {
+    if (button.getAttribute("aria-busy") === "true") return;
     const icon = getComputedStyle(button, "::before").content;
     if (icon === "none" || icon === "normal") {
       const s = getComputedStyle(button);
@@ -53,13 +58,26 @@
       button.setAttribute("data-busy-room", "");
     }
     button.setAttribute("aria-busy", "true");
+    button.setAttribute("aria-disabled", "true");
   }
   function idle(button) {
     button.removeAttribute("aria-busy");
+    button.removeAttribute("aria-disabled");
     button.removeAttribute("data-busy-room");
     for (const p of busyProps) button.style.removeProperty(p);
     if (!button.style.length) button.removeAttribute("style");
   }
+  window.foremanBusy = (button, on) => {
+    if (button) (on ? busy : idle)(button);
+  };
+  // A second press of a busy button, by pointer, key or a field's Enter (the
+  // implicit submit is a click on the form's first button), does nothing: it
+  // is stopped here, before htmx or a page's script sees it.
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest || !e.target.closest('button[aria-busy="true"]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
 
   // One in-place post at a time: a second form's answer would land in the
   // <main> the first one's swap has already replaced, saved but never shown.

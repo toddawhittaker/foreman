@@ -1,5 +1,6 @@
 import { test, expect, checkPage, createAdmin, seedWorld, image21, live, pickLanguage } from "./foreman.js";
 import { openNewMap, newMapPath } from "./newmap.js";
+import { expectBusy, expectIdle } from "./busy.js";
 import type { Page } from "@playwright/test";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -74,16 +75,31 @@ test("step 3 shows the startup settings, and saving one adds the planet it turns
 
   await page.goto(stepPath(id));
   await field.fill("9");
-  // Saving shows its busy state (SPEC 17.19). The first press is stopped at
-  // the window, after the page's own handler has seen it, so the busy state
-  // can be read; the second press saves.
-  await page.evaluate(() => window.addEventListener("submit", (e) => e.preventDefault(), { once: true }));
+  // Saving shows its busy state (SPEC 17.19; DESIGN 7.1). The first press is
+  // stopped at the window, after the page's own handler has seen it, so the
+  // busy state can be read. A second press while busy sends nothing; once the
+  // button is idle again a press saves.
+  await page.evaluate(() => {
+    const w = window as unknown as { __sent: number };
+    w.__sent = 0;
+    window.addEventListener("submit", (e) => {
+      w.__sent++;
+      if (w.__sent === 1) e.preventDefault();
+    });
+  });
+  const sent = () => page.evaluate(() => (window as unknown as { __sent: number }).__sent);
   const save = page.getByRole("button", { name: "Next: Map settings" });
-  await save.click();
-  await expect(save).toBeDisabled();
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await expectBusy(save, "Next: Map settings");
   await expect(page.locator("#flow-modsettings-saving")).toHaveText("Saving the mod settings…");
   await checkPage(page);
-  await save.evaluate((b) => { (b as HTMLButtonElement).disabled = false; });
+  await page.keyboard.press("Enter");
+  await save.click({ force: true });
+  await field.press("Enter");
+  expect(await sent(), "a second press is not sent").toBe(1);
+  await save.evaluate((b) => (window as unknown as { foremanBusy: (b: Element, on: boolean) => void }).foremanBusy(b, false));
+  await expectIdle(save);
   await save.click();
   await expect(page).toHaveURL(newMapPath(id), live);
   await expect(page.locator("#newmap-skipped")).toHaveCount(0);

@@ -1380,26 +1380,29 @@ the block padding is `--space-2` so a two-line label is not cramped.
   and say why in text: "This is the active world. Switch to another world
   before deleting it." Disabled buttons cannot be focused and cannot
   explain themselves.
-- **While a request runs.** A button whose form is swapped in place
-  (SPEC 17.24) stays enabled, so it keeps focus, and gets
-  `aria-busy="true"` (`static/swap.js`), which draws a turning ring
-  (`css/buttons.css`). It keeps its own words; the ring comes before them.
+- **While a request runs.** Every button that waits on a request is busy
+  the same way, through one helper, `window.foremanBusy` in
+  `static/swap.js`, which every page loads: it gets `aria-busy="true"` and
+  `aria-disabled="true"`, never `disabled`, so it keeps focus, and a second
+  press on it, by pointer, key or a field's Enter, sends nothing. The
+  busy look is a turning ring (`css/buttons.css`) in the button's own
+  colours, not the faded unavailable look. It keeps its own words; the
+  ring comes before them.
   A button with an icon shows the ring in the icon's slot. A button
   without one takes the ring's room from its own padding, half from each
   side, so its size never changes and nothing beside it moves. Under
   forced colours the ring is drawn in `ButtonText`; under reduced motion
-  it stops, as a still three-quarter ring (6, "Motion"). A post that runs
-  past a second says "Working" once through `#announcer`, for a screen
-  reader that cannot see the ring; an upload never does, as its drop zone
-  reads its own progress (7.10). Plain posts and the script-driven cases
-  left, such as Generate step 3's Save, keep the older look: htmx sets
-  `disabled` on the button (`hx-disabled-elt="this"`) and its label
-  changes to the present participle ("Starting…"), at the same size. That
-  is the only time a button is disabled. The one
-  exception is a button the person pressed that must keep focus, such as
-  Preview map (8.8): it is marked `aria-disabled="true"` and a click on it
-  does nothing. The second case is "Delete selected" on the Snapshots
-  pages: with script (`ticks.js`) it is disabled until a snapshot is
+  it stops, as a still three-quarter ring (6, "Motion"). A post swapped in
+  place (SPEC 17.24) that runs past a second says "Working" once through
+  `#announcer`, for a screen reader that cannot see the ring; an upload
+  never does, as its drop zone reads its own progress (7.10). Where one
+  request holds a form's other actions too (Preview map, the real-game
+  picture, 8.8), they are `aria-disabled` without the ring, and a press on
+  them does nothing. The mod search's plan forms still let htmx set
+  `disabled` (`hx-disabled-elt`) while a change is added; they are the
+  only buttons left disabled while they wait. Otherwise a button is
+  disabled only for a reason that is not a request, such as "Delete
+  selected" on the Snapshots pages: with script (`ticks.js`) it is disabled until a snapshot is
   ticked; without script it stays enabled and the server says nothing was
   ticked. A disabled button is drawn at half opacity with a not-allowed
   cursor.
