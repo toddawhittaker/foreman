@@ -1390,9 +1390,15 @@ the block padding is `--space-2` so a two-line label is not cramped.
   its page asks for the same with `data-busy` (the Plan panel's); a plain
   post, which loads the page its answer is, is busy from just after its
   submit until that page comes, and idle again if the browser brings the
-  page back from its back-forward cache or the load is stopped. A post
-  whose answer is a file leaves the page as it was, so it is marked
-  `data-download` and is not made busy. The
+  page back from its back-forward cache, the load is stopped, or 15
+  seconds pass, so a browser that does not report a stopped load never
+  keeps a button that cannot be pressed. A post whose answer is a file
+  leaves the page as it was, so it is marked `data-download` and is not
+  made busy; sign-out is marked `data-never-busy`, so it can always be
+  pressed again, as on a shared machine. A link into the mods plan (SPEC
+  14.10, 17.24) waits the same way while the plan loads, and so does a
+  post whose answer sends htmx on to the plan. Every busy button takes
+  the ring, the user menu's theme and language buttons too. The
   busy look is a turning ring (`css/buttons.css`) in the button's own
   colours, not the faded unavailable look. It keeps its own words; the
   ring comes before them.
@@ -1400,10 +1406,11 @@ the block padding is `--space-2` so a two-line label is not cramped.
   without one takes the ring's room from its own padding, half from each
   side, so its size never changes and nothing beside it moves. Under
   forced colours the ring is drawn in `ButtonText`; under reduced motion
-  it stops, as a still three-quarter ring (6, "Motion"). A post swapped in
-  place (SPEC 17.24) that runs past a second says "Working" once through
-  `#announcer`, for a screen reader that cannot see the ring; an upload
-  never does, as its drop zone reads its own progress (7.10). Where one
+  it stops, as a still three-quarter ring (6, "Motion"). A post, swapped
+  in place (SPEC 17.24) or plain, or a link into the plan, that runs past
+  a second says "Working" once through `#announcer`, for a screen reader
+  that cannot see the ring; an upload swapped in place never does, as its
+  drop zone reads its own progress (7.10). Where one
   request holds a form's other actions too (Preview map, the real-game
   picture, 8.8), they are `aria-disabled` without the ring, described by
   the run's status line while held, and a press on them does nothing; so
@@ -2355,7 +2362,9 @@ a page loads in its `scripts` block. The page builds a `DropZone`
   is full and the words become "Checking *name*", said once, while the
   server checks the file before it answers. Under forced colours the bar
   is a `Canvas` track with a `CanvasText` edge and a `Highlight` value.
-  A plain post, such as the Mods page's mod zip upload, has no bar.
+  A plain post, such as the Mods page's mod zip upload, has no bar: its
+  button is busy and says "Working" after a second, as every plain post's
+  does (7.1).
 
 **Where an upload happens.** An upload happens in place, in a drop zone,
 only where its result is used on that page. Otherwise the page links to the

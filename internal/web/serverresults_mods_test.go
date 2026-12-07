@@ -123,13 +123,13 @@ func TestFailedModChangeOnTheServerPage(t *testing.T) {
 	p := serverCase(game.StateRunning, func(p *ServerPage) {
 		p.World.Name = "Base"
 		p.Status.Operation = &game.Operation{Action: game.AuditMods, Done: true, Error: err.Error(), Err: err, Steps: steps}
-		p.Result, p.HaveResult = actionResult{Action: game.AuditMods, Err: err, Mods: modResult{Retry: retry}}, true
+		p.Result, p.HaveResult = actionResult{Action: game.AuditMods, Err: err, Mods: modResult{Retry: retry, RetryPlan: true}}, true
 	})
 	html := controlHTML(t, p)
 	for _, w := range []string{
 		`<span class="ident" translate="no">fp-bad</span> 1.0.0 did not match`,
 		"Nothing was changed, and Base kept running.",
-		`<a href="/worlds/base/mods/plan?kind=install&amp;name=fp-bad" class="button" id="act-fix" hx-get="/worlds/base/mods/plan?kind=install&amp;name=fp-bad" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top" hx-push-url="true">Try again</a>`,
+		`<a href="/worlds/base/mods/plan?kind=install&amp;name=fp-bad" class="button" id="act-fix" hx-get="/worlds/base/mods/plan?kind=install&amp;name=fp-bad" hx-push-url="true" hx-target="body" hx-select="unset" hx-swap="innerHTML show:window:top" data-plan-link>Try again</a>`,
 		`<summary id="act-later-operation">4 later steps were not run.</summary>`,
 	} {
 		if !strings.Contains(html, w) {

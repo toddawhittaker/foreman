@@ -189,7 +189,7 @@
   <div class="actions actions--block plan-panel__go" data-flip="plan-go">
     {{- /* In the guided Generate the step's footer reviews the plan (SPEC 5.6). */}}
     {{- if not .Step}}
-    <a href="{{.ReviewPath}}" class="button button--primary" id="act-review-plan" hx-get="{{.ReviewPath}}" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top" hx-push-url="true">{{if or .Unreachable (not .Count)}}{{t "mods.plan_panel.review_plain"}}{{else}}{{t "mods.plan_panel.review" "count" .Count}}{{end}}</a>
+    <a href="{{.ReviewPath}}" class="button button--primary" id="act-review-plan"{{planLink .ReviewPath}}>{{if or .Unreachable (not .Count)}}{{t "mods.plan_panel.review_plain"}}{{else}}{{t "mods.plan_panel.review" "count" .Count}}{{end}}</a>
     {{- end}}
     {{- /* While a change to the plan is still being worked out, modsearch.js holds Review back and shows this, so Review never opens without the last change. */}}
     <p class="hint plan-panel__wait" id="plan-wait" hidden>{{t "mods.plan_panel.wait"}}</p>

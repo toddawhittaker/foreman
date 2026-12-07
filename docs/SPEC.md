@@ -4310,9 +4310,10 @@ posts the address's query (at most 512 bytes) to
 `/worlds/{id}/mods/plan/open`, a post that the cross-origin check lets
 through only from Foreman's own pages. Foreman's own ways into the plan
 go with htmx when script runs, so over plain HTTP they reach it without
-the button: a link asks for the plan with `hx-get`, swaps its `<main>` in
-and puts its address in the bar; a post that opens the plan is sent in
-place and answered with `HX-Location`. A post that has passed the
+the button: a link asks for the plan with `hx-get`, draws it as the whole
+page, as a load of its address would (16.3), and puts its address in the
+bar; a post that opens the plan is sent in place and answered with
+`HX-Location`, which htmx follows the same way. A post that has passed the
 cross-origin check and sends the person into the plan (Generate's step 1
 from a favorite, an upload of a modded save, the review's own redraw, the
 update of mods the portal no longer offers) keeps the plan's entry in a
@@ -4582,7 +4583,9 @@ A stream for a user signed in by trusted headers ends after 5 minutes and
 reconnects through the proxy, since those headers are checked only when the
 connection opens. A page whose connection stays down for 5 seconds says so
 and tells the user to reload. The status strip, which shows the server's
-state, follows it the same way on every signed-in page. The Server page's
+state, follows it the same way on every signed-in page, including one
+htmx drew whole from a link or brought back with Back or Forward, such as
+the mods plan from the Server page (14.10). The Server page's
 snapshot list is read again when its stream opens, when an operation ends and
 when an action stores its result, not on every status update. (P0)
 
@@ -4919,6 +4922,15 @@ place. (P1)
   account page's save and replace when the page has a way back
   (`return`); and the Mods page's mod zip upload, whose answer is the
   review page.
+- **The mods plan is the one review page reached in place** (#1457).
+  Over plain HTTP the browser marks no request with `Sec-Fetch-Site`, so
+  the plan is worked out at once only for an htmx request (14.10), and a
+  plain post or link into it would land on its "Show the plan" button.
+  So the links into the plan, the posts that open it (a fix's or an
+  offer's post, and the plan's own "Show the plan") and its Try again go
+  with htmx. Each draws the whole page, the top bar, status strip, menus,
+  title and focus as a load of its address draws them, and a link adds a
+  history entry, as a new page should; Try again replaces its own.
 
 ## 18. Epics, in order
 

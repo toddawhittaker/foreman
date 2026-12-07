@@ -7,7 +7,10 @@
 // page, or none at all, shows an error toast and is never sent again.
 // A 200 answer drawn at the post's own address swaps in place as well, so a
 // form whose post draws a different page there, such as a confirm or a
-// review page, must stay a plain form.
+// review page, must stay a plain form; the mods plan, which over plain HTTP
+// needs htmx's request (SPEC 14.10, 17.24), is the exception.
+// A link into the plan (data-plan-link) draws it as the whole page, as a
+// load would (SPEC 16.3), and waits as a button does.
 (() => {
   "use strict";
   const marked = "form[data-in-place], button[data-in-place]";
@@ -15,6 +18,10 @@
   const markedOf = (d) => {
     const el = (d.requestConfig && d.requestConfig.elt) || d.elt;
     return el && el.matches && el.matches(marked) ? el : null;
+  };
+  const planLinkOf = (d) => {
+    const el = (d.requestConfig && d.requestConfig.elt) || d.elt;
+    return el && el.matches && el.matches("a[data-plan-link]") ? el : null;
   };
   // The button pressed: a marked button itself, or the form's submitter,
   // which may sit outside the form and name it with form=.
@@ -72,44 +79,74 @@
   window.foremanBusy = (button, on) => {
     if (button) (on ? busy : idle)(button);
   };
-  // A second press of a busy button, by pointer, key or a field's Enter (the
-  // implicit submit is a click on the form's first button), does nothing: it
-  // is stopped here, before htmx or a page's script sees it, and says so in
-  // the busy toast, so it is neither silent nor unseen.
+  // A second press of a busy button, or of a link into the plan while it
+  // loads, by pointer, key or a field's Enter (the implicit submit is a
+  // click on the form's first button), does nothing: it is stopped here,
+  // before htmx or a page's script sees it, and says so in the busy toast,
+  // so it is neither silent nor unseen.
   document.addEventListener("click", (e) => {
-    if (!e.target.closest || !e.target.closest('button[aria-busy="true"]')) return;
+    if (!e.target.closest || !e.target.closest(':is(button, a[data-plan-link])[aria-busy="true"]')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     sayBusy();
   }, true);
+  // A wait that runs past a second says "Working" once to a screen reader,
+  // which cannot see the busy ring; a quicker one says nothing. The function
+  // it returns ends the wait, and empties the announcer if it was said.
+  function working() {
+    let spoke = false;
+    const slow = setTimeout(() => {
+      spoke = true;
+      window.foremanSay(window.foremanText("common.swap.working"));
+    }, 1000);
+    return () => {
+      clearTimeout(slow);
+      if (spoke) window.foremanSay("");
+      spoke = false;
+    };
+  }
+
   // A plain post, one that loads the page its answer is, keeps its pressed
-  // button busy until that page comes. It is marked just after the submit,
-  // so the press itself still sends, and only when no script stopped the
-  // submit. A page the browser brings back from its back-forward cache is
-  // idle again, and so is one whose load was stopped (Esc, the Stop
-  // button), which the Navigation API reports as a navigateerror. A get,
-  // such as a search, a form htmx sends, and a post whose answer is a file
-  // (data-download), which leaves the page as it is, are left alone.
+  // button busy until that page comes, and says "Working" as an in-place
+  // post does. It is marked just after the submit, so the press itself
+  // still sends, and only when no script stopped the submit. A page the
+  // browser brings back from its back-forward cache is idle again, and so
+  // is one whose load was stopped (Esc, the Stop button), which the
+  // Navigation API reports as a navigateerror; without that API the wait
+  // ends after plainMs all the same, so a stopped load never leaves a
+  // button that cannot be pressed. A get, such as a search, a form htmx
+  // sends, a post whose answer is a file (data-download), which leaves the
+  // page as it is, and sign-out (data-never-busy), which must always work,
+  // as on a shared machine, are left alone.
+  const plainMs = 15000;
   const plainBusy = new Set();
+  let plainQuiet = null;
+  let plainTimer = 0;
   document.addEventListener("submit", (e) => {
     const form = e.target;
     if (e.defaultPrevented || !(form instanceof HTMLFormElement)) return;
     const submitter = e.submitter;
     const method = ((submitter && submitter.getAttribute("formmethod")) || form.getAttribute("method") || "get").toLowerCase();
     const target = (submitter && submitter.getAttribute("formtarget")) || form.getAttribute("target") || "";
-    if (method !== "post" || (target && target !== "_self") || form.matches("[hx-post], [hx-get], [data-download]")) return;
+    if (method !== "post" || (target && target !== "_self") || form.matches("[hx-post], [hx-get], [data-download], [data-never-busy]")) return;
     const button = submitter || form.querySelector('button:not([type]), button[type="submit"]');
     if (!button || button.form !== form) return;
     setTimeout(() => {
       if (e.defaultPrevented) return;
       busy(button);
       plainBusy.add(button);
+      if (!plainQuiet) plainQuiet = working();
+      clearTimeout(plainTimer);
+      plainTimer = setTimeout(plainIdle, plainMs);
     });
   });
-  const plainIdle = () => {
+  function plainIdle() {
     for (const b of plainBusy) idle(b);
     plainBusy.clear();
-  };
+    clearTimeout(plainTimer);
+    if (plainQuiet) plainQuiet();
+    plainQuiet = null;
+  }
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) plainIdle();
   });
@@ -176,9 +213,47 @@
     busyShown = { at: Date.now(), toast: toast("busy") };
   }
   document.addEventListener("htmx:beforeRequest", (e) => {
-    if (!running || !markedOf(e.detail)) return;
+    if (!running || !(markedOf(e.detail) || planLinkOf(e.detail))) return;
     e.preventDefault();
     sayBusy();
+  });
+
+  // A link into the plan waits as an in-place post does: busy, "Working"
+  // after a second, and one at a time with the posts. So does a post whose
+  // answer sends htmx on to the plan with HX-Location: its button stays
+  // busy through htmx's request for the plan (handOver), which htmx makes
+  // at once from <body>. The page is drawn anew when the plan comes; a
+  // request that fails leaves this page as it was, idle again, with the
+  // error toast.
+  let handOver = null;
+  function waitOn(xhr, button, quiet) {
+    running = true;
+    if (button) busy(button);
+    const ended = () => {
+      if (xhr.readyState !== 4) return;
+      xhr.removeEventListener("readystatechange", ended);
+      running = false;
+      if (button) idle(button);
+      quiet();
+      dropBusy();
+    };
+    xhr.addEventListener("readystatechange", ended);
+    xhr.addEventListener("error", failed, { once: true });
+    xhr.addEventListener("timeout", failed, { once: true });
+  }
+  document.addEventListener("htmx:beforeSend", (e) => {
+    const xhr = e.detail.xhr;
+    if (!xhr) return;
+    const link = planLinkOf(e.detail);
+    if (link) {
+      waitOn(xhr, link, working());
+      return;
+    }
+    if (handOver && e.detail.elt === document.body) {
+      const { button, quiet } = handOver;
+      handOver = null;
+      waitOn(xhr, button, quiet);
+    }
   });
   // Sent: htmx fires this right after beforeRequest, once no listener has
   // cancelled the request.
@@ -191,34 +266,40 @@
     // A file field may sit outside its form and name it with form=.
     const form = el.closest("form") || el.form;
     const upload = form && Array.from(form.elements).some((f) => f.type === "file" && f.files && f.files.length);
-    let spoke = false;
-    let slow = 0;
-    const working = () => {
-      if (upload) return;
-      slow = setTimeout(() => {
-        spoke = true;
-        window.foremanSay(window.foremanText("common.swap.working"));
-      }, 1000);
+    let quietNow = () => {};
+    const say = () => {
+      if (!upload) quietNow = working();
     };
-    const quiet = () => {
-      clearTimeout(slow);
-      if (spoke) window.foremanSay("");
-      spoke = false;
-    };
+    const quiet = () => quietNow();
     xhr.foremanLeave = () => {
       running = true;
       if (button) busy(button);
       if (form) form.setAttribute("data-leaving", "");
-      working();
+      say();
       leaving = { button, form, quiet };
     };
     if (button) busy(button);
     const row = (button || el).closest("details[data-keep-open][id]");
     keptRow = row ? row.id : "";
-    working();
+    say();
     const ended = () => {
       if (xhr.readyState !== 4) return;
       xhr.removeEventListener("readystatechange", ended);
+      // Sent on to the plan: the wait goes on through htmx's request for
+      // it, which htmx makes as soon as this answer is read; one it never
+      // makes ends the wait then.
+      if (xhr.status < 300 && xhr.getResponseHeader("HX-Location")) {
+        const h = { button, quiet };
+        handOver = h;
+        setTimeout(() => {
+          if (handOver !== h) return;
+          handOver = null;
+          running = false;
+          if (button) idle(button);
+          quiet();
+        });
+        return;
+      }
       running = false;
       if (button) idle(button);
       quiet();
@@ -359,5 +440,17 @@
     if (!to) return;
     to.focus({ preventScroll: true });
     if (heading) heading.scrollIntoView({ block: "nearest" });
+  });
+
+  // Back or Forward to a page htmx drew, or left for the plan: htmx brings
+  // the whole page back from its history, where it was scrolled, and focus
+  // would be lost with the page it replaced. It starts at the page's
+  // heading, so its name is read, as after a swap, or else at <main>.
+  document.addEventListener("htmx:historyRestore", () => {
+    const main = document.getElementById("main");
+    const heading = document.getElementById("control-heading") || (main && main.querySelector("h1"));
+    if (heading && heading.matches("h1") && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+    const to = heading || main;
+    if (to) to.focus({ preventScroll: true });
   });
 })();

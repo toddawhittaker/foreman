@@ -226,14 +226,21 @@
       else barIs(h);
     }
   });
-  const bar = document.querySelector("body > header.site");
-  // Measured at once too, so the stack's first frame is already in its place
-  // under a bar taller than the 3.5rem guess, as on a phone.
-  if (bar) {
-    barIs(bar.getBoundingClientRect().height);
-    sizes.observe(bar);
-  }
+  // The bar is measured at once too, so the stack's first frame is already
+  // in its place under a bar taller than the 3.5rem guess, as on a phone. A
+  // page htmx draws whole, such as the mods plan from a link, brings a new
+  // bar, which is measured in its turn.
+  let bar = null;
   function watch() {
+    const nextBar = document.querySelector("body > header.site");
+    if (nextBar !== bar) {
+      if (bar) sizes.unobserve(bar);
+      bar = nextBar;
+      if (bar) {
+        barIs(bar.getBoundingClientRect().height);
+        sizes.observe(bar);
+      }
+    }
     const region = document.getElementById("toasts");
     if (region === measured) return;
     if (measured) sizes.unobserve(measured);

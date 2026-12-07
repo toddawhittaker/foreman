@@ -19,12 +19,17 @@ import (
 // Sec-Fetch-Site, so the review page works a plan out at once only for an
 // htmx request; anything else gets its "Show the plan" button. Foreman's
 // own ways into the plan therefore go with htmx when script runs: a link
-// asks for the plan with hx-get, swaps its <main> in and puts its address
-// in the bar; a post that opens the plan is swapped in place and answered
-// with HX-Location, which htmx follows with HX-Request. Without script each
-// is still a plain link or post.
+// asks for the plan with hx-get, draws it as the whole page and puts its
+// address in the bar; a post that opens the plan is swapped in place and
+// answered with HX-Location, which htmx follows with HX-Request. Without
+// script each is still a plain link or post.
 
 var entryTagRe = regexp.MustCompile(`<(a|form)\s[^>]*>`)
+
+// planHrefRe matches a mods plan page's address, or the post that opens
+// one for the mods the portal no longer offers, so a test finds every way
+// into the plan whatever its markup says.
+var planHrefRe = regexp.MustCompile(`^/worlds/[^/?]+/mods/plan(/gone)?(\?|$)`)
 
 // planEntries reads the links and forms of body that open the mods plan:
 // a link's href, a form's action.
@@ -35,9 +40,9 @@ func planEntries(body string) (links, forms []map[string]string) {
 			attrs[a[1]] = html.UnescapeString(a[2])
 		}
 		switch {
-		case m[1] == "a" && isPlanPath(attrs["href"]):
+		case m[1] == "a" && planHrefRe.MatchString(attrs["href"]):
 			links = append(links, attrs)
-		case m[1] == "form" && isPlanPath(attrs["action"]):
+		case m[1] == "form" && planHrefRe.MatchString(attrs["action"]):
 			forms = append(forms, attrs)
 		}
 	}
@@ -52,7 +57,7 @@ func wantPlanEntriesSwap(t *testing.T, name, body string) []string {
 	links, forms := planEntries(body)
 	var hrefs []string
 	for _, a := range links {
-		want := map[string]string{"hx-get": a["href"], "hx-target": "#main", "hx-select": "#main", "hx-swap": planSwap, "hx-push-url": "true"}
+		want := map[string]string{"hx-get": a["href"], "hx-target": "body", "hx-select": "unset", "hx-swap": planSwap, "hx-push-url": "true", "data-plan-link": ""}
 		for k, v := range want {
 			if a[k] != v {
 				t.Errorf("%s: the link to %s has %s=%q, want %q", name, a["href"], k, a[k], v)
@@ -78,11 +83,12 @@ func wantPlanEntriesSwap(t *testing.T, name, body string) []string {
 }
 
 // htmxGet is the request htmx makes for a link of the page at from over
-// plain HTTP: no Sec-Fetch-Site, HX-Request, and <main> as its target.
+// plain HTTP: no Sec-Fetch-Site, HX-Request, and no HX-Target, as its
+// target, <body>, has no id.
 func (g *modsRig) htmxGet(path, from string) *httptest.ResponseRecorder {
 	g.t.Helper()
 	return g.harness.get(path, withCookie(g.cookie), withHeader("HX-Request", "true"),
-		withHeader("HX-Target", "main"), withHeader("HX-Current-URL", "http://example.com"+from))
+		withHeader("HX-Current-URL", "http://example.com"+from))
 }
 
 // wantPlanEntriesReach checks the ways into the plan in body, as
@@ -154,7 +160,7 @@ func TestGoneModsPostOpensThePlanWithHTMX(t *testing.T) {
 	origin := withHeader("Origin", "http://example.com")
 	plain := g.harness.post(gone, url.Values{}, withCookie(g.cookie), origin)
 	to := plain.Header().Get("Location")
-	if plain.Code != http.StatusSeeOther || !isPlanPath(to) {
+	if plain.Code != http.StatusSeeOther || !planHrefRe.MatchString(to) {
 		t.Fatalf("without script: %d to %q, want a 303 to the plan", plain.Code, to)
 	}
 	rec := g.harness.post(gone, url.Values{}, withCookie(g.cookie), origin, withHeader("HX-Request", "true"))
@@ -162,13 +168,13 @@ func TestGoneModsPostOpensThePlanWithHTMX(t *testing.T) {
 	if err := json.Unmarshal([]byte(rec.Header().Get("HX-Location")), &loc); rec.Code != http.StatusOK || err != nil {
 		t.Fatalf("with htmx: %d, HX-Location %q", rec.Code, rec.Header().Get("HX-Location"))
 	}
-	want := map[string]string{"target": "#main", "select": "#main", "swap": planSwap}
+	want := map[string]string{"target": "body", "select": "", "swap": planSwap}
 	for k, v := range want {
 		if loc[k] != v {
 			t.Errorf("HX-Location %s=%q, want %q", k, loc[k], v)
 		}
 	}
-	if !isPlanPath(loc["path"]) || rec.Header().Get("Location") != "" {
+	if !planHrefRe.MatchString(loc["path"]) || rec.Header().Get("Location") != "" {
 		t.Fatalf("HX-Location path %q, Location %q", loc["path"], rec.Header().Get("Location"))
 	}
 	page := g.htmxGet(loc["path"], modsPath(id)).Body.String()
@@ -183,8 +189,8 @@ func TestGoneModsPostOpensThePlanWithHTMX(t *testing.T) {
 func TestPlanOffersGoWithHTMX(t *testing.T) {
 	r := newTestRenderer(t)
 	w := world.Summary{ID: "w1", Name: "Base", GameVersion: v20}
-	sync := &Offer{Path: syncPath("w1"), Label: i18n.M("mods.sync.offer")}
-	gone := &Offer{Path: goneUpdatePath("w1"), Label: i18n.M("mods.plan.button.update", "count", 2), Post: true}
+	sync := syncOffer(world.PreCheck{Problems: []world.Problem{{Kind: world.ProblemModMissing}}}, "w1")
+	gone := &Offer{Path: goneUpdatePath("w1"), Label: i18n.M("mods.plan.button.update", "count", 2), Post: true, Plan: true}
 	cases := []struct {
 		name string
 		page Page
@@ -205,24 +211,6 @@ func TestPlanOffersGoWithHTMX(t *testing.T) {
 	}
 }
 
-func TestIsPlanPath(t *testing.T) {
-	for p, want := range map[string]bool{
-		kindPlanPath("w1", mods.KindUpdate, "a"): true,
-		syncPath("w1"):                           true,
-		goneUpdatePath("w1"):                     true,
-		worldURL(PathModPlan, "w1"):              true,
-		modsPath("w1"):                           false,
-		worldURL(PathModPlanOpen, "w1"):          false,
-		worldURL(PathModPlanRedraw, "w1"):        false,
-		"/worlds//mods/plan":                     false,
-		"%":                                      false,
-	} {
-		if got := isPlanPath(p); got != want {
-			t.Errorf("isPlanPath(%q) = %v, want %v", p, got, want)
-		}
-	}
-}
-
 // WCAG 2.4.3: the plan swapped in from another page's link starts focus at
 // its heading, as a page load would, unless a message takes it; its own
 // upload, which lands on it again, and a redraw keep their focus.
@@ -238,7 +226,7 @@ func TestPlanArrivalFocusesTheHeading(t *testing.T) {
 	if page := g.htmxGet(path, path).Body.String(); strings.Contains(page, head) {
 		t.Error("a request from the plan page itself moves focus to the heading")
 	}
-	retry := g.harness.get(path, withCookie(g.cookie), withHeader("HX-Request", "true"), withHeader("HX-Target", "main"),
+	retry := g.harness.get(path, withCookie(g.cookie), withHeader("HX-Request", "true"),
 		withHeader("HX-Current-URL", "http://example.com"+path), withHeader("HX-Trigger", planRetryID))
 	if !strings.Contains(retry.Body.String(), head) {
 		t.Error("Try again does not move focus to the heading")
@@ -249,5 +237,34 @@ func TestPlanArrivalFocusesTheHeading(t *testing.T) {
 	// A message that takes focus wins over the heading.
 	if (ModPlanPage{Arrived: true, Error: i18n.M("mods.error.portal")}).HeadFocus() {
 		t.Error("the heading takes focus from the error")
+	}
+}
+
+// htmx swaps only a 2xx answer, so a plan htmx draws from another page
+// answers 200 with a conflict or a portal failure, and the whole page says
+// what is wrong; a page load keeps the status that names it (SPEC 9.2,
+// 14.10).
+func TestPlanDrawnByHTMXAnswers200WithAConflictOrAPortalFailure(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("fp-clash", "1.0.0", "! fp-other")
+	g.portal.AddZip("alpha", "1.0.0")
+	id := g.world20("Base", "fp-other_1.0.0")
+	clash := kindPlanPath(id, mods.KindInstall, "fp-clash")
+	if code, _ := g.getStatus(clash); code != http.StatusConflict {
+		t.Fatalf("a page load of a plan with a conflict: %d, want 409", code)
+	}
+	res := g.htmxGet(clash, modsPath(id))
+	if body := res.Body.String(); res.Code != http.StatusOK || !strings.Contains(body, `id="plan-conflicts"`) || !strings.Contains(body, "<body>") {
+		t.Errorf("htmx's request for a plan with a conflict: %d, want 200 and the whole page with the conflict\n%s", res.Code, body)
+	}
+
+	g.portal.FailAPI(http.StatusInternalServerError)
+	failing := kindPlanPath(id, mods.KindInstall, "alpha")
+	if code, _ := g.getStatus(failing); code != http.StatusBadGateway {
+		t.Fatalf("a page load of a plan the portal fails: %d, want 502", code)
+	}
+	res = g.htmxGet(failing, modsPath(id))
+	if body := res.Body.String(); res.Code != http.StatusOK || !strings.Contains(body, `id="plan-error"`) || !strings.Contains(body, `id="plan-retry"`) {
+		t.Errorf("htmx's request for a plan the portal fails: %d, want 200 and the page with its error\n%s", res.Code, body)
 	}
 }

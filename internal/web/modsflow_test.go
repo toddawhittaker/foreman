@@ -320,7 +320,7 @@ func TestStepTwoFooterFollowsThePlan(t *testing.T) {
 
 	g.pick(id, "alpha")
 	body = g.get(modsPath(id))
-	wantIn(t, "plan", plain(body), `<a href="/worlds/`+id+`/mods/plan?kind=install" class="button button--primary" id="flow-next" data-review hx-get="/worlds/`+id+`/mods/plan?kind=install" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top" hx-push-url="true">Next: Review 1 mod</a>`,
+	wantIn(t, "plan", plain(body), `<a href="/worlds/`+id+`/mods/plan?kind=install" class="button button--primary" id="flow-next" data-review hx-get="/worlds/`+id+`/mods/plan?kind=install" hx-push-url="true" hx-target="body" hx-select="unset" hx-swap="innerHTML show:window:top" data-plan-link>Next: Review 1 mod</a>`,
 		`id="plan-wait"`)
 	if strings.Contains(body, `id="act-review-plan"`) {
 		t.Error("step 2 offers the panel's Review as well as the footer's")

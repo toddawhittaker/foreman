@@ -134,18 +134,12 @@ func (s *server) drawPlan(w http.ResponseWriter, r *http.Request, u store.User, 
 	if r.Method == http.MethodPost && isHTMX(r) {
 		w.Header().Set("HX-Replace-Url", p.DraftPath())
 	}
-	// htmx swaps only a 2xx answer, so a plan brought in with htmx from
-	// another page, or by its button, answers 200 even with a conflict or a
-	// portal failure, which the page itself shows.
-	if isHTMX(r) && !planRedraw(r) {
-		s.page(w, r, http.StatusOK, u.Username, p)
-		return
-	}
-	// A redraw of the plan from its own fix or remove link answers 200 even
-	// when it finds a conflict or a portal failure, as htmx swaps only a 2xx
-	// reply, and shows none of the page's one-time toasts.
-	if planRedraw(r) {
-		p.Redraw = true
+	// htmx swaps only a 2xx answer, so a plan htmx draws, from another
+	// page, by its button or as a redraw of its own fix or remove link,
+	// answers 200 even with a conflict or a portal failure, which the page
+	// itself shows. A redraw shows none of the page's one-time toasts.
+	if isHTMX(r) {
+		p.Redraw = planRedraw(r)
 		s.page(w, r, http.StatusOK, u.Username, p)
 		return
 	}
@@ -742,7 +736,7 @@ func (s *server) planOp(p ModPlanPage, f planForm) (op game.ModOp, unused string
 func (p ModPlanPage) shownResult() modResult {
 	shown := modResult{Changes: p.Plan.Changes}
 	if !p.UsesUpload() {
-		shown.Retry = p.DraftPath()
+		shown.Retry, shown.RetryPlan = p.DraftPath(), true
 	}
 	return shown
 }
@@ -818,7 +812,7 @@ func clipSummary(s string) string {
 func syncOffer(check world.PreCheck, id string) *Offer {
 	for _, pr := range check.Problems {
 		if pr.Kind == world.ProblemModMissing || pr.Kind == world.ProblemModDisabled {
-			return &Offer{Path: syncPath(id), Label: i18n.M("mods.sync.offer")}
+			return &Offer{Path: syncPath(id), Label: i18n.M("mods.sync.offer"), Plan: true}
 		}
 	}
 	return nil
