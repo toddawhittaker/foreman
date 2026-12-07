@@ -805,14 +805,14 @@ test("the pressed button is busy while the rename runs, keeps focus, and a secon
   const swapped = redrawn(page, "main", () => page.keyboard.press("Enter"));
   await expectBusy(renameButton(page), "Rename world");
   // Pressed again by key, by pointer and by Enter in the field: all dropped
-  // before htmx sees them, so not even the busy toast shows.
+  // before htmx sees them, and the busy toast says so, once (DESIGN 7.1).
   await page.keyboard.press("Enter");
   await renameButton(page).click({ force: true });
   await nameField(page).press("Enter");
   await renameButton(page).focus();
   await page.waitForTimeout(300);
   expect(posts, "the second press is not sent").toBe(1);
-  await expect(page.locator('#toasts > [data-toast-key="swap-busy"]')).toHaveCount(0);
+  await expect(page.locator('#toasts > [data-toast-key="swap-busy"]')).toHaveCount(1);
   await expectBusy(renameButton(page), "Rename world");
   await checkPage(page);
   release();

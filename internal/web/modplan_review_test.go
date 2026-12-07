@@ -202,7 +202,7 @@ func TestServerModNoticeNamesTheFix(t *testing.T) {
 	g3.portal.AddZip("gamma", "2.0.0")
 	id3 := g3.world20("Base", "beta_1.0.0", "gamma_1.0.0")
 	_, frag = g3.getStatus(modsPath(id3) + "/notice")
-	wantIn(t, "two updates", frag, `<form method="post" action="/worlds/`+id3+`/mods/plan/gone"><button type="submit" class="button" id="act-mods-fix">Update 2 mods</button></form>`)
+	wantIn(t, "two updates", frag, `<form method="post" action="/worlds/`+id3+`/mods/plan/gone" hx-post="/worlds/`+id3+`/mods/plan/gone" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place><button type="submit" class="button" id="act-mods-fix">Update 2 mods</button></form>`)
 
 	g2 := newModsRig(t, true)
 	id2 := g2.world20("Base", "beta_1.0.0")

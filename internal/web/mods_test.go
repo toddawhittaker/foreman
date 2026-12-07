@@ -305,7 +305,7 @@ func TestModStatusUpdatesAndFlags(t *testing.T) {
 	wantIn(t, "status", body, "2 mods have an update", `kind=update"`, "Update all", "Update to 1.1.0",
 		// beta 1.0.0 is gone: an error summary, and the row says so with its fix, the update.
 		`message message--error`, "1 mod stops players joining. Its row says how to fix it.",
-		`<span id="`+slotID("update", "beta")+`" hx-swap-oob="true"><a href="/worlds/`+id+`/mods/plan?kind=update&amp;name=beta" class="button">Update to 2.0.0`,
+		`<span id="`+slotID("update", "beta")+`" hx-swap-oob="true"><a href="/worlds/`+id+`/mods/plan?kind=update&amp;name=beta" class="button" hx-get="/worlds/`+id+`/mods/plan?kind=update&amp;name=beta" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top" hx-push-url="true">Update to 2.0.0`,
 		`<div id="`+slotID("note", "beta")+`" class="mod-flags" hx-swap-oob="true">`,
 		"the mod portal no longer has version 1.0.0")
 	if strings.Contains(body, "up to date") {
@@ -1251,7 +1251,8 @@ func TestModsTabSearchFollowsTyping(t *testing.T) {
 	if !strings.Contains(body, `hx-vals='{&#34;in&#34;: &#34;tab&#34;}'`) && !strings.Contains(body, `hx-vals="{&#34;in&#34;: &#34;tab&#34;}"`) && !strings.Contains(body, `hx-vals='{"in": "tab"}'`) {
 		t.Error("the tab's typing does not say it is for the tab")
 	}
-	if strings.Contains(body, "hx-replace-url") || strings.Contains(body, "hx-push-url=\"true\"") {
+	// The links into the plan push the plan's address; the search does not.
+	if box := between(body, `role="search"`, "</form>"); box == "" || strings.Contains(box, "hx-replace-url") || strings.Contains(box, "hx-push-url") {
 		t.Error("typing on the Mods tab must not change the address")
 	}
 	// The search comes before its results, and the plan, alone in its rail on a wide screen, after the tab's two views (DESIGN 8.11).

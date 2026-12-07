@@ -60,6 +60,8 @@
     button.setAttribute("aria-busy", "true");
     button.setAttribute("aria-disabled", "true");
   }
+  // It takes aria-disabled off outright, so a caller never uses it on a
+  // button that was aria-disabled for another reason.
   function idle(button) {
     button.removeAttribute("aria-busy");
     button.removeAttribute("aria-disabled");
@@ -72,12 +74,64 @@
   };
   // A second press of a busy button, by pointer, key or a field's Enter (the
   // implicit submit is a click on the form's first button), does nothing: it
-  // is stopped here, before htmx or a page's script sees it.
+  // is stopped here, before htmx or a page's script sees it, and says so in
+  // the busy toast, so it is neither silent nor unseen.
   document.addEventListener("click", (e) => {
     if (!e.target.closest || !e.target.closest('button[aria-busy="true"]')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
+    sayBusy();
   }, true);
+  // A plain post, one that loads the page its answer is, keeps its pressed
+  // button busy until that page comes. It is marked just after the submit,
+  // so the press itself still sends, and only when no script stopped the
+  // submit. A page the browser brings back from its back-forward cache is
+  // idle again, and so is one whose load was stopped (Esc, the Stop
+  // button), which the Navigation API reports as a navigateerror. A get,
+  // such as a search, a form htmx sends, and a post whose answer is a file
+  // (data-download), which leaves the page as it is, are left alone.
+  const plainBusy = new Set();
+  document.addEventListener("submit", (e) => {
+    const form = e.target;
+    if (e.defaultPrevented || !(form instanceof HTMLFormElement)) return;
+    const submitter = e.submitter;
+    const method = ((submitter && submitter.getAttribute("formmethod")) || form.getAttribute("method") || "get").toLowerCase();
+    const target = (submitter && submitter.getAttribute("formtarget")) || form.getAttribute("target") || "";
+    if (method !== "post" || (target && target !== "_self") || form.matches("[hx-post], [hx-get], [data-download]")) return;
+    const button = submitter || form.querySelector('button:not([type]), button[type="submit"]');
+    if (!button || button.form !== form) return;
+    setTimeout(() => {
+      if (e.defaultPrevented) return;
+      busy(button);
+      plainBusy.add(button);
+    });
+  });
+  const plainIdle = () => {
+    for (const b of plainBusy) idle(b);
+    plainBusy.clear();
+  };
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) plainIdle();
+  });
+  if (window.navigation) window.navigation.addEventListener("navigateerror", plainIdle);
+  // A form that redraws one part of its page and is marked data-busy, such
+  // as the Plan panel's, keeps its pressed button busy until the answer is
+  // in. A form sent by script has no submitter, so its first button is the
+  // one that waits.
+  document.addEventListener("htmx:beforeSend", (e) => {
+    const el = e.detail.elt;
+    const xhr = e.detail.xhr;
+    if (!xhr || !el || !el.matches || !el.matches("form[data-busy]")) return;
+    const button = pressedOf(el, e.detail) || el.querySelector("button");
+    if (!button) return;
+    busy(button);
+    const ended = () => {
+      if (xhr.readyState !== 4) return;
+      xhr.removeEventListener("readystatechange", ended);
+      idle(button);
+    };
+    xhr.addEventListener("readystatechange", ended);
+  });
 
   // One in-place post at a time: a second form's answer would land in the
   // <main> the first one's swap has already replaced, saved but never shown.
@@ -104,7 +158,6 @@
   // neither drawn nor read again.
   let running = false;
   let leaving = null;
-  let post = 0;
   let busyShown = null;
   // A repeat within this time of the busy toast is a held key, not a new
   // press: it is neither drawn nor read again.
@@ -117,12 +170,15 @@
   // draws closed; it is opened again after the swap, and its summary takes
   // focus if the button is gone.
   let keptRow = "";
+  function sayBusy() {
+    const shown = busyShown && Date.now() - busyShown.at < busyQuietMs ? busyShown.toast : null;
+    if (shown && shown.isConnected && !shown.hasAttribute("data-closing")) return;
+    busyShown = { at: Date.now(), toast: toast("busy") };
+  }
   document.addEventListener("htmx:beforeRequest", (e) => {
     if (!running || !markedOf(e.detail)) return;
     e.preventDefault();
-    const shown = busyShown && busyShown.post === post && Date.now() - busyShown.at < busyQuietMs ? busyShown.toast : null;
-    if (shown && shown.isConnected && !shown.hasAttribute("data-closing")) return;
-    busyShown = { post, at: Date.now(), toast: toast("busy") };
+    sayBusy();
   });
   // Sent: htmx fires this right after beforeRequest, once no listener has
   // cancelled the request.
@@ -131,7 +187,6 @@
     const xhr = e.detail.xhr;
     if (!el || !xhr) return;
     running = true;
-    post++;
     const button = pressedOf(el, e.detail);
     // A file field may sit outside its form and name it with form=.
     const form = el.closest("form") || el.form;

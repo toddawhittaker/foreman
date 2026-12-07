@@ -60,9 +60,13 @@
       if (isSearch(e.detail.elt)) searched = null;
     });
   }
+  // Caught on the way down, so a held Review's own htmx request is not sent
+  // either.
   document.addEventListener("click", (e) => {
-    if (e.target.closest?.('#act-review-plan[aria-disabled="true"], #flow-next[aria-disabled="true"]')) e.preventDefault();
-  });
+    if (!e.target.closest?.('#act-review-plan[aria-disabled="true"], #flow-next[aria-disabled="true"]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
   const planDone = () => {
     planBusy = false;
     holdReview(false);
