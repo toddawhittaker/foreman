@@ -335,3 +335,13 @@ func TestDraftKeepsItsOwnLists(t *testing.T) {
 		t.Errorf("kept draft has Shown %q and Dropped %q, want [s] and [d]: it shares the caller's lists", got.Shown, got.Dropped)
 	}
 }
+
+// keep drops every one of the redraw's one-time notes, Versioned too.
+func TestDraftDropsEveryNote(t *testing.T) {
+	d := newDraftStore(time.Now)
+	notes := planNotes{Removed: "r", Added: "a", Versioned: "v", Fixed: "f"}
+	tok := d.keep("", 1, "w", planForm{Kind: mods.KindInstall, planNotes: notes})
+	if got, _ := d.get(tok, 1, "w"); got.planNotes != (planNotes{}) {
+		t.Errorf("kept draft has notes %+v, want none", got.planNotes)
+	}
+}
