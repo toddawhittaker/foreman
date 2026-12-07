@@ -207,7 +207,8 @@ stopped for a while, if you set it to. It needs Factorio 2.0.61 or newer.
 - **Game settings** in a form, split into short pages: the name and
   password, autosaves, pausing, admins, the ban list and the whitelist.
   Every save shows what will change and takes a snapshot first.
-- **A daily restart schedule** that waits until nobody is online.
+- **A restart schedule**, on the days you pick, that waits until nobody
+  is online.
 - **Webhooks** to Discord, ntfy, Pushover or any web address, for starts,
   stops, crashes, players joining and leaving, and more.
 - **A low-disk warning** before the game's autosaves are at risk.

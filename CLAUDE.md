@@ -46,7 +46,7 @@ the team's process rules, and each sync from the shared team
 `.claude/skills/`, `.claude/hooks/` and `.claude/output-styles/`. Never
 edit those files here: change the shared team, or write the rule below
 (docs/WORKFLOW.md, "Updating the shared team"). Merging into `main` is
-always the user's decision. Write commits, pull requests and documents
+always my decision. Write commits, pull requests and documents
 in the author's voice, never "the user", "the owner" or the author's
 name (docs/WORKFLOW.md, "Writing as the author").
 
@@ -102,7 +102,7 @@ Product:
   (ADR 0005). Nothing downloads at startup.
 - Never write a world's files without the snapshot the spec requires.
 - Never log, display or return a secret: the RCON password, portal token,
-  OIDC secret or game password.
+  OIDC secret, game password, or any other secret SPEC 14.8 names.
 - Keep Docker, RCON, the mod portal and each sign-in method behind the
   interface that already exists for it.
 - Nothing in the product may be specific to the reference deployment in

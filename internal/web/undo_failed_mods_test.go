@@ -87,7 +87,15 @@ func TestFailedModChangeStartIsUndoneFromTheFailureBox(t *testing.T) {
 
 	// 3. Post the restore as the confirmation page does. The bad mod is
 	// what made the game crash; the restore takes it away, which the fake
-	// cannot tell, so its crash loop is turned off first.
+	// cannot tell, so its crash loop is turned off first. Not before the
+	// crash-loop stop holds: Docker's restart policy would then start a
+	// game that loads, which no bad mod allows (SPEC 8.9).
+	for deadline := time.Now().Add(20 * time.Second); g.ctrl.Status(id).State != game.StateCrashLooping || g.ctrl.ContainerUp(id); {
+		if time.Now().After(deadline) {
+			t.Fatalf("the crash-loop stop never held: state %s", g.ctrl.Status(id).State)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 	g.fake.SetCrashLoop(name, false)
 	rep := g.post(restorePath(id, snap.Name), url.Values{"countdown": {"0"}})
 	if rep.StatusCode >= 400 {

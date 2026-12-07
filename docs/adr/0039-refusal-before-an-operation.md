@@ -43,3 +43,9 @@ accept that their errors are failures.
 A restore and a rollback refused because the stop they need would refuse
 record `restore-refused` and `rollback-refused`, as a restart records
 `restart-refused` for the same check (SPEC 12.9).
+
+Later (SPEC 7.6): a stop wins over a start in progress. The start it ends
+reports the stop, not a refusal or a failure. Only the actions in
+`refusedActions` (`internal/game/refusal.go`) have a `-refused` entry; a
+stop refused as busy, because another operation holds the world, has
+changed nothing and audits nothing.

@@ -121,7 +121,8 @@ requests"), after `.github/ai-trailer-check-test` has tested it.
 CI runs on GitHub-hosted `ubuntu-24.04` runners, so the job's operating
 system changes only when we change it. A push to a pull request cancels
 that pull request's older run. Each job has a time limit: 25 minutes for
-the `verify` checks and 15 or fewer for the rest.
+the `verify` checks, 30 for each `e2e` slice and 15 or fewer for the
+rest.
 
 The repository is public. CI runs whatever code a pull request brings,
 so a pull request from anyone outside the repository waits for a
@@ -292,7 +293,7 @@ The targets (STACK.md, section 13):
   them, with their data under `.cache/test-game/`. The tests run the
   latest patch of each line only (1.1.110, 2.0.77 and 2.1.24), and the
   target checks that each image it needs is on the host before any test
-  starts. It runs everything but the resource count's tests within 30
+  starts. It runs everything but the resource count's tests within 75
   minutes, then those tests as `make test-game-resources` does. The
   resource tests run even when the rest fail, and the target ends with
   the first failure's status.
@@ -310,10 +311,11 @@ The targets (STACK.md, section 13):
   run it in CI or on a shared or production host.
 
 The first `make verify` or `make e2e` pulls the pinned images and runs
-`npm ci` in `e2e/`; later runs reuse them. Run `make test-game` and `make
-e2e-game` before an epic pull request that touches server control, world
-creation (Generate, Clone), game settings, world switching, snapshots, mods
-or game versions.
+`npm ci` in `e2e/`; later runs reuse them. An epic that touches server
+control, world creation (Generate, Clone), game settings, world switching,
+snapshots, mods or game versions gets the real-game check ("Real-game
+check") before its pull request; the full `make test-game` runs before
+each release.
 
 Every end-to-end test fails when its Foreman process writes an ERROR log
 line the test did not declare. A test that causes an error on purpose
@@ -351,7 +353,8 @@ can still be missed, so a test waits for what its action sets running
 
 ## Epic plans
 
-An epic's detailed plan, `docs/EPIC-<n>.md` (its rulings, task table and
+An epic's detailed plan, `docs/EPIC-<n>.md` or `docs/EPIC-<slug>.md` for
+a fix batch (its rulings, task table and
 check steps), lives only on the epic branch, so every agent working from a
 checkout can read it.
 
@@ -385,8 +388,8 @@ system, one area per run, for layers and boundaries that local decisions
 have bent. I pick which findings become an epic.
 
 The shared `epic-run` skill calls the epic's last task the closing task;
-here it is also called the fold. A fix batch's branch may be named
-`epic/fixes-<n>`.
+here it is also called the fold. A fix batch's branch is named
+`epic/fix-<slug>`, for example `epic/fix-last-seven`.
 
 ## Agents on other machines
 
@@ -519,16 +522,18 @@ looks everywhere. The files under `pages/` are page parts.
   problem today.
 - A page rule is only for something only that page has. It carries a
   one-line comment saying why the page needs it.
+- No page rule restyles a shared component. A shared class is one a
+  shared part's selector ends on. A page rule that sets a property (a
+  custom property counts only when a shared part reads it) restyles one
+  when its selector ends on a shared class, or ends on an element with
+  no class or id of its own that it reaches from a shared class through
+  child or descendant combinators, past any unnamed compounds, as in
+  `.card > p`, `.field [hidden]` or `.card dd code`. A sibling of a
+  shared class (`.card + p`), a `:not()` or `:has()` of one, and htmx's
+  state classes are not restyles.
 - A partial (a `{{define}}` in a template) that pages of more than one page
   part include is a shared component, so its rules go in a shared part, an
   existing one or a new one named for it.
-- No page rule restyles a shared component: a rule in a page part whose
-  selector ends on a shared class and sets a property is a restyle. So is
-  one whose subject has no class or id of its own and is reached from a
-  shared class after any unnamed compounds, through child or descendant
-  combinators only, as in `.card > p`, `.field [hidden]` or
-  `.card dd code`: it styles a part of the shared component. A sibling of
-  a shared class, as in `.card + p`, is not a part of it.
 - The Console's and Chat's log lines sit in a shadow root, which
   `foreman.css` does not reach, so their rules go in `static/log.css`
   (DESIGN 8.5, 11).
@@ -559,7 +564,9 @@ when GitHub reports a conflict.
 There are four kinds of pull request:
 
 - A **task pull request**, from a task branch into its epic, is squash
-  merged by the orchestrator once the per-task check passes. Review happens once, later, over the whole epic.
+  merged by the orchestrator once the per-task check passes. Its reviews
+  start as it lands, and one more pass covers the epic head (`epic-run`,
+  step 9).
 - An **epic pull request**, from an epic branch into `main`, is opened
   only after every task pull request has landed, the reviewers named in
   the `epic-run` skill have run over the epic head, every required finding
@@ -579,8 +586,9 @@ team opens it, brings it up to date with `gh pr update-branch` when
 one.
 
 The merger agent lands a list of task pull requests, or one that
-conflicts. It reruns `make verify` up to twice when a failure looks like a
-flake, and escalates anything else. It never edits code to make a check
+conflicts. It reruns the merge check its prompt names (`make verify` when
+it names none) at most twice when a failure looks like a flake, and
+escalates anything else. It never edits code to make a check
 pass.
 
 ## Writing as the author

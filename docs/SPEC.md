@@ -1,6 +1,6 @@
 # Foreman: specification
 
-*Approved 2026-11-02, changed 2026-12-06. Grows out of docs/VISION.md.*
+*Approved 2026-11-02, changed 2026-12-07. Grows out of docs/VISION.md.*
 
 ## 1. How to read this
 
@@ -1966,7 +1966,9 @@ nothing. (P0)
 
 A stop asked while a start is in progress wins: the game ends stopped,
 whichever of the two reaches the controller first, and the start reports
-that the stop ended it. A game stopped that way before RCON answered is
+that the stop ended it. A start still waiting for another operation to
+finish has not begun, so the stop is refused as busy, as during that
+operation. A game stopped that way before RCON answered is
 stopped without a warning or a save, since no player can have joined. A
 game whose RCON answers is warned and saved as usual, whatever start was
 asked. The same holds for a forced stop (7.7).
@@ -2007,7 +2009,7 @@ world's problems and offers two buttons, "Switch and start anyway" (when
 every problem allows it) and "Switch, leave stopped". Leave stopped makes
 the new world active and neither checks nor starts it, so its problems wait
 for the next Start. A running game ends up running the new world. A switch
-from a stopped game starts the new world when "Start after switching" is
+from a stopped game starts the new world when "Start *world* after switching" is
 ticked, which is the default, and otherwise leaves it stopped with the new
 world active, skipping the stop step. If the game started or stopped, or the
 new world's problems changed, between the confirmation page and the post,
@@ -4166,10 +4168,9 @@ the mod settings editor (`/worlds/{id}/mods/settings`) and Generate's mod
 settings step (`/worlds/{id}/new-map/mod-settings`) answer 403, with a
 link to the same address, unless `Sec-Fetch-Site` is `same-origin`,
 `none` or absent; the check is an allow-list, so a value a future browser
-adds is refused too. Those two pages, Generate's map step
-(`/worlds/{id}/new-map`) and the mods review page
-(`/worlds/{id}/mods/plan`) start their costly work only under the rule
-above, the review page also on its draft's one-time pass (14.10). Every other GET, `/worlds/{id}/mods`, `/worlds/{id}/mods/status`
+adds is refused too. Those two pages and Generate's map step
+(`/worlds/{id}/new-map`) start their costly work only under the rule
+above, as the mods review page (`/worlds/{id}/mods/plan`) does. Every other GET, `/worlds/{id}/mods`, `/worlds/{id}/mods/status`
 and `/worlds/{id}/mods/search` included, is not gated; 14.10 says what
 another site can make those three do. (P0)
 
@@ -4308,7 +4309,7 @@ of the address that names the draft spends it, whatever its headers, so
 the same address loaded again, from history, a bookmark, a pasted link or
 another site's page, gets the button. A load the pass let through reads
 the draft and changes nothing: the parameters that change a draft
-(`removed`, `alsoDisable`, `alsoRemove`) and the keeping that renews its
+(`removed`, `also-disable`, `also-remove` and `fixed`) and the keeping that renews its
 expiry take effect only on a request that passes by its headers. A
 request marked `cross-site` or `same-site` gets the button even with a
 pass. A draft's token is 18 random bytes that only Foreman's own pages,
@@ -4947,8 +4948,9 @@ place. (P1)
   review page.
 - **The mods plan is the one review page reached in place** (#1457).
   Over plain HTTP the browser marks no request with `Sec-Fetch-Site`, so
-  the plan is worked out at once only for an htmx request (14.10), and a
-  plain post or link into it would land on its "Show the plan" button.
+  the plan is worked out at once only for an htmx request or a draft's
+  one-time pass (14.10), and a plain link into it would land on its "Show
+  the plan" button.
   So the links into the plan, the posts that open it (a fix's or an
   offer's post, and the plan's own "Show the plan") and its Try again go
   with htmx. Each that comes from another page draws the whole page, the
