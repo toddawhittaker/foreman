@@ -276,13 +276,13 @@ main > .panel > .facts > div {
   border: var(--border-width) solid var(--color-line);
 }
 
-/* Flat below 360 px, as the other plates are, keeping its leading edge. */
+/* Flat below 360 px under one rule, the same edges as the other plates
+   (DESIGN 4); its parts keep their own padding. */
 @media (max-width: 22.4rem) {
   .plate {
     background: none;
-    border: 0 none var(--color-line);
+    border: 0;
     border-block-start: var(--border-width) solid var(--color-line);
-    border-inline-start: var(--border-width) solid var(--color-line);
   }
 }
 
