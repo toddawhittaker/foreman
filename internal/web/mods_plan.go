@@ -526,7 +526,7 @@ func (p ModPlanPage) Tabs() WorldTabs {
 
 // InFlow says the review is step 2 of the guided Generate: the world is
 // Unfinished and not yet Ready (SPEC 5.6).
-func (p ModPlanPage) InFlow() bool { return p.World.Unfinished && !p.Ready }
+func (p ModPlanPage) InFlow() bool { return inFlow(p.World, p.Ready) }
 
 // Steps is the step bar with step 2 current. The plan is about to change
 // the mods, so step 3 stays a link, which passes on when it has nothing.

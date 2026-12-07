@@ -231,7 +231,7 @@ type ModsPage struct {
 
 // InFlow says the tab is step 2 of the guided Generate: the world has
 // new_map and no save, and is not yet Ready (SPEC 5.6).
-func (p ModsPage) InFlow() bool { return p.World.Unfinished && !p.Ready }
+func (p ModsPage) InFlow() bool { return inFlow(p.World, p.Ready) }
 
 // MapNote says a mod change on a Ready world ended well: step 4's controls
 // come from the mods, so its saved settings may need a look (SPEC 5.6).

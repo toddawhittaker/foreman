@@ -20,8 +20,12 @@ func setupReady(sum world.Summary, mapSaved bool) bool { return sum.Unfinished &
 // ready is setupReady for sum, reading the world's new_map only for an
 // Unfinished world.
 func (s *server) ready(ctx context.Context, sum world.Summary) bool {
-	return sum.Unfinished && setupReady(sum, s.mapSettingsSaved(ctx, sum.ID))
+	return sum.Unfinished && s.mapSettingsSaved(ctx, sum.ID)
 }
+
+// inFlow says a world is in the guided Generate: Unfinished and not yet
+// Ready (SPEC 5.6). The Mods tab and the review show its step bar.
+func inFlow(sum world.Summary, ready bool) bool { return sum.Unfinished && !ready }
 
 // mapSettingsSaved says step 4 has been saved for the world, as its
 // new_map records (SPEC 5.6). A world saved before new_map recorded it has
