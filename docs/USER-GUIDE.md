@@ -117,13 +117,16 @@ can, and offers **Try to start again**.
   stopped.
 - **Force stop** stops the game without saving, for when it does not
   answer. Progress since the last autosave is lost.
+- A stop pressed while the game is still starting wins: the game ends
+  stopped.
 
 After a crash Foreman starts the game again by itself. After three
 crashes in ten minutes it stops trying and says so on this page.
 
 ### Players online
 
-The Players list shows who is online and for how long. Each player has
+The Players list shows who is online and for how long, and everyone
+else who has played this save. Each online player has
 **Kick** and **Ban**, each with an optional reason. After a ban, the
 result offers **Unban**. The ban list, admins and whitelist are on the
 world's [Game settings](#game-settings) tab.
@@ -411,6 +414,8 @@ searching works without it.
 4. Choose **Review and install 3 mods** (the count is your plan's).
    Foreman shows one plan: your picks, every mod they depend on, optional
    and recommended mods you can tick, and the steps it will take. Read it.
+   If you open the plan from a bookmark or another site, Foreman first
+   asks you to choose **Show the plan**.
 5. Choose **Install**. Its count includes the mods your picks need.
 
 Foreman takes a "Before mod change" snapshot first. If the server is
@@ -562,13 +567,15 @@ default it is refused while players are online.
 
 ## Restart schedule
 
-<img src="screenshots/schedule.webp" width="900" alt="The Restart schedule settings: a switch, a time of day, a time zone and how long to wait for players to leave.">
+<img src="screenshots/schedule.webp" width="900" alt="The Restart schedule settings: a switch, a time of day, a row of weekday checkboxes with Monday to Friday ticked, a time zone, how long to wait for players to leave, and a Skip next restart button below the form.">
 
-*The restart schedule: one daily restart for the active world.*
+*The restart schedule: one restart a day, on the days you pick, for the active world.*
 
 Under **Settings**, **Restart schedule**, tick **Restart the active
-world every day**, set the **Time** and **Time zone**, and how long to
-**Wait for players to leave**. At the set time Foreman waits until
+world on a schedule**, set the **Time**, the **Days** and the **Time
+zone**, and how long to **Wait for players to leave for up to**. **Skip
+next restart**, here or on the Server page, skips only the next one, and
+**Undo skip** takes it back. At the set time Foreman waits until
 nobody is online, warns in the game's chat for 60 seconds, and restarts.
 If someone joins during the warning, it waits again; if players are
 still online when the wait runs out, that day's restart is skipped. It
@@ -654,7 +661,7 @@ metrics are in the operator guide:
 
 ### Users
 
-<img src="screenshots/users.webp" width="900" alt="The Users settings: every user with how they sign in and when they were created, and a form to change your own password.">
+<img src="screenshots/users.webp" width="900" alt="The Users settings: every user with how they sign in and when they were created, Rename, Reset password, Block or Unblock and Delete buttons on each row, and a form to change your own password.">
 
 *The Users tab.*
 
@@ -663,12 +670,18 @@ single sign-on) and when they were created.
 
 - **Change password** under **Your password**, if you sign in with
   one. It signs you out everywhere else.
+- **Rename** a user, yourself included. A proxy user is renamed at the
+  proxy instead.
+- **Reset password** gives another password user a new random password,
+  shown to you once.
+- **Block** another user: they cannot sign in and their API tokens are
+  refused until you **Unblock** them.
 - **Delete** another user. Their sessions and API tokens stop at once.
-  You cannot delete yourself.
-- The web pages cannot add a password user or reset someone else's
-  password. People who sign in through a proxy or single sign-on get a
-  user the first time they arrive. A forgotten password is reset on the
-  host ([operator guide](OPERATOR.md#reset-a-forgotten-password)).
+- You cannot block, delete or reset the password of your own account.
+- The web pages cannot add a password user. People who sign in through a
+  proxy or single sign-on get a user the first time they arrive. If no
+  one can sign in to reset a password, reset it on the host
+  ([operator guide](OPERATOR.md#reset-a-forgotten-password)).
 
 ### Audit log
 
@@ -679,7 +692,8 @@ single sign-on) and when they were created.
 The **Audit log** tab lists what was done, newest first: when, by whom
 (with the token's name when a program did it), what, on which world, and
 a detail. It never holds a secret. Narrow it with **User**, **Action**
-and **World**, then **Filter**.
+and **World**, then **Filter**. **Export CSV** downloads every entry the
+filters match.
 
 ## Languages and themes
 

@@ -38,7 +38,9 @@ seen state afresh and compares its hash. If it differs, the call is
 refused and returns a fresh preview and code.
 
 Each two-step tool calls two small helpers. `s.mcpAsk` issues a code, and
-`s.mcpSpend` spends one and returns the stored seen hash. The tool builds
+`s.mcpSpend` spends one and returns the stored seen hash (later renamed
+`s.spendIfCode`, which every two-step tool calls first, before any
+refusal check). The tool builds
 the same page struct the UI's confirm page uses, so the preview's
 sentences and the snapshot label come from the same code as the page.
 

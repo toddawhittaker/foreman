@@ -471,7 +471,8 @@ Admin tokens:
   pages: manage worlds (including archiving them), snapshots,
   mods, game settings, game versions, players, the console, webhooks, the
   restart schedule and the General settings (section 18). It cannot manage
-  users, tokens or the MCP switch, and it cannot upload or download files.
+  users, tokens or the MCP and REST API switches, and it cannot upload or
+  download files.
   Give an admin token only to an assistant you trust to act for you, and
   prefer **Operate** or **Read** when that is enough. An assistant that is
   tricked by text it reads can still use whatever its token allows.
@@ -945,17 +946,23 @@ while the game runs.
 
 ## 14. Restart schedule
 
-Foreman can restart the game every day, for example to free memory. There
+Foreman can restart the game on a schedule, for example to free memory. There
 is one schedule for all of Foreman, and it restarts whichever world is
 active. Set it under **Settings**, **Restart schedule**
 (`/settings/restart-schedule`); the Server page links to it too (SPEC
 7.12).
 
-**Settings.** A switch (off until you save it on), a time of day, a time
-zone and a wait limit. The time is a daily time in the zone you choose,
-from the standard IANA list of names such as `America/New_York`; the zone
-starts as UTC and the time as 04:00. The wait limit is a whole number of
-hours from 0 to 12, and starts at 1.
+**Settings.** A switch (off until you save it on), a time of day, the
+days of the week, a time zone and a wait limit. The time and the days are
+read in the zone you choose, from the standard IANA list of names such as
+`America/New_York`; the zone starts as UTC, the time as 04:00 and all
+seven days ticked, and at least one day must stay ticked. The wait limit
+is a whole number of hours from 0 to 12, and starts at 1.
+
+**Skip next restart**, on this page and beside the next restart on the
+Server page, skips only the next set time, and **Undo skip** takes it back
+until that time is due. A skipped time does nothing and sends no webhook.
+The skip outlives a Foreman restart, and saving the schedule clears it.
 
 **What happens at the set time.**
 
@@ -978,6 +985,8 @@ hours from 0 to 12, and starts at 1.
    Server page shows "Restarted on schedule."
 5. An admin who presses **Cancel stop** during the countdown skips that
    day's restart. The webhook is sent with `outcome` set to `cancelled`.
+   An admin's stop or force stop that ends the restart sends nothing and
+   is not counted as a failure.
 
 The Server page shows where today's restart stands.
 
@@ -1491,7 +1500,8 @@ Add these settings to Foreman's `environment`, with your own values:
 - Foreman checks the group only at sign-in. Removing someone from the group
   stops their next sign-in, not a session already open (sessions end after
   `FOREMAN_SESSION_IDLE`, 7 days by default). To cut someone off now,
-  remove them from the group, then delete them in the Users tab.
+  remove them from the group, then block or delete them in the Users tab
+  (section 18); either ends their sessions at once.
 - Signing out ends only Foreman's session, not the provider's. With `oidc`
   alone, the signed-out page offers the same single sign-on button, and if
   the provider's session is still open you are signed straight back in.
@@ -1596,14 +1606,31 @@ single sign-on) and the date they were created. Every user is an admin.
   end, so their next request is signed out, and their API tokens stop
   working. Their old audit log entries keep their name. Foreman writes
   `user-delete` to the audit log before it deletes, and refuses to delete
-  if it cannot. You cannot delete yourself, so someone who can sign in is
-  always left.
+  if it cannot.
 - **Proxy and single sign-on users come back.** If you delete a user who
   signs in through the proxy or the identity provider, Foreman creates them
   again at their next request while the proxy or provider still vouches for
-  them. Foreman keeps no block list. To keep such a person out, remove them
-  at the proxy or the provider (or take them out of the required group),
-  not only here.
+  them. To keep such a person out, block them instead, or remove them at
+  the proxy or the provider (or take them out of the required group).
+- **Block a user.** Choose **Block** beside another user and confirm. A
+  blocked user cannot sign in by password, single sign-on or the proxy,
+  their sessions end at once, and their API tokens are refused while they
+  are blocked. **Unblock** lets them sign in again and restores the
+  tokens. Both are written to the audit log as `user-block` and
+  `user-unblock`.
+- **Rename a user.** Choose **Rename** beside any user, yourself
+  included. Names are unique whatever their case. A proxy user cannot be
+  renamed here, because the proxy finds them by name. A renamed user takes
+  the new name's proxy and single sign-on identity, so do not rename
+  someone to a name another person uses at the proxy. It is written to the
+  audit log as `user-rename`.
+- **Reset a password.** Choose **Reset password** beside another user who
+  has a password and confirm. Foreman gives them a random 26-character
+  password, shows it to you once, and ends their sessions. Give it to
+  them; Foreman never shows it again or logs it. It is written to the
+  audit log as `password-reset`.
+- You cannot block, delete or reset the password of your own account, so
+  someone who can sign in is always left.
 - **Change your password.** The tab shows a form for your own password, and
   only if you sign in with one: the current password, the new one twice, at
   least 12 characters. A wrong current password counts against the same
@@ -1612,12 +1639,12 @@ single sign-on) and the date they were created. Every user is an admin.
   audit log as `password-change`. Proxy and single sign-on users have no
   password and see no form: a password would let a proxy user get around
   the proxy.
-- The web pages cannot reset another user's password.
 
 #### Reset a forgotten password
 
-Run this on the host. At a terminal it asks for the new password and does
-not show what you type:
+Another user can reset your password on the Users tab. When nobody can
+sign in, as when the only admin forgot theirs, run this on the host. At a
+terminal it asks for the new password and does not show what you type:
 
 ```sh
 docker exec -it <container> foreman reset-password <username>
@@ -1663,6 +1690,8 @@ world and a detail. The log never holds a secret.
   everything again. **Older entries** and **Newer entries** at the foot move
   between pages and keep your filters and the page size. An entry for a deleted world shows the world's id and
   says it is deleted.
+- **Export CSV** downloads every entry the filters match, newest first,
+  with times in UTC.
 - Foreman keeps entries for 365 days by default. Set the number of days on
   the General tab (7 to 3650). Once an hour Foreman deletes entries older
   than that. The deletion itself is not written to the log, but a change to

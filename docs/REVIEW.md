@@ -44,7 +44,7 @@ half-switched. Then:
   without `set -euo pipefail` where a silent failure matters;
 - a race between a web request and the game container's state, or a
   retried operation that duplicates or fails instead of converging;
-- an unpinned dependency or image.
+- an unpinned dependency or image;
 - a new form whose result comes back to the same page that does not
   follow the in-place pattern (SPEC 17.24, STACK 3), or a form whose
   answer is another page converted anyway; `inplace_test.go` enforces
