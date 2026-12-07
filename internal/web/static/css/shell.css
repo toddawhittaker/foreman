@@ -1134,8 +1134,11 @@ main:has(> .gate)::before {
   pointer-events: none;
 }
 
+/* The gate's padding is its --card-pad, so its heading band bleeds to its
+   edges at every width. */
 main:has(> .gate) > .gate {
-  padding: var(--space-5);
+  --card-pad: var(--space-5);
+  padding: var(--card-pad);
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-line);
   border-radius: var(--radius-lg);
@@ -1856,6 +1859,35 @@ main > .crumb {
   .toast__close::before {
     forced-color-adjust: none;
     background: ButtonText;
+  }
+}
+
+/* Links (DESIGN 7.1): drawn marks, so a screen reader does not read them in the
+   name. */
+.link-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--target-min);
+}
+
+.link-tab::after {
+  content: "";
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  background: currentColor;
+  mask: var(--i-chevron) center / contain no-repeat;
+}
+
+/* The chevron points on, the way the text runs. */
+.link-tab:dir(rtl)::after {
+  transform: scaleX(-1);
+}
+
+@media (forced-colors: active) {
+  .link-tab::after {
+    background: LinkText;
   }
 }
 }

@@ -234,3 +234,36 @@ test("the page header keeps its parts in fixed places, with or without a crumb o
     }
   });
 });
+
+// DESIGN 8.1 and 4: below 22.4rem (358 px) every plate lies flat, but a sign-in card
+// keeps its frame and 24 px padding, and its heading band still runs to its
+// edges rather than lying flat with the plates'.
+test.describe("with both ways to sign in", () => {
+  test.use({ fakeIdPOn: true, ignoreHTTPSErrors: true, foremanEnv: { FOREMAN_AUTH_METHODS: "local,oidc" } } as never);
+  test("below 360 px each sign-in card keeps its frame, and its heading band runs to its edges", async ({ page }) => {
+    await createAdmin(page);
+    await signOut(page);
+    for (const width of [320, 358]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const theme of themes) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.goto("/signin");
+        const cards = await page.locator("main > .gate").evaluateAll((gates) =>
+          gates.map((g) => {
+            const cs = getComputedStyle(g);
+            const r = g.getBoundingClientRect();
+            const h = g.querySelector(":scope > h2")!;
+            const hr = h.getBoundingClientRect();
+            return {
+              padding: cs.padding,
+              border: cs.borderTopWidth + " " + cs.borderLeftWidth,
+              band: getComputedStyle(h).backgroundColor !== "rgba(0, 0, 0, 0)",
+              bandEdges: [hr.left - r.left, r.right - hr.right, hr.top - r.top],
+            };
+          }),
+        );
+        expect(cards, `${width} ${theme}`).toEqual(Array(2).fill({ padding: "24px", border: "1px 1px", band: true, bandEdges: [1, 1, 1] }));
+      }
+    }
+  });
+});

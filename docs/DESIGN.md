@@ -501,7 +501,8 @@ shadows are decoration only. A group inside a long form, such as a
 settings fieldset, has a 1 px `line` above it instead of a box. Below
 22.4rem (a 320 px phone) a plate gives up its frame and its padding: it
 becomes a flat section with a 1 px `line` rule above it and `--space-4`
-under the rule, so the content keeps its width. The space under a
+under the rule, so the content keeps its width. The sign-in, set-up and
+signed-out cards are the exception: they keep their frame (8.1). The space under a
 section's `h2` is `--space-2`, closer than the content's own parts, which
 use `--space-3` or `--space-4`. A confirmation box is a card with a red
 frame (7.4).
@@ -1773,8 +1774,8 @@ the list, and its toast links to the world.
 Rules:
 
 - The box is a section drawn as a card with a red frame: background
-  `surface`, a 1px `danger` border, a 6 px hazard stripe of `danger` and `danger-bg`
-  across its top (in forced colours a 4 px top border instead), `--radius-lg`,
+  `surface`, a 1px `danger` border, an 8 px hazard stripe of `hazard`
+  yellow and `hazard-ink` black across its top (in forced colours a 4 px top border instead), `--radius-lg`,
   `--shadow-card`, padding `max(var(--space-4), var(--card-pad))`, a grid
   with `gap: var(--space-3)`. It carries no landmark name of its own, so it
   does not repeat the `h1`. The hazard stripe is kept for confirmations
@@ -1840,9 +1841,12 @@ zone, set apart from the safe actions above it: what takes the world out
 of use or destroys it. It is a card of setting rows on `surface` with a
 1 px `danger` edge and its row headings in `danger-text`, whether or not
 its actions can be taken now: a lighter fill read as disabled rather than
-dangerous. While the world can be deleted, a 6 px hazard stripe of
-`danger` and `danger-bg` also crosses its top (in forced colours a 4 px
-top border); while it cannot, there is no stripe. Its rows are
+dangerous. While the world can be deleted, an 8 px hazard stripe of
+`hazard` yellow and `hazard-ink` black also crosses its top (in forced
+colours a 4 px top border); while it cannot, there is no stripe. Below
+22.4rem it lies flat like every plate (4, "Depth"): no fill, `--space-4`
+under its top rule, which stays `danger`, and the stripe, when shown,
+lies over that rule. Its rows are
 Archive world (when the world is not archived, newer or unreadable; on
 the active world its line gives the reason and offers a "Switch world"
 link to the Worlds list in place of the button) and Delete world (one
@@ -2614,7 +2618,10 @@ text (15 px) in `text-muted`, one line at a wide measure (110ch).
 **Sign-in.** When both ways to sign in are offered, single sign-on and
 the Foreman account form are two whole cards 16 px apart, each with its
 own edge and corners, over a drafting grid that fades evenly from the
-middle. Joined into one panel they looked like two boxes touching. The account form's
+middle. Joined into one panel they looked like two boxes touching. Each
+card (the set-up and signed-out pages' too) floats with `--shadow-pop`
+and has `--space-5` (24 px) of padding at every width, and its heading
+band runs to the card's edges. The account form's
 button is the one filled button; "Sign in with single sign-on" is
 secondary, and primary only when there is no account form.
 
@@ -5640,15 +5647,18 @@ stylesheet.
 | `buttons.css` | components | Buttons and rows of buttons (`.actions`, `.row-actions`) |
 | `tables.css` | components | Tables and their stacked form on a narrow card |
 | `plates.css` | components | Panels, cards, plates and their title band, section heads, groups, facts, the Danger zone, the split layout and the dialogs (About, leave) |
-| `forms.css` | components | Fields, labels, hints, the required mark, radio cards, setting rows, copy fields, confirmations, the form footer, and the drop zone with its upload progress (7.10) |
-| `messages.css` | components | Messages, notes, empty states, the working bar, toggletips, badges and the server-state badge |
+| `forms.css` | components | Fields, labels, hints, the required mark, radio cards, setting rows, copy fields, confirmations, the form footer with a flow step's Back link, and the drop zone with its upload progress (7.10) |
+| `messages.css` | components | Messages, notes, empty states, the working bar, toggletips, badges and the server-state badge, and the steps of going ahead anyway in a failure message |
 | `controls.css` | components | The segmented control, step bar, tabs, checkboxes and radios, disclosures, row menus, and the focus ring's gap |
-| `shell.css` | components | The top bar, account menu, page header, breadcrumb, sub-navigation, the page frame and the sign-in gate, and the link hover |
+| `flowsteps.css` | components | The guided flow's step bar (8.6), on every step of Generate and Mods |
+| `shell.css` | components | The top bar, account menu, page header, breadcrumb, sub-navigation, the page frame and the sign-in gate, the link hover, and the chevron link (`.link-tab`, 7.1) |
+| `modportal.css` | components | The mod portal partials in `modportal.html`, wherever a page shows them: a mod's name and its box, the search results with their pager and each hit's actions, and the plan panel with its tree, its sticky bar and its phone form. The mod rail's sticky plan panel rules (`.mod-side > .plan-panel`) live here too, because the restyle guard forbids them in `mods.css` |
+| `modsettings.css` | components | The mod settings partials in `modsettingsform.html`, on a world's mod settings and Generate's mod settings step, and the list of what a settings upload will change, which Mods shares |
 | `pages/server.css` | pages | The Server page, Console and Chat |
 | `pages/settings.css` | pages | Foreman's own settings: general, users, API tokens, the audit log, notifications, public mods, the Factorio account and About |
 | `pages/worlds.css` | pages | Worlds, saves, snapshots, import, favorites and a world's own page |
-| `pages/generate.css` | pages | Generate, the map settings and preview, the large view, and a world's game settings and mod settings |
-| `pages/mods.css` | pages | Mods, the mod plan and the portal search |
+| `pages/generate.css` | pages | Generate, the map settings and preview, the large view, and a world's game settings |
+| `pages/mods.css` | pages | Mods, the mod plan and the portal search: the installed list, the view switch, the split that places the results and the plan, and the plan review's rows |
 | `pages/design.css` | pages | The component page's own frame |
 
 Each file is one `@layer` block, and `tokens.css` opens with
@@ -5658,10 +5668,11 @@ restyle a component: a page part holds only what that page alone has, and a
 change to how a component looks goes in its shared part (docs/WORKFLOW.md,
 "Where CSS goes"; ADR 0038). Inside a layer the usual order holds: the heavier
 selector wins, then the later rule, so the order of the component files
-matters. The shell comes last among them; the focus ring's gap closes
-`controls.css` so it shows over a control's own shadow, and the link hover
-sits in `shell.css` rather than in base so it still wins over a component
-link's resting colour. The factory map page's own `factorymap.css`, linked
+matters. The shell comes last among the general components, and only the mod
+portal's and mod settings' parts follow it, so their rules still win the ties
+they won as page rules; the focus ring's gap closes `controls.css` so it shows over a
+control's own shadow, and the link hover sits in `shell.css` rather than in
+base so it still wins over a component link's resting colour. The factory map page's own `factorymap.css`, linked
 only from that page, is unlayered, so its rules beat any layered rule
 whatever the selectors; a new rule that must beat one of its rules belongs
 in it. The Console's and Chat's log lines have their own `static/log.css`,
@@ -5790,6 +5801,12 @@ so:
   (`TestLogStylesheetFollowsTheGuard`).
 - A chevron that points the way the text runs has a right-to-left twin
   that mirrors it (`TestChevronsFollowTheTextDirection`).
+- A partial that pages of more than one page part reach is styled in a
+  shared part: a class it writes that only page parts name fails
+  (`TestSharedPartialsAreStyledInSharedParts`). A page belongs to each
+  page part whose own classes its template writes, and a partial to the
+  page parts of the pages that reach it, through the layout or any
+  template they call.
 
 ## 12. Deliberately deferred
 

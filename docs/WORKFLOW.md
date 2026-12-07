@@ -513,9 +513,9 @@ merges: the agent may be needed again for a CI fix.
 ## Where CSS goes
 
 The stylesheet's parts sit under `internal/web/static/css/` (DESIGN 11).
-Tokens, base, buttons, tables, plates, forms, messages, controls and shell
-are shared parts: they say how a component looks everywhere. The files
-under `pages/` are page parts.
+Tokens, base, buttons, tables, plates, forms, messages, controls,
+flowsteps, shell, modportal and modsettings are shared parts: they say how
+a component looks everywhere. The files under `pages/` are page parts.
 
 - To change how a shared component looks, I edit its shared part. I don't
   add a page rule that overrides it, even when only one page shows the
@@ -531,6 +531,9 @@ under `pages/` are page parts.
   `.card > p`, `.field [hidden]` or `.card dd code`. A sibling of a
   shared class (`.card + p`), a `:not()` or `:has()` of one, and htmx's
   state classes are not restyles.
+- A partial (a `{{define}}` in a template) that pages of more than one page
+  part include is a shared component, so its rules go in a shared part, an
+  existing one or a new one named for it.
 - The Console's and Chat's log lines sit in a shadow root, which
   `foreman.css` does not reach, so their rules go in `static/log.css`
   (DESIGN 8.5, 11).
@@ -539,6 +542,11 @@ under `pages/` are page parts.
 
 `TestPagePartsDoNotRestyleSharedComponents` in
 `internal/web/stylesheet_test.go` enforces it, with no exceptions.
+`TestSharedPartialsAreStyledInSharedParts` fails on a class that a partial
+writes and only page parts name, when pages of more than one page part
+reach that partial; a page belongs to each page part whose own classes its
+template writes, or, when it writes none, whose own classes it and the
+partials it reaches write, so there is no table to keep.
 `TestStylesheetHasNoDeadSelectors` fails on a class or id
 selector that no template, script or Go string literal uses; a name built at
 run time goes in `builtNames` with where it is built. It also reads

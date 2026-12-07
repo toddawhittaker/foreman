@@ -1,0 +1,71 @@
+/* The mod settings partials in modsettingsform.html (SPEC 9.6), on a world's
+   mod settings, the mod settings step of Generate and Mods. Last among the
+   components, so its rules still win the ties they won as page rules. */
+@layer components {
+/* SPEC 9.6 */
+.mod-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  min-block-size: 8rem;
+}
+
+.mod-settings.htmx-request .mod-settings-loading {
+  display: grid;
+}
+
+/* Only while the script's request runs, so a browser without script is not told
+   a load is under way (SPEC 9.6). */
+.mod-settings:not(.htmx-request) .mod-settings-loading {
+  display: none;
+}
+
+/* A 26 px line pitch keeps 25 px links apart from the next line's (SPEC 17.2). */
+.mod-origin {
+  line-height: 2;
+}
+
+.mod-origin a {
+  padding-block: 0.3em;
+}
+
+.field input.mod-settings-number {
+  max-inline-size: calc(12ch + 2 * var(--space-3) + 2 * var(--border-width));
+}
+
+.mod-settings-sub {
+  font-weight: 400;
+}
+
+/* A field's values; the save's map values are a row body (.setting-row__body--values). */
+.mod-settings-values:not(.setting-row__body) {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mod-settings-values dt {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mod-settings-values dd {
+  overflow-wrap: anywhere;
+}
+
+.mod-settings-will ul {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-5);
+}
+
+.mod-settings-will {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.portal-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+}
+}

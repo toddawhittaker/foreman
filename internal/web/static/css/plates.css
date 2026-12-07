@@ -19,8 +19,11 @@
 
 /* This one list names the plates, for the frame, the band and the flat narrow
    look. The status card (.plate) and a card of links (.card--links) draw
-   their own frame. */
-:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card:not(.plate, .card--links)) {
+   their own frame. The list weighs nothing and the two :is() weigh two
+   classes, so one id in the list never outweighs a plate's own rules. The
+   band lists further down still use :is(), so there one id outweighs a plate
+   heading's own rules; that is why modportal.css's plan head rule names #main. */
+:where(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card:not(.plate, .card--links)):is(.panel, .card):is(.panel, .card) {
   position: relative;
   padding: var(--card-pad);
   background: var(--color-surface);
@@ -30,7 +33,7 @@
 
 /* Below 360 px sections lie flat, a rule above each (DESIGN 4). */
 @media (max-width: 22.4rem) {
-  :is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card:not(.plate, .card--links)) {
+  :where(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card:not(.plate, .card--links)):is(.panel, .card):is(.panel, .card) {
     padding: var(--space-4) 0 0;
     background: none;
     border: 0;
@@ -458,10 +461,6 @@ main > .panel > .facts > div {
 
 /* Decorative: the words carry the warning, and forced colours keep the solid
    edge. */
-.danger-zone {
-  border-block-start-width: var(--border-width);
-}
-
 .danger-zone::before {
   content: "";
   position: absolute;
@@ -486,7 +485,8 @@ main > .panel.danger-zone {
     display: none;
   }
 
-  .danger-zone {
+  /* Outweighs the plate's border shorthand, flat or framed (DESIGN 7.4). */
+  main > .panel.danger-zone:not(.danger-zone--blocked) {
     border-block-start-width: 4px;
   }
 }
@@ -661,6 +661,16 @@ main > .panel.danger-zone.danger-zone--blocked {
   color: var(--color-danger-text);
 }
 
+/* Below 360 px the Danger zone lies flat like its neighbours (DESIGN 4); its
+   red rule and stripe stay. */
+@media (max-width: 22.4rem) {
+  main > .panel.danger-zone,
+  main > .panel.danger-zone.danger-zone--blocked {
+    padding-block-start: var(--space-4);
+    background: none;
+  }
+}
+
 /* Versions in facts are values like their neighbours; mono stays for logs,
    commands and files. */
 .facts dd > .ver > code {
@@ -680,7 +690,7 @@ main > .panel.danger-zone.danger-zone--blocked {
   display: none;
 }
 
-:is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) {
+:where(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card):is(.panel, .card):is(.panel, .card) {
   border-radius: var(--radius-lg);
   box-shadow: 0 1px 0 light-dark(rgb(60 45 25 / 10%), transparent);
 }
@@ -710,7 +720,8 @@ main > .panel.danger-zone.danger-zone--blocked {
 }
 
 @media (max-width: 22.4rem) {
-  :is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card) > :is(h2:not(.visually-hidden), .section-head, .world-share__head):not(:not(input[type="hidden"], [hidden]) ~ *, .section-head--bare) {
+  /* The gate keeps its frame, so its band still runs to its edges (8.1). */
+  :is(main > .panel, main > .panels > .panel, main > .panels > .panels > .panel, .split > .panel, .mods-main > .panel, .world-layout__main > .panel, .split .split__rail > .panel, .mod-side > .panel, .mod-settings > .panel, .mod-settings > .panels > .panel, .settings-main > .panel, .gen-start > .panel, #newmap-body > .panel, .card):where(:not(.gate)) > :is(h2:not(.visually-hidden), .section-head, .world-share__head):not(:not(input[type="hidden"], [hidden]) ~ *, .section-head--bare) {
     margin: 0;
     padding-inline: 0;
     background: none;
