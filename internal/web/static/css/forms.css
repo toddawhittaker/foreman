@@ -853,6 +853,14 @@ main tbody th[scope="row"] .hint {
   border-block-start: var(--border-width) solid var(--color-line);
 }
 
+/* Its title reads as a heading under the rule. */
+.setting-row--ruled > :is(legend, h3) {
+  color: var(--color-heading);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.33;
+}
+
 /* Values, not fields (a save's map settings): a tight list; three narrower
    columns with .setting-row__body--columns on a wide screen. */
 .setting-row__body.setting-row__body--values {

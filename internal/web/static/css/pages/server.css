@@ -440,17 +440,11 @@ h2.op-heading {
   padding: 0 var(--card-pad);
   background: none;
   color: var(--color-heading);
-  border: 0;
   border-radius: 0;
   box-shadow: none;
   font-weight: 500;
   line-height: 1.25;
   text-decoration: none;
-}
-
-.shortcuts > :not(:last-child) {
-  box-shadow: none;
-  border-block-end: var(--border-width) solid var(--color-line);
 }
 
 .shortcuts > a::before,
@@ -1137,18 +1131,6 @@ tr:has(> td > .player-actions) > td.player-time {
   }
 }
 
-/* So no column ends early beside a tall one. */
-@media (min-width: 100rem) {
-  .server-grid > .shortcuts.card > :nth-child(odd) {
-    border-inline-end: var(--border-width) solid var(--color-line);
-  }
-
-  .server-grid > .shortcuts.card > :nth-last-child(-n + 2):nth-child(odd),
-  .server-grid > .shortcuts.card > :last-child {
-    border-block-end: 0;
-  }
-}
-
 .status-card .play-time dd,
 .status-card .facts.stat-grid dd {
   font-size: var(--text-2xl);
@@ -1233,49 +1215,8 @@ tr:has(> td > .player-actions) > td.player-time {
   font-weight: 600;
 }
 
-/* Server: one compact row at the plate's top (plates.css); a message or steps
-   take a full row under it. A row too long for the rest, in a longer language
-   or with Cancel stop, wraps at its end. */
+/* Server: the facts take a full row under the plate's top row (plates.css). */
 @media (min-width: 64rem) {
-  /* The actions keep the head row's end in every state (DESIGN 7.8). */
-  .status-card.plate > [sse-swap="control"] {
-    display: contents;
-  }
-
-  /* At the row's top, so a second line of actions moves nothing on the first. */
-  .status-card.plate > [sse-swap="control"] > .server-actions {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: start;
-    flex-wrap: wrap;
-    margin: 0;
-    padding: var(--space-2) var(--card-pad) var(--space-2) var(--space-3);
-  }
-
-  .status-card.plate > [sse-swap="control"] > .server-actions:has(~ .emergency) {
-    padding-inline-end: 0;
-  }
-
-  .status-card.plate > [sse-swap="control"] > .emergency {
-    grid-column: 3;
-    grid-row: 1;
-    align-self: start;
-    padding-inline: var(--space-3) var(--card-pad);
-  }
-
-  .status-card.plate > [sse-swap="control"] > :not(.server-actions, .emergency) {
-    grid-column: 1 / -1;
-    margin: var(--space-4) var(--card-pad) 0;
-  }
-
-  .status-card.plate > [sse-swap="control"] > :is(.server-actions, .emergency) + :not(.server-actions, .emergency) {
-    margin-block-start: var(--card-pad);
-  }
-
-  .status-card.plate > [sse-swap="control"] > :last-child:not(.server-actions, .emergency) {
-    margin-block-end: var(--space-4);
-  }
-
   .status-card.plate > .facts-block {
     grid-column: 1 / -1;
   }

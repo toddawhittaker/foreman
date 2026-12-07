@@ -1721,13 +1721,6 @@ html:has(.large-view[open]) {
   margin: 0;
 }
 
-.mod-settings-group.setting-row > :is(legend, h3) {
-  color: var(--color-heading);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  line-height: 1.33;
-}
-
 @media (max-width: 39.99rem) {
   .gen-settings,
   .version-fields {

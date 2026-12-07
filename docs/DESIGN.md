@@ -5690,8 +5690,8 @@ rule stays in the page part.
 | `.stack-foot` | forms | Generate | Set on the form: under 30rem its foot's actions stack full width, and stop sticking on a short window |
 | `.title--quiet-ident` | messages | A webhook's title | Set on the title: its identifier reads muted, at normal weight |
 | `.badge--token` | messages | An API token in the audit log | No block padding; wraps to the cell where the table stacks; from 64rem one line to 14rem, ending in an ellipsis |
-| `.card--links` | plates | The live world's shortcuts | Draws its own frame with no padding, so link rows run edge to edge; two to a row from 100rem; tiles with no card behind them on a phone |
-| `.setting-row--ruled` | forms | A mod's settings | A hairline above each row in a plate |
+| `.card--links` | plates | The live world's shortcuts | Draws its own frame with no padding, so link rows run edge to edge, with a rule between rows; two to a row from 100rem, with a rule between the columns; tiles with no card behind them on a phone |
+| `.setting-row--ruled` | forms | A mod's settings | A hairline above each row in a plate; its title reads as a heading |
 | `.setting-row__body--columns` | forms | A mod's settings | More room between fields on a phone; two 26rem columns from 80rem |
 | `.setting-row__body--values` | forms | A save's map settings | A tight list of values; three 18rem columns with `--columns` from 80rem |
 | `.field-host--tight` | forms | Generate, a mod's settings | Set on the parent: on a phone a field's label, legend and hints keep only the field's gap; a hint under a checkbox sits closer |
