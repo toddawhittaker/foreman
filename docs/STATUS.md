@@ -12,8 +12,10 @@ GitHub issues. The spec-leftovers batch (2026-12-06) fixed most of the
 old gap lists' issues (#1365, #1367 and #1370 to #1411). The post-release
 batch (2026-12-06) fixed #1393, #1421 and #1425 and most of #1394, #1409
 and #1410. The cleanup 2 batch (2026-12-06) fixed #1394, #1405, #1436,
-#1437 and #1438, and moved `foreman.db` to schema 17. Still open: #1409
-(the slow real-game work) and #1410 (the page restyles).
+#1437 and #1438, and moved `foreman.db` to schema 17. The overnight batch
+(2026-12-07) fixed #1409, moved 164 of the 179 page restyles (#1410), and
+fixed the defects a code audit found. Still open: #1410 (15 restyles),
+and the audit's questions #1456, #1457, #1458, #1462, #1463 and #1467.
 Each epic's fold keeps it current: it adds the gaps and
 limits the epic leaves, removes the ones it fixed, and updates the header
 and the gates (docs/WORKFLOW.md, "Epic plans"). The history of what each epic delivered lives in git, the
@@ -165,6 +167,10 @@ work is in GitHub issues, not here.
   Foreman. The polling fallback can miss an OOM kill under heavy load
   (8.7).
 - A save that fails without any log line waits the 2-minute timeout (7.6).
+- The notifications page shows an "added" or "saved" Done message for a
+  crafted link whenever a matching webhook is listed, and can drop the
+  "deleted" message after two deletes from two tabs; it never shows one
+  for a change that did not happen (8.10).
 - Webhooks: events while Foreman is down are not sent, by design; a
   `docker restart` outside Foreman sends a start with no stop; a hanging
   target loses its own events once its queue of 20 is full; a remote
@@ -281,7 +287,11 @@ work is in GitHub issues, not here.
   the account (12.12).
 - A proxy or single sign-on name that differs from an existing user's
   only in case, of any letter, or in Unicode form signs in as that user,
-  never as a lookalike account (12.12).
+  never as a lookalike account. A letter folds only to letters on its own
+  side of ASCII, so "ſam" is not "sam". A database from before names were
+  folded can hold two users whose names fold together; a name matching
+  neither exactly then signs in as neither until an admin renames one
+  (12.12).
 - Signing in after a block lands mid sign-in says the password is wrong,
   not that the account is blocked; no session starts (12.12).
 
@@ -345,11 +355,11 @@ work is in GitHub issues, not here.
 
 ### Build, CI and tests
 
-- 179 page-level restyle entries remain in `pageRestylesToFix` (17.23,
-  #1410).
-- The real-game browser flows (Generate, Clone, Settings, a start after
-  `set_new_map`, a 1.1 world's step 3), the 2.0 planet-mod set and the
-  heavy-set memory measurements are not yet tested (#1409).
+- 15 page-level restyle entries remain in `pageRestylesToFix` (17.23,
+  #1410): the status card and shortcuts card, the audit token badge, the
+  mod settings groups, the console's required note and two toggletips.
+  About 65 page rules the guard cannot see (`td:last-child`, `> p`) still
+  style elements that carry a shared class.
 - `make test-game` gives the game and web packages 75 minutes; the game
   package took 35 minutes on a busy host. A timed-out run's containers are
   removed, but its `.cache/test-game` folders stay. `TestRealGameCatalogue`
