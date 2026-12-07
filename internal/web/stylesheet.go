@@ -26,6 +26,7 @@ var stylesheetParts = []stylesheetPart{
 	{"forms.css", "components"},
 	{"messages.css", "components"},
 	{"controls.css", "components"},
+	{"flowsteps.css", "components"},
 	{"shell.css", "components"},
 	{"pages/server.css", "pages"},
 	{"pages/settings.css", "pages"},
