@@ -510,15 +510,18 @@ merges: the agent may be needed again for a CI fix.
 ## Where CSS goes
 
 The stylesheet's parts sit under `internal/web/static/css/` (DESIGN 11).
-Tokens, base, buttons, tables, plates, forms, messages, controls and shell
-are shared parts: they say how a component looks everywhere. The files
-under `pages/` are page parts.
+Tokens, base, buttons, tables, plates, forms, messages, controls,
+flowsteps, shell and modportal are shared parts: they say how a component
+looks everywhere. The files under `pages/` are page parts.
 
 - To change how a shared component looks, I edit its shared part. I don't
   add a page rule that overrides it, even when only one page shows the
   problem today.
 - A page rule is only for something only that page has. It carries a
   one-line comment saying why the page needs it.
+- A partial (a `{{define}}` in a template) that pages of more than one page
+  part include is a shared component, so its rules go in a shared part, an
+  existing one or a new one named for it.
 - No page rule restyles a shared component: a rule in a page part whose
   selector ends on a shared class and sets a property is a restyle. So is
   one whose subject has no class or id of its own and is reached from a
@@ -534,6 +537,10 @@ under `pages/` are page parts.
 
 `TestPagePartsDoNotRestyleSharedComponents` in
 `internal/web/stylesheet_test.go` enforces it, with no exceptions.
+`TestSharedPartialsAreStyledInSharedParts` fails on a class that a partial
+writes and only page parts name, when pages of more than one page part
+reach that partial; a page belongs to each page part whose own classes its
+template writes, so there is no table to keep.
 `TestStylesheetHasNoDeadSelectors` fails on a class or id
 selector that no template, script or Go string literal uses; a name built at
 run time goes in `builtNames` with where it is built. It also reads

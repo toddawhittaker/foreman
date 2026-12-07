@@ -131,6 +131,13 @@
   padding-inline-start: var(--space-5);
 }
 
+/* DESIGN 7.4: the steps of going ahead anyway, inside a failure message. */
+.anyway-body {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-end: var(--space-1);
+}
+
 /* DESIGN 6, 320 px rule 3. */
 .message ul a {
   display: inline-flex;

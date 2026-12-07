@@ -5651,7 +5651,7 @@ stylesheet.
 | `tables.css` | components | Tables and their stacked form on a narrow card |
 | `plates.css` | components | Panels, cards, plates and their title band, section heads, groups, facts, the Danger zone, the split layout and the dialogs (About, leave) |
 | `forms.css` | components | Fields, labels, hints, the required mark, radio cards, setting rows, copy fields, confirmations, the form footer with a flow step's Back link, and the drop zone with its upload progress (7.10) |
-| `messages.css` | components | Messages, notes, empty states, the working bar, toggletips, badges and the server-state badge |
+| `messages.css` | components | Messages, notes, empty states, the working bar, toggletips, badges and the server-state badge, and the steps of going ahead anyway in a failure message |
 | `controls.css` | components | The segmented control, step bar, tabs, checkboxes and radios, disclosures, row menus, and the focus ring's gap |
 | `flowsteps.css` | components | The guided flow's step bar (8.6), on every step of Generate and Mods |
 | `shell.css` | components | The top bar, account menu, page header, breadcrumb, sub-navigation, the page frame and the sign-in gate, and the link hover |
@@ -5787,6 +5787,12 @@ so:
   property, fails (`TestPagePartsDoNotRestyleSharedComponents`). htmx's state classes
   (`htmx-request` and the like) name a state, not a component, so they do
   not count. No page part has an exception.
+- A partial that pages of more than one page part reach is styled in a
+  shared part: a class it writes that only page parts name fails
+  (`TestSharedPartialsAreStyledInSharedParts`). A page belongs to each
+  page part whose own classes its template writes, and a partial to the
+  page parts of the pages that reach it, through the layout or any
+  template they call.
 
 ## 12. Deliberately deferred
 
