@@ -64,8 +64,8 @@ type Deps struct {
 	// Portal is the Factorio mod portal (SPEC 9); nil means the mods pages
 	// are off.
 	Portal ModPortal
-	// Notifier and Scheduler are the webhook sender and the restart schedule;
-	// both do nothing yet.
+	// Notifier and Scheduler are the webhook sender (SPEC 8.10 to 8.12) and
+	// the restart schedule.
 	Notifier  *notify.Notifier
 	Scheduler *schedule.Scheduler
 	// HostDataDir is the data directory's path on the Docker host (SPEC
@@ -403,7 +403,8 @@ func clientGone(r *http.Request, err error) bool {
 // unless the browser left: that is no server fault and nobody is left to answer.
 func (s *server) page(w http.ResponseWriter, r *http.Request, status int, user string, p Page) {
 	r = s.readWikiIcons(s.dropSpoofedRenewed(r, user))
-	err := s.render.Render(w, r, status, user, s.lamp(r, user), s.tokenBanner(r, user), s.newerRelease(r, user), p)
+	sh := shell{User: user, Lamp: s.lamp(r, user), Banner: s.tokenBanner(r, user), Newer: s.newerRelease(r, user)}
+	err := s.render.Render(w, r, status, sh, p)
 	if err == nil {
 		return
 	}
@@ -412,7 +413,7 @@ func (s *server) page(w http.ResponseWriter, r *http.Request, status int, user s
 		return
 	}
 	s.log.Error("render page", "method", r.Method, "path", r.URL.Path, "error", err)
-	if rerr := s.render.Render(w, r, http.StatusInternalServerError, "", LiveState{}, nil, "", ErrorPage{Status: http.StatusInternalServerError}); rerr != nil {
+	if rerr := s.render.Render(w, r, http.StatusInternalServerError, shell{}, ErrorPage{Status: http.StatusInternalServerError}); rerr != nil {
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 	}
 }
@@ -455,6 +456,21 @@ func (s *server) handleSignedOut(w http.ResponseWriter, r *http.Request) {
 const LangCookie = "foreman_lang"
 
 type localeKey struct{}
+
+type userKey struct{}
+
+// withUser stores the user requireUser identified in ctx, so a page reads
+// their row once.
+func withUser(ctx context.Context, u store.User) context.Context {
+	return context.WithValue(ctx, userKey{}, u)
+}
+
+// userOf is the user requireUser identified for r, and false when there is
+// none.
+func userOf(r *http.Request) (store.User, bool) {
+	u, ok := r.Context().Value(userKey{}).(store.User)
+	return u, ok
+}
 
 // withLocale picks each request's language, from the cookie first and then
 // Accept-Language, and stores it in the request's context.

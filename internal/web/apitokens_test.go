@@ -548,3 +548,34 @@ func TestAPITokenBannerLogsNothingForAGoneRequest(t *testing.T) {
 		t.Errorf("a gone request logged: %s", logs.String())
 	}
 }
+
+// A signed-in page's token banner and Renewed check use the user's row that
+// sign-in read, so the page reads it by name no more (SPEC 12.10).
+func TestPageUserReadsByName(t *testing.T) {
+	hn := newHarness(t, nil)
+	c := hn.signIn()
+	hn.createToken(c, "Claude", auth.ScopeRead)
+	reads := 0
+	was := pageUserByName
+	pageUserByName = func(s *server, ctx context.Context, name string) (store.User, bool, error) {
+		reads++
+		return was(s, ctx, name)
+	}
+	t.Cleanup(func() { pageUserByName = was })
+	for _, tc := range []struct {
+		path string
+		want int
+	}{
+		{PathWorlds, 0},
+		{"/worlds?done=renewed&name=Claude", 0},
+		{PathAPITokens, 0},
+	} {
+		reads = 0
+		if rec := hn.get(tc.path, withCookie(c)); rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d", tc.path, rec.Code)
+		}
+		if reads != tc.want {
+			t.Errorf("%s read the user by name %d times, want %d", tc.path, reads, tc.want)
+		}
+	}
+}

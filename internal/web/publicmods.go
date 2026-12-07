@@ -56,7 +56,7 @@ const (
 )
 
 // settingPublicMods is the public mods switch for reading only; its
-// writes are audited by their callers rather than through setBoolSetting.
+// writes go through setPublicMods, whose callers audit them.
 var settingPublicMods = boolSetting{Name: SettingPublicMods, Default: false}
 
 // publicModsOn reports whether the page is on. A setting that cannot be read

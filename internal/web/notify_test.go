@@ -693,3 +693,44 @@ func TestWebhookEditFromAnOlderFormIsRefused(t *testing.T) {
 		t.Errorf("a post without a revision: status %d, want 409", rec.Code)
 	}
 }
+
+// A crafted link cannot put made-up Done text on the list: "added" and
+// "saved" need a listed webhook with that preset and host, and "deleted"
+// needs the signed-in user's last webhook deletion to have been that one.
+func TestWebhookDoneRefusesCraftedLinks(t *testing.T) {
+	nh := newNotifyHarness(t, map[string]string{"FOREMAN_SECRET_KEY": acctKey})
+	c := nh.signIn()
+	for _, d := range []string{"added", "saved", "deleted"} {
+		body := nh.get(PathNotifications+"?done="+d+"&preset=discord&host=discord.com", withCookie(c)).Body.String()
+		if strings.Contains(body, "webhook to discord.com.") {
+			t.Errorf("done=%s with no such webhook shows a message", d)
+		}
+	}
+
+	nh.wantRedirect(nh.post(PathNotifications+"/new", hookForm("discord", "https://discord.com/api/webhooks/1/"+hookToken), withCookie(c)),
+		PathNotifications+"?done=added&host=discord.com&preset=discord")
+	list, _ := nh.n.List(context.Background())
+	if len(list) != 1 {
+		t.Fatalf("webhooks %+v", list)
+	}
+	for _, d := range []string{"added", "saved"} {
+		body := nh.get(PathNotifications+"?done="+d+"&preset=discord&host=discord.com", withCookie(c)).Body.String()
+		if !strings.Contains(body, "the Discord webhook to discord.com.") {
+			t.Errorf("done=%s for a listed webhook shows no message", d)
+		}
+	}
+	if body := nh.get(PathNotifications+"?done=deleted&preset=discord&host=discord.com", withCookie(c)).Body.String(); strings.Contains(body, "Deleted the Discord webhook") {
+		t.Error("done=deleted for a webhook still listed shows a message")
+	}
+	if body := nh.get(PathNotifications+"?done=added&preset=ntfy&host=discord.com", withCookie(c)).Body.String(); strings.Contains(body, "webhook to discord.com.") {
+		t.Error("done=added names a preset the listed webhook does not have")
+	}
+
+	nh.post(webhookPath(list[0].ID)+"/delete", url.Values{}, withCookie(c))
+	if body := nh.get(PathNotifications+"?done=deleted&preset=discord&host=discord.com", withCookie(c)).Body.String(); !strings.Contains(body, "Deleted the Discord webhook to discord.com.") {
+		t.Error("done=deleted after a real deletion shows no message")
+	}
+	if body := nh.get(PathNotifications+"?done=deleted&preset=discord&host=other.com", withCookie(c)).Body.String(); strings.Contains(body, "webhook to other.com.") {
+		t.Error("done=deleted names a host that was not deleted")
+	}
+}

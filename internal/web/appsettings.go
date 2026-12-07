@@ -195,8 +195,9 @@ func (s *server) readInt(ctx context.Context, d intSetting) (n int, ok bool) {
 }
 
 // intSetting reads a setting, giving the default when it cannot be read, so
-// a database fault never changes a limit to something odd. Snapshot
-// retention does not use it: see applyRetention.
+// a database fault never changes a limit to something odd. The General
+// page's snapshot retention uses it, but applyRetention does not: it gives
+// the largest figure on a fault, not the default.
 func (s *server) intSetting(ctx context.Context, d intSetting) int {
 	n, _ := s.readInt(ctx, d)
 	return n
@@ -214,7 +215,9 @@ func (s *server) stopCountdown(ctx context.Context) time.Duration {
 }
 
 // auditRetentionDays is how long audit entries are kept (SPEC 12.9). The
-// hourly sweep reads it; it gives the default when the setting cannot be read.
+// General page's count of what retention will remove reads it; it gives the
+// default when the setting cannot be read. The hourly sweep reads the
+// setting through readInt instead, so a fault there deletes nothing.
 func (s *server) auditRetentionDays(ctx context.Context) int {
 	return s.intSetting(ctx, settingAuditRetention)
 }
