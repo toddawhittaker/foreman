@@ -1355,7 +1355,7 @@ html:has(.large-view[open]) {
 }
 
 /* A 26 px line pitch keeps 25 px links apart from the next line's (SPEC 17.2). */
-.hint.mod-origin {
+.mod-origin {
   line-height: 2;
 }
 

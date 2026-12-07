@@ -671,7 +671,11 @@ func pageRestyles(rules []cssRule, isPage func(file string) bool) []string {
 		}
 		for _, sel := range r.selectors {
 			for _, c := range subjectClasses(sel) {
-				shared[c] = true
+				// htmx sets its state classes (htmx-request and the like)
+				// on any element; they name a state, not a component.
+				if !strings.HasPrefix(c, "htmx-") {
+					shared[c] = true
+				}
 			}
 		}
 		for _, d := range r.decls {
@@ -719,13 +723,15 @@ func TestPagePartsDoNotRestyleSharedComponents(t *testing.T) {
 }
 
 // The restyle guard catches a page rule on a shared class, and lets a page's
-// own class, a :not() or :has() of a shared class, and an unread custom
-// property pass.
+// own class, a :not() or :has() of a shared class, an htmx state class, and
+// an unread custom property pass.
 func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 	rules := append(parseCSS("shared.css", `@layer components {
 .button { color: var(--button-ink); }
 .panel .note { margin: 0; }
+.wait.htmx-request { opacity: 1; }
 }`), parseCSS("page.css", `@layer pages {
+.slot.htmx-request { visibility: visible; }
 .x .button { color: red; }
 .x .button-hint, .x .panel { color: red; }
 .mine:not(.button), .mine:has(.button), .button .mine { color: red; }
@@ -746,11 +752,9 @@ func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 // moves it into its shared part or a page-only class. Remove an entry when
 // its rule goes; add none.
 var pageRestylesToFix = map[string]string{
-	"pages/generate.css .hint.mod-origin":                                                       "#1017",
 	"pages/generate.css .mod-settings-group > .setting-row__body":                               "#1017",
 	"pages/generate.css .mod-settings-group.setting-row":                                        "#1017",
 	"pages/generate.css .mod-settings-values.setting-row__body":                                 "#1017",
-	"pages/generate.css .work-slot.htmx-request":                                                "#1017",
 	"pages/generate.css :is(.generate, .mod-settings-group) .field > :is(.hint, label, legend)": "#1017",
 	"pages/generate.css :is(.generate, .mod-settings-group) .field > label.check + .hint":       "#1017",
 	"pages/server.css #main > .status-card.plate.card":                                          "#1017",

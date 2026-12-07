@@ -5692,7 +5692,9 @@ so:
   one block in its layer.
 - No rule in a page part restyles a shared component: a selector that ends
   on a class a shared part defines, and sets a property, fails
-  (`TestPagePartsDoNotRestyleSharedComponents`). The 14 restyles that
+  (`TestPagePartsDoNotRestyleSharedComponents`). htmx's state classes
+  (`htmx-request` and the like) name a state, not a component, so they do
+  not count. The 12 restyles that
   predate the rule and are still there are listed in `pageRestylesToFix`
   for #1017 (#1410 says what holds each); a stale entry fails,
   so the list only shrinks.
