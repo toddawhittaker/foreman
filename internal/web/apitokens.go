@@ -526,6 +526,12 @@ func (s *server) handleAPITokenRevoke(w http.ResponseWriter, r *http.Request, u 
 	http.Redirect(w, r, doneURL(tokenDoneRevoked, t.Name), http.StatusSeeOther)
 }
 
+// pageUserByName reads the signed-in user's row by name for a page's token
+// banner and Renewed check; tests count the reads.
+var pageUserByName = func(s *server, ctx context.Context, name string) (store.User, bool, error) {
+	return s.store.UserByUsername(ctx, name)
+}
+
 // tokenBanner is the expiry banner's tokens for the signed-in user, on
 // every signed-in page (SPEC 12.10, "Reminder"). It sits inside <main>, so
 // an htmx answer that swaps <main> carries it too; a failed lookup shows none.
@@ -536,7 +542,7 @@ func (s *server) tokenBanner(r *http.Request, user string) []TokenRow {
 	// A request whose browser has gone, as when an in-place answer loads
 	// another page mid-render, cancels these lookups; that is no fault.
 	ctx := r.Context()
-	u, found, err := s.store.UserByUsername(ctx, user)
+	u, found, err := pageUserByName(s, ctx, user)
 	if err != nil {
 		if ctx.Err() == nil {
 			s.log.Warn("read the signed-in user for the token banner", "error", err)
@@ -582,7 +588,7 @@ func (s *server) ownsLiveToken(ctx context.Context, user, name string) bool {
 	if s.tokens == nil || s.store == nil {
 		return false
 	}
-	u, found, err := s.store.UserByUsername(ctx, user)
+	u, found, err := pageUserByName(s, ctx, user)
 	if err != nil {
 		s.log.Warn("read the signed-in user to check a renewed token", "error", err)
 		return false
