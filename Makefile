@@ -447,15 +447,20 @@ test-catalogue:
 	$(call CHECK_GAME_IMAGE,$(CATALOGUE_IMAGE))
 	FOREMAN_TEST_CATALOGUE_VERSION=$(VERSION) $(GAME_GO_TEST) -timeout 20m -run '^TestRealGameCatalogue$$' ./internal/game/
 
-# The phone scenario against the real game: Playwright in its pinned image,
-# with the host's Docker socket, starts bin/foreman, which starts the pinned
-# 2.1 image on a network of this run's own: SPEC 4.4 refuses a game network
+# The phone scenario and the Generate, Clone, settings and new-map flows
+# against the real game: Playwright in its pinned image, with the host's
+# Docker socket, starts bin/foreman, which starts the pinned 2.1 image (and
+# the 1.1 image for a 1.1 world) on a network of this run's own: SPEC 4.4 refuses a game network
 # that other containers share, as the default bridge may. The repository is mounted at its own path,
 # so the bind paths Foreman gives Docker are the host's. The game is a sibling
 # container that Foreman leaves running, so this target removes it, even on failure.
 DOCKER_SOCK ?= /var/run/docker.sock
 
+# E2E_GAME_ARGS passes Playwright arguments, such as one spec file.
+E2E_GAME_ARGS ?=
+
 e2e-game: build e2e-deps
+	$(call CHECK_GAME_IMAGE,$(GAME_IMAGE_1_1))
 	$(call CHECK_GAME_IMAGE,$(GAME_IMAGE_2_1))
 	@test -S $(DOCKER_SOCK) || { echo "$(DOCKER_SOCK) is not a Docker socket. Set DOCKER_SOCK to the host's."; exit 1; }
 	@mkdir -p $(CACHE)/home $(CACHE)/e2e-game
@@ -467,7 +472,7 @@ e2e-game: build e2e-deps
 	trap clean EXIT; trap 'exit 130' INT TERM; \
 	docker network create $$net >/dev/null && \
 	$(DOCKER_RUN) --network $$net -e FOREMAN_E2E_GAME_NETWORK=$$net --ipc=host -v $(DOCKER_SOCK):/var/run/docker.sock --group-add $$(stat -c %g $(DOCKER_SOCK)) \
-		-w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) sh -c 'npx --no-install tsc --noEmit -p game && npx --no-install playwright test -c game'
+		-w $(CURDIR)/e2e $(PLAYWRIGHT_IMAGE) sh -c 'npx --no-install tsc --noEmit -p game && npx --no-install playwright test -c game $(E2E_GAME_ARGS)'
 
 # The product demo video (e2e/demo/demo.spec.ts): a scripted walk through
 # the common tasks against the real game images and the real mod portal.

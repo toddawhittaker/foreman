@@ -6,6 +6,8 @@ export default defineConfig({
   testDir: ".",
   forbidOnly: true,
   retries: 0,
+  // Every game publishes UDP 34197 on the host, so one test runs at a time.
+  workers: 1,
   reporter: "list",
   // The game takes a while to load and to save.
   timeout: 8 * 60_000,
