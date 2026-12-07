@@ -7,12 +7,14 @@ package game
 // mod settings run writes Space Age's own positions and routes, and its icon
 // export holds no path under the game's own mods. With the planet mods in
 // the folder FOREMAN_TEST_PLANET_MODS names (FOREMAN_TEST_PLANET_MODS_2_0
-// for 2.0), a modded planet's starmap icon opens from its zip and a
-// PlanetsLib moon names its parent and is drawn beside it; the run's time
-// and peak memory are logged against its limits. Run by `make test-game`, never by `make verify`.
+// for 2.0), a modded planet's starmap icon opens from its zip, or is refused
+// when its entry is over the size limit, and a PlanetsLib moon names its
+// parent and is drawn beside it; the run's time and peak memory are logged
+// against its limits. Run by `make test-game`, never by `make verify`.
 
 import (
 	"context"
+	"errors"
 	"math"
 	"os"
 	"strings"
@@ -121,6 +123,12 @@ func TestRealGameStarMapAndIcons(t *testing.T) {
 						continue
 					}
 					png, err := e.worlds.ModIcon(id, ref.Mod, ref.Version, "__"+ref.Mod+"__/"+ref.Path, ref.Size, 64)
+					// An icon entry over 2 MiB is refused (SPEC 14.6), as
+					// Moshine 1.1.4's 4.5 MiB starmap icon in the 2.0 set is.
+					if errors.Is(err, world.ErrModIconRefused) && strings.HasSuffix(err.Error(), "the file is too big") {
+						t.Logf("%s's starmap icon %s from %s %s is over the size limit, so refused", l.Name, ref.Path, ref.Mod, ref.Version)
+						continue
+					}
 					if err != nil {
 						t.Errorf("%s's starmap icon %s from %s %s: %v", l.Name, ref.Path, ref.Mod, ref.Version, err)
 						continue

@@ -1,0 +1,129 @@
+# The mod sets the real-game tests read from folders on the host; nothing
+# is downloaded by a test. Each line is: set, mod name, version, SHA-1 of the
+# zip as the mod portal serves it. To build a set's folder, download each
+# listed release from mods.factorio.com (a download needs a Factorio account)
+# into one folder, check the SHA-1, and write a mod-list.json there that
+# enables base, elevated-rails, quality, space-age and every mod listed.
+#
+# planets-2.0.77 is FOREMAN_TEST_PLANET_MODS_2_0, planets-2.1.24 is
+# FOREMAN_TEST_PLANET_MODS: maraxsis, Cerys-Moon-of-Fulgora, Moshine,
+# planet-muluna and corrundum with their dependencies, resolved for each
+# game version. heavy-2.1.24 is FOREMAN_TEST_HEAVY_MODS: 18 planet mods with
+# their dependencies and graphics, the set the memory limits of SPEC 14.3
+# were measured with.
+planets-2.0.77	alien-biomes-graphics	0.7.1	a8e0c2f2b9c17763b8c0671524c70e30eeec6b12
+planets-2.0.77	bplib	2.0.0	ebfd8ba323e3610e20664d80ca1f535e86422693
+planets-2.0.77	Cerys-Moon-of-Fulgora	4.24.2	563750d712a902c11b1b015a5aed2c6f85135693
+planets-2.0.77	corrundum	1.0.44	fa8f4d8597018bc00fd7bf3a1bd13e20be8473b0
+planets-2.0.77	enhanced-shadows	1.0.5	58a378cb92a778cf9179d99618382560e947c9be
+planets-2.0.77	Flare Stack	4.1.1	33a62d2e647c466ebccf09857867a874c90a576d
+planets-2.0.77	flib	0.16.5	be7ce1b5c9477ad3161df120a379aec091b86f77
+planets-2.0.77	FluidMustFlow	1.4.4	3acf13d53744db7a0de34b76268c267ae66ab907
+planets-2.0.77	long_stack_inserter	1.0.1	772c1c98b83d749e2bb38f936738e2c7c8a03757
+planets-2.0.77	maraxsis	1.31.8	a5faee5d1129b6a658aa1bfa11eb61f490e96e22
+planets-2.0.77	minimalist-rails	2.0.6	8d90fcb2cc838131b38c09f9196f0d344740226c
+planets-2.0.77	module-category-defaults	1.3.0	14359e5c77f68a5ee4919191896a9dbe44f6d294
+planets-2.0.77	Moshine-assets	0.4.0	bc051835b46480ac7adffb6d0adb2414ce7bc64d
+planets-2.0.77	Moshine	1.1.4	f463192a9cfa0f7088baa96e60126456c6105a2b
+planets-2.0.77	muluna-graphics	1.1.6	58f0dcb4959110deae1271a55b41267a86936438
+planets-2.0.77	muluna-utility-constants	1.0.2	3c7d95ee1c5ab67d452f92805b72484355d82849
+planets-2.0.77	planet-muluna	2.2.107	7968dba395438ce8a9e1f7a92e665ff782cf97e6
+planets-2.0.77	PlanetsLib	1.18.0	6b4de4b2e5e419dbb0d6596d9c3d0b22cab15ccd
+planets-2.0.77	se-space-trains	1.0.12	362fa0b65a54d407e5fb84973c62ec39da7b545f
+planets-2.0.77	snouz-big-accumulator	1.0.5	696a52477953a5a35fa0135a386a52884816a206
+planets-2.0.77	snouz-big-solar-panel	1.0.6	9cc40ada1cae86c0a7dd524dabf928ab4b943d8a
+planets-2.0.77	snouz_better_substation	1.2.1	930c036e849670c44fc420d6c1251386ee2dd512
+planets-2.0.77	space-exploration-graphics-4	0.7.2	16ba7e0f5f6527c73c4b41cb09e454b6391bbc6e
+planets-2.0.77	space-exploration-graphics	0.7.5	002cfc064b90182b36a118be14f6cd1aa4caac55
+planets-2.0.77	SpidertronEnhancements	1.10.8	4d001827ed92db35e288deb4c21a493cb4353132
+planets-2.0.77	SpidertronPatrols	2.6.4	d4bb38d71e9e5e5ffdeadb6ace922b0ca4fcbb42
+planets-2.0.77	tile-upgrade-planner-muluna	1.0.6	0c402f7527d7d096bda720275e4b8ba6825e35d8
+planets-2.1.24	alien-biomes-graphics	0.8.0	8ddfa5a980413e0c8dac6155905b0693fd5a48b8
+planets-2.1.24	bplib	2.1.4	8300b4e17d13d4f4c28e3ac45efc00b1dd824bdf
+planets-2.1.24	Cerys-Moon-of-Fulgora	4.25.1	4218e3e3d630bd4e9ddc1fe9fe30897818759034
+planets-2.1.24	corrundum	1.0.51	2d3cbe575fa295c8870f729b0ac9a93fe584b4ce
+planets-2.1.24	Flare Stack	4.3.1	86aa22cc64e3a1a9568b9d83ba46692b93f20579
+planets-2.1.24	flib	0.17.2	6c7cedeefbdce89348d1e979a24e5706fd5a4311
+planets-2.1.24	FluidMustFlow	1.5.1	c8820efe820b4f30358b491c8e9d96a7207bbef4
+planets-2.1.24	maraxsis	1.42.1	44f5f8b2aa23586f84f21ea8e3246db5396d4314
+planets-2.1.24	module-category-defaults	2.2.0	ea74b614e13fcb71c270a776ff771055a94c34d8
+planets-2.1.24	Moshine-assets	1.0.2	992305e8d3b2acb65862421814579cc06525fb26
+planets-2.1.24	Moshine	1.2.14	e3ff260fdfe5dadcbd3b61ba4c09836e8749f543
+planets-2.1.24	muluna-graphics	1.1.19	a10a4e0be8cdbb0d0b13e697520b677fbe92282b
+planets-2.1.24	planet-muluna	2.9.15	7086b4e27f68a976c195b07d356d881fa049505d
+planets-2.1.24	PlanetsLib	2.5.3	72631a9b81c16b14d061a4cf8d224a145c029b94
+planets-2.1.24	space-exploration-graphics-4	0.7.3	24a617d22799be4dd38ebf2a7a5ba3b4c5c113c4
+planets-2.1.24	space-exploration-graphics-5	0.7.5	d80c8d4a80b5f22011c9081567d8729a08c79cdc
+planets-2.1.24	space-exploration-graphics	0.7.7	3527cb0b75104baecbe44377a99ee0a9efede76d
+planets-2.1.24	SpidertronEnhancements	1.11.0	293e1fda6c88523913f776083d444dcce5579d4a
+planets-2.1.24	SpidertronPatrols	2.7.1	6206267780bec98aa0352438715db8cb5fade826
+heavy-2.1.24	Accumulator-V2	1.0.8	55cddf29a4332fb5cf0314825753ad8933d8d6ef
+heavy-2.1.24	alien-biomes-graphics	0.8.0	8ddfa5a980413e0c8dac6155905b0693fd5a48b8
+heavy-2.1.24	ArmouredBiters	2.1.0	9e308eed9d2bc27ea6a6014f920789096525315e
+heavy-2.1.24	big-wooden-pole2	1.1.0	e70d31b57c414ba89660f49340ea9e0862097557
+heavy-2.1.24	bplib	2.1.4	8300b4e17d13d4f4c28e3ac45efc00b1dd824bdf
+heavy-2.1.24	Cerys-Moon-of-Fulgora	4.25.1	4218e3e3d630bd4e9ddc1fe9fe30897818759034
+heavy-2.1.24	cf-lib	2.2.0	90dc3bdd8636711071c0cb63931c9ced10a3d1e1
+heavy-2.1.24	condensing-agricultural-tower	1.1.2	4ad21940a9924a27cdd7b8aeb6876dfb8efd130d
+heavy-2.1.24	corrundum	1.0.51	2d3cbe575fa295c8870f729b0ac9a93fe584b4ce
+heavy-2.1.24	Crystalline-Library	1.0.0	034e5c787eee4e4dab12a00ad6abefdf25c056a8
+heavy-2.1.24	cubium	1.0.33	4d965667387bb749c4e57fd3096fe3e8916451bb
+heavy-2.1.24	elevated-pipes	1.5.0	7eafce9318498b98b16c7cc56ed54aa56dc39000
+heavy-2.1.24	enhanced-shadows	1.0.6	de58dc807cd4bc4487968940ef7e2b7041d495eb
+heavy-2.1.24	Flare Stack	4.3.1	86aa22cc64e3a1a9568b9d83ba46692b93f20579
+heavy-2.1.24	flib	0.17.2	6c7cedeefbdce89348d1e979a24e5706fd5a4311
+heavy-2.1.24	FluidMustFlow	1.5.1	c8820efe820b4f30358b491c8e9d96a7207bbef4
+heavy-2.1.24	Igrys	1.5.41	6ac49ee49af770613ededd8418a1d5754bee4724
+heavy-2.1.24	item-request-proxy-events	0.4.1	672b3df5aec083bb74271d29b658db37e39e9f88
+heavy-2.1.24	khaosbioprocessinggroup	2.2.1	7d9557e130658a50273b0b1fd66ce551c547eb19
+heavy-2.1.24	khaoslib	2.2.0	8b76aae516b779f39749e03df4d1542c462fc72c
+heavy-2.1.24	lamp-post	1.0.6	9af52b8762f40d687f66848ea75b7cfc9e56a816
+heavy-2.1.24	lignumis-assets	2.10.1	baeec20b86354be9c1ddbcdb505f090e3b5bfc04
+heavy-2.1.24	lignumis	2.13.2	9496d1eaca42ef0531b45852ed5e93d3a740012f
+heavy-2.1.24	long_stack_inserter	1.1.1	c0f35119e6ea0da24b67ec9dae13025d839af168
+heavy-2.1.24	machine-upgrades	0.69.23	487ac5fe7d86b18240cca120281134076e6e1410
+heavy-2.1.24	maglev-straightaways	0.1.3	02f238090db14da1fcc6b2d21e800b8078514187
+heavy-2.1.24	maraxsis	1.42.1	44f5f8b2aa23586f84f21ea8e3246db5396d4314
+heavy-2.1.24	metal-and-stars-beomyo-graphics	0.1.21	d6ad4b00c6b72be06f6e3d1547663731c3f6eb72
+heavy-2.1.24	metal-and-stars-beomyo	0.1.23	863c46c82ba46f65a0df652a3d2fac358951d520
+heavy-2.1.24	minimalist-rails	2.0.9	5ea23e41c2067d3357befd0ad021d9261943a76b
+heavy-2.1.24	module-category-defaults	2.2.0	ea74b614e13fcb71c270a776ff771055a94c34d8
+heavy-2.1.24	Moshine-assets	1.0.2	992305e8d3b2acb65862421814579cc06525fb26
+heavy-2.1.24	Moshine	1.2.14	e3ff260fdfe5dadcbd3b61ba4c09836e8749f543
+heavy-2.1.24	muluna-graphics	1.1.19	a10a4e0be8cdbb0d0b13e697520b677fbe92282b
+heavy-2.1.24	Paracelsin-Graphics	1.13.0	c5ded3923a19d69a5b0926474656647580d7ec54
+heavy-2.1.24	Paracelsin	1.13.1	616810ce218b744c9ba1546e98493681ba07795c
+heavy-2.1.24	planet-muluna	2.9.16	2b0ecf04b88ff86a22062388053278cdf5bf5a13
+heavy-2.1.24	planetaris-arig	1.1.47	4661d0aaefa1e6a9820e942e5aa4a8691f0514c8
+heavy-2.1.24	planetaris-dyes	1.0.8	a530bf80bd44719a254909de3dba86ded29e5006
+heavy-2.1.24	planetaris-hyarion	1.3.24	75cf060b4d20d06553e08456b152efe8afd3517b
+heavy-2.1.24	planetaris-tellus	1.1.19	c7cdf1929e02031878fd58069209d8be88a14407
+heavy-2.1.24	PlanetsLib	2.5.4	01ea77b52e067946add96c0f32b2065202927ed6
+heavy-2.1.24	pollution-as-surface-property	2.0.0	227181a34868e197c9d9896629bf30fa2800d3dd
+heavy-2.1.24	Redrawn-Space-Connections	2.5.3	f913bd3d1e1f5250699b348f397a2b5bed85d91d
+heavy-2.1.24	Return-Inserter	1.0.1	66f931a31a64a5db54a102ed6920b984cf8de375
+heavy-2.1.24	rigor-module	1.2.0	f7b21661b40f63c07387f4776ce6274a306e083a
+heavy-2.1.24	RocketCargoInsertion	1.2.0	aeb21034251a32fdc8ccbf0d1e02ec250920e992
+heavy-2.1.24	rubia-assets	0.69.27	866b544566e82a5a26a5b52f95bb1feb1b94840a
+heavy-2.1.24	rubia	0.69.162	65887c6c7b4ab9d6b91bf226600afec3afd9e0ff
+heavy-2.1.24	se-space-trains	1.1.5	2cda67ab1b46e85b34eb8d3e379c2ccb3b8354f1
+heavy-2.1.24	secretas	1.0.38	45bc485ccfc74d2f3bf9cafbec3bd71ee614ff32
+heavy-2.1.24	skewer-combustion-furnace	1.0.0	4cc699bae044fb8fe4bfe118192bc8c95790e6d5
+heavy-2.1.24	skewer-electrolyzer	1.0.0	7ac20b002d0cf25faba11c1596fd403b3d4b2dc1
+heavy-2.1.24	skewer-heating-conductor	1.0.0	2c773e5b6254892ab4354f162ad660826cf52cf2
+heavy-2.1.24	skewer_planet_vesta	2.1.32	e0c94bc6f224431c641eec79daf10b50009d91e8
+heavy-2.1.24	skewer_planet_vesta_assets	1.0.15	fabe68dd11b7630bb2a3e868519a97571c3399d4
+heavy-2.1.24	skewer_planet_vesta_assets_2	1.0.7	d7300111388052f019abfa72a16496be29d4a2c4
+heavy-2.1.24	snouz-big-accumulator	1.2.1	188f26ef2c30caad39adbb1a19bdbbfa78592af8
+heavy-2.1.24	snouz-big-solar-panel	1.2.2	e21fc4fc765b6ed53d61357903adf63a97997199
+heavy-2.1.24	snouz_better_substation	1.2.2	5ea60fe0749cf0ebf662911d001cb09930e40329
+heavy-2.1.24	SolarMatrix	1.0.9	5e270dfa9a60529a0893c0fe2b0355c93f367b25
+heavy-2.1.24	space-exploration-graphics-4	0.7.3	24a617d22799be4dd38ebf2a7a5ba3b4c5c113c4
+heavy-2.1.24	space-exploration-graphics-5	0.7.5	d80c8d4a80b5f22011c9081567d8729a08c79cdc
+heavy-2.1.24	space-exploration-graphics	0.7.7	3527cb0b75104baecbe44377a99ee0a9efede76d
+heavy-2.1.24	SpidertronEnhancements	1.11.0	293e1fda6c88523913f776083d444dcce5579d4a
+heavy-2.1.24	SpidertronPatrols	2.7.1	6206267780bec98aa0352438715db8cb5fade826
+heavy-2.1.24	sun_heat_and_cooling	1.3.11	2b62e008f92124f45903d118310fe38560c0a2fd
+heavy-2.1.24	tenebris-prime	1.3.22	5ad2433d1165d065439e0562938e5817ce89a8b0
+heavy-2.1.24	tile-upgrade-planner-muluna	1.0.11	8f205b8afa13f1b04295ef8c20ae0f5ffd6a1add
+heavy-2.1.24	Wood-Walls	1.4.2	77cb92713fdb4836377a5262de81d5c60874d7df
