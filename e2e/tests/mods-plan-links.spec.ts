@@ -1,6 +1,8 @@
 import { test, expect, planRow, checkPage, setUpModsWorld, live, version20 } from "./foreman.js";
 import { expectBusy } from "./busy.js";
 import type { Page } from "@playwright/test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 // SPEC 14.7, 14.10: over plain HTTP to a host that is not localhost a
 // browser sends no Sec-Fetch-Site, so the review page works a plan out at
@@ -102,5 +104,35 @@ test.describe("links into the plan over plain HTTP", () => {
     const remove = panel(page).getByRole("button", { name: "Remove fp-lamp from the plan" });
     await expect(remove).toBeVisible();
     await expect(remove).not.toHaveAttribute("aria-busy", /.*/);
+  });
+});
+
+// SPEC 14.10: step 1's post passed the cross-origin check, so it sends the
+// person to the plan of a favorite's mods by its draft's address, which
+// shows the plan at once over plain HTTP, with no script involved.
+test.describe("step 1 from a favorite over plain HTTP", () => {
+  const favID = "0123456789abcdef";
+
+  test("Next: Mods lands on the plan, not its button", async ({ page, foreman, fakeGame, fakePortal }) => {
+    await fakePortal!.add("fp-signs", "1.0.0", ["base >= 2.0"]);
+    await setUpModsWorld(page, foreman, fakeGame!, world);
+    const dir = join(foreman.dataDir, "favorites", favID);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "favorite.json"), JSON.stringify({
+      name: "Shared pack", created_at: "2026-11-15T00:00:00Z", source_world: "Base", game_version: version20,
+      space_age: false, has_map_settings: false, format_version: 1, left_out: [],
+      mods: [{ name: "fp-signs", version: "1.0.0", title: "Signs of the Factory" }],
+    }));
+    await asPlainHTTP(page);
+
+    await page.goto("/favorites");
+    await page.getByRole("link", { name: "Generate a world from Shared pack" }).click();
+    await page.getByLabel("World name").fill("From pack");
+    await page.getByRole("button", { name: "Next: Mods" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Install fp-signs in From pack?" })).toBeVisible();
+    await expect(page).toHaveURL(/\/worlds\/from-pack\/mods\/plan\?draft=[\w-]+$/);
+    await expect(page.getByRole("button", { name: "Show the plan" })).toHaveCount(0);
+    await expect(planRow(page, "fp-signs")).toContainText("1.0.0");
+    await expect(page.locator("#toasts [data-toast]")).toContainText("Generated From pack from the favorite.");
   });
 });
