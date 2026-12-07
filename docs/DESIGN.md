@@ -501,7 +501,8 @@ shadows are decoration only. A group inside a long form, such as a
 settings fieldset, has a 1 px `line` above it instead of a box. Below
 22.4rem (a 320 px phone) a plate gives up its frame and its padding: it
 becomes a flat section with a 1 px `line` rule above it and `--space-4`
-under the rule, so the content keeps its width. The space under a
+under the rule, so the content keeps its width. The sign-in, set-up and
+signed-out cards are the exception: they keep their frame (8.1). The space under a
 section's `h2` is `--space-2`, closer than the content's own parts, which
 use `--space-3` or `--space-4`. A confirmation box is a card with a red
 frame (7.4).
@@ -1773,8 +1774,8 @@ the list, and its toast links to the world.
 Rules:
 
 - The box is a section drawn as a card with a red frame: background
-  `surface`, a 1px `danger` border, a 6 px hazard stripe of `danger` and `danger-bg`
-  across its top (in forced colours a 4 px top border instead), `--radius-lg`,
+  `surface`, a 1px `danger` border, an 8 px hazard stripe of `hazard`
+  yellow and `hazard-ink` black across its top (in forced colours a 4 px top border instead), `--radius-lg`,
   `--shadow-card`, padding `max(var(--space-4), var(--card-pad))`, a grid
   with `gap: var(--space-3)`. It carries no landmark name of its own, so it
   does not repeat the `h1`. The hazard stripe is kept for confirmations
@@ -1840,9 +1841,12 @@ zone, set apart from the safe actions above it: what takes the world out
 of use or destroys it. It is a card of setting rows on `surface` with a
 1 px `danger` edge and its row headings in `danger-text`, whether or not
 its actions can be taken now: a lighter fill read as disabled rather than
-dangerous. While the world can be deleted, a 6 px hazard stripe of
-`danger` and `danger-bg` also crosses its top (in forced colours a 4 px
-top border); while it cannot, there is no stripe. Its rows are
+dangerous. While the world can be deleted, an 8 px hazard stripe of
+`hazard` yellow and `hazard-ink` black also crosses its top (in forced
+colours a 4 px top border); while it cannot, there is no stripe. Below
+22.4rem it lies flat like every plate (4, "Depth"): no fill, `--space-4`
+under its top rule, which stays `danger`, and the stripe, when shown,
+lies over that rule. Its rows are
 Archive world (when the world is not archived, newer or unreadable; on
 the active world its line gives the reason and offers a "Switch world"
 link to the Worlds list in place of the button) and Delete world (one
@@ -2614,7 +2618,10 @@ text (15 px) in `text-muted`, one line at a wide measure (110ch).
 **Sign-in.** When both ways to sign in are offered, single sign-on and
 the Foreman account form are two whole cards 16 px apart, each with its
 own edge and corners, over a drafting grid that fades evenly from the
-middle. Joined into one panel they looked like two boxes touching. The account form's
+middle. Joined into one panel they looked like two boxes touching. Each
+card (the set-up and signed-out pages' too) floats with `--shadow-pop`
+and has `--space-5` (24 px) of padding at every width, and its heading
+band runs to the card's edges. The account form's
 button is the one filled button; "Sign in with single sign-on" is
 secondary, and primary only when there is no account form.
 
@@ -5645,7 +5652,7 @@ stylesheet.
 | `controls.css` | components | The segmented control, step bar, tabs, checkboxes and radios, disclosures, row menus, and the focus ring's gap |
 | `flowsteps.css` | components | The guided flow's step bar (8.6), on every step of Generate and Mods |
 | `shell.css` | components | The top bar, account menu, page header, breadcrumb, sub-navigation, the page frame and the sign-in gate, the link hover, and the chevron link (`.link-tab`, 7.1) |
-| `modportal.css` | components | The mod portal partials in `modportal.html`, wherever a page shows them: a mod's name and its box, the search results with their pager and each hit's actions, and the plan panel with its tree, its sticky bar and its phone form. The mod rail's sticky plan panel rules (`.mod-side > #plan-panel`) live here too, because the restyle guard forbids them in `mods.css` |
+| `modportal.css` | components | The mod portal partials in `modportal.html`, wherever a page shows them: a mod's name and its box, the search results with their pager and each hit's actions, and the plan panel with its tree, its sticky bar and its phone form. The mod rail's sticky plan panel rules (`.mod-side > .plan-panel`) live here too, because the restyle guard forbids them in `mods.css` |
 | `modsettings.css` | components | The mod settings partials in `modsettingsform.html`, on a world's mod settings and Generate's mod settings step, and the list of what a settings upload will change, which Mods shares |
 | `pages/server.css` | pages | The Server page, Console and Chat |
 | `pages/settings.css` | pages | Foreman's own settings: general, users, API tokens, the audit log, notifications, public mods, the Factorio account and About |

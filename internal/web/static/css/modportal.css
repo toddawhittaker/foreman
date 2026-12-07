@@ -5,9 +5,9 @@
    settings and the component page all show them.
 
    The plan panel is also a plate, and the plate's rules in plates.css weigh
-   one id (their list holds #newmap-body > .panel), so the panel's own rules
-   that set what the plate sets name #plan-panel; this part follows
-   plates.css, so a tie goes to the panel. */
+   two classes, so the panel's own rules that set what the plate sets weigh
+   two classes too; this part follows plates.css, so a tie goes to the
+   panel. */
 
 /* DESIGN 8.3: plain-text names keep the same box, so names line up. */
 .mod-name {
@@ -22,7 +22,7 @@
 /* The plan sticks below the pinned top bar and never outgrows the window; only
    its list scrolls; below 30rem it does not stick (DESIGN 8.11). */
 @media (min-width: 64rem) and (min-height: 30rem) {
-  .mod-side > #plan-panel {
+  .mod-side > .plan-panel {
     --plan-top: calc(var(--pinned-room, 0px) + var(--space-4));
     position: sticky;
     inset-block-start: var(--plan-top);
@@ -60,7 +60,7 @@
    Move all three together: main's padding in base.css, the 60rem query in
    pages/mods.css and this breakpoint. */
 @media (max-width: 63.99rem) {
-  #plan-panel:not(.plan-panel--empty) {
+  .plan-panel:not(.plan-panel--empty) {
     position: sticky;
     inset-block-end: 0;
     z-index: 5;
@@ -82,7 +82,7 @@
   }
 
   /* A held plan bar would cover the step's footer. */
-  #plan-panel.plan-panel--step:not(.plan-panel--empty) {
+  .plan-panel.plan-panel--step:not(.plan-panel--empty) {
     position: static;
   }
 
@@ -96,7 +96,7 @@
 
 /* The held bar keeps its frame so it reads as one. */
 @media (max-width: 22.4rem) {
-  .mod-side > #plan-panel:not(.plan-panel--empty) {
+  .mod-side > .plan-panel:not(.plan-panel--empty) {
     padding: var(--space-3);
     background: var(--color-surface);
     border: var(--border-width) solid var(--color-border);
@@ -482,13 +482,14 @@
 }
 
 /* DESIGN 8.11 */
-#plan-panel:not(.plan-panel--empty) {
+.plan-panel:not(.plan-panel--empty) {
   border: var(--border-width) solid var(--color-line);
   background: var(--color-surface);
   border-inline-start: 3px solid var(--color-selected);
 }
 
-#main #plan-panel:not(.plan-panel--empty) > .plan-panel__head {
+/* .section-head too, to outweigh the plate's band (plates.css). */
+#main .plan-panel:not(.plan-panel--empty) > .section-head.plan-panel__head {
   border-start-start-radius: 0;
 }
 
