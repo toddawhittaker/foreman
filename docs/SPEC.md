@@ -4300,15 +4300,12 @@ neither header, gets the page with a "Show the plan" button and asks the
 portal nothing and keeps no draft until the button is pressed. The button
 posts the address's query (at most 512 bytes) to
 `/worlds/{id}/mods/plan/open`, a post that the cross-origin check lets
-<<<<<<< HEAD
 through only from Foreman's own pages. Foreman's own ways into the plan
 go with htmx when script runs, so over plain HTTP they reach it without
 the button: a link asks for the plan with `hx-get`, swaps its `<main>` in
 and puts its address in the bar; a post that opens the plan is sent in
 place and answered with `HX-Location`. Without script they are plain
 links and posts and land on the button.
-=======
-through only from Foreman's own pages.
 I leave `GET /worlds/{id}/mods/search`, `GET /worlds/{id}/mods/status`
 and `GET /worlds/{id}/mods` ungated, as an accepted bound. Another site's
 page can make a signed-in browser send them, so it can make Foreman run
@@ -4317,7 +4314,6 @@ saved picks, per request. They store nothing and keep no draft, and the
 portal limits above still hold. Gating them would put a button on the
 Mods tab for anyone on plain HTTP, where a browser sends no
 `Sec-Fetch-Site`.
->>>>>>> origin/epic/fix-last-seven
 The OIDC provider (12.7) is the one other address Foreman calls, and only
 when someone signs in. Its calls take at most 10 seconds, follow no
 redirects, and read at most 64 KiB (the discovery document) or 1 MiB (the
