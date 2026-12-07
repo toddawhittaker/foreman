@@ -3939,8 +3939,8 @@ to copies (at most 100,000 files and 4 GiB), and never the world's own
 folder or its `mod-settings.dat`. A world mod named `foreman-modsettings`
 refuses the run. Foreman reads the output through the work folder and checks
 it under the limits in 14.6. Measured on 2.1.24 with the same 71 mods as
-above, the run took 12.6 s and peaked at 1,061 MiB; with the five planet
-mods on 2.0.77, 4 to 5 s and at most 570 MiB.
+above, two runs took 8.6 and 12.6 s and peaked at 1,061 and 1,164 MiB;
+with the five planet mods on 2.0.77, 4 to 5 s and at most 570 MiB.
 
 Reading a copy of a save (8.16) uses a fifth and a sixth kind,
 `foreman-saveplayers-<folder>` for the players of a save (8.14) and
