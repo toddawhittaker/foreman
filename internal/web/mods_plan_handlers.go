@@ -33,7 +33,7 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 	// An address with no query, or one too long to have come from
 	// Foreman's own link, has nothing the button could post, so it is a bad
 	// request rather than a page that asks for a press it cannot take.
-	if !mayStartRun(r) {
+	if !mayStartRun(r) && !s.namesOwnDraft(r, u, sum.ID) {
 		if raw := r.URL.RawQuery; raw == "" || len(raw) > maxAddress {
 			s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
 			return
@@ -43,6 +43,45 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 		return
 	}
 	s.drawPlan(w, r, u, sum, r.URL.Query())
+}
+
+// namesOwnDraft reports whether a plan address that carries no
+// Sec-Fetch-Site names a draft of the signed-in user for this world. A
+// draft's token is random and only Foreman's own pages, drawn for this
+// user, carry it, so another site's page cannot name one; and the posts
+// that send a person into the plan go to their draft's address
+// (keptPlanPath), so over plain HTTP they land on the plan rather than its
+// button (SPEC 14.10). A request a browser marks cross-site or same-site
+// still gets the button, so a token that leaked starts nothing.
+func (s *server) namesOwnDraft(r *http.Request, u store.User, worldID string) bool {
+	if r.Header.Get("Sec-Fetch-Site") != "" {
+		return false
+	}
+	token := r.URL.Query().Get(draftField)
+	if token == "" {
+		return false
+	}
+	_, ok := s.drafts.get(token, u.ID, worldID)
+	return ok
+}
+
+// keptPlanPath is the plan address q asks for, drawn from a draft kept now
+// for u, with q's one-time notes. A post that has passed the cross-origin
+// check and sends the person on to the plan answers with it, so the plan's
+// load names a draft and passes namesOwnDraft (SPEC 14.10). Working the
+// entry form out reads only the store and the favorites, never the portal.
+func (s *server) keptPlanPath(ctx context.Context, u store.User, worldID string, q url.Values) string {
+	f, _, ok := s.entryForm(ctx, u, worldID, q)
+	if !ok {
+		return planPath(worldID, q)
+	}
+	var notes []string
+	for _, k := range []string{generatedQuery, importedQuery} {
+		if q.Has(k) {
+			notes = append(notes, k, q.Get(k))
+		}
+	}
+	return draftPath(worldID, s.drafts.keep("", u.ID, worldID, f), notes...)
 }
 
 // handlePlanOpen is the button of a review page that may have been opened
@@ -79,7 +118,7 @@ func (s *server) handlePlanOpenGet(w http.ResponseWriter, r *http.Request, u sto
 
 // drawPlan works out and shows the plan a link asks for in q.
 func (s *server) drawPlan(w http.ResponseWriter, r *http.Request, u store.User, sum world.Summary, q url.Values) {
-	f, lost, ok := s.entryForm(r.Context(), u, sum, q)
+	f, lost, ok := s.entryForm(r.Context(), u, sum.ID, q)
 	if !ok {
 		s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
 		return
@@ -117,11 +156,11 @@ func (s *server) drawPlan(w http.ResponseWriter, r *http.Request, u store.User, 
 // to it, a favorite's mods, the saved picks, or a kind and one name. A
 // draft that is gone, as after it expired or Foreman restarted, starts
 // again from the saved picks, and lost says so.
-func (s *server) entryForm(ctx context.Context, u store.User, sum world.Summary, q url.Values) (f planForm, lost, ok bool) {
+func (s *server) entryForm(ctx context.Context, u store.User, worldID string, q url.Values) (f planForm, lost, ok bool) {
 	if token := q.Get(draftField); token != "" {
-		f, ok := s.drafts.get(token, u.ID, sum.ID)
+		f, ok := s.drafts.get(token, u.ID, worldID)
 		if !ok {
-			return s.picksForm(ctx, sum.ID), true, true
+			return s.picksForm(ctx, worldID), true, true
 		}
 		switch {
 		case q.Has("removed"):
@@ -138,11 +177,11 @@ func (s *server) entryForm(ctx context.Context, u store.User, sum world.Summary,
 		return f, false, true
 	}
 	if id := q.Get(favoriteQuery); id != "" {
-		return s.favoriteForm(ctx, sum, id)
+		return s.favoriteForm(ctx, worldID, id)
 	}
 	f, ok = readPlanForm(q)
 	if ok && f.Kind == mods.KindInstall && len(f.Names) == 0 {
-		return s.picksForm(ctx, sum.ID), false, true
+		return s.picksForm(ctx, worldID), false, true
 	}
 	return f, false, ok
 }
@@ -246,8 +285,8 @@ func (s *server) savePins(ctx context.Context, worldID string, f planForm) {
 // that its game version is one this Foreman does not support, so each mod
 // gets the newest that fits (SPEC 5.12, 9.14). A favorite that is gone
 // leaves the picks without the note.
-func (s *server) favoriteForm(ctx context.Context, sum world.Summary, id string) (planForm, bool, bool) {
-	f := s.picksForm(ctx, sum.ID)
+func (s *server) favoriteForm(ctx context.Context, worldID, id string) (planForm, bool, bool) {
+	f := s.picksForm(ctx, worldID)
 	if s.favorites == nil {
 		return f, false, true
 	}
