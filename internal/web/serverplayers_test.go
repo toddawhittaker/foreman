@@ -251,7 +251,7 @@ func TestPlayersChangedIgnoresCase(t *testing.T) {
 func TestOnlineChipComesBeforeTheActions(t *testing.T) {
 	p := liveOpsCase(func(p *ServerPage) {})
 	html := playersHTML(t, p)
-	chip, menu := strings.Index(html, "badge--online"), strings.Index(html, `class="actions"`)
+	chip, menu := strings.Index(html, "badge--online"), strings.Index(html, `class="actions`)
 	if chip < 0 || menu < 0 || chip > menu {
 		t.Errorf("chip at %d, actions at %d:\n%s", chip, menu, html)
 	}

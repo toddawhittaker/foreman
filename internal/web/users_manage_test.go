@@ -361,7 +361,7 @@ func TestUserManageUnknownIsNotFound(t *testing.T) {
 func TestUsersListOwnProxyRowHasNoActions(t *testing.T) {
 	hn := headerHarness(t, "headers", "")
 	body := hn.get(usersPath(), asUser("bob")...).Body.String()
-	if list := between(body, `id="user-list"`, "</ul>"); list == "" || strings.Contains(list, `class="actions"`) {
+	if list := between(body, `id="user-list"`, "</ul>"); list == "" || strings.Contains(list, `class="actions`) {
 		t.Errorf("the list has an actions bar on the proxy user's own row: %q", list)
 	}
 }
