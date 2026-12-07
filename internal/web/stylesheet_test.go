@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/scanner"
 	"go/token"
+	"html/template"
 	"io/fs"
 	"os"
 	"path"
@@ -12,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/toddawhittaker/foreman/internal/i18n"
 )
 
 // cssRule is one style rule of a stylesheet part: where it is, the @media,
@@ -1126,5 +1129,192 @@ func TestFactoryMapLayerColoursHaveOneHome(t *testing.T) {
 	}
 	if !strings.Contains(string(page), `class="factorymap__swatch" style="background: {{.Hex}}"`) {
 		t.Error("the legend's swatch does not take its fill from Category.Hex")
+	}
+}
+
+// templateClass matches a class attribute in a template's text.
+var templateClass = regexp.MustCompile(`class="([^"]*)"`)
+
+// templateAction matches a template action, such as {{if .Open}}.
+var templateAction = regexp.MustCompile(`\{\{.*?\}\}`)
+
+// templateClasses lists the class names written out in a template's class
+// attributes. A name an action builds is left out; the parts of the
+// attribute around the action count.
+func templateClasses(text string) []string {
+	var out []string
+	for _, m := range templateClass.FindAllStringSubmatch(text, -1) {
+		for _, c := range strings.Fields(templateAction.ReplaceAllString(m[1], " ")) {
+			if cssClassName.MatchString(c) && cssClassName.FindString(c) == c {
+				out = append(out, c)
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// partialPageSplits lists each class a partial uses that only page parts
+// name when pages of more than one page part include the partial, as
+// "define .class (page parts) defined in (parts)". A page belongs to each
+// page part whose own classes (named by that part alone, and by no shared
+// part) its own template writes. A partial belongs to the page parts of
+// the pages that reach it. pageOwn is each page's own template text,
+// reach the partial defines each page reaches, and defineText each partial
+// define's text.
+func partialPageSplits(rules []cssRule, isPage func(file string) bool, pageOwn map[string]string, reach map[string][]string, defineText map[string]string) []string {
+	shared := map[string]bool{}
+	named := map[string][]string{}
+	for _, r := range rules {
+		for _, sel := range r.selectors {
+			for _, n := range selectorNames(sel) {
+				if !strings.HasPrefix(n, ".") {
+					continue
+				}
+				c := n[1:]
+				if !isPage(r.file) {
+					shared[c] = true
+				} else if !slices.Contains(named[c], r.file) {
+					named[c] = append(named[c], r.file)
+				}
+			}
+		}
+	}
+	partsOf := map[string][]string{}
+	for page, text := range pageOwn {
+		for _, c := range templateClasses(text) {
+			if !shared[c] && len(named[c]) == 1 && !slices.Contains(partsOf[page], named[c][0]) {
+				partsOf[page] = append(partsOf[page], named[c][0])
+			}
+		}
+	}
+	defineParts := map[string][]string{}
+	for page, defines := range reach {
+		for _, d := range defines {
+			for _, p := range partsOf[page] {
+				if !slices.Contains(defineParts[d], p) {
+					defineParts[d] = append(defineParts[d], p)
+				}
+			}
+		}
+	}
+	var out []string
+	for d, parts := range defineParts {
+		if len(parts) < 2 {
+			continue
+		}
+		slices.Sort(parts)
+		for _, c := range templateClasses(defineText[d]) {
+			if !shared[c] && len(named[c]) > 0 {
+				files := slices.Clone(named[c])
+				slices.Sort(files)
+				out = append(out, fmt.Sprintf("%s .%s (pages in %s) defined in %s", d, c, strings.Join(parts, ", "), strings.Join(files, ", ")))
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// templateReach reads the templates: each page's own text (its file), the
+// partial defines it reaches through the layout and its own templates, and
+// each partial define's text.
+func templateReach(t *testing.T) (pageOwn map[string]string, reach map[string][]string, defineText map[string]string) {
+	t.Helper()
+	r, err := sharedRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	funcs := r.funcs(i18n.English)
+	defineText = map[string]string{}
+	for _, p := range partials {
+		pt, err := template.New(p).Funcs(funcs).ParseFS(templateFS, templateFile(p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range pt.Templates() {
+			if d.Tree != nil && !strings.HasSuffix(d.Name(), ".html") {
+				defineText[d.Name()] = d.Tree.Root.String()
+			}
+		}
+	}
+	pageOwn, reach = map[string]string{}, map[string][]string{}
+	for name, pp := range r.base {
+		body, err := fs.ReadFile(templateFS, templateFile(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pageOwn[name] = string(body)
+		own, err := template.New(name).Funcs(funcs).ParseFS(templateFS, layoutFile, templateFile(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var queue []string
+		for _, d := range own.Templates() {
+			queue = append(queue, calledTemplates(d)...)
+		}
+		seen := map[string]bool{}
+		for len(queue) > 0 {
+			call := queue[0]
+			queue = queue[1:]
+			if seen[call] {
+				continue
+			}
+			seen[call] = true
+			if _, ok := defineText[call]; ok {
+				reach[name] = append(reach[name], call)
+			}
+			if d := pp.tmpl.Lookup(call); d != nil {
+				queue = append(queue, calledTemplates(d)...)
+			}
+		}
+	}
+	return pageOwn, reach, defineText
+}
+
+// A partial that pages of more than one page part include is a shared
+// component, so its classes are defined in a shared part (WORKFLOW, "Where
+// CSS goes").
+func TestSharedPartialsAreStyledInSharedParts(t *testing.T) {
+	pageOwn, reach, defineText := templateReach(t)
+	for _, s := range partialPageSplits(stylesheetRules(t), isPagePart, pageOwn, reach, defineText) {
+		t.Errorf("%s: move its rules into a shared part (WORKFLOW, \"Where CSS goes\")", s)
+	}
+}
+
+// The partial guard catches a class that only page parts name in a partial
+// pages of two page parts reach, whether one part or two name it and
+// whether a page's own class or the partial's, and reads classes around an
+// action. It lets a partial one page part reaches, a page with no page part
+// of its own, and a class a shared part names pass.
+func TestPartialGuardCatchesPlantedMistakes(t *testing.T) {
+	rules := append(parseCSS("shared.css", `@layer components {
+.button, .wide { color: red; }
+}`), parseCSS("a.css", `@layer pages {
+.a-own, .widget-part, .two-thing, .solo-part, .lone-part { color: red; }
+.x .wide { gap: 0; }
+}`)...)
+	rules = append(rules, parseCSS("b.css", `@layer pages {
+.b-own, .two-thing { color: red; }
+}`)...)
+	pageOwn := map[string]string{
+		"pagea": `<p class="a-own">`,
+		"pageb": `<p class="b-own button">`,
+		"pagec": `<p class="button">`,
+	}
+	reach := map[string][]string{"pagea": {"widget", "solo"}, "pageb": {"widget"}, "pagec": {"lone"}}
+	defineText := map[string]string{
+		"widget": `<div class="button{{if .On}} widget-part{{end}} built-{{.Kind}}"><p class="two-thing a-own wide">`,
+		"solo":   `<p class="solo-part">`,
+		"lone":   `<p class="lone-part">`,
+	}
+	got := partialPageSplits(rules, func(f string) bool { return f != "shared.css" }, pageOwn, reach, defineText)
+	want := []string{
+		"widget .a-own (pages in a.css, b.css) defined in a.css",
+		"widget .two-thing (pages in a.css, b.css) defined in a.css, b.css",
+		"widget .widget-part (pages in a.css, b.css) defined in a.css",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

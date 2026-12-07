@@ -3,13 +3,6 @@
   margin: 0;
 }
 
-/* DESIGN 7.4 */
-.anyway-body {
-  display: grid;
-  gap: var(--space-2);
-  padding-block-end: var(--space-1);
-}
-
 /* 8.7 The map settings. */
 .map-section {
   container: map-section / inline-size;
