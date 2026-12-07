@@ -2,6 +2,11 @@ package mods
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"slices"
+	"strings"
 
 	"github.com/toddawhittaker/foreman/internal/modportal"
 	"github.com/toddawhittaker/foreman/internal/world"
@@ -229,4 +234,171 @@ func usableChoice(u Unresolved) bool {
 		return u.Choice.Confirmed
 	}
 	return false
+}
+
+// plan writes the final round; left names the offered mods shown as
+// unavailable: recommended mods left out, and offers that do not fit.
+func (r *resolver) plan(unresolved []Unresolved, left map[string]bool) Plan {
+	p := Plan{Orphans: r.orphans}
+	names := make([]string, 0, len(r.targets))
+	for n := range r.targets {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	for _, n := range names {
+		t := r.targets[n]
+		if t.builtin {
+			continue
+		}
+		c := Change{Name: n, From: t.from, To: t.version, Why: t.why, Enabled: t.enabled,
+			Release: t.release, Upload: t.upload != nil, Warning: t.warning}
+		switch {
+		case t.remove:
+			c.Action, c.To = ActRemove, ""
+		case !t.installed && (!t.enabled || t.version == ""):
+			continue
+		case !t.installed:
+			c.Action = ActInstall
+		case t.version != "" && world.CompareVersions(t.version, t.from) > 0:
+			c.Action = ActUpgrade
+		case t.version != "" && world.CompareVersions(t.version, t.from) < 0:
+			c.Action = ActDowngrade
+		case t.upload != nil:
+			c.Action = ActUpgrade // same version, replaced by the uploaded zip
+		case t.enabled && !t.fromEnabled:
+			c.Action = ActEnable
+		case !t.enabled && t.fromEnabled:
+			c.Action = ActDisable
+		case t.why == (Reason{}):
+			continue
+		default:
+			c.Action, c.To = ActKeep, t.from
+		}
+		if c.To == "" && c.Action != ActRemove {
+			c.To = t.from
+		}
+		p.Changes = append(p.Changes, c)
+		if c.Action != ActKeep && c.Action != ActDisable && c.Action != ActRemove {
+			for _, d := range r.offers[n] {
+				if r.inPlan(d.Name) {
+					continue
+				}
+				o := Offer{Name: d.Name, Of: n, Chosen: r.wants(d, t), Recommended: d.Kind == Recommended}
+				if left[d.Name] {
+					p.Unavailable = append(p.Unavailable, o)
+				} else {
+					p.Optional = append(p.Optional, o)
+				}
+			}
+		}
+	}
+	for _, n := range names {
+		t := r.targets[n]
+		if !t.enabled || t.builtin {
+			continue
+		}
+		for _, d := range t.deps {
+			if !d.required() {
+				continue
+			}
+			if p.Requires == nil {
+				p.Requires = map[string][]string{}
+			}
+			p.Requires[n] = append(p.Requires[n], d.Name)
+		}
+	}
+	p.Conflicts = dedupe(r.conflicts)
+	p.Unresolved = unresolved
+	slices.SortFunc(p.Unresolved, func(a, b Unresolved) int { return strings.Compare(a.Name, b.Name) })
+	byName := func(a, b Offer) int { return strings.Compare(a.Name+"\x00"+a.Of, b.Name+"\x00"+b.Of) }
+	slices.SortFunc(p.Optional, byName)
+	slices.SortFunc(p.Unavailable, byName)
+	p.Optional, p.Unavailable = onePerMod(p.Optional), onePerMod(p.Unavailable)
+	return p
+}
+
+// onePerMod keeps one offer per mod, so a mod two parents offer gets one
+// box (SPEC 9.2); it is chosen, or recommended, if any parent's offer is.
+func onePerMod(os []Offer) []Offer {
+	var out []Offer
+	at := map[string]int{}
+	for _, o := range os {
+		if i, ok := at[o.Name]; ok {
+			out[i].Chosen = out[i].Chosen || o.Chosen
+			out[i].Recommended = out[i].Recommended || o.Recommended
+			continue
+		}
+		at[o.Name] = len(out)
+		out = append(out, o)
+	}
+	return out
+}
+
+func dedupe(cs []Conflict) []Conflict {
+	key := func(c Conflict) string {
+		b, _ := json.Marshal(c)
+		return string(b)
+	}
+	slices.SortFunc(cs, func(a, b Conflict) int { return strings.Compare(key(a), key(b)) })
+	return slices.CompactFunc(cs, func(a, b Conflict) bool { return key(a) == key(b) })
+}
+
+// HashPlan is a stable digest of a plan and the drops the admin is asked
+// to confirm (SPEC 9.4), so the plan shown and the plan recomputed when it
+// is applied can be compared, and a confirmation binds to the names it
+// was given for. Ticking "continue without" does not change what will
+// happen, so it does not change the digest.
+func HashPlan(p Plan, drops []string) string {
+	p.Unresolved = slices.Clone(p.Unresolved)
+	for i, u := range p.Unresolved {
+		if u.Choice != nil {
+			c := *u.Choice
+			c.Confirmed = false
+			p.Unresolved[i].Choice = &c
+		}
+	}
+	b, _ := json.Marshal(struct {
+		Plan  Plan
+		Drops []string
+	}{p, drops})
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// findRelease returns the release at version, on line when line is set.
+func findRelease(mod *modportal.Mod, version, line string) *modportal.Release {
+	if mod == nil {
+		return nil
+	}
+	for _, rel := range mod.Releases {
+		if rel.Version == version && (line == "" || rel.FactorioVersion == line) {
+			return &rel
+		}
+	}
+	return nil
+}
+
+// nearest is the lowest release on line above version, else the newest
+// below it (SPEC 9.10).
+func nearest(mod *modportal.Mod, version, line string) string {
+	if mod == nil {
+		return ""
+	}
+	above, below := "", ""
+	for _, rel := range mod.Releases {
+		if rel.FactorioVersion != line {
+			continue
+		}
+		c := world.CompareVersions(rel.Version, version)
+		if c > 0 && (above == "" || world.CompareVersions(rel.Version, above) < 0) {
+			above = rel.Version
+		}
+		if c < 0 && (below == "" || world.CompareVersions(rel.Version, below) > 0) {
+			below = rel.Version
+		}
+	}
+	if above != "" {
+		return above
+	}
+	return below
 }
