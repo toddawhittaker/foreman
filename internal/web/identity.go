@@ -29,61 +29,75 @@ const (
 // the proxy checks the user again (SPEC 12.5, 16.3).
 const proxyStreamLimit = 5 * time.Minute
 
+// signIn is whoIs's answer: who made a request, and how it was decided.
+type signIn struct {
+	user  store.User
+	state signedIn
+	// byProxy: trusted headers named the user.
+	byProxy bool
+	// gameHeaders: the request carried trusted headers from a peer that
+	// may be a game, so they were ignored (SPEC 12.6).
+	gameHeaders bool
+}
+
 // identify works out who made the request (SPEC 12.5, 12.8). Trusted
 // headers come first and need no cookie, since the proxy vouches for every
 // request. Otherwise the session cookie counts, when local or OIDC sign-in
 // is on. A blocked user is never signed in (SPEC 12.12).
 func (s *server) identify(r *http.Request) (store.User, signedIn, error) {
-	u, state, _, err := s.whoIs(r, s.sessions.Lookup)
-	return u, state, err
+	who, err := s.whoIs(r, s.sessions.Lookup)
+	return who.user, who.state, err
 }
 
-// whoIs is identify with the session check given. byProxy reports that
-// trusted headers named the user.
-func (s *server) whoIs(r *http.Request, session func(context.Context, *http.Request) (int64, bool, error)) (u store.User, state signedIn, byProxy bool, err error) {
+// whoIs is identify with the session check given.
+func (s *server) whoIs(r *http.Request, session func(context.Context, *http.Request) (int64, bool, error)) (signIn, error) {
 	ctx := r.Context()
-	none := nobody
-	fromGame := s.cfg.AuthHeaders && s.fromGame(r)
-	if fromGame && s.gameNetsUnknown() && s.hasHeaders(r) {
-		none = proxyWaiting
-	}
-	if s.cfg.AuthHeaders && !fromGame {
-		id := s.headers.Identify(r)
-		switch id.Outcome {
-		case auth.HeaderNotAllowed:
-			return store.User{}, refused, false, nil
-		case auth.HeaderOK:
-			name, problem := checkUsername(id.Username)
-			if !problem.IsZero() {
-				return store.User{}, refused, false, nil
+	none := signIn{state: nobody}
+	if s.cfg.AuthHeaders {
+		fromGame, netsUnknown := s.fromGame(r)
+		if fromGame {
+			none.gameHeaders = s.hasHeaders(r)
+			if netsUnknown && none.gameHeaders {
+				none.state = proxyWaiting
 			}
-			u, err := s.headerUser(ctx, name)
-			if err != nil {
-				return store.User{}, nobody, false, err
+		} else {
+			id := s.headers.Identify(r)
+			switch id.Outcome {
+			case auth.HeaderNotAllowed:
+				return signIn{state: refused}, nil
+			case auth.HeaderOK:
+				name, problem := checkUsername(id.Username)
+				if !problem.IsZero() {
+					return signIn{state: refused}, nil
+				}
+				u, err := s.headerUser(ctx, name)
+				if err != nil {
+					return signIn{state: nobody}, err
+				}
+				if u.Blocked {
+					return signIn{state: refused}, nil
+				}
+				return signIn{user: u, state: isSignedIn, byProxy: true}, nil
 			}
-			if u.Blocked {
-				return store.User{}, refused, false, nil
-			}
-			return u, isSignedIn, true, nil
 		}
 	}
 	if !s.cfg.AuthLocal && !s.cfg.AuthOIDC {
-		return store.User{}, none, false, nil
+		return none, nil
 	}
 	id, ok, err := session(ctx, r)
 	if err != nil || !ok {
-		return store.User{}, none, false, err
+		return none, err
 	}
 	u, found, err := s.store.UserByID(ctx, id)
 	if err != nil || !found {
-		return store.User{}, none, false, err
+		return none, err
 	}
 	// A block ends the user's sessions; this refuses one that a request
 	// already in flight read before the block (SPEC 12.12).
 	if u.Blocked {
-		return store.User{}, none, false, nil
+		return none, nil
 	}
-	return u, isSignedIn, false, nil
+	return signIn{user: u, state: isSignedIn, gameHeaders: none.gameHeaders}, nil
 }
 
 // hasHeaders reports whether the request carries trusted sign-in headers.
@@ -102,46 +116,38 @@ type GameSubnetter interface {
 // can take any free address on its network, so every peer inside a game
 // network's range is refused, as is every peer while those ranges are not
 // yet known (SPEC 4.4, 12.6). Each range, and the unknown case, is logged
-// once; header values never are.
-func (s *server) fromGame(r *http.Request) bool {
+// once; header values never are. netsUnknown reports that the ranges are
+// not yet known.
+func (s *server) fromGame(r *http.Request) (fromGame, netsUnknown bool) {
 	if s.gameNets == nil {
-		return false
+		return false, false
 	}
 	subnets, known := s.gameNets.GameSubnets()
 	if !known {
 		if _, seen := s.gameSeen.LoadOrStore("unknown", true); !seen {
 			s.log.Warn("refused trusted-header sign-in: the game networks are not yet known")
 		}
-		return true
+		return true, true
 	}
 	p, in := auth.PeerIn(r, subnets)
 	if !in {
-		return false
+		return false, false
 	}
 	if _, seen := s.gameSeen.LoadOrStore(p.String(), true); !seen {
 		s.log.Warn("refused trusted-header sign-in from a game network's address range", "range", p.String())
 	}
-	return true
-}
-
-// gameNetsUnknown reports whether the game networks have not yet been read.
-func (s *server) gameNetsUnknown() bool {
-	if s.gameNets == nil {
-		return false
-	}
-	_, known := s.gameNets.GameSubnets()
-	return !known
+	return true, false
 }
 
 // stillSignedIn is a live stream's check at each heartbeat (SPEC 12.8,
 // 16.3). It never refreshes the session, since the user did not act, and
 // it ends a stream signed in by trusted headers after proxyStreamLimit.
 func (s *server) stillSignedIn(r *http.Request, opened time.Time) bool {
-	_, state, byProxy, err := s.whoIs(r, s.sessions.Check)
-	if err != nil || state != isSignedIn {
+	who, err := s.whoIs(r, s.sessions.Check)
+	if err != nil || who.state != isSignedIn {
 		return false
 	}
-	return !byProxy || s.now().Sub(opened) < proxyStreamLimit
+	return !who.byProxy || s.now().Sub(opened) < proxyStreamLimit
 }
 
 // AuditUserCreate records a new user, with how it was made as the detail:
@@ -237,15 +243,16 @@ func (s *server) oidcUser(ctx context.Context, id auth.OIDCIdentity) (store.User
 // sign in, or told to use the proxy when that is the only method.
 func (s *server) requireUser(h func(http.ResponseWriter, *http.Request, store.User)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		u, state, err := s.identify(r)
+		who, err := s.whoIs(r, s.sessions.Lookup)
 		if err != nil {
 			s.fail(w, r, "identify user", err)
 			return
 		}
+		u, state := who.user, who.state
 		// Trusted headers from a game network never sign in (SPEC 12.6).
 		// Counted here, not in whoIs, which may run more than once for one
 		// request; every protected route passes here once (SPEC 24.6).
-		if s.cfg.AuthHeaders && s.fromGame(r) && s.hasHeaders(r) {
+		if who.gameHeaders {
 			telemetry.SigninRefused(telemetry.SigninHeaderNetwork)
 		}
 		switch {
