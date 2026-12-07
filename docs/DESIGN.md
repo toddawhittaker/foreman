@@ -5648,7 +5648,7 @@ rule stays in the page part.
 | `.button--dismiss` | buttons | Taking a mod out of the plan | A quiet cross in a small inner frame, inside a 44 px target |
 | `.button--quiet-danger` | buttons | The plan's Clear | A quiet button in the danger colour, lined up with the text edge |
 | `.actions--block` | buttons | The plan's Review | Its buttons are as wide as the row |
-| `.field--inline` | forms | The Mods tab's search | The label beside its control; the row keeps one line, and goes under the label on a phone |
+| `.field--inline` | forms | The Mods tab's search | The label beside its control, in bold; the row keeps one line, its field taking the rest of it, and goes under the label on a phone |
 | `.split--wide-rail` | plates | The Mods tab and the mod search page | One column below 64rem; from there a 24rem rail (28rem in a 90rem container) beside the panels |
 | `.section-head--bare` | plates | The Mods tab's installed list | A title row with no band, the band's type kept; tighter on a phone |
 | `.split--halves` | plates | A new API token and how to use it | Two equal halves from a 60rem container |
@@ -5668,10 +5668,15 @@ rule stays in the page part.
 | `.badge--wrap` | messages | The save that loads next | The badge may wrap to the cell's width |
 | `.live-chip` | messages | The live world, in the page head | The active mark and the server's state as one bordered chip |
 | `.exchange-host--short` | forms | A world's side column | Set on the parent: the map string shows three lines and grows to its content on focus |
-| `.inline-row--one-line` | forms | A world's favorite name | One line from 40rem; wraps on a phone |
+| `.inline-row--one-line` | forms | A world's favorite name | One line from 40rem; wraps on a phone; its field takes the rest of the line, at no measure of its own |
 | `.inline-row--send` | forms | The Console, chat, bans and whitelist | The send button keeps its size beside the field |
-| `.facts--tiles` | plates | The server's status card | Facts as tiles that fill the row, two to a row in a 24rem container; small units |
-| `.facts--stats` | plates | The server's status card | Large figures two to a row, four in a 40rem facts block |
+| `.facts--tiles` | plates | The server's status card | Facts as tiles that fill the row, two to a row in a 24rem container; large values, a machine's words in mono, small units; from 64rem the term over its value |
+| `.facts--stats` | plates | The server's status card | Large figures two to a row, four in a 40rem facts block; a version or save reads as a value, not code |
+| `.facts--row` | plates | The worlds list, the webhooks | Values in the sans face at body size and normal weight; from 64rem the terms are for screen readers only and the values centre in the row |
+| `.facts--cells` | plates | API tokens, users | From a 52rem container the facts are cells in the card's first row: terms for screen readers only, values small at normal weight |
+| `.facts--cells-narrow` | plates | Users | The same cells from a 34rem container, at the card's own text size |
+| `.disclosure--cell` | controls | A player's actions | A full-cell target with no face, the chevron at the cell's end |
+| `.disclosure--emergency` | controls | The Server page's Emergency actions | A small bordered button that turns the danger colour while open |
 | `.panel--inset` | plates | The Console's terminal | A panel set edge to edge into a card, with a slimmer block padding |
 | `.button--flush` | buttons | Copying the join address | A quiet button with no inline padding |
 | `.button--keep-room` | buttons | The chat's Jump to newest | Hidden, it keeps its room |
@@ -5681,6 +5686,7 @@ rule stays in the page part.
 | `.icon-buttons--joined` | buttons | The large view's zoom | Set on the parent: its icon buttons join into one bordered group |
 | `.icon-button--pill` | buttons | The large view's Starmap | An icon button carrying a word, as a pill as wide as its text |
 | `.message-host--compact` | messages | The large view's toast | Set on the parent: a message in a narrow large view drops its icon |
+| `.message-host--closable` | messages | The large view's toast | Set on the parent: the message's first line leaves room for a close button laid over its end |
 | `.working-host--bar` | messages | The preview's and the large view's redraw | Set on the parent: the working line keeps one line, the bar giving way first |
 | `.working-host--wrap` | messages | The preview's redraw | Set on the parent: the working words wrap |
 | `.working-host--clip` | messages | The large view's redraw | Set on the parent: the working words end in an ellipsis |
@@ -5694,6 +5700,9 @@ rule stays in the page part.
 | `.setting-row--ruled` | forms | A mod's settings | A hairline above each row in a plate; its title reads as a heading |
 | `.setting-row__body--columns` | forms | A mod's settings | More room between fields on a phone; two 26rem columns from 80rem |
 | `.setting-row__body--values` | forms | A save's map settings | A tight list of values; three 18rem columns with `--columns` from 80rem |
+| `.field-host--dims` | forms | An autoplace control | Set on a fieldset: disabled, its fields' labels read muted |
+| `.field-host--short` | forms | A map settings group | Set on the parent: its fields' inputs are sized to 12 characters and never grow to the row |
+| `.field-host--invalid-select` | forms | A mod's settings | Set on the parent: an invalid select gets the invalid border an input gets |
 | `.field-host--tight` | forms | Generate, a mod's settings | Set on the parent: on a phone a field's label, legend and hints keep only the field's gap; a hint under a checkbox sits closer |
 
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
@@ -5714,8 +5723,9 @@ so:
 - Every file under `static/css/` is listed in `stylesheetParts`, and each is
   one block in its layer.
 - No rule in a page part restyles a shared component: a selector that ends
-  on a class a shared part defines, and sets a property, fails
-  (`TestPagePartsDoNotRestyleSharedComponents`). htmx's state classes
+  on a class a shared part defines, or whose subject has no class or id of
+  its own and sits right after such a class (`.card > p`), and sets a
+  property, fails (`TestPagePartsDoNotRestyleSharedComponents`). htmx's state classes
   (`htmx-request` and the like) name a state, not a component, so they do
   not count. No page part has an exception.
 

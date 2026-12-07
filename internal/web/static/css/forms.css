@@ -112,6 +112,19 @@
   min-inline-size: 0;
 }
 
+.field.field--inline > label {
+  flex: none;
+  margin: 0;
+  font-weight: 600;
+}
+
+.field.field--inline > .inline-row > input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: none;
+  inline-size: 100%;
+}
+
 @media (max-width: 39.99rem) {
   .field.field--inline {
     flex-wrap: wrap;
@@ -989,6 +1002,14 @@ form.setting-rows.setting-rows--flat > .form-foot {
   flex-wrap: nowrap;
 }
 
+/* Its field takes the rest of the line, at no measure of its own. */
+.inline-row.inline-row--one-line > input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  inline-size: auto;
+  max-inline-size: none;
+}
+
 @media (max-width: 39.99rem) {
   .inline-row.inline-row--one-line {
     flex-wrap: wrap;
@@ -1011,6 +1032,28 @@ form.setting-rows.setting-rows--flat > .form-foot {
 /* A row kept on one line at every width (a map setting's value and unit). */
 .inline-row.inline-row--nowrap {
   flex-wrap: nowrap;
+}
+
+/* Set on a fieldset: disabled, its fields' labels read muted (an autoplace
+   control that is off). */
+.field-host--dims:disabled .field label {
+  color: var(--color-text-muted);
+}
+
+/* Set on the parent: its fields hold short values, sized to 12 characters
+   and never growing to the row (a map settings group). */
+.field-host--short .field input {
+  max-inline-size: calc(12ch + 2 * var(--space-3) + 2 * var(--border-width));
+}
+
+.field-host--short .inline-row > input {
+  flex: 0 1 auto;
+}
+
+/* Set on the parent: an invalid select is marked as an invalid input is (a
+   mod's settings). */
+.field-host--invalid-select .field select[aria-invalid="true"] {
+  border: 2px solid var(--color-danger-text);
 }
 
 /* Code-like values in its fields read in the mono face (the map settings). */

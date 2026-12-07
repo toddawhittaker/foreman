@@ -776,6 +776,10 @@ main > .panel.danger-zone.danger-zone--blocked {
     flex-wrap: nowrap;
     gap: var(--space-2);
   }
+
+  .section-head--bare > h2 {
+    min-inline-size: 0;
+  }
 }
 
 @container (max-width: 17rem) {
@@ -827,6 +831,127 @@ main > .panel.danger-zone.danger-zone--blocked {
 @media (max-width: 39.99rem) {
   .facts.facts--stats {
     row-gap: var(--space-3);
+  }
+}
+
+.facts.facts--stats dt {
+  line-height: 1.23;
+}
+
+.facts.facts--stats dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-heading);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1.167;
+}
+
+/* The version and save are values, not code. */
+.facts.facts--stats dd code {
+  font-family: var(--font-sans);
+  font-size: 1em;
+  font-weight: 600;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+/* The tiles' values are large, a machine's words in mono. */
+.facts.facts--tiles dd {
+  color: var(--color-heading);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1.167;
+}
+
+.facts.facts--tiles dd code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
+@media (max-width: 39.99rem) {
+  .facts.facts--tiles dd {
+    font-size: var(--text-xl);
+    line-height: 1.2;
+  }
+}
+
+@media (min-width: 64rem) {
+  .facts.facts--tiles > div {
+    display: grid;
+    grid-template-rows: auto auto;
+    gap: var(--space-2);
+  }
+}
+
+/* Facts as a row of a list under column heads (the worlds, the webhooks):
+   values in the sans face at body size; from 64rem each term is for screen
+   readers only and the values centre in the row. */
+.facts.facts--row dd {
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+
+@media (min-width: 64rem) {
+  .facts.facts--row > div {
+    align-self: center;
+  }
+
+  .facts.facts--row dt {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Facts laid as cells in their card's first row under column heads (API
+   tokens, users): from a 52rem container each term is for screen readers
+   only and the values read small at normal weight. The card's grid places
+   the cells. */
+@container (min-width: 52rem) {
+  .facts.facts--cells > div {
+    grid-row: 1;
+    font-size: var(--text-sm);
+  }
+
+  .facts.facts--cells dd {
+    font-weight: 400;
+  }
+
+  .facts.facts--cells dt {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The same cells from a 34rem container, at the card's own text size
+   (users). */
+@container (min-width: 34rem) {
+  .facts.facts--cells-narrow > div {
+    grid-row: 1;
+  }
+
+  .facts.facts--cells-narrow dd {
+    font-weight: 400;
+  }
+
+  .facts.facts--cells-narrow dt {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

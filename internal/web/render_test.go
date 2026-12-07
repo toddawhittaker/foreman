@@ -1054,7 +1054,7 @@ func TestFaviconLinksAndFiles(t *testing.T) {
 func TestPlayerRowsOfferTheirActions(t *testing.T) {
 	html := fragmentHTML(t, liveOpsCase(func(*ServerPage) {}), "server-players")
 	wantAll(t, "alice's row", html,
-		`<details class="player-actions disclosure" name="player-actions" id="pd-alice" data-keep-open>`,
+		`<details class="player-actions disclosure disclosure--cell" name="player-actions" id="pd-alice" data-keep-open>`,
 		`<summary id="ps-alice"><span class="player-actions__name" translate="no">alice</span> <span class="badge badge--online">Online</span><span class="visually-hidden">, actions</span></summary>`,
 		`<form method="post" action="/worlds/base/players/promote" hx-post="/worlds/base/players/promote" hx-select="#main" hx-target="#main" hx-swap="outerHTML" hx-sync="this:drop" data-in-place>`,
 		`id="pa-promote-alice">Make admin<span class="visually-hidden"> alice</span>`,

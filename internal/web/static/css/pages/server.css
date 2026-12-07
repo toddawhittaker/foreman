@@ -138,13 +138,6 @@ h2.op-heading {
   border-block-start: var(--border-width) solid var(--color-line);
 }
 
-.status-card .facts--inline dd {
-  color: var(--color-heading);
-  font-size: var(--text-2xl);
-  font-weight: 600;
-  line-height: 1.167;
-}
-
 .status-card .facts-block > :not(:has(dl, p, .message)) {
   display: none;
 }
@@ -597,38 +590,8 @@ h2.op-heading {
   transform: scaleX(-1);
 }
 
-/* 8.12: the one disclosure with its chevron at the end; a full-cell target with
-   no face, so the table still reads as a table. */
-.player-actions.disclosure > summary {
-  position: static;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  min-block-size: var(--target-min);
-  padding: 0;
-  padding-inline-end: 0;
-  background: none;
-  color: var(--color-heading);
-  border: 0;
-  border-radius: 0;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-/* 7.8 */
-.player-actions.disclosure > summary::after {
-  position: absolute;
-  inset-inline-end: calc(var(--target-min) / 2 - 0.5rem);
-  inset-block-start: calc(var(--space-2) + var(--target-min) / 2 - 0.5rem);
-}
-
-/* Epic 9: live operations (DESIGN 8.12 to 8.19). */
-.player-actions.disclosure > summary:hover {
-  background: none;
-  color: var(--color-text);
-}
-
+/* Epic 9: live operations (DESIGN 8.12 to 8.19). A player's actions are a
+   .disclosure--cell (controls.css). */
 .player-actions__name {
   flex: 0 1 auto;
   min-inline-size: 0;
@@ -712,12 +675,6 @@ tr:has(> td > .player-actions) > td.player-time {
 }
 
 /* A 4 px meter turns warning above 80% and danger above 95%. */
-.status-card .facts--inline dd code {
-  font-family: var(--font-mono);
-  font-size: 0.875em;
-  font-weight: 600;
-}
-
 .meter {
   display: block;
   block-size: 4px;
@@ -742,13 +699,6 @@ tr:has(> td > .player-actions) > td.player-time {
 
 .gauge--danger .meter > span {
   background: var(--color-danger-text);
-}
-
-@media (max-width: 39.99rem) {
-  .status-card .facts--inline dd {
-    font-size: var(--text-xl);
-    line-height: 1.2;
-  }
 }
 
 @media (forced-colors: active) {
@@ -863,29 +813,6 @@ tr:has(> td > .player-actions) > td.player-time {
   }
 }
 
-.facts.stat-grid dt {
-  line-height: 1.23;
-}
-
-.facts.stat-grid dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--color-heading);
-  font-size: var(--text-2xl);
-  font-weight: 600;
-  line-height: 1.167;
-}
-
-/* The version and save are values, not code. */
-.facts.stat-grid dd code {
-  font-family: var(--font-sans);
-  font-size: 1em;
-  font-weight: 600;
-  padding: 0;
-  background: none;
-  border: 0;
-}
-
 .facts.stat-grid .meter {
   block-size: 6px;
   max-inline-size: 10rem;
@@ -906,13 +833,6 @@ tr:has(> td > .player-actions) > td.player-time {
 .terminal > .terminal__console {
   padding-block: var(--space-4);
   background: transparent;
-}
-
-@media (max-width: 39.99rem) {
-  .facts.stat-grid dd {
-    font-size: var(--text-xl);
-    line-height: 1.3;
-  }
 }
 
 /* On a phone Force stop folds under a disclosure; wide, subnav.js opens it and
@@ -980,17 +900,6 @@ tr:has(> td > .player-actions) > td.player-time {
   background: var(--color-danger-bg);
   color: var(--color-danger-text);
   border-color: var(--color-danger);
-}
-
-/* Versions in facts are values like their neighbours; mono stays for logs,
-   commands and files. */
-.facts.stat-grid dd .ver > code {
-  padding: 0;
-  background: none;
-  border: 0;
-  font-family: var(--font-sans);
-  font-size: 1em;
-  font-weight: inherit;
 }
 
 @media (max-width: 39.99rem) {
@@ -1131,8 +1040,7 @@ tr:has(> td > .player-actions) > td.player-time {
   }
 }
 
-.status-card .play-time dd,
-.status-card .facts.stat-grid dd {
+.status-card .play-time dd {
   font-size: var(--text-2xl);
   font-weight: 600;
   line-height: 1.167;
@@ -1165,43 +1073,6 @@ tr:has(> td > .player-actions) > td.player-time {
     min-inline-size: 0;
   }
 
-}
-
-.disclosure.emergency > summary {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: 2.25rem;
-  margin: 0;
-  padding: 0 var(--space-3);
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .disclosure.emergency > summary:hover {
-    background: var(--color-secondary-hover);
-  }
-}
-
-.disclosure.emergency > summary::before {
-  content: none;
-}
-
-.disclosure.emergency[open] > summary {
-  color: var(--color-danger-text);
-  border-color: var(--color-danger);
-}
-
-@media (pointer: coarse) {
-  .disclosure.emergency > summary {
-    min-block-size: var(--target-min);
-  }
 }
 
 .status-card .play-time dt {
@@ -1241,23 +1112,17 @@ tr:has(> td > .player-actions) > td.player-time {
     background: var(--color-surface);
   }
 
-  .disclosure.emergency > summary {
-    min-block-size: 2.5rem;
-  }
-
   .status-card.plate .facts-block > :is([sse-swap="playtime"], [sse-swap="loads"], [sse-swap="schedule"]):not(:has(dl)) {
     display: none;
   }
 
-  .status-card .facts-block :is(.play-time, .loads-next, .schedule-next) .facts--inline > div,
   .facts.stat-grid > .stat {
     display: grid;
     grid-template-rows: auto auto;
     gap: var(--space-2);
   }
 
-  .status-card .facts-block :is(.play-time, .loads-next, .schedule-next) dt,
-  .facts.stat-grid dt {
+  .status-card .facts-block :is(.play-time, .loads-next, .schedule-next) dt {
     font-size: var(--text-xs);
     line-height: 1.23;
   }
@@ -1268,11 +1133,12 @@ tr:has(> td > .player-actions) > td.player-time {
   }
 }
 
-.section-head > [sse-swap="saveplayers"] {
+/* The save's player count sits at the players' title row's end. */
+.section-head > .server-players__count {
   margin-inline-start: auto;
 }
 
-.section-head > [sse-swap="saveplayers"]:not(:has(a)) {
+.section-head > .server-players__count:not(:has(a)) {
   display: none;
 }
 

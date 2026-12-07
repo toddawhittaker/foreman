@@ -683,14 +683,6 @@ ol.plan-steps > li:not(:last-child)::after {
   margin-inline-start: auto;
 }
 
-.hit__clash-text p {
-  margin: 0;
-}
-
-.hit__clash-text p + p {
-  margin-block-start: var(--space-2);
-}
-
 .hit__act:not(.js-on):has(> .hit__clash-text) {
   flex: 0 1 auto;
   flex-wrap: wrap;
@@ -939,14 +931,6 @@ ol.plan-steps > li:not(:last-child)::after {
 }
 
 
-/* Drawn tighter so heading, count and button share a line at 390 px; the
-   head's own wrap is .section-head--bare's. */
-@media (max-width: 39.99rem) {
-  .section-head:has(> #mod-update-all) > h2 {
-    min-inline-size: 0;
-  }
-}
-
 /* Mod titles (SPEC 9.15). */
 .mod-name > .mod-title {
   display: inline-flex;
@@ -1133,19 +1117,6 @@ ol.plan-steps > li:not(:last-child)::after {
 .mods-bar .mods-find {
   flex: 1 1 26rem;
   max-inline-size: 44rem;
-}
-
-.mods-bar .mods-find form .field > label {
-  flex: none;
-  margin: 0;
-  font-weight: 600;
-}
-
-#main .mods-bar .mods-find .inline-row > input[type="search"] {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  max-inline-size: none;
-  inline-size: 100%;
 }
 
 .mods-find__notes {

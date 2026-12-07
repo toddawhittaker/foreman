@@ -261,10 +261,6 @@
   flex: 0 1 8.5rem;
 }
 
-.audit-filter .field select {
-  max-inline-size: none;
-}
-
 /* Both slots are always there, so wrapping moves nothing. */
 .audit-filter > .audit-filter__actions {
   flex: 0 1 auto;
@@ -526,24 +522,6 @@
     display: contents;
   }
 
-  .token-card > .facts > div {
-    grid-row: 1;
-    font-size: var(--text-sm);
-  }
-
-  .token-card > .facts dd {
-    font-weight: 400;
-  }
-
-  .token-card > .facts dt {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   .token-card > .token-card__title {
     grid-column: 1;
     grid-row: 1;
@@ -613,27 +591,10 @@
     display: contents;
   }
 
-  .token-list--users > .token-card > .facts > div {
-    grid-row: 1;
-  }
-
-  .token-list--users > .token-card > .facts dd {
-    font-weight: 400;
-  }
-
   .token-list--users > .token-card > .facts time > span:last-child:not(.nowrap) {
     display: block;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-  }
-
-  .token-list--users > .token-card > .facts dt {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   .token-list--users > .token-card > .token-card__title {
@@ -881,10 +842,6 @@
   font-weight: 500;
   line-height: 1.5;
   white-space: nowrap;
-}
-
-.webhook-list .facts dd {
-  font-weight: 400;
 }
 
 /* Times read in the interface face; mono stays for what a machine wrote. */

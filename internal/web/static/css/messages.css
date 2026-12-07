@@ -342,6 +342,15 @@
   line-height: 1.45;
 }
 
+/* A tip of several paragraphs keeps them close. */
+.tip__text > p {
+  margin: 0;
+}
+
+.tip__text > p + p {
+  margin-block-start: var(--space-2);
+}
+
 .js-on .tip {
   display: inline-grid;
   flex: none;
@@ -743,6 +752,16 @@ td > .badge {
   .message-host--compact .message::before {
     display: none;
   }
+}
+
+/* Set on the parent: the message's first line leaves room at its end for a
+   close button laid over it (the large view's toast). */
+.message-host--closable .message > :first-child::before {
+  content: "";
+  float: inline-end;
+  inline-size: var(--target-min);
+  block-size: var(--target-min);
+  margin-inline-start: var(--space-2);
 }
 
 /* Where the working line sits in a row: one line, the bar giving way first
