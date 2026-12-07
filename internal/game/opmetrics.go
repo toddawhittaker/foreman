@@ -58,7 +58,9 @@ type preOp struct {
 }
 
 func (p *preOp) count(err *error) {
-	if p.began {
+	// A success always begins its operation, so a nil error here is a
+	// panic unwinding before it began: nothing to count as done.
+	if p.began || *err == nil {
 		return
 	}
 	result := telemetry.ResultOf(*err, refusedBeforeOp)

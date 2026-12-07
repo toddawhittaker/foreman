@@ -53,13 +53,18 @@ func (c *Controller) Update(ctx context.Context, id, version string, by Actor, s
 	if err := world.CheckUpdateTarget(meta, version); err != nil {
 		return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
 	}
-	// A game the stop would refuse is refused before the download.
-	if err := c.refuseIfStopWould(ctx, by, AuditUpdate, id, detail); err != nil {
+	// A game the stop would refuse is refused before the download. This is
+	// refuseIfStopWould split in two, so the pre-start check's problems,
+	// which offer "Start anyway", win over a missing network.
+	if err := c.stopCheckFailed(ctx, by, AuditUpdate, id, detail, c.stopWouldRefuse(ctx, id)); err != nil {
 		return err
 	}
 	opts.running = IsRunning(c.Status(id).State)
 	if _, err := c.precheckReadOnly(ctx, id, version, opts); err != nil {
 		return c.checkFailed(ctx, by, AuditUpdate, id, detail, err)
+	}
+	if err := c.stopCheckFailed(ctx, by, AuditUpdate, id, detail, c.startWouldFindNoNetwork(ctx, id)); err != nil {
+		return err
 	}
 	opts.confirmed = true
 	ref, err := c.imageFor(version)

@@ -62,28 +62,45 @@ func stopRefusal(err error) error {
 // before it writes its audit entry and begins (ADR 0039): would its stop
 // refuse, and, while the game runs, would the start after it find no
 // network. It returns nil when the operation may go ahead. A game the stop
-// would refuse is a refusal (stopRefusal); no game to stop is none. An
-// action with a refused entry in the audit log records the refusal, or the
-// fault as the action failing, through checkFailed. A restore and a
-// rollback have no refused entry (SPEC 12.9), so their error is returned as
-// it is, for the caller to count, as their other checks are.
+// would refuse is a refusal (stopRefusal); no game to stop is none. A fault,
+// such as Docker failing, is audited as the action, which then failed
+// (checkFailed). A restore and a rollback have no refused entry (SPEC
+// 12.9), so their refusal is returned unaudited, for the caller to count,
+// as their other refusals are.
 func (c *Controller) refuseIfStopWould(ctx context.Context, by Actor, action, id, detail string) error {
 	err := c.stopWouldRefuse(ctx, id)
 	if err == nil {
+		err = c.startWouldFindNoNetwork(ctx, id)
+	}
+	return c.stopCheckFailed(ctx, by, action, id, detail, err)
+}
+
+// stopCheckFailed records err, from refuseIfStopWould's checks, as
+// refuseIfStopWould says. It returns nil for a nil err.
+func (c *Controller) stopCheckFailed(ctx context.Context, by Actor, action, id, detail string, err error) error {
+	if err == nil {
 		return nil
 	}
-	if _, audited := refusedActions[action]; !audited {
+	if _, audited := refusedActions[action]; !audited && IsRefusal(err) {
 		return err
 	}
 	return c.checkFailed(ctx, by, action, id, detail, err)
 }
 
-// stopWouldRefuse is refuseIfStopWould's check, unrecorded.
+// stopWouldRefuse is the first of refuseIfStopWould's checks, unrecorded:
+// whether the stop would refuse the game as it is.
 func (c *Controller) stopWouldRefuse(ctx context.Context, id string) error {
 	if _, err := c.planStop(ctx, c.world(id)); err != nil && !errors.Is(err, ErrNotRunning) {
 		return stopRefusal(err)
 	}
-	// Only a game started again joins the network.
+	return nil
+}
+
+// startWouldFindNoNetwork is the second, unrecorded: whether a running
+// game, started again, would find no network. Only a game started again
+// joins the network. An update runs its pre-start check between the two,
+// so its problems win over the network's, as before ADR 0039.
+func (c *Controller) startWouldFindNoNetwork(ctx context.Context, id string) error {
 	if IsRunning(c.Status(id).State) {
 		if _, err := c.gameNetwork(ctx); err != nil {
 			return err

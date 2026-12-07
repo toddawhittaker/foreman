@@ -354,7 +354,7 @@ func (c *Controller) restoreOp(ctx context.Context, pre *preOp, by Actor, action
 	if err := c.worlds.CheckSnapshotFormat(id, name); err != nil {
 		return world.Snapshot{}, Refusal(err)
 	}
-	if err := c.refuseIfStopWould(ctx, by, action, id, ""); err != nil {
+	if err := c.refuseIfStopWould(ctx, by, action, id, detail); err != nil {
 		return world.Snapshot{}, err
 	}
 	if err := c.audit(ctx, by, action, id, detail); err != nil {
