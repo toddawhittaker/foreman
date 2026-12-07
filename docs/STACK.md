@@ -156,7 +156,13 @@ pins the pattern and keeps the other forms free of `hx-post`. A page
 script whose elements sit in `<main>` sets them up through
 `window.foremanEach(selector, setUp)` (`static/text.js`), which runs once
 per element now and on each `htmx:load`, so a swapped-in element is set up
-too. Every other form, and every link, loads a whole page.
+too. Every other form, and every link, loads a whole page, except the
+links into the mods plan: over plain HTTP the review page works a plan out
+at once only for an htmx request (SPEC 14.10), so each carries `hx-get`
+equal to its `href`, swaps `<main>` and pushes its address
+(`hx-push-url`), and a post that opens the plan answers htmx with
+`HX-Location` (`goToPlan`). A page with such a link also loads the plan
+page's scripts.
 
 Rejected:
 

@@ -30,11 +30,15 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 	// drafts, which would push out the admin's own. A request that may be
 	// another site's gets the page with a button that posts for the plan,
 	// which only this site's page can do (SPEC 14.7, 14.10).
+	// An address with no query, or one too long to have come from
+	// Foreman's own link, has nothing the button could post, so it is a bad
+	// request rather than a page that asks for a press it cannot take.
 	if !mayStartRun(r) {
-		p := ModPlanPage{World: sum, Ready: s.ready(r.Context(), sum), Error: i18n.M("mods.plan.ask_first"), AskFirst: true}
-		if len(r.URL.RawQuery) <= maxAddress {
-			p.AskQuery = r.URL.RawQuery
+		if raw := r.URL.RawQuery; raw == "" || len(raw) > maxAddress {
+			s.page(w, r, http.StatusBadRequest, u.Username, ErrorPage{Status: http.StatusBadRequest})
+			return
 		}
+		p := ModPlanPage{World: sum, Ready: s.ready(r.Context(), sum), Error: i18n.M("mods.plan.ask_first"), AskFirst: true, AskQuery: r.URL.RawQuery}
 		s.page(w, r, http.StatusOK, u.Username, p)
 		return
 	}
@@ -44,6 +48,9 @@ func (s *server) handlePlanForm(w http.ResponseWriter, r *http.Request, u store.
 // handlePlanOpen is the button of a review page that may have been opened
 // by another site: it posts the address the page was opened at, and a post
 // passes the cross-origin check only from Foreman's own pages (SPEC 14.7).
+// With script the button posts in place, and the answer puts the plan's
+// own address in the bar (drawPlan), so a reload or a bookmark asks for
+// the plan again rather than posting.
 func (s *server) handlePlanOpen(w http.ResponseWriter, r *http.Request, u store.User) {
 	sum, ok := s.modsWorld(w, r, u)
 	if !ok {
@@ -61,6 +68,15 @@ func (s *server) handlePlanOpen(w http.ResponseWriter, r *http.Request, u store.
 	s.drawPlan(w, r, u, sum, q)
 }
 
+// handlePlanOpenGet sends a load of the button's address to the Mods tab.
+func (s *server) handlePlanOpenGet(w http.ResponseWriter, r *http.Request, u store.User) {
+	sum, ok := s.modsWorld(w, r, u)
+	if !ok {
+		return
+	}
+	http.Redirect(w, r, modsPath(sum.ID), http.StatusSeeOther) //nolint:gosec // a local path under this world's mods pages
+}
+
 // drawPlan works out and shows the plan a link asks for in q.
 func (s *server) drawPlan(w http.ResponseWriter, r *http.Request, u store.User, sum world.Summary, q url.Values) {
 	f, lost, ok := s.entryForm(r.Context(), u, sum, q)
@@ -73,6 +89,19 @@ func (s *server) drawPlan(w http.ResponseWriter, r *http.Request, u store.User, 
 	p.Draft, p.DraftLost = s.drafts.keep(token, u.ID, sum.ID, p.Form), lost
 	p.Generated = q.Get(generatedQuery) != ""
 	p.Imported = q.Get(importedQuery) != ""
+	p.Arrived = arrived(r)
+	// The button's post, sent in place, leaves the plan's own address in
+	// the bar instead of the post's.
+	if r.Method == http.MethodPost && isHTMX(r) {
+		w.Header().Set("HX-Replace-Url", p.DraftPath())
+	}
+	// htmx swaps only a 2xx answer, so a plan brought in with htmx from
+	// another page, or by its button, answers 200 even with a conflict or a
+	// portal failure, which the page itself shows.
+	if isHTMX(r) && !planRedraw(r) {
+		s.page(w, r, http.StatusOK, u.Username, p)
+		return
+	}
 	// A redraw of the plan from its own fix or remove link answers 200 even
 	// when it finds a conflict or a portal failure, as htmx swaps only a 2xx
 	// reply, and shows none of the page's one-time toasts.

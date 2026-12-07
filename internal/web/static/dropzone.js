@@ -149,7 +149,10 @@ document.addEventListener("DOMContentLoaded", () => {
       input.focus();
     });
 
+    // Held while the file uploads: aria-disabled, so it keeps focus and is
+    // still read, and a press then does nothing (DESIGN 7.1).
     clear.addEventListener("click", () => {
+      if (clear.getAttribute("aria-disabled") === "true") return;
       input.value = "";
       input.dispatchEvent(new Event("change", { bubbles: true }));
       input.focus();
@@ -170,7 +173,7 @@ document.addEventListener("DOMContentLoaded", () => {
       sending.hidden = false;
       zone.classList.add("dropzone--sending");
       input.disabled = true;
-      clear.disabled = true;
+      clear.setAttribute("aria-disabled", "true");
       window.foremanSay(sendingText.textContent);
       xhr.upload.addEventListener("progress", (e) => {
         if (!e.lengthComputable || !e.total) return;
@@ -192,7 +195,7 @@ document.addEventListener("DOMContentLoaded", () => {
         sending.hidden = true;
         zone.classList.remove("dropzone--sending");
         input.disabled = false;
-        clear.disabled = false;
+        clear.removeAttribute("aria-disabled");
       };
       // An answer that loads another page marks the form (swap.js): the bar
       // stays until that page comes, or until swap.js takes the mark off, as

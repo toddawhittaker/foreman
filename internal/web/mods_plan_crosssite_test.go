@@ -4,6 +4,7 @@ import (
 	"html"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -54,7 +55,7 @@ func TestPlanPageWorksOutAPlanOnlyForThisSite(t *testing.T) {
 				}
 				q := strings.TrimPrefix(p, worldURL(PathModPlan, id)+"?")
 				if rep.StatusCode != http.StatusOK ||
-					!strings.Contains(rep.body, `<form method="post" action="`+worldURL(PathModPlanOpen, id)+`">`) ||
+					!strings.Contains(rep.body, `<form method="post" action="`+worldURL(PathModPlanOpen, id)+`" hx-post="`+worldURL(PathModPlanOpen, id)+`"`) ||
 					!strings.Contains(rep.body, `<input type="hidden" name="q" value="`+html.EscapeString(q)+`">`) ||
 					!strings.Contains(rep.body, `id="plan-ask">Show the plan</button>`) {
 					t.Errorf("%d, want the page with a button that posts for the plan\n%s", rep.StatusCode, rep.body)
@@ -103,15 +104,111 @@ func TestPlanPageButtonPostsForThePlan(t *testing.T) {
 	if !strings.Contains(body, `name="draft" value="`) {
 		t.Errorf("the plan carries no draft\n%s", body)
 	}
-	// A post with no address, or one too long to have come from the page,
-	// is a bad request and asks nothing.
-	before := g.portal.FullCalls("alpha")
-	for _, v := range []string{"", strings.Repeat("a", maxAddress+1)} {
-		if rec := g.harness.post(open, url.Values{"q": {v}}, withCookie(g.cookie)); rec.Code != http.StatusBadRequest {
+	// A post with no address, or a well-formed one too long to have come
+	// from the page, is a bad request and asks nothing.
+	before, drafts := g.portal.FullCalls("alpha"), g.draftCount()
+	for _, v := range []string{"", longPlanQuery()} {
+		if rec := g.harness.post(open, url.Values{"q": {v}}, withCookie(g.cookie), withHeader("Origin", "http://example.com")); rec.Code != http.StatusBadRequest {
 			t.Errorf("q of %d bytes: %d, want 400", len(v), rec.Code)
 		}
 	}
-	if g.portal.FullCalls("alpha") != before {
-		t.Error("a bad post asked the portal")
+	if g.portal.FullCalls("alpha") != before || g.draftCount() != drafts {
+		t.Error("a bad post asked the portal or kept a draft")
+	}
+}
+
+// longPlanQuery is a well-formed plan address query over maxAddress bytes.
+func longPlanQuery() string {
+	q := url.Values{"kind": {"install"}, "name": {strings.Repeat("a", maxAddress)}}.Encode()
+	if len(q) <= maxAddress {
+		panic("not long enough")
+	}
+	return q
+}
+
+// An address the button could not post, empty or too long, gets the 400
+// page, not a page that asks for a press it has no button for.
+func TestPlanPageWithNothingToPostIsABadRequest(t *testing.T) {
+	g := newModsRig(t, true)
+	id := g.world20("Base")
+	for _, q := range []string{"", longPlanQuery()} {
+		rec := g.harness.get(worldURL(PathModPlan, id)+"?"+q, withCookie(g.cookie))
+		if body := rec.Body.String(); rec.Code != http.StatusBadRequest || strings.Contains(body, "Show the plan") || strings.Contains(body, "could not tell") {
+			t.Errorf("query of %d bytes: %d\n%s", len(q), rec.Code, body)
+		}
+	}
+	if g.draftCount() != 0 {
+		t.Error("a bad request kept a draft")
+	}
+}
+
+// SPEC 14.10: the button's post draws the plan its address asks for, the
+// same one a same-origin load of that address draws, for each kind of
+// link: a kind and name, a draft with one change, a version, and the
+// one-time "imported" and "generated" notes.
+func TestPlanPageButtonDrawsTheSamePlan(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("alpha", "1.0.0")
+	g.portal.AddZip("alpha", "1.1.0")
+	g.portal.AddZip("beta", "1.0.0")
+	id := g.world20("Base", "beta_1.0.0")
+	_, first := g.getStatus(kindPlanPath(id, mods.KindInstall, "alpha"))
+	token := planValues(t, first).Get(draftField)
+	cases := map[string]url.Values{
+		"kind and name": {"kind": {"install"}, "name": {"alpha"}},
+		"draft":         {draftField: {token}, "removed": {"alpha"}},
+		"version":       {"kind": {"install"}, "name": {"alpha"}, versionPrefix + "alpha": {"1.0.0"}},
+		"imported":      {"kind": {"sync"}, importedQuery: {"1"}},
+		"generated":     {"kind": {"install"}, "name": {"alpha"}, generatedQuery: {"1"}},
+		"remove":        {"kind": {"remove"}, "name": {"beta"}},
+	}
+	// The plan as drawn, with its draft's token, new for each request, put
+	// aside, and the toasts' words.
+	draftRe := regexp.MustCompile(`draft(=|" value=")[A-Za-z0-9_-]+`)
+	plan := func(body string) string {
+		return draftRe.ReplaceAllString(between(body, `id="mod-plan"`, `id="toasts"`), "draft") + "|" + toastTexts(body)
+	}
+	for name, q := range cases {
+		code, get := g.getStatus(planPath(id, q))
+		rec := g.harness.post(worldURL(PathModPlanOpen, id), url.Values{"q": {q.Encode()}}, withCookie(g.cookie), withHeader("Origin", "http://example.com"))
+		if rec.Code != code || !strings.Contains(get, `id="mod-plan"`) || strings.Contains(get, `id="plan-ask"`) {
+			t.Errorf("%s: post %d, get %d, want both the plan", name, rec.Code, code)
+		}
+		if a, b := plan(get), plan(rec.Body.String()); a != b {
+			t.Errorf("%s: the post's plan differs from the load's\nload: %s\npost: %s", name, a, b)
+		}
+	}
+}
+
+// toastTexts is the words of a page's toasts, in order.
+func toastTexts(body string) string {
+	var out []string
+	for _, m := range regexp.MustCompile(`class="toast__text"[^>]*>([^<]*)`).FindAllStringSubmatch(body, -1) {
+		out = append(out, m[1])
+	}
+	return strings.Join(out, "/")
+}
+
+// With script the button posts in place: the answer is 200 even with a
+// conflict, and it puts the plan's own address in the bar, so a reload
+// asks for the plan again. A load of the button's own address, as a
+// bookmark of the page it drew without script, goes to the Mods tab.
+func TestPlanPageButtonLeavesThePlanAddress(t *testing.T) {
+	g := newModsRig(t, true)
+	g.portal.AddZip("alpha", "1.0.0")
+	id := g.world20("Base")
+	open := worldURL(PathModPlanOpen, id)
+	rec := g.harness.post(open, url.Values{"q": {"kind=install&name=alpha"}}, withCookie(g.cookie), withHeader("Origin", "http://example.com"),
+		withHeader("HX-Request", "true"), withHeader("HX-Target", "main"), withHeader("HX-Current-URL", "http://example.com"+kindPlanPath(id, mods.KindInstall, "alpha")))
+	to := rec.Header().Get("HX-Replace-Url")
+	if rec.Code != http.StatusOK || !strings.HasPrefix(to, worldURL(PathModPlan, id)+"?draft=") {
+		t.Fatalf("%d, HX-Replace-Url %q", rec.Code, to)
+	}
+	if !strings.Contains(rec.Body.String(), `<h1 tabindex="-1" autofocus>`) {
+		t.Error("the plan the button brings in does not move focus to its heading")
+	}
+	get := g.harness.get(open, withCookie(g.cookie))
+	if get.Code != http.StatusSeeOther || get.Header().Get("Location") != modsPath(id) {
+		t.Errorf("a load of the button's address: %d to %q", get.Code, get.Header().Get("Location"))
 	}
 }

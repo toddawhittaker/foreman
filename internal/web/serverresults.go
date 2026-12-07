@@ -3,6 +3,7 @@ package web
 import (
 	"cmp"
 	"errors"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,6 +30,22 @@ type Offer struct {
 	Post bool
 	// At is when the snapshot the offer restores was taken, or zero.
 	At time.Time
+}
+
+// Plan says the offer opens the mods plan, which Foreman's own page loads
+// with htmx: over plain HTTP the review page works a plan out at once only
+// for an htmx request (SPEC 14.7, 14.10).
+func (o Offer) Plan() bool { return isPlanPath(o.Path) }
+
+// isPlanPath reports whether p is a mods plan page, or the post that opens
+// one for the mods the portal no longer offers.
+func isPlanPath(p string) bool {
+	u, err := url.Parse(p)
+	if err != nil {
+		return false
+	}
+	s := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
+	return (len(s) == 4 || len(s) == 5 && s[4] == "gone") && s[0] == "worlds" && s[1] != "" && s[2] == "mods" && s[3] == "plan"
 }
 
 // RecoverRestore offers to restore the newest "Before start anyway"

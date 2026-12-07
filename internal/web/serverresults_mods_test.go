@@ -129,7 +129,7 @@ func TestFailedModChangeOnTheServerPage(t *testing.T) {
 	for _, w := range []string{
 		`<span class="ident" translate="no">fp-bad</span> 1.0.0 did not match`,
 		"Nothing was changed, and Base kept running.",
-		`<a href="/worlds/base/mods/plan?kind=install&amp;name=fp-bad" class="button" id="act-fix">Try again</a>`,
+		`<a href="/worlds/base/mods/plan?kind=install&amp;name=fp-bad" class="button" id="act-fix" hx-get="/worlds/base/mods/plan?kind=install&amp;name=fp-bad" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top" hx-push-url="true">Try again</a>`,
 		`<summary id="act-later-operation">4 later steps were not run.</summary>`,
 	} {
 		if !strings.Contains(html, w) {
@@ -187,8 +187,8 @@ func TestFailedInstallOffersTryAgain(t *testing.T) {
 	}
 	page := g.get(PathServer)
 	wantIn(t, "server page", plain(page), "alpha 1.0.0 did not match the checksum", "Nothing was changed, and Base stayed stopped.")
-	fix := between(page, `<a href="`, `" class="button" id="act-fix">Try again</a>`)
-	if fix == "" || !strings.Contains(page, `id="act-fix">Try again</a>`) {
+	fix := between(page, `<a href="`, `" class="button" id="act-fix"`)
+	if fix == "" || !strings.Contains(page, `>Try again</a>`) {
 		t.Fatalf("no Try again:\n%s", page)
 	}
 	fix = fix[strings.LastIndex(fix, `"`)+1:]
