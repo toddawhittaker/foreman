@@ -172,7 +172,7 @@
             <input type="hidden" name="from" value="panel">
             <input type="hidden" name="return" value="{{$.Return}}">
             {{- /* Taking a mod out destroys nothing, so the cross is quiet, not red. */}}
-            <button type="submit" class="button button--icon plan-panel__remove" id="{{$.RemoveID .Name}}"><span class="visually-hidden">{{tHTML "mods.plan_panel.remove" "mod" (ident .Title)}}</span></button>
+            <button type="submit" class="button button--icon button--dismiss plan-panel__remove" id="{{$.RemoveID .Name}}"><span class="visually-hidden">{{tHTML "mods.plan_panel.remove" "mod" (ident .Title)}}</span></button>
           </form>
         </div>
         {{template "plan-notes" .}}
@@ -183,10 +183,10 @@
     <p class="hint" data-flip="plan-started">{{tHTML "mods.plan_panel.started" "when" (momentUTC .Started)}} {{t "mods.plan_panel.review_hint"}}</p>
     <form method="post" action="{{.ClearPath}}" class="plan-panel__clear" data-flip="plan-clear" hx-post="{{.ClearPath}}" hx-target="#plan-panel" hx-swap="outerHTML" hx-include="[data-row]" hx-disabled-elt="find button">
       <input type="hidden" name="return" value="{{.Return}}">
-      <button type="submit" class="button button--quiet">{{t "mods.plan_panel.clear"}}</button>
+      <button type="submit" class="button button--quiet button--quiet-danger">{{t "mods.plan_panel.clear"}}</button>
     </form>
   </details>
-  <div class="actions plan-panel__go" data-flip="plan-go">
+  <div class="actions actions--block plan-panel__go" data-flip="plan-go">
     {{- /* In the guided Generate the step's footer reviews the plan (SPEC 5.6). */}}
     {{- if not .Step}}
     <a href="{{.ReviewPath}}" class="button button--primary" id="act-review-plan">{{if or .Unreachable (not .Count)}}{{t "mods.plan_panel.review_plain"}}{{else}}{{t "mods.plan_panel.review" "count" .Count}}{{end}}</a>

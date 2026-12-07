@@ -66,7 +66,7 @@
 {{- end}}
 
 {{- /* Two views of the tab, as one segmented control (DESIGN 8.11): Installed mods (the default, but Find a mod in the guided Generate, where mods are picked) holds Match mods to the save, the list and the tools; Find a mod holds the results. The search box sits in the switch's row in both, so typing from either view shows the results right under it. The plan is alone in the rail beside both. The switch is CSS only, so nothing reloads. */}}
-<div class="split split--mods">
+<div class="split split--wide-rail split--mods">
 <div class="mods-bar inline-row">
 <fieldset class="segmented mods-view">
   <legend class="visually-hidden">{{t "common.legend.show"}}</legend>
@@ -79,7 +79,7 @@
   {{- /* Without script the form goes to the search page; with it the results below follow the typing after a pause, from 2 characters, and the address stays the tab's (SPEC 9.1). */}}
   <form method="get" action="{{.SearchPath}}" role="search"
     hx-get="{{.SearchPath}}" hx-vals='{"in": "tab"}' hx-target="#results" hx-select="#results" hx-swap="outerHTML" hx-sync="this:replace">
-    <div class="field">
+    <div class="field field--inline">
       <label for="mod-search">{{t "mods.search.label"}}</label>
       <div class="inline-row">
         <input id="mod-search" name="q" type="search" autocomplete="off" spellcheck="false" maxlength="300" aria-describedby="mod-search-hint mod-paste-hint"
@@ -94,7 +94,7 @@
 <section class="panel" aria-labelledby="sync-heading" data-view="installed">
   <h2 id="sync-heading">{{t "mods.sync.heading"}}</h2>
   {{- if not .LoadSave}}
-  <p class="empty">{{t "mods.sync.no_save"}}</p>
+  <p class="empty sync-empty">{{t "mods.sync.no_save"}}</p>
   {{- /* The save is used here but owned by the Saves tab, so the way there is a link ending in a chevron, not a button (DESIGN 7.1, 7.10). */}}
   <p><a href="{{.SavesPath}}" class="link-tab" id="act-upload-save">{{t "mods.sync.upload_save"}}</a></p>
   {{- else if and .SaveDiff .SaveDiff.Matches}}
@@ -116,11 +116,11 @@
   {{- else}}
   <p>{{tHTML "mods.sync.text" "save" (code .LoadSave)}}</p>
   {{- end}}
-  <div class="actions"><a href="{{.SyncPath}}" class="button" id="act-sync">{{t "mods.sync.button"}}</a></div>
+  <div class="actions sync-actions"><a href="{{.SyncPath}}" class="button" id="act-sync">{{t "mods.sync.button"}}</a></div>
   {{- end}}
 </section>
 <section class="panel" aria-labelledby="installed-heading" data-view="installed">
-  <div class="section-head">
+  <div class="section-head section-head--bare mods-installed-head">
     {{- /* The view switch above shows the name and count; the table's caption gives a screen reader the count. */}}
     <h2 id="installed-heading" class="visually-hidden">{{t "mods.installed.heading"}}</h2>
     {{- /* Update all sits beside the heading; the portal's answer fills it in. */}}
@@ -155,7 +155,7 @@
         </td>
         <td role="cell" data-label="{{t "mods.col.actions"}}">
           {{- /* One visible action per row: the update the portal offers (filled in by the status), or Enable for a mod that is off. The rarer actions, Change version, Disable and Remove, sit in the row's More actions menu, in the same place in every row (DESIGN 8.11). */}}
-          <div class="row-actions mod-actions">
+          <div class="row-actions row-actions--compact mod-actions">
             {{- if not .Local}}
             <span id="{{$.Page.UpdateSlot .Name}}" hidden></span>
             {{- end}}
@@ -163,9 +163,9 @@
             <a href="{{$.Page.RowPath "enable" .Name}}" class="button mod-toggle">{{t "mods.row.enable"}}<span class="visually-hidden"> <span translate="no">{{or .Title .Name}}</span></span></a>
             {{- end}}
             {{- if or .Enabled (not .Local)}}
-            <details class="row-menu" name="mod-menu">
+            <details class="row-menu mod-menu" name="mod-menu">
               <summary class="button row-menu__toggle"><span class="row-menu__word" aria-hidden="true">{{t "mods.row.more_word"}}</span><span class="visually-hidden">{{t "mods.row.more" "name" (or .Title .Name)}}</span></summary>
-              <div class="row-menu__panel">
+              <div class="row-menu__panel mod-menu__panel">
                 {{- if not .Local}}
                 <span id="{{$.Page.VersionSlot .Name}}" hidden></span>
                 {{- end}}
@@ -201,7 +201,7 @@
 {{template "mod-results" .Search}}
 <details class="disclosure mod-rail" id="mod-tools" data-view="installed" data-open-wide="64rem"{{if .Problems}} open{{end}}>
 <summary class="mod-rail__toggle" id="mod-tools-summary">{{t "mods.tools.label"}}</summary>
-<div class="split__rail">
+<div class="split__rail mod-rail__body">
 <section class="panel" aria-labelledby="upload-heading">
   <h2 id="upload-heading">{{t "mods.upload.heading"}}</h2>
   <p>{{t "mods.upload.text"}}</p>

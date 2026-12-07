@@ -96,4 +96,10 @@
 .design-menu-bar {
   padding-block-end: 17.5rem;
 }
+
+/* The open menu's panel sits in the flow, so it covers no specimen. */
+.design-menu-panel {
+  position: static;
+  margin-block-start: var(--space-1);
+}
 }

@@ -5621,11 +5621,20 @@ own, as long as the two set different properties.
 Where one place shows a component differently, the difference is a named
 variant: a modifier class defined in the component's shared part and set
 in the template, never a page rule on the component's class. Each variant
-keeps a look one page had; some could later fold into the base look.
+keeps a look one page had; some could later fold into the base look. Where
+a page only places a component in its own grid (its row, column or the
+room around it), the page gives the element a class of its own and the
+rule stays in the page part.
 
 | Variant | Part | Where | What it changes |
 | --- | --- | --- | --- |
-| `.row-menu__panel--in-flow` | controls | The component page's open row menu | The panel sits in the flow, below its toggle, so it covers no specimen |
+| `.row-actions--compact` | buttons | A mod's row on the Mods tab | Snug buttons, smaller words in an 18 to 36rem container, labels that may wrap under 36rem |
+| `.button--dismiss` | buttons | Taking a mod out of the plan | A quiet cross in a small inner frame, inside a 44 px target |
+| `.button--quiet-danger` | buttons | The plan's Clear | A quiet button in the danger colour, lined up with the text edge |
+| `.actions--block` | buttons | The plan's Review | Its buttons are as wide as the row |
+| `.field--inline` | forms | The Mods tab's search | The label beside its control; the row keeps one line, and goes under the label on a phone |
+| `.split--wide-rail` | plates | The Mods tab and the mod search page | One column below 64rem; from there a 24rem rail (28rem in a 90rem container) beside the panels |
+| `.section-head--bare` | plates | The Mods tab's installed list | A title row with no band, the band's type kept; tighter on a phone |
 
 A guard in `internal/web/stylesheet_test.go`, run by `make verify`, keeps it
 so:
