@@ -63,7 +63,7 @@
 {{template "message-close"}}
 {{- end}}
 {{- /* autocomplete="off", as on Generate: Back would refill some fields and not the hidden ones (SPEC 5.6). */}}
-<form method="post" action="{{.Path}}" class="panel generate stack-foot" id="generate-form" novalidate autocomplete="off" data-tab="{{.Form.Tab}}" data-ach-word="{{t "mapgen.achievement.warning"}}"{{if .Unsaved}} data-unsaved="1"{{end}}>
+<form method="post" action="{{.Path}}" class="panel generate stack-foot field-host--tight" id="generate-form" novalidate autocomplete="off" data-tab="{{.Form.Tab}}" data-ach-word="{{t "mapgen.achievement.warning"}}"{{if .Unsaved}} data-unsaved="1"{{end}}>
   <button type="submit" id="generate-default" hidden></button>
   {{template "summary" .Problems}}
   <div class="gen-grid">

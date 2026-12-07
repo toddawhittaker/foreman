@@ -335,11 +335,6 @@
     min-inline-size: 20ch;
   }
 
-  .audit-table .audit-token .badge {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
   .audit-table td {
     padding-block: var(--space-3);
   }
@@ -424,17 +419,6 @@
   .audit-table .audit-token {
     max-inline-size: 100%;
   }
-
-  .audit-table .audit-token .badge {
-    max-inline-size: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-
-.audit-token .badge {
-  padding-block: 0;
-  line-height: 1.4;
 }
 
 @media (min-width: 64rem) {
@@ -909,22 +893,10 @@
   font-size: var(--text-sm);
 }
 
-/* Its full name stays in the cell's text and title. */
+/* Its full name stays in the cell's text and title (.badge--token). */
 @media (min-width: 64rem) {
   .audit-table td.audit-token {
     inline-size: 11rem;
-  }
-
-  .audit-table .audit-token .badge {
-    display: inline-block;
-    max-inline-size: 14rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    vertical-align: middle;
-    white-space: nowrap;
-    overflow-wrap: normal;
-    font-family: var(--font-sans);
-    font-weight: 500;
   }
 }
 

@@ -56,7 +56,7 @@
 {{- /* The live world's own pages, then the players: the order a phone shows
      them in. On a wide screen the grid puts the players on the left (DESIGN 6). */}}
 <div class="server-grid">
-<div class="links card shortcuts" sse-swap="active">{{template "server-active" .}}</div>
+<div class="links card card--links shortcuts" sse-swap="active">{{template "server-active" .}}</div>
 <section class="panel card server-players-panel" aria-labelledby="players-heading">
   {{- /* Focus comes here when the player whose row had it leaves (DESIGN 8.12). */}}
   {{- /* The count of the save's players leads to the whole list from the plate's title band (SPEC 8.14). */}}

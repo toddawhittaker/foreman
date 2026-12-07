@@ -706,19 +706,10 @@ func isPagePart(file string) bool {
 }
 
 // A shared look changes in its shared part, never from a page (WORKFLOW,
-// "Where CSS goes"). The list holds the restyles that predate the rule; it
-// only shrinks.
+// "Where CSS goes").
 func TestPagePartsDoNotRestyleSharedComponents(t *testing.T) {
-	got := pageRestyles(stylesheetRules(t), isPagePart)
-	for _, r := range got {
-		if _, ok := pageRestylesToFix[r]; !ok {
-			t.Errorf("%s restyles a shared component from a page part; change the shared part instead (WORKFLOW, \"Where CSS goes\")", r)
-		}
-	}
-	for r := range pageRestylesToFix {
-		if !slices.Contains(got, r) {
-			t.Errorf("%s no longer restyles a shared component; remove it from pageRestylesToFix", r)
-		}
+	for _, r := range pageRestyles(stylesheetRules(t), isPagePart) {
+		t.Errorf("%s restyles a shared component from a page part; change the shared part instead (WORKFLOW, \"Where CSS goes\")", r)
 	}
 }
 
@@ -745,28 +736,6 @@ func TestRestyleGuardCatchesPlantedMistakes(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("got restyles %q, want %q", got, want)
 	}
-}
-
-// pageRestylesToFix are the page rules that restyled a shared component when
-// the rule against it came in, as "file selector", each with the issue that
-// moves it into its shared part or a page-only class. Remove an entry when
-// its rule goes; add none.
-var pageRestylesToFix = map[string]string{
-	"pages/generate.css .js-on :is(#map-settings, #large-settings) .autoplace .step > .field__head > .tip": "#1017",
-	"pages/generate.css .picture-actions #preview-chart-offer > .tip":                                      "#1017",
-	"pages/server.css .console-form > .required-note":                                                      "#1017",
-	"pages/generate.css .mod-settings-group > .setting-row__body":                                          "#1017",
-	"pages/generate.css .mod-settings-group.setting-row":                                                   "#1017",
-	"pages/generate.css .mod-settings-values.setting-row__body":                                            "#1017",
-	"pages/generate.css :is(.generate, .mod-settings-group) .field > :is(.hint, label, legend)":            "#1017",
-	"pages/generate.css :is(.generate, .mod-settings-group) .field > label.check + .hint":                  "#1017",
-	"pages/server.css #main > .status-card.plate.card":                                                     "#1017",
-	"pages/server.css .shortcuts.card":                                                                     "#1017",
-	"pages/server.css .status-card.plate":                                                                  "#1017",
-	"pages/server.css .status-card.plate > .plate__band":                                                   "#1017",
-	"pages/server.css .status-card.plate::before":                                                          "#1017",
-	"pages/settings.css .audit-table .audit-token .badge":                                                  "#1017",
-	"pages/settings.css .audit-token .badge":                                                               "#1017",
 }
 
 // selectorNames lists the classes and ids sel names, as ".x" and "#y",
