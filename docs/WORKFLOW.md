@@ -22,7 +22,11 @@ pull request" below. The epic head gets the full `make verify` before its
 pull request into `main`, and so does any other pull request into `main`
 that changes code. The CI workflow in `.github/workflows/ci.yml` runs on every
 pull request into `main`, every push to `main`, and every push to an
-`epic/` branch. A task pull request into an epic branch runs no CI; the
+`epic/` branch. It can also be run by hand on any branch, from the
+Actions tab or with `gh workflow run ci.yml --ref <branch>`; that is the
+way to retry a run that failed to start, which GitHub will not re-run.
+Such a run tests everything unless a green run already tested the same
+tree. A task pull request into an epic branch runs no CI; the
 push its merge makes does, and a failure there becomes a fix task at
 once. Its jobs run in parallel and
 together check the same things as `make ci`, plus the image size limit:
