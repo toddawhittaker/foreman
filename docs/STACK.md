@@ -16,9 +16,9 @@ version and runs `factoriotools/factorio:<version>` by tag (SPEC 4.2,
 ADR 0005). The files named below are the source of truth; this list
 is a copy and goes stale if they change without it.
 
-- Go 1.27.4, set once as `GO_VERSION` in the `Makefile`. `go.mod` states
+- Go 1.27.5, set once as `GO_VERSION` in the `Makefile`. `go.mod` states
   only the language minimum, `go 1.27.0` (ADR 0001).
-- Build image: `golang:1.27.4-trixie@sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d`.
+- Build image: `golang:1.27.5-trixie@sha256:523e75d7317f946a01ec5c2be132f9b54a7440a23c82cc1c05410652921e8001`.
 - golangci-lint: `golangci/golangci-lint:v2.15.0@sha256:fbfcfd12a6f8d7f1b97b3362ca80fc2a244d46863148c73cb88e7793af96c481`.
 - Runtime image: `gcr.io/distroless/static-debian13@sha256:4c2cd1dee442c9a99924a378c7c126fac8fef14771579ef567c3f2bdd7a5122a`,
   run as `USER 845:845`.
