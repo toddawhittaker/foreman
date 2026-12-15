@@ -116,9 +116,7 @@ or working on an area.
   look like the game's error, so the page can name another installed mod;
   the removal error never names the mod that needs the removed prototype;
   the Server page puts "Factorio said" before the cause sentence and the
-  one-off runs put it after; a failed start names no mod in its own
-  sentence (it has no mod list; the game's line beside it names the mod),
-  while a crash on a running server does; and the `mod-error` and
+  one-off runs put it after; and the `mod-error` and
   `save-unreadable` patterns are still unanchored, so a chat line can set
   those reasons (#1526, 8.8).
 - Webhooks skip events while Foreman is down, a `docker restart` outside
