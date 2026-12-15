@@ -1,0 +1,26 @@
+   0.000 2026-12-15 18:08:40; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+   0.000 Operating system: Linux
+   0.000 Program arguments: "/opt/factorio/bin/x64/factorio" "--config" "/out/config.ini" "--mod-directory" "/out/mods" "--create" "/out/modsettings.zip" "--map-gen-seed" "1" 
+   0.000 Config path: /out/config.ini
+   0.000 Read data path: /opt/factorio/data
+   0.000 Write data path: /tmp/factorio [63/64MB]
+   0.000 Binaries path: /opt/factorio/bin
+   0.005 System info: [CPU: AMD Ryzen 7 9800X3D 8-Core Processor, 8 cores, RAM: 24035 MB]
+   0.005 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEODRIVER=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.006 Running in headless mode
+   0.006 Audio is disabled
+   0.006 Info ModManager.cpp:449: FeatureFlag expansion-shaders = true
+   0.006 Info ModManager.cpp:449: FeatureFlag freezing = true
+   0.006 Info ModManager.cpp:449: FeatureFlag quality = true
+   0.006 Info ModManager.cpp:449: FeatureFlag rail-bridges = true
+   0.006 Info ModManager.cpp:449: FeatureFlag segmented-units = true
+   0.006 Info ModManager.cpp:449: FeatureFlag space-travel = true
+   0.006 Info ModManager.cpp:449: FeatureFlag spoiling = true
+   0.008 Loading mod core 0.0.0 (data.lua)
+   0.017 Loading mod base 2.0.77 (data.lua)
+   0.089 Loading mod elevated-rails 2.0.77 (data.lua)
+   0.100 Loading mod fmbrokenlua 1.0.0 (data.lua)
+   0.107 Error Util.cpp:81: Failed to load mod "fmbrokenlua": __fmbrokenlua__/data.lua:1: deliberate failure for capture
+stack traceback:
+	[C]: in function 'error'
+	__fmbrokenlua__/data.lua:1: in main chunk

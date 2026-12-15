@@ -46,8 +46,16 @@ var (
 	// The game's sentence for a mod whose error it cannot recover from,
 	// inside the error line that wraps it.
 	modFatalSentence = regexp.MustCompile(`The mod .+ \(.+\) caused a non-recoverable error`)
-	// A data-stage error, which names the mod by its name.
-	modLoadFailed = regexp.MustCompile(`Failed to load mod "([^"]+)": \S`)
+	// A message about one mod the game could not load, which names it by
+	// its name. A data-stage error in the mod follows the colon (the second
+	// group is not empty); otherwise the message ends there and its reason
+	// is on the lines under it.
+	modLoadFailed = regexp.MustCompile(`Failed to load mod "([^"]+)":( \S)?`)
+	// The reasons under a mod's bullet that such a message leaves to them:
+	// another mod it declares it cannot run with, or one it needs that is
+	// not there.
+	incompatibleWith  = regexp.MustCompile(`^•\s+Incompatible with (.+)$`)
+	missingDependency = regexp.MustCompile(`^•\s+Missing required dependency \S`)
 	// The game lists a mod it cannot load as a bullet line.
 	modBullet = regexp.MustCompile(`^•\s+(\S+)$`)
 	// The reason under that bullet.
@@ -70,9 +78,15 @@ type loadFailure struct {
 	kind string
 	// runError is the reason the run being read gave for a failed load.
 	runError string
-	// errMod is the mod the run being read named in a mod's error, and
-	// prevErrMod that of the run prevKind came from (SPEC 8.7, 8.9).
-	errMod, prevErrMod string
+	// errMod is the mod the run being read named in a mod's error or a
+	// clash between mods, and prevErrMod that of the run prevKind came from
+	// (SPEC 8.7, 8.9). errOther and prevErrOther are the second mod of a
+	// clash, when the game names it.
+	errMod, prevErrMod     string
+	errOther, prevErrOther string
+	// errOpen is whether errLine is a message about one mod that ended at
+	// its colon, its reason still to come on a line under it.
+	errOpen bool
 	// failed is whether the newest run to finish loading failed to, and
 	// failError the reason that run gave (SPEC 8.7).
 	failed    bool
@@ -131,9 +145,9 @@ func (f *loadFailure) addAt(at time.Time, raw string) {
 			f.lastErr = f.errLine
 		}
 		if f.kind != "" || f.finished {
-			f.prevKind, f.prevAt, f.prevErrMod = f.kind, f.runAt, f.errMod
+			f.prevKind, f.prevAt, f.prevErrMod, f.prevErrOther = f.kind, f.runAt, f.errMod, f.errOther
 		}
-		f.errLine, f.runError, f.kind, f.finished, f.errMod = "", "", "", false, ""
+		f.errLine, f.runError, f.kind, f.finished, f.errMod, f.errOther, f.errOpen = "", "", "", false, "", "", false
 		f.runAt, f.runWhole = at, false
 	case KindInGame:
 		f.failed, f.failError, f.finished = false, "", true
@@ -152,8 +166,20 @@ func (f *loadFailure) addAt(at time.Time, raw string) {
 		f.addIncompatible(cut(m[1], maxVersionText), cut(m[2], maxVersionText))
 		return
 	}
+	if m := incompatibleWith.FindStringSubmatch(line); m != nil {
+		// The mod the message names declares the named one incompatible.
+		if f.errOpen {
+			f.errOther = cut(m[1], maxKeptText)
+		}
+		f.addErrReason(line)
+		return
+	}
+	if missingDependency.MatchString(line) {
+		f.addErrReason(line)
+		return
+	}
 	if m := errorLine.FindStringSubmatch(line); m != nil {
-		f.errLine = m[1]
+		f.errLine, f.errOpen = m[1], false
 		// The mod's name and version are the reason; the wrapper around
 		// them (the game's source function, a stray quote) is not.
 		if s := modFatalSentence.FindString(m[1]); s != "" {
@@ -161,11 +187,25 @@ func (f *loadFailure) addAt(at time.Time, raw string) {
 		}
 		// The mod named, by title in a control-stage error, by name in a data-stage one (see CrashedModTitle).
 		if fatal := nonRecoverableRE.FindStringSubmatch(m[1]); fatal != nil {
-			f.errMod = fatal[1]
+			f.errMod, f.errOther = fatal[1], ""
 		} else if load := modLoadFailed.FindStringSubmatch(m[1]); load != nil {
-			f.errMod = load[1]
+			f.errMod, f.errOther, f.errOpen = load[1], "", load[2] == ""
+		} else if removed := removedByRE.FindStringSubmatch(m[1]); removed != nil {
+			f.errMod, f.errOther = removed[1], ""
 		}
 	}
+}
+
+// addErrReason puts the reason bullet line under the error line, when the
+// error line is a message about one mod that ended at its colon, so
+// Factorio's words say what went wrong. Under a message about several mods,
+// the first reason may not be the one the kind came from, so none is added.
+func (f *loadFailure) addErrReason(line string) {
+	if !f.errOpen {
+		return
+	}
+	f.errOpen = false
+	f.errLine += " " + strings.TrimSpace(strings.TrimPrefix(line, "•"))
 }
 
 // addIncompatible records the mod of the last bullet, if any, as made for
@@ -216,18 +256,21 @@ func (f *loadFailure) reason(redact func(string) string) LoadReason {
 	if said != "" {
 		r.Said = shownText(redact, said)
 	}
-	r.Mod = failedMod(r.Kind, f.errMod, redact)
+	r.Mod, r.OtherMod = failedMods(r.Kind, f.errMod, f.errOther, redact)
 	return r
 }
 
-// failedMod is the mod a mod's error named, as a page may show it, or ""
-// for any other kind: a missing dependency outranks a mod's error, and
-// its sentence names no mod.
-func failedMod(kind, name string, redact func(string) string) string {
-	if kind != crashreasons.ModError || name == "" {
-		return ""
+// failedMods are the mods a mod's error or a clash between mods named, as a
+// page may show them, or "" for any other kind: a missing dependency
+// outranks both, and its sentence names no mod.
+func failedMods(kind, name, other string, redact func(string) string) (string, string) {
+	if kind != crashreasons.ModError && kind != crashreasons.ModConflict || name == "" {
+		return "", ""
 	}
-	return shownName(name, redact)
+	if kind == crashreasons.ModError || other == "" {
+		return shownName(name, redact), ""
+	}
+	return shownName(name, redact), shownName(other, redact)
 }
 
 // crashReason is reason for a crash the monitor found (SPEC 8.7, 8.9). A
@@ -254,7 +297,8 @@ func (f *loadFailure) crashReason(redact func(string) string) (LoadReason, time.
 	case r.Kind != "" || f.finished:
 		return r, f.runAt, true
 	}
-	r.Kind, r.Mod = f.prevKind, failedMod(f.prevKind, f.prevErrMod, redact)
+	r.Kind = f.prevKind
+	r.Mod, r.OtherMod = failedMods(f.prevKind, f.prevErrMod, f.prevErrOther, redact)
 	return r, f.prevAt, f.runWhole
 }
 
@@ -268,11 +312,14 @@ func (f *loadFailure) clone() loadFailure {
 	return c
 }
 
-// shownText is the game's words from its log as a page may show them:
-// masked first, so the cut cannot leave part of a secret, then cut to
-// maxErrorLine (SPEC 8.6, 14.8).
+// shownText is the game's words from its log as a page may show them,
+// which a mod's own text can be part of: masked, then without the hidden
+// characters (see withoutHidden), then masked again, so a secret is masked
+// whether it holds a hidden character or a mod's text splits it with one,
+// and last cut to maxErrorLine, so the cut cannot leave part of a secret
+// (SPEC 8.6, 14.6, 14.8).
 func shownText(redact func(string) string, s string) string {
-	return strings.TrimSpace(cut(redact(s), maxErrorLine))
+	return strings.TrimSpace(cut(redact(withoutHidden(redact(s))), maxErrorLine))
 }
 
 // LoadReason is the game's own reason it stopped while loading, from its
@@ -291,9 +338,15 @@ type LoadReason struct {
 	More              int
 	Said              string
 	// Mod names the mod whose error stopped the game, as its error line
-	// does: by name, or by title for an error in its script. It is set only
-	// for crashreasons.ModError, when the line names one.
+	// does: by name, or by title for an error in its script. For
+	// crashreasons.ModConflict it is the mod that removed what another
+	// needs, or the mod that declares another incompatible. It is set only
+	// for those two kinds, when the lines name one.
 	Mod string
+	// OtherMod is the second mod of a crashreasons.ModConflict: the mod
+	// Mod declares incompatible. The game names no second mod when one
+	// mod removed what another needs, so it is then "".
+	OtherMod string
 }
 
 // IsZero reports whether the log gave no reason.
@@ -338,14 +391,26 @@ func shownNames(names []string, redact func(string) string) ([]string, int) {
 }
 
 // shownName is a mod's name or title from the log as a page may show it
-// (SPEC 14.8): the mod's author wrote it. Control and format characters go
-// first (they could reorder or hide the text around it, and one inside a
-// secret would hide it from the mask), then combining marks past the second
-// in a row (so it cannot draw over nearby text), then the mask, and last the
-// cut to maxShownModName, so a cut cannot leave part of a secret.
+// (SPEC 14.8): the mod's author wrote it. It is masked before and after
+// the hidden characters go, as shownText is, and last cut to
+// maxShownModName, so a cut cannot leave part of a secret.
 func shownName(n string, redact func(string) string) string {
+	n = strings.Join(strings.Fields(redact(withoutHidden(redact(n)))), " ")
+	if r := []rune(n); len(r) > maxShownModName {
+		n = string(r[:maxShownModName]) + "…"
+	}
+	return n
+}
+
+// withoutHidden is text a mod's author may have written, without what could
+// hide or disguise it on a page (SPEC 14.6, 14.8): control and format
+// characters, bidirectional ones among them, go (they could reorder or hide
+// the text around them, and one inside a secret would hide it from the
+// mask), tabs and line breaks become spaces, and combining marks past the
+// second in a row go, so they cannot draw over nearby text.
+func withoutHidden(s string) string {
 	marks := 0
-	n = strings.Map(func(r rune) rune {
+	return strings.Map(func(r rune) rune {
 		switch {
 		case r == '\t' || r == '\n' || r == '\r':
 			marks = 0
@@ -360,12 +425,7 @@ func shownName(n string, redact func(string) string) string {
 		}
 		marks = 0
 		return r
-	}, n)
-	n = strings.Join(strings.Fields(redact(n)), " ")
-	if r := []rune(n); len(r) > maxShownModName {
-		n = string(r[:maxShownModName]) + "…"
-	}
-	return n
+	}, s)
 }
 
 // cut keeps at most n characters of s.

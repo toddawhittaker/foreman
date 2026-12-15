@@ -1,0 +1,37 @@
+2026-12-15T18:08:24.825665737Z    0.000 2026-12-15 18:08:24; Factorio 2.1.24 (build 87808, linux64, headless, space-age)
+2026-12-15T18:08:24.825684533Z    0.000 Operating system: Linux
+2026-12-15T18:08:24.825686818Z    0.000 Program arguments: "/opt/factorio/bin/x64/factorio" "--start-server-load-latest" "--mod-directory" "/factorio/mods" "--rcon-password" <private> "--server-adminlist" "/factorio/config/server-adminlist.json" "--server-banlist" "/factorio/config/server-banlist.json" "--rcon-port" "27015" 
+2026-12-15T18:08:24.825689212Z    0.000 Config path: /opt/factorio/config/config.ini
+2026-12-15T18:08:24.825690605Z    0.000 Read data path: /opt/factorio/data
+2026-12-15T18:08:24.825691967Z    0.000 Write data path: /opt/factorio [864651/1031018MB]
+2026-12-15T18:08:24.825693340Z    0.000 Binaries path: /opt/factorio/bin
+2026-12-15T18:08:24.830986152Z    0.005 System info: [CPU: AMD Ryzen 7 9800X3D 8-Core Processor, 8 cores, RAM: 24035 MB]
+2026-12-15T18:08:24.831004978Z    0.005 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEO_DRIVER=<unset> SDL_ENABLE_STEAM_SCREEN_KEYBOARD=<unset> SteamDeck=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+2026-12-15T18:08:24.835989102Z    0.010 Running in headless mode
+2026-12-15T18:08:24.835998790Z    0.010 Audio is disabled
+2026-12-15T18:08:24.836525013Z    0.010 Info ModManager.cpp:455: FeatureFlag: expansion, expansion-shaders, freezing, quality, rail-bridges, segmented-units, space-travel, spoiling
+2026-12-15T18:08:24.838276363Z    0.012 Loading mod core 0.0.0 (data.lua)
+2026-12-15T18:08:24.845724246Z    0.020 Loading mod base 2.1.24 (data.lua)
+2026-12-15T18:08:24.933987091Z    0.108 Loading mod elevated-rails 2.1.24 (data.lua)
+2026-12-15T18:08:24.942923332Z    0.117 Loading mod fmneeder 1.0.0 (data.lua)
+2026-12-15T18:08:24.947384568Z    0.121 Loading mod recycler 2.1.24 (data.lua)
+2026-12-15T18:08:24.953040975Z    0.127 Loading mod quality 2.1.24 (data.lua)
+2026-12-15T18:08:24.957557847Z    0.131 Loading mod space-age 2.1.24 (data.lua)
+2026-12-15T18:08:25.071749722Z    0.246 Loading mod base 2.1.24 (data-updates.lua)
+2026-12-15T18:08:25.079355647Z    0.253 Loading mod recycler 2.1.24 (data-updates.lua)
+2026-12-15T18:08:25.089788682Z    0.264 Loading mod quality 2.1.24 (data-updates.lua)
+2026-12-15T18:08:25.097214564Z    0.271 Loading mod space-age 2.1.24 (data-updates.lua)
+2026-12-15T18:08:25.104368912Z    0.278 Loading mod fmremover 1.0.0 (data-final-fixes.lua)
+2026-12-15T18:08:25.157222378Z    0.331 Checksum for core: 3668028660
+2026-12-15T18:08:25.157246253Z    0.331 Checksum of base: 3864816957
+2026-12-15T18:08:25.157250001Z    0.331 Checksum of elevated-rails: 1429039930
+2026-12-15T18:08:25.157252846Z    0.331 Checksum of fmneeder: 1535966251
+2026-12-15T18:08:25.157272924Z    0.331 Checksum of recycler: 3293728126
+2026-12-15T18:08:25.157275970Z    0.331 Checksum of fmremover: 3528105651
+2026-12-15T18:08:25.157278665Z    0.331 Checksum of quality: 4220722184
+2026-12-15T18:08:25.157281240Z    0.331 Checksum of space-age: 3636981730
+2026-12-15T18:08:25.434442476Z    0.608 Error Util.cpp:81: Error in assignID: technology with name 'fmneeder-base' does not exist. It was removed by fmremover.
+2026-12-15T18:08:25.434480008Z 
+2026-12-15T18:08:25.434483795Z At ROOT.technology.fmneeder-next.prerequisites[0]
+2026-12-15T18:08:25.434486681Z 
+2026-12-15T18:08:25.434489255Z Source: fmneeder-next (technology).

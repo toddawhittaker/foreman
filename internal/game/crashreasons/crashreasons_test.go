@@ -25,10 +25,20 @@ func readLines(t *testing.T, rel string) []string {
 	return lines
 }
 
-// logReason folds Line over a log with Prefer, as the game package does.
+// dockerTime and gameSeconds are the prefixes the game package takes off a
+// line before it asks Line: Docker's time and the game's seconds.
+var (
+	dockerTime  = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\S+Z `)
+	gameSeconds = regexp.MustCompile(`^\s*\d+\.\d+ `)
+)
+
+// logReason folds Line over a log with Prefer, as the game package does,
+// each line read as it reads it: without Docker's time or the game's
+// seconds, trimmed.
 func logReason(lines []string) string {
 	best := ""
 	for _, l := range lines {
+		l = strings.TrimSpace(gameSeconds.ReplaceAllString(dockerTime.ReplaceAllString(l, ""), ""))
 		best = Prefer(best, Line(l))
 	}
 	return best
@@ -221,5 +231,41 @@ func TestEntriesIsACopy(t *testing.T) {
 	Entries()[0].ID = "changed"
 	if Entries()[0].ID == "changed" {
 		t.Error("a caller changed the catalogue")
+	}
+}
+
+// SPEC 8.7: a data-stage clash between two mods is its own reason; its
+// fixtures are checked with every entry's. 1.1 drops a mod that declares
+// another incompatible and starts, so those logs name nothing.
+func TestModConflictIsNamed(t *testing.T) {
+	for _, fx := range []string{"1.1.110/run-mod-incompatible.log", "1.1.110/modsettings-mod-incompatible.log"} {
+		if got := logReason(readLines(t, fx)); got != "" {
+			t.Errorf("%s: named %q, want unknown", fx, got)
+		}
+	}
+	// The same message from another world on 2.1.25.
+	if got := Line("Error Util.cpp:81: Error in assignID: technology with name 'aai-loader' does not exist. It was removed by aai-loaders-sane."); got != ModConflict {
+		t.Errorf("the reported line was named %q", got)
+	}
+}
+
+// SPEC 8.7, 14.6: a player's chat line is the game's log too, so a reason
+// is named only from the game's own lines: chat holding each phrase leaves
+// a mod's error, which comes after it, as the reason.
+func TestChatNeverNamesAReason(t *testing.T) {
+	chat := []string{
+		"2026-12-15 18:00:00 [CHAT] bob: • Incompatible with everything",
+		"2026-12-15 18:00:01 [CHAT] bob: Error Util.cpp:81: Error in assignID: technology with name 'x' does not exist. It was removed by bob.",
+		"2026-12-15 18:00:02 [CHAT] bob: • Missing required dependency sanity",
+		"2026-12-15 18:00:03 [CHAT] bob: Error in assignID: item with name 'y' does not exist. It was removed by z.",
+	}
+	for _, l := range chat {
+		if got := Line(l); got != "" {
+			t.Errorf("%q was named %q", l, got)
+		}
+	}
+	lines := append(slices.Clone(chat), `   1.357 Error MainLoop.cpp:1505: Exception at tick 0: The mod Even Distribution (2.1.0) caused a non-recoverable error.`)
+	if got := logReason(lines); got != ModError {
+		t.Errorf("got %q, want %q", got, ModError)
 	}
 }

@@ -3,8 +3,19 @@
     {
       "id": "mod-missing-dependency",
       "source": "game-log",
-      "pattern": "• Missing required dependency ",
+      "pattern": "^• Missing required dependency \\S",
       "fixtures": ["2.0.77/run-mod-missing-dep.log", "2.1.24/run-mod-missing-dep.log"]
+    },
+    {
+      "id": "mod-conflict",
+      "source": "game-log",
+      "pattern": "^Error \\S+: Error in assignID: .* does not exist\\. It was removed by \\S|^• Incompatible with \\S",
+      "fixtures": [
+        "1.1.110/run-mod-conflict.log", "2.0.77/run-mod-conflict.log", "2.1.24/run-mod-conflict.log",
+        "1.1.110/modsettings-mod-conflict.log", "2.0.77/modsettings-mod-conflict.log", "2.1.24/modsettings-mod-conflict.log",
+        "2.0.77/run-mod-incompatible.log", "2.1.24/run-mod-incompatible.log",
+        "2.0.77/modsettings-mod-incompatible.log", "2.1.24/modsettings-mod-incompatible.log"
+      ]
     },
     {
       "id": "mod-error",
@@ -13,7 +24,8 @@
       "fixtures": [
         "1.1.110/run-mod-lua-error.log", "2.0.77/run-mod-lua-error.log", "2.1.24/run-mod-lua-error.log",
         "2.1.24/run-mod-runtime-error.log", "2.1.24/run-mod-runtime-error-ingame.log",
-        "2.1.24/run-mod-real-on-init-error.log"
+        "2.1.24/run-mod-real-on-init-error.log",
+        "1.1.110/modsettings-mod-lua-error.log", "2.0.77/modsettings-mod-lua-error.log", "2.1.24/modsettings-mod-lua-error.log"
       ]
     },
     {

@@ -1,0 +1,31 @@
+   0.000 2026-12-15 18:11:05; Factorio 1.1.110 (build 62357, linux64, headless)
+   0.000 Operating system: Linux
+   0.000 Program arguments: "/opt/factorio/bin/x64/factorio" "--config" "/out/config.ini" "--mod-directory" "/out/mods" "--create" "/out/modsettings.zip" "--map-gen-seed" "1" 
+   0.000 Config path: /out/config.ini
+   0.000 Read data path: /opt/factorio/data
+   0.000 Write data path: /tmp/factorio [63/64MB]
+   0.000 Binaries path: /opt/factorio/bin
+   0.003 System info: [CPU: AMD Ryzen 7 9800X3D 8-Core Processor, 8 cores, RAM: 24035 MB]
+   0.003 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.003 Running in headless mode
+   0.006 Loading mod core 0.0.0 (data.lua)
+   0.017 Loading mod base 1.1.110 (data.lua)
+   0.098 Loading mod fmneeder 1.0.0 (data.lua)
+   0.102 Loading mod base 1.1.110 (data-updates.lua)
+   0.106 Loading mod foreman-modsettings 1.0.0 (data-final-fixes.lua)
+   0.142 Checksum for core: 607699937
+   0.142 Checksum of base: 2464433227
+   0.142 Checksum of fmneeder: 1535966251
+   0.142 Checksum of foreman-modsettings: 30326132
+   0.234 Prototype list checksum: 1854002599
+   0.250 Info PlayerData.cpp:78: Local player-data.json unavailable
+   0.251 Info PlayerData.cpp:83: Cloud player-data.json unavailable
+   0.251 Info GlobalContext.cpp:1317: Resetting config.
+   0.251 Factorio initialised
+   0.251 Info Main.cpp:787: Creating new map /out/modsettings.zip
+   0.568 Loading level.dat: 1107156 bytes.
+   0.568 Info Scenario.cpp:204: Map version 1.1.110-0
+   0.580 Checksum for script /tmp/factorio/temp/currently-playing/control.lua: 3702463597
+   0.580 Checksum for script __foreman-modsettings__/control.lua: 407176699
+Done.
+   0.659 Goodbye

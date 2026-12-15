@@ -1,0 +1,22 @@
+2026-12-15T18:09:02.793596619Z    0.000 2026-12-15 18:09:02; Factorio 1.1.110 (build 62357, linux64, headless)
+2026-12-15T18:09:02.793615986Z    0.000 Operating system: Linux
+2026-12-15T18:09:02.793618190Z    0.000 Program arguments: "/opt/factorio/bin/x64/factorio" "--start-server-load-latest" "--mod-directory" "/factorio/mods" "--rcon-password" <private> "--server-adminlist" "/factorio/config/server-adminlist.json" "--server-banlist" "/factorio/config/server-banlist.json" "--rcon-port" "27015" 
+2026-12-15T18:09:02.793620595Z    0.000 Config path: /opt/factorio/config/config.ini
+2026-12-15T18:09:02.793621997Z    0.000 Read data path: /opt/factorio/data
+2026-12-15T18:09:02.793623280Z    0.000 Write data path: /opt/factorio [864651/1031018MB]
+2026-12-15T18:09:02.793624662Z    0.000 Binaries path: /opt/factorio/bin
+2026-12-15T18:09:02.797089179Z    0.003 System info: [CPU: AMD Ryzen 7 9800X3D 8-Core Processor, 8 cores, RAM: 24035 MB]
+2026-12-15T18:09:02.797102204Z    0.003 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+2026-12-15T18:09:02.797106903Z    0.003 Running in headless mode
+2026-12-15T18:09:02.799064992Z    0.005 Loading mod core 0.0.0 (data.lua)
+2026-12-15T18:09:02.809263897Z    0.015 Loading mod base 1.1.110 (data.lua)
+2026-12-15T18:09:02.881848305Z    0.088 Loading mod fmneeder 1.0.0 (data.lua)
+2026-12-15T18:09:02.885477357Z    0.091 Loading mod base 1.1.110 (data-updates.lua)
+2026-12-15T18:09:02.889349630Z    0.095 Loading mod fmremover 1.0.0 (data-final-fixes.lua)
+2026-12-15T18:09:02.922821076Z    0.129 Checksum for core: 607699937
+2026-12-15T18:09:02.922833119Z    0.129 Checksum of base: 2464433227
+2026-12-15T18:09:02.922835043Z    0.129 Checksum of fmneeder: 1535966251
+2026-12-15T18:09:02.922836726Z    0.129 Checksum of fmremover: 3528105651
+2026-12-15T18:09:03.026321308Z    0.232 Error Util.cpp:86: Error in assignID: technology with name 'fmneeder-base' does not exist. It was removed by fmremover.
+2026-12-15T18:09:03.026340384Z 
+2026-12-15T18:09:03.026342298Z Source: fmneeder-next (technology).
