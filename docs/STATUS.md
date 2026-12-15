@@ -6,7 +6,7 @@ image `ghcr.io/toddawhittaker/foreman:1.0.0`, index digest
 (`linux/amd64` and `linux/arm64`). Its attestation verifies against
 `refs/tags/v1.0.0`. Since then `main` has moved `foreman.db` to schema
 17, so going back to 1.0.0 after an upgrade means restoring a backup.
-No GitHub issue is open.
+One GitHub issue is open: #1526 (8.7, 8.8).
 
 This file holds only the current state. Wanted work lives in GitHub
 issues and history in git; each fold updates these lists in place
@@ -109,6 +109,18 @@ or working on an area.
   host-wide out-of-memory kill or a fast Docker restart, or when logged
   late; the polling fallback can miss an out-of-memory kill. A change to
   `EVENTS` needs a Foreman restart (8.7).
+- A failed server start or crash and a failed one-off game run (map
+  preview, resources, territories, chart, planets, mod settings) name the
+  mod Factorio reported, or show "Factorio said: <line>" (8.7, 8.17). A
+  clash between mods is `mod-conflict`. Limits: a mod can print lines that
+  look like the game's error, so the page can name another installed mod;
+  the removal error never names the mod that needs the removed prototype;
+  the Server page puts "Factorio said" before the cause sentence and the
+  one-off runs put it after; a failed start names no mod in its own
+  sentence (it has no mod list; the game's line beside it names the mod),
+  while a crash on a running server does; and the `mod-error` and
+  `save-unreadable` patterns are still unanchored, so a chat line can set
+  those reasons (#1526, 8.8).
 - Webhooks skip events while Foreman is down, a `docker restart` outside
   Foreman sends a start with no stop, and a hanging target loses events
   past a queue of 20 (8.10, 8.12).
