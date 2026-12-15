@@ -313,11 +313,13 @@ func (f *loadFailure) clone() loadFailure {
 }
 
 // shownText is the game's words from its log as a page may show them,
-// which a mod's own text can be part of: the hidden characters go first
-// (see withoutHidden), then the mask, so the cut to maxErrorLine cannot
-// leave part of a secret (SPEC 8.6, 14.6, 14.8).
+// which a mod's own text can be part of: masked, then without the hidden
+// characters (see withoutHidden), then masked again, so a secret is masked
+// whether it holds a hidden character or a mod's text splits it with one,
+// and last cut to maxErrorLine, so the cut cannot leave part of a secret
+// (SPEC 8.6, 14.6, 14.8).
 func shownText(redact func(string) string, s string) string {
-	return strings.TrimSpace(cut(redact(withoutHidden(s)), maxErrorLine))
+	return strings.TrimSpace(cut(redact(withoutHidden(redact(s))), maxErrorLine))
 }
 
 // LoadReason is the game's own reason it stopped while loading, from its
@@ -389,11 +391,11 @@ func shownNames(names []string, redact func(string) string) ([]string, int) {
 }
 
 // shownName is a mod's name or title from the log as a page may show it
-// (SPEC 14.8): the mod's author wrote it. The hidden characters go first
-// (see withoutHidden), then the mask, and last the cut to maxShownModName,
-// so a cut cannot leave part of a secret.
+// (SPEC 14.8): the mod's author wrote it. It is masked before and after
+// the hidden characters go, as shownText is, and last cut to
+// maxShownModName, so a cut cannot leave part of a secret.
 func shownName(n string, redact func(string) string) string {
-	n = strings.Join(strings.Fields(redact(withoutHidden(n))), " ")
+	n = strings.Join(strings.Fields(redact(withoutHidden(redact(n)))), " ")
 	if r := []rune(n); len(r) > maxShownModName {
 		n = string(r[:maxShownModName]) + "…"
 	}

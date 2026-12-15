@@ -55,13 +55,15 @@ func CrashedMod(err error) string {
 			return m[1]
 		}
 	}
-	if m := removedByRE.FindStringSubmatch(pe.ErrorLine); m != nil && !slices.Contains(notWorldMods, m[1]) {
+	// A mod's own data-stage error names that mod first, as the start path
+	// reads it, so its text cannot name another mod as the remover. Only a
+	// message with the mod's own text after the colon counts: one whose
+	// reason is on the lines under it may be a missing dependency, whose fix
+	// is to install it, not to remove the mod that needs it.
+	if m := modLoadFailed.FindStringSubmatch(pe.ErrorLine); m != nil && m[2] != "" && !slices.Contains(notWorldMods, m[1]) {
 		return m[1]
 	}
-	// Only a mod's own data-stage error: a message whose reason is on the
-	// lines under it may be a missing dependency, whose fix is to install
-	// it, not to remove the mod that needs it.
-	if m := modLoadFailed.FindStringSubmatch(pe.ErrorLine); m != nil && m[2] != "" && !slices.Contains(notWorldMods, m[1]) {
+	if m := removedByRE.FindStringSubmatch(pe.ErrorLine); m != nil && !slices.Contains(notWorldMods, m[1]) {
 		return m[1]
 	}
 	return ""

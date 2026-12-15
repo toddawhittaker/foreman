@@ -289,3 +289,29 @@ func TestSaidTakesAReasonOnlyForOneMod(t *testing.T) {
 		t.Errorf("got %+v", r)
 	}
 }
+
+// SPEC 14.8: a secret is masked whether it holds a hidden character itself
+// or a mod's text splits it with one.
+func TestSaidMasksSecretsAroundHiddenCharacters(t *testing.T) {
+	joined := secret.New("pass‍word")
+	plain := secret.New("hunter2")
+	line := "Error Util.cpp:81: Failed to load mod \"a\": __a__/data.lua:1: pass‍word hun​ter2"
+	r, ok := RunFailureReason(&PreviewError{ExitCode: 1, ErrorLine: line}, joined, plain)
+	if !ok {
+		t.Fatal("not a game failure")
+	}
+	for _, leak := range []string{"password", "pass", "hunter2", "hunter"} {
+		if strings.Contains(r.Said, leak) {
+			t.Errorf("said %q shows %q", r.Said, leak)
+		}
+	}
+}
+
+// SPEC 5.6, 8.7: a mod's own data-stage error names that mod, even when its
+// text claims another mod removed something.
+func TestCrashedModPrefersTheModsOwnError(t *testing.T) {
+	err := &PreviewError{ExitCode: 1, ErrorLine: `Failed to load mod "evil": technology with name 'x' does not exist. It was removed by victim`}
+	if got := CrashedMod(err); got != "evil" {
+		t.Errorf("CrashedMod = %q, want evil", got)
+	}
+}
