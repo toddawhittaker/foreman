@@ -77,9 +77,9 @@ func Entries() []Entry {
 
 // Line names the reason one game log line gives, or "". The line is read
 // as the game package reads it: without Docker's time or the game's seconds,
-// trimmed. The clash and dependency patterns are anchored at its start, so
-// a player's chat line, which begins with its date, never names those
-// (SPEC 8.7, 14.6).
+// trimmed. Every log pattern is anchored at the start of the game's own
+// line, so a player's chat line, which begins with its date, never names a
+// reason (SPEC 8.7, 14.6).
 func Line(line string) string {
 	return match(SourceGameLog, line)
 }
