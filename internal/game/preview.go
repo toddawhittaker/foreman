@@ -663,9 +663,15 @@ func (c *Controller) oneOffHostConfigMem(dir string, memory int64) docker.HostCo
 const eventLineReach = 3
 
 // maxErrorBullets is how many bullet lines of a failed run's error message
-// are kept: enough for the mods of a large world that the game could not
-// load, two lines each.
-const maxErrorBullets = 64
+// are kept: two for each mod a start records (a mod and its reason), so a
+// one-off run counts as many mods made for another Factorio as a start
+// does. maxBulletText cuts each: longer than any line of the reason a page
+// shows (maxErrorLine), so the cut never ends inside what is shown, and
+// short enough that the most kept stays small.
+const (
+	maxErrorBullets = 2 * maxRecordedMods
+	maxBulletText   = 512
+)
 
 // previewLog returns what a failed preview's output says (PreviewError):
 // its end, as one line, the game's first error line in all of it, the
@@ -711,7 +717,7 @@ func (c *Controller) previewLog(id string) *PreviewError {
 				}
 			}
 			if strings.HasPrefix(line, "•") && len(pe.Bullets) < maxErrorBullets {
-				pe.Bullets = append(pe.Bullets, cut(line, maxKeptText))
+				pe.Bullets = append(pe.Bullets, cut(line, maxBulletText))
 			}
 		}
 		lines = append(lines, line)

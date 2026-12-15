@@ -46,14 +46,14 @@ var (
 	// The game's sentence for a mod whose error it cannot recover from,
 	// inside the error line that wraps it.
 	modFatalSentence = regexp.MustCompile(`The mod .+ \(.+\) caused a non-recoverable error`)
-	// A data-stage error, which names the mod by its name.
-	modLoadFailed = regexp.MustCompile(`Failed to load mod "([^"]+)": \S`)
-	// Any message about a mod the game could not load, whose reason may be
-	// on the lines under it.
-	modLoadFailedName = regexp.MustCompile(`Failed to load mod "([^"]+)":`)
-	// The reasons under a mod's bullet that a message ending in its colon
-	// leaves to them: another mod it declares it cannot run with, or one it
-	// needs that is not there.
+	// A message about one mod the game could not load, which names it by
+	// its name. A data-stage error in the mod follows the colon (the second
+	// group is not empty); otherwise the message ends there and its reason
+	// is on the lines under it.
+	modLoadFailed = regexp.MustCompile(`Failed to load mod "([^"]+)":( \S)?`)
+	// The reasons under a mod's bullet that such a message leaves to them:
+	// another mod it declares it cannot run with, or one it needs that is
+	// not there.
 	incompatibleWith  = regexp.MustCompile(`^•\s+Incompatible with (.+)$`)
 	missingDependency = regexp.MustCompile(`^•\s+Missing required dependency \S`)
 	// The game lists a mod it cannot load as a bullet line.
@@ -84,8 +84,8 @@ type loadFailure struct {
 	// clash, when the game names it.
 	errMod, prevErrMod     string
 	errOther, prevErrOther string
-	// errOpen is whether errLine ended at its colon, its reason still to
-	// come on a line under it.
+	// errOpen is whether errLine is a message about one mod that ended at
+	// its colon, its reason still to come on a line under it.
 	errOpen bool
 	// failed is whether the newest run to finish loading failed to, and
 	// failError the reason that run gave (SPEC 8.7).
@@ -167,9 +167,9 @@ func (f *loadFailure) addAt(at time.Time, raw string) {
 		return
 	}
 	if m := incompatibleWith.FindStringSubmatch(line); m != nil {
-		// The mod of the bullet above declares the named one incompatible.
-		if f.errMod == "" {
-			f.errMod, f.errOther = f.mod, cut(m[1], maxKeptText)
+		// The mod the message names declares the named one incompatible.
+		if f.errOpen {
+			f.errOther = cut(m[1], maxKeptText)
 		}
 		f.addErrReason(line)
 		return
@@ -179,8 +179,7 @@ func (f *loadFailure) addAt(at time.Time, raw string) {
 		return
 	}
 	if m := errorLine.FindStringSubmatch(line); m != nil {
-		f.errLine = m[1]
-		f.errOpen = strings.HasSuffix(m[1], ":")
+		f.errLine, f.errOpen = m[1], false
 		// The mod's name and version are the reason; the wrapper around
 		// them (the game's source function, a stray quote) is not.
 		if s := modFatalSentence.FindString(m[1]); s != "" {
@@ -190,7 +189,7 @@ func (f *loadFailure) addAt(at time.Time, raw string) {
 		if fatal := nonRecoverableRE.FindStringSubmatch(m[1]); fatal != nil {
 			f.errMod, f.errOther = fatal[1], ""
 		} else if load := modLoadFailed.FindStringSubmatch(m[1]); load != nil {
-			f.errMod, f.errOther = load[1], ""
+			f.errMod, f.errOther, f.errOpen = load[1], "", load[2] == ""
 		} else if removed := removedByRE.FindStringSubmatch(m[1]); removed != nil {
 			f.errMod, f.errOther = removed[1], ""
 		}
@@ -198,7 +197,9 @@ func (f *loadFailure) addAt(at time.Time, raw string) {
 }
 
 // addErrReason puts the reason bullet line under the error line, when the
-// error line ended at its colon, so Factorio's words say what went wrong.
+// error line is a message about one mod that ended at its colon, so
+// Factorio's words say what went wrong. Under a message about several mods,
+// the first reason may not be the one the kind came from, so none is added.
 func (f *loadFailure) addErrReason(line string) {
 	if !f.errOpen {
 		return
@@ -311,11 +312,14 @@ func (f *loadFailure) clone() loadFailure {
 	return c
 }
 
-// shownText is the game's words from its log as a page may show them:
-// masked first, so the cut cannot leave part of a secret, then cut to
-// maxErrorLine (SPEC 8.6, 14.8).
+// shownText is the game's words from its log as a page may show them,
+// which a mod's own text can be part of: masked, then without the hidden
+// characters (see withoutHidden), then masked again, so a secret is masked
+// whether it holds a hidden character or a mod's text splits it with one,
+// and last cut to maxErrorLine, so the cut cannot leave part of a secret
+// (SPEC 8.6, 14.6, 14.8).
 func shownText(redact func(string) string, s string) string {
-	return strings.TrimSpace(cut(redact(s), maxErrorLine))
+	return strings.TrimSpace(cut(redact(withoutHidden(redact(s))), maxErrorLine))
 }
 
 // LoadReason is the game's own reason it stopped while loading, from its
@@ -387,14 +391,26 @@ func shownNames(names []string, redact func(string) string) ([]string, int) {
 }
 
 // shownName is a mod's name or title from the log as a page may show it
-// (SPEC 14.8): the mod's author wrote it. Control and format characters go
-// first (they could reorder or hide the text around it, and one inside a
-// secret would hide it from the mask), then combining marks past the second
-// in a row (so it cannot draw over nearby text), then the mask, and last the
-// cut to maxShownModName, so a cut cannot leave part of a secret.
+// (SPEC 14.8): the mod's author wrote it. It is masked before and after
+// the hidden characters go, as shownText is, and last cut to
+// maxShownModName, so a cut cannot leave part of a secret.
 func shownName(n string, redact func(string) string) string {
+	n = strings.Join(strings.Fields(redact(withoutHidden(redact(n)))), " ")
+	if r := []rune(n); len(r) > maxShownModName {
+		n = string(r[:maxShownModName]) + "…"
+	}
+	return n
+}
+
+// withoutHidden is text a mod's author may have written, without what could
+// hide or disguise it on a page (SPEC 14.6, 14.8): control and format
+// characters, bidirectional ones among them, go (they could reorder or hide
+// the text around them, and one inside a secret would hide it from the
+// mask), tabs and line breaks become spaces, and combining marks past the
+// second in a row go, so they cannot draw over nearby text.
+func withoutHidden(s string) string {
 	marks := 0
-	n = strings.Map(func(r rune) rune {
+	return strings.Map(func(r rune) rune {
 		switch {
 		case r == '\t' || r == '\n' || r == '\r':
 			marks = 0
@@ -409,12 +425,7 @@ func shownName(n string, redact func(string) string) string {
 		}
 		marks = 0
 		return r
-	}, n)
-	n = strings.Join(strings.Fields(redact(n)), " ")
-	if r := []rune(n); len(r) > maxShownModName {
-		n = string(r[:maxShownModName]) + "…"
-	}
-	return n
+	}, s)
 }
 
 // cut keeps at most n characters of s.
