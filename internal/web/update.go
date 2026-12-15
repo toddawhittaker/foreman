@@ -238,7 +238,12 @@ func (s *server) updateOutcome(ctx context.Context, sum world.Summary, run runSt
 	}
 	pe, ok := errors.AsType[*game.PrecheckError](res.Err)
 	if !ok {
-		f.Message = failureText(res.Err)
+		// The mods are read only when the failed restart names one (SPEC 8.7).
+		var installed []world.InstalledMod
+		if startNamesMod(res.Err) {
+			installed = s.installedMods(sum.ID)
+		}
+		f.Message = startFailureText(res.Err, installed)
 		return i18n.Msg{}, f
 	}
 	f.setPrecheck(pe, updatePrecheckLead(pe.Check, sum.Name, res.Version), sum.ID)

@@ -459,6 +459,17 @@ func failureText(err error) i18n.Msg {
 	return msg
 }
 
+// startFailureText is failureText, but a failed start that names a mod
+// names it when it is one of installed, the mods of the world that failed
+// to start, as a crash does (SPEC 8.7, 8.17). A caller reads installed only
+// when startNamesMod says the error names one.
+func startFailureText(err error, installed []world.InstalledMod) i18n.Msg {
+	if e, ok := errors.AsType[*game.StartError](err); ok && namesMod(e.Reason) {
+		return startErrorMsg(e, installed)
+	}
+	return failureText(err)
+}
+
 // problemMsgs words the pre-start check's problems (SPEC 7.4).
 func problemMsgs(problems []world.Problem) []i18n.Msg {
 	out := make([]i18n.Msg, len(problems))

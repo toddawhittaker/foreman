@@ -249,6 +249,26 @@ func TestFailedStartNamesTheMod(t *testing.T) {
 	}
 }
 
+// SPEC 8.7, 8.17: a mod change or an update whose restart fails on a mod's
+// error names the mod, as a failed start does.
+func TestFailedRestartAfterAModChangeNamesTheMod(t *testing.T) {
+	installed := []world.InstalledMod{{Name: "even-distribution", Title: "Even Distribution", Version: "2.1.0"}}
+	err := &game.StartError{Kind: game.StartStopped, Reason: game.LoadReason{Kind: crashreasons.ModError, Mod: "even-distribution", Said: `Failed to load mod "even-distribution": boom`}}
+	named := `The mod <span class="ident" translate="no">Even Distribution</span> stopped the game.`
+	html := controlHTML(t, serverCase(game.StateStopped, func(p *ServerPage) {
+		p.Result, p.HaveResult = actionResult{Action: game.AuditMods, Err: err, At: msgT1}, true
+		p.ResultMods = installed
+	}))
+	wantAll(t, "a failed restart after a mod change", html, named)
+	wantNone(t, "a failed restart after a mod change", html, "A mod stopped the game.")
+	if got := english(modFailure(actionResult{Action: game.AuditMods, Err: err}, "base", "Base", game.StateStopped, PathServer, true, installed).Message); !strings.Contains(got, "The mod Even Distribution stopped the game.") {
+		t.Errorf("the Mods tab says %q", got)
+	}
+	if got := english(startFailureText(err, installed)); !strings.Contains(got, "The mod Even Distribution stopped the game.") {
+		t.Errorf("an update's failed restart says %q", got)
+	}
+}
+
 // SPEC 17.9, DESIGN "Empty states": with no active world the Server page
 // names the ways to make one and offers each as a control, Generate first.
 func TestNoWorldServerPagePointsAtGenerate(t *testing.T) {

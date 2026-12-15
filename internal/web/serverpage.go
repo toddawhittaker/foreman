@@ -1043,8 +1043,7 @@ func (p ServerPage) Failure() *Failure {
 	case p.Result.Action == game.AuditMods:
 		f.setMods(p.modFailure())
 	case startNamesMod(err):
-		e, _ := errors.AsType[*game.StartError](err)
-		f.Message = startErrorMsg(e, p.ResultMods)
+		f.Message = startFailureText(err, p.ResultMods)
 	default:
 		f.Message = failureText(err)
 	}
@@ -1071,7 +1070,7 @@ func (p ServerPage) Failure() *Failure {
 // modFailure is the last mod change's failure box, as the Mods tab draws it
 // too; the account link returns here.
 func (p ServerPage) modFailure() *Failure {
-	return modFailure(p.Result, p.World.ID, p.World.Name, p.Status.State, PathServer, p.Admin)
+	return modFailure(p.Result, p.World.ID, p.World.Name, p.Status.State, PathServer, p.Admin, p.ResultMods)
 }
 
 // setMods takes a mod change's message, fix and next link from m, keeping
@@ -1083,9 +1082,9 @@ func (f *Failure) setMods(m *Failure) { f.Message, f.Fix, f.Next = m.Message, m.
 // the Mods tab when the mods changed under the plan. state is the game's
 // state now, and back is where entering the account returns (SPEC 9.4,
 // 17.9). The Undo is each page's own.
-func modFailure(res actionResult, id, name string, state game.State, back string, admin bool) *Failure {
+func modFailure(res actionResult, id, name string, state game.State, back string, admin bool, installed []world.InstalledMod) *Failure {
 	f := &Failure{Refused: game.IsRefusal(res.Err)}
-	f.Message, f.Fix = modsFailure(res.Err, res.Mods, name, state, back, admin)
+	f.Message, f.Fix = modsFailure(res.Err, res.Mods, name, state, back, admin, installed)
 	if errors.Is(res.Err, world.ErrModsChanged) {
 		f.Next = &Offer{Path: modsPath(id), Label: i18n.M("mods.changed.next")}
 	}
