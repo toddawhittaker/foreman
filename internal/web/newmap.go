@@ -156,18 +156,6 @@ func removeOffers(id string, mod, other *world.InstalledMod) []Offer {
 	return offers
 }
 
-// crashedWorldMod is the world's own mod (not a built-in one) a failed
-// run's event line or a path into a mod's files names, matched as
-// game.WorldCrashMods matches (SPEC 5.6, 8.7); nil when it names none.
-func crashedWorldMod(installed []world.InstalledMod, err error) *world.InstalledMod {
-	name := game.CrashedMod(err)
-	if name == "" {
-		return nil
-	}
-	m, _ := game.WorldCrashMods(game.LoadReason{Mod: name}, installed)
-	return m
-}
-
 // installedMods is the world's mods, for naming the one a failed planets
 // read names; nil when they cannot be read.
 func (s *server) installedMods(id string) []world.InstalledMod {

@@ -49,12 +49,6 @@ func readRunCause(installed []world.InstalledMod, err error) (c runCause, ok boo
 	}
 	c = runCause{Kind: r.Kind, Said: r.Said, OtherNamed: r.OtherMod != ""}
 	c.Mod, c.Other = game.WorldCrashMods(r, installed)
-	if c.Mod == nil && (r.Kind == crashreasons.ModError || r.Kind == "") {
-		// An error in a mod's event, or one the catalogue does not know,
-		// may still name its mod on the event line or by a path into its
-		// files.
-		c.Mod = crashedWorldMod(installed, err)
-	}
 	return c, true
 }
 

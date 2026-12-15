@@ -185,7 +185,7 @@ func (f *loadFailure) addAt(at time.Time, raw string) {
 		if s := modFatalSentence.FindString(m[1]); s != "" {
 			f.errLine = s
 		}
-		// The mod named, by title in a control-stage error, by name in a data-stage one (see CrashedModTitle).
+		// The mod named, by title in a control-stage error, by name in a data-stage one (see nonRecoverableRE).
 		if fatal := nonRecoverableRE.FindStringSubmatch(m[1]); fatal != nil {
 			f.errMod, f.errOther = fatal[1], ""
 		} else if load := modLoadFailed.FindStringSubmatch(m[1]); load != nil {
@@ -338,7 +338,8 @@ type LoadReason struct {
 	More              int
 	Said              string
 	// Mod names the mod whose error stopped the game, as its error line
-	// does: by name, or by title for an error in its script. For
+	// does: by name, or by title for an error in its script, which a
+	// failed one-off run's event line names by name instead. For
 	// crashreasons.ModConflict it is the mod that removed what another
 	// needs, or the mod that declares another incompatible. It is set only
 	// for those two kinds, when the lines name one.
