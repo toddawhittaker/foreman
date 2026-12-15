@@ -134,7 +134,7 @@ func TestTypedFailuresNameTheirFactsInGerman(t *testing.T) {
 			}
 		}
 	}
-	html := string(de.FormatHTML(startErrorMsg(&game.StartError{Kind: game.StartStopped, Reason: game.LoadReason{Said: "bad <thing>"}})))
+	html := string(de.FormatHTML(startErrorMsg(&game.StartError{Kind: game.StartStopped, Reason: game.LoadReason{Said: "bad <thing>"}}, nil)))
 	if !strings.Contains(html, `<span lang="en">bad &lt;thing&gt;</span>`) {
 		t.Errorf("the game's words are not marked English: %s", html)
 	}

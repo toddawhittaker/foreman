@@ -190,11 +190,12 @@ func (g *Game) bootPreview(c dockertest.Container) {
 }
 
 // crashMod ends a mod settings run as the game does when a mod's script
-// fails in the data stage: the error names a path in the mod, and the game
-// exits 1 (issue 965).
+// fails in the data stage, in the words of the 2.1.24 capture
+// run-mod-lua-error.log: the error names the mod and a path in it, and the
+// game exits 1 (SPEC 5.6, 8.7).
 func (g *Game) crashMod(c dockertest.Container) {
 	mod := firstWorldMod(c)
-	g.daemon.EmitLog(c.ID, docker.Stderr, "Error ModManager.cpp:1735: Error while loading data: __"+mod+"__/data.lua:1: the fake mod was told to fail")
+	g.daemon.EmitLog(c.ID, docker.Stderr, `   0.263 Error Util.cpp:81: Failed to load mod "`+mod+`": __`+mod+`__/data.lua:1: the fake mod was told to fail`)
 	g.daemon.EmitLog(c.ID, docker.Stdout, "Goodbye")
 	g.daemon.Exit(c.ID, 1, false)
 }

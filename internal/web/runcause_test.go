@@ -6,12 +6,16 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/toddawhittaker/foreman/internal/docker"
+	"github.com/toddawhittaker/foreman/internal/fakegame"
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/game/crashreasons"
 	"github.com/toddawhittaker/foreman/internal/i18n"
@@ -241,18 +245,38 @@ func wantKey(msg i18n.Msg, key string) bool {
 	return msg.Key == key
 }
 
-// SPEC 8.7: a clash between mods has its plain words on the server's start
-// and crash messages, which name no mod.
+// SPEC 8.7, 8.10: a clash between mods on the server's start and crash
+// messages names the world's mods as a notification does: the mod that
+// declares another incompatible and that one, the mod that cannot run with
+// one the world lacks, or the mod that removed what another needs. A clash
+// naming none of the world's own mods keeps the plain words.
 func TestCrashCauseNamesAClash(t *testing.T) {
-	c := crashCause(game.LoadReason{Kind: "mod-conflict", Mod: "fmexcl", OtherMod: "fmneeder"}, clashMods)
-	if c.Key != "crash.kind.mod_conflict" || len(c.Args) != 0 {
-		t.Errorf("got %+v", c)
+	exclusive, needer, remover := ident("Exclusive"), ident("Needer"), ident("Remover")
+	for _, tc := range []struct {
+		name string
+		r    game.LoadReason
+		want string
+	}{
+		{"incompatible", game.LoadReason{Kind: "mod-conflict", Mod: "fmexcl", OtherMod: "fmneeder"}, "The mod " + exclusive + " cannot run with " + needer + "."},
+		{"incompatible with a mod the world lacks", game.LoadReason{Kind: "mod-conflict", Mod: "fmexcl", OtherMod: "elsewhere"}, "The mod " + exclusive + " cannot run with another mod."},
+		{"removed", game.LoadReason{Kind: "mod-conflict", Mod: "fmremover"}, "The mod " + remover + " removed something another mod needs."},
+		{"not the world's", game.LoadReason{Kind: "mod-conflict", Mod: "elsewhere", OtherMod: "fmneeder"}, i18n.English.T("crash.kind.mod_conflict")},
+		{"no mod named", game.LoadReason{Kind: "mod-conflict"}, i18n.English.T("crash.kind.mod_conflict")},
+	} {
+		if got := string(i18n.English.FormatHTML(crashCause(tc.r, clashMods))); got != tc.want {
+			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
+		}
+	}
+	// With no mods read, nothing is named.
+	if c := crashCause(game.LoadReason{Kind: "mod-conflict", Mod: "fmexcl", OtherMod: "fmneeder"}, nil); c.Key != "crash.kind.mod_conflict" {
+		t.Errorf("no mods read: %+v", c)
 	}
 }
 
 // SPEC 8.7, 14.6: the server's start and crash messages name a mod's error
 // only by one of the world's own mods, by its title; a name the log gives
-// that the world lacks is left out.
+// that the world lacks is left out. The matching rules are
+// game.WorldCrashMods's, tested there.
 func TestCrashCauseNamesOnlyTheWorldsMod(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -261,15 +285,42 @@ func TestCrashCauseNamesOnlyTheWorldsMod(t *testing.T) {
 		want      string
 	}{
 		{"titled", game.LoadReason{Kind: "mod-error", Mod: "fmexcl"}, clashMods, "The mod " + ident("Exclusive") + " stopped the game."},
-		{"untitled", game.LoadReason{Kind: "mod-error", Mod: "fmbrokenlua"}, clashMods, "The mod " + ident("fmbrokenlua") + " stopped the game."},
 		{"not the world's", game.LoadReason{Kind: "mod-error", Mod: "<b>elsewhere</b>"}, clashMods, "A mod stopped the game."},
-		{"built-in", game.LoadReason{Kind: "mod-error", Mod: "base"}, clashMods, "A mod stopped the game."},
-		{"no mods read", game.LoadReason{Kind: "mod-error", Mod: "fmexcl"}, nil, "A mod stopped the game."},
 	}
 	for _, tc := range cases {
 		if got := string(i18n.English.FormatHTML(crashCause(tc.r, tc.installed))); got != tc.want {
 			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
 		}
+	}
+}
+
+// SPEC 5.6, 8.7, 14.6: a failed run's mod is the one the game package's
+// reason names, the same one a start and a crash name; a line the
+// catalogue does not know names no mod, so the planet list offers no
+// Remove for a name its text gives.
+func TestRunCauseNamesOnlyTheReasonsMod(t *testing.T) {
+	pe := &game.PreviewError{ExitCode: 1, ErrorLine: "Error Util.cpp:81: Error in loadMods: thing with name 'x' does not exist. It was removed by fmremover."}
+	c, ok := readRunCause(clashMods, pe)
+	if !ok || c.Mod != nil || c.Kind != "" {
+		t.Errorf("an unknown line: %+v ok %v", c, ok)
+	}
+	if _, fixes, _ := builtinFailure(clashMods, "w1", keptModSettingsRun(pe)); len(fixes) != 0 {
+		t.Errorf("an unknown line offers %+v", fixes)
+	}
+	// A path into a mod's files names nothing when the catalogue does not
+	// know the line.
+	pe = &game.PreviewError{ExitCode: 1, ErrorLine: "Error Util.cpp:81: __fmremover__/data.lua:1: boom"}
+	if c, _ := readRunCause(clashMods, pe); c.Mod != nil {
+		t.Errorf("an unknown line with a path named %+v", c.Mod)
+	}
+	// A control-stage error's event line names the mod by its name.
+	pe = &game.PreviewError{
+		ExitCode:  1,
+		ErrorLine: `Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Renamed (9.9.9) caused a non-recoverable error.`,
+		EventLine: "Error while running event fmexcl::on_init()",
+	}
+	if c, _ := readRunCause(clashMods, pe); c.Mod == nil || c.Mod.Name != "fmexcl" {
+		t.Errorf("an event line: %+v", c.Mod)
 	}
 }
 
@@ -404,4 +455,47 @@ func TestModSettingsRunNamesTheGamesCause(t *testing.T) {
 		t.Fatalf("step 3: %d", rep.StatusCode)
 	}
 	wantIn(t, "step 3", rep.body, "Factorio reports that the mod "+ident("fmremover")+" removed something another mod needs.", link)
+}
+
+// SPEC 8.7, 8.10: the Server page names a clash's mods from the game's log
+// once they are the world's, as the notification of the same crash does.
+func TestServerPageNamesAClashsMods(t *testing.T) {
+	g := newGameRig(t, image21)
+	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
+	g.wantRedirectHome(g.post(gamePath(id, "start"), url.Values{}))
+	g.waitPage(running)
+	installWorldMod(t, g.harness, id, "fmexcl", "1.0.0", "Exclusive")
+	installWorldMod(t, g.harness, id, "fmneeder", "1.0.0", "Needer")
+	name := game.ContainerName(id)
+	for _, l := range []string{`   5.000 Error Util.cpp:81: Failed to load mod "fmexcl": `, "• fmexcl", "• Incompatible with fmneeder"} {
+		g.fake.Daemon().EmitLog(name, docker.Stderr, l)
+	}
+	if err := g.fake.Crash(name, 1, false); err != nil {
+		t.Fatal(err)
+	}
+	g.waitPage(`<p class="crash-cause">The mod ` + ident("Exclusive") + " cannot run with " + ident("Needer") + ".</p>")
+}
+
+// SPEC 7.3, 8.7: a start that fails while loading on a mod's error names
+// the world's mod on the Server page, as a crash of the same world does.
+func TestServerPageNamesAFailedStartsMod(t *testing.T) {
+	fake := fakegame.New(t, fakegame.Config{Images: []string{image21}, LoadDelay: 2 * time.Second})
+	g := newGameRigOn(t, fake.Host(), fake)
+	id := g.newWorld("Base", "2.1.24-no-space-age.zip", false)
+	g.wantRedirectHome(g.post(gamePath(id, "start"), url.Values{}))
+	installWorldMod(t, g.harness, id, "fmbrokenlua", "1.0.0", "Broken Lua")
+	name := game.ContainerName(id)
+	line := `   0.263 Error Util.cpp:81: Failed to load mod "fmbrokenlua": __fmbrokenlua__/data.lua:1: boom`
+	for deadline := time.Now().Add(10 * time.Second); !g.ctrl.ContainerUp(id); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the game never started loading")
+		}
+	}
+	// The game fails while it loads, and every restart fails too.
+	g.fake.Daemon().EmitLog(name, docker.Stderr, line)
+	if err := g.fake.Crash(name, 1, false); err != nil {
+		t.Fatal(err)
+	}
+	g.fake.SetCrashLoop(name, true)
+	g.waitPage("The mod " + ident("Broken Lua") + " stopped the game.")
 }

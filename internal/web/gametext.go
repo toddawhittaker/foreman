@@ -62,7 +62,7 @@ func gameError(err error) (int, i18n.Msg) {
 // on, or reports false.
 func refusalMsg(err error) (i18n.Msg, bool) {
 	if e, ok := errors.AsType[*game.StartError](err); ok {
-		return startErrorMsg(e), true
+		return startErrorMsg(e, nil), true
 	}
 	if e, ok := errors.AsType[*game.ForcedStopError](err); ok {
 		if e.Stopped {
@@ -150,29 +150,32 @@ var refusals = []struct {
 }
 
 // startErrorMsg words why the game did not start (SPEC 7.3, 8.7). The
-// game's own words stay English.
-func startErrorMsg(e *game.StartError) i18n.Msg {
+// game's own words stay English. installed is the world's mods, for naming
+// the mod the reason names as a crash names it (crashCause); nil names
+// none. The caller reads them only when startNamesMod says the reason
+// names one.
+func startErrorMsg(e *game.StartError, installed []world.InstalledMod) i18n.Msg {
 	switch e.Kind {
 	case game.StartLoadFailed:
 		if e.Detail != "" {
-			return withCause(i18n.M("server.start.load_failed_said", "said", i18n.Game(e.Detail)), e.Reason)
+			return withCause(i18n.M("server.start.load_failed_said", "said", i18n.Game(e.Detail)), e.Reason, installed)
 		}
-		return withCause(i18n.M("server.start.load_failed"), e.Reason)
+		return withCause(i18n.M("server.start.load_failed"), e.Reason, installed)
 	case game.StartStopped:
 		r := e.Reason
 		switch {
 		case r.Mods > 0:
 			return i18n.M("server.start.mods", "reason", loadModsMsg(r))
 		case r.Said != "":
-			return withCause(i18n.M("server.start.said", "said", i18n.Game(strings.TrimSuffix(r.Said, "."))), r)
+			return withCause(i18n.M("server.start.said", "said", i18n.Game(strings.TrimSuffix(r.Said, "."))), r, installed)
 		case r.Kind != "":
-			return withCause(i18n.M("server.error.start_failed"), r)
+			return withCause(i18n.M("server.error.start_failed"), r, installed)
 		}
 		return i18n.M("server.start.stopped_loading")
 	case game.StartDockerRefused:
 		// Docker's own words are on the Console's log; the page names the
 		// catalogue's reason (SPEC 8.7).
-		return withCause(i18n.M("server.error.start_failed"), e.Reason)
+		return withCause(i18n.M("server.error.start_failed"), e.Reason, installed)
 	case game.StartLoadTimeout:
 		return i18n.M("server.start.load_timeout", "wait", waitWords(e.Timeout))
 	case game.StartRCONTimeout:
@@ -186,6 +189,20 @@ func startErrorMsg(e *game.StartError) i18n.Msg {
 		return i18n.M("server.start.stop_asked")
 	}
 	return i18n.M("server.error.start_failed")
+}
+
+// startNamesMod says err is a failed start whose reason names a mod, so
+// its words need the world's mods (startErrorMsg). It is false for every
+// other error, so a page reads the mods only for this rare one (SPEC 8.7).
+func startNamesMod(err error) bool {
+	e, ok := errors.AsType[*game.StartError](err)
+	return ok && namesMod(e.Reason)
+}
+
+// namesMod says r is a mod's error or a clash between mods that names a
+// mod, which crashCause names once it is one of the world's mods.
+func namesMod(r game.LoadReason) bool {
+	return (r.Kind == crashreasons.ModError || r.Kind == crashreasons.ModConflict) && r.Mod != ""
 }
 
 // loadModsMsg says which mods were made for another Factorio, from the
@@ -239,15 +256,27 @@ func crashMsg(looping, earlier bool, at time.Time, r game.LoadReason) i18n.Msg {
 // crashCause names the catalogue's reason for a crash or a failed start in
 // plain words (SPEC 8.7, 8.8), or is zero when the reason is unknown or the
 // sentence already names it: mods made for another Factorio are listed by
-// name. A mod's error names its mod only once it matches one of installed,
-// the world's mods, as game.WorldCrashMods matches; nil names none.
+// name. A mod's error or a clash names its mods only once they match
+// installed, the world's mods, as game.WorldCrashMods matches, and as a
+// notification words them (SPEC 8.10); nil names none.
 func crashCause(r game.LoadReason, installed []world.InstalledMod) i18n.Msg {
 	switch r.Kind {
 	case crashreasons.ModMissingDependency:
 		return i18n.M("crash.kind.mod_missing_dependency")
 	case crashreasons.ModConflict:
-		// The game's line, shown with it, names the mods; this sentence
-		// names none, as no installed mod was matched here (SPEC 14.6).
+		// The log is untrusted text a mod's code can shape (SPEC 14.6): only
+		// the world's mods are named, by title; Ident escapes them.
+		mod, other := game.WorldCrashMods(r, installed)
+		switch {
+		case mod != nil && other != nil:
+			return i18n.M("crash.kind.mod_conflict_with", "mod", modTitle(mod), "other", modTitle(other))
+		case mod != nil && r.OtherMod != "":
+			return i18n.M("crash.kind.mod_conflict_incompatible", "mod", modTitle(mod))
+		case mod != nil:
+			// The game names no second mod when one mod removed what
+			// another needs.
+			return i18n.M("crash.kind.mod_conflict_named", "mod", modTitle(mod))
+		}
 		return i18n.M("crash.kind.mod_conflict")
 	case crashreasons.ModError:
 		// The log is untrusted text a mod's code can shape (SPEC 14.6): only
@@ -270,11 +299,10 @@ func crashCause(r game.LoadReason, installed []world.InstalledMod) i18n.Msg {
 	return i18n.Msg{}
 }
 
-// withCause follows msg with the reason's plain words, when it has any. A
-// start's error carries no world's mods, so it names no mod; the game's own
-// line beside it does.
-func withCause(msg i18n.Msg, r game.LoadReason) i18n.Msg {
-	if c := crashCause(r, nil); !c.IsZero() {
+// withCause follows msg with the reason's plain words, when it has any,
+// naming the mods of installed the reason names (crashCause).
+func withCause(msg i18n.Msg, r game.LoadReason, installed []world.InstalledMod) i18n.Msg {
+	if c := crashCause(r, installed); !c.IsZero() {
 		return join(msg, c)
 	}
 	return msg

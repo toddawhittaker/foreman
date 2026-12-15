@@ -214,11 +214,38 @@ func TestCrashCauseNamesTheFailedMod(t *testing.T) {
 	wantAll(t, "a mod the world lacks", html, `<p class="crash-cause">A mod stopped the game.</p>`)
 	wantNone(t, "a mod the world lacks", html, "elsewhere")
 
-	// A failed start's error carries no world's mods, so its plain words
-	// name none; the game's line beside them does (SPEC 7.3).
+	// A failed start names the world's own mod the same way, once the
+	// world's mods are read (SPEC 7.3, 8.7).
 	err := &game.StartError{Kind: game.StartLoadFailed, Reason: game.LoadReason{Kind: crashreasons.ModError, Mod: "brokenlua"}}
-	if got := english(startErrorMsg(err)); !strings.Contains(got, "A mod stopped the game.") || strings.Contains(got, "brokenlua") {
-		t.Errorf("a failed start says %q", got)
+	if got := english(startErrorMsg(err, nil)); !strings.Contains(got, "A mod stopped the game.") || strings.Contains(got, "brokenlua") {
+		t.Errorf("a failed start with no mods read says %q", got)
+	}
+}
+
+// SPEC 7.3, 8.7, 14.6: a start that fails on a mod's error names the
+// world's mod on the Server page, as a crash of the same world does, by
+// its title, matched by the title and version a control-stage error gives.
+func TestFailedStartNamesTheMod(t *testing.T) {
+	installed := []world.InstalledMod{{Name: "even-distribution", Title: `Even <b>Distribution</b>`, Version: "2.1.0"}}
+	reason := game.LoadReason{Kind: crashreasons.ModError, Mod: "Even <b>Distribution</b>", Said: "The mod Even <b>Distribution</b> (2.1.0) caused a non-recoverable error"}
+	err := &game.StartError{Kind: game.StartStopped, Reason: reason}
+	named := `The mod <span class="ident" translate="no">Even &lt;b&gt;Distribution&lt;/b&gt;</span> stopped the game.`
+	html := controlHTML(t, serverCase(game.StateStopped, func(p *ServerPage) {
+		p.Result, p.HaveResult = actionResult{Action: game.AuditStart, Err: err, At: msgT1}, true
+		p.ResultMods = installed
+	}))
+	wantAll(t, "a failed start", html, named)
+	wantNone(t, "a failed start", html, "A mod stopped the game.")
+	// The crash box words the same reason alike.
+	crash := controlHTML(t, serverCase(game.StateCrashed, func(p *ServerPage) {
+		p.Status.Crash = reason
+		p.CrashMods = installed
+	}))
+	wantAll(t, "a crash", crash, named)
+	// A clash names both mods on a failed start too.
+	clash := &game.StartError{Kind: game.StartStopped, Reason: game.LoadReason{Kind: crashreasons.ModConflict, Mod: "fmexcl", OtherMod: "fmneeder", Said: `Failed to load mod "fmexcl": Incompatible with fmneeder`}}
+	if got := english(startErrorMsg(clash, clashMods)); !strings.Contains(got, "The mod Exclusive cannot run with Needer.") {
+		t.Errorf("a failed start on a clash says %q", got)
 	}
 }
 

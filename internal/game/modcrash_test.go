@@ -23,10 +23,12 @@ var libraryTraceback = []string{
 	"\t__fake-planet__/data.lua:1: in main chunk",
 }
 
-// SPEC 5.6, 8.7, issue 965: the mod named is the one in the game's error
-// line, never one from a traceback frame or the log's end, and never the
-// game's own data or Foreman's helper.
-func TestCrashedMod(t *testing.T) {
+// SPEC 5.6, 8.7, issue 965: the mod a failed run names is the one in the
+// game's error line, never one from a traceback frame or the log's end,
+// and never the game's own data or Foreman's helper. A control-stage
+// error's event line names it by its name; without one, its error line
+// names it by title.
+func TestRunFailureReasonNamesTheMod(t *testing.T) {
 	cases := []struct {
 		name string
 		log  []string
@@ -69,74 +71,68 @@ func TestCrashedMod(t *testing.T) {
 			"   1.277 Info ServerMultiplayerManager.cpp:809: updateTick(18446744073709551615) changing state from(CreatingGame) to(InitializationFailed)",
 		}, "even-distribution"},
 		// The event line is used only inside the error's own message, next
-		// to its first line.
+		// to its first line; without it the title names the mod.
 		{"an event line in a later message", []string{
 			`   1.268 Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Fake planet (1.0.0) caused a non-recoverable error."`,
 			"   1.269 Info CommandLineMultiplayer.cpp:216: Exit point.",
-			"Error while running event fake-planet::on_init()",
-		}, ""},
+			"Error while running event other-mod::on_init()",
+		}, "Fake planet"},
 		{"an event line far below", []string{
 			`   1.268 Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Fake planet (1.0.0) caused a non-recoverable error.`,
 			"Please report this error to the mod author.",
 			"",
 			"one",
 			"two",
-			"Error while running event fake-planet::on_init()",
-		}, ""},
+			"Error while running event other-mod::on_init()",
+		}, "Fake planet"},
+		{"a title with brackets", []string{
+			`   1.277 Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Belts (beta) (0.3.1) caused a non-recoverable error.`,
+		}, "Belts (beta)"},
+		{"an event of the game's own data", []string{
+			`   1.268 Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Fake planet (1.0.0) caused a non-recoverable error.`,
+			"Please report this error to the mod author.",
+			"",
+			"Error while running event base::on_init()",
+		}, "Fake planet"},
+		{"the game's own path first", []string{
+			`   0.263 Error Util.cpp:81: Failed to load mod "fake-planet": __core__/lualib/util.lua:60: in __fake-planet__/data.lua:1`,
+		}, "fake-planet"},
+		// The mod whose load failed is named, not a library its error
+		// passed through.
+		{"a library's path", []string{
+			`   0.263 Error Util.cpp:81: Failed to load mod "fake-planet": __flib__/data-util.lua:12: boom`,
+		}, "fake-planet"},
+		// The game's own data never is the mod at fault; the path into a
+		// mod's files names it.
+		{"a failed load of the game's own data", []string{
+			`   0.263 Error Util.cpp:81: Failed to load mod "base": __fake-planet__/data.lua:1: boom`,
+		}, "fake-planet"},
+		// A mod's own data-stage error names that mod, even when its text
+		// claims another mod removed something.
+		{"a mod's own error that claims a removal", []string{
+			`   0.263 Error Util.cpp:81: Failed to load mod "evil": technology with name 'x' does not exist. It was removed by victim`,
+		}, "evil"},
+		// A line the catalogue does not know names no mod, whatever paths
+		// or removals it gives (SPEC 8.7).
 		{"an event line after another kind of error", []string{
 			`   1.268 Error Util.cpp:81: boom`,
 			"Error while running event fake-planet::on_init()",
 		}, ""},
-		{"an event of the game's own data", []string{
-			`   1.268 Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Base (2.1.24) caused a non-recoverable error.`,
-			"Please report this error to the mod author.",
-			"",
-			"Error while running event base::on_init()",
+		{"an unknown line with a path", []string{
+			`   0.263 Error Util.cpp:81: __fake-planet__/data.lua:1: boom`,
 		}, ""},
-		{"the game's own path first", []string{
-			`   0.263 Error Util.cpp:81: Failed to load mod "fake-planet": __core__/lualib/util.lua:60: in __fake-planet__/data.lua:1`,
-		}, "fake-planet"},
+		{"an unknown line that claims a removal", []string{
+			`   0.263 Error Util.cpp:81: Error in loadMods: thing with name 'x' does not exist. It was removed by foo.`,
+		}, ""},
 		{"no error line", []string{"__fake-planet__/data.lua:1: boom", "Goodbye"}, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := crashRun(t, tc.log, 1)
-			if got := CrashedMod(err); got != tc.want {
-				t.Errorf("CrashedMod(%v) = %q, want %q", err, got, tc.want)
+			if r, _ := RunFailureReason(err); r.Mod != tc.want {
+				t.Errorf("RunFailureReason(%v).Mod = %q, want %q (%+v)", err, r.Mod, tc.want, r)
 			}
 		})
-	}
-}
-
-// SPEC 5.6, 8.7, issue 965: a control-stage error line gives the mod's
-// title and version, for the caller to match to one of the world's mods when
-// no event line names it.
-func TestCrashedModTitle(t *testing.T) {
-	cases := []struct {
-		name           string
-		log            []string
-		title, version string
-	}{
-		{"a real control-stage error", capturedRun(t, "2.1.24/run-mod-runtime-error.log"), "Even Distribution", "2.1.0"},
-		{"the title alone", []string{
-			`   1.277 Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
-		}, "Even Distribution", "2.1.0"},
-		{"a title with brackets", []string{
-			`   1.277 Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Belts (beta) (0.3.1) caused a non-recoverable error.`,
-		}, "Belts (beta)", "0.3.1"},
-		{"a data-stage error", capturedRun(t, "2.1.24/run-mod-lua-error.log"), "", ""},
-		{"no error line", []string{"The mod Even Distribution (2.1.0) caused a non-recoverable error.", "Goodbye"}, "", ""},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			err := crashRun(t, tc.log, 1)
-			if title, version := CrashedModTitle(err); title != tc.title || version != tc.version {
-				t.Errorf("CrashedModTitle(%v) = %q, %q, want %q, %q", err, title, version, tc.title, tc.version)
-			}
-		})
-	}
-	if title, _ := CrashedModTitle(&PreviewError{OOM: true, ErrorLine: "Error X.cpp:1: The mod A (1.0.0) caused a non-recoverable error."}); title != "" {
-		t.Errorf("got %q for an out-of-memory run", title)
 	}
 }
 
@@ -159,15 +155,10 @@ func TestPreviewErrorLogStaysTheEnd(t *testing.T) {
 	}
 }
 
-// Out of memory names no mod, whatever the log says.
-func TestCrashedModOutOfMemory(t *testing.T) {
-	err := &PreviewError{OOM: true, ErrorLine: "Error Util.cpp:81: __fake-planet__/data.lua:1: boom"}
-	if got := CrashedMod(err); got != "" {
-		t.Errorf("got %q for an out-of-memory run", got)
-	}
-	if got := CrashedMod(errors.New("Error Util.cpp:81: __fake-planet__/data.lua:1")); got != "" {
-		t.Errorf("got %q for an error that is not the game's", got)
-	}
+// runMod is the mod a failed run's reason names.
+func runMod(err error) string {
+	r, _ := RunFailureReason(err)
+	return r.Mod
 }
 
 // crashRun is a mod settings run whose game writes log and exits with code.
@@ -192,12 +183,12 @@ func TestModSettingsFailureKeptUntilModsChange(t *testing.T) {
 	r.game.Daemon().EmitLog(c.ID, docker.Stderr, `   0.263 Error Util.cpp:81: Failed to load mod "fake-planet": __fake-planet__/data.lua:1: boom`)
 	r.game.Daemon().Exit(c.ID, 1, false)
 	res := r.result(ch)
-	if !errors.Is(res.err, ErrModSettingsKept) || CrashedMod(res.err) != "fake-planet" {
+	if !errors.Is(res.err, ErrModSettingsKept) || runMod(res.err) != "fake-planet" {
 		t.Fatalf("first call: %v, want a kept failure naming fake-planet", res.err)
 	}
 	for range 3 {
 		_, err := r.c.ModSettingDefs(context.Background(), r.id)
-		if !errors.Is(err, ErrModSettingsKept) || CrashedMod(err) != "fake-planet" {
+		if !errors.Is(err, ErrModSettingsKept) || runMod(err) != "fake-planet" {
 			t.Fatalf("a later call: %v", err)
 		}
 	}

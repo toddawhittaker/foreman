@@ -94,7 +94,7 @@ func TestRunFailureReasonKinds(t *testing.T) {
 	}{
 		{"a mod's data-stage error", capturedRun(t, "2.1.24/run-mod-lua-error.log"), crashreasons.ModError, "brokenlua", `Failed to load mod "brokenlua"`},
 		{"a missing dependency", capturedRun(t, "2.1.24/run-mod-missing-dep.log"), crashreasons.ModMissingDependency, "", "Missing required dependency nonexistent-mod"},
-		{"a control-stage error", capturedRun(t, "2.1.24/run-mod-runtime-error.log"), crashreasons.ModError, "Even Distribution", "The mod Even Distribution (2.1.0) caused a non-recoverable error"},
+		{"a control-stage error", capturedRun(t, "2.1.24/run-mod-runtime-error.log"), crashreasons.ModError, "even-distribution", "The mod Even Distribution (2.1.0) caused a non-recoverable error"},
 		{"an unknown line", []string{"   0.5 Error Util.cpp:81: something new went wrong"}, "", "", "something new went wrong"},
 		{"mods made for another version", []string{
 			`   0.013 Error Util.cpp:81: Failed to load mods: `,
@@ -157,26 +157,6 @@ func TestRunFailureReasonIsUntrusted(t *testing.T) {
 	r, _ = RunFailureReason(pe)
 	if r.Mod != "badname" || strings.ContainsRune(r.OtherMod, '\u202e') || len([]rune(r.OtherMod)) > maxShownModName+1 {
 		t.Errorf("names: mod %q other %q", r.Mod, r.OtherMod)
-	}
-}
-
-// SPEC 5.6, 8.7: the mod a data-stage clash or a mod's own error names is
-// the mod CrashedMod gives, from the real game's output. A message whose
-// reason is on the lines under it names none: for a missing dependency the
-// fix is to install it, not to remove the mod that needs it.
-func TestCrashedModNamesAClash(t *testing.T) {
-	for _, tc := range []struct{ fixture, want string }{
-		{"2.0.77/modsettings-mod-conflict.log", "fmremover"},
-		{"2.1.24/modsettings-mod-conflict.log", "fmremover"},
-		{"1.1.110/modsettings-mod-conflict.log", "fmremover"},
-		{"2.1.24/modsettings-mod-lua-error.log", "fmbrokenlua"},
-		{"2.1.24/modsettings-mod-incompatible.log", ""},
-		{"2.0.77/run-mod-missing-dep.log", ""},
-		{"2.1.24/run-mod-missing-dep.log", ""},
-	} {
-		if got := CrashedMod(crashRun(t, capturedRun(t, tc.fixture), 1)); got != tc.want {
-			t.Errorf("%s: got %q, want %q", tc.fixture, got, tc.want)
-		}
 	}
 }
 
@@ -304,14 +284,5 @@ func TestSaidMasksSecretsAroundHiddenCharacters(t *testing.T) {
 		if strings.Contains(r.Said, leak) {
 			t.Errorf("said %q shows %q", r.Said, leak)
 		}
-	}
-}
-
-// SPEC 5.6, 8.7: a mod's own data-stage error names that mod, even when its
-// text claims another mod removed something.
-func TestCrashedModPrefersTheModsOwnError(t *testing.T) {
-	err := &PreviewError{ExitCode: 1, ErrorLine: `Failed to load mod "evil": technology with name 'x' does not exist. It was removed by victim`}
-	if got := CrashedMod(err); got != "evil" {
-		t.Errorf("CrashedMod = %q, want evil", got)
 	}
 }

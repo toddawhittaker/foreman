@@ -115,6 +115,10 @@ type ServerPage struct {
 	// names a mod, so CrashCause names it only when it is the world's (SPEC
 	// 8.7, 14.6).
 	CrashMods []world.InstalledMod
+	// ResultMods is the installed mods of the world the last result
+	// started, read only while its failed start names a mod, so Failure
+	// names it as CrashCause does (SPEC 7.3, 8.7, 14.6).
+	ResultMods []world.InstalledMod
 }
 
 // navPage marks a nav item as the page itself rather than a page inside its
@@ -1038,6 +1042,9 @@ func (p ServerPage) Failure() *Failure {
 		f.Download = p.Result.Action != game.AuditSwitch || p.Result.Target == p.World.ID
 	case p.Result.Action == game.AuditMods:
 		f.setMods(p.modFailure())
+	case startNamesMod(err):
+		e, _ := errors.AsType[*game.StartError](err)
+		f.Message = startErrorMsg(e, p.ResultMods)
 	default:
 		f.Message = failureText(err)
 	}
