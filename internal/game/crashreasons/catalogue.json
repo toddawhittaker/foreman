@@ -9,7 +9,7 @@
     {
       "id": "mod-conflict",
       "source": "game-log",
-      "pattern": "^Error \\S+: Error in assignID: .* does not exist\\. It was removed by \\S|^• Incompatible with \\S",
+      "pattern": "^(?:Error \\S+: Error in assignID: .* does not exist\\. It was removed by \\S|• Incompatible with \\S)",
       "fixtures": [
         "1.1.110/run-mod-conflict.log", "2.0.77/run-mod-conflict.log", "2.1.24/run-mod-conflict.log",
         "1.1.110/modsettings-mod-conflict.log", "2.0.77/modsettings-mod-conflict.log", "2.1.24/modsettings-mod-conflict.log",

@@ -91,6 +91,18 @@ func TestPatternsNeverMatchSourceLines(t *testing.T) {
 	}
 }
 
+// Every log line since a start is matched against the catalogue (SPEC 8.7),
+// so a pattern must not scan a long line from every position: an anchor
+// inside an alternation ("^a|^b") does not anchor the whole pattern in Go,
+// but "^(?:a|b)" does.
+func TestAnchoredPatternsAnchorTheWholePattern(t *testing.T) {
+	for _, e := range Entries() {
+		if strings.Contains(e.Pattern, "|^") {
+			t.Errorf("%s puts an anchor inside an alternation: %q", e.ID, e.Pattern)
+		}
+	}
+}
+
 // Real logs whose reason is not in the catalogue are unknown, never a
 // guess: clean runs, signals, and the out-of-memory kill, whose log just
 // stops (SPEC 8.7; out of memory comes from Docker's flag only).
