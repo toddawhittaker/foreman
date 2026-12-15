@@ -7,9 +7,9 @@ import type { Page } from "@playwright/test";
 
 const container = "foreman-base";
 
-async function setUp(page: Page, f: Foreman, g: FakeGame) {
+async function setUp(page: Page, f: Foreman, g: FakeGame, opts: Parameters<typeof seedWorld>[1] = {}) {
   await createAdmin(page);
-  seedWorld(f);
+  seedWorld(f, opts);
   await g.call("/image", { ref: image21, on: true });
 }
 
@@ -23,13 +23,14 @@ test.describe("a mod's script fails in the running game", () => {
   test.use({ fakeGameOn: true });
 
   test("the crash box names the mod", async ({ page, foreman, fakeGame }) => {
-    await setUp(page, foreman, fakeGame!);
+    // A page names only a mod the world has (SPEC 8.7), so the world has it, with a title its author wrote.
+    await setUp(page, foreman, fakeGame!, { mods: { "fake-planet": { factorio: "2.1", title: "Fake <b>Planet</b>" } } });
     await start(page);
     // The game stays down after the crash, so the box is the crash's.
     await fakeGame!.call("/hold-restarts", { name: container, on: true });
     await fakeGame!.call("/mod-crash", { name: container, mod: "fake-planet", title: "Fake <b>Planet</b>" });
     await expect(stateBadge(page)).toHaveText("Crashed", live);
-    // The game's log names the mod by its title, the mod author's text, so it is escaped.
+    // The page shows the installed mod's title, its author's text, so it is escaped.
     const cause = page.locator(".crash-cause");
     await expect(cause).toHaveText("The mod Fake <b>Planet</b> stopped the game.", live);
     await expect(cause.locator(".ident")).toHaveText("Fake <b>Planet</b>");
