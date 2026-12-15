@@ -244,6 +244,10 @@ func crashCause(r game.LoadReason) i18n.Msg {
 	switch r.Kind {
 	case crashreasons.ModMissingDependency:
 		return i18n.M("crash.kind.mod_missing_dependency")
+	case crashreasons.ModConflict:
+		// The game's line, shown with it, names the mods; this sentence
+		// names none, as no installed mod was matched here (SPEC 14.6).
+		return i18n.M("crash.kind.mod_conflict")
 	case crashreasons.ModError:
 		// The name is the mod author's text from the log, already masked,
 		// stripped and cut by the game package (SPEC 14.8); Ident escapes it.

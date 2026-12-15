@@ -268,7 +268,7 @@ func (s *server) resources(w http.ResponseWriter, r *http.Request, u store.User,
 	}
 	res, err := s.previewer.Resources(r.Context(), req, planet)
 	if err != nil {
-		msg, retry := s.runFailure(r, req.GameVersion, err, "resource count", resourceMsgs)
+		msg, retry := s.runFailure(r, req, err, "resource count", resourceMsgs)
 		// A count the game wrote wrongly is the same on a second try.
 		return &ResourceView{Error: msg, Retry: retry && !errors.Is(err, resource.ErrInvalid)}
 	}
@@ -335,12 +335,15 @@ var resourceMsgs = failureMsgs{
 // prefix, so that every catalogue key stays a literal the key check can find.
 type failureMsgs struct{ busy, timeout, oom, failed i18n.Msg }
 
-// runFailure words why a game run, called what in the log, gave nothing,
-// and logs what is Foreman's fault. retry is whether a second try could go
-// otherwise: a missing image, a mod named like Foreman's helper and a request
-// the game does not take stay the same (SPEC 5.6, ADR 0033). Nothing from the
-// game's file is logged (SPEC 14.1).
-func (s *server) runFailure(r *http.Request, version string, err error, what string, m failureMsgs) (msg i18n.Msg, retry bool) {
+// runFailure words why a game run of req, called what in the log, gave
+// nothing, and logs what is Foreman's fault. A run the game failed says the
+// game's cause, naming the world's mods its output names, with the game's
+// error line in the log (SPEC 5.6, 8.7). retry is whether a second try
+// could go otherwise: a missing image, a mod named like Foreman's helper and
+// a request the game does not take stay the same (SPEC 5.6, ADR 0033).
+// Nothing from the game's file is logged (SPEC 14.1).
+func (s *server) runFailure(r *http.Request, req game.PreviewRequest, err error, what string, m failureMsgs) (msg i18n.Msg, retry bool) {
+	version := req.GameVersion
 	pf, failure := errors.AsType[*game.PreviewError](err)
 	switch {
 	case errors.Is(err, game.ErrPreviewImageMissing):
@@ -350,10 +353,12 @@ func (s *server) runFailure(r *http.Request, version string, err error, what str
 	case errors.Is(err, game.ErrPreviewTimeout):
 		return m.timeout, true
 	case failure:
-		s.log.Warn(what+" failed", "version", version, "oom", pf.OOM)
+		s.log.Warn(what+" failed", append([]any{"world", req.World, "version", version, "oom", pf.OOM}, runLogAttrs(err)...)...)
 		if pf.OOM {
 			return m.oom, true
 		}
+		msg, _ := runFailureMsg(m.failed, req.World, s.installedMods(req.World), err)
+		return msg, true
 	case errors.Is(err, errPreviewNotKept):
 	case errors.Is(err, game.ErrControlModTaken):
 		s.log.Warn(what+" refused", "version", version, "error", err)

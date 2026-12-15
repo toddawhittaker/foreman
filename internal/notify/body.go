@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/toddawhittaker/foreman/internal/game/crashreasons"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 )
 
@@ -34,8 +35,14 @@ func Text(loc i18n.Locale, m Message, esc func(string) string) string {
 	case Stop:
 		return loc.T("notify.msg.stop", "world", world)
 	case Crash:
+		if reason := crashReason(loc, m, esc); reason != "" {
+			return loc.T("notify.msg.crash_reason", "world", world, "reason", reason)
+		}
 		return loc.T("notify.msg.crash", "world", world)
 	case CrashLoop:
+		if reason := crashReason(loc, m, esc); reason != "" {
+			return loc.T("notify.msg.crash_loop_reason", "world", world, "reason", reason)
+		}
 		return loc.T("notify.msg.crash_loop", "world", world)
 	case PlayerJoin:
 		return loc.T("notify.msg.player_join", "world", world, "player", player)
@@ -60,6 +67,39 @@ func Text(loc i18n.Locale, m Message, esc func(string) string) string {
 	case TokenExpiring:
 		return loc.T("notify.msg.token_expiring", "token", esc(m.Token.Name), "owner", esc(m.Token.Owner),
 			"expires", m.Token.Expires.UTC().Format(TimeLayout))
+	}
+	return ""
+}
+
+// crashReason is a crash's cause in plain words, as a clause, or "" when
+// the cause is unknown (SPEC 8.7, 8.10). It never holds the game's own
+// line, since a message leaves Foreman; only the names of the world's own
+// mods, which the sender matched.
+func crashReason(loc i18n.Locale, m Message, esc func(string) string) string {
+	switch m.Reason {
+	case crashreasons.ModError:
+		if m.Mod != "" {
+			return loc.T("notify.reason.mod_error_named", "mod", esc(m.Mod))
+		}
+		return loc.T("notify.reason.mod_error")
+	case crashreasons.ModConflict:
+		switch {
+		case m.Mod != "" && m.OtherMod != "":
+			return loc.T("notify.reason.mod_conflict_with", "mod", esc(m.Mod), "other", esc(m.OtherMod))
+		case m.Mod != "":
+			return loc.T("notify.reason.mod_conflict_named", "mod", esc(m.Mod))
+		}
+		return loc.T("notify.reason.mod_conflict")
+	case crashreasons.ModMissingDependency:
+		return loc.T("notify.reason.mod_missing_dependency")
+	case crashreasons.ModsForOtherVersion:
+		return loc.T("notify.reason.mods_for_other_version")
+	case crashreasons.SaveUnreadable:
+		return loc.T("notify.reason.save_unreadable")
+	case crashreasons.OutOfMemory:
+		return loc.T("notify.reason.out_of_memory")
+	case crashreasons.PortInUse:
+		return loc.T("notify.reason.port_in_use")
 	}
 	return ""
 }

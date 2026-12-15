@@ -208,3 +208,22 @@ for (const lang of ["pl", "ru"]) {
     await checkPage(page);
   });
 }
+
+// SPEC 9.6, 8.7, 14.6: when the game stops on a clash between the world's
+// mods, the Mod settings page and step 3 name the mod Factorio names, by its
+// title and marked untranslated, link the world's Mods tab, and keep Try
+// again.
+test("a clash between mods is named on the Mod settings page and step 3", async ({ page, foreman, fakeGame }) => {
+  const id = await modded(page, foreman, fakeGame!);
+  await fakeGame!.call("/preview-mode", { mode: "mod-conflict" });
+  for (const path of [`/worlds/${id}/mods/settings`, stepPath(id)]) {
+    await page.goto(path);
+    const box = page.locator("#mod-settings-error");
+    await expect(box).toContainText("The game stopped while it read the mods' settings.", { timeout: 60_000 });
+    await expect(box).toContainText("Factorio reports that the mod Fake planet removed something another mod needs.");
+    await expect(box.locator('[translate="no"]').first()).toHaveText("Fake planet");
+    await expect(box.getByRole("link", { name: "Mods tab", exact: true })).toHaveAttribute("href", `/worlds/${id}/mods`);
+    await expect(page.locator("#act-retry")).toBeVisible();
+    await checkPage(page);
+  }
+});

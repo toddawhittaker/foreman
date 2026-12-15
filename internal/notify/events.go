@@ -86,6 +86,11 @@ type Message struct {
 	Player string
 	// Reason is the stable id of a crash's cause, when one is known.
 	Reason string
+	// Mod is the mod a crash's cause names, and OtherMod the second mod of
+	// a clash between mods. The sender sets them only to the names of the
+	// world's own installed mods, as the game's log is untrusted (SPEC
+	// 8.7, 14.6).
+	Mod, OtherMod string
 	// Outcome is how a scheduled restart ended.
 	Outcome RestartOutcome
 	// FreeBytes is the free disk space, for LowDisk.

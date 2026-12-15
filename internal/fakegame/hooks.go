@@ -344,6 +344,10 @@ const (
 	// script of the world's first enabled mod that is not the game's own,
 	// as a mod that crashes in its data stage does (issue 965).
 	PreviewModCrash PreviewMode = "mod-crash"
+	// PreviewModConflict makes every preview run fail as a data-stage clash
+	// between mods does: the world's first enabled mod that is not the
+	// game's own removed a technology another mod needs (SPEC 8.7).
+	PreviewModConflict PreviewMode = "mod-conflict"
 	// PreviewMapCut is PreviewOK, but a factory map run writes what the helper
 	// mod writes when its limits are reached: a surface drawn partway and
 	// charted surfaces left off the map (SPEC 5.16).
@@ -354,10 +358,10 @@ const (
 // default is PreviewOK.
 func (g *Game) SetPreviewMode(mode PreviewMode) error {
 	switch mode {
-	case PreviewOK, PreviewFails, PreviewHangs, PreviewSlow, PreviewOOM, PreviewNoPatches, PreviewModCrash, PreviewMapCut:
+	case PreviewOK, PreviewFails, PreviewHangs, PreviewSlow, PreviewOOM, PreviewNoPatches, PreviewModCrash, PreviewModConflict, PreviewMapCut:
 	default:
-		return fmt.Errorf("a preview mode is %q, %q, %q, %q, %q, %q, %q or %q",
-			PreviewOK, PreviewFails, PreviewHangs, PreviewSlow, PreviewOOM, PreviewNoPatches, PreviewModCrash, PreviewMapCut)
+		return fmt.Errorf("a preview mode is %q, %q, %q, %q, %q, %q, %q, %q or %q",
+			PreviewOK, PreviewFails, PreviewHangs, PreviewSlow, PreviewOOM, PreviewNoPatches, PreviewModCrash, PreviewModConflict, PreviewMapCut)
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -505,7 +509,7 @@ type hookRequest struct {
 //	POST /chat-many     name, player, text (a prefix), count
 //	POST /oom           name, on
 //	POST /port-in-use   name, port (the next start of that name fails)
-//	POST /preview-mode  mode ("ok", "fail", "hang", "slow", "oom", "no-patches", "mod-crash" or "map-cut")
+//	POST /preview-mode  mode ("ok", "fail", "hang", "slow", "oom", "no-patches", "mod-crash", "mod-conflict" or "map-cut")
 //	POST /save-players  tick, players, drop_mod, raw; or reset (see SetSavePlayers)
 //	POST /sidecar-port  port (publish 34197/udp on it; "" stops publishing)
 //	POST /sidecar-restart  (the sidecar restarts; shared games' RCON stops)

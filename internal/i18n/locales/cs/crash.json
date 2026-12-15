@@ -1,6 +1,7 @@
 {
   "crash.kind.mod_error": "Mod zastavil hru.",
   "crash.kind.mod_error_named": "Hru zastavil mod {mod}.",
+  "crash.kind.mod_conflict": "Dva mody jsou v konfliktu: jeden odebral něco, co druhý potřebuje, nebo s ním nemůže běžet.",
   "crash.kind.mod_missing_dependency": "Mod potřebuje jiný mod, který není nainstalovaný.",
   "crash.kind.mods_for_other_version": "Některé mody byly vytvořeny pro jinou verzi Factorio.",
   "crash.kind.out_of_memory": "Hře došla paměť, a tak ji systém zastavil.",

@@ -194,6 +194,7 @@
   "mods.settings.edit.run.too_big": "Los mods de este mundo son demasiados o demasiado grandes para que Foreman lea sus ajustes aquí.",
   "mods.settings.edit.run.bad_output": "El juego no informó de los ajustes de los mods en un formato que Foreman pueda leer.",
   "mods.settings.edit.run.failed": "Foreman no pudo leer los ajustes de los mods.",
+  "mods.settings.edit.run.game_failed": "El juego se detuvo mientras leía los ajustes de los mods.",
   "mods.settings.edit.run.fallback": "Aún puedes descargar {file}, cambiarlo en tu propio juego y subirlo.",
   "mods.settings.edit.run.fallback_upload": "Aún puedes subir un {file} de tu propio juego.",
   "mods.settings.edit.err.range": "Introduce un valor de {min} a {max} para {setting}.",

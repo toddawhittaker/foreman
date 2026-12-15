@@ -141,7 +141,7 @@ func (s *server) handleGenerateChart(w http.ResponseWriter, r *http.Request, u s
 			}
 		}
 		if err != nil {
-			cv.Error = s.chartFailure(r, sum.GameVersion, err)
+			cv.Error = s.chartFailure(r, in.req, err)
 		}
 	}
 	if cv.Error.IsZero() {
@@ -163,12 +163,12 @@ var chartMsgs = failureMsgs{
 // chartFailure words why no real-game picture was made. A chart that is
 // refused may also match game.ErrSaveCopyBadOutput, as it is read with the
 // factory map's readers, so it is tested first (SPEC 14.6).
-func (s *server) chartFailure(r *http.Request, version string, err error) i18n.Msg {
+func (s *server) chartFailure(r *http.Request, req game.PreviewRequest, err error) i18n.Msg {
 	if errors.Is(err, game.ErrChartBadOutput) {
-		s.log.Warn("real-game picture refused", "version", version)
+		s.log.Warn("real-game picture refused", "version", req.GameVersion)
 		return chartMsgs.failed
 	}
-	msg, _ := s.runFailure(r, version, err, "real-game picture", chartMsgs)
+	msg, _ := s.runFailure(r, req, err, "real-game picture", chartMsgs)
 	return msg
 }
 

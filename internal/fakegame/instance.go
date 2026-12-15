@@ -168,6 +168,9 @@ func (g *Game) bootPreview(c dockertest.Container) {
 			g.crashMod(c)
 			return
 		}
+	case PreviewModConflict:
+		g.conflictMods(c)
+		return
 	case PreviewNoPatches:
 		if envValue(c.Spec.Env, gameenv.PreviewKind) == gameenv.KindResources {
 			g.endPreview(c, writeResources(c, false))
@@ -186,18 +189,33 @@ func (g *Game) bootPreview(c dockertest.Container) {
 // fails in the data stage: the error names a path in the mod, and the game
 // exits 1 (issue 965).
 func (g *Game) crashMod(c dockertest.Container) {
-	mod := "base"
-	if dir := mountSource(c, gameenv.PreviewMount); dir != "" {
-		for _, m := range enabledMods(dir) {
-			if !slices.Contains([]string{"base", "space-age", "quality", "elevated-rails"}, m) && !strings.HasPrefix(m, "foreman-") {
-				mod = m
-				break
-			}
-		}
-	}
+	mod := firstWorldMod(c)
 	g.daemon.EmitLog(c.ID, docker.Stderr, "Error ModManager.cpp:1735: Error while loading data: __"+mod+"__/data.lua:1: the fake mod was told to fail")
 	g.daemon.EmitLog(c.ID, docker.Stdout, "Goodbye")
 	g.daemon.Exit(c.ID, 1, false)
+}
+
+// conflictMods ends a preview run as the game does when one mod removed a
+// technology another needs, in the real game's words for it, and exits 1.
+func (g *Game) conflictMods(c dockertest.Container) {
+	mod := firstWorldMod(c)
+	g.daemon.EmitLog(c.ID, docker.Stderr, "   0.675 Error Util.cpp:81: Error in assignID: technology with name 'fake-base' does not exist. It was removed by "+mod+".")
+	g.daemon.EmitLog(c.ID, docker.Stderr, "At ROOT.technology.fake-needed.prerequisites[1]")
+	g.daemon.EmitLog(c.ID, docker.Stdout, "Goodbye")
+	g.daemon.Exit(c.ID, 1, false)
+}
+
+// firstWorldMod is the first enabled mod of the run's mods that is neither
+// the game's own nor Foreman's, or "base" when there is none.
+func firstWorldMod(c dockertest.Container) string {
+	if dir := mountSource(c, gameenv.PreviewMount); dir != "" {
+		for _, m := range enabledMods(dir) {
+			if !slices.Contains([]string{"base", "space-age", "quality", "elevated-rails"}, m) && !strings.HasPrefix(m, "foreman-") {
+				return m
+			}
+		}
+	}
+	return "base"
 }
 
 // PreviewSlowDelay is how long a PreviewSlow container runs before it draws.

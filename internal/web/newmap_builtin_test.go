@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/toddawhittaker/foreman/internal/game"
+	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/mapgen"
 	"github.com/toddawhittaker/foreman/internal/mods"
 	"github.com/toddawhittaker/foreman/internal/world"
@@ -51,19 +52,25 @@ func TestBuiltinFailure(t *testing.T) {
 		{"no wrap", "newmap.builtin.failed", "", errors.New("x")},
 	}
 	for _, tc := range cases {
-		why, fix := builtinFailure(installed, "w1", tc.err)
-		if why.Key != tc.key {
-			t.Errorf("%s: key %q, want %q", tc.name, why.Key, tc.key)
+		why, fixes := builtinFailure(installed, "w1", tc.err)
+		key := why.Key
+		// A failed run's sentence may be followed by Factorio's line.
+		if first, ok := why.Args["first"].(i18n.Msg); key == "server.join" && ok {
+			key = first.Key
+		}
+		if key != tc.key {
+			t.Errorf("%s: key %q, want %q", tc.name, key, tc.key)
 		}
 		if tc.mod == "" {
-			if fix != nil {
-				t.Errorf("%s: a fix %+v", tc.name, fix)
+			if fixes != nil {
+				t.Errorf("%s: a fix %+v", tc.name, fixes)
 			}
 			continue
 		}
-		if fix == nil || fix.Label.Key != "mods.flag.fix_remove" {
-			t.Fatalf("%s: fix %+v", tc.name, fix)
+		if len(fixes) != 1 || fixes[0].Label.Key != "mods.flag.fix_remove" {
+			t.Fatalf("%s: fixes %+v", tc.name, fixes)
 		}
+		fix := fixes[0]
 		name := map[string]string{"Even Distribution": "even-distribution", "untitled": "untitled"}[tc.mod]
 		if want := kindPlanPath("w1", mods.KindRemove, name); fix.Path != want {
 			t.Errorf("%s: path %q, want %q", tc.name, fix.Path, want)

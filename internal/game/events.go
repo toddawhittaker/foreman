@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/game/crashreasons"
@@ -78,9 +79,36 @@ func (c *Controller) deliverEvents() {
 			if m.World.Name == "" {
 				m.World.Name = c.worldName(m.World.ID)
 			}
+			if m.Mod != "" {
+				m.Mod, m.OtherMod = c.worldModNames(m.World.ID, m.Mod, m.OtherMod)
+			}
 			n.Emit(m)
 		}
 	}
+}
+
+// worldModNames keeps mod, and other with it, only when each is the name of
+// one of the world's own installed mods (not a built-in one): the names come
+// from the game's log, which a mod's code can shape, and a message leaves
+// Foreman (SPEC 8.7, 14.6). It reads the mods outside w.mu.
+func (c *Controller) worldModNames(id, mod, other string) (string, string) {
+	if c.worlds == nil {
+		return "", ""
+	}
+	list, err := c.worlds.Mods(id)
+	if err != nil {
+		return "", ""
+	}
+	has := func(name string) bool {
+		return name != "" && slices.ContainsFunc(list, func(m world.InstalledMod) bool { return m.Name == name && !m.BuiltIn })
+	}
+	if !has(mod) {
+		return "", ""
+	}
+	if other == mod || !has(other) {
+		other = ""
+	}
+	return mod, other
 }
 
 // noteEventsLocked reports a start, stop, crash or crash loop when the
@@ -151,7 +179,8 @@ func (c *Controller) flushCrashLocked(w *worldRun, force bool) {
 		return
 	}
 	w.crashEvent = nil
-	c.emitLocked(w, notify.Message{Event: p.event, Time: p.at, Reason: reason})
+	// The mods are checked against the world's before the message goes.
+	c.emitLocked(w, notify.Message{Event: p.event, Time: p.at, Reason: reason, Mod: r.Mod, OtherMod: r.OtherMod})
 	if p.count {
 		telemetry.GameCrash(w.id, reason)
 		if reason == crashreasons.OutOfMemory {
