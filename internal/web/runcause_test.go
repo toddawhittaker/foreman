@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/toddawhittaker/foreman/internal/game"
+	"github.com/toddawhittaker/foreman/internal/game/crashreasons"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/mods"
 	"github.com/toddawhittaker/foreman/internal/resource"
@@ -71,6 +72,12 @@ var clashMods = []world.InstalledMod{
 	{Name: "fmbrokenlua", Version: "1.0.0"},
 }
 
+// incompatibleWith is a failed run in which fmexcl declares other
+// incompatible, as the captured clash words it.
+func incompatibleWith(other string) *game.PreviewError {
+	return &game.PreviewError{ExitCode: 1, ErrorLine: `Error Util.cpp:81: Failed to load mod "fmexcl": `, Bullets: []string{"• fmexcl", "• Incompatible with " + other}}
+}
+
 // SPEC 5.6, 8.7, 9.6, 14.6: a failed run names the world's own mods its
 // output names, with the Mods tab linked, and worded as the game's report;
 // when it names none of them, a plain sentence and then Factorio's line.
@@ -95,7 +102,10 @@ func TestRunFailureMsg(t *testing.T) {
 		{"incompatible", clashMods, fixtureRun(t, "2.0.77/modsettings-mod-incompatible.log"), true,
 			[]string{"Factorio reports that the mod " + exclusive + " cannot run with " + needer + ".", "Disable one of them on the world&#39;s " + mods}, nil},
 		{"incompatible, other not installed", []world.InstalledMod{clashMods[0], clashMods[3]}, fixtureRun(t, "2.1.24/modsettings-mod-incompatible.log"), true,
-			[]string{"Two mods clash", `Factorio said: <span lang="en">Failed to load mod &#34;fmexcl&#34;: Incompatible with fmneeder</span>.`}, []string{mods}},
+			[]string{"Factorio reports that the mod " + exclusive + " cannot run with another mod.", "Disable " + exclusive + " or the other mod on the world&#39;s " + mods},
+			[]string{"Factorio said", "fmneeder"}},
+		{"incompatible with a built-in mod", []world.InstalledMod{clashMods[3], {Name: "space-age", Title: "Space Age", Version: "2.1.24", BuiltIn: true}}, incompatibleWith("space-age"), true,
+			[]string{"Factorio reports that the mod " + exclusive + " cannot run with " + ident("Space Age") + ".", mods}, nil},
 		{"lua error, untitled", clashMods, fixtureRun(t, "2.1.24/modsettings-mod-lua-error.log"), true,
 			[]string{"Factorio reports that the mod " + ident("fmbrokenlua") + " stopped the game.", mods}, nil},
 		{"not the world's mod", []world.InstalledMod{clashMods[0], clashMods[2]}, fixtureRun(t, "2.1.24/modsettings-mod-conflict.log"), true,
@@ -169,17 +179,15 @@ func TestBuiltinFailureNamesAClash(t *testing.T) {
 		{"incompatible", "newmap.builtin.mod_conflict_with", keptModSettingsRun(fixtureRun(t, "2.1.24/modsettings-mod-incompatible.log")), []string{"fmexcl", "fmneeder"}, false},
 		{"lua error", "newmap.builtin.mod_failed", keptModSettingsRun(fixtureRun(t, "2.0.77/modsettings-mod-lua-error.log")), []string{"fmbrokenlua"}, false},
 		{"missing dependency", "newmap.builtin.failed_kept", keptModSettingsRun(fixtureRun(t, "2.1.24/run-mod-missing-dep.log")), nil, true},
+		{"incompatible, other not installed", "newmap.builtin.mod_conflict_other", keptModSettingsRun(incompatibleWith("elsewhere")), []string{"fmexcl"}, false},
+		// Only the world's own mod is offered for removal.
+		{"incompatible with a built-in mod", "newmap.builtin.mod_conflict_with", keptModSettingsRun(incompatibleWith("base")), []string{"fmexcl"}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			why, fixes := builtinFailure(clashMods, "w1", tc.err)
-			page := NewMapPage{Builtin: why}
-			key := why.Key
-			if tc.said {
-				key = why.Args["first"].(i18n.Msg).Key
-			}
-			if key != tc.key || !page.BuiltinFailed() {
-				t.Fatalf("key %q (failed %v), want %q", why.Key, page.BuiltinFailed(), tc.key)
+			why, fixes, failed := builtinFailure(clashMods, "w1", tc.err)
+			if !failed || !wantKey(why, tc.key) {
+				t.Fatalf("key %q (failed %v), want %q", why.Key, failed, tc.key)
 			}
 			if len(fixes) != len(tc.remove) {
 				t.Fatalf("fixes %+v, want %v", fixes, tc.remove)
@@ -196,18 +204,96 @@ func TestBuiltinFailureNamesAClash(t *testing.T) {
 		})
 	}
 	// Not kept: the plain sentence, then Factorio's line.
-	why, fixes := builtinFailure(clashMods, "w1", &game.PreviewError{ExitCode: 1, ErrorLine: "Error Util.cpp:81: boom"})
+	why, fixes, _ := builtinFailure(clashMods, "w1", &game.PreviewError{ExitCode: 1, ErrorLine: "Error Util.cpp:81: boom"})
 	if got := i18n.English.Format(why); fixes != nil || !strings.HasPrefix(got, i18n.English.T("newmap.builtin.failed")) || !strings.HasSuffix(got, "Factorio said: boom.") {
 		t.Errorf("not kept: %q %+v", got, fixes)
 	}
 }
 
+// SPEC 5.6, 17.1: when a clash's two mods share a title, each Remove names
+// its mod by its name, so no two links on the page read alike.
+func TestBuiltinFailureTellsTwinTitlesApart(t *testing.T) {
+	twins := []world.InstalledMod{
+		{Name: "fmexcl", Title: "Twin", Version: "1.0.0"},
+		{Name: "fmneeder", Title: "Twin", Version: "1.0.0"},
+	}
+	_, fixes, _ := builtinFailure(twins, "w1", keptModSettingsRun(fixtureRun(t, "2.1.24/modsettings-mod-incompatible.log")))
+	if len(fixes) != 2 {
+		t.Fatalf("fixes %+v", fixes)
+	}
+	a, b := i18n.English.Format(fixes[0].Label), i18n.English.Format(fixes[1].Label)
+	if a == b || !strings.Contains(a, "fmexcl") || !strings.Contains(b, "fmneeder") {
+		t.Errorf("labels %q and %q", a, b)
+	}
+	// Titles that differ stay as they are.
+	_, fixes, _ = builtinFailure(clashMods, "w1", keptModSettingsRun(fixtureRun(t, "2.1.24/modsettings-mod-incompatible.log")))
+	if got := i18n.English.Format(fixes[0].Label); !strings.Contains(got, "Exclusive") {
+		t.Errorf("label %q", got)
+	}
+}
+
+// wantKey says msg is key, or a failed run's sentence key followed by the
+// game's cause.
+func wantKey(msg i18n.Msg, key string) bool {
+	if first, ok := msg.Args["first"].(i18n.Msg); msg.Key == "server.join" && ok {
+		return first.Key == key
+	}
+	return msg.Key == key
+}
+
 // SPEC 8.7: a clash between mods has its plain words on the server's start
 // and crash messages, which name no mod.
 func TestCrashCauseNamesAClash(t *testing.T) {
-	c := crashCause(game.LoadReason{Kind: "mod-conflict", Mod: "fmexcl", OtherMod: "fmneeder"})
+	c := crashCause(game.LoadReason{Kind: "mod-conflict", Mod: "fmexcl", OtherMod: "fmneeder"}, clashMods)
 	if c.Key != "crash.kind.mod_conflict" || len(c.Args) != 0 {
 		t.Errorf("got %+v", c)
+	}
+}
+
+// SPEC 8.7, 14.6: the server's start and crash messages name a mod's error
+// only by one of the world's own mods, by its title; a name the log gives
+// that the world lacks is left out.
+func TestCrashCauseNamesOnlyTheWorldsMod(t *testing.T) {
+	cases := []struct {
+		name      string
+		r         game.LoadReason
+		installed []world.InstalledMod
+		want      string
+	}{
+		{"titled", game.LoadReason{Kind: "mod-error", Mod: "fmexcl"}, clashMods, "The mod " + ident("Exclusive") + " stopped the game."},
+		{"untitled", game.LoadReason{Kind: "mod-error", Mod: "fmbrokenlua"}, clashMods, "The mod " + ident("fmbrokenlua") + " stopped the game."},
+		{"not the world's", game.LoadReason{Kind: "mod-error", Mod: "<b>elsewhere</b>"}, clashMods, "A mod stopped the game."},
+		{"built-in", game.LoadReason{Kind: "mod-error", Mod: "base"}, clashMods, "A mod stopped the game."},
+		{"no mods read", game.LoadReason{Kind: "mod-error", Mod: "fmexcl"}, nil, "A mod stopped the game."},
+	}
+	for _, tc := range cases {
+		if got := string(i18n.English.FormatHTML(crashCause(tc.r, tc.installed))); got != tc.want {
+			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
+		}
+	}
+}
+
+// SPEC 8.7, 8.8: every reason the catalogue names, and the two Foreman
+// knows from elsewhere, has plain words on the Server page in every
+// language, with a mod named and without.
+func TestEveryCrashReasonHasWords(t *testing.T) {
+	ids := []string{crashreasons.OutOfMemory, crashreasons.ModsForOtherVersion}
+	for _, e := range crashreasons.Entries() {
+		ids = append(ids, e.ID)
+	}
+	for _, id := range ids {
+		for _, r := range []game.LoadReason{{Kind: id}, {Kind: id, Mod: "fmexcl"}, {Kind: id, Mod: "fmexcl", OtherMod: "fmneeder"}} {
+			c := crashCause(r, clashMods)
+			if c.IsZero() {
+				t.Errorf("%s %+v: no words", id, r)
+				continue
+			}
+			for _, l := range i18n.Languages {
+				if got := l.Tag.Format(c); got == "" || strings.Contains(got, c.Key) {
+					t.Errorf("%s %+v, %s: %q", id, r, l.Tag, got)
+				}
+			}
+		}
 	}
 }
 
@@ -258,11 +344,13 @@ func TestGenerateRunsNameTheGamesCause(t *testing.T) {
 	for _, run := range runs {
 		t.Run(run.name, func(t *testing.T) {
 			prev.err = clash
+			// Only this run's own log lines count, as the log is shared.
+			before := len(hn.logs.String())
 			body := hn.postLong(run.path, worldPreviewForm(id, run.form...), c, hx).Body.String()
 			wantIn(t, run.name, body, run.lead, "message--error", "Factorio reports that the mod "+ident("Exclusive")+" cannot run with "+ident("Needer")+".",
 				`<a href="/worlds/`+id+`/mods">Mods tab</a>`)
-			if !strings.Contains(hn.logs.String(), `"said":"Failed to load mod \"fmexcl\": Incompatible with fmneeder"`) {
-				t.Errorf("the game's line is not in the log:\n%s", hn.logs.String())
+			if logged := hn.logs.String()[before:]; !strings.Contains(logged, `"said":"Failed to load mod \"fmexcl\": Incompatible with fmneeder"`) {
+				t.Errorf("the game's line is not in this run's log:\n%s", logged)
 			}
 			prev.err = unknown
 			body = hn.postLong(run.path, worldPreviewForm(id, run.form...), c, hx).Body.String()

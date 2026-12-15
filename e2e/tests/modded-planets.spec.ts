@@ -309,3 +309,25 @@ test("a clash between mods is named on the planet list and the map preview", asy
   await expect(box.getByRole("link", { name: "Mods tab", exact: true })).toHaveAttribute("href", `/worlds/${id}/mods`);
   await checkPage(page);
 });
+
+// SPEC 5.6, 17.4: at a phone's width, Factorio's own line, which names no
+// mod and may hold a long path with no break in it, wraps inside the map
+// preview's error, so the page never scrolls sideways.
+test.describe("at 320 px", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test("a long line Factorio said wraps on the map preview", async ({ page, foreman, fakeGame }) => {
+    await createAdmin(page);
+    seedWorld(foreman);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await openNewMap(page, { name: "Narrow" });
+    await fakeGame!.call("/preview-mode", { mode: "long-line" });
+    await page.locator("#preview-button").click();
+    const box = page.locator("#preview .message--error");
+    await expect(box).toContainText("The game could not make the map preview.", { timeout: 60_000 });
+    await expect(box).toContainText("Factorio said: the fake game could not read");
+    await expect(box).toContainText("a-folder-name-with-no-break/a-folder-name-with-no-break/");
+    await expect(box.getByRole("link", { name: "Mods tab" })).toHaveCount(0);
+    await checkPage(page);
+  });
+});

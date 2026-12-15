@@ -86,7 +86,11 @@ func crashReason(loc i18n.Locale, m Message, esc func(string) string) string {
 		switch {
 		case m.Mod != "" && m.OtherMod != "":
 			return loc.T("notify.reason.mod_conflict_with", "mod", esc(m.Mod), "other", esc(m.OtherMod))
+		case m.Mod != "" && m.OtherUnnamed:
+			return loc.T("notify.reason.mod_conflict_incompatible", "mod", esc(m.Mod))
 		case m.Mod != "":
+			// The game names no second mod when one mod removed what
+			// another needs.
 			return loc.T("notify.reason.mod_conflict_named", "mod", esc(m.Mod))
 		}
 		return loc.T("notify.reason.mod_conflict")

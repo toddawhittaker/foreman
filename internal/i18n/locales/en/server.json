@@ -422,6 +422,7 @@
   "server.run.mod_error": "Factorio reports that the mod {mod} stopped the game. Disable it or change its version on the world's {mods}.",
   "server.run.mod_conflict": "Factorio reports that the mod {mod} removed something another mod needs. Disable {mod} or the mod that needs it on the world's {mods}.",
   "server.run.mod_conflict_with": "Factorio reports that the mod {mod} cannot run with {other}. Disable one of them on the world's {mods}.",
+  "server.run.mod_conflict_other": "Factorio reports that the mod {mod} cannot run with another mod. Disable {mod} or the other mod on the world's {mods}.",
   "server.run.said": "Factorio said: {said}.",
   "server.start.stopped_loading": "The game did not start: the game stopped while it was loading.",
   "server.start.stop_asked": "The start ended because a stop was asked while the game was starting. Start it again when you want it running.",

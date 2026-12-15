@@ -14,7 +14,6 @@ import (
 	"testing"
 
 	"github.com/toddawhittaker/foreman/internal/game"
-	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/mapgen"
 	"github.com/toddawhittaker/foreman/internal/mods"
 	"github.com/toddawhittaker/foreman/internal/world"
@@ -52,14 +51,10 @@ func TestBuiltinFailure(t *testing.T) {
 		{"no wrap", "newmap.builtin.failed", "", errors.New("x")},
 	}
 	for _, tc := range cases {
-		why, fixes := builtinFailure(installed, "w1", tc.err)
-		key := why.Key
+		why, fixes, failed := builtinFailure(installed, "w1", tc.err)
 		// A failed run's sentence may be followed by Factorio's line.
-		if first, ok := why.Args["first"].(i18n.Msg); key == "server.join" && ok {
-			key = first.Key
-		}
-		if key != tc.key {
-			t.Errorf("%s: key %q, want %q", tc.name, key, tc.key)
+		if !wantKey(why, tc.key) || !failed {
+			t.Errorf("%s: key %+v (failed %v), want %q", tc.name, why, failed, tc.key)
 		}
 		if tc.mod == "" {
 			if fixes != nil {

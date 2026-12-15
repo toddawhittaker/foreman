@@ -52,7 +52,7 @@ func (p ServerPage) CrashMessage() i18n.Msg {
 
 // CrashCause names the crash's reason in plain words, or is zero when
 // Foreman cannot name it (SPEC 8.7).
-func (p ServerPage) CrashCause() i18n.Msg { return crashCause(p.Status.Crash) }
+func (p ServerPage) CrashCause() i18n.Msg { return crashCause(p.Status.Crash, p.CrashMods) }
 
 // GeneratePath and ImportPath are the ways to make a first world, which
 // the page offers while no world is active (SPEC 17.9, DESIGN "Empty

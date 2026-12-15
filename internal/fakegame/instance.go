@@ -159,6 +159,10 @@ func (g *Game) bootPreview(c dockertest.Container) {
 		g.daemon.EmitLog(c.ID, docker.Stderr, "Error Util.cpp:81: the fake game was told to fail")
 		g.daemon.Exit(c.ID, 1, false)
 		return
+	case PreviewLongLine:
+		g.daemon.EmitLog(c.ID, docker.Stderr, "Error Util.cpp:81: the fake game could not read /opt/factorio/data/"+strings.Repeat("a-folder-name-with-no-break/", 8)+"file.dat")
+		g.daemon.Exit(c.ID, 1, false)
+		return
 	case PreviewOOM:
 		g.daemon.EmitLog(c.ID, docker.Stderr, "Killed")
 		g.daemon.Exit(c.ID, 137, true)

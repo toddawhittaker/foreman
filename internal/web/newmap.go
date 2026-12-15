@@ -49,6 +49,10 @@ type NewMapPage struct {
 	// BuiltinFixes remove the mods the game's error names, when Builtin
 	// names any (SPEC 5.6, 8.7).
 	BuiltinFixes []Offer
+	// BuiltinFailed says the world's planets could not be read at all, or
+	// a mod is named like Foreman's helper, so the warning offers its Mods
+	// tab.
+	BuiltinFailed bool
 	// Gone lists the controls the saved settings name that the world's mods
 	// no longer add; the next save leaves them out (SPEC 5.6).
 	Gone []string
@@ -85,93 +89,83 @@ const msgExchangeOtherLine = "newmap.error.exchange_other_line"
 // line, so the error offers the world's page, where its version changes.
 func (p NewMapPage) ExchangeOtherLine() bool { return p.Form.ExchangeError.Key == msgExchangeOtherLine }
 
-// BuiltinFailed is true when the world's planets could not be read at all,
-// or because a mod is named like Foreman's helper, so the warning offers its
-// Mods tab.
-func (p NewMapPage) BuiltinFailed() bool {
-	key := p.Builtin.Key
-	// A failed run's sentence may be followed by the game's cause.
-	if first, ok := p.Builtin.Args["first"].(i18n.Msg); key == "server.join" && ok {
-		key = first.Key
-	}
-	switch key {
-	case "newmap.builtin.failed", "newmap.builtin.failed_kept", "newmap.builtin.mod_failed",
-		"newmap.builtin.mod_conflict", "newmap.builtin.mod_conflict_with", "mapgen.preview.control_mod_taken":
-		return true
-	}
-	return false
-}
-
 // builtinFailure words why the world's planets could not be read: a mod
 // named like Foreman's helper, a refused or missing list, or a failed run,
 // kept or not. A run the game failed names the world's own mod or mods its
-// output names, by title, with the plans that remove them; otherwise the
-// game's cause follows the sentence (SPEC 5.6, 8.7). installed is the
-// world's mods.
-func builtinFailure(installed []world.InstalledMod, id string, err error) (i18n.Msg, []Offer) {
+// output names, by title, with the plans that remove the world's own;
+// otherwise the game's cause follows the sentence (SPEC 5.6, 8.7). failed
+// says the list could not be read at all, or a mod is named like Foreman's
+// helper, so the warning offers the Mods tab. installed is the world's mods.
+func builtinFailure(installed []world.InstalledMod, id string, err error) (why i18n.Msg, fixes []Offer, failed bool) {
 	switch {
 	case errors.Is(err, game.ErrControlModTaken):
 		// A world mod named like Foreman's helper: it stays so until that mod
 		// goes (SPEC 5.6, ADR 0033).
-		return i18n.M("mapgen.preview.control_mod_taken"), nil
+		return i18n.M("mapgen.preview.control_mod_taken"), nil, true
 	case errors.Is(err, game.ErrPlanetsRefused):
-		return i18n.M("newmap.builtin.refused"), nil
+		return i18n.M("newmap.builtin.refused"), nil, false
 	case errors.Is(err, game.ErrPlanetsMissing):
-		return i18n.M("newmap.builtin.missing"), nil
+		return i18n.M("newmap.builtin.missing"), nil, false
 	}
-	c, failed := readRunCause(installed, err)
-	if failed && c.Mod != nil {
-		remove := func(m *world.InstalledMod) Offer {
-			return Offer{Path: kindPlanPath(id, mods.KindRemove, m.Name), Label: i18n.M("mods.flag.fix_remove", "mod", modTitle(m)), Plan: true}
-		}
-		switch {
-		case c.Kind == crashreasons.ModConflict && c.Other != nil:
-			return i18n.M("newmap.builtin.mod_conflict_with", "mod", modTitle(c.Mod), "other", modTitle(c.Other)),
-				[]Offer{remove(c.Mod), remove(c.Other)}
-		case c.Kind == crashreasons.ModConflict:
-			return i18n.M("newmap.builtin.mod_conflict", "mod", modTitle(c.Mod)), []Offer{remove(c.Mod)}
-		}
-		return i18n.M("newmap.builtin.mod_failed", "mod", modTitle(c.Mod)), []Offer{remove(c.Mod)}
+	c, ran := readRunCause(installed, err)
+	if ran && c.Mod != nil {
+		return builtinClash(c), removeOffers(id, c.Mod, c.Other), true
 	}
 	lead := i18n.M("newmap.builtin.failed")
 	if errors.Is(err, game.ErrModSettingsKept) {
 		lead = i18n.M("newmap.builtin.failed_kept")
 	}
-	if failed {
+	if ran {
 		if cause := c.msg(id); !cause.IsZero() {
-			return join(lead, cause), nil
+			return join(lead, cause), nil, true
 		}
 	}
-	return lead, nil
+	return lead, nil, true
 }
 
-// crashedWorldMod is the world's own mod (not a built-in one) the game's
-// error names (SPEC 5.6, 8.7). It is found by name when the error gives
-// one. A control-stage error with no event line gives only a title and
-// version: then it is the only mod with both, its name standing in for a
-// missing title.
-func crashedWorldMod(installed []world.InstalledMod, err error) (world.InstalledMod, bool) {
-	if name := game.CrashedMod(err); name != "" {
-		i := slices.IndexFunc(installed, func(m world.InstalledMod) bool { return m.Name == name && !m.BuiltIn })
-		if i < 0 {
-			return world.InstalledMod{}, false
-		}
-		return installed[i], true
+// builtinClash words a failed planets read that names c.Mod, one of the
+// world's own mods.
+func builtinClash(c runCause) i18n.Msg {
+	switch {
+	case c.Kind == crashreasons.ModConflict && c.Other != nil:
+		return i18n.M("newmap.builtin.mod_conflict_with", "mod", modTitle(c.Mod), "other", modTitle(c.Other))
+	case c.Kind == crashreasons.ModConflict && c.OtherNamed:
+		return i18n.M("newmap.builtin.mod_conflict_other", "mod", modTitle(c.Mod))
+	case c.Kind == crashreasons.ModConflict:
+		return i18n.M("newmap.builtin.mod_conflict", "mod", modTitle(c.Mod))
 	}
-	title, version := game.CrashedModTitle(err)
-	if title == "" {
-		return world.InstalledMod{}, false
+	return i18n.M("newmap.builtin.mod_failed", "mod", modTitle(c.Mod))
+}
+
+// removeOffers are the plans that remove mod and, when it is the world's
+// own, other: a built-in mod is never removed. When the two share a title,
+// each is labelled by its name, so the two links never read alike (SPEC
+// 17.1).
+func removeOffers(id string, mod, other *world.InstalledMod) []Offer {
+	label := modTitle
+	if other != nil && cmp.Or(mod.Title, mod.Name) == cmp.Or(other.Title, other.Name) {
+		label = func(m *world.InstalledMod) i18n.Fragment { return i18n.Ident(m.Name) }
 	}
-	var found []world.InstalledMod
-	for _, m := range installed {
-		if !m.BuiltIn && cmp.Or(m.Title, m.Name) == title && m.Version == version {
-			found = append(found, m)
-		}
+	remove := func(m *world.InstalledMod) Offer {
+		return Offer{Path: kindPlanPath(id, mods.KindRemove, m.Name), Label: i18n.M("mods.flag.fix_remove", "mod", label(m)), Plan: true}
 	}
-	if len(found) != 1 {
-		return world.InstalledMod{}, false
+	offers := []Offer{remove(mod)}
+	if other != nil && !other.BuiltIn {
+		offers = append(offers, remove(other))
 	}
-	return found[0], true
+	return offers
+}
+
+// crashedWorldMod is the world's own mod (not a built-in one) a failed
+// run's event line or a path into a mod's files names, matched as
+// game.WorldCrashMods matches (SPEC 5.6, 8.7); nil when it names none.
+func crashedWorldMod(installed []world.InstalledMod, err error) *world.InstalledMod {
+	name := game.CrashedMod(err)
+	if name == "" {
+		return nil
+	}
+	m, _ := game.WorldCrashMods(game.LoadReason{Mod: name}, installed)
+	return m
 }
 
 // installedMods is the world's mods, for naming the one a failed planets
@@ -390,15 +384,15 @@ func (s *server) newMapWorld(w http.ResponseWriter, r *http.Request, u store.Use
 // catalogue is the world's planets and controls, and why the built-in ones
 // are used when the world's own list cannot be (SPEC 5.6, 14.6). It never
 // fails: the planet list comes only from the world's mods, never from a form.
-func (s *server) catalogue(ctx context.Context, r *http.Request, sum world.Summary) (mapgen.Catalogue, i18n.Msg, []Offer) {
+func (s *server) catalogue(ctx context.Context, r *http.Request, sum world.Summary) (mapgen.Catalogue, i18n.Msg, []Offer, bool) {
 	cat, err := worldCatalogue(s, ctx, sum, localeOf(r))
 	if err == nil {
-		return cat, i18n.Msg{}, nil
+		return cat, i18n.Msg{}, nil, false
 	}
 	// The reason may hold text a mod wrote, so it goes to the log only.
 	s.log.Warn("read the world's planets", append([]any{"world", sum.ID, "error", err}, runLogAttrs(err)...)...)
-	why, fixes := builtinFailure(s.installedMods(sum.ID), sum.ID, err)
-	return cat, why, fixes
+	why, fixes, failed := builtinFailure(s.installedMods(sum.ID), sum.ID, err)
+	return cat, why, fixes, failed
 }
 
 // newMapInput is what step 4's map form is laid out for.
@@ -454,8 +448,8 @@ func (s *server) handleNewMapFormNav(w http.ResponseWriter, r *http.Request, u s
 // newMapWithForm answers with step 4 and its form, read from the world's
 // planet list, which can take a game run.
 func (s *server) newMapWithForm(w http.ResponseWriter, r *http.Request, u store.User, p NewMapPage) {
-	cat, why, fixes := s.catalogue(r.Context(), r, p.World)
-	p.Builtin, p.BuiltinFixes = why, fixes
+	cat, why, fixes, failed := s.catalogue(r.Context(), r, p.World)
+	p.Builtin, p.BuiltinFixes, p.BuiltinFailed = why, fixes, failed
 	in := newMapInput(p.World, cat)
 	f := MapForm{cat: cat, Preset: defaultPreset, Line: in.Line,
 		Presets: mapgen.Presets(in.Line), MapKey: in.MapKey, Tab: tabResources}
@@ -540,8 +534,8 @@ func newMapForm(sum world.Summary, f MapForm) NewMapForm {
 
 // readNewMap reads a posted step 4 form with the world's own catalogue.
 func (s *server) readNewMap(r *http.Request, p *NewMapPage, kind readKind) (world.NewMapFiles, bool) {
-	cat, why, fixes := s.catalogue(r.Context(), r, p.World)
-	p.Builtin, p.BuiltinFixes = why, fixes
+	cat, why, fixes, failed := s.catalogue(r.Context(), r, p.World)
+	p.Builtin, p.BuiltinFixes, p.BuiltinFailed = why, fixes, failed
 	in := newMapInput(p.World, cat)
 	// The settings are stale when laid out for another line or Space Age setting.
 	in.Stale = r.PostForm.Get(settingsShown) != "" && r.PostForm.Get("map_key") != in.MapKey

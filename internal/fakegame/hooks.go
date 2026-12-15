@@ -348,6 +348,10 @@ const (
 	// between mods does: the world's first enabled mod that is not the
 	// game's own removed a technology another mod needs (SPEC 8.7).
 	PreviewModConflict PreviewMode = "mod-conflict"
+	// PreviewLongLine makes every preview run fail with an error line that
+	// names no mod and holds a long word with no break in it, as a path
+	// can be, for the pages' narrowest width (SPEC 17.4).
+	PreviewLongLine PreviewMode = "long-line"
 	// PreviewMapCut is PreviewOK, but a factory map run writes what the helper
 	// mod writes when its limits are reached: a surface drawn partway and
 	// charted surfaces left off the map (SPEC 5.16).
@@ -358,10 +362,10 @@ const (
 // default is PreviewOK.
 func (g *Game) SetPreviewMode(mode PreviewMode) error {
 	switch mode {
-	case PreviewOK, PreviewFails, PreviewHangs, PreviewSlow, PreviewOOM, PreviewNoPatches, PreviewModCrash, PreviewModConflict, PreviewMapCut:
+	case PreviewOK, PreviewFails, PreviewHangs, PreviewSlow, PreviewOOM, PreviewNoPatches, PreviewModCrash, PreviewModConflict, PreviewLongLine, PreviewMapCut:
 	default:
-		return fmt.Errorf("a preview mode is %q, %q, %q, %q, %q, %q, %q, %q or %q",
-			PreviewOK, PreviewFails, PreviewHangs, PreviewSlow, PreviewOOM, PreviewNoPatches, PreviewModCrash, PreviewModConflict, PreviewMapCut)
+		return fmt.Errorf("a preview mode is %q, %q, %q, %q, %q, %q, %q, %q, %q or %q",
+			PreviewOK, PreviewFails, PreviewHangs, PreviewSlow, PreviewOOM, PreviewNoPatches, PreviewModCrash, PreviewModConflict, PreviewLongLine, PreviewMapCut)
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -509,7 +513,7 @@ type hookRequest struct {
 //	POST /chat-many     name, player, text (a prefix), count
 //	POST /oom           name, on
 //	POST /port-in-use   name, port (the next start of that name fails)
-//	POST /preview-mode  mode ("ok", "fail", "hang", "slow", "oom", "no-patches", "mod-crash", "mod-conflict" or "map-cut")
+//	POST /preview-mode  mode ("ok", "fail", "hang", "slow", "oom", "no-patches", "mod-crash", "mod-conflict", "long-line" or "map-cut")
 //	POST /save-players  tick, players, drop_mod, raw; or reset (see SetSavePlayers)
 //	POST /sidecar-port  port (publish 34197/udp on it; "" stops publishing)
 //	POST /sidecar-restart  (the sidecar restarts; shared games' RCON stops)

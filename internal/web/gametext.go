@@ -239,8 +239,9 @@ func crashMsg(looping, earlier bool, at time.Time, r game.LoadReason) i18n.Msg {
 // crashCause names the catalogue's reason for a crash or a failed start in
 // plain words (SPEC 8.7, 8.8), or is zero when the reason is unknown or the
 // sentence already names it: mods made for another Factorio are listed by
-// name.
-func crashCause(r game.LoadReason) i18n.Msg {
+// name. A mod's error names its mod only once it matches one of installed,
+// the world's mods, as game.WorldCrashMods matches; nil names none.
+func crashCause(r game.LoadReason, installed []world.InstalledMod) i18n.Msg {
 	switch r.Kind {
 	case crashreasons.ModMissingDependency:
 		return i18n.M("crash.kind.mod_missing_dependency")
@@ -249,10 +250,10 @@ func crashCause(r game.LoadReason) i18n.Msg {
 		// names none, as no installed mod was matched here (SPEC 14.6).
 		return i18n.M("crash.kind.mod_conflict")
 	case crashreasons.ModError:
-		// The name is the mod author's text from the log, already masked,
-		// stripped and cut by the game package (SPEC 14.8); Ident escapes it.
-		if r.Mod != "" {
-			return i18n.M("crash.kind.mod_error_named", "mod", i18n.Ident(r.Mod))
+		// The log is untrusted text a mod's code can shape (SPEC 14.6): only
+		// the world's own mod is named, by its title; Ident escapes it.
+		if mod, _ := game.WorldCrashMods(r, installed); mod != nil {
+			return i18n.M("crash.kind.mod_error_named", "mod", modTitle(mod))
 		}
 		return i18n.M("crash.kind.mod_error")
 	case crashreasons.SaveUnreadable:
@@ -269,9 +270,11 @@ func crashCause(r game.LoadReason) i18n.Msg {
 	return i18n.Msg{}
 }
 
-// withCause follows msg with the reason's plain words, when it has any.
+// withCause follows msg with the reason's plain words, when it has any. A
+// start's error carries no world's mods, so it names no mod; the game's own
+// line beside it does.
 func withCause(msg i18n.Msg, r game.LoadReason) i18n.Msg {
-	if c := crashCause(r); !c.IsZero() {
+	if c := crashCause(r, nil); !c.IsZero() {
 		return join(msg, c)
 	}
 	return msg

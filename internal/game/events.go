@@ -1,7 +1,7 @@
 package game
 
 import (
-	"slices"
+	"cmp"
 	"time"
 
 	"github.com/toddawhittaker/foreman/internal/game/crashreasons"
@@ -80,35 +80,39 @@ func (c *Controller) deliverEvents() {
 				m.World.Name = c.worldName(m.World.ID)
 			}
 			if m.Mod != "" {
-				m.Mod, m.OtherMod = c.worldModNames(m.World.ID, m.Mod, m.OtherMod)
+				m = c.withWorldMods(m)
 			}
 			n.Emit(m)
 		}
 	}
 }
 
-// worldModNames keeps mod, and other with it, only when each is the name of
-// one of the world's own installed mods (not a built-in one): the names come
-// from the game's log, which a mod's code can shape, and a message leaves
-// Foreman (SPEC 8.7, 14.6). It reads the mods outside w.mu.
-func (c *Controller) worldModNames(id, mod, other string) (string, string) {
+// withWorldMods keeps m's mods only once they match the world's installed
+// mods, as the pages do (WorldCrashMods), and names them by title, else by
+// name: the names come from the game's log, which a mod's code can shape,
+// and a message leaves Foreman (SPEC 8.7, 8.10, 14.6). It reads the mods
+// outside w.mu.
+func (c *Controller) withWorldMods(m notify.Message) notify.Message {
+	name, logged, version := m.Mod, m.OtherMod, m.ModVersion
+	m.Mod, m.OtherMod, m.ModVersion, m.OtherUnnamed = "", "", "", false
 	if c.worlds == nil {
-		return "", ""
+		return m
 	}
-	list, err := c.worlds.Mods(id)
+	list, err := c.worlds.Mods(m.World.ID)
 	if err != nil {
-		return "", ""
+		return m
 	}
-	has := func(name string) bool {
-		return name != "" && slices.ContainsFunc(list, func(m world.InstalledMod) bool { return m.Name == name && !m.BuiltIn })
+	mod, other := matchCrashMods(name, logged, version, list)
+	if mod == nil {
+		return m
 	}
-	if !has(mod) {
-		return "", ""
+	m.Mod = cmp.Or(mod.Title, mod.Name)
+	if other != nil {
+		m.OtherMod = cmp.Or(other.Title, other.Name)
+	} else {
+		m.OtherUnnamed = logged != ""
 	}
-	if other == mod || !has(other) {
-		other = ""
-	}
-	return mod, other
+	return m
 }
 
 // noteEventsLocked reports a start, stop, crash or crash loop when the
@@ -180,7 +184,7 @@ func (c *Controller) flushCrashLocked(w *worldRun, force bool) {
 	}
 	w.crashEvent = nil
 	// The mods are checked against the world's before the message goes.
-	c.emitLocked(w, notify.Message{Event: p.event, Time: p.at, Reason: reason, Mod: r.Mod, OtherMod: r.OtherMod})
+	c.emitLocked(w, notify.Message{Event: p.event, Time: p.at, Reason: reason, Mod: r.Mod, OtherMod: r.OtherMod, ModVersion: controlModVersion(r)})
 	if p.count {
 		telemetry.GameCrash(w.id, reason)
 		if reason == crashreasons.OutOfMemory {

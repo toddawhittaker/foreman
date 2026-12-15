@@ -6,6 +6,7 @@
   "newmap.builtin.failed_kept": "4e74ee60",
   "newmap.builtin.missing": "e1133082",
   "newmap.builtin.mod_conflict": "149a7586",
+  "newmap.builtin.mod_conflict_other": "28f0441e",
   "newmap.builtin.mod_conflict_with": "b9860ec2",
   "newmap.builtin.mod_failed": "11d038a0",
   "newmap.builtin.refused": "fc2ef010",

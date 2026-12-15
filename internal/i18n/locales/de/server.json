@@ -422,6 +422,7 @@
   "server.run.mod_error": "Factorio meldet, dass die Mod {mod} das Spiel beendet hat. Deaktiviere sie oder ändere ihre Version im {mods} der Welt.",
   "server.run.mod_conflict": "Factorio meldet, dass die Mod {mod} etwas entfernt hat, das eine andere Mod braucht. Deaktiviere {mod} oder die Mod, die es braucht, im {mods} der Welt.",
   "server.run.mod_conflict_with": "Factorio meldet, dass die Mod {mod} nicht zusammen mit {other} laufen kann. Deaktiviere eine der beiden im {mods} der Welt.",
+  "server.run.mod_conflict_other": "Factorio meldet, dass die Mod {mod} nicht zusammen mit einer anderen Mod laufen kann. Deaktiviere {mod} oder die andere Mod im {mods} der Welt.",
   "server.run.said": "Factorio meldete: {said}.",
   "server.start.stopped_loading": "Das Spiel ist nicht gestartet: Es wurde beim Laden gestoppt.",
   "server.start.stop_asked": "Der Start wurde beendet, weil während des Startens ein Stopp angefordert wurde. Starte das Spiel erneut, wenn es laufen soll.",

@@ -407,6 +407,7 @@
   "server.run.mod_error": "据 Factorio 报告，模组 {mod} 导致游戏停止。请在世界的{mods}中禁用它或更改其版本。",
   "server.run.mod_conflict": "据 Factorio 报告，模组 {mod} 移除了另一个模组需要的内容。请在世界的{mods}中禁用 {mod} 或需要该内容的模组。",
   "server.run.mod_conflict_with": "据 Factorio 报告，模组 {mod} 无法与 {other} 一起运行。请在世界的{mods}中禁用其中一个。",
+  "server.run.mod_conflict_other": "据 Factorio 报告，模组 {mod} 无法与另一个模组一起运行。请在世界的{mods}中禁用 {mod} 或另一个模组。",
   "server.run.said": "Factorio 报告：{said}。",
   "server.start.stopped_loading": "游戏没有启动：游戏在加载期间停止了。",
   "server.start.stop_asked": "启动已结束，因为在游戏启动期间请求了停止。需要运行时请再次启动。",

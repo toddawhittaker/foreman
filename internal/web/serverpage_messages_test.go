@@ -189,13 +189,16 @@ func TestLatestMessageLeads(t *testing.T) {
 	}
 }
 
-// SPEC 8.7, 8.9: a mod's error names the mod the game's log named, in the
-// same box as the crash, and keeps the plain sentence when it named none.
-// The name is the mod author's text, so it is escaped.
+// SPEC 8.7, 8.9, 14.6: a mod's error names the mod the game's log named,
+// by its title, in the same box as the crash, once it matches one of the
+// world's own mods, and keeps the plain sentence otherwise. The title is
+// the mod author's text, so it is escaped.
 func TestCrashCauseNamesTheFailedMod(t *testing.T) {
+	installed := []world.InstalledMod{{Name: "even-distribution", Title: `Even <b>Distribution</b>`, Version: "2.1.0"}}
 	for _, st := range []game.State{game.StateCrashed, game.StateCrashLooping} {
 		html := controlHTML(t, serverCase(st, func(p *ServerPage) {
-			p.Status.Crash = game.LoadReason{Kind: crashreasons.ModError, Mod: `Even <b>Distribution</b>`}
+			p.Status.Crash = game.LoadReason{Kind: crashreasons.ModError, Mod: "even-distribution"}
+			p.CrashMods = installed
 		}))
 		wantAll(t, string(st), html,
 			`<p class="crash-cause">The mod <span class="ident" translate="no">Even &lt;b&gt;Distribution&lt;/b&gt;</span> stopped the game.</p>`)
@@ -203,10 +206,18 @@ func TestCrashCauseNamesTheFailedMod(t *testing.T) {
 	}
 	html := controlHTML(t, serverCase(game.StateCrashLooping, func(p *ServerPage) { p.Status.Crash = game.LoadReason{Kind: crashreasons.ModError} }))
 	wantAll(t, "a mod error naming no mod", html, `<p class="crash-cause">A mod stopped the game.</p>`)
+	// A name the world does not have is the log's text alone.
+	html = controlHTML(t, serverCase(game.StateCrashed, func(p *ServerPage) {
+		p.Status.Crash = game.LoadReason{Kind: crashreasons.ModError, Mod: "<i>elsewhere</i>"}
+		p.CrashMods = installed
+	}))
+	wantAll(t, "a mod the world lacks", html, `<p class="crash-cause">A mod stopped the game.</p>`)
+	wantNone(t, "a mod the world lacks", html, "elsewhere")
 
-	// A failed start names it too (SPEC 7.3).
+	// A failed start's error carries no world's mods, so its plain words
+	// name none; the game's line beside them does (SPEC 7.3).
 	err := &game.StartError{Kind: game.StartLoadFailed, Reason: game.LoadReason{Kind: crashreasons.ModError, Mod: "brokenlua"}}
-	if got := english(startErrorMsg(err)); !strings.Contains(got, "The mod brokenlua stopped the game.") {
+	if got := english(startErrorMsg(err)); !strings.Contains(got, "A mod stopped the game.") || strings.Contains(got, "brokenlua") {
 		t.Errorf("a failed start says %q", got)
 	}
 }

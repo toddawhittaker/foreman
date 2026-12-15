@@ -341,7 +341,7 @@ type failureMsgs struct{ busy, timeout, oom, failed i18n.Msg }
 // error line in the log (SPEC 5.6, 8.7). retry is whether a second try
 // could go otherwise: a missing image, a mod named like Foreman's helper and
 // a request the game does not take stay the same (SPEC 5.6, ADR 0033).
-// Nothing from the game's file is logged (SPEC 14.1).
+// Nothing from the result file is logged (SPEC 14.1).
 func (s *server) runFailure(r *http.Request, req game.PreviewRequest, err error, what string, m failureMsgs) (msg i18n.Msg, retry bool) {
 	version := req.GameVersion
 	pf, failure := errors.AsType[*game.PreviewError](err)

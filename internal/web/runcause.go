@@ -2,7 +2,6 @@ package web
 
 import (
 	"cmp"
-	"slices"
 	"strings"
 
 	"github.com/toddawhittaker/foreman/internal/game"
@@ -22,19 +21,24 @@ type runCause struct {
 	Kind string
 	// Mod is the mod whose error stopped the game, or for a clash the mod
 	// that removed what another needs or that declares Other incompatible;
-	// nil when the output names none of the world's mods.
+	// nil when the output names none of the world's own mods.
 	Mod *world.InstalledMod
 	// Other is the second mod of a clash, when the output names it and the
-	// world has it.
+	// world has it, built in or not.
 	Other *world.InstalledMod
+	// OtherNamed says the output names a second mod of a clash, whether or
+	// not the world has it: then Mod declares another mod incompatible,
+	// rather than removing what another needs.
+	OtherNamed bool
 	// Said is the game's error line, masked and cut by the game package
 	// (SPEC 14.8); the templates escape it.
 	Said string
 }
 
-// readRunCause reads err's failed run against the world's installed mods;
-// ok is false when err is not a run the game failed, out of memory
-// included, so the caller keeps its own words.
+// readRunCause reads err's failed run against the world's installed mods,
+// matched as game.WorldCrashMods matches them; ok is false when err is not
+// a run the game failed, out of memory included, so the caller keeps its
+// own words.
 func readRunCause(installed []world.InstalledMod, err error) (c runCause, ok bool) {
 	// One-off runs get none of the world's server settings or its RCON
 	// password, so there is no secret of the world for the game to print;
@@ -43,40 +47,15 @@ func readRunCause(installed []world.InstalledMod, err error) (c runCause, ok boo
 	if !ok {
 		return runCause{}, false
 	}
-	c = runCause{Kind: r.Kind, Said: r.Said}
-	if m, found := worldModNamed(installed, r.Mod); found {
-		c.Mod = &m
-	} else if r.Kind == crashreasons.ModError || r.Kind == "" {
-		// A control-stage error names its mod by title and version only,
-		// and an error the catalogue does not know may still give a path
-		// into a mod's files.
-		if m, found := crashedWorldMod(installed, err); found {
-			c.Mod = &m
-		}
-	}
-	if r.OtherMod != "" && c.Mod != nil {
-		o, found := worldModNamed(installed, r.OtherMod)
-		if !found || o.Name == c.Mod.Name {
-			// Naming one mod of the two would say a different clash: the
-			// mod the game names first declares the second incompatible.
-			c.Mod = nil
-		} else {
-			c.Other = &o
-		}
+	c = runCause{Kind: r.Kind, Said: r.Said, OtherNamed: r.OtherMod != ""}
+	c.Mod, c.Other = game.WorldCrashMods(r, installed)
+	if c.Mod == nil && (r.Kind == crashreasons.ModError || r.Kind == "") {
+		// An error in a mod's event, or one the catalogue does not know,
+		// may still name its mod on the event line or by a path into its
+		// files.
+		c.Mod = crashedWorldMod(installed, err)
 	}
 	return c, true
-}
-
-// worldModNamed is the world's own mod (not a built-in one) called name.
-func worldModNamed(installed []world.InstalledMod, name string) (world.InstalledMod, bool) {
-	if name == "" {
-		return world.InstalledMod{}, false
-	}
-	i := slices.IndexFunc(installed, func(m world.InstalledMod) bool { return m.Name == name && !m.BuiltIn })
-	if i < 0 {
-		return world.InstalledMod{}, false
-	}
-	return installed[i], true
 }
 
 // modTitle is how a page names an installed mod: its title, else its name.
@@ -94,6 +73,8 @@ func (c runCause) msg(id string) i18n.Msg {
 		switch {
 		case c.Kind == crashreasons.ModConflict && c.Other != nil:
 			return i18n.M("server.run.mod_conflict_with", "mod", modTitle(c.Mod), "other", modTitle(c.Other), "mods", mods)
+		case c.Kind == crashreasons.ModConflict && c.OtherNamed:
+			return i18n.M("server.run.mod_conflict_other", "mod", modTitle(c.Mod), "mods", mods)
 		case c.Kind == crashreasons.ModConflict:
 			return i18n.M("server.run.mod_conflict", "mod", modTitle(c.Mod), "mods", mods)
 		}
@@ -101,7 +82,7 @@ func (c runCause) msg(id string) i18n.Msg {
 	}
 	// The plain words never name a mod: no mod the output names is the
 	// world's.
-	kind := crashCause(game.LoadReason{Kind: c.Kind})
+	kind := crashCause(game.LoadReason{Kind: c.Kind}, nil)
 	said := c.said()
 	switch {
 	case kind.IsZero():
