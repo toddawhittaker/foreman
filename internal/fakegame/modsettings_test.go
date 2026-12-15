@@ -142,7 +142,7 @@ func TestModSettingsRunFailureModes(t *testing.T) {
 		{fakegame.PreviewOOM, "exited", 137, true},
 		{fakegame.PreviewHangs, "running", 0, false}, // the run's time limit stops it
 		{fakegame.PreviewFails, "exited", 1, false},
-		{fakegame.PreviewModCrash, "exited", 1, false}, // its log names the mod (issue 965)
+		{fakegame.PreviewModCrash, "exited", 1, false},    // its log names the mod (issue 965)
 		{fakegame.PreviewModConflict, "exited", 1, false}, // its log names the mod that removed a technology
 	} {
 		t.Run(string(tc.mode), func(t *testing.T) {

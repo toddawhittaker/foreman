@@ -212,10 +212,7 @@ func TestCrashCauseNamesAClash(t *testing.T) {
 }
 
 // failingRuns is a previewer whose every run fails with err.
-type failingRuns struct {
-	fakePreviewer
-	err error
-}
+type failingRuns struct{ err error }
 
 func (f *failingRuns) Preview(context.Context, game.PreviewRequest) ([]game.PNG, error) {
 	return nil, f.err
