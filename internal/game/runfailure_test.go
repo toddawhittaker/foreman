@@ -293,9 +293,9 @@ func TestSaidTakesAReasonOnlyForOneMod(t *testing.T) {
 // SPEC 14.8: a secret is masked whether it holds a hidden character itself
 // or a mod's text splits it with one.
 func TestSaidMasksSecretsAroundHiddenCharacters(t *testing.T) {
-	joined := secret.New("pass‍word")
+	joined := secret.New("pass\u200dword")
 	plain := secret.New("hunter2")
-	line := "Error Util.cpp:81: Failed to load mod \"a\": __a__/data.lua:1: pass‍word hun​ter2"
+	line := "Error Util.cpp:81: Failed to load mod \"a\": __a__/data.lua:1: pass\u200dword hun\u200bter2"
 	r, ok := RunFailureReason(&PreviewError{ExitCode: 1, ErrorLine: line}, joined, plain)
 	if !ok {
 		t.Fatal("not a game failure")
