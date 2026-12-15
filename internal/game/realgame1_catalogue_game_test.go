@@ -14,6 +14,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -68,6 +69,35 @@ func (e *gameEnv) runCatalogue(t *testing.T, tag, fixture, version string) {
 		}
 	}
 
+	// putTestdataMod installs one of the mods in testdata/mods, made for
+	// this line (testdata README, 11).
+	putTestdataMod := func(t *testing.T, id, name string) {
+		t.Helper()
+		dir := filepath.Join("testdata", "mods", name)
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files := map[string]string{}
+		for _, en := range entries {
+			b, err := os.ReadFile(filepath.Join(dir, en.Name())) //nolint:gosec // a fixed test fixture
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[en.Name()] = strings.ReplaceAll(string(b), "FACTORIO_LINE", line)
+		}
+		if err := os.WriteFile(e.modsPath(id, name+"_1.0.0.zip"), zipOfFiles(t, name, "1.0.0", files), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// wantClash checks a failed start names a clash between the mods given.
+	wantClash := func(t *testing.T, se *StartError, mod, other string) {
+		t.Helper()
+		if r := se.Reason; r.Kind != crashreasons.ModConflict || r.Mod != mod || r.OtherMod != other {
+			t.Errorf("kind %q mod %q other %q, want %q %q %q", r.Kind, r.Mod, r.OtherMod, crashreasons.ModConflict, mod, other)
+		}
+	}
+
 	t.Run("a mod's own error", func(t *testing.T) {
 		id := e.newWorld(t, tag, version, "moderror", fixture, saves)
 		putMod(t, id, "brokenlua", map[string]string{"data.lua": `error("deliberate failure for the catalogue")` + "\n"})
@@ -95,6 +125,33 @@ func (e *gameEnv) runCatalogue(t *testing.T, tag, fixture, version string) {
 		if se := startFails(t, id); se.Reason.Kind != crashreasons.ModMissingDependency {
 			t.Errorf("kind %q, want %q", se.Reason.Kind, crashreasons.ModMissingDependency)
 		}
+	})
+
+	t.Run("conflict", func(t *testing.T) {
+		// fmremover deletes a technology fmneeder's other technology needs.
+		id := e.newWorld(t, tag, version, "conflict", fixture, saves)
+		putTestdataMod(t, id, "fmneeder")
+		putTestdataMod(t, id, "fmremover")
+		wantClash(t, startFails(t, id), "fmremover", "")
+	})
+
+	t.Run("incompatible", func(t *testing.T) {
+		// fmexcl declares fmneeder incompatible, and both are installed.
+		id := e.newWorld(t, tag, version, "incompatible", fixture, saves)
+		putTestdataMod(t, id, "fmneeder")
+		putTestdataMod(t, id, "fmexcl")
+		if line == "1.1" {
+			// 1.1 leaves fmexcl out without a word and starts (testdata
+			// README, 11).
+			if err := c.Start(ctx, id, admin, StartOptions{}); err != nil {
+				t.Fatalf("1.1 did not start without the mod: %v", err)
+			}
+			if err := c.ForceStop(ctx, id, admin); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+		wantClash(t, startFails(t, id), "fmexcl", "fmneeder")
 	})
 
 	t.Run("a save the game cannot read", func(t *testing.T) {

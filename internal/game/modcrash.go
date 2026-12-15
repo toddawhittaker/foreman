@@ -36,8 +36,8 @@ var notWorldMods = []string{"core", "base", modsettingsmod.ModName}
 // failed in the game (SPEC 5.6, 8.7): in a control-stage error, the mod of
 // the event line next to the error line; otherwise the first path into a
 // mod in the game's first error line; otherwise, in a data-stage error, the
-// mod that removed a prototype another needs, or the mod the game failed to
-// load. A traceback lists the frames that led
+// mod that removed a prototype another needs, or the mod whose own error the
+// line gives. A traceback lists the frames that led
 // there, library mods among them, so it never names the mod. The name is
 // empty when the error is not a game failure or names no mod of the world. A
 // name is what the log says: the caller checks it is one of the world's mods
@@ -55,10 +55,14 @@ func CrashedMod(err error) string {
 			return m[1]
 		}
 	}
-	for _, re := range []*regexp.Regexp{removedByRE, modLoadFailedName} {
-		if m := re.FindStringSubmatch(pe.ErrorLine); m != nil && !slices.Contains(notWorldMods, m[1]) {
-			return m[1]
-		}
+	if m := removedByRE.FindStringSubmatch(pe.ErrorLine); m != nil && !slices.Contains(notWorldMods, m[1]) {
+		return m[1]
+	}
+	// Only a mod's own data-stage error: a message whose reason is on the
+	// lines under it may be a missing dependency, whose fix is to install
+	// it, not to remove the mod that needs it.
+	if m := modLoadFailed.FindStringSubmatch(pe.ErrorLine); m != nil && m[2] != "" && !slices.Contains(notWorldMods, m[1]) {
+		return m[1]
 	}
 	return ""
 }
@@ -88,9 +92,11 @@ func CrashedModTitle(err error) (title, version string) {
 // (SPEC 14.8). ok is false when err is not a run the game failed, out of
 // memory included, which keeps its own wording.
 //
-// The mod names are what the game's output says, which a mod's own code can
-// shape (SPEC 14.1, 14.6): a page shows one only after matching it to one of
-// the world's installed mods, and escapes Said.
+// Everything here is what the game's output says, and a mod's own code can
+// print lines that look like the game's error (SPEC 14.1, 14.6). A name
+// that matches one of the world's installed mods means that mod exists, not
+// that it is at fault, so a page words the reason as what the game
+// reported, and escapes Said.
 func RunFailureReason(err error, secrets ...secret.Secret) (r LoadReason, ok bool) {
 	pe := gameFailure(err)
 	if pe == nil {
