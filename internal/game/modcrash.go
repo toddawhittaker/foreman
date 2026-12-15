@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	modsettingsmod "github.com/toddawhittaker/foreman/internal/game/modsettings"
+	"github.com/toddawhittaker/foreman/internal/secret"
 )
 
 // modPathRE is a path into a mod in the game's log, "__<mod>__/", as an
@@ -21,6 +22,12 @@ var eventLineRE = regexp.MustCompile(`^Error while running event ([A-Za-z0-9][A-
 // non-recoverable error."
 var nonRecoverableRE = regexp.MustCompile(`The mod (.+) \(([^()\s]+)\) caused a non-recoverable error`)
 
+// removedByRE is the data-stage error of a prototype one mod removed while
+// another still needs it, which names the mod that removed it: "<type> with
+// name '<prototype>' does not exist. It was removed by <mod>." The game
+// names neither the mod that needs it nor the mod that added it.
+var removedByRE = regexp.MustCompile(`with name '[^']*' does not exist\. It was removed by ([A-Za-z0-9][A-Za-z0-9 ._-]*?)\.?$`)
+
 // notWorldMods are the paths in a log that are never the world's mod at
 // fault: the game's own data and Foreman's helper mod.
 var notWorldMods = []string{"core", "base", modsettingsmod.ModName}
@@ -28,7 +35,9 @@ var notWorldMods = []string{"core", "base", modsettingsmod.ModName}
 // CrashedMod is the name of the mod the game's error names, for a run that
 // failed in the game (SPEC 5.6, 8.7): in a control-stage error, the mod of
 // the event line next to the error line; otherwise the first path into a
-// mod in the game's first error line. A traceback lists the frames that led
+// mod in the game's first error line; otherwise, in a data-stage error, the
+// mod that removed a prototype another needs, or the mod the game failed to
+// load. A traceback lists the frames that led
 // there, library mods among them, so it never names the mod. The name is
 // empty when the error is not a game failure or names no mod of the world. A
 // name is what the log says: the caller checks it is one of the world's mods
@@ -43,6 +52,11 @@ func CrashedMod(err error) string {
 	}
 	for _, m := range modPathRE.FindAllStringSubmatch(pe.ErrorLine, -1) {
 		if !slices.Contains(notWorldMods, m[1]) {
+			return m[1]
+		}
+	}
+	for _, re := range []*regexp.Regexp{removedByRE, modLoadFailedName} {
+		if m := re.FindStringSubmatch(pe.ErrorLine); m != nil && !slices.Contains(notWorldMods, m[1]) {
 			return m[1]
 		}
 	}
@@ -63,6 +77,33 @@ func CrashedModTitle(err error) (title, version string) {
 		return m[1], m[2]
 	}
 	return "", ""
+}
+
+// RunFailureReason reads a failed one-off game run (the map preview, the
+// resource count, territories, chart, planets and mod settings runs, SPEC
+// 5.6 and 9.6) the way a failed start reads the game's log (SPEC 8.7), so a
+// page can word both alike: the catalogue's Kind or "", the mod or mods the
+// lines name, and Said, the game's error line. Everything is masked with
+// secrets and any printed secret command, then cut, as a start's reason is
+// (SPEC 14.8). ok is false when err is not a run the game failed, out of
+// memory included, which keeps its own wording.
+//
+// The mod names are what the game's output says, which a mod's own code can
+// shape (SPEC 14.1, 14.6): a page shows one only after matching it to one of
+// the world's installed mods, and escapes Said.
+func RunFailureReason(err error, secrets ...secret.Secret) (r LoadReason, ok bool) {
+	pe := gameFailure(err)
+	if pe == nil {
+		return LoadReason{}, false
+	}
+	var f loadFailure
+	if pe.ErrorLine != "" {
+		f.add(pe.ErrorLine)
+	}
+	for _, b := range pe.Bullets {
+		f.add(b)
+	}
+	return f.reason(func(s string) string { return Redact(maskSecretCommand(s), secrets...) }), true
 }
 
 // gameFailure is err's failed run, or nil when err is not a run the game

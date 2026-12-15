@@ -223,3 +223,29 @@ func TestEntriesIsACopy(t *testing.T) {
 		t.Error("a caller changed the catalogue")
 	}
 }
+
+// SPEC 8.7: a data-stage clash between two mods is its own reason, on every
+// line the real game prints it: one mod removed a prototype another needs,
+// or a mod declared another it cannot run with.
+func TestModConflictIsNamed(t *testing.T) {
+	for _, fx := range []string{
+		"1.1.110/run-mod-conflict.log", "2.0.77/run-mod-conflict.log", "2.1.24/run-mod-conflict.log",
+		"1.1.110/modsettings-mod-conflict.log", "2.0.77/modsettings-mod-conflict.log", "2.1.24/modsettings-mod-conflict.log",
+		"2.0.77/run-mod-incompatible.log", "2.1.24/run-mod-incompatible.log",
+		"2.0.77/modsettings-mod-incompatible.log", "2.1.24/modsettings-mod-incompatible.log",
+	} {
+		if got := logReason(readLines(t, fx)); got != ModConflict {
+			t.Errorf("%s: named %q, want %q", fx, got, ModConflict)
+		}
+	}
+	// 1.1 drops a mod that declares another incompatible and starts.
+	for _, fx := range []string{"1.1.110/run-mod-incompatible.log", "1.1.110/modsettings-mod-incompatible.log"} {
+		if got := logReason(readLines(t, fx)); got != "" {
+			t.Errorf("%s: named %q, want unknown", fx, got)
+		}
+	}
+	// The same message from another world on 2.1.25.
+	if got := Line("Error in assignID: technology with name 'aai-loader' does not exist. It was removed by aai-loaders-sane."); got != ModConflict {
+		t.Errorf("the reported line was named %q", got)
+	}
+}

@@ -467,3 +467,60 @@ just stops; it has no line about memory. Under `--restart unless-stopped`
 (2.1.24, `oom-state.txt`) Docker restarts it (8 restarts in 30 s); while a
 restarted attempt is running, `OOMKilled` reads false again, and it is true
 again after the next kill and after `docker stop`.
+
+## 11. Data-stage mod failures
+
+Captured on 2026-12-15 with Docker 29.9.3 from the three pinned images
+above (2.1.25 is not pinned, so 2.1.24 stands for 2.1). The test mods'
+sources are in `mods/`, and `mods/capture.sh` is the script that ran each
+case; it sets each mod's `factorio_version` to the image's line. Each case
+was run twice per version:
+
+- `run-mod-<case>.log`: a server start as Foreman makes it (SPEC 4.3): a
+  save made first with `--create`, then `--start-server-load-latest` with
+  the RCON password read from a file, under `docker logs -t`. The password
+  was random per run and is absent from every file; the game prints it as
+  `<private>`.
+- `modsettings-mod-<case>.log`: a mod-settings run as Foreman makes it
+  (SPEC 9.6, 14.3): the work folder at `/out` with its `config.ini`, the
+  case's mods beside Foreman's own control mod (`foreman-modsettings`,
+  from `internal/game/modsettings/`, with an optional dependency on each),
+  `--create` with a seed, no network, a read-only root and a tmpfs write
+  folder. Plain `docker logs`, as Foreman reads a one-off run, so these
+  lines carry no Docker time.
+
+The cases:
+
+- `conflict`: `fmneeder` adds two technologies, the second needing the
+  first; `fmremover`'s `data-final-fixes.lua` deletes the first. All three
+  versions exit 1 after every data stage has run:
+
+  ```
+  Error Util.cpp:NN: Error in assignID: technology with name 'fmneeder-base' does not exist. It was removed by fmremover.
+
+  At ROOT.technology.fmneeder-next.prerequisites[0]
+
+  Source: fmneeder-next (technology).
+  ```
+
+  The `At ROOT...` line is 2.1.24's alone; 2.0.77 and 1.1.110 print only
+  the `Source:` line. The game names the mod that removed the prototype,
+  never the mod that needs it or added it: `Source:` names the prototype.
+  No `Modifications:` line was printed, also when `fmremover` changed the
+  needing technology too (tried on 2.1.24, not kept).
+- `incompatible`: `fmexcl` declares `! fmneeder`, and both are installed.
+  2.0.77 and 2.1.24 exit 1 before any data stage (the first line has a
+  trailing space; the bullets are U+2022):
+
+  ```
+  Error Util.cpp:NN: Failed to load mod "fmexcl": 
+  • fmexcl
+      • Incompatible with fmneeder
+  ```
+
+  **1.1.110 differs**: it leaves `fmexcl` out without a word and starts, as
+  it does with a missing dependency. Its two files show that; the start ran
+  until the script's two-minute limit stopped it.
+- `lua-error`: `fmbrokenlua`'s `data.lua` calls `error(...)`. Only the
+  mod-settings run was captured; the start of the same failure is
+  `run-mod-lua-error.log` (section 10), with the mod named `brokenlua`.

@@ -14,9 +14,12 @@ import (
 // Reasons the catalogue names from text.
 const (
 	ModMissingDependency = "mod-missing-dependency"
-	ModError             = "mod-error"
-	SaveUnreadable       = "save-unreadable"
-	PortInUse            = "port-in-use"
+	// ModConflict is one mod that removed or changed something another
+	// needs, or that declares another it cannot run with.
+	ModConflict    = "mod-conflict"
+	ModError       = "mod-error"
+	SaveUnreadable = "save-unreadable"
+	PortInUse      = "port-in-use"
 )
 
 // Reasons named without a pattern.
