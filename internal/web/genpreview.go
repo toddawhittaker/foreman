@@ -267,7 +267,7 @@ func (s *server) handleGeneratePreview(w http.ResponseWriter, r *http.Request, u
 		}
 	} else {
 		view.Token = ""
-		view.Error = s.previewFailure(r, req.GameVersion, err)
+		view.Error = s.previewFailure(r, req, err)
 		view.ImageMissing = errors.Is(err, game.ErrPreviewImageMissing)
 	}
 	// Without script the territories are read here, after the pictures; with
@@ -430,8 +430,8 @@ var previewMsgs = failureMsgs{
 
 // previewFailure words why a preview made no pictures, and logs what is
 // Foreman's fault.
-func (s *server) previewFailure(r *http.Request, version string, err error) i18n.Msg {
-	msg, _ := s.runFailure(r, version, err, "map preview", previewMsgs)
+func (s *server) previewFailure(r *http.Request, req game.PreviewRequest, err error) i18n.Msg {
+	msg, _ := s.runFailure(r, req, err, "map preview", previewMsgs)
 	return msg
 }
 

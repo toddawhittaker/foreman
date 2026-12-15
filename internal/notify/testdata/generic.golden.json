@@ -26,7 +26,7 @@
     "id": "main-base",
     "name": "Main base"
   },
-  "text": "Main base: the server crashed.",
+  "text": "Main base: the server crashed: the save could not be read.",
   "reason": "save-unreadable"
 }
 {

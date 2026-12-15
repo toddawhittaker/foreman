@@ -32,7 +32,7 @@
 {{- if not .RunError.IsZero}}
 <section class="panel" aria-labelledby="mod-settings-heading">
   <h2 id="mod-settings-heading">{{t "mods.settings.edit.heading"}}</h2>
-  {{template "message-open" (message "error" (msg .RunError) "id" "mod-settings-error")}}
+  {{template "message-open" (message "error" (msgHTML .RunError) "id" "mod-settings-error")}}
     {{- /* Offer only what the world has: no file means nothing to download. */}}
     <p>{{if .HasFile}}{{tHTML "mods.settings.edit.run.fallback" "file" (code .SettingsFile)}}{{else}}{{tHTML "mods.settings.edit.run.fallback_upload" "file" (code .SettingsFile)}}{{end}}</p>
     <div class="actions">

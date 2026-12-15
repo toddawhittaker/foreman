@@ -567,3 +567,32 @@ test("closing the large view ends its download's preparation, and later download
   await zip(page).click();
   await download;
 });
+
+// SPEC 5.6, 8.7: a planet whose count the game failed keeps the reply's own
+// words in the large view's preparation, its link to the world's Mods tab
+// still a link.
+test("in the large view a failed count keeps the reply's Mods tab link", async ({ page }) => {
+  const asked: string[] = [];
+  await threeDrawn(page, asked);
+  await section(page).getByRole("link", { name: /opens the large view/ }).click();
+  const view = page.locator("#large-view");
+  await expect(view).toBeVisible();
+  // The reply as the server words a clash the game reported.
+  const reply = `<div id="resource-reply"><div class="resource-result"><div class="message message--error"><p><strong>Error:</strong> `
+    + `The game could not count the resources. Factorio reports that the mod <span class="ident" translate="no">Fake planet</span> removed something another mod needs. `
+    + `Disable <span class="ident" translate="no">Fake planet</span> or the mod that needs it on the world's <a href="/worlds/w1/mods">Mods tab</a>.</p></div></div></div>`;
+  // Set before Nauvis is shown, so the view's own count fails too.
+  await page.route(resourceURL, (r) => r.fulfill({ status: 200, contentType: "text/html", body: reply }));
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator("#large-title")).toHaveText("Nauvis");
+  await view.getByRole("checkbox", { name: "Show resource amounts" }).check();
+  await expect(page.locator("#large-amounts-toast")).toContainText("Factorio reports");
+  await page.locator("#large-download").click();
+  const failed = view.locator(".download-prep .message");
+  await expect(failed).toHaveText(/^Error: The download stopped at Nauvis\. The game could not count the resources\. Factorio reports that the mod Fake planet removed/);
+  await expect(failed.getByRole("link", { name: "Mods tab", exact: true })).toHaveAttribute("href", "/worlds/w1/mods");
+  await expect(failed.locator('[translate="no"]').first()).toHaveText("Fake planet");
+  await checkPage(page);
+  await page.unroute(resourceURL);
+});

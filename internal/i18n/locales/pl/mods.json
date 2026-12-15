@@ -209,6 +209,7 @@
   "mods.settings.edit.run.too_big": "Modyfikacji tego świata jest zbyt wiele lub są zbyt duże, aby Foreman mógł tutaj odczytać ich ustawienia.",
   "mods.settings.edit.run.bad_output": "Gra nie podała ustawień modyfikacji w formie, którą Foreman potrafi odczytać.",
   "mods.settings.edit.run.failed": "Nie udało się odczytać ustawień modyfikacji.",
+  "mods.settings.edit.run.game_failed": "Gra zatrzymała się podczas odczytu ustawień modyfikacji.",
   "mods.settings.edit.run.fallback": "Nadal można pobrać plik {file}, zmienić go we własnej grze i przesłać.",
   "mods.settings.edit.run.fallback_upload": "Nadal można przesłać plik {file} z własnej gry.",
   "mods.settings.edit.err.range": "Wartość ustawienia {setting} musi wynosić od {min} do {max}.",

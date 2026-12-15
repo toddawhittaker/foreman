@@ -151,7 +151,7 @@
       <div class="actions"><button type="submit" class="button" form="preview-image-pull" id="preview-image-download">{{t "server.action.download"}}</button></div>
     {{template "message-close"}}
     {{- else}}
-    {{template "message" (message "error" (msg .Error))}}
+    {{template "message" (message "error" (msgHTML .Error))}}
     {{- end}}
   </section>
   {{- else}}{{if .CanPreview}}
@@ -325,7 +325,7 @@
   </ul>
   <p><button type="button" class="button" id="preview-chart-back">{{t "mapgen.chart.back"}}</button></p>
   {{- else}}
-  {{template "message" (message "error" (msg .Error))}}
+  {{template "message" (message "error" (msgHTML .Error))}}
   {{- end}}{{end}}
 </div>
 {{- end}}
@@ -358,7 +358,7 @@
      of the smallest fluid spots the count left out, if any (SPEC 5.6). Takes ResourceView. */}}
 {{define "resource-result" -}}
 {{- if not .Error.IsZero}}
-{{template "message-open" (message "error" (msg .Error))}}
+{{template "message-open" (message "error" (msgHTML .Error))}}
   {{- if .Retry}}
   <p><button type="button" class="button" data-resource-retry>{{t "worlds.generate.resources.retry"}}</button></p>
   {{- end}}
@@ -405,7 +405,7 @@
 {{- if .Error.IsZero}}
 <p class="territory-counts visually-hidden">{{.Counts}}</p>
 {{- else}}
-{{template "message-open" (message "error" (msg .Error))}}
+{{template "message-open" (message "error" (msgHTML .Error))}}
   {{- if .Retry}}
   <p class="js-only"><button type="button" class="button" data-territory-retry>{{t "worlds.generate.territories.retry"}}</button></p>
   {{- end}}

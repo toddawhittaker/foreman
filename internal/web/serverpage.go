@@ -111,6 +111,10 @@ type ServerPage struct {
 	// 8.15), when HaveSavePlayers; a view that could not be read is left out.
 	SavePlayers     game.SavePlayersView
 	HaveSavePlayers bool
+	// CrashMods is the world's installed mods, read only while the crash
+	// names a mod, so CrashCause names it only when it is the world's (SPEC
+	// 8.7, 14.6).
+	CrashMods []world.InstalledMod
 }
 
 // navPage marks a nav item as the page itself rather than a page inside its

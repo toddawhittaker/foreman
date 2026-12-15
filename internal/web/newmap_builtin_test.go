@@ -51,19 +51,21 @@ func TestBuiltinFailure(t *testing.T) {
 		{"no wrap", "newmap.builtin.failed", "", errors.New("x")},
 	}
 	for _, tc := range cases {
-		why, fix := builtinFailure(installed, "w1", tc.err)
-		if why.Key != tc.key {
-			t.Errorf("%s: key %q, want %q", tc.name, why.Key, tc.key)
+		why, fixes, failed := builtinFailure(installed, "w1", tc.err)
+		// A failed run's sentence may be followed by Factorio's line.
+		if !wantKey(why, tc.key) || !failed {
+			t.Errorf("%s: key %+v (failed %v), want %q", tc.name, why, failed, tc.key)
 		}
 		if tc.mod == "" {
-			if fix != nil {
-				t.Errorf("%s: a fix %+v", tc.name, fix)
+			if fixes != nil {
+				t.Errorf("%s: a fix %+v", tc.name, fixes)
 			}
 			continue
 		}
-		if fix == nil || fix.Label.Key != "mods.flag.fix_remove" {
-			t.Fatalf("%s: fix %+v", tc.name, fix)
+		if len(fixes) != 1 || fixes[0].Label.Key != "mods.flag.fix_remove" {
+			t.Fatalf("%s: fixes %+v", tc.name, fixes)
 		}
+		fix := fixes[0]
 		name := map[string]string{"Even Distribution": "even-distribution", "untitled": "untitled"}[tc.mod]
 		if want := kindPlanPath("w1", mods.KindRemove, name); fix.Path != want {
 			t.Errorf("%s: path %q, want %q", tc.name, fix.Path, want)

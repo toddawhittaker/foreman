@@ -1,4 +1,5 @@
 {
+  "crash.kind.mod_conflict": "4a596ceb",
   "crash.kind.mod_error": "0713214a",
   "crash.kind.mod_error_named": "f0a7389a",
   "crash.kind.mod_missing_dependency": "45df8216",

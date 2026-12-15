@@ -287,3 +287,47 @@ test.describe("step 3's Remove over plain HTTP", () => {
     expect(errors, "no page errors after Back").toEqual([]);
   });
 });
+
+// SPEC 5.6, 8.7: when the game stops on a clash between the world's mods,
+// the planet list offers to remove the mod Factorio names, and the map
+// preview names it after its own sentence, with the world's Mods tab linked.
+test("a clash between mods is named on the planet list and the map preview", async ({ page, foreman, fakeGame }) => {
+  await createAdmin(page);
+  seedWorld(foreman);
+  await fakeGame!.call("/image", { ref: image21, on: true });
+  const id = await openNewMap(page, { name: "Clashing" });
+  await fakeGame!.call("/preview-mode", { mode: "mod-conflict" });
+  addFakePlanet(foreman.dataDir, id);
+  await page.goto(newMapPath(id));
+  const warning = page.locator("#newmap-builtin");
+  await expect(warning).toContainText("Factorio reports that Fake planet removed something another mod needs", { timeout: 60_000 });
+  await expect(page.locator("#newmap-builtin-remove")).toHaveText("Remove Fake planet");
+  await page.locator("#preview-button").click();
+  const box = page.locator("#preview .message--error");
+  await expect(box).toContainText("The game could not make the map preview.", { timeout: 60_000 });
+  await expect(box).toContainText("Factorio reports that the mod Fake planet removed something another mod needs.");
+  await expect(box.getByRole("link", { name: "Mods tab", exact: true })).toHaveAttribute("href", `/worlds/${id}/mods`);
+  await checkPage(page);
+});
+
+// SPEC 5.6, 17.4: at a phone's width, Factorio's own line, which names no
+// mod and may hold a long path with no break in it, wraps inside the map
+// preview's error, so the page never scrolls sideways.
+test.describe("at 320 px", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test("a long line Factorio said wraps on the map preview", async ({ page, foreman, fakeGame }) => {
+    await createAdmin(page);
+    seedWorld(foreman);
+    await fakeGame!.call("/image", { ref: image21, on: true });
+    await openNewMap(page, { name: "Narrow" });
+    await fakeGame!.call("/preview-mode", { mode: "long-line" });
+    await page.locator("#preview-button").click();
+    const box = page.locator("#preview .message--error");
+    await expect(box).toContainText("The game could not make the map preview.", { timeout: 60_000 });
+    await expect(box).toContainText("Factorio said: the fake game could not read");
+    await expect(box).toContainText("a-folder-name-with-no-break/a-folder-name-with-no-break/");
+    await expect(box.getByRole("link", { name: "Mods tab" })).toHaveCount(0);
+    await checkPage(page);
+  });
+});

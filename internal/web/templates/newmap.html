@@ -50,7 +50,7 @@
 {{template "message-open" (message "warning" (msgHTML .Builtin) "id" "newmap-builtin")}}
   {{- if .BuiltinFailed}}
   <div class="actions">
-    {{- with .BuiltinFix}}<a href="{{.Path}}" id="newmap-builtin-remove"{{if .Plan}}{{template "plan-link-attrs" .Path}}{{end}}>{{msgHTML .Label}}</a>{{end -}}
+    {{- range $i, $fix := .BuiltinFixes}}<a href="{{.Path}}" id="newmap-builtin-remove{{if $i}}-other{{end}}"{{if .Plan}}{{template "plan-link-attrs" .Path}}{{end}}>{{msgHTML .Label}}</a>{{end -}}
     <a href="{{.ModsPath}}" id="newmap-builtin-mods">{{t "newmap.link.mods"}}</a></div>
   {{- end}}
 {{template "message-close"}}
