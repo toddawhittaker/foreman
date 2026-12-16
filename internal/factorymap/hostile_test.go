@@ -479,6 +479,11 @@ func TestHostileTooManyEntitiesStops(t *testing.T) {
 	if err == nil {
 		t.Fatalf("DrawOverlay accepted %d entities, past the %d limit", MaxEntities+1, MaxEntities)
 	}
+	// Any other error, such as a line cut in half, would stop it before
+	// the limit and prove nothing about it.
+	if want := fmt.Sprintf("more than %d entities", MaxEntities); !strings.Contains(err.Error(), want) {
+		t.Fatalf("DrawOverlay stopped with %q, want the %q error", err, want)
+	}
 	r := &boundedReader{prefix: []byte(`["transport-belt"]` + "\n"), filler: ' ', limit: MaxOutputBytes}
 	if _, err := hostileDrawOverlay(t, r, s); err == nil {
 		t.Error("DrawOverlay accepted an endless entity file")
