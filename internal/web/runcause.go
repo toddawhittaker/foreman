@@ -2,7 +2,6 @@ package web
 
 import (
 	"cmp"
-	"strings"
 
 	"github.com/toddawhittaker/foreman/internal/game"
 	"github.com/toddawhittaker/foreman/internal/game/crashreasons"
@@ -77,7 +76,7 @@ func (c runCause) msg(id string) i18n.Msg {
 	// The plain words never name a mod: no mod the output names is the
 	// world's.
 	kind := crashCause(game.LoadReason{Kind: c.Kind}, nil)
-	said := c.said()
+	said := saidMsg(c.Said)
 	switch {
 	case kind.IsZero():
 		return said
@@ -85,14 +84,6 @@ func (c runCause) msg(id string) i18n.Msg {
 		return kind
 	}
 	return join(kind, said)
-}
-
-// said is "Factorio said: <line>.", or zero when the game said nothing.
-func (c runCause) said() i18n.Msg {
-	if c.Said == "" {
-		return i18n.Msg{}
-	}
-	return i18n.M("server.run.said", "said", i18n.Game(strings.TrimSuffix(c.Said, ".")))
 }
 
 // runLogAttrs are the game's reason and error line for Foreman's log, so
