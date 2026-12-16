@@ -2296,9 +2296,9 @@ otherwise says the reason is unknown:
   drops without a word and starts), `mod-error` (a mod that
   failed to load, or that raised the game's "The mod X (version) caused a
   non-recoverable error", which names the mod and its version) and
-  `save-unreadable` (a corrupt or unreadable save). The `mod-conflict`
+  `save-unreadable` (a corrupt or unreadable save). All the log
   patterns match only the game's own lines, so a chat line cannot set
-  that reason (8.8);
+  any of these reasons (8.8);
 - from the mods the game lists for another Factorio:
   `mods-for-other-version`;
 - from Docker's start error: `port-in-use`, only for "port is already

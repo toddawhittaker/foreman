@@ -6,7 +6,7 @@ image `ghcr.io/toddawhittaker/foreman:1.0.0`, index digest
 (`linux/amd64` and `linux/arm64`). Its attestation verifies against
 `refs/tags/v1.0.0`. Since then `main` has moved `foreman.db` to schema
 17, so going back to 1.0.0 after an upgrade means restoring a backup.
-One GitHub issue is open: #1526 (8.7, 8.8).
+No GitHub issue is open.
 
 This file holds only the current state. Wanted work lives in GitHub
 issues and history in git; each fold updates these lists in place
@@ -114,11 +114,8 @@ or working on an area.
   mod Factorio reported, or show "Factorio said: <line>" (8.7, 8.17). A
   clash between mods is `mod-conflict`. Limits: a mod can print lines that
   look like the game's error, so the page can name another installed mod;
-  the removal error never names the mod that needs the removed prototype;
-  the Server page puts "Factorio said" before the cause sentence and the
-  one-off runs put it after; and the `mod-error` and
-  `save-unreadable` patterns are still unanchored, so a chat line can set
-  those reasons (#1526, 8.8).
+  and the removal error never names the mod that needs the removed
+  prototype.
 - Webhooks skip events while Foreman is down, a `docker restart` outside
   Foreman sends a start with no stop, and a hanging target loses events
   past a queue of 20 (8.10, 8.12).
