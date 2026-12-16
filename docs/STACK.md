@@ -195,7 +195,10 @@ The engine and schema are hard to undo; the driver is cheap to swap.
 SPEC 3.1 (one container, no other service) leaves SQLite as the only
 engine. It is used through plain `database/sql` with the pure-Go
 `modernc.org/sqlite` driver, so the binary stays static, and with
-write-ahead logging (WAL) on. Migrations are numbered SQL files embedded in
+write-ahead logging (WAL) on. Every transaction begins IMMEDIATE
+(`_txlock=immediate`): one that read first and then asked for the write
+lock would fail at once with a busy error instead of waiting for the busy
+timeout. Migrations are numbered SQL files embedded in
 the binary and tracked with SQLite's `user_version`. There is no ORM
 (object-relational mapper). The schema keeps room for several worlds and
 for roles (SPEC 5.3, 12.1).

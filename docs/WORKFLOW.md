@@ -225,7 +225,7 @@ names the build image, so install exactly that version:
 
 ```sh
 curl -fsSLo /tmp/go.tgz https://go.dev/dl/go1.27.5.linux-amd64.tar.gz
-echo "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840  /tmp/go.tgz" | sha256sum -c -
+echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  /tmp/go.tgz" | sha256sum -c -
 mkdir -p ~/.local/go1.27.5 && tar -C ~/.local/go1.27.5 --strip-components=1 -xzf /tmp/go.tgz
 export PATH="$HOME/.local/go1.27.5/bin:$PATH"   # add this line to your shell profile
 ```
