@@ -491,11 +491,12 @@ func TestServerPageNamesAFailedStartsMod(t *testing.T) {
 			t.Fatal("the game never started loading")
 		}
 	}
-	// The game fails while it loads, and every restart fails too.
+	// The game fails while it loads. Restarts are held back, because a
+	// restart would log a newer failure that the start would read instead.
+	g.fake.HoldRestarts(name, true)
 	g.fake.Daemon().EmitLog(name, docker.Stderr, line)
 	if err := g.fake.Crash(name, 1, false); err != nil {
 		t.Fatal(err)
 	}
-	g.fake.SetCrashLoop(name, true)
 	g.waitPage("The mod " + ident("Broken Lua") + " stopped the game.")
 }
