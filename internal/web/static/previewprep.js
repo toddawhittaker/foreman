@@ -125,7 +125,8 @@ window.foremanPreviewPrep = (shared) => {
         const here = document.activeElement;
         const lead = here === document.body || here === p.a || block.contains(here);
         wait.hidden = true;
-        failure.querySelector("[data-prep-why]").textContent = tr("js.preview.prepare_failed", { planet: vars.planet }) + " " + why;
+        // why may hold the reply's own link, such as the world's Mods tab, which stays a link.
+        failure.querySelector("[data-prep-why]").replaceChildren(tr("js.preview.prepare_failed", { planet: vars.planet }) + " ", why);
         failure.hidden = false;
         // Named with the planet, so it differs from the count's own Try again.
         retry.textContent = tr("js.preview.prepare_retry", { planet: vars.planet });
@@ -185,7 +186,7 @@ window.foremanPreviewPrep = (shared) => {
   }
 
   // Asks the server for one result, in turn; a reply with its error message
-  // (not a note, such as a count of no patches) gives that sentence, a failed request the block's own sentence for it.
+  // (not a note, such as a count of no patches) gives that sentence, links kept, a failed request the block's own sentence for it.
   // With notKept set, a result the server did not keep is a failure too.
   async function prepAsk(to, planet, reply, found, failed, notKept, signal) {
     const body = new URLSearchParams(new FormData(formEl()));
@@ -203,11 +204,16 @@ window.foremanPreviewPrep = (shared) => {
     }
   }
 
-  // A message's sentence, without its "Error:" label.
+  // A message's sentence, without its "Error:" label, as nodes, so a link in
+  // it stays one. The reply is Foreman's own page, whose templates escaped the game's words.
   function sentence(p) {
-    const copy = p.cloneNode(true);
+    const copy = document.importNode(p, true);
     copy.querySelectorAll("strong").forEach((s) => s.remove());
-    return words(copy);
+    const first = copy.firstChild;
+    if (first && first.nodeType === Node.TEXT_NODE) first.textContent = first.textContent.trimStart();
+    const out = document.createDocumentFragment();
+    out.append(...copy.childNodes);
+    return out;
   }
 
   return { endPrep };

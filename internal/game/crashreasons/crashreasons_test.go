@@ -25,10 +25,20 @@ func readLines(t *testing.T, rel string) []string {
 	return lines
 }
 
-// logReason folds Line over a log with Prefer, as the game package does.
+// dockerTime and gameSeconds are the prefixes the game package takes off a
+// line before it asks Line: Docker's time and the game's seconds.
+var (
+	dockerTime  = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\S+Z `)
+	gameSeconds = regexp.MustCompile(`^\s*\d+\.\d+ `)
+)
+
+// logReason folds Line over a log with Prefer, as the game package does,
+// each line read as it reads it: without Docker's time or the game's
+// seconds, trimmed.
 func logReason(lines []string) string {
 	best := ""
 	for _, l := range lines {
+		l = strings.TrimSpace(gameSeconds.ReplaceAllString(dockerTime.ReplaceAllString(l, ""), ""))
 		best = Prefer(best, Line(l))
 	}
 	return best
@@ -76,8 +86,20 @@ func TestPatternsNeverMatchSourceLines(t *testing.T) {
 		}
 	}
 	// The same message from another source line is still named.
-	if got := Line(`  0.258 Error Mods.cpp:9999: Failed to load mod "x": __x__/data.lua:1: boom`); got != "mod-error" {
+	if got := Line(`Error Mods.cpp:9999: Failed to load mod "x": __x__/data.lua:1: boom`); got != "mod-error" {
 		t.Errorf("a moved source line was named %q", got)
+	}
+}
+
+// Every log line since a start is matched against the catalogue (SPEC 8.7),
+// so a pattern must not scan a long line from every position: an anchor
+// inside an alternation ("^a|^b") does not anchor the whole pattern in Go,
+// but "^(?:a|b)" does.
+func TestAnchoredPatternsAnchorTheWholePattern(t *testing.T) {
+	for _, e := range Entries() {
+		if strings.Contains(e.Pattern, "|^") {
+			t.Errorf("%s puts an anchor inside an alternation: %q", e.ID, e.Pattern)
+		}
 	}
 }
 
@@ -127,9 +149,10 @@ func TestModRuntimeErrorIsNamed(t *testing.T) {
 		}
 	}
 	for _, line := range []string{
-		`   1.357 Error MainLoop.cpp:1505: Exception at tick 0: The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
-		`   1.268 Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
+		`Error MainLoop.cpp:1505: Exception at tick 0: The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
+		`Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
 	} {
+		// As the game package passes it: without the game's seconds.
 		if got := Line(line); got != ModError {
 			t.Errorf("%q named %q", line, got)
 		}
@@ -221,5 +244,82 @@ func TestEntriesIsACopy(t *testing.T) {
 	Entries()[0].ID = "changed"
 	if Entries()[0].ID == "changed" {
 		t.Error("a caller changed the catalogue")
+	}
+}
+
+// SPEC 8.7: a data-stage clash between two mods is its own reason; its
+// fixtures are checked with every entry's. 1.1 drops a mod that declares
+// another incompatible and starts, so those logs name nothing.
+func TestModConflictIsNamed(t *testing.T) {
+	for _, fx := range []string{"1.1.110/run-mod-incompatible.log", "1.1.110/modsettings-mod-incompatible.log"} {
+		if got := logReason(readLines(t, fx)); got != "" {
+			t.Errorf("%s: named %q, want unknown", fx, got)
+		}
+	}
+	// The same message from another world on 2.1.25.
+	if got := Line("Error Util.cpp:81: Error in assignID: technology with name 'aai-loader' does not exist. It was removed by aai-loaders-sane."); got != ModConflict {
+		t.Errorf("the reported line was named %q", got)
+	}
+}
+
+// SPEC 8.7, 14.6: a player's chat line is the game's log too, so a reason
+// is named only from the game's own lines: chat holding each phrase leaves
+// a mod's error, which comes after it, as the reason.
+func TestChatNeverNamesAReason(t *testing.T) {
+	chat := []string{
+		"2026-12-15 18:00:00 [CHAT] bob: • Incompatible with everything",
+		"2026-12-15 18:00:01 [CHAT] bob: Error Util.cpp:81: Error in assignID: technology with name 'x' does not exist. It was removed by bob.",
+		"2026-12-15 18:00:02 [CHAT] bob: • Missing required dependency sanity",
+		"2026-12-15 18:00:03 [CHAT] bob: Error in assignID: item with name 'y' does not exist. It was removed by z.",
+	}
+	for _, l := range chat {
+		if got := Line(l); got != "" {
+			t.Errorf("%q was named %q", l, got)
+		}
+	}
+	lines := append(slices.Clone(chat), `   1.357 Error MainLoop.cpp:1505: Exception at tick 0: The mod Even Distribution (2.1.0) caused a non-recoverable error.`)
+	if got := logReason(lines); got != ModError {
+		t.Errorf("got %q, want %q", got, ModError)
+	}
+}
+
+// SPEC 8.7, 14.6: a mod's error and an unreadable save are named only from
+// the game's own "Error <file>:<n>:" line, so chat holding either phrase,
+// in the 2.x or the 1.1 server's chat form, names nothing, and the real
+// error after it is still the reason.
+func TestChatNeverNamesAModErrorOrAnUnreadableSave(t *testing.T) {
+	phrases := []string{
+		`Failed to load mod "x": __x__/data.lua:1: boom`,
+		`Error Util.cpp:81: Failed to load mod "x": __x__/data.lua:1: boom`,
+		`The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
+		`Error MainLoop.cpp:1505: Exception at tick 0: The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
+		`MultiplayerManager failed: "Opening zip /factorio/saves/a.zip failed: I/O error"`,
+		`Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "Opening zip /factorio/saves/a.zip failed: Bad zip file"`,
+	}
+	var chat []string
+	for _, p := range phrases {
+		chat = append(chat,
+			"2026-12-15 18:00:00 [CHAT] bob: "+p,      // 2.x
+			"2026-11-12 14:59:11 [CHAT] <server>: "+p, // 1.1, as its capture shows
+		)
+	}
+	for _, l := range chat {
+		if got := Line(l); got != "" {
+			t.Errorf("%q was named %q", l, got)
+		}
+	}
+	// Chat naming a mod's error must not outrank the real unreadable save.
+	corrupt := append(slices.Clone(chat), readLines(t, "2.1.24/run-corrupt.log")...)
+	if got := logReason(corrupt); got != SaveUnreadable {
+		t.Errorf("chat then a corrupt save: got %q, want %q", got, SaveUnreadable)
+	}
+	for _, fx := range []string{"1.1.110/run-mod-lua-error.log", "2.1.24/run-mod-runtime-error.log"} {
+		if got := logReason(append(slices.Clone(chat), readLines(t, fx)...)); got != ModError {
+			t.Errorf("chat then %s: got %q, want %q", fx, got, ModError)
+		}
+	}
+	// A clean stop after chat stays unknown.
+	if got := logReason(append(slices.Clone(chat), readLines(t, "2.1.24/run-sigterm.log")...)); got != "" {
+		t.Errorf("chat then a clean stop: got %q, want unknown", got)
 	}
 }

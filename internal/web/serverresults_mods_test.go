@@ -96,7 +96,7 @@ func TestModsFailureNamesTheModAndOffersTheNextStep(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			msg, fix := modsFailure(c.err, c.res, "Base", c.state, PathServer, true)
+			msg, fix := modsFailure(c.err, c.res, "Base", c.state, PathServer, true, nil)
 			if got := english(msg); got != c.want {
 				t.Errorf("message %q\nwant    %q", got, c.want)
 			}
@@ -225,7 +225,7 @@ func TestModsFailureTooLargeByRole(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			msg, fix := modsFailure(c.err, res, "Base", game.StateRunning, PathServer, c.admin)
+			msg, fix := modsFailure(c.err, res, "Base", game.StateRunning, PathServer, c.admin, nil)
 			if got := english(msg); got != c.want {
 				t.Errorf("message %q\nwant    %q", got, c.want)
 			}

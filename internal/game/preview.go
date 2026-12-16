@@ -106,6 +106,11 @@ type PreviewError struct {
 	// non-recoverable error and the event line sits next to it; empty
 	// otherwise. It names the mod a control-stage error is in.
 	EventLine string
+	// Bullets are the bullet lines of ErrorLine's own message, at most
+	// maxErrorBullets: the mods the game could not load and the reason
+	// under each, such as another mod one declares incompatible
+	// (RunFailureReason).
+	Bullets []string
 }
 
 func (e *PreviewError) Error() string {
@@ -581,8 +586,9 @@ func (c *Controller) runOneOff(ctx context.Context, name string, spec docker.Con
 			if cont.State.ExitCode == 0 && !cont.State.OOMKilled {
 				return nil
 			}
-			tail, errLine, eventLine := c.previewLog(id)
-			return &PreviewError{ExitCode: cont.State.ExitCode, OOM: cont.State.OOMKilled, Log: tail, ErrorLine: errLine, EventLine: eventLine}
+			pe := c.previewLog(id)
+			pe.ExitCode, pe.OOM = cont.State.ExitCode, cont.State.OOMKilled
+			return pe
 		}
 		select {
 		case <-tick.C:
@@ -656,20 +662,34 @@ func (c *Controller) oneOffHostConfigMem(dir string, memory int64) docker.HostCo
 // error to the mod author." and a blank line.
 const eventLineReach = 3
 
-// previewLog returns the end of a failed preview's output, as one line, the
-// game's first error line in all of it, and the event line next to that
-// error line when it is a mod's non-recoverable error (PreviewError).
-func (c *Controller) previewLog(id string) (tail, errLine, eventLine string) {
+// maxErrorBullets is how many bullet lines of a failed run's error message
+// are kept: two for each mod a start records (a mod and its reason), so a
+// one-off run counts as many mods made for another Factorio as a start
+// does. maxBulletText cuts each: longer than any line of the reason a page
+// shows (maxErrorLine), so the cut never ends inside what is shown, and
+// short enough that the most kept stays small.
+const (
+	maxErrorBullets = 2 * maxRecordedMods
+	maxBulletText   = 512
+)
+
+// previewLog returns what a failed preview's output says (PreviewError):
+// its end, as one line, the game's first error line in all of it, the
+// bullet lines of that line's message, and the event line next to that
+// error line when it is a mod's non-recoverable error.
+func (c *Controller) previewLog(id string) *PreviewError {
+	pe := &PreviewError{}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	s, err := c.docker.Logs(ctx, id, docker.LogOptions{})
 	if err != nil {
-		return "", "", ""
+		return pe
 	}
 	defer func() { _ = s.Close() }()
 	var lines []string
-	// reach is how many more lines may hold the event line.
-	reach := 0
+	// reach is how many more lines may hold the event line, and inMessage
+	// whether the lines read are still the error line's own message.
+	reach, inMessage := 0, false
 	for {
 		l, err := s.Next()
 		if err != nil {
@@ -677,27 +697,34 @@ func (c *Controller) previewLog(id string) (tail, errLine, eventLine string) {
 		}
 		line := strings.TrimSpace(l.Text)
 		switch {
-		case errLine == "":
+		case pe.ErrorLine == "":
 			if bare := strings.TrimSpace(secondsPrefix.ReplaceAllString(line, "")); errorLine.MatchString(bare) {
-				errLine = cut(bare, maxKeptText)
-				if nonRecoverableRE.MatchString(errLine) {
+				pe.ErrorLine, inMessage = cut(bare, maxKeptText), true
+				if nonRecoverableRE.MatchString(pe.ErrorLine) {
 					reach = eventLineReach
 				}
 			}
-		case reach > 0:
-			// The message's own lines carry no time; a timed line is the
-			// next message.
-			reach--
-			if secondsPrefix.MatchString(line) {
-				reach = 0
-			} else if eventLineRE.MatchString(line) {
-				eventLine, reach = cut(line, maxKeptText), 0
+		// The message's own lines carry no time; a timed line is the next
+		// message.
+		case !inMessage:
+		case secondsPrefix.MatchString(line):
+			inMessage = false
+		default:
+			if reach > 0 {
+				reach--
+				if eventLineRE.MatchString(line) {
+					pe.EventLine, reach = cut(line, maxKeptText), 0
+				}
+			}
+			if strings.HasPrefix(line, "•") && len(pe.Bullets) < maxErrorBullets {
+				pe.Bullets = append(pe.Bullets, cut(line, maxBulletText))
 			}
 		}
 		lines = append(lines, line)
 		lines = lines[max(0, len(lines)-5):]
 	}
-	return strings.Join(lines, " | "), errLine, eventLine
+	pe.Log = strings.Join(lines, " | ")
+	return pe
 }
 
 // removePreview kills a preview container if it still runs, then deletes it.

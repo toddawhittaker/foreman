@@ -661,6 +661,8 @@ export function makeZip(entries: Record<string, string>): Buffer {
 export interface SeedMod {
   factorio: string;
   version?: string;
+  // title is the mod's display title in info.json, its author's text.
+  title?: string;
   enabled?: boolean;
   deps?: string[];
 }
@@ -692,8 +694,8 @@ export function seedWorld(
       ...["elevated-rails", "quality", "space-age"].map((name) => ({ name, enabled: spaceAgeOn })),
     ];
     for (const [name, seed] of Object.entries(opts.mods)) {
-      const { factorio, version: modVersion = "1.0.0", enabled = true, deps } = typeof seed === "string" ? ({ factorio: seed } as SeedMod) : seed;
-      const info = JSON.stringify({ name, version: modVersion, factorio_version: factorio, ...(deps ? { dependencies: deps } : {}) });
+      const { factorio, version: modVersion = "1.0.0", title, enabled = true, deps } = typeof seed === "string" ? ({ factorio: seed } as SeedMod) : seed;
+      const info = JSON.stringify({ name, version: modVersion, ...(title ? { title } : {}), factorio_version: factorio, ...(deps ? { dependencies: deps } : {}) });
       writeFileSync(join(dir, "mods", `${name}_${modVersion}.zip`), makeZip({ [`${name}_${modVersion}/info.json`]: info }));
       list.push({ name, enabled });
     }

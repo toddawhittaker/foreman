@@ -491,6 +491,14 @@ func (s *server) serverPage(ctx context.Context, sum world.Summary, st game.Stat
 	if st.State == game.StateCrashLooping {
 		p.StartAnywaySnap = s.startAnywaySnapshot(sum.ID)
 	}
+	// The mods are read only while the crash or a failed start names a mod,
+	// which is rare, rather than for every page (SPEC 8.7).
+	if namesMod(st.Crash) {
+		p.CrashMods = s.installedMods(sum.ID)
+	}
+	if p.HaveResult && startNamesMod(p.Result.Err) {
+		p.ResultMods = s.installedMods(p.resultWorldID())
+	}
 	// Said before Start is pressed (SPEC 3.7). Only local Docker is asked;
 	// when it cannot answer, Start finds out and says so.
 	if p.CanStart() {

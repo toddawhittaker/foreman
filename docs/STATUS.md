@@ -109,6 +109,13 @@ or working on an area.
   host-wide out-of-memory kill or a fast Docker restart, or when logged
   late; the polling fallback can miss an out-of-memory kill. A change to
   `EVENTS` needs a Foreman restart (8.7).
+- A failed server start or crash and a failed one-off game run (map
+  preview, resources, territories, chart, planets, mod settings) name the
+  mod Factorio reported, or show "Factorio said: <line>" (8.7, 8.17). A
+  clash between mods is `mod-conflict`. Limits: a mod can print lines that
+  look like the game's error, so the page can name another installed mod;
+  and the removal error never names the mod that needs the removed
+  prototype.
 - Webhooks skip events while Foreman is down, a `docker restart` outside
   Foreman sends a start with no stop, and a hanging target loses events
   past a queue of 20 (8.10, 8.12).

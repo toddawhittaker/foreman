@@ -418,8 +418,9 @@
 {{- end}}
 {{- end}}
 
-{{/* The crash message, with the game's reason from its log when it gave
-     one (SPEC 8.7). The full log is on the Console page. When a later
+{{/* The crash message, then the game's reason from its log when it gave
+     one, then what Factorio said (SPEC 8.7, 8.17). The full log is on the
+     Console page. When a later
      action's result leads the page, the crash is marked as earlier. After a
      crash loop the same box offers the ways to recover (SPEC 17.9). */}}
 {{define "server-crash" -}}
@@ -428,6 +429,9 @@
     {{- if .Status.Crash.IsZero}} {{t "server.crash.no_reason"}}{{end}}</p>
   {{- with .CrashCause}}{{if not .IsZero}}
   <p class="crash-cause">{{msgHTML .}}</p>
+  {{- end}}{{end}}
+  {{- with .CrashSaid}}{{if not .IsZero}}
+  <p class="crash-said">{{msgHTML .}}</p>
   {{- end}}{{end}}
   {{- if .CrashLooping}}
   <p>{{if or .RecoverRestore .RecoverSwitch}}{{t "server.crash.fix_or" "world" .World.Name}}{{else}}{{t "server.crash.fix" "world" .World.Name}}{{end}}</p>

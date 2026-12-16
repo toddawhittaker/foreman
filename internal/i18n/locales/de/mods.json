@@ -194,6 +194,7 @@
   "mods.settings.edit.run.too_big": "Die Mods dieser Welt sind zu viele oder zu groß, als dass Foreman ihre Einstellungen hier lesen könnte.",
   "mods.settings.edit.run.bad_output": "Das Spiel hat die Mod-Einstellungen nicht in einer Form gemeldet, die Foreman lesen kann.",
   "mods.settings.edit.run.failed": "Foreman konnte die Mod-Einstellungen nicht lesen.",
+  "mods.settings.edit.run.game_failed": "Das Spiel ist beim Lesen der Mod-Einstellungen abgebrochen.",
   "mods.settings.edit.run.fallback": "Du kannst {file} weiterhin herunterladen, in deinem eigenen Spiel ändern und wieder hochladen.",
   "mods.settings.edit.run.fallback_upload": "Du kannst weiterhin eine {file} aus deinem eigenen Spiel hochladen.",
   "mods.settings.edit.err.range": "Gib für {setting} einen Wert von {min} bis {max} ein.",

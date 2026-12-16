@@ -164,7 +164,7 @@ func (s *server) territories(w http.ResponseWriter, r *http.Request, u store.Use
 	}
 	res, err := s.previewer.Territories(r.Context(), req)
 	if err != nil {
-		msg, retry := s.runFailure(r, req.GameVersion, err, "territory run", territoryMsgs)
+		msg, retry := s.runFailure(r, req, err, "territory run", territoryMsgs)
 		return &TerritoryView{Error: msg, Retry: retry}
 	}
 	if _, err := s.previews.addTerritories(u.ID, key, name, strconv.FormatUint(uint64(req.Seed), 10), req.Size, res); err != nil {

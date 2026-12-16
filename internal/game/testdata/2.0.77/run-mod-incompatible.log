@@ -1,0 +1,12 @@
+2026-12-15T18:08:37.921450757Z    0.000 2026-12-15 18:08:37; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+2026-12-15T18:08:37.921470514Z    0.000 Operating system: Linux
+2026-12-15T18:08:37.921473099Z    0.000 Program arguments: "/opt/factorio/bin/x64/factorio" "--start-server-load-latest" "--mod-directory" "/factorio/mods" "--rcon-password" <private> "--server-adminlist" "/factorio/config/server-adminlist.json" "--server-banlist" "/factorio/config/server-banlist.json" "--rcon-port" "27015" 
+2026-12-15T18:08:37.921475454Z    0.000 Config path: /opt/factorio/config/config.ini
+2026-12-15T18:08:37.921476846Z    0.000 Read data path: /opt/factorio/data
+2026-12-15T18:08:37.921478139Z    0.000 Write data path: /opt/factorio [864651/1031018MB]
+2026-12-15T18:08:37.921479521Z    0.000 Binaries path: /opt/factorio/bin
+2026-12-15T18:08:37.926160302Z    0.004 System info: [CPU: AMD Ryzen 7 9800X3D 8-Core Processor, 8 cores, RAM: 24035 MB]
+2026-12-15T18:08:37.926171173Z    0.004 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEODRIVER=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+2026-12-15T18:08:37.926664883Z    0.005 Error Util.cpp:81: Failed to load mod "fmexcl": 
+2026-12-15T18:08:37.926671777Z • fmexcl
+2026-12-15T18:08:37.926673830Z     • Incompatible with fmneeder

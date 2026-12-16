@@ -521,7 +521,12 @@ func (s *server) modsOutcome(p *ModsPage, res actionResult, admin, flowNext bool
 		p.Done = modsDone(res.Mods, p.World.Name)
 		return
 	}
-	p.Failure = modFailure(res, p.World.ID, p.World.Name, s.game.Status(p.World.ID).State, p.Path(), admin)
+	// The mods are read only when the failed restart names one (SPEC 8.7).
+	var installed []world.InstalledMod
+	if startNamesMod(res.Err) {
+		installed = s.installedMods(p.World.ID)
+	}
+	p.Failure = modFailure(res, p.World.ID, p.World.Name, s.game.Status(p.World.ID).State, p.Path(), admin, installed)
 }
 
 // portalTrouble logs a portal failure: an unreachable portal is the

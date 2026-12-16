@@ -52,7 +52,11 @@ func (p ServerPage) CrashMessage() i18n.Msg {
 
 // CrashCause names the crash's reason in plain words, or is zero when
 // Foreman cannot name it (SPEC 8.7).
-func (p ServerPage) CrashCause() i18n.Msg { return crashCause(p.Status.Crash) }
+func (p ServerPage) CrashCause() i18n.Msg { return crashCause(p.Status.Crash, p.CrashMods) }
+
+// CrashSaid is what Factorio said about the crash, shown after its cause,
+// or zero (SPEC 8.17).
+func (p ServerPage) CrashSaid() i18n.Msg { return crashSaid(p.Status.Crash) }
 
 // GeneratePath and ImportPath are the ways to make a first world, which
 // the page offers while no world is active (SPEC 17.9, DESIGN "Empty
@@ -368,15 +372,17 @@ func modItems(res modResult, act mods.Action, cs []mods.Change) i18n.Msg {
 // is where the account page returns when there is no plan to return to.
 // A file over the size limit gets a link to the limit for an admin and a
 // sentence for anyone else, and no Try again, since the file is as large
-// next time (SPEC 14.10). Any other failure keeps its usual words and no fix.
-func modsFailure(err error, res modResult, world string, state game.State, back string, admin bool) (i18n.Msg, *Offer) {
+// next time (SPEC 14.10). Any other failure keeps its usual words and no fix;
+// a restart that failed on a mod names it when it is one of installed, the
+// world's mods (SPEC 8.7, 8.17).
+func modsFailure(err error, res modResult, world string, state game.State, back string, admin bool, installed []world.InstalledMod) (i18n.Msg, *Offer) {
 	account := &Offer{Path: accountLink(cmp.Or(res.Retry, back)), Label: i18n.M("server.mods_failed.account")}
 	if errors.Is(err, game.ErrNoModFetcher) {
 		return failureText(err), account
 	}
 	de, ok := errors.AsType[*game.ModDownloadError](err)
 	if !ok {
-		return failureText(err), nil
+		return startFailureText(err, installed), nil
 	}
 	mod, version := res.mod(de.Mod), de.Version
 	tooLarge, _ := errors.AsType[*modportal.TooLargeError](err)

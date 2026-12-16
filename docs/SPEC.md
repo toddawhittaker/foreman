@@ -1,6 +1,6 @@
 # Foreman: specification
 
-*Approved 2026-11-02, changed 2026-12-07. Grows out of docs/VISION.md.*
+*Approved 2026-11-02, changed 2026-12-15. Grows out of docs/VISION.md.*
 
 ## 1. How to read this
 
@@ -697,7 +697,7 @@ not) or a map exchange string, with Space Age on or off. (P0)
   with rich-text tags removed, cut to 100 characters and marked
   `translate="no"`. The planet file is untrusted and checked under 14.6.
   When it is refused or the run fails, step 4 uses the embedded planets
-  and says why. Without script, step 4 waits on the server for the run,
+  and says why, naming the cause as 8.17 does. Without script, step 4 waits on the server for the run,
   within its limit (14.3); with script the page shows at once and the form
   follows. On 1.1 there are no planets, and modded resource controls sit
   on the one surface. When the mods change after map settings were saved,
@@ -939,6 +939,8 @@ not) or a map exchange string, with Space Age on or off. (P0)
   the demolisher territory cap below, so every size offered can show
   them; 4096 was measured to draw every planet within the container's
   limits (14.3), but its territories ran out of memory.
+  A failed preview run names its cause as 8.17 says, and so do the
+  resource count, territories and chart runs below.
   Previewing is optional. It uses only an image already downloaded, and
   otherwise says the image must be downloaded first and offers the
   "Download game image" button; it never downloads one by itself (3.7).
@@ -2287,10 +2289,16 @@ exits with different codes in different game versions (1.1 exits 0 after a
 failed load). It names the reason when it can, by one of these stable ids, and
 otherwise says the reason is unknown:
 
-- from the game's log: `mod-missing-dependency`, `mod-error` (a mod that
+- from the game's log: `mod-missing-dependency`, `mod-conflict` (one mod
+  removed a prototype another mod needs, "It was removed by <mod>", which
+  names only the remover; or a mod declares another incompatible, a `!`
+  dependency, which 2.x refuses with "Incompatible with <mod>" and 1.1
+  drops without a word and starts), `mod-error` (a mod that
   failed to load, or that raised the game's "The mod X (version) caused a
   non-recoverable error", which names the mod and its version) and
-  `save-unreadable` (a corrupt or unreadable save);
+  `save-unreadable` (a corrupt or unreadable save). All the log
+  patterns match only the game's own lines, so a chat line cannot set
+  any of these reasons (8.8);
 - from the mods the game lists for another Factorio:
   `mods-for-other-version`;
 - from Docker's start error: `port-in-use`, only for "port is already
@@ -2386,6 +2394,10 @@ webhook often posts to a channel players read. Webhooks belong to
 Foreman as a whole, not to a world, and every event names its world,
 except `token-expiring`, which names a token and its owner and no world.
 
+- A crash and a crash-loop message carry the reason phrase of 8.7, with
+  the titles of the mods matched as 8.17 says (for example "the mod X
+  cannot run with Y"), and never the game's own line, because a webhook
+  leaves Foreman.
 - Start, stop, crash and crash loop come from changes in the game's own
   state, not from what an operation reports. A crash waits at
   most two polls for the log to name its reason and is sent as unknown
@@ -2620,6 +2632,17 @@ and its factory map (5.16) by running the save in a one-off container
 - **Failures** are named `image-missing`, `out-of-memory`, `timeout`,
   `mods-differ`, `save-newer` and `bad-output`.
 
+8.17. **Naming the cause of a failed game run.** The one-off game runs
+(map preview, resource count, territories, chart, the planet list and
+the mod settings read; 5.6, 9.6) name their cause the way a failed start
+does (8.7). A page shows the reason, then the mod or mods the game's line
+named, matched to the world's installed mods (the first must be one the
+world added; the second may be built in). With no mod matched it shows
+"Factorio said: <line>", masked, stripped of control and format
+characters and cut to 300 characters (14.1, 14.8). A matched name means
+the mod exists, not that it is at fault, so a page says "Factorio
+reports…". Each run logs the reason and its line at warn level. (P1)
+
 ## 9. Mods (per world)
 
 9.1. **Search** the mod portal by name and see each mod's latest version,
@@ -2802,7 +2825,7 @@ settings are edited there too. (P1) Foreman learns each setting's type,
 default, limits, allowed values, owner and visibility from a one-off run of
 the world's own game image (14.3), and keeps them in memory per world until
 the mods or the game version change. That run uses the mods' default
-values, so the defaults it reports are the mods' own. A world's planets
+values, so the defaults it reports are the mods' own. A failed run names its cause as 8.17 says. A world's planets
 (5.6) can depend on startup values, so when the world has a
 `mod-settings.dat` they come from a second run that reads it, cached by
 the mods and the file; a world with no file has its planets from the first

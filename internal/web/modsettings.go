@@ -423,11 +423,13 @@ func (s *server) modSettingsPage(ctx context.Context, lang string, sum world.Sum
 		// The error may hold text a mod wrote or a host path, so it goes to
 		// the log only.
 		var known bool
-		p.RunError, known = modSettingsRunError(sum, err)
+		p.RunError, known = modSettingsRunError(sum, s.installedMods(sum.ID), err)
 		switch {
 		case ctx.Err() != nil:
 		case known:
-			s.log.Warn("read the mod setting definitions", "world", sum.ID, "error", err)
+			// The game's error line goes to the log even when the page
+			// names its cause (SPEC 9.6).
+			s.log.Warn("read the mod setting definitions", append([]any{"world", sum.ID, "error", err}, runLogAttrs(err)...)...)
 		default:
 			s.log.Error("read the mod setting definitions", "world", sum.ID, "error", err)
 		}
@@ -572,8 +574,13 @@ func (s *server) readModSettings(id string) ([]byte, error) {
 
 // modSettingsRunError words why the definitions could not be read; known
 // is false for a cause the page has no words of its own for. Each leaves
-// the file download and upload, which the page offers.
-func modSettingsRunError(sum world.Summary, err error) (msg i18n.Msg, known bool) {
+// the file download and upload, which the page offers. A run the game
+// failed says the game's cause, naming those of installed, the world's
+// mods, that its output names, with a link to the Mods tab (SPEC 9.6, 8.7).
+func modSettingsRunError(sum world.Summary, installed []world.InstalledMod, err error) (msg i18n.Msg, known bool) {
+	if msg, ok := runFailureMsg(i18n.M("mods.settings.edit.run.game_failed"), sum.ID, installed, err); ok {
+		return msg, true
+	}
 	switch {
 	case errors.Is(err, game.ErrModSettingsImageMissing):
 		return i18n.M("mods.settings.edit.run.no_image", "version", sum.GameVersion), true

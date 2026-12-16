@@ -1,0 +1,38 @@
+2026-12-15T18:08:34.448475257Z    0.000 2026-12-15 18:08:34; Factorio 2.0.77 (build 84539, linux64, headless, space-age)
+2026-12-15T18:08:34.448493732Z    0.000 Operating system: Linux
+2026-12-15T18:08:34.448495956Z    0.000 Program arguments: "/opt/factorio/bin/x64/factorio" "--start-server-load-latest" "--mod-directory" "/factorio/mods" "--rcon-password" <private> "--server-adminlist" "/factorio/config/server-adminlist.json" "--server-banlist" "/factorio/config/server-banlist.json" "--rcon-port" "27015" 
+2026-12-15T18:08:34.448498281Z    0.000 Config path: /opt/factorio/config/config.ini
+2026-12-15T18:08:34.448499714Z    0.000 Read data path: /opt/factorio/data
+2026-12-15T18:08:34.448500996Z    0.000 Write data path: /opt/factorio [864651/1031018MB]
+2026-12-15T18:08:34.448502339Z    0.000 Binaries path: /opt/factorio/bin
+2026-12-15T18:08:34.453029399Z    0.004 System info: [CPU: AMD Ryzen 7 9800X3D 8-Core Processor, 8 cores, RAM: 24035 MB]
+2026-12-15T18:08:34.453049637Z    0.004 Environment: DISPLAY=<unset> WAYLAND_DISPLAY=<unset> DESKTOP_SESSION=<unset> XDG_SESSION_DESKTOP=<unset> XDG_CURRENT_DESKTOP=<unset> SDL_VIDEODRIVER=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+2026-12-15T18:08:34.453363044Z    0.004 Running in headless mode
+2026-12-15T18:08:34.453375338Z    0.005 Audio is disabled
+2026-12-15T18:08:34.453839817Z    0.005 Info ModManager.cpp:449: FeatureFlag expansion-shaders = true
+2026-12-15T18:08:34.453846219Z    0.005 Info ModManager.cpp:449: FeatureFlag freezing = true
+2026-12-15T18:08:34.453847913Z    0.005 Info ModManager.cpp:449: FeatureFlag quality = true
+2026-12-15T18:08:34.453849486Z    0.005 Info ModManager.cpp:449: FeatureFlag rail-bridges = true
+2026-12-15T18:08:34.453850888Z    0.005 Info ModManager.cpp:449: FeatureFlag segmented-units = true
+2026-12-15T18:08:34.453852261Z    0.005 Info ModManager.cpp:449: FeatureFlag space-travel = true
+2026-12-15T18:08:34.453853704Z    0.005 Info ModManager.cpp:449: FeatureFlag spoiling = true
+2026-12-15T18:08:34.455475780Z    0.007 Loading mod core 0.0.0 (data.lua)
+2026-12-15T18:08:34.463012660Z    0.014 Loading mod base 2.0.77 (data.lua)
+2026-12-15T18:08:34.535229547Z    0.086 Loading mod elevated-rails 2.0.77 (data.lua)
+2026-12-15T18:08:34.545531947Z    0.097 Loading mod fmneeder 1.0.0 (data.lua)
+2026-12-15T18:08:34.549444903Z    0.101 Loading mod quality 2.0.77 (data.lua)
+2026-12-15T18:08:34.556970601Z    0.108 Loading mod space-age 2.0.77 (data.lua)
+2026-12-15T18:08:34.673434233Z    0.224 Loading mod base 2.0.77 (data-updates.lua)
+2026-12-15T18:08:34.681467253Z    0.233 Loading mod quality 2.0.77 (data-updates.lua)
+2026-12-15T18:08:34.693167491Z    0.244 Loading mod space-age 2.0.77 (data-updates.lua)
+2026-12-15T18:08:34.700677545Z    0.252 Loading mod fmremover 1.0.0 (data-final-fixes.lua)
+2026-12-15T18:08:34.745383130Z    0.296 Checksum for core: 4187927925
+2026-12-15T18:08:34.745411975Z    0.296 Checksum of base: 1879415942
+2026-12-15T18:08:34.745423256Z    0.296 Checksum of elevated-rails: 70351106
+2026-12-15T18:08:34.745428496Z    0.296 Checksum of fmneeder: 1535966251
+2026-12-15T18:08:34.745432183Z    0.296 Checksum of quality: 1142589254
+2026-12-15T18:08:34.745438154Z    0.296 Checksum of fmremover: 3528105651
+2026-12-15T18:08:34.745441331Z    0.296 Checksum of space-age: 1510664043
+2026-12-15T18:08:34.980312147Z    0.531 Error Util.cpp:81: Error in assignID: technology with name 'fmneeder-base' does not exist. It was removed by fmremover.
+2026-12-15T18:08:34.980332135Z 
+2026-12-15T18:08:34.980334069Z Source: fmneeder-next (technology).
