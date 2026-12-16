@@ -49,9 +49,12 @@ func (s *Store) Close() error {
 }
 
 // dsn sets the pragmas through the driver so every pooled connection gets them.
+// Every transaction is a write, so each begins IMMEDIATE: one that read
+// first and then asked for the write lock would fail at once with a busy
+// error instead of waiting for the busy timeout.
 func dsn(path string) string {
 	u := url.URL{Scheme: "file", Path: path}
-	q := url.Values{}
+	q := url.Values{"_txlock": {"immediate"}}
 	for _, p := range []string{
 		"journal_mode(WAL)",
 		"foreign_keys(ON)",
