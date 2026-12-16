@@ -157,25 +157,25 @@ var refusals = []struct {
 func startErrorMsg(e *game.StartError, installed []world.InstalledMod) i18n.Msg {
 	switch e.Kind {
 	case game.StartLoadFailed:
+		// The save's error is the sentence's own clause, as the log words
+		// it, not a separate "Factorio said".
 		if e.Detail != "" {
-			return withCause(i18n.M("server.start.load_failed_said", "said", i18n.Game(e.Detail)), e.Reason, installed)
+			return withCause(i18n.M("server.start.load_failed_said", "said", i18n.Game(e.Detail)), e.Reason, installed, "")
 		}
-		return withCause(i18n.M("server.start.load_failed"), e.Reason, installed)
+		return withCause(i18n.M("server.start.load_failed"), e.Reason, installed, "")
 	case game.StartStopped:
 		r := e.Reason
 		switch {
 		case r.Mods > 0:
 			return i18n.M("server.start.mods", "reason", loadModsMsg(r))
-		case r.Said != "":
-			return withCause(i18n.M("server.start.said", "said", i18n.Game(strings.TrimSuffix(r.Said, "."))), r, installed)
-		case r.Kind != "":
-			return withCause(i18n.M("server.error.start_failed"), r, installed)
+		case r.Said != "" || r.Kind != "":
+			return withCause(i18n.M("server.error.start_failed"), r, installed, r.Said)
 		}
 		return i18n.M("server.start.stopped_loading")
 	case game.StartDockerRefused:
 		// Docker's own words are on the Console's log; the page names the
 		// catalogue's reason (SPEC 8.7).
-		return withCause(i18n.M("server.error.start_failed"), e.Reason, installed)
+		return withCause(i18n.M("server.error.start_failed"), e.Reason, installed, "")
 	case game.StartLoadTimeout:
 		return i18n.M("server.start.load_timeout", "wait", waitWords(e.Timeout))
 	case game.StartRCONTimeout:
@@ -214,43 +214,44 @@ func loadModsMsg(r game.LoadReason) i18n.Msg {
 	return i18n.M("server.load.mods", "count", r.Mods, "required", r.Required, "current", r.Current)
 }
 
-// crashMsg is the crash box's sentence (SPEC 8.7, 8.9): whether the game
-// crashed once or again and again, when, whether a later result leads the
-// page, and the game's reason from its log.
+// crashMsg is the crash box's first sentence (SPEC 8.7, 8.9): whether the
+// game crashed once or again and again, when, whether a later result leads
+// the page, and the mods made for another Factorio when the log lists them.
+// The cause and what Factorio said follow it, in that order (SPEC 8.17).
 func crashMsg(looping, earlier bool, at time.Time, r game.LoadReason) i18n.Msg {
-	t, mods, said := momentUTC(at), loadModsMsg(r), i18n.Game(strings.TrimSuffix(r.Said, "."))
-	pick := func(none, withMods, withSaid i18n.Msg) i18n.Msg {
-		switch {
-		case r.Mods > 0:
+	t, mods := momentUTC(at), loadModsMsg(r)
+	pick := func(none, withMods i18n.Msg) i18n.Msg {
+		if r.Mods > 0 {
 			return withMods
-		case r.Said != "":
-			return withSaid
 		}
 		return none
 	}
 	known := !at.IsZero()
 	switch {
 	case looping && !earlier:
-		return pick(i18n.M("server.crash.loop.none"), i18n.M("server.crash.loop.mods", "reason", mods),
-			i18n.M("server.crash.loop.said", "said", said))
+		return pick(i18n.M("server.crash.loop.none"), i18n.M("server.crash.loop.mods", "reason", mods))
 	case looping && known:
-		return pick(i18n.M("server.crash.loop_earlier_at.none", "time", t), i18n.M("server.crash.loop_earlier_at.mods", "time", t, "reason", mods),
-			i18n.M("server.crash.loop_earlier_at.said", "time", t, "said", said))
+		return pick(i18n.M("server.crash.loop_earlier_at.none", "time", t), i18n.M("server.crash.loop_earlier_at.mods", "time", t, "reason", mods))
 	case looping:
-		return pick(i18n.M("server.crash.loop_earlier.none"), i18n.M("server.crash.loop_earlier.mods", "reason", mods),
-			i18n.M("server.crash.loop_earlier.said", "said", said))
+		return pick(i18n.M("server.crash.loop_earlier.none"), i18n.M("server.crash.loop_earlier.mods", "reason", mods))
 	case !earlier && known:
-		return pick(i18n.M("server.crash.once_at.none", "time", t), i18n.M("server.crash.once_at.mods", "time", t, "reason", mods),
-			i18n.M("server.crash.once_at.said", "time", t, "said", said))
+		return pick(i18n.M("server.crash.once_at.none", "time", t), i18n.M("server.crash.once_at.mods", "time", t, "reason", mods))
 	case !earlier:
-		return pick(i18n.M("server.crash.once.none"), i18n.M("server.crash.once.mods", "reason", mods),
-			i18n.M("server.crash.once.said", "said", said))
+		return pick(i18n.M("server.crash.once.none"), i18n.M("server.crash.once.mods", "reason", mods))
 	case known:
-		return pick(i18n.M("server.crash.once_earlier_at.none", "time", t), i18n.M("server.crash.once_earlier_at.mods", "time", t, "reason", mods),
-			i18n.M("server.crash.once_earlier_at.said", "time", t, "said", said))
+		return pick(i18n.M("server.crash.once_earlier_at.none", "time", t), i18n.M("server.crash.once_earlier_at.mods", "time", t, "reason", mods))
 	}
-	return pick(i18n.M("server.crash.once_earlier.none"), i18n.M("server.crash.once_earlier.mods", "reason", mods),
-		i18n.M("server.crash.once_earlier.said", "said", said))
+	return pick(i18n.M("server.crash.once_earlier.none"), i18n.M("server.crash.once_earlier.mods", "reason", mods))
+}
+
+// crashSaid is what Factorio said for the crash box, after the cause
+// (SPEC 8.17), or zero when the game said nothing or the box's first
+// sentence already lists the mods made for another Factorio.
+func crashSaid(r game.LoadReason) i18n.Msg {
+	if r.Mods > 0 {
+		return i18n.Msg{}
+	}
+	return saidMsg(r.Said)
 }
 
 // crashCause names the catalogue's reason for a crash or a failed start in
@@ -300,12 +301,27 @@ func crashCause(r game.LoadReason, installed []world.InstalledMod) i18n.Msg {
 }
 
 // withCause follows msg with the reason's plain words, when it has any,
-// naming the mods of installed the reason names (crashCause).
-func withCause(msg i18n.Msg, r game.LoadReason, installed []world.InstalledMod) i18n.Msg {
+// naming the mods of installed the reason names (crashCause), and then
+// with what Factorio said, when said is not empty: the order the one-off
+// runs use (SPEC 8.17).
+func withCause(msg i18n.Msg, r game.LoadReason, installed []world.InstalledMod, said string) i18n.Msg {
+	var rest []i18n.Msg
 	if c := crashCause(r, installed); !c.IsZero() {
-		return join(msg, c)
+		rest = append(rest, c)
 	}
-	return msg
+	if m := saidMsg(said); !m.IsZero() {
+		rest = append(rest, m)
+	}
+	return join(msg, rest...)
+}
+
+// saidMsg is "Factorio said: <line>.", or zero when the game said nothing.
+// The line stays the game's English (SPEC 8.17).
+func saidMsg(said string) i18n.Msg {
+	if said == "" {
+		return i18n.Msg{}
+	}
+	return i18n.M("server.run.said", "said", i18n.Game(strings.TrimSuffix(said, ".")))
 }
 
 // modNames lists mod names, and how many more there are.

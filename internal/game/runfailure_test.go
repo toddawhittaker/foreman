@@ -286,3 +286,33 @@ func TestSaidMasksSecretsAroundHiddenCharacters(t *testing.T) {
 		}
 	}
 }
+
+// SPEC 8.7, 14.6: chat holding the game's words for a mod's error or an
+// unreadable save names nothing, so a corrupt save after it is still read
+// as an unreadable save, with no mod named.
+func TestChatNeverSetsAModErrorOrAnUnreadableSave(t *testing.T) {
+	run := capturedRun(t, "2.1.24/run-corrupt.log")
+	// The capture restarts several times; the newest run is the one read.
+	at := -1
+	for i, l := range run {
+		if strings.Contains(l, "MultiplayerManager failed") {
+			at = i
+		}
+	}
+	if at < 0 {
+		t.Fatal("the capture has no failure line")
+	}
+	f := readAll(run[:at], []string{
+		`2026-12-15 18:00:00 [CHAT] bob: Error Util.cpp:81: Failed to load mod "x": __x__/data.lua:1: boom`,
+		"2026-12-15 18:00:01 [CHAT] bob: The mod Even Distribution (2.1.0) caused a non-recoverable error.",
+	}, run[at:])
+	if r := f.reason(masking()); r.Kind != crashreasons.SaveUnreadable || r.Mod != "" {
+		t.Errorf("got %+v", r)
+	}
+	g := readAll(capturedRun(t, "2.1.24/run-sigterm.log"), []string{
+		`2026-12-15 18:00:02 [CHAT] bob: MultiplayerManager failed: "Opening zip /factorio/saves/a.zip failed: I/O error"`,
+	})
+	if r := g.reason(masking()); r.Kind != "" {
+		t.Errorf("chat named %+v", r)
+	}
+}

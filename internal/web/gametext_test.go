@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/toddawhittaker/foreman/internal/game"
+	"github.com/toddawhittaker/foreman/internal/game/crashreasons"
 	"github.com/toddawhittaker/foreman/internal/i18n"
 	"github.com/toddawhittaker/foreman/internal/savefile"
 	"github.com/toddawhittaker/foreman/internal/world"
@@ -216,8 +217,9 @@ func TestProblemWords(t *testing.T) {
 	}
 }
 
-// SPEC 8.7, 8.9: the crash box names the game's reason and when, in each
-// of its forms.
+// SPEC 8.7, 8.9: the crash box's first sentence says how and when the game
+// crashed, in each of its forms; what Factorio said comes after the cause
+// (SPEC 8.17), so it is not part of it.
 func TestCrashWords(t *testing.T) {
 	at := time.Date(2026, 11, 4, 10, 0, 0, 0, time.UTC)
 	mods := game.LoadReason{Mods: 1, Required: "2.0", Current: "2.1", Shown: []string{"m"}}
@@ -230,11 +232,11 @@ func TestCrashWords(t *testing.T) {
 	}{
 		{true, false, at, game.LoadReason{}, "The game crashed again and again, so Foreman stopped it."},
 		{true, false, at, mods, "The game crashed again and again, so Foreman stopped it: 1 mod was made for Factorio 2.0, and this game runs 2.1: m."},
-		{true, true, at, said, "Earlier, at 2026-11-04 10:00 UTC: the game crashed again and again, so Foreman stopped it. Factorio said: Opening zip failed."},
-		{true, true, time.Time{}, said, "Earlier: the game crashed again and again, so Foreman stopped it. Factorio said: Opening zip failed."},
+		{true, true, at, said, "Earlier, at 2026-11-04 10:00 UTC: the game crashed again and again, so Foreman stopped it."},
+		{true, true, time.Time{}, said, "Earlier: the game crashed again and again, so Foreman stopped it."},
 		{false, false, at, game.LoadReason{}, "The game crashed at 2026-11-04 10:00 UTC. Docker is starting it again."},
 		{false, false, time.Time{}, mods, "The game crashed: 1 mod was made for Factorio 2.0, and this game runs 2.1: m. Docker is starting it again."},
-		{false, true, at, said, "Earlier, at 2026-11-04 10:00 UTC: the game crashed. Factorio said: Opening zip failed. Docker is starting it again."},
+		{false, true, at, said, "Earlier, at 2026-11-04 10:00 UTC: the game crashed. Docker is starting it again."},
 		{false, true, time.Time{}, game.LoadReason{}, "Earlier: the game crashed. Docker is starting it again."},
 	}
 	for _, c := range cases {
@@ -329,5 +331,38 @@ func TestLoadSaveNotResetIsWorded(t *testing.T) {
 		if got := l.Tag.Format(m); l.Tag != i18n.English && got == msg {
 			t.Errorf("%s is not translated: %q", l.Tag, got)
 		}
+	}
+}
+
+// SPEC 8.7, 8.17: a failed start, and a failed restart after a mod change
+// or an update, say the surface's sentence, then the cause, then what
+// Factorio said, in the order the one-off runs use (runFailureMsg).
+// A failed load keeps the save's error inside its own sentence, as the log
+// words it (TestTypedFailuresReadAsTheLogInEnglish).
+func TestFailedStartPutsTheCauseBeforeWhatFactorioSaid(t *testing.T) {
+	installed := []world.InstalledMod{{Name: "even-distribution", Title: "Even Distribution", Version: "2.1.0"}}
+	modErr := game.LoadReason{Kind: crashreasons.ModError, Mod: "even-distribution", Said: "boom."}
+	cases := []struct {
+		name string
+		err  *game.StartError
+		want string
+	}{
+		{"a mod's error", &game.StartError{Kind: game.StartStopped, Reason: modErr},
+			"The game did not start. The mod Even Distribution stopped the game. Factorio said: boom."},
+		{"no known reason", &game.StartError{Kind: game.StartStopped, Reason: game.LoadReason{Said: "boom"}},
+			"The game did not start. Factorio said: boom."},
+		{"an unreadable save", &game.StartError{Kind: game.StartLoadFailed, Detail: "Bad zip file", Reason: game.LoadReason{Kind: crashreasons.SaveUnreadable}},
+			"The game did not start: it could not load the save (Bad zip file). The save could not be read. It may be damaged or incomplete."},
+		{"a failed load, no reason", &game.StartError{Kind: game.StartLoadFailed, Detail: "Bad zip file"},
+			"The game did not start: it could not load the save (Bad zip file)."},
+	}
+	for _, c := range cases {
+		if got := english(startErrorMsg(c.err, installed)); got != c.want {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
+	}
+	restart := &game.StartError{Kind: game.StartStopped, Reason: modErr}
+	if got, want := english(startFailureText(restart, installed)), cases[0].want; got != want {
+		t.Errorf("a failed restart:\n got %q\nwant %q", got, want)
 	}
 }

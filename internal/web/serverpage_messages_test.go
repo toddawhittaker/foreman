@@ -36,7 +36,7 @@ func TestCrashMessageNamesReasonAndLinksConsole(t *testing.T) {
 	html := controlHTML(t, serverCase(game.StateCrashLooping, func(p *ServerPage) {
 		p.Status.Crash = game.LoadReason{Said: "Opening zip failed"}
 	}))
-	for _, want := range []string{`so Foreman stopped it. Factorio said: <span lang="en">Opening zip failed</span>.`, `href="/worlds/base/console"`} {
+	for _, want := range []string{`<p class="crash-said">Factorio said: <span lang="en">Opening zip failed</span>.</p>`, `href="/worlds/base/console"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("missing %q in\n%s", want, html)
 		}
@@ -57,13 +57,12 @@ func TestCrashLoopNamesTheModThatCausedAnError(t *testing.T) {
 	html := controlHTML(t, serverCase(game.StateCrashLooping, func(p *ServerPage) {
 		p.Status.Crash = game.LoadReason{Kind: crashreasons.ModError, Said: "The mod Even Distribution (2.1.0) caused a non-recoverable error"}
 	}))
-	for _, want := range []string{
-		`so Foreman stopped it. Factorio said: <span lang="en">The mod Even Distribution (2.1.0) caused a non-recoverable error</span>.`,
-		`A mod stopped the game.`,
-	} {
-		if !strings.Contains(html, want) {
-			t.Errorf("missing %q in\n%s", want, html)
-		}
+	// The cause comes first and what Factorio said last, as on a failed
+	// start and a one-off run (SPEC 8.17).
+	cause := strings.Index(html, `<p class="crash-cause">A mod stopped the game.</p>`)
+	said := strings.Index(html, `<p class="crash-said">Factorio said: <span lang="en">The mod Even Distribution (2.1.0) caused a non-recoverable error</span>.</p>`)
+	if cause < 0 || said < cause || !strings.Contains(html, "so Foreman stopped it.</p>") {
+		t.Errorf("want the crash, then the cause, then what Factorio said, in\n%s", html)
 	}
 	if strings.Contains(html, "could not tell why") {
 		t.Errorf("a named reason still says Foreman could not tell why:\n%s", html)

@@ -86,7 +86,7 @@ func TestPatternsNeverMatchSourceLines(t *testing.T) {
 		}
 	}
 	// The same message from another source line is still named.
-	if got := Line(`  0.258 Error Mods.cpp:9999: Failed to load mod "x": __x__/data.lua:1: boom`); got != "mod-error" {
+	if got := Line(`Error Mods.cpp:9999: Failed to load mod "x": __x__/data.lua:1: boom`); got != "mod-error" {
 		t.Errorf("a moved source line was named %q", got)
 	}
 }
@@ -149,9 +149,10 @@ func TestModRuntimeErrorIsNamed(t *testing.T) {
 		}
 	}
 	for _, line := range []string{
-		`   1.357 Error MainLoop.cpp:1505: Exception at tick 0: The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
-		`   1.268 Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
+		`Error MainLoop.cpp:1505: Exception at tick 0: The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
+		`Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
 	} {
+		// As the game package passes it: without the game's seconds.
 		if got := Line(line); got != ModError {
 			t.Errorf("%q named %q", line, got)
 		}
@@ -279,5 +280,46 @@ func TestChatNeverNamesAReason(t *testing.T) {
 	lines := append(slices.Clone(chat), `   1.357 Error MainLoop.cpp:1505: Exception at tick 0: The mod Even Distribution (2.1.0) caused a non-recoverable error.`)
 	if got := logReason(lines); got != ModError {
 		t.Errorf("got %q, want %q", got, ModError)
+	}
+}
+
+// SPEC 8.7, 14.6: a mod's error and an unreadable save are named only from
+// the game's own "Error <file>:<n>:" line, so chat holding either phrase,
+// in the 2.x or the 1.1 server's chat form, names nothing, and the real
+// error after it is still the reason.
+func TestChatNeverNamesAModErrorOrAnUnreadableSave(t *testing.T) {
+	phrases := []string{
+		`Failed to load mod "x": __x__/data.lua:1: boom`,
+		`Error Util.cpp:81: Failed to load mod "x": __x__/data.lua:1: boom`,
+		`The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
+		`Error MainLoop.cpp:1505: Exception at tick 0: The mod Even Distribution (2.1.0) caused a non-recoverable error.`,
+		`MultiplayerManager failed: "Opening zip /factorio/saves/a.zip failed: I/O error"`,
+		`Error ServerMultiplayerManager.cpp:85: MultiplayerManager failed: "Opening zip /factorio/saves/a.zip failed: Bad zip file"`,
+	}
+	var chat []string
+	for _, p := range phrases {
+		chat = append(chat,
+			"2026-12-15 18:00:00 [CHAT] bob: "+p,      // 2.x
+			"2026-11-12 14:59:11 [CHAT] <server>: "+p, // 1.1, as its capture shows
+		)
+	}
+	for _, l := range chat {
+		if got := Line(l); got != "" {
+			t.Errorf("%q was named %q", l, got)
+		}
+	}
+	// Chat naming a mod's error must not outrank the real unreadable save.
+	corrupt := append(slices.Clone(chat), readLines(t, "2.1.24/run-corrupt.log")...)
+	if got := logReason(corrupt); got != SaveUnreadable {
+		t.Errorf("chat then a corrupt save: got %q, want %q", got, SaveUnreadable)
+	}
+	for _, fx := range []string{"1.1.110/run-mod-lua-error.log", "2.1.24/run-mod-runtime-error.log"} {
+		if got := logReason(append(slices.Clone(chat), readLines(t, fx)...)); got != ModError {
+			t.Errorf("chat then %s: got %q, want %q", fx, got, ModError)
+		}
+	}
+	// A clean stop after chat stays unknown.
+	if got := logReason(append(slices.Clone(chat), readLines(t, "2.1.24/run-sigterm.log")...)); got != "" {
+		t.Errorf("chat then a clean stop: got %q, want unknown", got)
 	}
 }

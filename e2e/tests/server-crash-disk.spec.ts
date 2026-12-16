@@ -35,6 +35,10 @@ test.describe("a mod's script fails in the running game", () => {
     await expect(cause).toHaveText("The mod Fake <b>Planet</b> stopped the game.", live);
     await expect(cause.locator(".ident")).toHaveText("Fake <b>Planet</b>");
     await expect(cause.locator("b")).toHaveCount(0);
+    // What Factorio said comes after the cause, as on a failed start and a one-off run (SPEC 8.17).
+    const said = page.locator(".crash-cause + .crash-said");
+    await expect(said).toContainText("Factorio said: The mod Fake <b>Planet</b> (1.0.0) caused a non-recoverable error.");
+    await expect(said.locator("b")).toHaveCount(0);
     await checkPage(page);
   });
 });
