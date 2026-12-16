@@ -459,12 +459,16 @@ func TestHostileTooManyEntitiesStops(t *testing.T) {
 		t.Skip("writes two million entity lines")
 	}
 	s := Surface{Index: 1, Name: "nauvis", Kind: "planet", Width: 64, Height: 32, TilesPerPixel: 1}
-	line := []byte("[0,1,1,2,2]\n")
+	// Lines go through the pipe a batch per write: one write per line costs
+	// two million goroutine hand-offs, which take a minute on a busy CI runner
+	// under the race detector.
+	const line, batch = "[0,1,1,2,2]\n", 4096
+	lines := bytes.Repeat([]byte(line), batch)
 	pr, pw := io.Pipe()
 	go func() {
 		_, _ = pw.Write([]byte(`["transport-belt"]` + "\n"))
-		for i := 0; i <= MaxEntities; i++ {
-			if _, err := pw.Write(line); err != nil {
+		for left := MaxEntities + 1; left > 0; left -= batch {
+			if _, err := pw.Write(lines[:min(left, batch)*len(line)]); err != nil {
 				return
 			}
 		}
@@ -474,6 +478,11 @@ func TestHostileTooManyEntitiesStops(t *testing.T) {
 	_ = pr.Close()
 	if err == nil {
 		t.Fatalf("DrawOverlay accepted %d entities, past the %d limit", MaxEntities+1, MaxEntities)
+	}
+	// Any other error, such as a line cut in half, would stop it before
+	// the limit and prove nothing about it.
+	if want := fmt.Sprintf("more than %d entities", MaxEntities); !strings.Contains(err.Error(), want) {
+		t.Fatalf("DrawOverlay stopped with %q, want the %q error", err, want)
 	}
 	r := &boundedReader{prefix: []byte(`["transport-belt"]` + "\n"), filler: ' ', limit: MaxOutputBytes}
 	if _, err := hostileDrawOverlay(t, r, s); err == nil {
