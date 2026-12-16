@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"sync"
 	"testing"
 	"time"
@@ -166,5 +167,45 @@ func TestSetPasswordEndSessions(t *testing.T) {
 	}
 	if err := s.SetPasswordEndSessions(ctx, 999, "x"); err == nil {
 		t.Error("a missing user was accepted")
+	}
+}
+
+// SPEC 12.7, 12.9: creating a user while another connection holds the
+// write lock waits for it and succeeds. A transaction that read first and
+// only then asked for the lock would fail at once with a busy error, which
+// turned one of several racing first sign-ins into a server error.
+func TestCreateUserWaitsForAnotherWriter(t *testing.T) {
+	s, path := openTemp(t)
+	ctx := context.Background()
+	other, err := sql.Open("sqlite", dsn(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = other.Close() })
+	conn, err := other.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.ExecContext(ctx,
+		"INSERT INTO users (username, password_hash, role, created_at) VALUES ('bob', '', 'admin', 0)"); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.CreateOIDCUser(ctx, "carol", testIssuer, "sub-c", t0)
+		done <- err
+	}()
+	// Long enough for the create to read and reach its write while the
+	// lock is held; far below the busy timeout.
+	time.Sleep(200 * time.Millisecond)
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("create while another writer held the lock: %v", err)
 	}
 }
