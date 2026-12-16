@@ -86,7 +86,10 @@ test("skip the next restart on the schedule page, then undo it", async ({ page }
   await page.getByRole("button", { name: "Skip next restart" }).click();
   await expect(note).toBeVisible();
   await page.getByRole("button", { name: "Save schedule" }).click();
-  await expect(page.locator("#toasts .toast--success", { hasText: "Saved. The next restart is" })).toBeVisible();
+  // The first save's toast can still be showing, carried over the reload
+  // above. Its "in N hours" differs from this one's when the two saves fall
+  // either side of a half hour, so match only the toast this save made.
+  await expect(page.locator("#toasts .toast--success:not([data-carried])", { hasText: "Saved. The next restart is" })).toBeVisible();
   await expect(note).toHaveCount(0);
 });
 
